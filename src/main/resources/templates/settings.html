@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('App settings')}"></head>
+<body>
+<header th:replace="~{layout :: nav('settings')}"></header>
+<main class="settings-page">
+  <h1>App settings</h1>
+  <div class="settings-shell">
+    <nav class="settings-tabs" aria-label="App settings sections"
+         th:attr="data-active-tab=${activeSettingsTab}">
+      <a id="board-defaults-tab" href="#board-defaults">Board defaults</a>
+      <a id="harnesses-tab" href="#harnesses">Harnesses</a>
+      <a id="runtime-tab" href="#runtime">Runtime</a>
+      <a id="development-tools-tab" href="#development-tools">Development tools</a>
+    </nav>
+    <section class="settings-pane" id="board-defaults" aria-labelledby="board-defaults-tab">
+      <div th:replace="~{fragments/board-settings :: editor(@{/settings/board-defaults}, null, false)}">
+      </div>
+    </section>
+    <section class="settings-pane" id="harnesses" aria-labelledby="harnesses-tab">
+      <p class="board-form-error" role="alert" th:if="${codexSettingsError != null}"
+         th:text="${codexSettingsError}"></p>
+      <p class="settings-saved" role="status" th:if="${codexSettingsSaved}">Codex settings saved.</p>
+      <form class="settings-editor" method="post" th:action="@{/settings/codex}"
+            th:unless="${codexReadFailed}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <section class="settings-group" aria-labelledby="codex-settings-title">
+          <h2 id="codex-settings-title">OpenAI Codex</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="codex-executable">Executable</label>
+            <div class="settings-control">
+              <input id="codex-executable" name="codexExecutable" th:value="${codexExecutable}"
+                     placeholder="codex" spellcheck="false" autocapitalize="none"
+                     aria-describedby="codex-executable-hint">
+              <p class="settings-note" id="codex-executable-hint">
+                Leave blank to use <code>CANAI_CODEX_EXECUTABLE</code> or find Codex on
+                <code>PATH</code>.
+              </p>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit">Save settings</button>
+        </div>
+      </form>
+    </section>
+    <section class="settings-pane runtime-pane" id="runtime" aria-labelledby="runtime-tab">
+      <dl class="settings-row">
+        <dt class="settings-label">Runtime folder</dt>
+        <dd class="runtime-value">
+          <code class="runtime-path" th:text="${runtimeDirectory}"></code>
+          <p class="settings-note">
+            Set <code>CANAI_RUNTIME_DIR</code> before starting Canai to use a different folder.
+          </p>
+          <a class="settings-note" th:href="@{/setup}">Startup checks</a>
+        </dd>
+      </dl>
+    </section>
+    <section th:replace="~{fragments/development-tools :: inventory}"></section>
+  </div>
+</main>
+<script type="module" th:src="@{/settings-tabs.js}"></script>
+<script type="module" th:src="@{/tools-filter.js}"></script>
+<script type="module" th:src="@{/board-settings.js}"></script>
+</body>
+</html>

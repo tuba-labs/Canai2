@@ -1,0 +1,13 @@
+server:
+  address: 127.0.0.1
+  port: 8081
+spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-store: true
+  servlet:
+    multipart:
+      max-file-size: -1
+      max-request-size: -1

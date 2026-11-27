@@ -1,0 +1,74 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+
+final class CodexRun implements HarnessRun {
+  private final ProcessHandle child;
+  private final CompletionStage<HarnessResult> completion;
+  private CompletableFuture<Void> stopping;
+
+  CodexRun(Process process, CodexRunFiles files, ObjectMapper json) {
+    child = process.toHandle();
+    completion = process.onExit()
+        .thenApplyAsync(
+            exited -> finish(exited.exitValue(), files, json), Thread::startVirtualThread)
+        .minimalCompletionStage();
+  }
+
+  @Override
+  public CompletionStage<HarnessResult> completion() {
+    return completion;
+  }
+
+  @Override
+  public synchronized void cancel() {
+    if (stopping == null && child.isAlive()) {
+      stopping = CompletableFuture.runAsync(this::stopProcessTree, Thread::startVirtualThread);
+    }
+  }
+
+  private HarnessResult finish(int exitCode, CodexRunFiles files, ObjectMapper json) {
+    final CompletableFuture<Void> stop;
+    synchronized (this) {
+      stop = stopping;
+    }
+    if (stop != null) {
+      stop.join();
+      throw new CancellationException("Codex run cancelled");
+    }
+    if (exitCode != 0) {
+      throw new AgentException("Codex exited with code " + exitCode + ". See " + files.stderr());
+    }
+    try {
+      return files.readResult(json);
+    } catch (final IOException e) {
+      throw new AgentException("Could not read the final Codex response at " + files.response(), e);
+    }
+  }
+
+  private void stopProcessTree() {
+    try {
+      try {
+        final List<ProcessHandle> descendants = child.descendants().toList();
+        descendants.reversed().forEach(ProcessHandle::destroyForcibly);
+        final CompletableFuture<?>[] exits = descendants.stream()
+            .map(ProcessHandle::onExit)
+            .toArray(CompletableFuture<?>[]::new);
+        CompletableFuture.allOf(exits).orTimeout(5, TimeUnit.SECONDS).join();
+      } finally {
+        child.destroyForcibly();
+      }
+    } catch (final RuntimeException e) {
+      throw new AgentException("Could not stop the Codex process tree", e);
+    }
+  }
+}

@@ -1,0 +1,69 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.tubalabs.canai.integration.ai.AIEffort;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+
+@Component
+class CodexCli {
+  private final CodexCliSettingsService settings;
+  private final String defaultExecutable;
+
+  CodexCli(CodexCliSettingsService settings,
+      @Value("${CANAI_CODEX_EXECUTABLE:codex}") String defaultExecutable) {
+    this.settings = settings;
+    this.defaultExecutable = defaultExecutable.isBlank() ? "codex" : defaultExecutable;
+  }
+
+  boolean available() {
+    try {
+      return executable().isPresent();
+    } catch (final AgentException e) {
+      return false;
+    }
+  }
+
+  ProcessBuilder process(HarnessRequest request, Path response) {
+    final Path binary = executable().orElseThrow(() -> new AgentException(
+        "Codex executable is unavailable. Set its path in Harnesses or CANAI_CODEX_EXECUTABLE."));
+    final List<String> command = new ArrayList<>(List.of(binary.toString(), "exec",
+        "--sandbox", "read-only", "--skip-git-repo-check", "--json",
+        "--output-last-message", response.toString()));
+    final EngineChoice choice = request.choice();
+    if (choice.mode() != null) {
+      command.add("--model=" + choice.mode().modelName());
+    }
+    if (choice.effort() != null) {
+      final String effort = choice.effort() == AIEffort.EXTRA_HIGH
+          ? "xhigh" : choice.effort().name().toLowerCase(Locale.ROOT);
+      command.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
+    }
+    command.add("-");
+    final ProcessBuilder builder =
+        new ProcessBuilder(command).directory(request.workspace().toAbsolutePath().toFile());
+    builder.environment().remove("GH_TOKEN");
+    builder.environment().remove("GITHUB_TOKEN");
+    builder.environment().remove("CANAI_GITHUB_APP_PRIVATE_KEY_FILE");
+    return builder;
+  }
+
+  private Optional<Path> executable() {
+    try {
+      final String executable = settings.loadCliSettings().map(CodexCliSettingsDbo::codexExecutable)
+          .filter(StringUtils::hasText).orElse(defaultExecutable);
+      return CodexExecutable.find(executable);
+    } catch (final IOException e) {
+      throw new AgentException("Could not read Codex harness settings.", e);
+    }
+  }
+}

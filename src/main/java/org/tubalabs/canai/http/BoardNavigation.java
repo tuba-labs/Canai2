@@ -1,0 +1,43 @@
+package org.tubalabs.canai.http;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.tubalabs.canai.app.BoardBaseService;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
+  private final BoardBaseService boards;
+
+  @Override
+  public void addInterceptors(InterceptorRegistry registry) {
+    registry.addInterceptor(this);
+  }
+
+  @Override
+  public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
+      @Nullable ModelAndView page) {
+    if (page == null || page.getModel().containsKey("boards")) {
+      return;
+    }
+    final String view = page.getViewName();
+    if (view == null || view.startsWith("redirect:") || view.equals("setup")) {
+      return;
+    }
+    try {
+      page.addObject("boards", boards.list());
+    } catch (final IOException e) {
+      log.warn("Could not load boards for navigation", e);
+    }
+  }
+}

@@ -1,0 +1,243 @@
+package org.tubalabs.canai.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.app.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.integration.ai.AIEffort;
+import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
+import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class BoardSettingsControllerTest {
+  private static final String APP_SAVE = "/settings/board-defaults";
+  private static final String CODEX_SAVE = "/settings/codex";
+  private static final String BOARD_SETTINGS = "/r/team/settings";
+
+  @TempDir
+  static Path runtime;
+
+  @MockitoBean
+  StartupChecks startup;
+
+  @DynamicPropertySource
+  static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+    properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void savesAppDefaultsAndBoardOverridesThroughTheSameEditor(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final MvcResult appPage = mvc.perform(get("/settings"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
+        .andExpect(content().string(containsString("Design harness")))
+        .andExpect(content().string(containsString("Withdraw ticket harness")))
+        .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
+        .andExpect(content().string(not(containsString("Set suggestion"))))
+        .andReturn();
+    final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
+            .param("maxParallelism", "6")
+            .param("designEngine.harness", "codex")
+            .param("designEngine.model", "app-design")
+            .param("designEngine.effort", "LOW")
+            .param("implementationEngine.harness", "codex")
+            .param("implementationEngine.effort", "HIGH")
+            .param("mergeEngine.harness", "codex")
+            .param("mergeEngine.model", "app-merge")
+            .param("withdrawTicketEngine.harness", "codex")
+            .param("withdrawTicketEngine.model", "gpt-6.2-astra")
+            .param("withdrawTicketEngine.effort", "HIGH"))
+        .andExpect(redirectedUrl("/settings#board-defaults"))
+        .andReturn();
+    final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
+        .maxParallelism(Optional.of(6))
+        .suggestedDesignEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("app-design"), AIEffort.LOW)))
+        .suggestedImplementationEngine(Optional.of(new EngineChoice("codex", null, AIEffort.HIGH)))
+        .suggestedMergeEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("app-merge"), null)))
+        .suggestedWithdrawTicketEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("gpt-6.2-astra"), AIEffort.HIGH)))
+        .build();
+    assertThat(settings.loadAppSettings()).contains(defaults);
+    mvc.perform(get("/settings").flashAttrs(saved.getFlashMap()))
+        .andExpect(content().string(containsString("Settings saved.")))
+        .andExpect(content().string(containsString("value=\"app-design\"")));
+
+    mvc.perform(get("/r/team/"))
+        .andExpect(content().string(containsString("href=\"/r/team/settings\"")));
+    final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-app-parallelism=\"6\"")))
+        .andExpect(content().string(
+            containsString("App default · OpenAI Codex · app-design · low")))
+        .andExpect(content().string(
+            containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
+        .andExpect(content().string(not(containsString("value=\"app-design\""))))
+        .andReturn();
+    assertThat(settings.loadActualSettings(board)).isEmpty();
+
+    mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("overrideParallelism", "true")
+            .param("maxParallelism", "3")
+            .param("designEngine.configured", "true")
+            .param("designEngine.effort", "EXTRA_HIGH")
+            .param("mergeEngine.configured", "true")
+            .param("mergeEngine.harness", "codex")
+            .param("withdrawTicketEngine.configured", "true")
+            .param("withdrawTicketEngine.model", "gpt-6.2-sol"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS));
+    final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
+    final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
+        .maxParallelism(Optional.of(3))
+        .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
+        .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
+        .suggestedWithdrawTicketEngine(Optional.of(withdrawal))
+        .build();
+    assertThat(settings.loadActualSettings(board)).contains(overrides);
+    assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
+        .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
+        .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
+        .suggestedWithdrawTicketEngine(Optional.of(
+            withdrawal.toBuilder().harness("codex").build()))
+        .build());
+
+    mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("_overrideParallelism", "on")
+            .param("maxParallelism", "3")
+            .param("_designEngine.configured", "on")
+            .param("designEngine.effort", "EXTRA_HIGH")
+            .param("_mergeEngine.configured", "on")
+            .param("_withdrawTicketEngine.configured", "on"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS));
+    assertThat(settings.loadActualSettings(board)).contains(BoardSettingsDbo.builder().build());
+    assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults);
+    assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  @Test
+  void reportsInvalidFieldsAndKeepsTheSavedDefaults(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
+        .maxParallelism(Optional.of(5))
+        .build();
+    Files.writeString(runtime.resolve("board-settings.yml"), "maxParallelism: 5\n");
+    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+
+    mvc.perform(submit(page, APP_SAVE)
+            .param("maxParallelism", "2.5")
+            .param("designEngine.harness", "codex")
+            .param("designEngine.model", "entered-model")
+            .param("designEngine.effort", "invalid"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a whole number.")))
+        .andExpect(content().string(containsString("Choose an effort from the list.")))
+        .andExpect(content().string(containsString("value=\"entered-model\"")));
+    assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  @Test
+  void rejectsMissingAndUnknownAppHarnesses(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final Optional<BoardSettingsDbo> previous = settings.loadAppSettings();
+    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+    mvc.perform(submit(page, APP_SAVE)
+            .param("designEngine.harness", "codex")
+            .param("mergeEngine.harness", "codex"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(
+            containsString("Choose a registered harness for implementation.")));
+    mvc.perform(submit(page, APP_SAVE)
+            .param("designEngine.harness", "codex")
+            .param("implementationEngine.harness", "codex")
+            .param("mergeEngine.harness", "unknown"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Choose a registered harness for merge.")));
+    mvc.perform(submit(page, APP_SAVE)
+            .param("designEngine.harness", "codex")
+            .param("implementationEngine.harness", "codex")
+            .param("mergeEngine.harness", "codex"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(
+            containsString("Choose a registered harness for ticket withdrawal.")));
+    assertThat(settings.loadAppSettings()).isEqualTo(previous);
+  }
+
+  @Test
+  void savesAndClearsTheCodexExecutable(
+      @Autowired MockMvc mvc, @Autowired CodexCliSettingsService settings) throws Exception {
+    final String executable = runtime.resolve("custom codex").toString();
+    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+    final MvcResult saved = mvc.perform(submit(page, CODEX_SAVE)
+            .param("codexExecutable", executable))
+        .andExpect(redirectedUrl("/settings#harnesses"))
+        .andReturn();
+    assertThat(settings.loadCliSettings()).contains(new CodexCliSettingsDbo(executable));
+    mvc.perform(get("/settings").flashAttrs(saved.getFlashMap()))
+        .andExpect(content().string(containsString("Codex settings saved.")))
+        .andExpect(content().string(containsString("value=\"" + executable + "\"")));
+
+    mvc.perform(submit(page, CODEX_SAVE).param("codexExecutable", ""))
+        .andExpect(redirectedUrl("/settings#harnesses"));
+    assertThat(settings.loadCliSettings()).contains(new CodexCliSettingsDbo(null));
+  }
+
+  @Test
+  void rejectsWritesWithoutTheFormSession(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(post(APP_SAVE)).andExpect(status().isForbidden());
+    mvc.perform(post(CODEX_SAVE)).andExpect(status().isForbidden());
+    mvc.perform(post(BOARD_SETTINGS)).andExpect(status().isForbidden());
+    mvc.perform(get("/r/unknown/settings")).andExpect(status().isNotFound());
+  }
+
+  private static MockHttpServletRequestBuilder submit(MvcResult page, String path) {
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
+    final String token = (String) page.getModelAndView().getModel().get("settingsToken");
+    return post(path).session(session).param("settingsToken", token);
+  }
+
+  private static BoardBaseDbo registerBoard() throws IOException {
+    final BoardBaseDbo board = new BoardBaseDbo("team", "Team board",
+        "git@example.test:team/board.git", null);
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: team
+        name: Team board
+        gitPath: git@example.test:team/board.git
+        """);
+    return board;
+  }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Startup checks')}"></head>
+<body>
+<header th:replace="~{layout :: nav(null)}"></header>
+<main class="settings-page">
+  <h1>Startup checks</h1>
+  <section class="settings-shell settings-pane" aria-label="Canai requirements">
+    <dl class="startup-checks">
+      <div class="settings-row" th:each="tool : ${checks.requiredTools}">
+        <dt class="settings-label" th:text="${tool.name == 'git' ? 'Git' : tool.name}">Git</dt>
+        <dd class="runtime-value">
+          <span class="tool-status" th:attr="data-ready=${tool.available}"
+                th:text="${tool.available ? 'Available' : 'Missing'}">Available</span>
+          <p class="settings-note" th:unless="${tool.available}">
+            Install <code th:text="${tool.name}">git</code> on the Canai host. If you update
+            <code>PATH</code>, restart Canai to pick up the change.
+          </p>
+        </dd>
+      </div>
+      <div class="settings-row" th:with="available=${!checks.availableHarnesses.isEmpty()}">
+        <dt class="settings-label">Coding harness</dt>
+        <dd class="runtime-value">
+          <span class="tool-status" th:attr="data-ready=${checks.storageAvailable ? available : null}"
+                th:text="${!checks.storageAvailable ? 'Check pending' : (available ? 'Available' : 'Missing')}">
+            Available
+          </span>
+          <p class="settings-note" th:if="${available}"
+             th:text="${#strings.listJoin(checks.availableHarnesses, ', ')}"></p>
+          <p class="settings-note" th:if="${!available && checks.storageAvailable}">
+            Install one supported harness on the Canai host or set its path in
+            <a th:href="@{/settings#harnesses}">Harness settings</a>.
+          </p>
+          <p class="settings-note" th:unless="${checks.storageAvailable}">
+            Fix runtime storage to check the harness configuration.
+          </p>
+        </dd>
+      </div>
+      <div class="settings-row">
+        <dt class="settings-label">Runtime storage</dt>
+        <dd class="runtime-value">
+          <span class="tool-status" th:attr="data-ready=${checks.storageAvailable}"
+                th:text="${checks.storageAvailable ? 'Writable' : 'Unavailable'}">Writable</span>
+          <p class="settings-note"><code th:text="${checks.runtimeDirectory}"></code></p>
+          <p class="settings-note" th:unless="${checks.storageAvailable}">
+            Canai needs read and write access to this directory and its <code>boards</code>
+            subdirectory. You can set a different location with <code>CANAI_RUNTIME_DIR</code>
+            before starting Canai.
+          </p>
+        </dd>
+      </div>
+    </dl>
+    <div class="settings-actions startup-actions">
+      <a class="primary-action" th:if="${checks.ready()}" th:href="@{/}">Open board</a>
+      <a class="primary-action" th:unless="${checks.ready()}" th:href="@{/setup}">Check again</a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

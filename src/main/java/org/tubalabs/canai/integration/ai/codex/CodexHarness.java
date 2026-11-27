@@ -1,0 +1,74 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.TokenCost;
+
+/** Records the prompt, stdout, stderr and final response for a read-only Codex query. */
+@Component
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+public class CodexHarness implements Harness {
+  private static final String ID = "codex";
+  private final CodexCli cli;
+  private final ObjectMapper json;
+  private final CodexModelCatalog models;
+
+  @Override
+  public String id() {
+    return ID;
+  }
+
+  @Override
+  public String name() {
+    return "OpenAI Codex";
+  }
+
+  @Override
+  public boolean enabled() {
+    return cli.available();
+  }
+
+  @Override
+  public List<EngineChoice> supportedChoices() {
+    return models.models().stream().map(model -> new EngineChoice(ID, model, null)).toList();
+  }
+
+  @Override
+  public Optional<TokenCost> cost(EngineChoice engineChoice) {
+    return Optional.empty();
+  }
+
+  @Override
+  public HarnessRun start(HarnessRequest request) throws AgentException {
+    final String harness = request.choice().harness();
+    if (harness != null && !ID.equals(harness)) {
+      throw new AgentException("The selected harness is " + harness + ". Expected " + ID + ".");
+    }
+    try {
+      final CodexRunFiles files = CodexRunFiles.prepare(request);
+      final Process process = cli.process(request, files.response())
+          .redirectInput(files.prompt().toFile())
+          .redirectOutput(files.stdout().toFile())
+          .redirectError(files.stderr().toFile())
+          .start();
+      return new CodexRun(process, files, json);
+    } catch (final IOException e) {
+      throw new AgentException("Could not start Codex for run " + request.runDirectory(), e);
+    }
+  }
+
+  @Override
+  public boolean synAck() {
+    return false;
+  }
+}

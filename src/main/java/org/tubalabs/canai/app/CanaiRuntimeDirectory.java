@@ -1,0 +1,22 @@
+package org.tubalabs.canai.app;
+
+import java.nio.file.Path;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+
+@Component
+public final class CanaiRuntimeDirectory {
+  private final Path path;
+
+  CanaiRuntimeDirectory(@Value("${user.home}") String userHome,
+      @Value("${CANAI_RUNTIME_DIR:}") String override) {
+    final Path directory = StringUtils.hasText(override)
+        ? Path.of(override) : Path.of(userHome, ".canai");
+    path = directory.toAbsolutePath();
+  }
+
+  public Path path() {
+    return path;
+  }
+}

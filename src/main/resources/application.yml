@@ -1,0 +1,5 @@
+spring:
+  config:
+    import:
+      - "classpath:/web.yml"
+      - "optional:file:${user.home}/canai2/application.yml"

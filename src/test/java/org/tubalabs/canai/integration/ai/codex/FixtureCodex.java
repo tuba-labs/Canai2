@@ -1,0 +1,73 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+
+public final class FixtureCodex {
+  private FixtureCodex() {
+  }
+
+  static Path javaExecutable() {
+    final String executable = System.getProperty("os.name").startsWith("Windows")
+        ? "java.exe" : "java";
+    return Path.of(System.getProperty("java.home"), "bin", executable);
+  }
+
+  static ProcessBuilder command(String mode, Path response) {
+    final URI location = URI.create(FixtureCodex.class.getProtectionDomain().getCodeSource()
+        .getLocation().toString());
+    return new ProcessBuilder(javaExecutable().toString(), "-cp", Path.of(location).toString(),
+        FixtureCodex.class.getName(), mode, response.toString());
+  }
+
+  public static void main(String[] args) throws IOException, InterruptedException {
+    final String mode = args[0];
+    if (mode.equals("child")) {
+      Thread.sleep(Duration.ofSeconds(30));
+      return;
+    }
+    final Path response = Path.of(args[1]);
+    final String prompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+    System.out.println("{\"type\":\"thread.started\"}");
+    System.err.println("fixture diagnostic");
+    switch (mode) {
+      case "failure" -> System.exit(23);
+      case "cancel" -> waitForChild(response.getParent());
+      case "complete" -> respond(response, prompt);
+      default -> throw new IllegalArgumentException(mode);
+    }
+  }
+
+  private static void respond(Path response, String prompt)
+      throws IOException, InterruptedException {
+    final Path release = response.resolveSibling("release");
+    final long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+    while (!Files.exists(release)) {
+      if (System.nanoTime() >= deadline) {
+        throw new IllegalStateException("Fixture was never released");
+      }
+      Thread.sleep(10);
+    }
+    Files.writeString(response, "Reply to " + prompt);
+    System.out.println(
+        "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":9,"
+            + "\"cached_input_tokens\":4,\"output_tokens\":2}}");
+  }
+
+  private static void waitForChild(Path directory) throws IOException, InterruptedException {
+    final Process child = command("child", directory)
+        .redirectInput(ProcessBuilder.Redirect.INHERIT)
+        .start();
+    try {
+      Files.writeString(directory.resolve("pids"),
+          ProcessHandle.current().pid() + "\n" + child.pid() + "\nready");
+      child.waitFor();
+    } finally {
+      child.destroyForcibly();
+    }
+  }
+}

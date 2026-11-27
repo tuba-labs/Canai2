@@ -1,0 +1,96 @@
+package org.tubalabs.canai.http;
+
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+
+@Controller
+@RequestMapping("/r/{id}/settings")
+@RequiredArgsConstructor
+@Slf4j
+class BoardSettingsController {
+  private final BoardBaseService boards;
+  private final BoardSettingsManager settings;
+  private final HarnessRegistry harnesses;
+
+  @GetMapping
+  ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
+    final BoardBaseDbo board = findBoard(id);
+    final ModelAndView page = settingsPage(board, session, HttpStatus.OK);
+    try {
+      page.addObject("settingsForm", BoardSettingsForm.from(settings.loadActualSettings(board)));
+    } catch (final IOException e) {
+      log.error("Could not load settings for board {}", id, e);
+      page.setStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+      page.addObject("settingsError", "Could not load board settings.");
+      page.addObject("settingsReadFailed", true);
+    }
+    return page;
+  }
+
+  @PostMapping
+  ModelAndView saveSettings(
+      @PathVariable("id") String id,
+      @ModelAttribute("settingsForm") BoardSettingsForm form,
+      BindingResult binding,
+      @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    if (binding.hasErrors()) {
+      return settingsPage(board, session, HttpStatus.BAD_REQUEST);
+    }
+    try {
+      settings.saveBoardSettings(board, form.toSettings(true));
+    } catch (final IllegalArgumentException e) {
+      return settingsPage(board, session, HttpStatus.BAD_REQUEST)
+          .addObject("settingsError", e.getMessage());
+    } catch (final IOException e) {
+      log.error("Could not save settings for board {}", id, e);
+      return settingsPage(board, session, HttpStatus.INTERNAL_SERVER_ERROR)
+          .addObject("settingsError", "Could not save board settings.");
+    }
+    redirect.addFlashAttribute("settingsSaved", true);
+    return new ModelAndView("redirect:/r/{id}/settings");
+  }
+
+  private BoardBaseDbo findBoard(String id) throws IOException {
+    return boards.find(id).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+  }
+
+  private ModelAndView settingsPage(BoardBaseDbo board, HttpSession session, HttpStatus status) {
+    final ModelAndView page = new ModelAndView("board/settings", status)
+        .addObject("board", board)
+        .addObject("settingsToken", FormToken.forSession(session))
+        .addObject("harnesses", harnesses.all())
+        .addObject("modelsByHarness", harnesses.modelsByHarness());
+    try {
+      page.addObject("appDefaults",
+          BoardSettingsForm.from(Optional.of(settings.loadAppDefaults())));
+    } catch (final IOException e) {
+      log.error("Could not load app board defaults", e);
+      page.addObject("appDefaultsError", "Could not load app defaults.");
+    }
+    return page;
+  }
+}

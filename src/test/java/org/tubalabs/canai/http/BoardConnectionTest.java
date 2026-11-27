@@ -1,0 +1,120 @@
+package org.tubalabs.canai.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.StartupChecks;
+import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.integration.github.GitHubApp;
+import org.tubalabs.canai.integration.github.GitHubInstallationToken;
+import org.tubalabs.canai.integration.github.GitHubRepository;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class BoardConnectionTest {
+  @TempDir
+  static Path runtime;
+
+  @MockitoBean
+  GitCheckout git;
+
+  @MockitoBean
+  StartupChecks startup;
+
+  @MockitoBean
+  GitHubApp githubApp;
+
+  @DynamicPropertySource
+  static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void connectsTheFirstBoardAndShowsNavigation(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    when(githubApp.configured()).thenReturn(true);
+    final String gitUrl = "git@github.com:team/board.git";
+    final GitHubRepository repository = new GitHubRepository("team", "board");
+    final GitHubInstallationToken access = new GitHubInstallationToken(321, "fixture-app-token");
+    when(githubApp.authorize(repository)).thenReturn(access);
+    doAnswer(call -> {
+      Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
+      return null;
+    }).when(git).cloneRepository(eq(repository), eq(access), any(Path.class));
+    mvc.perform(get("/"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("href=\"/boards/new\">Setup first board")))
+        .andExpect(content().string(not(containsString("class=\"board-tabs\""))));
+    final MvcResult page = mvc.perform(get("/boards/new"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Git clone URL")))
+        .andExpect(content().string(containsString("GitHub App")))
+        .andExpect(content().string(not(containsString("name=\"folder\""))))
+        .andExpect(content().string(not(containsString("name=\"sshKey\""))))
+        .andReturn();
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
+    final String token = (String) page.getModelAndView().getModel().get("connectionToken");
+
+    mvc.perform(post("/boards")
+            .session(session)
+            .param("connectionToken", token)
+            .param("name", "Team board")
+            .param("folder", "ignored")
+            .param("sshKey", "ignored")
+            .param("gitPath", gitUrl))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/r/team-board/"));
+    assertThat(Files.readString(runtime.resolve("boards/team-board/settings.yml")))
+        .contains("localFolder: \"boards/team-board/checkout\"", "githubInstallationId: 321")
+        .doesNotContain("fixture-app-token", "sshKey");
+    assertThat(runtime.resolve("boards/team-board/checkout/.git")).isDirectory();
+    mvc.perform(get("/r/team-board/"))
+        .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
+        .andExpect(content().string(containsString("aria-label=\"Add board\"")));
+
+    boards.connect("Review board", "review", gitUrl, "");
+    mvc.perform(get("/r/team-board/"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
+        .andExpect(content().string(containsString("href=\"/r/review/\"")))
+        .andExpect(content().string(containsString(repository.cloneUrl())))
+        .andExpect(content().string(containsString("boards/team-board/checkout")));
+    mvc.perform(get("/settings"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("href=\"/r/team-board/\"")))
+        .andExpect(content().string(containsString("href=\"/r/review/\"")));
+  }
+
+  @Test
+  void requiresTheBoardFormSession(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(post("/boards").param("connectionToken", "absent"))
+        .andExpect(status().isForbidden());
+    verifyNoInteractions(git);
+  }
+}

@@ -1,0 +1,82 @@
+package org.tubalabs.canai.http;
+
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
+import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
+
+@Controller
+@RequiredArgsConstructor
+@Slf4j
+class CanaiController {
+  private static final String BOARD_DEFAULTS = "board-defaults";
+  private static final String HARNESSES = "harnesses";
+  private final AppSettingsPage page;
+  private final BoardSettingsManager settings;
+  private final CodexCliSettingsService codexSettings;
+
+  @GetMapping("/settings")
+  ModelAndView settings(HttpSession session, Model model) {
+    return page.render(session, model, HttpStatus.OK, BOARD_DEFAULTS);
+  }
+
+  @PostMapping("/settings/board-defaults")
+  ModelAndView saveBoardDefaults(
+      @ModelAttribute("settingsForm") BoardSettingsForm form,
+      BindingResult binding,
+      @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      HttpSession session,
+      Model model,
+      RedirectAttributes redirect) {
+    FormToken.require(session, token, "Reopen App settings.");
+    if (binding.hasErrors()) {
+      return page.render(session, model, HttpStatus.BAD_REQUEST, BOARD_DEFAULTS);
+    }
+    try {
+      settings.saveAppSettings(form.toSettings(false));
+    } catch (final IllegalArgumentException e) {
+      return page.render(session, model, HttpStatus.BAD_REQUEST, BOARD_DEFAULTS)
+          .addObject("settingsError", e.getMessage());
+    } catch (final IOException e) {
+      log.error("Could not save app board defaults", e);
+      return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, BOARD_DEFAULTS)
+          .addObject("settingsError", "Could not save board defaults.");
+    }
+    redirect.addFlashAttribute("settingsSaved", true);
+    return new ModelAndView("redirect:/settings#board-defaults");
+  }
+
+  @PostMapping("/settings/codex")
+  ModelAndView saveCodexSettings(
+      @RequestParam(name = "codexExecutable", defaultValue = "") String executable,
+      @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      HttpSession session,
+      Model model,
+      RedirectAttributes redirect) {
+    FormToken.require(session, token, "Reopen App settings.");
+    try {
+      final String command = executable.isBlank() ? null : executable.strip();
+      codexSettings.saveCliSettings(new CodexCliSettingsDbo(command));
+    } catch (final IOException e) {
+      log.error("Could not save Codex settings", e);
+      return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, HARNESSES)
+          .addObject("codexSettingsError", "Could not save Codex settings.")
+          .addObject("codexExecutable", executable);
+    }
+    redirect.addFlashAttribute("codexSettingsSaved", true);
+    return new ModelAndView("redirect:/settings#harnesses");
+  }
+}

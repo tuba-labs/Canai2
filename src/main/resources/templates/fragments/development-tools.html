@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="settings-pane tools-pane" id="development-tools"
+         aria-labelledby="development-tools-tab" th:fragment="inventory">
+  <div class="settings-row">
+    <label class="settings-label" for="tool-filter">Filter tools</label>
+    <div class="settings-control">
+      <input id="tool-filter" type="search" placeholder="Tool name" autocomplete="off"
+             spellcheck="false" aria-controls="available-tools missing-tools">
+    </div>
+  </div>
+  <p class="tool-summary" id="tool-summary" aria-live="polite"
+     th:text="|${availableTools.size()} available · ${missingTools.size()} missing|"></p>
+  <p id="tool-empty" class="settings-note" hidden>No tools match.</p>
+  <section th:replace="~{fragments/development-tools :: group(
+      'Available', 'available-tools', ${availableTools})}"></section>
+  <section th:replace="~{fragments/development-tools :: group(
+      'Missing', 'missing-tools', ${missingTools})}"></section>
+</section>
+
+<section class="tool-group" data-tool-group th:fragment="group(title, groupId, items)"
+         th:id="${groupId}" th:hidden="${items.isEmpty()}"
+         th:attr="aria-labelledby=${groupId + '-title'}">
+  <h2 th:id="${groupId + '-title'}" th:text="${title}"></h2>
+  <table class="tool-table" aria-describedby="tool-summary"
+         th:attr="aria-labelledby=${groupId + '-title'}">
+    <colgroup><col class="tool-name-column"><col></colgroup>
+    <thead>
+      <tr><th scope="col">Tool</th><th scope="col">Status</th></tr>
+    </thead>
+    <tbody>
+      <tr th:each="tool : ${items}"
+          th:attr="data-tool-name=${tool.name},data-available=${tool.available},data-required=${tool.required}">
+        <th scope="row"><code th:text="${tool.name}"></code></th>
+        <td>
+          <span class="tool-status"
+                th:text="${tool.available ? 'Available' : (tool.required ? 'Required · missing' : 'Missing')}">
+          </span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

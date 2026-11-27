@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(|${board.name} settings|)}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page">
+  <div class="board-heading">
+    <h1 th:text="|${board.name} settings|">Board settings</h1>
+    <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Back to board</a>
+  </div>
+  <div class="settings-shell settings-pane">
+    <div th:replace="~{fragments/board-settings :: editor(
+        @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true)}"></div>
+  </div>
+</main>
+<script type="module" th:src="@{/board-settings.js}"></script>
+</body>
+</html>
