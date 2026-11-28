@@ -14,10 +14,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.BoardBaseDbo;
 import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.BoardConnectionFieldException;
+import org.tubalabs.canai.app.BoardConnectionFieldException.Field;
+import org.tubalabs.canai.app.BoardConnectionInput;
 import org.tubalabs.canai.app.StartupChecks;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitCloneUrl;
 import org.tubalabs.canai.integration.github.GitHubApp;
 import org.tubalabs.canai.integration.github.GitHubAppException;
+import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 
 @Controller
 @RequiredArgsConstructor
@@ -52,8 +57,15 @@ class BoardConnectionController {
     } catch (final FileAlreadyExistsException | DirectoryNotEmptyException e) {
       return form(session, values, HttpStatus.CONFLICT,
           "That name matches an existing board folder. Choose a different board name.");
+    } catch (final BoardConnectionFieldException e) {
+      final String fieldError = e.getField() == Field.NAME ? "nameError" : "gitPathError";
+      return form(session, values, HttpStatus.BAD_REQUEST, null)
+          .addObject(fieldError, e.getMessage());
     } catch (final IllegalArgumentException e) {
       return form(session, values, HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (final GitHubRepositoryAccessException e) {
+      return form(session, values, HttpStatus.FORBIDDEN, null)
+          .addObject("githubAccessError", e.getMessage());
     } catch (final GitCheckoutException | GitHubAppException e) {
       return form(session, values, HttpStatus.BAD_GATEWAY, e.getMessage());
     } catch (final IOException e) {
@@ -68,6 +80,10 @@ class BoardConnectionController {
     final ModelAndView page = new ModelAndView("board/add", status);
     page.addObject("form", values);
     page.addObject("error", error);
+    page.addObject("boardNamePattern", BoardConnectionInput.NAME_PATTERN);
+    page.addObject("boardNameMaxLength", BoardConnectionInput.MAX_NAME_LENGTH);
+    page.addObject("gitUrlPattern", GitCloneUrl.PATTERN);
+    page.addObject("gitUrlMaxLength", GitCloneUrl.MAX_LENGTH);
     page.addObject("githubAppConfigured", githubApp.configured());
     page.addObject("connectionToken", FormToken.forSession(session));
     return page;

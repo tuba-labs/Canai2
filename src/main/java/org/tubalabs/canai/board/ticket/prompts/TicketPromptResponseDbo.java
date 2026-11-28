@@ -1,0 +1,37 @@
+package org.tubalabs.canai.board.ticket.prompts;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.Builder;
+import lombok.NonNull;
+import org.tubalabs.canai.board.ticket.TicketChild;
+import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+
+@Builder(toBuilder = true)
+public record TicketPromptResponseDbo(
+    @NonNull TicketId ticketId,
+    @NonNull UUID id,
+    boolean successfullyCalled,
+    @NonNull String message,
+    @NonNull OffsetDateTime timestamp,
+    @NonNull Optional<EngineChoice> usedEngine,
+    @NonNull Optional<TokenUsage> tokenUse,
+    @NonNull Optional<String> sessionId) implements TicketChild {
+
+  public TicketPromptResponseDbo {
+    usedEngine.ifPresent(TicketFields::engine);
+    tokenUse.ifPresent(TicketPromptResponseDbo::requireUsage);
+    sessionId.ifPresent(value -> TicketFields.line(value, "session ID", 256));
+  }
+
+  static void requireUsage(TokenUsage usage) {
+    if (usage.inputTokens() < 0 || usage.outputTokens() < 0
+        || usage.cachedInputTokens().orElse(0) < 0) {
+      throw new IllegalArgumentException("Negative token consumption.");
+    }
+  }
+}

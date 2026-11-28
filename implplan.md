@@ -42,14 +42,14 @@ credentials are local to the host. [Donor runtime assembly](../canai/src/main/ja
 
 | Canai2 owner | Code to take from `../canai/src/main/java/local/canai` | Responsibility in the new app |
 | --- | --- | --- |
-| `TicketDbo`, `TicketService`, `TicketIdGenerator` | `board/ticket/TicketStore`, creation and field checks in `TicketEdits` | Store the immutable ticket, including title and Markdown text. Add active create, find and list operations. Reserve the new generator's dated ID across active and archived tickets, retrying collisions. Create at revision 1. |
-| `CommentService`, `AttachmentService`, `MemoryCategoryService` | Comment receipts and attachment buckets in `TicketStore`, upload handling in `TicketEdits`, normalization in `MemoryNames` | Each edit returns the updated ticket and changed item. Keep ordered `CommentDbo` entries with stable replay IDs. `AttachmentDbo` holds metadata and a distinct file reference even for equal filenames. Category edits change the ticket's assignments. |
+| `TicketDbo`, `TicketService`, `IdGenerator` | `board/ticket/TicketStore`, creation and field checks in `TicketEdits` | Store the immutable ticket, including title and Markdown text. Add active create, find and list operations. Reserve the new generator's dated ID across active and archived tickets, retrying collisions. Create at revision 1. |
+| `TicketCommentService`, `TicketAttachmentService`, `TicketMemoryCategoryService` | Comment receipts and attachment buckets in `TicketStore`, upload handling in `TicketEdits`, normalization in `MemoryNames` | Each edit returns the updated ticket and changed item. Keep ordered `TicketCommentDbo` entries with stable replay IDs. `TicketAttachmentDbo` holds metadata and a distinct file reference even for equal filenames. Category edits change the ticket's assignments. |
 | `TicketAction`, `StatusRestrictedAction`, `TicketActionManager` | User action IDs and availability in `board/ticket/TicketActionManager` | These are backend commands. The page renders a button or form for each available action. On submission the handler receives typed input and rechecks the saved state. |
 | Worker step handlers | `board/work/WorkActionManager`, `WorkAction`, `WorkStep`, `TicketQueue` | Register steps by their durable operation ID. The worker claims a ticket, runs its design, implementation or merge handler, then records the outcome. Board delivery operates on a batch of approved tickets. |
 | `TicketRunningProgressDbo`, `TicketRunningDesignService` | `board/workflow/TicketWorkState`, `ProcessingStep`, `board/ticket/TicketDesign` | Persist the current substep and Markdown design by ticket ID. Record the resumable operation and reason for waiting. The design service owns the board copy and supplies the same text for the ticket worktree and implementation prompt. |
-| `MemoryService`, `MemoryDbo`, `MemoryTicketService`, `MemorySuggestionService` | `board/learning/catalog`, `BoardMemory`, `MemoryReview`, `MemoryUpdates` | A catalog entry has an ID, categories, summary and body. The string passed to `connectTicketToMemory` is the memory ID. A link can outlive the entry. Extend the suggestion contract to retain the originating ticket, round, proposed operation, reviewed revision and decision. |
+| `MemoryService`, `MemoryDbo`, `TicketMemoryService`, `MemorySuggestionService` | `board/learning/catalog`, `BoardMemory`, `MemoryReview`, `MemoryUpdates` | A catalog entry has an ID, categories, summary and body. The string passed to `connectTicketToMemory` is the memory ID. A link can outlive the entry. Extend the suggestion contract to retain the originating ticket, round, proposed operation, reviewed revision and decision. |
 | `PromptGeneratorService`, `PromptGenerator`, `PromptType` | `infrastructure/PromptTemplate`, `board/workflow/TicketPrompts`, `board/ticket/TicketEditor`, `repository/BoardAdviceRuns` | Render the requested prompt from the ticket and its board context. |
-| `PromptService`, `PromptRequestDbo`, `PromptResponseDbo`, `EngineChoice` | `board/run/Runs`, `RunFiles`, `RunTelemetry`, `RunContinuation`, `agent/AgentHarness` and `agent/codex` | Persist each exchange by prompt ID. The runner owns invocation, raw output and recovery. The provider adapter translates model and effort, execution permissions and usage. |
+| `TicketPromptService`, `TicketPromptRequestDbo`, `TicketPromptResponseDbo`, `EngineChoice` | `board/run/Runs`, `RunFiles`, `RunTelemetry`, `RunContinuation`, `agent/AgentHarness` and `agent/codex` | Persist each exchange by prompt ID. The runner owns invocation, raw output and recovery. The provider adapter translates model and effort, execution permissions and usage. |
 | `TicketHistoryService` | Done records in `TicketStore`, transition events in `Ticket`, history reads in `repository/view` and `http/board` | Archive completed tickets and retain their design, exchanges and delivery references. Use the UTC date in each ticket ID for inclusive date-range pagination. Count and page matching IDs before loading the selected records. |
 
 Copy leaf code first, including the template renderer, resource files, Git and agent
@@ -74,7 +74,7 @@ contract makes difficult and the smallest change that would address it.
   Represent the donor's `NEEDS_INPUT` behavior with an attention reason, saved step and queued
   or waiting state attached to the owning stage. Processing feedback releases the worker.
   A post-pass failure belongs to the test workflow. The `DONE` substep of
-  `TicketRunningProgess` completes processing and hands off to `TEST`. Board-level `DONE`
+  `TicketStatus.RUNNING.substate()` completes processing and hands off to `TEST`. Board-level `DONE`
   follows the manual verdict and memory decisions.
 - **Work evidence.** Add focused Dbo records and services as each slice needs them. Preserve
   acceptance criteria, transition history, lease and retry, ticket branch, tested and deploy
@@ -111,7 +111,7 @@ Rendering returns text. The workflow owns checkpointing and the runner owns exec
 | Prompt type | Donor material | Inputs and result |
 | --- | --- | --- |
 | `TICKET_REWRITE` | `ticket-rewrite.md`, `rewrite-result.json`, `TicketEditor` | Render the submitted text and criteria with valid models, efforts and categories. Return suggestions for the editor to apply individually. |
-| `MEMORY_CHOICE` | Candidate lookup in `MemoryCatalog` and formatting in `MemoryGuidance` | Add a selection template and schema. Present relevant IDs and summaries from one catalog revision. Validate returned IDs against those candidates and save the links through `MemoryTicketService`. An empty selection is valid. |
+| `MEMORY_CHOICE` | Candidate lookup in `MemoryCatalog` and formatting in `MemoryGuidance` | Add a selection template and schema. Present relevant IDs and summaries from one catalog revision. Validate returned IDs against those candidates and save the links through `TicketMemoryService`. An empty selection is valid. |
 | `DESIGN` | `ticket-design.md`, `ticket-context.md`, `design-result.json` | Use the request, criteria, feedback, attachments and chosen memories. A valid result supplies Markdown or asks a question. |
 | `IMPLEMENTATION` | `ticket-implementation.md`, revision and follow-up fragments, `implement-result.json` | Include the original request and saved design together, branch, prior response and correction context. Validate the outcome and reviewed file manifest. Save any memory proposals for later review. |
 | `ADVICE` | `ticket-advice.md`, `attention-advice-result.json`, `BoardAdviceRuns` | Include the attention reason, failed operation and conversation. The worker can attach an explanation to its question. The user responds through Answer. |
@@ -128,7 +128,7 @@ For a design run, put the following calls on the normal worker path.
 
 1. Claim the ticket and capture its board, work round, step and catalog revision. Render
    `generatePrompt(DESIGN, ticket)`. Save the exact outgoing text and schema before launch.
-   Use `PromptService.savePromptRequest` to allocate a prompt ID and record the requested
+   Use `TicketPromptService.savePromptRequest` to allocate a prompt ID and record the requested
    engine. Resolve the ticket override and board defaults at this boundary. The proposed
    mapping uses `EngineChoice.mode` for the donor model ID. Pass workspace permissions
    independently.
@@ -137,11 +137,11 @@ For a design run, put the following calls on the normal worker path.
    new attempt its own ID. The adapter reports operational failures through `AgentException`.
    Reuse `Contracts` to validate against the schema sent,
    including the ticket ID, workflow round, phase and outcome.
-3. Complete the exchange once under its prompt ID. Extend `PromptService` to record launch
+3. Complete the exchange once under its prompt ID. Extend `TicketPromptService` to record launch
    failures and their messages (`addResponse` currently has no success argument), and to
    represent a request waiting for a response. Keep CLI success distinct from JSON validation.
    Preserve the reported engine and input, cached input and output tokens. Reuse the donor's
-   `long` token counts and optional breakdown. Use the empty `TokenUserDbo` as an immutable
+   `long` token counts and optional breakdown. Use the empty `TokenUse` as an immutable
    usage record on the response so that unavailable counts and zero usage stay distinguishable.
 4. Recheck the claimed progress version, invocation ID, round and step under the lock.
    Save a question with its attention state, or checkpoint the validated design and advance
@@ -240,7 +240,7 @@ ticket.
 Implement catalog reads and per-ticket memory links. Reuse `MemoryNames` for canonical
 categories and `MemoryGuidance` for rendering. Include assigned categories that have no
 memories yet and supply a stable order when rendering sets. Wire `MEMORY_CHOICE` and
-`DESIGN` through `PromptGeneratorService`, `PromptService` and the fixture harness.
+`DESIGN` through `PromptGeneratorService`, `TicketPromptService` and the fixture harness.
 Assemble the worker step dispatcher from an injected list as in `WorkActionManager`. Use
 `TicketQueue`, `Ownership` and `TicketWorktrees` to claim a ready ticket and open its
 worktree. Port `TicketDesignWork` and the file checks from `TicketDesign`. Save the

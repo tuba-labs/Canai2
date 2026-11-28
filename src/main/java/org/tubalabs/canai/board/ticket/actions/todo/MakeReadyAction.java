@@ -24,8 +24,6 @@ public class MakeReadyAction extends StatusRestrictedAction {
 
   @Override
   public TicketDbo execute(TicketDbo dbo) {
-    final TicketDbo build = dbo.toBuilder().ready(dbo.ready()).ready(true).build();
-    ticketService.saveTicket(build);
-    return build;
+    return ticketService.saveTicket(dbo.toBuilder().ready(true).build());
   }
 }

@@ -1,12 +1,16 @@
 package org.tubalabs.canai.integration.github;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -15,6 +19,10 @@ import org.springframework.web.client.RestClientException;
 
 @Component
 public class GitHubApp {
+  private static final Pattern APP_SLUG = Pattern.compile("[a-z0-9][a-z0-9-]*");
+  private static final Pattern INSTALLATION_PAGE = Pattern.compile(
+      "https://github\\.com/(?:organizations/[A-Za-z0-9_-]+/)?settings/installations/[0-9]+");
+
   private final GitHubAppJwt jwt;
   private final RestClient api;
 
@@ -35,19 +43,21 @@ public class GitHubApp {
   public GitHubInstallationToken authorize(GitHubRepository repository) {
     final String signature = jwt.sign();
     try {
-      final JsonNode installation = response(api.get()
+      final JsonNode installation = repositoryResponse(api.get()
           .uri("/repos/{owner}/{repo}/installation", repository.owner(), repository.name())
-          .headers(headers -> headers.setBearerAuth(signature)).retrieve());
+          .headers(headers -> headers.setBearerAuth(signature)).retrieve(),
+          "Check the clone URL or grant the GitHub App access to this repository.");
       final long id = installation.path("id").longValue();
       if (id <= 0) {
         throw new GitHubAppException("GitHub did not return an installation ID.");
       }
-      final JsonNode access = response(api.post()
+      final JsonNode access = repositoryResponse(api.post()
           .uri("/app/installations/{id}/access_tokens", id)
           .headers(headers -> headers.setBearerAuth(signature))
           .contentType(MediaType.APPLICATION_JSON)
           .body(Map.of("repositories", List.of(repository.name()),
-              "permissions", Map.of("contents", "read"))).retrieve());
+              "permissions", Map.of("contents", "read"))).retrieve(),
+          "Review this repository's access and the app's Contents permission on GitHub.");
       final String token = access.path("token").textValue();
       if (token == null || token.isBlank()) {
         throw new GitHubAppException("GitHub did not return an installation access token.");
@@ -56,6 +66,46 @@ public class GitHubApp {
     } catch (final RestClientException e) {
       throw new GitHubAppException("Could not reach GitHub or read its response. Try again.", e);
     }
+  }
+
+  public URI accessPage(Optional<GitHubRepository> repository) {
+    final String signature = jwt.sign();
+    try {
+      return repository.flatMap(repo -> settingsPage("/orgs/{owner}/installation",
+              repo.owner(), signature).or(() -> settingsPage("/users/{owner}/installation",
+              repo.owner(), signature)))
+          .orElseGet(() -> installPage(signature));
+    } catch (final RestClientException e) {
+      throw new GitHubAppException("Could not reach GitHub or read its response. Try again.", e);
+    }
+  }
+
+  private Optional<URI> settingsPage(String endpoint, String owner, String signature) {
+    return api.get().uri(endpoint, owner).headers(headers -> headers.setBearerAuth(signature))
+        .exchange((request, response) -> {
+          final HttpStatusCode status = response.getStatusCode();
+          if (status.value() == 404) {
+            return Optional.empty();
+          }
+          if (!status.is2xxSuccessful()) {
+            throw new GitHubAppException(errorForStatus(status.value()));
+          }
+          final String url = requireBody(response.bodyTo(JsonNode.class)).path("html_url").asText();
+          if (!INSTALLATION_PAGE.matcher(url).matches()) {
+            throw new GitHubAppException("GitHub did not return an installation settings URL.");
+          }
+          return Optional.of(URI.create(url));
+        });
+  }
+
+  private URI installPage(String signature) {
+    final JsonNode app = requireBody(api.get().uri("/app")
+        .headers(headers -> headers.setBearerAuth(signature)).retrieve().body(JsonNode.class));
+    final String slug = app.path("slug").asText();
+    if (!APP_SLUG.matcher(slug).matches()) {
+      throw new GitHubAppException("GitHub did not return the app name for installation.");
+    }
+    return URI.create("https://github.com/apps/" + slug + "/installations/new");
   }
 
   static RestClient.Builder configure(RestClient.Builder builder) {
@@ -71,14 +121,19 @@ public class GitHubApp {
     return switch (code) {
       case 301, 302, 307, 308 -> "Use the repository's current GitHub clone URL.";
       case 401 -> "GitHub rejected the app credentials. Check the app ID and private key.";
-      case 403, 404, 422 ->
-          "Give the GitHub App access to this repository with Contents read permission.";
       default -> "GitHub App request failed (HTTP " + code + ").";
     };
   }
 
-  private static JsonNode response(RestClient.ResponseSpec response) {
-    final JsonNode body = response.body(JsonNode.class);
+  private static JsonNode repositoryResponse(RestClient.ResponseSpec response, String message) {
+    return requireBody(response.onStatus(
+        status -> status.value() == 403 || status.value() == 404 || status.value() == 422,
+        (request, error) -> {
+          throw new GitHubRepositoryAccessException(message);
+        }).body(JsonNode.class));
+  }
+
+  private static JsonNode requireBody(JsonNode body) {
     if (body == null) {
       throw new GitHubAppException("GitHub returned an empty response.");
     }

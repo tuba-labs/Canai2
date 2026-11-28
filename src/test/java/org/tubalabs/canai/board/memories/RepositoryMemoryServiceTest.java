@@ -1,0 +1,82 @@
+package org.tubalabs.canai.board.memories;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class RepositoryMemoryServiceTest {
+  @TempDir
+  Path checkout;
+
+  @Test
+  void loadsTheFirstLineAsCategoriesAndReturnsEachMatchingMemoryOnce() throws IOException {
+    final Path directory = Files.createDirectories(checkout.resolve(".canai/memories"));
+    final String detail = "First line\r\n" + "a".repeat(189);
+    Files.writeString(directory.resolve("workflow.md"), "Git, UI\r\n" + detail);
+    Files.writeString(directory.resolve("build.md"), "Build\nRun tests.");
+    Files.writeString(directory.resolve("uncategorized"), "\nGeneral note.");
+    Files.createFile(directory.resolve(".gitkeep"));
+
+    final MemoryService service = MemoryService.open(checkout);
+
+    final MemoryDbo regular = new MemoryDbo("workflow.md", false, List.of("Git", "UI"),
+        "First line", detail.replace("\r\n", "\n"));
+    assertThat(service.getMemoriesByCategory(List.of("Git", "UI", "Git"))).containsExactly(regular);
+    assertThat(service.getMemoriesByCategory(List.of())).isEmpty();
+    assertThat(service.listCategories()).containsExactly("Build", "Git", "UI");
+    assertThat(service.getMemories()).containsExactlyInAnyOrder(regular,
+        new MemoryDbo("build.md", true, List.of("Build"), "Run tests.", "Run tests."),
+        new MemoryDbo("uncategorized", true, List.of(), "General note.", "General note."));
+  }
+
+  @Test
+  void classifiesSavesAndKeepsEditsAndDeletionsInSyncWithTheCheckout() throws IOException {
+    final MemoryService service = MemoryService.open(checkout);
+    final Path file = checkout.resolve(".canai/memories/build.md");
+    final String fact = "\uD83D\uDCDD".repeat(199);
+    final MemoryDbo draft = new MemoryDbo("build.md", false, List.of("Build", "Java"), "", fact);
+
+    service.saveMemory(draft);
+
+    assertThat(Files.readString(file)).isEqualTo("Build, Java\n" + fact);
+    assertThat(service.getMemories()).containsExactly(
+        draft.toBuilder().isFact(true).memorySummary(fact).build());
+
+    final String detail = "First line\n" + "a".repeat(189);
+    service.saveMemory(draft.toBuilder().category(List.of("Git")).isFact(true)
+        .memory(detail).build());
+
+    assertThat(Files.readString(file)).isEqualTo("Git\n" + detail);
+    assertThat(service.getMemories()).containsExactly(
+        new MemoryDbo("build.md", false, List.of("Git"), "First line", detail));
+    assertThat(service.listCategories()).containsExactly("Git");
+    assertThat(MemoryService.open(checkout).getMemories()).isEqualTo(service.getMemories());
+
+    service.deleteMemory(draft);
+
+    assertThat(file).doesNotExist();
+    assertThat(service.getMemories()).isEmpty();
+    assertThat(MemoryService.open(checkout).getMemories()).isEmpty();
+  }
+
+  @Test
+  void aFailedWriteLeavesTheSavedMemoryIntact() throws IOException {
+    final MemoryService service = MemoryService.open(checkout);
+    final MemoryDbo saved = new MemoryDbo("build.md", true, List.of("Build"), "Run tests.",
+        "Run tests.");
+    service.saveMemory(saved);
+
+    final MemoryDbo invalid = saved.toBuilder().memory("\uD800").build();
+    assertThatThrownBy(() -> service.saveMemory(invalid)).isInstanceOf(UncheckedIOException.class);
+    assertThat(service.getMemories()).containsExactly(saved);
+    assertThat(Files.readString(checkout.resolve(".canai/memories/build.md")))
+        .isEqualTo("Build\nRun tests.");
+  }
+}

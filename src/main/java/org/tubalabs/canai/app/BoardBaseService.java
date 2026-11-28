@@ -10,6 +10,7 @@ import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.BoardConnectionFieldException.Field;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.github.GitHubApp;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
@@ -63,8 +64,12 @@ public class BoardBaseService {
 
   private BoardBaseDbo cloneBoard(BoardBaseDbo board, Path destination) {
     final Optional<Path> identity = Optional.ofNullable(board.sshKey()).map(Path::of);
-    final Optional<GitHubRepository> github = identity.isEmpty()
-        ? GitHubRepository.fromCloneUrl(board.gitPath()) : Optional.empty();
+    final Optional<GitHubRepository> github;
+    try {
+      github = identity.isEmpty() ? GitHubRepository.fromCloneUrl(board.gitPath()) : Optional.empty();
+    } catch (final IllegalArgumentException e) {
+      throw new BoardConnectionFieldException(Field.GIT_URL, e);
+    }
     if (github.isEmpty()) {
       git.cloneRepository(board.gitPath(), identity, destination);
       return board;

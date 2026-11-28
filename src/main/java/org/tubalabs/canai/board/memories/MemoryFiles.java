@@ -1,0 +1,120 @@
+package org.tubalabs.canai.board.memories;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.tubalabs.canai.tools.CanaiDirectory;
+import org.tubalabs.canai.tools.PortableFilename;
+
+final class MemoryFiles {
+  private final Path root;
+  private final Path directory;
+
+  MemoryFiles(Path checkout) {
+    this(checkout, CanaiDirectory.NAME + "/memories");
+  }
+
+  MemoryFiles(Path root, String relativeDirectory) {
+    this.root = root.toAbsolutePath().normalize();
+    directory = this.root.resolve(relativeDirectory);
+  }
+
+  Path path(String filename) {
+    if (!PortableFilename.valid(filename)) {
+      throw new IllegalArgumentException("Invalid memory filename: " + filename);
+    }
+    return directory.resolve(filename);
+  }
+
+  Map<Path, MemoryDbo> load() throws IOException {
+    final Map<Path, MemoryDbo> memories = new LinkedHashMap<>();
+    if (!directoryExists()) {
+      return memories;
+    }
+    try (final Stream<Path> entries = Files.list(directory)) {
+      for (final Path file : entries.sorted().toList()) {
+        final String filename = file.getFileName().toString();
+        if (!filename.startsWith(".") && Files.isRegularFile(file, NOFOLLOW_LINKS)) {
+          memories.put(file, read(file, filename));
+        }
+      }
+    } catch (final UncheckedIOException e) {
+      throw e.getCause();
+    }
+    return memories;
+  }
+
+  private MemoryDbo read(Path file, String filename) throws IOException {
+    try (final InputStream input = Files.newInputStream(file, NOFOLLOW_LINKS)) {
+      path(filename);
+      final ByteBuffer bytes = ByteBuffer.wrap(input.readAllBytes());
+      return MemoryFile.read(filename, UTF_8.newDecoder().decode(bytes).toString());
+    } catch (final IllegalArgumentException | IOException e) {
+      throw new IOException("Could not read memory from " + file, e);
+    }
+  }
+
+  void save(Path file, MemoryDbo memory) throws IOException {
+    if (!directoryExists()) {
+      Files.createDirectories(directory);
+    }
+    requireRegularFileIfPresent(file);
+    final Path temporary = Files.createTempFile(directory, ".memory-", ".tmp");
+    try {
+      Files.writeString(temporary, MemoryFile.write(memory));
+      try {
+        Files.move(temporary, file, ATOMIC_MOVE, REPLACE_EXISTING);
+      } catch (final AtomicMoveNotSupportedException e) {
+        Files.move(temporary, file, REPLACE_EXISTING);
+      }
+    } finally {
+      Files.deleteIfExists(temporary);
+    }
+  }
+
+  void delete(Path file) throws IOException {
+    if (directoryExists()) {
+      requireRegularFileIfPresent(file);
+      Files.deleteIfExists(file);
+    }
+  }
+
+  private boolean directoryExists() throws IOException {
+    final Path parent = root.getParent();
+    if ((parent != null && Files.isSymbolicLink(parent)) || !isDirectory(root)) {
+      throw new IOException("Memory storage requires a directory at " + root);
+    }
+    return isDirectory(directory.getParent()) && isDirectory(directory);
+  }
+
+  private static boolean isDirectory(Path path) throws IOException {
+    try {
+      if (!Files.readAttributes(path, BasicFileAttributes.class, NOFOLLOW_LINKS).isDirectory()) {
+        throw new IOException("Expected a directory at " + path);
+      }
+      return true;
+    } catch (final NoSuchFileException e) {
+      return false;
+    }
+  }
+
+  private static void requireRegularFileIfPresent(Path file) throws IOException {
+    if (Files.exists(file, NOFOLLOW_LINKS) && !Files.isRegularFile(file, NOFOLLOW_LINKS)) {
+      throw new IOException("Expected a regular memory file at " + file);
+    }
+  }
+}

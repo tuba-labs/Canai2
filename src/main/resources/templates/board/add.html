@@ -5,23 +5,39 @@
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page">
   <h1>Add board</h1>
-  <form class="board-form settings-shell settings-pane" method="post" th:action="@{/boards}">
+  <form class="board-form settings-shell settings-pane settings-editor" method="post" th:action="@{/boards}">
     <input type="hidden" name="connectionToken" th:value="${connectionToken}">
     <p class="board-form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
     <section class="settings-group" aria-label="Board details">
       <div class="settings-row">
         <label class="settings-label" for="board-name">Board name</label>
-        <div class="settings-control">
-          <input id="board-name" name="name" required maxlength="100" th:value="${form.name}">
+        <div class="settings-control" th:with="invalid=${nameError != null}">
+          <input id="board-name" name="name" data-board-field required th:maxlength="${boardNameMaxLength}"
+                 th:pattern="${boardNamePattern}" th:value="${form.name}"
+                 title="Use only letters, numbers, spaces, hyphens, and underscores. Include a letter or number."
+                 th:attr="aria-invalid=${invalid ? 'true' : null},
+                          aria-describedby=${invalid ? 'board-name-error' : 'board-name-help'}">
+          <p id="board-name-help" class="settings-note" th:hidden="${invalid}">
+            Use letters, numbers, spaces, hyphens, or underscores.
+          </p>
+          <p id="board-name-error" class="settings-note field-error" role="alert"
+             th:hidden="${!invalid}" th:text="${nameError}"></p>
         </div>
       </div>
       <div class="settings-row">
         <label class="settings-label" for="board-git">Git clone URL</label>
-        <div class="settings-control">
-          <input id="board-git" name="gitPath" required maxlength="2048"
-                 placeholder="https://github.com/owner/board.git" aria-describedby="board-git-help"
-                 spellcheck="false" autocapitalize="none" th:value="${form.gitPath}">
-          <p id="board-git-help" class="settings-note">SSH and HTTPS clone URLs are supported.</p>
+        <div class="settings-control" th:with="invalid=${gitPathError != null}">
+          <input id="board-git" name="gitPath" data-board-field required th:maxlength="${gitUrlMaxLength}"
+                 th:pattern="${gitUrlPattern}" placeholder="https://github.com/owner/board.git"
+                 title="Enter a repository clone URL, such as https://github.com/owner/board.git."
+                 spellcheck="false" autocapitalize="none" th:value="${form.gitPath}"
+                 th:attr="aria-invalid=${invalid ? 'true' : null},
+                          aria-describedby=${invalid ? 'board-git-error' : 'board-git-help'}">
+          <p id="board-git-error" class="settings-note field-error" role="alert"
+             th:hidden="${!invalid}" th:text="${gitPathError}"></p>
+          <p id="board-git-help" class="settings-note" th:hidden="${invalid}">
+            Canai uses a GitHub App installation token for GitHub clone URLs.
+          </p>
         </div>
       </div>
     </section>
@@ -29,20 +45,22 @@
       <dl class="settings-row">
         <dt class="settings-label">GitHub App</dt>
         <dd class="runtime-value settings-control">
+          <th:block th:if="${githubAppConfigured}">
+            <p class="settings-note field-error" role="alert"
+               th:if="${githubAccessError != null}" th:text="${githubAccessError}"></p>
+            <a class="secondary-action" th:class="${githubAccessError != null ? 'primary-action' : 'secondary-action'}"
+               th:href="@{/boards/github-access(gitPath=${form.gitPath})}"
+               target="_blank" rel="noopener noreferrer" data-github-access
+               aria-describedby="github-access-help">Grant access on GitHub</a>
+            <p id="github-access-help" class="settings-note">
+              Select the repository in the GitHub window, then return here and select <strong>Connect board</strong>.
+            </p>
+          </th:block>
           <p th:unless="${githubAppConfigured}">
             To connect GitHub repositories, configure the GitHub App on the Canai server.
           </p>
           <p class="settings-note" th:unless="${githubAppConfigured}">
             Set <code>CANAI_GITHUB_APP_ID</code> and <code>CANAI_GITHUB_APP_PRIVATE_KEY_FILE</code>.
-          </p>
-          <p class="settings-note">
-            Give the app access to this repository. Set <strong>Contents</strong> to
-            <strong>Read and write</strong> for future pushes.
-          </p>
-          <p class="settings-note">
-            <a href="https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app">
-              GitHub App installation guide
-            </a>
           </p>
         </dd>
       </dl>
@@ -53,5 +71,7 @@
     </div>
   </form>
 </main>
+<script type="module" th:src="@{/board-form-validation.js}"></script>
+<script type="module" th:src="@{/board-github-access.js}"></script>
 </body>
 </html>

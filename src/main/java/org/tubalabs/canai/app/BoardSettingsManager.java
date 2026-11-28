@@ -9,6 +9,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -79,7 +80,7 @@ public class BoardSettingsManager {
 
   private Path boardSettingsFile(BoardBaseDbo board) throws IOException {
     final Path checkout = boards.checkoutDirectory(board);
-    final Path settingsDirectory = checkout.resolve(".canai");
+    final Path settingsDirectory = checkout.resolve(CanaiDirectory.NAME);
     if (!Files.isDirectory(checkout, LinkOption.NOFOLLOW_LINKS)
         || Files.isSymbolicLink(checkout.getParent())
         || Files.isSymbolicLink(settingsDirectory)) {

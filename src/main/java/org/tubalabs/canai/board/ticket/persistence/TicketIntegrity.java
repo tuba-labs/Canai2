@@ -1,0 +1,77 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketDataException;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.problems.Problem;
+import org.tubalabs.canai.problems.ProblemLevel;
+
+@RequiredArgsConstructor
+final class TicketIntegrity {
+  private final TicketGitRepoStorage store;
+  private final TicketBoard board;
+
+  List<Problem> inspect() {
+    board.indexed(() -> {
+      for (final TicketId id : board.locations.allIds()) {
+        try {
+          board.at(id, dir -> {
+            store.tickets().find(id);
+            store.attachments().list(id);
+            store.comments().list(id);
+            store.prompts().history(id);
+            store.categories().list(id);
+            store.memories().list(id);
+            final List<UUID> goals = store.goals().list(id, true).stream()
+                .map(TicketTestableGoalDbo::id).toList();
+            store.testResponses().history(id, goals);
+            return null;
+          });
+        } catch (final TicketDataException e) {
+          // The read has registered the affected path. Other tickets remain inspectable.
+        }
+      }
+      return null;
+    });
+    return board.problems.problems();
+  }
+
+  List<Problem> unresolved(MemoryService catalog) {
+    final Set<String> memoryIds = catalog.getMemories().stream().map(MemoryDbo::memoryId)
+        .collect(Collectors.toSet());
+    final Set<String> categoryIds = Set.copyOf(catalog.listCategories());
+    final List<Problem> result = new ArrayList<>();
+    for (final TicketId id : board.indexed(board.locations::allIds)) {
+      try {
+        for (final ConnectedMemoryDbo link : store.memories().list(id)) {
+          if (!memoryIds.contains(link.memoryId())) {
+            result.add(missing(id, "memory", link.id(), link.memoryId()));
+          }
+        }
+        for (final TicketMemoryCategoryDbo link : store.categories().list(id)) {
+          if (!categoryIds.contains(link.categoryId())) {
+            result.add(missing(id, "category", link.id(), link.categoryId()));
+          }
+        }
+      } catch (final TicketDataException e) {
+        // Storage problems are reported separately from missing catalog entries.
+      }
+    }
+    return List.copyOf(result);
+  }
+
+  private static Problem missing(TicketId ticket, String kind, UUID link, String target) {
+    return new Problem(ticket + "/" + kind + "/" + link,
+        "Ticket " + ticket + " references a missing " + kind + ": " + target, ProblemLevel.WARN);
+  }
+}

@@ -7,16 +7,10 @@
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
 <main th:if="${board != null}">
-  <div class="board-heading">
-    <h1 th:text="${board.name}">Board</h1>
-    <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}">Board settings</a>
+  <div class="board-actions">
+    <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}"
+       th:title="${board.gitPath}">Board settings</a>
   </div>
-  <dl class="panel board-connection">
-    <dt>Git repository</dt>
-    <dd><code th:text="${board.gitPath}"></code></dd>
-    <dt>Local folder</dt>
-    <dd><code th:text="${checkoutFolder}"></code></dd>
-  </dl>
   <div class="lanes">
     <section class="lane" data-stage="TODO" aria-labelledby="todo-title">
       <h2 id="todo-title">To do</h2>

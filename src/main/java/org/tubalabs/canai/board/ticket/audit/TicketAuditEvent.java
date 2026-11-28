@@ -1,0 +1,17 @@
+package org.tubalabs.canai.board.ticket.audit;
+
+public enum TicketAuditEvent {
+  CREATED,
+  VIEWED_TICKET,
+  EDITED_TICKET,
+  READIED_TICKET,
+  RAN_ACTION,
+  ADDED_ATTACHMENT,
+  NEW_STATE,
+  NEW_SUB_STATE,
+  ADDED_CATEGORY,
+  REMOVED_CATEGORY,
+  ADDED_COMMENT,
+  ADDED_PROMPT,
+
+}

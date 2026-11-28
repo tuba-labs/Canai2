@@ -21,6 +21,49 @@ For all UI changes, use the ui-design skill.
 - Use Lombok to remove routine code while keeping the class contract visible.
 - If that is persisted to disc use Dbo pattern from the existing source (clean record + service)
 - When creating mutated variants of immutable objects use lomboks toBuilder and mutate only the expected field.
+- Persist every one-to-many relationship independently. Each child has a repository
+  and a stable typed parent key. Load and compose related records explicitly, using
+  bulk reads when needed. Parent DBOs contain no child collections, lazy loaders or
+  cascading writes.
+
+## Repository ticket storage
+
+- Use `CanaiDirectory.NAME` for `.canai`. Board data lives in the source checkout.
+  `BoardTicketManager.forBoard` supplies the repositories and locks for that board.
+- Keep active tickets in `.canai/tickets/{id}`. Completing a ticket moves its whole
+  directory to `.canai/tickets_done/{completion-yyyy-MM}/{id}`. Reopening moves it
+  back. Reserve the full UTC-dated `TicketIdGenerator` candidate across both locations
+  while creating the ticket. Retry collisions. The six-character suffix is for display.
+- Store core metadata in `ticket.yml` and description in `description.md`. Create
+  child directories on demand under `attachments`, `comments`, `prompts`, `categories`,
+  `memories` and `testableGoals`. Use stable YAML fields and canonical status names.
+  Store free-form text in adjacent UTF-8 files. Each ticket's `.gitattributes`
+  preserves exact content and upload bytes across Git line-ending conversions.
+- Resolve attachments by ticket and attachment ID. Memory associations refer to the
+  catalog filename or category name. Their directory UUID derives from the full
+  ticket ID, the type of link and that catalog identifier.
+  Missing targets stay linked and are reported in Problems.
+- Core edits check and advance `TicketDbo.version`, starting at one. Child writes
+  leave it alone. All operations on a ticket share its lock with archive and reopen.
+  Comments capture their creation state. Entering `TEST` advances `responseVersion`
+  once. Only that open iteration accepts human test edits. Each goal response at
+  `testableGoals/{goal}/responses/{version}` includes its tested text and comment.
+  Archive goals with history. AI verification evidence belongs in a separate record.
+- Save the exact credential-free prompt before invocation. Each retry gets a new
+  exchange UUID. Its optional, write-once response records the harness outcome and
+  only supplied telemetry. A context Git revision can identify referenced memory
+  files. Keep raw events, environment and authentication data out of ticket history.
+  The harness run directory owns verbose execution logs.
+- Listings cache core headers by file identity, size and modification time. After
+  an external checkout, merge or manual repair, call `BoardTicketManager.refresh(board)`
+  to rebuild the locations, invalidate headers, reload the memory catalog and clear
+  old storage Problems.
+- Interrupted writes block only their ticket. Inspect the Git-ignored
+  `.canai/.ticket-work/{id}` alongside the live files. Before `plan.yml` is published,
+  changes are staged only. The plan names the source, destination, writes and removals.
+  `old/` holds replaced files and any published removals. `new/` holds pending files.
+  `committed` marks completed publication. Preserve a copy, finish or reverse the
+  recorded changes and directory move, then move the reviewed journal aside and refresh.
 
 ## Dependencies and extension points
 

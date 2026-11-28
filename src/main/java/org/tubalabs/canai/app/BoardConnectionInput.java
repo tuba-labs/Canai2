@@ -1,25 +1,29 @@
 package org.tubalabs.canai.app;
 
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.tubalabs.canai.app.BoardConnectionFieldException.Field;
+import org.tubalabs.canai.integration.git.GitCloneUrl;
 
-final class BoardConnectionInput {
-  private static final Pattern SSH_REMOTE =
-      Pattern.compile("[A-Za-z0-9_][A-Za-z0-9._-]*@"
-          + "(?:[A-Za-z0-9_][A-Za-z0-9._-]*|\\[[0-9A-Fa-f:]+\\]):\\S+");
+public final class BoardConnectionInput {
+  public static final int MAX_NAME_LENGTH = 100;
+  public static final String NAME_PATTERN = "(?=.*[\\p{L}\\p{N}])[\\p{L}\\p{M}\\p{N} _\\-]+";
+  private static final Pattern NAME = Pattern.compile(NAME_PATTERN);
 
   private BoardConnectionInput() {
   }
 
   static BoardBaseDbo validate(BoardBaseDbo input) {
-    final String boardName = Objects.toString(input.name(), "").strip();
-    if (boardName.isBlank() || boardName.length() > 100) {
-      throw new IllegalArgumentException("Enter a board name of up to 100 characters.");
+    final String name = Objects.toString(input.name(), "");
+    if (name.length() > MAX_NAME_LENGTH || !NAME.matcher(name).matches()) {
+      throw new BoardConnectionFieldException(Field.NAME,
+          "Enter up to " + MAX_NAME_LENGTH + " letters, numbers, spaces, hyphens, or underscores. "
+              + "Include at least one letter or number.");
     }
+    final String boardName = name.strip();
     final String id = input.id() == null ? BoardFolders.idFromName(boardName) : input.id().strip();
     if (!BoardFolders.validName(id)) {
       throw new IllegalArgumentException(
@@ -30,35 +34,16 @@ final class BoardConnectionInput {
     if (!BoardFolders.validCheckoutPath(id, checkout)) {
       throw new IllegalArgumentException("The checkout must be a subfolder of boards/" + id + ".");
     }
-    final String url = Objects.toString(input.gitPath(), "").strip();
-    if (!validGitUrl(url)) {
-      throw new IllegalArgumentException("Enter an SSH or HTTPS repository clone URL.");
+    final String gitPath = Objects.toString(input.gitPath(), "");
+    if (!GitCloneUrl.isValid(gitPath)) {
+      throw new BoardConnectionFieldException(Field.GIT_URL,
+          "Enter a valid SSH or HTTPS repository clone URL.");
     }
+    final String url = gitPath.strip();
     final String sshKey = Objects.toString(input.sshKey(), "").strip();
     final String key = sshKey.isEmpty() ? null : keyPath(sshKey, url).toString();
     return input.toBuilder().id(id).name(boardName).gitPath(url).sshKey(key)
         .localFolder(checkout).githubInstallationId(null).build();
-  }
-
-  private static boolean validGitUrl(String url) {
-    if (url.length() > 2048 || url.chars().anyMatch(Character::isISOControl)) {
-      return false;
-    }
-    if (SSH_REMOTE.matcher(url).matches()) {
-      return true;
-    }
-    try {
-      final URI uri = URI.create(url);
-      final boolean ssh = "ssh".equals(uri.getScheme());
-      final String user = uri.getRawUserInfo();
-      return (ssh || "https".equals(uri.getScheme()))
-          && uri.getHost() != null && !uri.getHost().startsWith("-")
-          && uri.getRawPath() != null && uri.getRawPath().length() > 1
-          && uri.getRawQuery() == null && uri.getRawFragment() == null
-          && (user == null || ssh && user.matches("[A-Za-z0-9_][A-Za-z0-9._-]*"));
-    } catch (final IllegalArgumentException e) {
-      return false;
-    }
   }
 
   private static Path keyPath(String input, String url) {

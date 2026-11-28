@@ -1,0 +1,38 @@
+package org.tubalabs.canai.board.ticket.prompts;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.NonNull;
+import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+/**
+ * History metadata. Message bodies are read through the request and response repositories.
+ */
+public record TicketPromptExchange(Request request, Optional<Response> response) {
+
+  public record Request(@NonNull TicketId ticketId, @NonNull UUID id, @NonNull PromptType type,
+                        @NonNull EngineChoice requestedEngine, @NonNull OffsetDateTime timestamp,
+                        @NonNull Optional<String> contextRevision) {
+    public Request {
+      TicketFields.engine(requestedEngine);
+      contextRevision.ifPresent(TicketPromptRequestDbo::requireRevision);
+    }
+  }
+
+  public record Response(@NonNull TicketId ticketId, @NonNull UUID id, boolean successfullyCalled,
+                         @NonNull OffsetDateTime timestamp,
+                         @NonNull Optional<EngineChoice> usedEngine,
+                         @NonNull Optional<TokenUsage> tokenUse,
+                         @NonNull Optional<String> sessionId) {
+    public Response {
+      usedEngine.ifPresent(TicketFields::engine);
+      tokenUse.ifPresent(TicketPromptResponseDbo::requireUsage);
+      sessionId.ifPresent(value -> TicketFields.line(value, "session ID", 256));
+    }
+  }
+}

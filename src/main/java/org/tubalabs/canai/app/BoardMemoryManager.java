@@ -1,0 +1,70 @@
+package org.tubalabs.canai.app;
+
+import jakarta.annotation.PostConstruct;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
+
+/** Opens one memory service per source checkout. */
+@Service
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+@Slf4j
+public class BoardMemoryManager {
+  private final BoardBaseStore boards;
+  private final Map<Path, MemoryService> services = new HashMap<>();
+  private final Map<Path, MemorySuggestionService> suggestions = new HashMap<>();
+
+  @PostConstruct
+  void loadRegisteredBoards() {
+    final List<BoardBaseDbo> registered;
+    try {
+      registered = boards.list();
+    } catch (final IOException e) {
+      log.warn("Could not list boards while loading memories", e);
+      return;
+    }
+    for (final BoardBaseDbo board : registered) {
+      try {
+        forBoard(board);
+      } catch (final IOException e) {
+        log.warn("Could not load memories for board {}", board.id(), e);
+      }
+    }
+  }
+
+  public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
+    final Path checkout = boards.checkoutDirectory(board);
+    return memories(checkout);
+  }
+
+  public synchronized MemorySuggestionService suggestionsForBoard(BoardBaseDbo board)
+      throws IOException {
+    final Path checkout = boards.checkoutDirectory(board);
+    final MemorySuggestionService existing = suggestions.get(checkout);
+    if (existing != null) {
+      return existing;
+    }
+    final MemorySuggestionService loaded =
+        MemorySuggestionService.open(checkout.getParent(), memories(checkout));
+    suggestions.put(checkout, loaded);
+    return loaded;
+  }
+
+  private MemoryService memories(Path checkout) throws IOException {
+    final MemoryService existing = services.get(checkout);
+    if (existing != null) {
+      return existing;
+    }
+    final MemoryService loaded = MemoryService.open(checkout);
+    services.put(checkout, loaded);
+    return loaded;
+  }
+}

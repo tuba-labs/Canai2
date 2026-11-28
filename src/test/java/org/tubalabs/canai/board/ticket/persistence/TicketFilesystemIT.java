@@ -1,0 +1,104 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketStatus;
+import org.tubalabs.canai.board.ticket.TicketStorageException;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+@Tag("manual-integration")
+class TicketFilesystemIT extends TicketRepositoryFixture {
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void rejectsDirectoryJunctionsWithoutTouchingTheirTarget() throws Exception {
+    final TicketDbo ticket = create();
+    final Path dir = active(ticket.id());
+    final Path outside = Files.createDirectory(checkout.resolve("outside"));
+    final Path junction = dir.resolve("comments");
+    run(dir, "cmd.exe", "/d", "/c", "mklink", "/J", "comments", "..\\..\\..\\outside");
+    try {
+      assertThatThrownBy(() -> store.comments().add(ticket.id(), "Petter", "escape"))
+          .isInstanceOf(TicketStorageException.class);
+      assertThat(store.problems()).anyMatch(problem -> problem.problemId().endsWith("comments"));
+      assertThat(outside).isEmptyDirectory();
+    } finally {
+      Files.delete(junction);
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void retainsBothGenerationsWhenAFileLockInterruptsAnArchiveCommit() throws IOException {
+    final TicketDbo ticket = create();
+    assertThat(store.tickets().listActive()).containsExactly(ticket.metadata());
+    final Path dir = active(ticket.id());
+    final Path metadata = dir.resolve("ticket.yml");
+    try (final FileInputStream handle = new FileInputStream(metadata.toFile())) {
+      assertThat(handle.read()).isNotNegative();
+      assertThatThrownBy(() -> store.tickets().saveTicket(ticket.toBuilder()
+          .status(TicketStatus.DONE).text("Proposed edit").build()))
+          .isInstanceOf(TicketStorageException.class);
+    }
+    open();
+    assertThat(store.tickets().listActive()).isEmpty();
+    assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
+    final Path pending = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
+    assertThat(Files.readString(pending.resolve("plan.yml")))
+        .contains("update", "tickets_done/2026-11/", ticket.id().value());
+    assertThat(Files.readString(dir.resolve("description.md"))).isEqualTo("Proposed edit");
+    assertThat(Files.readString(pending.resolve("new/ticket.yml"))).contains("DONE");
+    Files.copy(pending.resolve("old/description.md"), dir.resolve("description.md"),
+        REPLACE_EXISTING);
+    Files.copy(pending.resolve("old/ticket.yml"), metadata, REPLACE_EXISTING);
+    Files.move(pending, checkout.resolve("reviewed-write"));
+    store.refresh();
+    assertThat(store.tickets().find(ticket.id())).contains(ticket);
+    assertThat(store.problems()).isEmpty();
+  }
+
+  @Test
+  void gitCheckoutPreservesUploadBytesAndExactPromptLineEndings() throws Exception {
+    final TicketDbo ticket = create();
+    final byte[] content = "text upload\nwith\r\nmixed endings\n".getBytes(UTF_8);
+    final TicketAttachmentDbo upload = store.attachments().add(ticket.id(), "Petter", "notes.txt",
+        "text/plain", new ByteArrayInputStream(content));
+    final TicketPromptRequestDbo request = store.prompts().create(ticket.id(), PromptType.DESIGN,
+        ENGINE, "a\nb\r\n", Optional.empty());
+    run(checkout, "git", "init", "--quiet");
+    run(checkout, "git", "-c", "core.autocrlf=true", "add", ".canai");
+    run(checkout, "git", "check-ignore", "--quiet", ".canai/.ticket-work/example");
+    final Path dir = active(ticket.id());
+    Files.delete(dir.resolve("attachments").resolve(upload.id().toString()).resolve("notes.txt"));
+    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("request.txt"));
+    run(checkout, "git", "-c", "core.autocrlf=true", "checkout-index", "--all", "--force");
+    store.refresh();
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    store.attachments().copyContent(ticket.id(), upload.id(), bytes);
+    assertThat(bytes.toByteArray()).isEqualTo(content);
+    assertThat(store.prompts().find(ticket.id(), request.id())).contains(request);
+  }
+
+  private static void run(Path dir, String... args) throws Exception {
+    final Process process = new ProcessBuilder(args).directory(dir.toFile())
+        .redirectErrorStream(true).start();
+    final String output = new String(process.getInputStream().readAllBytes(), UTF_8);
+    assertThat(process.waitFor()).as(output).isZero();
+  }
+}

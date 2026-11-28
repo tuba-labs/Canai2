@@ -40,7 +40,6 @@ class BoardController {
     final BoardBaseDbo board = boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     model.addAttribute("board", board);
-    model.addAttribute("checkoutFolder", boards.checkoutFolder(board));
     return "board/index";
   }
 }

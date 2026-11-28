@@ -1,0 +1,149 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
+
+/**
+ * Indexes directory identities, including occupied IDs whose records cannot be read.
+ */
+final class TicketLocations {
+  private final TicketFiles files;
+  private final TicketProblems problems;
+  private final Path active;
+  private final Path archive;
+  private final Map<TicketId, List<Path>> locations = new ConcurrentHashMap<>();
+  private boolean complete;
+
+  TicketLocations(TicketFiles files, TicketProblems problems) {
+    this.files = files;
+    this.problems = problems;
+    active = files.activeTickets();
+    archive = files.archivedTickets();
+  }
+
+  Path active(TicketId id) {
+    return active.resolve(id.value());
+  }
+
+  Path archive(TicketId id, YearMonth month) {
+    if (!month.toString().matches("[0-9]{4}-[0-9]{2}")) {
+      throw new IllegalArgumentException("Invalid archive month.");
+    }
+    return archive.resolve(month.toString()).resolve(id.value());
+  }
+
+  void refresh(TicketTransactions transactions) {
+    locations.clear();
+    problems.clear();
+    complete = true;
+    scanTickets(active);
+    for (final Path month : entries(archive)) {
+      try {
+        parseMonth(month);
+        scanTickets(month);
+      } catch (final DateTimeParseException | IllegalArgumentException e) {
+        problems.invalid(month, "Invalid archive month directory", e);
+      }
+    }
+    for (final Path pending : entries(transactions.directory())) {
+      if (!pending.getFileName().toString().equals(".gitignore")) {
+        problems.invalid(pending, "Unfinished ticket write. Inspect the staged files.", null);
+      }
+    }
+  }
+
+  private List<Path> entries(Path parent) {
+    final Optional<List<Path>> result = problems.inspect(parent, () -> files.entries(parent));
+    if (result.isEmpty()) {
+      complete = false;
+    }
+    return result.orElse(List.of());
+  }
+
+  private void scanTickets(Path parent) {
+    for (final Path dir : entries(parent)) {
+      final Optional<TicketId> id = problems.inspect(dir,
+          () -> new TicketId(dir.getFileName().toString()));
+      if (id.isPresent()) {
+        final List<Path> paths = locations.computeIfAbsent(id.get(), key -> new ArrayList<>());
+        paths.add(dir);
+        if (paths.size() > 1) {
+          problems.invalid(dir, "Duplicate ticket ID at " + paths, null);
+        }
+      }
+    }
+  }
+
+  Optional<Path> find(TicketId id) {
+    final List<Path> paths = locations.getOrDefault(id, List.of());
+    if (paths.size() > 1) {
+      throw problems.invalid(paths.getLast(), "Duplicate ticket ID at " + paths, null);
+    }
+    return paths.stream().findFirst();
+  }
+
+  boolean occupied(TicketId id) throws IOException {
+    if (!complete) {
+      throw new IOException("Cannot allocate an ID while ticket directories are unreadable.");
+    }
+    if (locations.containsKey(id) || files.occupied(active(id))) {
+      return true;
+    }
+    // A Git checkout may have introduced a ticket since the last index refresh.
+    for (final Path month : files.entries(archive)) {
+      if (problems.inspect(month, () -> parseMonth(month)).isPresent()
+          && files.occupied(month.resolve(id.value()))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void published(TicketId id, Path directory) {
+    locations.put(id, List.of(directory));
+  }
+
+  private static YearMonth parseMonth(Path directory) {
+    final String name = directory.getFileName().toString();
+    if (!name.matches("[0-9]{4}-[0-9]{2}")) {
+      throw new IllegalArgumentException("Expected yyyy-MM.");
+    }
+    return YearMonth.parse(name);
+  }
+
+  private List<TicketId> ids(Path parent) {
+    return locations.entrySet().stream()
+        .filter(entry -> entry.getValue().stream().anyMatch(p -> p.getParent().equals(parent)))
+        .map(Map.Entry::getKey).sorted(Comparator.comparing(TicketId::value)).toList();
+  }
+
+  List<TicketId> activeIds() {
+    return ids(active);
+  }
+
+  List<TicketId> allIds() {
+    return locations.keySet().stream().sorted(Comparator.comparing(TicketId::value)).toList();
+  }
+
+  List<TicketId> archivedIds(YearMonth month) {
+    return ids(archive.resolve(month.toString()));
+  }
+
+  List<YearMonth> archiveMonths() {
+    return locations.values().stream().flatMap(List::stream).map(Path::getParent)
+        .filter(path -> archive.equals(path.getParent()))
+        .map(path -> YearMonth.parse(path.getFileName().toString()))
+        .distinct().sorted(Comparator.reverseOrder()).toList();
+  }
+}

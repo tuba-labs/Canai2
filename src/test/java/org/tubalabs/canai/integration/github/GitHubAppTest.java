@@ -14,6 +14,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,9 +23,12 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -35,6 +39,8 @@ import org.springframework.web.client.RestClient;
 class GitHubAppTest {
   private static final GitHubRepository REPOSITORY = new GitHubRepository("team", "board");
   private static final String INSTALLATION = "https://api.github.com/repos/team/board/installation";
+  private static final String ORG_INSTALLATION = "https://api.github.com/orgs/team/installation";
+  private static final String USER_INSTALLATION = "https://api.github.com/users/team/installation";
 
   @Test
   void signsWithTheGitHubPemAndRequestsARepositoryScopedToken(@TempDir Path directory)
@@ -86,8 +92,49 @@ class GitHubAppTest {
     server.expect(requestTo(INSTALLATION)).andRespond(withStatus(HttpStatus.NOT_FOUND));
     final GitHubApp app = new GitHubApp(jwt, builder.build());
 
-    assertThatThrownBy(() -> app.authorize(REPOSITORY)).isInstanceOf(GitHubAppException.class)
-        .hasMessageContaining("Give the GitHub App access to this repository");
+    assertThatThrownBy(() -> app.authorize(REPOSITORY))
+        .isInstanceOf(GitHubRepositoryAccessException.class)
+        .hasMessageContaining("Check the clone URL");
+    server.verify();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void opensAnExistingInstallationForTheRepositoryOwner(boolean organization) {
+    final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
+    when(jwt.sign()).thenReturn("fixture-jwt");
+    final RestClient.Builder builder = GitHubApp.configure(RestClient.builder());
+    final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    if (!organization) {
+      server.expect(requestTo(ORG_INSTALLATION)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+    }
+    final String url = organization
+        ? "https://github.com/organizations/team/settings/installations/321"
+        : "https://github.com/settings/installations/321";
+    server.expect(requestTo(organization ? ORG_INSTALLATION : USER_INSTALLATION))
+        .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer fixture-jwt"))
+        .andRespond(withSuccess("{\"html_url\":\"" + url + "\"}", MediaType.APPLICATION_JSON));
+
+    final GitHubApp app = new GitHubApp(jwt, builder.build());
+    assertThat(app.accessPage(Optional.of(REPOSITORY))).isEqualTo(URI.create(url));
+    server.verify();
+  }
+
+  @Test
+  void opensTheInstallPageWhenTheOwnerHasNoInstallation() {
+    final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
+    when(jwt.sign()).thenReturn("fixture-jwt");
+    final RestClient.Builder builder = GitHubApp.configure(RestClient.builder());
+    final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    server.expect(requestTo(ORG_INSTALLATION)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+    server.expect(requestTo(USER_INSTALLATION)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+    server.expect(requestTo("https://api.github.com/app"))
+        .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer fixture-jwt"))
+        .andRespond(withSuccess("{\"slug\":\"test-app\"}", MediaType.APPLICATION_JSON));
+
+    final GitHubApp app = new GitHubApp(jwt, builder.build());
+    assertThat(app.accessPage(Optional.of(REPOSITORY)))
+        .isEqualTo(URI.create("https://github.com/apps/test-app/installations/new"));
     server.verify();
   }
 

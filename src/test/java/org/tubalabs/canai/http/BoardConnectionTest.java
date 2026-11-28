@@ -6,6 +6,8 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,8 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +37,7 @@ import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.github.GitHubApp;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
+import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -75,6 +80,7 @@ class BoardConnectionTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Git clone URL")))
         .andExpect(content().string(containsString("GitHub App")))
+        .andExpect(content().string(containsString("Grant access on GitHub")))
         .andExpect(content().string(not(containsString("name=\"folder\""))))
         .andExpect(content().string(not(containsString("name=\"sshKey\""))))
         .andReturn();
@@ -103,12 +109,67 @@ class BoardConnectionTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
         .andExpect(content().string(containsString("href=\"/r/review/\"")))
-        .andExpect(content().string(containsString(repository.cloneUrl())))
-        .andExpect(content().string(containsString("boards/team-board/checkout")));
+        .andExpect(content().string(containsString("href=\"/r/team-board/settings\"")))
+        .andExpect(content().string(containsString(
+            "title=\"" + repository.cloneUrl() + "\">Board settings</a>")))
+        .andExpect(content().string(not(containsString("Git repository"))))
+        .andExpect(content().string(not(containsString("Local folder"))))
+        .andExpect(content().string(not(containsString("boards/team-board/checkout"))))
+        .andExpect(content().string(not(containsString("<h1>Team board</h1>"))));
     mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"/r/team-board/\"")))
         .andExpect(content().string(containsString("href=\"/r/review/\"")));
+  }
+
+  @Test
+  void opensGitHubAccessAndKeepsTheFormAfterAccessIsDenied(@Autowired MockMvc mvc)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    when(githubApp.configured()).thenReturn(true);
+    final String gitUrl = "https://github.com/team/board.git";
+    final GitHubRepository repository = new GitHubRepository("team", "board");
+    final String settings = "https://github.com/organizations/team/settings/installations/321";
+    when(githubApp.authorize(repository)).thenThrow(new GitHubRepositoryAccessException(
+        "Check the clone URL or grant the GitHub App access to this repository."));
+    when(githubApp.accessPage(Optional.of(repository))).thenReturn(URI.create(settings));
+    final MvcResult page = mvc.perform(get("/boards/new")).andExpect(status().isOk()).andReturn();
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
+    final String token = (String) page.getModelAndView().getModel().get("connectionToken");
+
+    mvc.perform(post("/boards").session(session).param("connectionToken", token)
+            .param("name", "Private board").param("gitPath", gitUrl))
+        .andExpect(status().isForbidden())
+        .andExpect(content().string(containsString("value=\"Private board\"")))
+        .andExpect(content().string(containsString("value=\"" + gitUrl + "\"")))
+        .andExpect(content().string(containsString("Check the clone URL")))
+        .andExpect(content().string(containsString("href=\"/boards/github-access?gitPath=")))
+        .andExpect(content().string(containsString("Grant access on GitHub")));
+    verifyNoInteractions(git);
+
+    mvc.perform(get("/boards/github-access").param("gitPath", gitUrl))
+        .andExpect(status().isFound())
+        .andExpect(redirectedUrl(settings));
+  }
+
+  @Test
+  void rejectsInvalidFieldsBeforeConnecting(@Autowired MockMvc mvc) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final MvcResult page = mvc.perform(get("/boards/new")).andExpect(status().isOk()).andReturn();
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
+    final String token = (String) page.getModelAndView().getModel().get("connectionToken");
+
+    mvc.perform(post("/boards").session(session).param("connectionToken", token)
+            .param("name", "Team/board").param("gitPath", "https://github.com/team/board.git"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("aria-describedby=\"board-name-error\"")));
+    mvc.perform(post("/boards").session(session).param("connectionToken", token)
+            .param("name", "Validation board").param("gitPath", "https://github.com/team"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("aria-describedby=\"board-git-error\"")))
+        .andExpect(content().string(containsString("Enter a GitHub repository URL")));
+    verifyNoInteractions(git);
+    verify(githubApp, never()).authorize(any());
   }
 
   @Test

@@ -1,0 +1,25 @@
+package org.tubalabs.canai.board.ticket.testablegoal;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+
+/**
+ * Human acceptance records for an explicitly identified testing cycle.
+ */
+public interface TicketTestResponseService {
+  TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int responseVersion,
+      String userId, TestResult result, String comment);
+
+  Optional<TicketTestableGoalTestDbo> find(TicketId ticket, UUID goal, int responseVersion);
+
+  List<TicketTestableGoalTestDbo> history(TicketId ticket, Collection<UUID> goals);
+
+  List<TicketTestableGoalTestDbo> forIteration(TicketId ticket, Collection<UUID> goals,
+      int responseVersion);
+
+  void delete(TicketId ticket, UUID goal, int responseVersion);
+}
