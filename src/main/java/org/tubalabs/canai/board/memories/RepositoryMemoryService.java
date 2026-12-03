@@ -6,15 +6,17 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** Coordinates repository writes and updates the cache once they succeed. */
 final class RepositoryMemoryService implements MemoryService {
   private final MemoryFiles files;
   private MemoryCache cache;
+  private List<String> savedCategories;
 
   RepositoryMemoryService(MemoryFiles files) throws IOException {
     this.files = files;
-    cache = new MemoryCache(files.load());
+    refresh();
   }
 
   synchronized Optional<MemoryDbo> find(String memoryId) {
@@ -23,7 +25,10 @@ final class RepositoryMemoryService implements MemoryService {
 
   @Override
   public synchronized void refresh() throws IOException {
-    cache = new MemoryCache(files.load());
+    final MemoryCache loaded = new MemoryCache(files.load());
+    final List<String> categories = files.loadCategories();
+    cache = loaded;
+    savedCategories = categories;
   }
 
   @Override
@@ -45,6 +50,15 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
+  public Optional<String> repositoryPath(String memoryId) {
+    try {
+      return files.relativePath(memoryId);
+    } catch (final IOException e) {
+      throw new UncheckedIOException("Cannot resolve memory " + memoryId, e);
+    }
+  }
+
+  @Override
   public synchronized Set<MemoryDbo> getMemoriesByCategory(List<String> memoryCategory) {
     return cache.byCategory(memoryCategory);
   }
@@ -62,6 +76,23 @@ final class RepositoryMemoryService implements MemoryService {
 
   @Override
   public synchronized List<String> listCategories() {
-    return cache.categories();
+    return Stream.concat(savedCategories.stream(), cache.categories().stream())
+        .distinct().sorted().toList();
+  }
+
+  @Override
+  public synchronized String createCategory(String input) throws IOException {
+    final String name = MemoryCategoryName.normalize(input);
+    final String key = MemoryCategoryName.key(name);
+    final Optional<String> existing = listCategories().stream()
+        .filter(category -> MemoryCategoryName.key(category).equals(key)).findFirst();
+    if (existing.isPresent()) {
+      return existing.get();
+    }
+    final List<String> added = Stream.concat(savedCategories.stream(), Stream.of(name))
+        .sorted().toList();
+    files.saveCategories(added);
+    savedCategories = added;
+    return name;
   }
 }

@@ -10,8 +10,11 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.PortableFilename;
 
@@ -25,11 +28,16 @@ public final class TicketWrite implements AutoCloseable {
   private final Path entity;
   private final Path staged;
   private final Path previous;
+  private final Clock clock;
+  private Path activity;
   private final List<String> removals = new ArrayList<>();
+  private final List<Path> childRemovals = new ArrayList<>();
   private boolean committing;
 
-  TicketWrite(TicketFiles files, TicketId ticket, Path work, Path entity) throws IOException {
+  TicketWrite(TicketFiles files, TicketId ticket, Path work, Path entity, Clock clock)
+      throws IOException {
     this.files = files;
+    this.clock = clock;
     this.ticket = ticket;
     this.work = work;
     this.entity = entity;
@@ -38,24 +46,35 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   public void text(String name, String content) throws IOException {
-    Files.writeString(part(staged, name), content, UTF_8, CREATE_NEW);
+    content().text(name, content);
   }
 
   public void yaml(String name, Object value) throws IOException {
-    bytes(name, TicketYaml.bytes(value));
+    content().yaml(name, value);
   }
 
-  private void bytes(String name, byte[] content) throws IOException {
-    Files.write(part(staged, name), content, CREATE_NEW);
+  public Staged content() {
+    return new Staged(staged);
+  }
+
+  /** Stages a child for publication with a new ticket directory. */
+  public Staged child(String collection, UUID id) throws IOException {
+    final Path child = part(staged, collection).resolve(id.toString());
+    files.createDirectories(child);
+    return new Staged(child);
   }
 
   public long upload(String storedName, InputStream content) throws IOException {
-    return Files.copy(content, part(staged, storedName));
+    return content().upload(storedName, content);
   }
 
   public void remove(String name) {
-    part(entity, name);
-    removals.add(name);
+    content().remove(name);
+  }
+
+  public void removeChild(String collection, UUID id) {
+    final Path child = part(entity, collection).resolve(id.toString());
+    childRemovals.add(entity.relativize(child));
   }
 
   private static Path part(Path directory, String name) {
@@ -89,11 +108,20 @@ public final class TicketWrite implements AutoCloseable {
       }
     }
     final List<String> changed = prepareFiles();
+    for (final Path child : childRemovals) {
+      files.requireDirectory(entity.resolve(child));
+      files.createDirectories(previous.resolve(child.getParent()));
+      removals.add(child.toString().replace('\\', '/'));
+    }
+    if (changed.isEmpty() && removals.isEmpty() && destination.equals(entity)) {
+      return;
+    }
     manifest("update", destination, changed);
     for (final String name : removals) {
       TicketFiles.move(entity.resolve(name), previous.resolve(name));
     }
     for (final String name : changed) {
+      files.createDirectories(entity.resolve(name).getParent());
       replace(staged.resolve(name), entity.resolve(name));
     }
     if (!destination.equals(entity)) {
@@ -105,20 +133,31 @@ public final class TicketWrite implements AutoCloseable {
   private List<String> prepareFiles() throws IOException {
     Files.createDirectory(previous);
     final List<String> changed = new ArrayList<>();
-    for (final Path candidate : files.entries(staged)) {
-      final String name = candidate.getFileName().toString();
+    prepareFiles(staged, changed);
+    for (final String name : removals) {
+      files.requireFile(entity.resolve(name));
+      files.createDirectories(previous.resolve(name).getParent());
+    }
+    return changed;
+  }
+
+  private void prepareFiles(Path directory, List<String> changed) throws IOException {
+    for (final Path candidate : files.entries(directory)) {
+      if (Files.isDirectory(candidate, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        prepareFiles(candidate, changed);
+        continue;
+      }
+      files.requireFile(candidate);
+      final String name = staged.relativize(candidate).toString().replace('\\', '/');
       final Path current = entity.resolve(name);
       if (!files.regular(current)) {
         changed.add(name);
       } else if (Files.mismatch(candidate, current) != -1) {
+        files.createDirectories(previous.resolve(name).getParent());
         Files.copy(current, previous.resolve(name));
         changed.add(name);
       }
     }
-    for (final String name : removals) {
-      files.requireFile(entity.resolve(name));
-    }
-    return changed;
   }
 
   void delete() throws IOException {
@@ -129,6 +168,9 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   private void published() throws IOException {
+    if (activity != null) {
+      replace(work.resolve(TicketActivityFile.STAGED), activity);
+    }
     Files.createFile(work.resolve("committed"));
     committing = false;
   }
@@ -144,8 +186,13 @@ public final class TicketWrite implements AutoCloseable {
 
   private void manifest(String operation, Path destination,
       List<String> writes) throws IOException {
+    final Path source = files.requireTicketPath(ticket, entity);
+    if (!(operation.equals("delete") && source.equals(entity))
+        && TicketActivityFile.stage(files, work, source, OffsetDateTime.now(clock))) {
+      activity = files.requireTicketPath(ticket, destination).resolve(TicketActivityFile.NAME);
+    }
     final Plan plan = new Plan(operation, relative(entity), relative(destination), writes,
-        removals);
+        removals, activity == null ? null : relative(activity));
     Files.write(work.resolve("plan.yml"), TicketYaml.bytes(plan), CREATE_NEW);
     committing = true;
   }
@@ -162,6 +209,30 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   private record Plan(String operation, String source, String destination, List<String> writes,
-                      List<String> removals) {
+                      List<String> removals, String activityFile) {
+  }
+
+  public final class Staged {
+    private final Path directory;
+
+    private Staged(Path directory) {
+      this.directory = directory;
+    }
+
+    public void text(String name, String content) throws IOException {
+      Files.writeString(part(directory, name), content, UTF_8, CREATE_NEW);
+    }
+
+    public void yaml(String name, Object value) throws IOException {
+      Files.write(part(directory, name), TicketYaml.bytes(value), CREATE_NEW);
+    }
+
+    public void remove(String name) {
+      removals.add(staged.relativize(part(directory, name)).toString().replace('\\', '/'));
+    }
+
+    public long upload(String name, InputStream content) throws IOException {
+      return Files.copy(content, part(directory, name));
+    }
   }
 }

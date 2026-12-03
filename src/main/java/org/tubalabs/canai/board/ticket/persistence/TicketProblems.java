@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import org.tubalabs.canai.board.ticket.TicketDataException;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemLevel;
 import org.tubalabs.canai.problems.ProblemProvider;

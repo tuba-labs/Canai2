@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.ticket.persistence;
 import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 
 /**
  * Retains a monitor only while at least one reader or writer holds or awaits it.

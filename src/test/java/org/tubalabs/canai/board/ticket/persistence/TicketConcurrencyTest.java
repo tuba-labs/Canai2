@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
-import org.tubalabs.canai.board.ticket.TicketStatus;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 
 class TicketConcurrencyTest extends TicketRepositoryFixture {
   @Test
@@ -36,7 +36,7 @@ class TicketConcurrencyTest extends TicketRepositoryFixture {
         return shared;
       }
       return extra;
-    }, CLOCK);
+    }, CLOCK, () -> DEFAULTS);
     try (final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
       final Future<TicketDbo> one = workers.submit(this::create);
       final Future<TicketDbo> two = workers.submit(this::create);

@@ -8,17 +8,17 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 
-record EngineChoiceForm(Boolean configured, String harness, String model, AIEffort effort) {
+public record EngineChoiceForm(Boolean configured, String harness, String model, AIEffort effort) {
   static final EngineChoiceForm EMPTY = new EngineChoiceForm(false, null, null, null);
 
-  static EngineChoiceForm from(Optional<EngineChoice> choice) {
+  public static EngineChoiceForm from(Optional<EngineChoice> choice) {
     return choice.map(engine -> new EngineChoiceForm(
         true, engine.harness(), engine.mode() == null ? null : engine.mode().modelName(),
         engine.effort()))
         .orElse(EMPTY);
   }
 
-  Optional<EngineChoice> toChoice(boolean boardOverrides) {
+  public Optional<EngineChoice> toChoice(boolean boardOverrides) {
     if (boardOverrides && !Boolean.TRUE.equals(configured)) {
       return Optional.empty();
     }

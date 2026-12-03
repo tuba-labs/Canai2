@@ -4,27 +4,32 @@
 <body th:classappend="${board == null ? 'first-board-page' : null}">
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="first-board" th:if="${board == null}">
+  <p th:replace="~{layout :: promptUpdates}"></p>
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
 <main th:if="${board != null}">
   <div class="board-actions">
+    <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Register ticket</a>
     <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}"
        th:title="${board.gitPath}">Board settings</a>
   </div>
-  <div class="lanes">
-    <section class="lane" data-stage="TODO" aria-labelledby="todo-title">
-      <h2 id="todo-title">To do</h2>
-      <p class="empty">No tickets</p>
-    </section>
-    <section class="lane" data-stage="PROCESSING" aria-labelledby="processing-title">
-      <h2 id="processing-title">Processing</h2>
-      <p class="empty">No tickets</p>
-    </section>
-    <section class="lane" data-stage="MANUAL_TEST" aria-labelledby="manual-test-title">
-      <h2 id="manual-test-title">Manual test</h2>
-      <p class="empty">No tickets</p>
-    </section>
-  </div>
+  <p th:replace="~{layout :: promptUpdates}"></p>
+  <p th:replace="~{fragments/tickets :: registered}"></p>
+  <p th:replace="~{fragments/tickets :: actionError}"></p>
+  <p class="board-form-error" role="alert" th:if="${ticketLoadError}">
+    Could not load tickets for this board.
+  </p>
+  <th:block th:unless="${ticketLoadError}">
+    <section th:replace="~{fragments/tickets :: running(${ticketsByStatus['RUNNING']})}"></section>
+    <div class="lanes">
+      <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>
+      <section th:replace="~{fragments/tickets :: lane(
+          'NEEDS_INPUT', 'Needs input', ${ticketsByStatus['NEEDS_INPUT']})}"></section>
+      <section th:replace="~{fragments/tickets :: lane(
+          'MANUAL_TEST', 'Manual test', ${ticketsByStatus['TEST']})}"></section>
+    </div>
+  </th:block>
 </main>
+<script type="module" th:src="@{/ticket-actions.js}"></script>
 </body>
 </html>

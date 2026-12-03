@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
-import org.tubalabs.canai.board.ticket.TicketDataException;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -27,6 +26,8 @@ final class TicketIntegrity {
         try {
           board.at(id, dir -> {
             store.tickets().find(id);
+            store.lastActivity(id);
+            store.design().getDesignDocument(id);
             store.attachments().list(id);
             store.comments().list(id);
             store.prompts().history(id);
@@ -35,6 +36,7 @@ final class TicketIntegrity {
             final List<UUID> goals = store.goals().list(id, true).stream()
                 .map(TicketTestableGoalDbo::id).toList();
             store.testResponses().history(id, goals);
+            store.input().transcript(id);
             return null;
           });
         } catch (final TicketDataException e) {

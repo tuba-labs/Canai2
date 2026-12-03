@@ -3,11 +3,19 @@ package org.tubalabs.canai.board.ticket;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.tools.MetadataText;
 
 public final class TicketFields {
+  public static final int TITLE_MAX_LENGTH = 512;
+
   private TicketFields() {
+  }
+
+  public static void title(String value) {
+    line(value, "title", TITLE_MAX_LENGTH);
   }
 
   public static String line(String value, String field, int limit) {
@@ -42,15 +50,21 @@ public final class TicketFields {
   }
 
   static void core(String title, long version, int responseVersion, TicketStatus status,
-      Optional<TicketSubState> substate, Optional<EngineChoice> design,
-      Optional<EngineChoice> implementation) {
-    line(title, "title", 512);
+      Optional<TicketSubState> substate, EngineChoice design, EngineChoice implementation) {
+    title(title);
     if (version < 1 || responseVersion < 0) {
       throw new IllegalArgumentException("Invalid ticket version or testing iteration.");
     }
     state(status, substate);
-    design.ifPresent(TicketFields::engine);
-    implementation.ifPresent(TicketFields::engine);
+    ticketEngine(design);
+    ticketEngine(implementation);
+  }
+
+  public static void ticketEngine(EngineChoice choice) {
+    if (choice.harness() == null) {
+      throw new IllegalArgumentException("Choose a harness for the ticket engine.");
+    }
+    engine(choice);
   }
 
   public static UUID uuid(String text) {

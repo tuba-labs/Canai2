@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket.comments;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
@@ -8,8 +9,8 @@ import lombok.NonNull;
 import org.tubalabs.canai.board.ticket.TicketChild;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
-import org.tubalabs.canai.board.ticket.TicketStatus;
-import org.tubalabs.canai.board.ticket.TicketSubState;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 
 @Builder(toBuilder = true)
 public record TicketCommentDbo(
@@ -19,10 +20,16 @@ public record TicketCommentDbo(
     @NonNull String content,
     @NonNull OffsetDateTime created,
     @NonNull TicketStatus status,
-    @NonNull Optional<TicketSubState> substate) implements TicketChild {
+    @NonNull Optional<TicketSubState> substate,
+    Optional<AuthorType> authorType) implements TicketChild {
 
   public TicketCommentDbo {
+    authorType = Objects.requireNonNullElse(authorType, Optional.empty());
     TicketFields.user(userId);
     TicketFields.state(status, substate);
+  }
+
+  public enum AuthorType {
+    HUMAN, AI, SYSTEM
   }
 }

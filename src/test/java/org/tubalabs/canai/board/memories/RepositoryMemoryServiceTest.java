@@ -67,6 +67,22 @@ class RepositoryMemoryServiceTest {
   }
 
   @Test
+  void persistsEmptyCategoriesAndReusesExistingNames() throws IOException {
+    final Path directory = Files.createDirectories(checkout.resolve(".canai/memories"));
+    Files.writeString(directory.resolve("workflow.md"), "Build\nRun the tests.");
+    final MemoryService service = MemoryService.open(checkout);
+
+    assertThat(service.createCategory("build")).isEqualTo("Build");
+    assertThat(service.createCategory("  Release  notes  ")).isEqualTo("Release notes");
+    assertThat(service.createCategory("release notes")).isEqualTo("Release notes");
+    assertThatThrownBy(() -> service.createCategory("Build, Release"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(MemoryService.open(checkout).listCategories())
+        .containsExactly("Build", "Release notes");
+    assertThat(service.getMemoriesByCategory(List.of("Release notes"))).isEmpty();
+  }
+
+  @Test
   void aFailedWriteLeavesTheSavedMemoryIntact() throws IOException {
     final MemoryService service = MemoryService.open(checkout);
     final MemoryDbo saved = new MemoryDbo("build.md", true, List.of("Build"), "Run tests.",

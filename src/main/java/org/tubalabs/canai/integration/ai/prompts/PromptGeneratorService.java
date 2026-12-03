@@ -1,8 +1,8 @@
 package org.tubalabs.canai.integration.ai.prompts;
 
-import org.tubalabs.canai.board.ticket.TicketDbo;
+import java.io.IOException;
 
 public interface PromptGeneratorService {
 
-  String generatePrompt(PromptType type, TicketDbo ticket);
+  RenderedPrompt render(PromptType type, PromptInput input) throws IOException;
 }

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** The memory catalog and cache for one source board checkout. */
@@ -23,6 +24,8 @@ public interface MemoryService {
 
   Set<MemoryDbo> getMemories();
 
+  Optional<String> repositoryPath(String memoryId);
+
   Set<MemoryDbo> getMemoriesByCategory(List<String> memoryCategory);
 
   /**
@@ -33,6 +36,9 @@ public interface MemoryService {
   void deleteMemory(MemoryDbo memory);
 
   List<String> listCategories();
+
+  /** Creates a board category or returns the existing category with a matching name. */
+  String createCategory(String name) throws IOException;
 
   /** Reloads the approved catalog after an external change to the source checkout. */
   void refresh() throws IOException;

@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.BoardBaseService;
 @Slf4j
 class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final BoardBaseService boards;
+  private final PromptUpdateNotices promptUpdates;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -27,11 +28,17 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   @Override
   public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
       @Nullable ModelAndView page) {
-    if (page == null || page.getModel().containsKey("boards")) {
+    if (page == null) {
       return;
     }
     final String view = page.getViewName();
     if (view == null || view.startsWith("redirect:") || view.equals("setup")) {
+      return;
+    }
+    if (view.equals("board/index") || view.equals("settings") || view.equals("board/settings")) {
+      promptUpdates.addTo(page);
+    }
+    if (page.getModel().containsKey("boards")) {
       return;
     }
     try {

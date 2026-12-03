@@ -5,7 +5,8 @@
 <header th:replace="~{layout :: nav('markdown')}"></header>
 <main>
   <h1>Markdown</h1>
-  <div th:replace="~{fragments/markdown :: editor('markdown-source', 'markdown', ${source})}"></div>
+  <div th:replace="~{fragments/markdown :: editor(
+      'markdown-source', 'markdown', ${source}, null)}"></div>
 </main>
 </body>
 </html>

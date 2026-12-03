@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.ticket.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,13 +14,64 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
-import org.tubalabs.canai.board.ticket.TicketStatus;
-import org.tubalabs.canai.board.ticket.TicketStorageException;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 
 class FileTicketsTest extends TicketRepositoryFixture {
+  @Test
+  void publishesTheTicketOnlyAfterStagingAllCategoryLinks() throws IOException {
+    final TicketId id = new TicketId("CA-261128-ABC234");
+    store = new TicketGitRepoStorage(checkout, date -> id, CLOCK, () -> DEFAULTS);
+    final TicketDraft draft = new TicketDraft("Review", "", TicketPriority.HIGH, true,
+        ENGINE, ENGINE);
+
+    assertThatThrownBy(() -> store.register(draft, List.of("Build", "bad,name"), List.of(),
+        List.of(), "System"))
+        .isInstanceOf(IllegalArgumentException.class);
+    final TicketAttachmentUpload failed = new TicketAttachmentUpload("notes.txt", "text/plain",
+        () -> {
+          throw new IOException("Upload failed");
+        });
+    assertThatThrownBy(() -> store.register(draft, List.of("Build"), List.of("Goal"),
+        List.of(failed), "System")).isInstanceOf(TicketStorageException.class);
+    assertThat(active(id)).doesNotExist();
+    assertThat(store.tickets().listActive()).isEmpty();
+
+    final TicketDbo registered = store.register(draft, List.of("Build", "UI", "Build"),
+        List.of(), List.of(), "System");
+    assertThat(registered.version()).isOne();
+    open();
+    assertThat(store.tickets().find(id)).contains(registered);
+    assertThat(store.categories().list(id)).extracting(TicketMemoryCategoryDbo::categoryId)
+        .containsExactlyInAnyOrder("Build", "UI");
+  }
+
+  @Test
+  void readsLegacyTicketDefaultsWithoutRewritingUntilEdited() throws IOException {
+    final TicketDbo initial = create();
+    assertThat(initial.branchName()).isEmpty();
+    final ObjectNode fields = TicketYaml.fields(initial.metadata());
+    fields.remove("suggestedDesignEngine");
+    fields.remove("branchName");
+    ((ObjectNode) fields.get("suggestedImplementationEngine")).remove("harness");
+    final Path yaml = active(initial.id()).resolve("ticket.yml");
+    final byte[] legacy = TicketYaml.bytes(fields);
+    Files.write(yaml, legacy);
+    open();
+    assertThat(store.tickets().listActive()).containsExactly(initial.metadata());
+    assertThat(store.tickets().find(initial.id())).contains(initial);
+    assertThat(Files.readAllBytes(yaml)).isEqualTo(legacy);
+    store.tickets().saveTicket(initial.toBuilder().title("Edited").build());
+    assertThat(Files.readString(yaml)).contains("suggestedDesignEngine:", "harness: \"fixture\"");
+  }
+
   @Test
   void reservesFullIdsAcrossActiveAndArchivedDirectories() throws IOException {
     final TicketId done = new TicketId("CA-260518-ABC234");
@@ -27,18 +79,48 @@ class FileTicketsTest extends TicketRepositoryFixture {
     final TicketId next = new TicketId("CA-260519-DEF567");
     final ArrayDeque<TicketId> candidates = new ArrayDeque<>(
         List.of(done, active, done, active, next));
-    store = new TicketGitRepoStorage(checkout, date -> candidates.remove(), CLOCK);
+    store = new TicketGitRepoStorage(checkout, date -> candidates.remove(), CLOCK, () -> DEFAULTS);
     final TicketDbo first = create();
     store.tickets().saveTicket(first.toBuilder().status(TicketStatus.DONE).build());
     assertThat(create().id()).isEqualTo(active);
-    assertThat(create().id()).isEqualTo(next);
+    final TicketDbo named = store.tickets().createTicket(new TicketDraft("Next", "",
+        TicketPriority.LOW, false, ENGINE, ENGINE, "fix_2"));
+    assertThat(named.id()).isEqualTo(next);
+    assertThat(named.branchName()).isEqualTo("canai/CA-260519-DEF567_fix_2");
     assertThat(candidates).isEmpty();
     assertThat(archived(done)).isDirectory();
     open();
+    assertThat(store.tickets().find(next)).contains(named);
     assertThat(store.tickets().listActive()).extracting(data -> data.id())
         .containsExactly(active, next);
     assertThat(store.history().listArchived(YearMonth.of(2026, 11)))
         .extracting(data -> data.id()).containsExactly(done);
+  }
+
+  @Test
+  void validatesBranchOwnershipAndSuffixOnDomainWrites() {
+    final TicketDbo ticket = create();
+    final String prefix = "canai/" + ticket.id().value() + "_";
+    final String longest = "x".repeat(50);
+    final String tooLong = longest + "x";
+    for (final String invalid : List.of("fix", " ", prefix, prefix + "UPPER", prefix + "a b",
+        prefix + "new\nline", prefix + "ø", prefix + "../other",
+        "canai/" + ticket.id().shortId() + "_fix", "canai/CA-260519-ABC234_fix")) {
+      assertThatThrownBy(() -> ticket.toBuilder().branchName(invalid).build())
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThatThrownBy(() -> store.tickets().createTicket(new TicketDraft("Bad suffix", "",
+        TicketPriority.LOW, false, ENGINE, ENGINE, "feature/bad")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> store.tickets().createTicket(new TicketDraft("Long suffix", "",
+        TicketPriority.LOW, false, ENGINE, ENGINE, tooLong)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> store.tickets().saveTicket(ticket.toBuilder()
+        .branchName(prefix + tooLong).build())).isInstanceOf(IllegalArgumentException.class);
+    final TicketDbo updated = store.tickets().saveTicket(ticket.toBuilder()
+        .branchName(prefix + longest).build());
+    assertThat(updated.branchName()).isEqualTo(prefix + longest);
+    assertThat(store.tickets().listActive()).containsExactly(updated.metadata());
   }
 
   @Test
@@ -49,10 +131,9 @@ class FileTicketsTest extends TicketRepositoryFixture {
     Files.setLastModifiedTime(description, FileTime.fromMillis(10000));
     final FileTime savedTime = Files.getLastModifiedTime(description);
     final TicketDbo running = store.tickets().saveTicket(initial.toBuilder()
-        .status(TicketStatus.RUNNING)
+        .status(TicketStatus.RUNNING).branchName("canai/" + id.value() + "_review")
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING))
-        .ready(true).suggestedDesignEngine(Optional.of(ENGINE))
-        .suggestedImplementationEngine(Optional.of(ENGINE)).build());
+        .ready(true).suggestedDesignEngine(ENGINE).suggestedImplementationEngine(ENGINE).build());
 
     assertThat(Files.getLastModifiedTime(description)).isEqualTo(savedTime);
     assertThat(Files.readString(active(id).resolve("ticket.yml")))
@@ -76,6 +157,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     final TicketDbo reopened = store.tickets()
         .saveTicket(done.toBuilder().status(TicketStatus.TODO).build());
     assertThat(reopened.id()).isEqualTo(id);
+    assertThat(reopened.branchName()).isEqualTo(running.branchName());
     assertThat(reopened.completed()).isEmpty();
     assertThat(archived(id)).doesNotExist();
     assertThat(store.comments().find(id, comment.id())).contains(comment);

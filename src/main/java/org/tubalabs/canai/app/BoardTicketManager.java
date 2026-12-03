@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.board.ticket.TicketIdGenerator;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemLevel;
 import org.tubalabs.canai.problems.ProblemProvider;
@@ -22,6 +23,8 @@ public class BoardTicketManager implements ProblemProvider {
   private final BoardBaseStore boards;
   private final BoardMemoryManager memories;
   private final TicketIdGenerator ids;
+  private final BoardSettingsManager settings;
+  private final TicketDocuments documents;
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
 
   public synchronized TicketGitRepoStorage forBoard(BoardBaseDbo board) throws IOException {
@@ -30,7 +33,8 @@ public class BoardTicketManager implements ProblemProvider {
     if (existing != null) {
       return existing;
     }
-    final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC());
+    final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
+        () -> settings.loadTicketDefaults(board), documents);
     stores.put(checkout, opened);
     return opened;
   }

@@ -6,13 +6,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.WebUtils;
 
-final class FormToken {
+public final class FormToken {
   private static final String SESSION_ATTRIBUTE = FormToken.class.getName();
 
   private FormToken() {
   }
 
-  static String forSession(HttpSession session) {
+  public static String forSession(HttpSession session) {
     synchronized (WebUtils.getSessionMutex(session)) {
       if (session.getAttribute(SESSION_ATTRIBUTE) instanceof String existing) {
         return existing;
@@ -23,7 +23,7 @@ final class FormToken {
     }
   }
 
-  static void require(HttpSession session, String token, String message) {
+  public static void require(HttpSession session, String token, String message) {
     if (!token.equals(session.getAttribute(SESSION_ATTRIBUTE))) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
     }

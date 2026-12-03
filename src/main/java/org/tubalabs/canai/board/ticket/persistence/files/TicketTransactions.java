@@ -1,10 +1,9 @@
 package org.tubalabs.canai.board.ticket.persistence.files;
 
 import java.io.IOException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.time.Clock;
 import java.util.Set;
 import org.tubalabs.canai.board.ticket.TicketId;
 
@@ -13,10 +12,16 @@ import org.tubalabs.canai.board.ticket.TicketId;
  */
 public final class TicketTransactions {
   private final TicketFiles files;
+  private final Clock clock;
   private final Path work;
 
   public TicketTransactions(TicketFiles files) {
+    this(files, Clock.systemUTC());
+  }
+
+  public TicketTransactions(TicketFiles files, Clock clock) {
     this.files = files;
+    this.clock = clock;
     work = files.root().resolve(".ticket-work");
   }
 
@@ -30,28 +35,9 @@ public final class TicketTransactions {
 
   public TicketWrite begin(TicketId id, Path entity) throws IOException {
     files.requireTicketPath(id, entity);
-    prepareWork();
+    files.prepareIgnoredDirectory(work);
     final Path pending = Files.createDirectory(pending(id));
-    return new TicketWrite(files, id, pending, entity);
-  }
-
-  private void prepareWork() throws IOException {
-    final Path ignore = work.resolve(".gitignore");
-    if (files.regular(ignore) && files.text(ignore).equals("*\n")) {
-      return;
-    }
-    initializeWork(ignore);
-  }
-
-  private synchronized void initializeWork(Path ignore) throws IOException {
-    files.createDirectories(work);
-    try {
-      Files.writeString(ignore, "*\n", StandardOpenOption.CREATE_NEW);
-    } catch (final FileAlreadyExistsException e) {
-      if (!files.text(ignore).equals("*\n")) {
-        throw new IOException("Unexpected ticket staging ignore rules in " + ignore, e);
-      }
-    }
+    return new TicketWrite(files, id, pending, entity, clock);
   }
 
   /**

@@ -10,11 +10,7 @@
   <form class="settings-editor" method="post" th:action="${action}" th:object="${settingsForm}"
         th:unless="${settingsReadFailed}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-    <template id="harness-model-options">
-      <select th:each="entry : ${modelsByHarness}" th:attr="data-harness=${entry.key}">
-        <option th:each="model : ${entry.value}" th:value="${model.modelName()}"></option>
-      </select>
-    </template>
+    <template th:replace="~{fragments/engine-choice :: models}"></template>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
       <div class="settings-row"
@@ -55,22 +51,23 @@
     </section>
     <section class="settings-group" aria-labelledby="suggested-engines-title">
       <h2 id="suggested-engines-title">Suggested engines</h2>
-      <div th:replace="~{fragments/board-settings :: engine(
-          'Design', 'designEngine', ${defaults?.designEngine}, ${boardOverrides},
+      <div th:replace="~{fragments/engine-choice :: engine(
+          'Design', 'Design harness', 'designEngine',
+          ${defaults?.designEngine}, ${boardOverrides}, 'app',
           'Use your strongest model to plan broad changes or clarify ambiguous requirements.')}">
       </div>
-      <div th:replace="~{fragments/board-settings :: engine(
-          'Implementation', 'implementationEngine',
-          ${defaults?.implementationEngine}, ${boardOverrides},
+      <div th:replace="~{fragments/engine-choice :: engine(
+          'Implementation', 'Implementation harness', 'implementationEngine',
+          ${defaults?.implementationEngine}, ${boardOverrides}, 'app',
           'Start with a mid-tier model when the plan and tests are clear. Step up for difficult bugs or broad refactors.')}">
       </div>
-      <div th:replace="~{fragments/board-settings :: engine(
-          'Merge', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides},
+      <div th:replace="~{fragments/engine-choice :: engine(
+          'Merge', 'Merge harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
           'Use a lightweight model for simple conflicts. Step up when both branches change behavior.')}">
       </div>
-      <div th:replace="~{fragments/board-settings :: engine(
-          'Withdraw ticket', 'withdrawTicketEngine',
-          ${defaults?.withdrawTicketEngine}, ${boardOverrides},
+      <div th:replace="~{fragments/engine-choice :: engine(
+          'Withdraw ticket', 'Withdraw ticket harness', 'withdrawTicketEngine',
+          ${defaults?.withdrawTicketEngine}, ${boardOverrides}, 'app',
           'Use a strong model to find dependencies on the withdrawn ticket. Rebuild and test the remaining tickets before updating the test branch.')}">
       </div>
     </section>
@@ -78,65 +75,6 @@
       <button class="primary-action" type="submit">Save settings</button>
     </div>
   </form>
-</div>
-
-<div class="engine-settings" role="group"
-     th:fragment="engine(title, field, inherited, boardOverrides, help)"
-     th:attr="aria-labelledby=${field + '-label'}">
-  <div class="settings-row" th:if="${boardOverrides}">
-    <span class="settings-label" th:id="${field + '-label'}" th:text="${title}">Engine</span>
-    <div class="settings-control">
-      <label class="settings-toggle">
-        <input type="checkbox" value="true" th:field="*{__${field}__.configured}">
-        <span>Override app default</span>
-      </label>
-      <p class="settings-note" th:if="${inherited != null}"
-         th:text="|App default · ${inherited.summary(harnesses)}|"></p>
-    </div>
-  </div>
-  <div class="engine-inputs">
-    <div class="settings-row">
-      <label class="settings-label" th:classappend="${!boardOverrides ? 'engine-label' : null}"
-             th:id="${boardOverrides ? null : field + '-label'}" th:for="${field + '.harness'}"
-             th:text="${boardOverrides ? 'Harness' : title + ' harness'}">Harness</label>
-      <div class="settings-control">
-        <select th:field="*{__${field}__.harness}" th:required="${!boardOverrides}"
-                th:attr="data-app-harness=${inherited?.harness},
-                         aria-describedby=${field + '-help'}">
-          <option value=""
-                  th:text="${boardOverrides ? 'Use app harness' : 'Choose a harness'}"></option>
-          <option th:each="harness : ${harnesses}" th:value="${harness.id()}"
-                  th:text="${harness.name()}"></option>
-        </select>
-        <p class="settings-note" th:id="${field + '-help'}" th:text="${help}"></p>
-      </div>
-    </div>
-    <div class="settings-row">
-      <label class="settings-label" th:for="${field + '.model'}">Model</label>
-      <div class="settings-control">
-        <input th:field="*{__${field}__.model}" placeholder="Tool default" data-engine-model
-               spellcheck="false" autocapitalize="none"
-               th:attr="aria-describedby=${field + '-help'}">
-      </div>
-    </div>
-    <div class="settings-row" th:with="invalid=${#fields.hasErrors(field + '.effort')}">
-      <label class="settings-label" th:for="${field + '.effort'}">Effort</label>
-      <div class="settings-control">
-        <select th:field="*{__${field}__.effort}"
-                th:attr="aria-invalid=${invalid ? 'true' : null},
-                         aria-describedby=${invalid ? field + '-effort-error' : null}">
-          <option value="">Tool default</option>
-          <option th:each="effort : ${T(org.tubalabs.canai.integration.ai.AIEffort).values()}"
-                  th:value="${effort}"
-                  th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(effort.name(), '_', ' ')))}">
-          </option>
-        </select>
-        <p class="settings-note field-error" th:id="${field + '-effort-error'}" th:if="${invalid}">
-          Choose an effort from the list.
-        </p>
-      </div>
-    </div>
-  </div>
 </div>
 </body>
 </html>

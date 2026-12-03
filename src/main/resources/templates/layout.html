@@ -32,5 +32,11 @@
     </nav>
   </div>
 </header>
+<p class="prompt-updates" role="status" th:fragment="promptUpdates"
+   th:if="${appPromptUpdate == true or boardPromptUpdate == true}">
+  Canai has updated a prompt you override.
+  <a th:if="${appPromptUpdate}" th:href="@{/settings/prompts}">Review app prompt updates</a>
+  <a th:if="${boardPromptUpdate}" th:href="@{/r/{id}/settings/prompts(id=${board.id})}">Review board prompt updates</a>
+</p>
 </body>
 </html>

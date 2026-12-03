@@ -4,7 +4,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TicketService {
-  TicketDbo createTicket(String title, String text, TicketPriority priority);
+  /** Issues an unreserved candidate for an unsaved draft. */
+  TicketId newDraftId();
+
+  TicketDbo createTicket(TicketDraft draft);
 
   Optional<TicketDbo> find(TicketId id);
 

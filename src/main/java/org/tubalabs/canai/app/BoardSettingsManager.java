@@ -52,16 +52,21 @@ public class BoardSettingsManager {
 
   /** Applies board overrides and resolves the harness used for each stage. */
   public BoardSettingsDbo loadEffectiveSettings(BoardBaseDbo board) throws IOException {
-    final BoardSettingsDbo defaults = loadAppDefaults();
-    final BoardSettingsDbo effective = loadActualSettings(board)
-        .map(overrides -> overlay(defaults, overrides))
-        .orElse(defaults);
+    final BoardSettingsDbo effective = loadTicketDefaults(board);
     try {
       validate(effective, true);
     } catch (final IllegalArgumentException e) {
       throw new IllegalStateException(e.getMessage(), e);
     }
     return effective;
+  }
+
+  /** Resolves board and app preferences even when some stages still need configuration. */
+  public BoardSettingsDbo loadTicketDefaults(BoardBaseDbo board) throws IOException {
+    final BoardSettingsDbo defaults = loadAppDefaults();
+    return loadActualSettings(board)
+        .map(overrides -> overlay(defaults, overrides))
+        .orElse(defaults);
   }
 
   private void validate(BoardSettingsDbo settings, boolean requireHarness) {

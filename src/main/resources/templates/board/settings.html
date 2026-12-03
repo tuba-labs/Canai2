@@ -6,8 +6,12 @@
 <main class="settings-page">
   <div class="board-heading">
     <h1 th:text="|${board.name} settings|">Board settings</h1>
-    <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Back to board</a>
+    <div class="board-actions">
+      <a class="secondary-action" th:href="@{/r/{id}/settings/prompts(id=${board.id})}">Prompt templates</a>
+      <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Back to board</a>
+    </div>
   </div>
+  <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell settings-pane">
     <div th:replace="~{fragments/board-settings :: editor(
         @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true)}"></div>

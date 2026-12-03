@@ -14,10 +14,14 @@ function enhanceModelPickers() {
     const picker = document.createElement("select");
     picker.id = field.id;
     picker.name = field.name;
-    picker.setAttribute("aria-describedby", field.getAttribute("aria-describedby"));
+    for (const attribute of ["aria-describedby", "aria-invalid"]) {
+      if (field.hasAttribute(attribute)) {
+        picker.setAttribute(attribute, field.getAttribute(attribute));
+      }
+    }
 
     function showModels(selected, keepSaved) {
-      const available = models.get(harness.value || harness.dataset.appHarness) ?? [];
+      const available = models.get(harness.value || harness.dataset.defaultHarness) ?? [];
       picker.replaceChildren(new Option("Tool default", ""),
           ...available.map(model => new Option(model, model)));
       if (selected && keepSaved && !available.includes(selected)) {

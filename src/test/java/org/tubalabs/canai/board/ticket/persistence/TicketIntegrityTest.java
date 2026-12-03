@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.tubalabs.canai.board.ticket.TicketDataException;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
@@ -32,6 +31,7 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
     for (final String invalid : List.of("[broken", original.replace("TODO", "INVALID"),
         original + "substate: DESIGNING\n", original + "substate: UNKNOWN\n",
         original.replace("version: 1", "version: -1"), original + "title: Duplicate key\n",
+        original.replace("branchName: \"\"", "branchName: canai/" + good.id() + "_foreign"),
         original.replace("ready: false", ""),
         original.replace("title: \"Ticket title\"", "title: 42"),
         original.replace(bad.id().value(), "../escape"))) {
@@ -114,7 +114,7 @@ class TicketIntegrityTest extends TicketRepositoryFixture {
           "This filesystem does not permit creating symbolic links: " + e.getMessage());
     }
     assertThatThrownBy(() -> store.comments().add(ticket.id(), "System", "escaped"))
-        .isInstanceOf(org.tubalabs.canai.board.ticket.TicketStorageException.class);
+        .isInstanceOf(TicketStorageException.class);
     assertThat(store.comments().list(ticket.id())).isEmpty();
     assertThat(store.problems()).anyMatch(problem -> problem.problemId().endsWith("comments"));
     assertThat(outside).isEmptyDirectory();

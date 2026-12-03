@@ -1,13 +1,14 @@
 package org.tubalabs.canai.board.ticket.actions;
 
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 
 public interface TicketAction {
-  default String id() {
-    return getClass().getSimpleName();
-  }
+  String id();
 
-  boolean isAvailable(TicketDbo dbo);
+  boolean isAvailable(TicketMetadata ticket);
 
-  TicketDbo execute(TicketDbo dbo);
+  boolean fieldUnchanged(TicketActionState shown, TicketMetadata current);
+
+  TicketDbo apply(TicketDbo ticket, String value);
 }

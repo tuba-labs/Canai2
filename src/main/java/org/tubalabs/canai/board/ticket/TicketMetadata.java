@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import lombok.NonNull;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /**
@@ -16,14 +18,16 @@ public record TicketMetadata(
     @NonNull TicketPriority priority,
     @NonNull TicketStatus status,
     @JsonProperty("substate") @NonNull Optional<TicketSubState> ticketSubState,
-    @NonNull Optional<EngineChoice> suggestedDesignEngine,
-    @NonNull Optional<EngineChoice> suggestedImplementationEngine,
+    @NonNull EngineChoice suggestedDesignEngine,
+    @NonNull EngineChoice suggestedImplementationEngine,
     boolean ready,
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
-    int responseVersion) {
+    int responseVersion,
+    String branchName) {
 
   public TicketMetadata {
+    branchName = TicketBranchName.validate(id, branchName);
     TicketFields.core(title, version, responseVersion, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine);
     if ((status == TicketStatus.DONE) != completed.isPresent()
@@ -35,6 +39,6 @@ public record TicketMetadata(
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, created, completed,
-        responseVersion);
+        responseVersion, branchName);
   }
 }

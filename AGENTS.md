@@ -30,10 +30,18 @@ For all UI changes, use the ui-design skill.
 
 - Use `CanaiDirectory.NAME` for `.canai`. Board data lives in the source checkout.
   `BoardTicketManager.forBoard` supplies the repositories and locks for that board.
+- Declare each ticket child’s folder, metadata filename and separate text files
+  in a typed `TicketDocument` bean in `TicketDocuments`. Put lifecycle decisions
+  in the service and compare persisted state directly at its point of use.
 - Keep active tickets in `.canai/tickets/{id}`. Completing a ticket moves its whole
   directory to `.canai/tickets_done/{completion-yyyy-MM}/{id}`. Reopening moves it
   back. Reserve the full UTC-dated `TicketIdGenerator` candidate across both locations
   while creating the ticket. Retry collisions. The six-character suffix is for display.
+  Store an optional `branchName` as an empty string or `canai/{full-ticket-id}_{suffix}`.
+  A rewrite draft may carry an unreserved full ID. Registration tries it first and derives
+  the branch from the ID actually allocated.
+  The editor accepts up to 50 lowercase ASCII letters, digits or underscores in new suffixes.
+  Existing longer names remain valid while their stored value stays the same.
 - Store core metadata in `ticket.yml` and description in `description.md`. Create
   child directories on demand under `attachments`, `comments`, `prompts`, `categories`,
   `memories` and `testableGoals`. Use stable YAML fields and canonical status names.
@@ -42,9 +50,28 @@ For all UI changes, use the ui-design skill.
 - Resolve attachments by ticket and attachment ID. Memory associations refer to the
   catalog filename or category name. Their directory UUID derives from the full
   ticket ID, the type of link and that catalog identifier.
+  Store explicitly created board categories in `.canai/memories/.categories.yml`
+  and include category names from memory file headers when listing the catalog.
   Missing targets stay linked and are reported in Problems.
 - Core edits check and advance `TicketDbo.version`, starting at one. Child writes
   leave it alone. All operations on a ticket share its lock with archive and reopen.
+  Journal the last activity time in `activity.yml` with core and child mutations, including
+  interview answers and execution exchanges. Use creation time for older tickets without it.
+  The optional current design is stored in `design.md` and moves with the ticket.
+  Registration saves both engine choices and publishes initial category links, goals
+  and attachments with the ticket. Read missing legacy engine choices from current
+  defaults and persist them with the next core save.
+  Ticket action beans own availability and apply one requested change.
+  The action manager can retry a stale write when lifecycle and the edited field
+  still match the submitted snapshot.
+  The ticket editor only saves To do tickets. Its submission checks the core
+  version and child snapshot under the ticket lock and journals the full edit.
+  Each interview round has a header at `input/{round-id}/metadata.yml`. Keep ordered
+  questions under `questions/{question-id}/` with metadata, `question.md`, and
+  `answer.md` after submission. Submit all answers by question ID in one journaled
+  write against the current round, ticket version and running step. Resume once.
+  Follow-ups receive a new round ID and sequence. Legacy single-question rounds
+  remain readable and convert on their next answer or resume.
   Comments capture their creation state. Entering `TEST` advances `responseVersion`
   once. Only that open iteration accepts human test edits. Each goal response at
   `testableGoals/{goal}/responses/{version}` includes its tested text and comment.
@@ -62,8 +89,27 @@ For all UI changes, use the ui-design skill.
   `.canai/.ticket-work/{id}` alongside the live files. Before `plan.yml` is published,
   changes are staged only. The plan names the source, destination, writes and removals.
   `old/` holds replaced files and any published removals. `new/` holds pending files.
+  When the plan lists an `activityFile`, `activity-old.yml` backs up its previous value
+  if present and `activity-new.yml` holds the replacement until published.
   `committed` marks completed publication. Preserve a copy, finish or reverse the
   recorded changes and directory move, then move the reviewed journal aside and refresh.
+
+## Prompt templates
+
+- Obtain board prompts through `BoardPromptManager.forBoard(board)`. Edit overrides through
+  its `templates()` service. A missing board override in `.canai/prompts/` delegates to the
+  app runtime's `prompts/` override, then to the bundled Markdown resource. Reset restores
+  inheritance. Dedicated app settings use `AppPromptService`.
+- Each override's last reviewed bundled text lives in `prompts/.baselines/{filename}`
+  alongside that scope's Markdown files. Compare it with the current bundled text with
+  normalized line endings. The first upgrade check establishes the baseline for a legacy
+  override. Keep review decisions independent for each prompt and scope.
+- Use `${ticket}` for facts and `${fullTicket}` for facts, comments, memories, design and
+  interview rounds. Select fields with `${ticket.priority}`. Use `$$` for a literal dollar.
+  The renderer expands template text once and uses the same clock instant for all ages.
+- Pass the rendered text to the execution layer and validate its reply with the returned
+  contract, which captures the choices available at render time. Rendering leaves ticket
+  history alone. Test context and contracts with synthetic templates and fixture replies.
 
 ## Dependencies and extension points
 

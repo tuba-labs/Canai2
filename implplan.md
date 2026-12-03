@@ -100,46 +100,126 @@ and advance it on the next successful edit.
 
 ## Prompt generation and execution
 
-Implement `PromptGeneratorService` with an injected `List<PromptGenerator>`, indexed by
-`type()`. Its `generatePrompt(type, ticket)` delegates to the matching generator's
-`generatePrompt(ticket)`. Reject duplicate registrations and report a missing generator by
-prompt type. Test dispatch for each enabled type. Generators obtain the saved design,
-selected memories, attachments and other required context from board-scoped reads.
-Rendering returns text. The workflow owns checkpointing and the runner owns execution.
-[PromptGeneratorService](src/main/java/org/tubalabs/canai/integration/ai/prompts/PromptGeneratorService.java) · [Donor prompt assembly](../canai/src/main/java/local/canai/board/workflow/TicketPrompts.java)
+### Backend deliverable
 
-| Prompt type | Donor material | Inputs and result |
+Give each board one prompt service. A caller supplies an operation and its inputs and receives
+the rendered text and the exact response contract. The same contract parses a supplied reply
+into a typed result. Memory registration can request a category check with just a proposed
+name and a board. The existing ticket-only generator signature needs to accept these distinct
+inputs. Reuse the existing `PromptType` names stored in ticket history, including `MEMORY_CHOICE`
+and `ADVICE`. Give category matching its own ID. [Current prompt interfaces](src/main/java/org/tubalabs/canai/integration/ai/prompts)
+
+### Implementation order
+
+1. **Define the catalog and contracts.** Register the nine operations below with a stable ID,
+   a Markdown resource, the inputs it accepts and an application-owned, versioned JSON response
+   schema. Use Spring discovery and one renderer. Share a result type where start and resume
+   return the same information. Keep schema validation and domain checks in application code. Adapt the
+   earlier project's template reader, category matcher and schema validation where they fit.
+   [Earlier templates](../canai/src/main/resources/prompts) · [Earlier contracts](../canai/src/main/java/local/canai/board/run/contract/Contracts.java)
+2. **Resolve and edit templates.** Ship UTF-8 defaults in `src/main/resources/prompts/`.
+   The app prompt service reads an override from the app runtime's `prompts/` directory and
+   otherwise uses the resource. The board service reads `.canai/prompts/` in the source checkout
+   and delegates a missing override to the app service on each lookup. All board features use
+   the board service, including memory registration. Expose list, read effective text and origin,
+   save override, and reset to inherited text for the future settings UI. Validate an edit before
+   atomic publication and identify an invalid external edit by its source and prompt ID. Derive
+   override filenames from registered IDs and reuse the existing repository path checks.
+3. **Render explicit context.** Parse the chosen template once. Resolve documented placeholders
+   and dotted field selections such as `${ticket.priority}`. Report an unknown or inapplicable
+   name with its location in the template. Expand only the template text. A `${...}` inside
+   a comment, design, or attachment reference stays literal. Use the existing YAML serializer
+   for structured blocks and preserve multiline content. A scalar selector yields its value.
+   Gather only the required data, once per render, through the board services. Bulk-read interview
+   questions and test responses. Capture a consistent ticket snapshot under its lock and use one
+   clock instant for every relative age in the prompt.
+4. **Fill the missing persistence support.** Implement the existing design-document service for
+   optional Markdown inside the ticket directory, sharing its lock, journal and archive moves.
+   Record all persisted ticket activity, including comments, interview answers and execution
+   exchanges. Journal a separate timestamp with each mutation. Use creation as the fallback for
+   older tickets. An independent child write preserves the core ticket version.
+5. **Deliver the operations and verify them.** Return the effective contract with the rendered
+   text so a caller can give both to the harness and validate against the same schema and catalog
+   snapshot. The caller owns applying suggestions and recording an actual invocation. Existing
+   ticket exchanges preserve the exact request and optional response. Capture the contract version
+   and any per-request constraints alongside the request when execution is connected.
+
+### Context exposed to templates
+
+| Placeholder | Value |
+| --- | --- |
+| `${ticket}` | Ticket facts. Always include `id`, `title`, `description`, `createdAgo`, and `lastEditedAgo` for a saved ticket. Include branch name, priority, status, substate, engine choices, selected categories, active goals in order, and attachment paths as available. Use the canonical full ID and substate names such as `DESIGNING`. Show `canai/{id}` when the stored branch is blank. |
+| `${ticketCategories}` and `${allCategories}` | The ticket's selected category names and the board's complete category catalog respectively. Use deterministic ordering. |
+| `${memories}` | Resolve approved memories from selected categories and explicit ticket links, deduplicated by memory ID. Inline fact text under `memories.facts`. Put repository-relative path and stored summary under `memories.references`. Surface unresolved links through Problems. |
+| `${comments}` | Order comments by creation time and ID. Include the recorded author ID, relative age, creation status and substate, and multiline content. Record an explicit author type for system-authored comments. Preserve the known ID for older records. |
+| `${designDocument}` | Current design Markdown when present. |
+| `${interview}` | `interviewRounds` in sequence order with the recorded stage and step. Show questions in position order with each corresponding answer or explicit `null`. |
+| `${fullTicket}` | One YAML mapping combining the ticket facts, comments, memories, design document and interview rounds. Emit each section once. |
+
+Use empty lists for empty collections and `null` for missing optional values in structured
+blocks. Ask persistence for readable checkout-relative attachment and memory paths, including
+the archived location when applicable. Preserve the memory revision in a run when available.
+Implementation and resume also receive all active goals and earlier human test results with
+their tested text and tester comments. The operation caller supplies available work progress,
+branch and target refs, merged commits and conflict details relevant to the operation.
+
+### Built-in prompts and response contracts
+
+| # | Prompt | Inputs and validated result |
 | --- | --- | --- |
-| `TICKET_REWRITE` | `ticket-rewrite.md`, `rewrite-result.json`, `TicketEditor` | Render the submitted text and criteria with valid models, efforts and categories. Return suggestions for the editor to apply individually. |
-| `MEMORY_CHOICE` | Candidate lookup in `MemoryCatalog` and formatting in `MemoryGuidance` | Add a selection template and schema. Present relevant IDs and summaries from one catalog revision. Validate returned IDs against those candidates and save the links through `TicketMemoryService`. An empty selection is valid. |
-| `DESIGN` | `ticket-design.md`, `ticket-context.md`, `design-result.json` | Use the request, criteria, feedback, attachments and chosen memories. A valid result supplies Markdown or asks a question. |
-| `IMPLEMENTATION` | `ticket-implementation.md`, revision and follow-up fragments, `implement-result.json` | Include the original request and saved design together, branch, prior response and correction context. Validate the outcome and reviewed file manifest. Save any memory proposals for later review. |
-| `ADVICE` | `ticket-advice.md`, `attention-advice-result.json`, `BoardAdviceRuns` | Include the attention reason, failed operation and conversation. The worker can attach an explanation to its question. The user responds through Answer. |
-| `MEMORY_REVIEW` (new) | `PostTestWork`, `MemoryReview`, write/forget shapes in `learn-result.json` | After Manual Pass, review the saved proposals against the catalog contents they would change. Give this operation its own generator and schema. Persist recommendations separately from the acceptance or rejection that authorizes a catalog change. |
+| 1 | `TICKET_REWRITE` | Use `${ticket}` and `${allCategories}` for a saved ticket. Return `title`, `text`, `designEngine`, `implementationEngine`, and `categories`. Supply permitted engine choices with the contract. Accept valid new category names alongside existing ones. Return suggestions for the caller to apply. |
+| 2 | `CATEGORY_CHECK` | Use `${categoryText}` and `${allCategories}`. Return `existingCategory` as an exact catalog name or `null` to keep the proposed name. Validate against the catalog supplied to this request. |
+| 3 | `DESIGN` | Use `${fullTicket}`. Return a Markdown design when requirements are clear, or one ordered batch of blocking interview questions. Reuse this prompt with the answered round to finish design. |
+| 4 | `IMPLEMENTATION` | Use the full ticket, design and test feedback. Return outcome, work summary, proposed memories and proposed testable goals. Keep AI verification distinct from human acceptance. |
+| 5 | `IMPLEMENTATION_RESUME` | Use the saved progress, answered round, current requirements and test feedback. Return the implementation result contract. |
+| 6 | `MERGE` | Supply ticket branch, target ref and relevant Git state. Return merge outcome, summary and available commit evidence. |
+| 7 | `MERGE_RESUME` | Supply that merge's refs, current state and answered round. Return the merge result contract. |
+| 8 | `REVERT` | Supply the original ticket, the merged commit or commits, target ref and reason. Return the outcome, summary and evidence of the reverting commit when available. |
+| 9 | `REVERT_RESUME` | Supply that revert's target, current state and answered round. Return the revert result contract. |
 
-The donor's current post-pass path processes saved proposals. Reuse that behavior for
-decisions and replay when adding the separate review prompt. Draft rewrite, batch split
-and category checks must also work before ticket creation. Give draft and board operations
-their own inputs and receipt owner. Share the templates, validator and harness with ticket
-runs. Merge resolution and verification repair likewise need their own operation context.
-[Templates](../canai/src/main/resources/prompts) · [Response schemas](../canai/src/main/resources/schemas)
+When a start or resume prompt reaches a blocker, it returns `needs_input` with the progress
+so far and all blocking questions for one interview round. The answered round and saved progress
+supply the context for resumption. Keep each template individually editable.
+The current interview service records `RUNNING` steps. Future execution of a post-merge revert
+needs its own operation identity to associate answers with the correct work.
+
+### Verification and decisions
+
+Exercise precedence, live inheritance after an app edit, reset, board isolation, restart,
+invalid overrides, dotted fields, selective reads and literal substitution with synthetic
+templates. Verify YAML shapes, multiline values, deterministic ordering, old tickets, relative
+ages and archived paths using fixtures. Exercise each result contract with valid and invalid
+replies, including new rewrite categories, unknown category matches and unsupported engine
+choices. Check that the catalog's resources resolve. Keep prompt wording outside test assertions.
+
+The engine renders all nine operations and validates supplied replies. Callers own execution.
+Draft rewrite has a separate input with a provisional full ticket ID. On registration try that
+candidate under the normal allocation lock, retry collisions and build the branch name from
+the final ID. Saved ticket prompts always include their five required fields.
+
+### Subsequent worker integration
+
+Memory selection, post-test memory review and attention advice have their own operation
+contracts. Keep selection scoped to candidate IDs, review proposals against the affected
+catalog revision, and attach advice to the saved failure and conversation. The runner owns
+execution and the workflow owns checkpointing. [Earlier response schemas](../canai/src/main/resources/schemas)
 
 For a design run, put the following calls on the normal worker path.
 
-1. Claim the ticket and capture its board, work round, step and catalog revision. Render
-   `generatePrompt(DESIGN, ticket)`. Save the exact outgoing text and schema before launch.
-   Use `TicketPromptService.savePromptRequest` to allocate a prompt ID and record the requested
+1. Claim the ticket and capture its board, work round, step and catalog revision. Ask the
+   board prompt service to render `DESIGN`. Save the exact outgoing text and schema before launch.
+   Use `TicketPromptService.create` to allocate an exchange ID and record the requested
    engine. Resolve the ticket override and board defaults at this boundary. The proposed
    mapping uses `EngineChoice.mode` for the donor model ID. Pass workspace permissions
    independently.
-2. Run through `AgentHarness` outside the board write lock. Use the prompt ID as the
+2. Run through the existing `Harness` outside the board write lock. Use the prompt ID as the
    invocation ID for raw events, the final message and any session continuation. Give each
    new attempt its own ID. The adapter reports operational failures through `AgentException`.
    Reuse `Contracts` to validate against the schema sent,
    including the ticket ID, workflow round, phase and outcome.
-3. Complete the exchange once under its prompt ID. Extend `TicketPromptService` to record launch
-   failures and their messages (`addResponse` currently has no success argument), and to
-   represent a request waiting for a response. Keep CLI success distinct from JSON validation.
+3. Complete the exchange once under its prompt ID using `TicketPromptResponseService.record`.
+   Record a harness failure with its supplied message. An outstanding request can be retrieved
+   while it awaits a response. Validate the reported operation outcome after harness completion.
    Preserve the reported engine and input, cached input and output tokens. Reuse the donor's
    `long` token counts and optional breakdown. Use the empty `TokenUse` as an immutable
    usage record on the response so that unavailable counts and zero usage stay distinguishable.
@@ -219,7 +299,7 @@ comment, upload, category assignment and Mark ready through a small board-scoped
 Narrow the existing `MakeReadyAction` to TODO intake and use the stored result as shown
 above. Codex asks for input by checkpointing a question and releasing the worker. A later
 page load or refresh displays that question and Answer arrives in its own request.
-[MakeReadyAction](src/main/java/org/tubalabs/canai/board/ticket/actions/todo/MakeReadyAction.java) · [Donor ticket view](../canai/src/main/resources/templates/board/ticket/detail.html)
+[SetReadyAction](src/main/java/org/tubalabs/canai/board/ticket/actions/todo/SetReadyAction.java) · [Donor ticket view](../canai/src/main/resources/templates/board/ticket/detail.html)
 
 Index the injected action handlers by stable ID and reject duplicate IDs. Carry the
 `Response.dbo()` from each edit into the next in a composite command. At startup, recover
@@ -252,8 +332,8 @@ ticket's page, answer its saved question with attachments and verify the worker 
 once. Submit from a tab showing a superseded question and verify the reply and uploads stay
 in the draft.
 Restart after the design checkpoint and verify that implementation receives the original
-request and saved design. Port `PromptTemplateTest`, `TicketPromptsTest` and the relevant
-`ContractsTest` cases. Add selection cases for unknown, duplicate and subsequently deleted IDs.
+request and saved design. Adapt the donor's template substitution and contract-validation tests
+using synthetic prompt text. Add selection cases for unknown, duplicate and subsequently deleted IDs.
 
 ### 5. Implement, recover and deploy for manual testing
 

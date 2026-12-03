@@ -11,17 +11,19 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.tubalabs.canai.board.ticket.TicketDbo;
-import org.tubalabs.canai.board.ticket.TicketStatus;
-import org.tubalabs.canai.board.ticket.TicketStorageException;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.tools.IdGenerator;
 
 @Tag("manual-integration")
 class TicketFilesystemIT extends TicketRepositoryFixture {
@@ -47,6 +49,8 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
   @EnabledOnOs(OS.WINDOWS)
   void retainsBothGenerationsWhenAFileLockInterruptsAnArchiveCommit() throws IOException {
     final TicketDbo ticket = create();
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(),
+        Clock.offset(CLOCK, Duration.ofHours(1)), () -> DEFAULTS);
     assertThat(store.tickets().listActive()).containsExactly(ticket.metadata());
     final Path dir = active(ticket.id());
     final Path metadata = dir.resolve("ticket.yml");
@@ -61,7 +65,11 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
     final Path pending = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
     assertThat(Files.readString(pending.resolve("plan.yml")))
-        .contains("update", "tickets_done/2026-11/", ticket.id().value());
+        .contains("update", "tickets_done/2026-11/" + ticket.id() + "/activity.yml");
+    assertThat(Files.readString(pending.resolve("activity-old.yml")))
+        .isEqualTo(Files.readString(dir.resolve("activity.yml")));
+    assertThat(Files.readString(pending.resolve("activity-new.yml")))
+        .isNotEqualTo(Files.readString(dir.resolve("activity.yml")));
     assertThat(Files.readString(dir.resolve("description.md"))).isEqualTo("Proposed edit");
     assertThat(Files.readString(pending.resolve("new/ticket.yml"))).contains("DONE");
     Files.copy(pending.resolve("old/description.md"), dir.resolve("description.md"),
@@ -70,6 +78,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     Files.move(pending, checkout.resolve("reviewed-write"));
     store.refresh();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
+    assertThat(store.lastActivity(ticket.id())).isEqualTo(ticket.created());
     assertThat(store.problems()).isEmpty();
   }
 

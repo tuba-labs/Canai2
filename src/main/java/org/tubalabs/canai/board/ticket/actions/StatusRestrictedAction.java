@@ -2,8 +2,8 @@ package org.tubalabs.canai.board.ticket.actions;
 
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.tubalabs.canai.board.ticket.TicketDbo;
-import org.tubalabs.canai.board.ticket.TicketStatus;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 
 @RequiredArgsConstructor
 public abstract class StatusRestrictedAction implements TicketAction {
@@ -11,7 +11,7 @@ public abstract class StatusRestrictedAction implements TicketAction {
   private final Set<TicketStatus> status;
 
   @Override
-  public boolean isAvailable(TicketDbo dbo) {
-    return status.contains(dbo.status());
+  public boolean isAvailable(TicketMetadata ticket) {
+    return status.contains(ticket.status());
   }
 }

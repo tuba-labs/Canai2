@@ -6,15 +6,24 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import lombok.Getter;
+import lombok.experimental.Accessors;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
-import org.tubalabs.canai.board.ticket.TicketStorageException;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 
-final class TicketBoard {
-  final TicketFiles files;
-  final TicketTransactions writes;
+@Accessors(fluent = true)
+final class TicketBoard implements TicketRecordStore {
+  @Getter
+  private final TicketFiles files;
+  @Getter
+  private final TicketTransactions writes;
   final TicketProblems problems;
   final TicketLocations locations;
   final TicketHeaders headers;
@@ -22,13 +31,14 @@ final class TicketBoard {
   private final TicketLocks locks = new TicketLocks();
   private final ReentrantReadWriteLock indexLock = new ReentrantReadWriteLock();
 
-  TicketBoard(Path checkout, Clock clock) throws IOException {
+  TicketBoard(Path checkout, Clock clock, IoSupplier<BoardSettingsDbo> defaults)
+      throws IOException {
     this.clock = clock;
     files = new TicketFiles(checkout);
-    writes = new TicketTransactions(files);
+    writes = new TicketTransactions(files, clock);
     problems = new TicketProblems(files.root());
     locations = new TicketLocations(files, problems);
-    headers = new TicketHeaders(files, locations, problems);
+    headers = new TicketHeaders(files, locations, problems, defaults);
     refresh();
   }
 
@@ -42,7 +52,8 @@ final class TicketBoard {
     }
   }
 
-  OffsetDateTime now() {
+  @Override
+  public OffsetDateTime now() {
     return OffsetDateTime.now(clock);
   }
 
@@ -95,19 +106,31 @@ final class TicketBoard {
     });
   }
 
-  <T> T at(TicketId id, DirectoryRead<T> operation) {
-    return locked(id, () -> operation.read(require(id)));
+  @Override
+  public <T> T at(TicketId id, DirectoryOperation<T> operation) {
+    return locked(id, () -> operation.apply(require(id)));
   }
 
-  <T> List<T> rows(Path parent, DirectoryRead<T> read) {
+  @Override
+  public <T> List<T> rows(Path parent, DirectoryOperation<T> read) {
     final List<Path> entries = problems.inspect(parent, () -> files.entries(parent))
         .orElse(List.of());
     return entries.stream()
-        .flatMap(entry -> problems.inspect(entry, () -> read.read(entry)).stream()).toList();
+        .flatMap(entry -> problems.inspect(entry, () -> read.apply(entry)).stream()).toList();
   }
 
-  @FunctionalInterface
-  interface DirectoryRead<T> {
-    T read(Path directory) throws IOException;
+  @Override
+  public TicketMetadata metadata(Path directory) {
+    return headers.read(directory);
+  }
+
+  @Override
+  public <T> T read(Path path, IoSupplier<T> operation) {
+    return problems.read(path, operation);
+  }
+
+  @Override
+  public <T> Optional<T> inspect(Path path, IoSupplier<T> operation) {
+    return problems.inspect(path, operation);
   }
 }

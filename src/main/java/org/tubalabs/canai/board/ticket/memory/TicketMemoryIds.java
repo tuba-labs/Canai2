@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.ticket.memory;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.util.UUID;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.PortableFilename;
@@ -15,11 +16,7 @@ public final class TicketMemoryIds {
   }
 
   public static UUID category(TicketId ticket, String categoryId) {
-    TicketFields.line(categoryId, "category ID", 256);
-    if (categoryId.contains(",") || !categoryId.equals(categoryId.strip())) {
-      throw new IllegalArgumentException("Expected a memory catalog category name.");
-    }
-    return id(ticket, "category", categoryId);
+    return id(ticket, "category", MemoryCategoryName.require(categoryId));
   }
 
   public static UUID memory(TicketId ticket, String memoryId) {

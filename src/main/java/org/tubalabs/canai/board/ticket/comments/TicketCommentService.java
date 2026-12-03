@@ -6,7 +6,12 @@ import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 public interface TicketCommentService {
-  TicketCommentDbo add(TicketId ticket, String userId, String content);
+  default TicketCommentDbo add(TicketId ticket, String userId, String content) {
+    return add(ticket, userId, content, Optional.empty());
+  }
+
+  TicketCommentDbo add(TicketId ticket, String userId, String content,
+      Optional<TicketCommentDbo.AuthorType> authorType);
 
   Optional<TicketCommentDbo> find(TicketId ticket, UUID id);
 
