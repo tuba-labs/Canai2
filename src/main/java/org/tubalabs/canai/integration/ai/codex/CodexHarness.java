@@ -13,6 +13,7 @@ import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.TokenCost;
+import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 
 /** Records the prompt, stdout, stderr and final response for a read-only Codex query. */
 @Component
@@ -46,6 +47,11 @@ public class CodexHarness implements Harness {
   @Override
   public Optional<TokenCost> cost(EngineChoice engineChoice) {
     return Optional.empty();
+  }
+
+  @Override
+  public List<HarnessQuota> remainingQuota() {
+    return new CodexQuotaQuery(json).read(cli.appServer());
   }
 
   @Override

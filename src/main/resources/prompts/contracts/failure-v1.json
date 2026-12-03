@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "failed",
+      "reason": "The ticket worktree could not be opened.",
+      "progress": "Located the ticket branch."
+    }
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "reason",
+    "progress"
+  ],
+  "properties": {
+    "outcome": {
+      "const": "failed"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "progress": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,108 @@
+package org.tubalabs.canai.http.ticket;
+
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardMemoryManager;
+import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.ticket.TicketBranchName;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
+import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+class TicketRegistrationPage {
+  private final BoardSettingsManager settings;
+  private final BoardMemoryManager memories;
+  private final HarnessRegistry harnesses;
+
+  Choices choices(BoardBaseDbo board) {
+    return new Choices(defaults(board), categories(board));
+  }
+
+  ModelAndView existing(BoardBaseDbo board, HttpSession session, TicketDbo ticket,
+      Children children) throws IOException {
+    final List<String> selected = children.categories().stream()
+        .map(TicketMemoryCategoryDbo::categoryId).toList();
+    return render(board, session, TicketRegistrationForm.from(ticket, selected),
+        choices(board).withCategories(selected), HttpStatus.OK)
+        .addObject("editorTicket", ticket)
+        .addObject("editorVersion", ticket.version())
+        .addObject("childrenRevision", children.revision())
+        .addObject("writeProtected", ticket.status() != TicketStatus.TODO)
+        .addObject("savedAttachments", children.attachments())
+        .addObject("goalRows", children.goals().stream()
+            .map(goal -> new TicketGoalEdit(Optional.of(goal.id()), goal.text())).toList());
+  }
+
+  ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
+      Choices choices, HttpStatus status) {
+    return new ModelAndView("board/ticket/register", status)
+        .addObject("board", board)
+        .addObject("form", form)
+        .addObject("ticketToken", FormToken.forSession(session))
+        .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
+        .addObject("branchNamespace", TicketBranchName.NAMESPACE)
+        .addObject("branchSuffixPattern", TicketBranchName.SUFFIX.pattern())
+        .addObject("branchSuffixMaxLength", TicketBranchName.MAX_SUFFIX_LENGTH)
+        .addObject("priorities", TicketPriority.values())
+        .addObject("harnesses", harnesses.all())
+        .addObject("modelsByHarness", harnesses.modelsByHarness())
+        .addObject("engineDefaultsUnavailable", choices.defaults().isEmpty())
+        .addObject("categoryMaxLength", MemoryCategoryName.MAX_LENGTH)
+        .addObject("categories", choices.categories().orElse(form.categoryIds()))
+        .addObject("categoriesUnavailable", choices.categories().isEmpty());
+  }
+
+  private Optional<BoardSettingsDbo> defaults(BoardBaseDbo board) {
+    try {
+      return Optional.of(settings.loadTicketDefaults(board));
+    } catch (final IOException | IllegalStateException e) {
+      log.warn("Could not load engine defaults for board {}", board.id(), e);
+      return Optional.empty();
+    }
+  }
+
+  private Optional<List<String>> categories(BoardBaseDbo board) {
+    try {
+      return Optional.of(memories.forBoard(board).listCategories());
+    } catch (final IOException e) {
+      log.warn("Could not load memory categories for board {}", board.id(), e);
+      return Optional.empty();
+    }
+  }
+
+  record Choices(Optional<BoardSettingsDbo> defaults, Optional<List<String>> categories) {
+    Choices withCategories(List<String> previous) {
+      return new Choices(defaults, categories.map(available ->
+          Stream.concat(available.stream(), previous.stream()).distinct().sorted().toList()));
+    }
+
+    Optional<EngineChoice> design() {
+      return defaults.flatMap(BoardSettingsDbo::suggestedDesignEngine);
+    }
+
+    Optional<EngineChoice> implementation() {
+      return defaults.flatMap(BoardSettingsDbo::suggestedImplementationEngine);
+    }
+  }
+}

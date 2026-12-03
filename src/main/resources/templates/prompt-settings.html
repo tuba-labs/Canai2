@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${board == null ? 'App prompts' : board.name + ' prompts'})}"></head>
+<body>
+<header th:replace="~{layout :: nav(${board == null ? 'settings' : 'board'})}"></header>
+<main class="settings-page prompt-settings">
+  <div class="board-heading">
+    <div class="prompt-title">
+      <h1 th:text="${board == null ? 'App prompts' : board.name + ' prompts'}">Prompt templates</h1>
+      <button type="button" class="prompt-help" id="placeholder-help" aria-label="Placeholder help"
+              title="Placeholder help" aria-haspopup="dialog" aria-controls="placeholder-reference"
+              hidden>?</button>
+    </div>
+    <a class="secondary-action" th:href="@{${settingsPath}}">Back to settings</a>
+  </div>
+  <div class="settings-shell settings-pane">
+    <form class="settings-group" method="get" th:action="@{|${settingsPath}/prompts|}">
+      <div class="settings-row">
+        <label class="settings-label" for="prompt-type">Prompt</label>
+        <div class="prompt-picker">
+          <select id="prompt-type" name="type">
+            <option th:each="prompt : ${prompts}" th:value="${prompt.type}"
+                    th:selected="${prompt.type == review.type}"
+                    th:text="${prompt.filename() + (updates.contains(prompt.type) ? ' · update available' : '')}">
+            </option>
+          </select>
+          <button class="secondary-action" type="submit">Open</button>
+        </div>
+      </div>
+    </form>
+    <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
+    <p class="board-form-error" role="alert" th:if="${promptError}" th:text="${promptError}"></p>
+    <form class="settings-editor" method="post" th:action="@{|${settingsPath}/prompts|}">
+      <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+      <input type="hidden" name="revision" th:value="${review.revision()}">
+      <input type="hidden" name="type" th:value="${review.type}">
+      <section class="settings-group">
+        <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
+        <div class="settings-row" th:if="${review.hasUpdate()}">
+          <span class="settings-label">Previously reviewed</span>
+          <details><summary>Show previous bundled prompt</summary>
+            <pre th:text="${reviewedDefault}"></pre>
+          </details>
+        </div>
+        <div class="settings-row" th:if="${hasOverride or review.hasCustomAppDefault()}">
+          <span class="settings-label">Latest bundled prompt</span>
+          <pre th:text="${review.bundled}"></pre>
+        </div>
+        <div class="settings-row" th:if="${hasOverride and review.hasCustomAppDefault()}">
+          <span class="settings-label">App prompt</span>
+          <details><summary>Show inherited app prompt</summary>
+            <pre th:text="${review.inherited.text()}"></pre>
+          </details>
+        </div>
+        <div class="settings-row" th:if="${promptError != null and hasOverride and editorText != review.editorText()}">
+          <span class="settings-label">Currently saved override</span>
+          <pre th:text="${review.editorText()}"></pre>
+        </div>
+        <div class="settings-row">
+          <label class="settings-label" for="override">Your override</label>
+          <div>
+            <textarea id="override" name="text" rows="12" spellcheck="false"
+                      aria-describedby="override-source" th:text="${editorText}"></textarea>
+            <p class="settings-note" id="override-source">
+              <span th:unless="${hasOverride}"
+                    th:text="${review.inherited.origin().name() == 'APP' ? 'Currently using the app prompt.' : 'Currently using the bundled prompt.'}"></span>
+              <span th:if="${hasOverride}"
+                    th:text="${board == null ? 'This override applies to boards that inherit the app prompt.' : 'This override applies to this board.'}"></span>
+              <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
+            </p>
+            <p class="settings-note" th:if="${review.hasCustomAppDefault()}">
+              Choosing the latest bundled prompt saves a copy for this board.
+            </p>
+          </div>
+        </div>
+      </section>
+      <div class="settings-actions">
+        <button class="secondary-action" type="submit" name="choice" value="KEEP"
+                th:if="${review.hasUpdate()}">Keep my override</button>
+        <button class="secondary-action" type="submit" name="choice" value="INHERIT"
+                th:if="${review.hasCustomAppDefault() and hasOverride}">Use app prompt</button>
+        <button class="secondary-action" type="submit" name="choice" value="USE_BUNDLED"
+                th:if="${hasOverride or review.hasCustomAppDefault()}">Use latest bundled prompt</button>
+        <button class="primary-action" type="submit" name="choice" value="SAVE"
+                th:text="${review.hasUpdate() ? 'Save revised override' : 'Save override'}"></button>
+      </div>
+    </form>
+    <section class="settings-group" aria-labelledby="expected-answer">
+      <div class="settings-row">
+        <h2 class="settings-label" id="expected-answer">Expected answer</h2>
+        <div>
+          <pre aria-label="Example JSON answer" tabindex="0" th:text="${answerPreview.examples[0]}"></pre>
+          <p class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
+            Each request supplies the allowed harness, model and effort combinations.
+          </p>
+          <p class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
+            Use a name from the board’s category catalog or <code>null</code> to keep the proposed name.
+          </p>
+          <details th:if="${answerPreview.examples.size() > 1}">
+            <summary>Other accepted answers</summary>
+            <pre th:each="example, item : ${answerPreview.examples}" th:unless="${item.first}"
+                 aria-label="Alternative JSON answer" tabindex="0" th:text="${example}"></pre>
+          </details>
+          <details>
+            <summary th:text="|JSON Schema · ${answerPreview.version}|"></summary>
+            <pre aria-label="JSON Schema" tabindex="0" th:text="${answerPreview.schema}"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="placeholder-menu" class="placeholder-menu" popover="auto" hidden>
+    <label for="placeholder-filter">Insert placeholder</label>
+    <input id="placeholder-filter" type="search" placeholder="Filter placeholders"
+           aria-controls="placeholder-options" autocomplete="off" spellcheck="false">
+    <div id="placeholder-options" role="menu" aria-label="Placeholders"></div>
+    <p class="settings-note" id="placeholder-empty" role="status" hidden>No matching placeholders.</p>
+  </div>
+  <dialog id="placeholder-reference" class="placeholder-reference" aria-labelledby="reference-title">
+    <div class="board-heading">
+      <h2 id="reference-title">Placeholder help</h2>
+      <form method="dialog"><button class="secondary-action">Close</button></form>
+    </div>
+    <div class="settings-row">
+      <label class="settings-label" for="reference-token">Placeholder</label>
+      <div>
+        <select id="reference-token" aria-describedby="reference-description">
+          <option th:each="entry : ${placeholders}" th:value="${entry.token}" th:text="${entry.token}"
+                  th:attr="data-description=${entry.description},data-example=${entry.example}"></option>
+        </select>
+        <p class="settings-note" id="reference-description" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label" id="reference-example-label">Example output</span>
+      <pre id="reference-example" aria-labelledby="reference-example-label" tabindex="0"></pre>
+    </div>
+    <p class="settings-note">Use <code>$$</code> for a literal dollar sign.</p>
+    <div class="settings-actions">
+      <button class="primary-action" id="reference-insert" type="button">Insert placeholder</button>
+    </div>
+  </dialog>
+</main>
+<script type="module" th:src="@{/prompt-placeholders.js}"></script>
+</body>
+</html>

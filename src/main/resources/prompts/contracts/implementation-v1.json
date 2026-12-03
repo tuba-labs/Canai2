@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "implemented",
+      "summary": "The board now restores its last selected category.",
+      "proposedMemories": [
+        {
+          "filename": "board-preferences.md",
+          "categories": ["Interface"],
+          "content": "Each board stores its own filter preference."
+        }
+      ],
+      "proposedTestableGoals": ["Reopen the board and check that the selected category is restored."]
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "summary",
+        "proposedMemories",
+        "proposedTestableGoals"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "implemented"
+        },
+        "summary": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "proposedMemories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "filename",
+              "categories",
+              "content"
+            ],
+            "properties": {
+              "filename": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 256
+                },
+                "uniqueItems": true
+              },
+              "content": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          "uniqueItems": true
+        },
+        "proposedTestableGoals": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  ]
+}

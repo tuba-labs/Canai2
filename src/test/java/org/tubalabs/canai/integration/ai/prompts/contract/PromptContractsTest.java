@@ -1,0 +1,122 @@
+package org.tubalabs.canai.integration.ai.prompts.contract;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class PromptContractsTest {
+  private static final PromptEngineChoice ENGINE = new PromptEngineChoice("fixture", null, null);
+  private static final String ENGINE_JSON = """
+      {"harness":"fixture","model":null,"effort":null}""";
+  private static final String QUESTIONS = """
+      {"outcome":"needs_input","questions":["Which layout?", "Which devices?"],"progress":"Plan A"}
+      """;
+  private final PromptContracts contracts = new PromptContracts();
+
+  PromptContractsTest() throws IOException {
+  }
+
+  @ParameterizedTest
+  @EnumSource(ReplyKind.class)
+  void previewsMatchTheSchemaAndEveryExampleParsesAsAnAnswer(ReplyKind kind) throws IOException {
+    final ResponseContract contract = contracts.forRequest(kind,
+        List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"));
+    final PromptContracts.Preview preview = contracts.preview(kind);
+    final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
+    if (kind == ReplyKind.REWRITE) {
+      assertThat(schema.withObject("/$defs/engine").remove("enum")).isNotNull();
+    } else if (kind == ReplyKind.CATEGORY) {
+      assertThat(schema.withObject("/properties/existingCategory").remove("enum")).isNotNull();
+    }
+    assertThat(schema.findValues("examples")).isEmpty();
+    assertThat(ResponseContract.JSON.readTree(preview.schema())).isEqualTo(schema);
+    assertThat(preview.version()).isEqualTo(contract.version());
+    assertThat(preview.examples()).isNotEmpty()
+        .allSatisfy(example -> assertThat(contract.validate(example)).isNotNull());
+  }
+
+  @Test
+  void rewriteAcceptsNewCategoriesAndOnlyEngineTuplesInTheRequest() {
+    final ResponseContract contract = contract(ReplyKind.REWRITE);
+    final String reply = """
+        {"title":"Layout","text":"Line one\\nLine two","designEngine":%s,
+         "implementationEngine":%s,"categories":["Board","New category"]}"""
+        .formatted(ENGINE_JSON, ENGINE_JSON);
+    final PromptReply.Rewrite result = (PromptReply.Rewrite) contract.validate(reply);
+    assertThat(result.text()).isEqualTo("Line one\nLine two");
+    assertThat(result.designEngine()).isEqualTo(ENGINE);
+    assertThat(result.categories()).containsExactly("Board", "New category");
+    rejects(contract, reply.replace("fixture", "other"), reply.replace("null", "\"other\""),
+        reply.replace("New category", "board"), reply.replace("New category", "a,b"),
+        reply.replace("Layout", "Layout\\nmore"), reply.replace("designEngine", "extra"));
+  }
+
+  @Test
+  void categoryValidationKeepsTheOriginalCatalogAndAcceptsAnExplicitNull() {
+    final ResponseContract first = contract(ReplyKind.CATEGORY);
+    final ResponseContract next = contracts.forRequest(ReplyKind.CATEGORY, List.of(), List.of());
+    final String match = "{\"existingCategory\":\"Board\"}";
+    assertThat(first.validate(match)).isEqualTo(new PromptReply.Category(Optional.of("Board")));
+    assertThat(next.validate("{\"existingCategory\":null}"))
+        .isEqualTo(new PromptReply.Category(Optional.empty()));
+    rejects(next, match);
+    rejects(first, "{}", "{\"existingCategory\":\"board\"}", match + " {}", match + " trailing",
+        "{\"existingCategory\":null,\"existingCategory\":\"Board\"}", "null", "");
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = ReplyKind.class, names = {"DESIGN", "IMPLEMENTATION", "MERGE", "REVERT"})
+  void workflowContractsAcceptOneRoundOrAnExplicitFailure(ReplyKind kind) {
+    final ResponseContract contract = contract(kind);
+    assertThat(contract.validate(QUESTIONS)).isEqualTo(new PromptReply.Questions("needs_input",
+        List.of("Which layout?", "Which devices?"), "Plan A"));
+    assertThat(contract.validate("""
+        {"outcome":"failed","reason":"Checkout missing","progress":"Recovered plan"}"""))
+        .isInstanceOf(PromptReply.Failure.class);
+    rejects(contract, "{}", QUESTIONS.replace("\"Which layout?\", \"Which devices?\"", ""),
+        QUESTIONS.replace("Which devices?", "Which layout?"));
+  }
+
+  @Test
+  void resultShapesAreSpecificToTheOperation() {
+    final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
+    final String implementation = """
+        {"outcome":"implemented","summary":"Verified layout","proposedMemories":[
+        {"filename":"layout.md","categories":["Board"],"content":"CSS layout"}],
+        "proposedTestableGoals":["Scroll vertically"]}""";
+    assertThat(contract(ReplyKind.DESIGN).validate(design))
+        .isEqualTo(new PromptReply.Design("designed", "# Plan"));
+    final PromptReply.Implementation result = (PromptReply.Implementation)
+        contract(ReplyKind.IMPLEMENTATION).validate(implementation);
+    assertThat(result.proposedMemories().getFirst().filename()).isEqualTo("layout.md");
+    assertThat(result.proposedTestableGoals()).containsExactly("Scroll vertically");
+    rejects(contract(ReplyKind.IMPLEMENTATION), design,
+        implementation.replace("layout.md", "../x"));
+    final String merged = """
+        {"outcome":"merged","summary":"Integrated","commits":["%s"]}""".formatted("a".repeat(40));
+    assertThat(contract(ReplyKind.MERGE).validate(merged))
+        .isInstanceOf(PromptReply.GitChange.class);
+    assertThat(contract(ReplyKind.REVERT).validate(merged.replace("merged", "reverted")))
+        .isInstanceOf(PromptReply.GitChange.class);
+    rejects(contract(ReplyKind.REVERT), merged);
+    rejects(contract(ReplyKind.MERGE), merged.replace("a".repeat(40), "guessed"), design);
+  }
+
+  private ResponseContract contract(ReplyKind kind) {
+    return contracts.forRequest(kind, List.of(ENGINE), List.of("Board"));
+  }
+
+  private static void rejects(ResponseContract contract, String... replies) {
+    for (final String reply : replies) {
+      assertThatThrownBy(() -> contract.validate(reply))
+          .isInstanceOf(InvalidPromptReplyException.class);
+    }
+  }
+}

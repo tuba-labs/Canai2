@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    { "existingCategory": "Interface" },
+    { "existingCategory": null }
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "existingCategory"
+  ],
+  "properties": {
+    "existingCategory": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

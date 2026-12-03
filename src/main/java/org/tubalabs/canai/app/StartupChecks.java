@@ -39,7 +39,7 @@ public class StartupChecks {
         .sorted(Comparator.comparing(ToolStatus::name))
         .toList();
     final List<String> availableHarnesses = storageAvailable
-        ? harnesses.all().stream().filter(Harness::enabled).map(Harness::name).toList()
+        ? harnesses.installed().stream().map(Harness::name).toList()
         : List.of();
     return new Status(runtimeDirectory.path(), storageAvailable, requiredTools, availableHarnesses);
   }

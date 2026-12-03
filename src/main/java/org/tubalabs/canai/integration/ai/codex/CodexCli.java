@@ -34,23 +34,32 @@ class CodexCli {
   }
 
   ProcessBuilder process(HarnessRequest request, Path response) {
-    final Path binary = executable().orElseThrow(() -> new AgentException(
-        "Codex executable is unavailable. Set its path in Harnesses or CANAI_CODEX_EXECUTABLE."));
-    final List<String> command = new ArrayList<>(List.of(binary.toString(), "exec",
+    final List<String> arguments = new ArrayList<>(List.of("exec",
         "--sandbox", "read-only", "--skip-git-repo-check", "--json",
         "--output-last-message", response.toString()));
     final EngineChoice choice = request.choice();
     if (choice.mode() != null) {
-      command.add("--model=" + choice.mode().modelName());
+      arguments.add("--model=" + choice.mode().modelName());
     }
     if (choice.effort() != null) {
       final String effort = choice.effort() == AIEffort.EXTRA_HIGH
           ? "xhigh" : choice.effort().name().toLowerCase(Locale.ROOT);
-      command.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
+      arguments.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
     }
-    command.add("-");
-    final ProcessBuilder builder =
-        new ProcessBuilder(command).directory(request.workspace().toAbsolutePath().toFile());
+    arguments.add("-");
+    return command(arguments).directory(request.workspace().toAbsolutePath().toFile());
+  }
+
+  ProcessBuilder appServer() {
+    return command(List.of("app-server", "--listen", "stdio://"));
+  }
+
+  private ProcessBuilder command(List<String> arguments) {
+    final Path binary = executable().orElseThrow(() -> new AgentException(
+        "Codex executable is unavailable. Set its path in Harnesses or CANAI_CODEX_EXECUTABLE."));
+    final List<String> command = new ArrayList<>(arguments);
+    command.addFirst(binary.toString());
+    final ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().remove("GH_TOKEN");
     builder.environment().remove("GITHUB_TOKEN");
     builder.environment().remove("CANAI_GITHUB_APP_PRIVATE_KEY_FILE");

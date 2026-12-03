@@ -1,0 +1,92 @@
+descriptions:
+  ticket: The ticket as YAML, including its fields, selected categories, goals and attachments.
+  fullTicket: The ticket plus its comments, linked memories, design document and interview rounds.
+  ticket.id: The full ticket ID. A new draft uses its proposed ID.
+  ticket.title: The ticket title.
+  ticket.description: The ticket description, including its Markdown and line breaks.
+  ticket.branchName: The ticket branch name, including the canai/ prefix.
+  ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
+  ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
+  ticket.priority: The priority assigned to the ticket.
+  ticket.status: The ticket’s current board status. A new draft yields null.
+  ticket.ticketSubState: The current step of a running ticket. Tickets without a step yield null.
+  ticket.designEngine: The harness, model and reasoning effort selected for design work.
+  ticket.designEngine.harness: The ID of the harness selected for design work.
+  ticket.designEngine.model: The model selected for design work. The harness default yields null.
+  ticket.designEngine.effort: The reasoning effort selected for design work.
+  ticket.implementationEngine: The harness, model and reasoning effort selected for implementation.
+  ticket.implementationEngine.harness: The ID of the harness selected for implementation.
+  ticket.implementationEngine.model: The model selected for implementation. The harness default yields null.
+  ticket.implementationEngine.effort: The reasoning effort selected for implementation.
+  ticket.categories: The names of the categories selected on the ticket.
+  ticket.testableGoals: The text of each active testable goal, in ticket order.
+  ticket.attachments: Attachment references. Saved files use paths relative to the checkout.
+  allCategories: All category names in the board’s memory catalog.
+  categoryText: The proposed category name to check against the board’s catalog.
+  comments: The ticket’s comments with each author, age and ticket state when posted.
+  memories: Facts and file references linked directly to the ticket or through its categories.
+  memories.facts: The text of each linked memory classified as a fact.
+  memories.references: The repository path and summary of each linked reference memory.
+  designDocument: The current design document as Markdown. A ticket without a design yields null.
+  interview: The interview rounds in order, with each question and its answer when available.
+  testResults: Recorded goal checks, including the wording that was tested, result and feedback.
+  operation: Progress, Git references and other context supplied for the current operation.
+  operation.progress: The progress reported for the current operation.
+  operation.sourceRef: The source Git reference supplied for the operation.
+  operation.targetRef: The target Git reference supplied for the operation.
+  operation.mergedCommits: The commit IDs reported as merged.
+  operation.conflicts: The conflicts reported for the operation.
+  operation.reason: The reason supplied for the operation.
+
+example:
+  ticket.id: CA-261201-ABC234
+  ticket.title: Remember the board filter
+  ticket.description: Restore the selected category when I reopen the board.
+  ticket.branchName: canai/CA-261201-ABC234_board_filter
+  ticket.createdAgo: 2 days
+  ticket.lastEditedAgo: 10 minutes
+  ticket.priority: HIGH
+  ticket.status: RUNNING
+  ticket.ticketSubState: MERGING
+  ticket.designEngine: { harness: codex, model: example-model, effort: HIGH }
+  ticket.implementationEngine: { harness: codex, model: example-model, effort: MEDIUM }
+  ticket.categories: [Interface]
+  ticket.testableGoals: [Reopening the board restores the selected category.]
+  ticket.attachments:
+    - .canai/tickets/CA-261201-ABC234/attachments/d2bc8d3b-6f2e-4901-bd80-ad940949da99/filter.png
+  allCategories: [Interface, Storage]
+  categoryText: User interface
+  comments:
+    - author: { id: Sam, type: human }
+      createdAgo: 1 day
+      status: TODO
+      ticketSubState: null
+      content: I use different filters on my two boards.
+  memories:
+    facts: [Filters belong to individual boards.]
+    references:
+      - path: .canai/memories/board-settings.md
+        summary: Where board preferences are stored.
+  designDocument: Store the last selected category with the board preferences.
+  interview:
+    - sequence: 1
+      status: RUNNING
+      ticketSubState: DESIGNING
+      questions:
+        - question: Should each board remember its own filter?
+          answer: Yes, keep the selection per board.
+  testResults:
+    - goalId: 02dd7ecf-9896-46d0-8258-1add908744c9
+      responseVersion: 1
+      result: PASSED
+      testedGoalText: Reopening the board restores the selected category.
+      testedBy: Sam
+      testedAt: '2026-12-02T09:15:00Z'
+      comment: The filter survived a restart.
+  operation:
+    progress: The filter changes are ready to merge.
+    sourceRef: canai/CA-261201-ABC234_board_filter
+    targetRef: main
+    mergedCommits: [a5b462c]
+    conflicts: [src/board/filter.js]
+    reason: The target branch also changed the filter.

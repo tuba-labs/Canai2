@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "designed",
+      "designDocument": "## Board filter\nSave the selected category with the board preferences and restore it when the board opens."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "designDocument"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "designed"
+        },
+        "designDocument": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  ]
+}

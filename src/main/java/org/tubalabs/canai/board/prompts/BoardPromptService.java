@@ -1,0 +1,101 @@
+package org.tubalabs.canai.board.prompts;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
+import org.tubalabs.canai.integration.ai.prompts.PromptGeneratorService;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
+
+@RequiredArgsConstructor
+public final class BoardPromptService implements PromptGeneratorService {
+  @Getter
+  @Accessors(fluent = true)
+  private final PromptTemplates templates;
+  private final PromptCatalog catalog;
+  private final PromptContracts contracts;
+  private final HarnessRegistry harnesses;
+  private final IoSupplier<TicketGitRepoStorage> tickets;
+  private final Supplier<MemoryService> memories;
+  private final Clock clock;
+
+  public PromptInput.Draft prepareDraft(TicketDraft draft, List<String> categories,
+      List<String> goals) throws IOException {
+    final TicketDraft identified = draft.candidateId().isPresent() ? draft : draft.toBuilder()
+        .candidateId(Optional.of(tickets.get().tickets().newDraftId())).build();
+    return new PromptInput.Draft(identified, categories, goals);
+  }
+
+  @Override
+  public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
+    final ReplyKind kind = catalog.definition(type).reply();
+    final PromptTemplate template = templates.get(type);
+    if (kind == ReplyKind.CATEGORY && input instanceof PromptInput.Category category) {
+      final List<String> names = List.copyOf(memories.get().listCategories());
+      return assemble(template, Map.of("categoryText", category.categoryText(),
+          "allCategories", TicketPromptContext.allCategories(names)),
+          contracts.forRequest(kind, List.of(), names));
+    }
+    if (kind == ReplyKind.CATEGORY || input instanceof PromptInput.Category
+        || (input instanceof PromptInput.Draft && kind != ReplyKind.REWRITE)) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
+    final TicketValues values;
+    final Optional<TicketId> stored = switch (input) {
+      case PromptInput.Saved saved -> Optional.of(saved.id());
+      case PromptInput.Draft draft when draft.editing() -> draft.ticket().candidateId();
+      default -> Optional.empty();
+    };
+    if (stored.isPresent()) {
+      final TicketGitRepoStorage store = tickets.get();
+      values = store.readConsistently(stored.orElseThrow(),
+          () -> collect(template, kind, input, store));
+    } else {
+      values = collect(template, kind, input, null);
+    }
+    final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
+        ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
+    return assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+  }
+
+  private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
+      TicketGitRepoStorage store) {
+    final List<String> variables = template.variables();
+    final TicketPromptContext context = new TicketPromptContext(input, store, memories,
+        clock.instant(), variables);
+    return new TicketValues(context.values(variables),
+        kind == ReplyKind.REWRITE ? context.engines() : List.of());
+  }
+
+  private static RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
+      ResponseContract contract) {
+    final String text = template.render(values) + "\n\nReturn one JSON object matching "
+        + contract.version() + ".\n" + contract.schema();
+    return new RenderedPrompt(template.type(), text, contract);
+  }
+
+  private record TicketValues(Map<String, String> fields, List<EngineChoice> engines) {
+  }
+}

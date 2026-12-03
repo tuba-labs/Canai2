@@ -1,0 +1,69 @@
+package org.tubalabs.canai.integration.ai.prompts.contract;
+
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+
+/** Builds self-contained contracts. Dynamic choices belong to a single rendered request. */
+@Component
+public final class PromptContracts {
+  private final Map<ReplyKind, ReplySchema> schemas = new EnumMap<>(ReplyKind.class);
+  private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
+
+  public PromptContracts() throws IOException {
+    final ReplySchema questions = ReplySchema.read("questions-v1");
+    final ReplySchema failure = ReplySchema.read("failure-v1");
+    for (final ReplyKind kind : ReplyKind.values()) {
+      final ReplySchema schema = ReplySchema.read(version(kind)).withWorkflowOutcomes(
+          questions, failure);
+      schemas.put(kind, schema);
+      if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY) {
+        fixed.put(kind, contract(kind, schema.json()));
+      }
+    }
+  }
+
+  public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
+      List<String> categories) {
+    if (fixed.containsKey(kind)) {
+      return fixed.get(kind);
+    }
+    final ObjectNode schema = schemas.get(kind).json().deepCopy();
+    if (kind == ReplyKind.REWRITE) {
+      if (engines.isEmpty()) {
+        throw new IllegalArgumentException("Ticket rewrite requires an available engine choice.");
+      }
+      schema.withObject("/$defs/engine").set("enum", ResponseContract.JSON.valueToTree(engines));
+    } else {
+      final ArrayNode choices = schema.withObject("/properties/existingCategory").putArray("enum");
+      categories.forEach(choices::add);
+      choices.addNull();
+    }
+    return contract(kind, schema);
+  }
+
+  /** The response format before a request supplies its permitted engines or categories. */
+  public Preview preview(ReplyKind kind) {
+    final ReplySchema schema = schemas.get(kind);
+    return new Preview(version(kind), schema.json().toPrettyString(), schema.examples());
+  }
+
+  private static ResponseContract contract(ReplyKind kind, ObjectNode schema) {
+    return new ResponseContract(kind, version(kind), schema);
+  }
+
+  private static String version(ReplyKind kind) {
+    return kind.name().toLowerCase(Locale.ROOT) + (kind == ReplyKind.REWRITE ? "-v2" : "-v1");
+  }
+
+  public record Preview(String version, String schema, List<String> examples) {
+    public Preview {
+      examples = List.copyOf(examples);
+    }
+  }
+}

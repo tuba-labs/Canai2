@@ -1,0 +1,98 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.tools.IdGenerator;
+
+class TicketActivityTest extends TicketRepositoryFixture {
+  @Test
+  void commentEditsAndDeletionAdvanceActivityIndependentlyOfCoreVersion() throws IOException {
+    final TicketDbo ticket = create();
+    final TicketId id = ticket.id();
+    assertThat(store.lastActivity(id)).isEqualTo(ticket.created());
+    atHour(1);
+    final TicketCommentDbo comment = store.comments().add(id, "Author", "Note");
+    assertThat(store.lastActivity(id)).isEqualTo(ticket.created().plusHours(1));
+    atHour(2);
+    store.comments().edit(id, comment.id(), "Updated note");
+    assertThat(store.lastActivity(id)).isEqualTo(ticket.created().plusHours(2));
+    atHour(3);
+    store.comments().delete(id, comment.id());
+    assertThat(store.lastActivity(id)).isEqualTo(ticket.created().plusHours(3));
+    assertThat(store.metadata(id).version()).isEqualTo(ticket.version());
+  }
+
+  @Test
+  void interviewAndExecutionActivitySurvivesRestartAndArchive() throws IOException {
+    final TicketDbo ticket = create();
+    final TicketId id = ticket.id();
+    final OffsetDateTime created = ticket.created();
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketInputDbo round = store.input().request(id, running.version(), "Which?");
+    atHour(1);
+    store.input().answer(id, running.version(), round.id(), "Both");
+    assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(1));
+    atHour(2);
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.DESIGN, ENGINE,
+        "Exact", Optional.empty());
+    assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(2));
+    atHour(3);
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), false, "Error",
+        created.plusHours(3), Optional.empty(), Optional.empty(), Optional.empty()));
+    assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(3));
+    atHour(4);
+    assertThatThrownBy(() -> store.input().answer(id, running.version(), round.id(), "Late"))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(3));
+    store.design().saveDesign(id, "Design");
+    atHour(5);
+    store.design().saveDesign(id, "Design");
+    assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(4));
+    assertThat(store.metadata(id).version()).isEqualTo(running.version());
+    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).build());
+    open();
+    assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(5));
+    assertThat(store.design().getDesignDocument(id)).contains("Design");
+  }
+
+  @Test
+  void olderTicketsUseCreationAndCorruptActivityIsReported() throws IOException {
+    final TicketDbo ticket = create();
+    final Path file = active(ticket.id()).resolve("activity.yml");
+    Files.delete(file);
+    assertThat(store.lastActivity(ticket.id())).isEqualTo(ticket.created());
+    Files.writeString(file, "lastEdited: not-a-date");
+    assertThat(store.problems()).anyMatch(problem -> problem.problemId().endsWith("activity.yml"));
+    atHour(1);
+    assertThatThrownBy(() -> store.design().saveDesign(ticket.id(), "Pending"))
+        .isInstanceOf(TicketStorageException.class);
+    assertThat(Files.readString(file)).contains("not-a-date");
+    assertThat(store.design().getDesignDocument(ticket.id())).isEmpty();
+  }
+
+  private void atHour(int hour) throws IOException {
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(),
+        Clock.offset(CLOCK, Duration.ofHours(hour)), () -> DEFAULTS);
+  }
+}

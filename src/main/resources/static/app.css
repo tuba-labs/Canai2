@@ -30,7 +30,7 @@ code { font-family: "IBM Plex Mono", Consolas, monospace; }
 
 .top-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(65%);
   align-items: center;
   gap: .35rem .75rem;
   min-height: 3.5rem;
@@ -57,6 +57,19 @@ code { font-family: "IBM Plex Mono", Consolas, monospace; }
 }
 
 nav { display: flex; gap: .3rem; }
+
+.main-nav { align-items: center; flex-wrap: wrap; }
+.harness-quota {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: .35rem;
+  margin-inline-end: .45rem;
+  color: var(--muted);
+  font-size: .83rem;
+  font-variant-numeric: tabular-nums;
+}
+.harness-quota strong { color: var(--ink); font-weight: 600; }
 
 nav a {
   padding: .35rem .65rem;
@@ -991,7 +1004,6 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 @media (max-width: 640px) {
   .rewrite-comparison { grid-template-columns: minmax(0, 1fr); }
   .top-inner { grid-template-columns: minmax(0, 1fr); }
-  .top-inner > nav { flex-wrap: wrap; }
   .lanes { grid-template-columns: minmax(0, 1fr); }
   .lane { min-height: 0; }
   .ticket-registration .settings-row { grid-template-columns: minmax(0, 1fr); }

@@ -1,0 +1,53 @@
+package org.tubalabs.canai.board.prompts.context;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+
+/** A single render resolves only selected fields, sharing reads between overlapping blocks. */
+public final class TicketPromptContext {
+  private final TicketPromptFacts facts;
+  private final TicketPromptSections sections;
+  private final PromptWork operation;
+  private final PromptContextValues context = new PromptContextValues(this::field);
+
+  public TicketPromptContext(PromptInput input, TicketGitRepoStorage store,
+      Supplier<MemoryService> memories, Instant now, List<String> variables) {
+    facts = new TicketPromptFacts(input, store, now);
+    sections = new TicketPromptSections(input, store, memories, now,
+        variables.contains("testResults"));
+    operation = input instanceof PromptInput.Saved saved ? saved.operation() : PromptWork.empty();
+  }
+
+  public List<EngineChoice> engines() {
+    return List.of(facts.designEngine(), facts.implementationEngine());
+  }
+
+  public Map<String, String> values(List<String> names) {
+    final Map<String, String> rendered = new HashMap<>();
+    names.forEach(name -> rendered.put(name, context.render(name)));
+    return rendered;
+  }
+
+  public static String allCategories(List<String> categories) {
+    return PromptYaml.render("allCategories", PromptYaml.YAML.valueToTree(categories));
+  }
+
+  private JsonNode field(String name) {
+    return switch (name) {
+      case "ticket.categories", "ticket.testableGoals", "ticket.attachments" ->
+          sections.section(name);
+      case "operation" -> PromptYaml.YAML.valueToTree(operation);
+      default -> name.startsWith("ticket.")
+          ? facts.field(name.substring("ticket.".length())) : sections.section(name);
+    };
+  }
+}

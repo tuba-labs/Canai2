@@ -13,8 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,6 +34,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.path.PathTool;
 import org.tubalabs.canai.integration.path.PathToolManager;
 
@@ -149,6 +152,24 @@ class CanaiApplicationTest {
     }
     mvc.perform(get("/")).andExpect(status().isOk());
     assertThat(boardStorage).isDirectory();
+  }
+
+  @Test
+  void showsInstalledHarnessQuotaToTheLeftOfAppSettings(@Autowired MockMvc mvc) throws Exception {
+    doReturn(true).when(harness).enabled();
+    doReturn(List.of(new HarnessQuota.Percent("5h", new BigDecimal("42.5")),
+        new HarnessQuota.Tokens("", 12345))).when(harness).remainingQuota();
+    final String html = mvc.perform(get("/markdown")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String quota = "data-quota-url=\"/harnesses/codex/quota\"";
+    assertThat(html).contains(quota, "OpenAI Codex");
+    assertThat(html.indexOf(quota)).isLessThan(html.indexOf("App settings</a>"));
+    mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isOk())
+        .andExpect(content().string("5h 42.5% left · 12,345 tokens left"));
+
+    doReturn(false).when(harness).enabled();
+    mvc.perform(get("/markdown")).andExpect(content().string(not(containsString(quota))));
+    mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isNotFound());
   }
 
   @Test

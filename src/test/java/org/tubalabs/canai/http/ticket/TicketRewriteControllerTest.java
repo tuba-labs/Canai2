@@ -1,0 +1,282 @@
+package org.tubalabs.canai.http.ticket;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.BoardPromptManager;
+import org.tubalabs.canai.app.BoardTicketManager;
+import org.tubalabs.canai.app.StartupChecks;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class TicketRewriteControllerTest {
+  private static final EngineChoice ENGINE = new EngineChoice("codex", null, null);
+  private static final TokenUsage USAGE = new TokenUsage(17, OptionalLong.empty(), 9);
+  private static final String REPLY = """
+      {"title":"Suggested title","text":"Suggested description","categories":["New category"],
+       "designEngine":{"harness":"codex","model":null,"effort":null},
+       "implementationEngine":{"harness":"codex","model":null,"effort":null},
+       "proposedTestableGoals":["Verify the new behavior."]}
+      """;
+
+  @TempDir
+  static Path runtime;
+  @MockitoBean
+  StartupChecks startup;
+  @MockitoSpyBean
+  CodexHarness harness;
+  @Autowired
+  MockMvc mvc;
+  private String url;
+  private BoardBaseDbo board;
+  private TicketGitRepoStorage store;
+
+  @DynamicPropertySource
+  static void temporaryRuntime(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+    properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @BeforeEach
+  void openBoard(@Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets)
+      throws Exception {
+    final String id = UUID.randomUUID().toString();
+    final Path dir = Files.createDirectories(runtime.resolve("boards").resolve(id));
+    Files.writeString(dir.resolve("settings.yml"),
+        "id: " + id + "\nname: Rewrite board\ngitPath: https://example.com/project.git\n");
+    Files.createDirectory(dir.resolve("checkout"));
+    board = boards.find(id).orElseThrow();
+    store = tickets.forBoard(board);
+    url = "/r/" + id + "/tickets";
+    when(startup.ready()).thenReturn(true);
+    doReturn(true).when(harness).enabled();
+    doReturn(List.of()).when(harness).supportedChoices();
+  }
+
+  @Test
+  void reviewsAnUntitledDraftAndRegistersOnlyTheChosenFieldsWithItsHistory() throws Exception {
+    final MvcResult page = mvc.perform(get(url + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-rewrite-url=\"" + url + "/rewrite\"")))
+        .andExpect(content().string(containsString("<summary>Technicals</summary>"))).andReturn();
+    final UUID key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey();
+    final UUID file = UUID.randomUUID();
+    doReturn(completed(REPLY)).when(harness).start(any());
+    mvc.perform(request(url + "/rewrite", page).param("rewriteKey", key.toString())
+            .param("description", "Rough notes").param("goals", "Keep this goal, including commas.")
+            .param("attachmentIds", file.toString()).param("attachmentNames", "sample.txt")
+            .param("designEngine.harness", "codex").param("designEngine.model", "chosen-model"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Suggested title"))
+        .andExpect(jsonPath("$.proposedTestableGoals[0]").value("Verify the new behavior."));
+    final ArgumentCaptor<HarnessRequest> capture = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(capture.capture());
+    final HarnessRequest sent = capture.getValue();
+    assertThat(sent.prompt()).contains("Rough notes", "Keep this goal, including commas.",
+        "${attachment:" + file + "} sample.txt", "rewrite-v2");
+    assertThat(sent.choice().mode().modelName()).isEqualTo("chosen-model");
+    assertThat(store.tickets().listActive()).isEmpty();
+    final String id = sent.runDirectory().getParent().getFileName().toString();
+    final MockHttpServletRequestBuilder save = request(url, page)
+        .param("rewriteKey", key.toString())
+        .param("title", "My final title").param("description", "Suggested description")
+        .param("branchSuffix", "rewrite").param("goals", "Keep this goal, including commas.");
+    mvc.perform(save).andExpect(status().is3xxRedirection());
+    mvc.perform(save).andExpect(status().is3xxRedirection());
+    final TicketId ticket = new TicketId(id);
+    assertThat(store.tickets().listActive()).hasSize(1);
+    final TicketDbo saved = store.tickets().find(ticket).orElseThrow();
+    assertThat(saved.title()).isEqualTo("My final title");
+    assertThat(saved.text()).isEqualTo("Suggested description");
+    assertThat(saved.branchName()).isEqualTo("canai/" + id + "_rewrite");
+    assertThat(store.categories().list(ticket)).isEmpty();
+    final TicketPromptExchange exchange = store.prompts().history(ticket).getFirst();
+    assertThat(store.prompts().find(ticket, exchange.request().id()).orElseThrow().message())
+        .isEqualTo(sent.prompt());
+    assertThat(exchange.response().orElseThrow().tokenUse()).contains(USAGE);
+    assertThat(store.promptResponses().find(ticket, exchange.request().id()).orElseThrow()
+        .message()).isEqualTo(REPLY);
+  }
+
+  @Test
+  void registersDuringAnOutstandingRewriteAndDeliversTheResponseToTheFinalId() throws Exception {
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey().toString();
+    final CompletableFuture<HarnessRequest> started = new CompletableFuture<>();
+    final CompletableFuture<HarnessResult> response = new CompletableFuture<>();
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(response);
+    doAnswer(call -> {
+      started.complete(call.getArgument(0));
+      return run;
+    }).when(harness).start(any());
+
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<MvcResult> rewrite = threads.submit(() -> mvc.perform(
+          request(url + "/rewrite", page).param("rewriteKey", key).param("title", "Rough draft"))
+          .andReturn());
+      final TicketId registered;
+      final UUID exchange;
+      try {
+        final Path directory = started.get(5, TimeUnit.SECONDS).runDirectory();
+        final TicketId candidate = new TicketId(directory.getParent().getFileName().toString());
+        exchange = UUID.fromString(directory.getFileName().toString());
+        store.tickets().createTicket(new TicketDraft("Other ticket", "", TicketPriority.MEDIUM,
+            false, ENGINE, ENGINE, "", Optional.of(candidate)));
+        final MvcResult saved = threads.submit(() -> mvc.perform(request(url, page)
+            .param("rewriteKey", key).param("title", "Final title")).andReturn())
+            .get(5, TimeUnit.SECONDS);
+        registered = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+        assertThat(registered).isNotEqualTo(candidate);
+        assertThat(store.prompts().history(candidate)).isEmpty();
+        assertThat(store.prompts().find(registered, exchange)).isPresent();
+        assertThat(store.promptResponses().find(registered, exchange)).isEmpty();
+      } finally {
+        response.complete(new HarnessResult(REPLY, Optional.empty(), Optional.of(USAGE)));
+      }
+      assertThat(rewrite.get(5, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(200);
+      assertThat(store.promptResponses().find(registered, exchange).orElseThrow().message())
+          .isEqualTo(REPLY);
+    }
+  }
+
+  @Test
+  void rewritesLiveEditsWithBoardContextAndRecordsEachAttemptBeforeExecution(
+      @Autowired BoardPromptManager prompts) throws Exception {
+    final TicketDbo ticket = ticket();
+    final TicketId id = ticket.id();
+    final String path = url + "/" + id.value();
+    store.comments().add(id, "tester", "Remember keyboard access.");
+    final UUID retained = store.attachments().add(id, "tester", "keep.txt", "text/plain",
+        new ByteArrayInputStream(new byte[0])).id();
+    store.attachments().add(id, "tester", "removed.txt", "text/plain",
+        new ByteArrayInputStream(new byte[0]));
+    prompts.forBoard(board).templates()
+        .save(PromptType.TICKET_REWRITE, "Board draft\n${fullTicket}");
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String revision = store.children(id).revision();
+    final MockHttpServletRequestBuilder rewrite = request(path + "/rewrite", page)
+        .param("version", "1").param("childrenRevision", revision).param("title", "Unsaved title")
+        .param("goals", "Unsaved goal").param("retainedAttachments", retained.toString());
+    doThrow(new AgentException("private harness details")).when(harness).start(any());
+    mvc.perform(rewrite).andExpect(status().isBadGateway())
+        .andExpect(content().string(not(containsString("private harness details"))));
+    doAnswer(call -> {
+      final HarnessRequest sent = call.getArgument(0);
+      final UUID exchange = UUID.fromString(sent.runDirectory().getFileName().toString());
+      assertThat(store.promptResponses().find(id, exchange)).isEmpty();
+      assertThat(store.prompts().find(id, exchange).orElseThrow().message())
+          .isEqualTo(sent.prompt()).startsWith("Board draft")
+          .contains("Unsaved title", "Unsaved goal", "Remember keyboard access.", "keep.txt")
+          .doesNotContain("Stored title", "removed.txt");
+      return completed("{\"wrong\":true}");
+    }).when(harness).start(any());
+    mvc.perform(rewrite).andExpect(status().isBadGateway())
+        .andExpect(content().string(containsString("invalid rewrite")));
+    doReturn(completed(REPLY)).when(harness).start(any());
+    mvc.perform(rewrite).andExpect(status().isOk());
+    final List<TicketPromptExchange> history = store.prompts().history(id);
+    assertThat(history).hasSize(3);
+    assertThat(history).extracting(item -> item.request().id()).doesNotHaveDuplicates();
+    assertThat(history.getFirst().response().orElseThrow().successfullyCalled()).isFalse();
+    assertThat(store.tickets().find(id)).contains(ticket);
+    assertThat(store.children(id).revision()).isEqualTo(revision);
+  }
+
+  @Test
+  void skipsExecutionForStaleReadOnlyOrUnauthorizedEditors() throws Exception {
+    final TicketDbo ticket = ticket();
+    final String path = url + "/" + ticket.id().value();
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final String revision = store.children(ticket.id()).revision();
+    final MockHttpServletRequestBuilder previous = request(path + "/rewrite", page)
+        .param("version", "1").param("title", "Draft").param("childrenRevision", revision);
+    mvc.perform(post(path + "/rewrite")).andExpect(status().isForbidden());
+    store.goals().add(ticket.id(), 1, "tester", "Concurrent goal");
+    mvc.perform(previous).andExpect(status().isConflict());
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.RUNNING).build());
+    mvc.perform(get(path))
+        .andExpect(content().string(not(containsString("id=\"ticket-rewrite\""))));
+    mvc.perform(request(path + "/rewrite", page).param("version", "2").param("title", "Draft")
+        .param("childrenRevision", store.children(ticket.id()).revision()))
+        .andExpect(status().isConflict());
+    verify(harness, never()).start(any());
+    assertThat(store.prompts().history(ticket.id())).isEmpty();
+  }
+
+  private TicketDbo ticket() {
+    return store.tickets().createTicket(
+        new TicketDraft("Stored title", "Original", TicketPriority.MEDIUM, false, ENGINE, ENGINE));
+  }
+
+  private static HarnessRun completed(String response) {
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(CompletableFuture.completedFuture(
+        new HarnessResult(response, Optional.empty(), Optional.of(USAGE))));
+    return run;
+  }
+
+  private static MockHttpServletRequestBuilder request(String path, MvcResult page) {
+    return post(path).session((MockHttpSession) page.getRequest().getSession(false))
+        .param("ticketToken", (String) page.getModelAndView().getModel().get("ticketToken"))
+        .param("priority", "MEDIUM");
+  }
+}

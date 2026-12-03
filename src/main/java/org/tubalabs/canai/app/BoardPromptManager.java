@@ -1,0 +1,46 @@
+package org.tubalabs.canai.app;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.function.SingletonSupplier;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.BoardPromptService;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
+import org.tubalabs.canai.tools.CanaiDirectory;
+
+@Service
+@RequiredArgsConstructor
+public final class BoardPromptManager {
+  private final BoardBaseStore boards;
+  private final AppPromptService app;
+  private final BoardTicketManager tickets;
+  private final BoardMemoryManager memories;
+  private final PromptCatalog catalog;
+  private final PromptContracts contracts;
+  private final HarnessRegistry harnesses;
+
+  public BoardPromptService forBoard(BoardBaseDbo board) throws IOException {
+    final Path checkout = boards.checkoutDirectory(board);
+    final PromptTemplates templates = new PromptTemplates(catalog, checkout,
+        checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, app::get);
+    return new BoardPromptService(templates, catalog, contracts, harnesses,
+        () -> tickets.forBoard(board), SingletonSupplier.of(() -> memoryCatalog(board)),
+        Clock.systemUTC());
+  }
+
+  private MemoryService memoryCatalog(BoardBaseDbo board) {
+    try {
+      return memories.forBoard(board);
+    } catch (final IOException e) {
+      throw new UncheckedIOException("Cannot load the memory catalog for " + board.id(), e);
+    }
+  }
+}

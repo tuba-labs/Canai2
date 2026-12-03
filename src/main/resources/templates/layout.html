@@ -24,13 +24,20 @@
         </a>
       </nav>
     </div>
-    <nav aria-label="Main navigation">
+    <nav class="main-nav" aria-label="Main navigation">
+      <span class="harness-quota" th:each="harness : ${installedHarnesses}"
+            th:attr="data-quota-url=@{/harnesses/{id}/quota(id=${harness.id()})}" role="status">
+        <strong th:text="${harness.name()}"></strong>
+        <span data-remaining>Checking quota…</span>
+      </span>
       <a th:href="@{/settings}"
          th:attr="aria-current=${active == 'settings' ? 'page' : null}">App settings</a>
       <a th:href="@{/markdown}"
          th:attr="aria-current=${active == 'markdown' ? 'page' : null}">Markdown</a>
     </nav>
   </div>
+  <script type="module" th:unless="${#lists.isEmpty(installedHarnesses)}"
+          th:src="@{/harness-quotas.js}"></script>
 </header>
 <p class="prompt-updates" role="status" th:fragment="promptUpdates"
    th:if="${appPromptUpdate == true or boardPromptUpdate == true}">

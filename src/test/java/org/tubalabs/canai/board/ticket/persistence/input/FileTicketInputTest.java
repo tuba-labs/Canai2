@@ -1,0 +1,178 @@
+package org.tubalabs.canai.board.ticket.persistence.input;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
+import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+
+class FileTicketInputTest extends TicketRepositoryFixture {
+  private TicketDbo running;
+  private TicketId ticket;
+
+  @BeforeEach
+  void startDesign() {
+    running = store.tickets().saveTicket(create().toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    ticket = running.id();
+  }
+
+  @Test
+  void keepsOrderedPairsAndRoundHistoryAcrossFollowupsRestartAndArchive() throws IOException {
+    final String question = "Which format?\r\n\nInclude an example.\n";
+    final TicketInputDbo first = ask(question, "Who receives it?");
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, first.id());
+    assertThat(items).extracting(TicketInputQuestionDbo::question)
+        .containsExactly(question, "Who receives it?");
+    assertThat(items).extracting(TicketInputQuestionDbo::position).containsExactly(1, 2);
+    assertThat(items).allMatch(item -> item.ticketId().equals(ticket)
+        && item.roundId().equals(first.id()) && item.answer().isEmpty());
+    final UUID format = items.getFirst().id();
+    final UUID recipients = items.getLast().id();
+    assertThat(format).isNotEqualTo(recipients);
+    final String example = "CSV, UTF-8\r\n\nInclude headers.\n";
+    final Path dir = active(ticket).resolve("input").resolve(first.id().toString());
+    final Path file = dir.resolve("questions").resolve(format.toString()).resolve("question.md");
+    assertThat(Files.readString(dir.resolve("metadata.yml"))).doesNotContain("Which format?");
+    assertThat(file.resolveSibling("answer.md")).doesNotExist();
+    final TicketInputDbo answered = store.input().answer(ticket, running.version(), first.id(),
+        Map.of(recipients, "Finance", format, example));
+    assertThat(answered.state()).isEqualTo(State.ANSWERED);
+    assertThat(Files.readString(file)).isEqualTo(question);
+    assertThat(Files.readString(file.resolveSibling("answer.md"))).isEqualTo(example);
+    open();
+    assertThat(store.input().current(ticket)).contains(answered);
+    final TicketInputDbo resumed = store.input().resume(ticket, running.version(), first.id());
+    assertThat(store.input().current(ticket)).isEmpty();
+    final TicketInputDbo followup = ask("Which delimiter?");
+    assertThat(followup.sequence()).isEqualTo(first.sequence() + 1);
+    assertThat(followup.id()).isNotEqualTo(first.id());
+    assertThat(store.inputQuestions().list(ticket, followup.id()).getFirst().answer()).isEmpty();
+    assertThat(store.tickets().find(ticket)).contains(running);
+    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).build());
+    open();
+    assertThat(store.input().history(ticket)).containsExactly(resumed, followup);
+    assertThat(store.input().find(ticket, first.id())).contains(resumed);
+    assertThat(store.input().find(ticket, format)).isEmpty();
+    assertThat(store.inputQuestions().find(ticket, first.id(), format)).contains(
+        items.getFirst().toBuilder().answer(Optional.of(example)).build());
+    assertThat(store.inputQuestions().find(ticket, first.id(), recipients)).contains(
+        items.getLast().toBuilder().answer(Optional.of("Finance")).build());
+    assertThat(store.inputQuestions().find(ticket, followup.id(), format)).isEmpty();
+  }
+
+  @Test
+  void rejectsPartialUnknownBlankAndStaleSubmissionsWithoutChangingAnyAnswers() {
+    assertThatThrownBy(() -> ask()).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ask("Valid first", "  ")).isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.input().history(ticket)).isEmpty();
+    final TicketInputDbo round = ask("First?", "Second?");
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, round.id());
+    final UUID first = items.getFirst().id();
+    final UUID second = items.getLast().id();
+    final long version = running.version();
+    assertThatThrownBy(() -> ask("Another?")).isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> store.input().resume(ticket, version, round.id()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    for (final Map<UUID, String> invalid : List.of(Map.of(first, "One"),
+        Map.of(first, "One", UUID.randomUUID(), "Other"), Map.of(first, "One", second, " \n"))) {
+      assertThatThrownBy(() -> store.input().answer(ticket, version, round.id(), invalid))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThatThrownBy(() -> store.input().answer(ticket, version, round.id(), "Unpaired"))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    store.tickets().saveTicket(running.toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    assertThatThrownBy(() -> store.input().answer(ticket, version, round.id(),
+        Map.of(first, "One", second, "Two"))).isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.input().current(ticket)).isEmpty();
+    assertThat(store.inputQuestions().list(ticket, round.id())).containsExactlyElementsOf(items);
+  }
+
+  @Test
+  void racingSubmissionsPublishOneCompleteSetOfAnswers() throws Exception {
+    final TicketInputDbo round = ask("First?", "Second?");
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, round.id());
+    final CountDownLatch start = new CountDownLatch(2);
+    try (final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<Boolean> a = workers.submit(() -> submit(round, items, start, "A"));
+      final Future<Boolean> b = workers.submit(() -> submit(round, items, start, "B"));
+      assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(true, false);
+    }
+    final List<TicketInputQuestionDbo> saved = store.inputQuestions().list(ticket, round.id());
+    assertThat(saved.getFirst().answer()).isPresent().isEqualTo(saved.getLast().answer());
+  }
+
+  private boolean submit(TicketInputDbo round, List<TicketInputQuestionDbo> items,
+      CountDownLatch start, String value) throws InterruptedException {
+    start.countDown();
+    assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+    try {
+      store.input().answer(ticket, running.version(), round.id(),
+          Map.of(items.getFirst().id(), value, items.getLast().id(), value));
+      return true;
+    } catch (final TicketOptimisticLockingException e) {
+      return false;
+    }
+  }
+
+  @Test
+  void aBrokenQuestionDoesNotHideTheTicketRoundOrAnIndependentQuestion() throws IOException {
+    final TicketInputDbo round = ask("First?", "Second?");
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, round.id());
+    final UUID broken = items.getLast().id();
+    final Path dir = active(ticket).resolve("input").resolve(round.id().toString())
+        .resolve("questions").resolve(broken.toString());
+    Files.delete(dir.resolve("question.md"));
+    assertThat(store.input().current(ticket)).contains(round);
+    assertThat(store.inputQuestions().find(ticket, round.id(), items.getFirst().id()))
+        .contains(items.getFirst());
+    final Map<UUID, String> answers = Map.of(items.getFirst().id(), "One", broken, "Two");
+    assertThatThrownBy(() -> store.input().answer(ticket, running.version(), round.id(), answers))
+        .isInstanceOf(TicketDataException.class);
+    assertThat(store.problems())
+        .anyMatch(problem -> problem.problemId().endsWith(broken.toString()));
+    assertThat(store.tickets().find(ticket)).contains(running);
+    assertThat(dir.resolve("answer.md")).doesNotExist();
+  }
+
+  @Test
+  void addressesAQuestionIndependentlyOfItsRoundHeader() throws IOException {
+    final TicketInputDbo round = ask("First?", "Second?");
+    final TicketInputQuestionDbo first = store.inputQuestions().list(ticket, round.id()).getFirst();
+    Files.writeString(active(ticket).resolve("input").resolve(round.id().toString())
+        .resolve("metadata.yml"), "resumed: false\n");
+    assertThat(store.inputQuestions().find(ticket, round.id(), first.id())).contains(first);
+    assertThatThrownBy(() -> store.input().current(ticket)).isInstanceOf(TicketDataException.class);
+    assertThat(store.problems())
+        .anyMatch(problem -> problem.problemId().endsWith(round.id().toString()));
+    assertThat(store.tickets().listActive()).contains(running.metadata());
+  }
+
+  private TicketInputDbo ask(String... questions) {
+    return store.input().request(ticket, running.version(), List.of(questions));
+  }
+}

@@ -1,0 +1,159 @@
+package org.tubalabs.canai.board.ticket.persistence.input;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.UnaryOperator;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionService;
+import org.tubalabs.canai.board.ticket.input.TicketInputService;
+import org.tubalabs.canai.board.ticket.persistence.input.InputRoundFiles.Stored;
+import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+
+public final class FileTicketInput implements TicketInputService {
+  private final TicketRecordStore board;
+  private final InputRoundFiles rounds;
+  private final FileInputQuestions questions;
+  private final InputRoundWrites writes;
+
+  public FileTicketInput(TicketRecordStore board, TicketDocument<TicketInputDbo> roundDocument,
+      ChildRecords<TicketInputQuestionDbo> questionRecords) {
+    this.board = board;
+    rounds = new InputRoundFiles(board, roundDocument, questionRecords.document().folder());
+    questions = new FileInputQuestions(board, rounds, questionRecords);
+    writes = new InputRoundWrites(board, rounds, questionRecords);
+  }
+
+  public TicketInputQuestionService questions() {
+    return questions;
+  }
+
+  @Override
+  public Optional<TicketInputDbo> current(TicketId ticket) {
+    return board.at(ticket, path -> {
+      final TicketMetadata metadata = board.metadata(path);
+      return metadata.status() == TicketStatus.RUNNING
+          ? latest(path).filter(stored -> pending(metadata, stored.round())).map(Stored::round)
+          : Optional.empty();
+    });
+  }
+
+  @Override
+  public Optional<TicketInputDbo> find(TicketId ticket, UUID round) {
+    return board.at(ticket, path -> rounds.find(path, round).map(Stored::round));
+  }
+
+  @Override
+  public List<TicketInputDbo> history(TicketId ticket) {
+    return board.at(ticket, path -> rounds.history(path).stream().map(Stored::round).toList());
+  }
+
+  @Override
+  public List<Round> transcript(TicketId ticket) {
+    return board.at(ticket, path -> rounds.history(path).stream()
+        .map(stored -> new Round(stored.round(), questions.list(path, stored))).toList());
+  }
+
+  @Override
+  public TicketInputDbo request(TicketId ticket, long version, List<String> questions) {
+    final List<String> texts = List.copyOf(questions);
+    return board.at(ticket, path -> {
+      final TicketMetadata metadata = running(path, version);
+      final Optional<Stored> previous = latest(path);
+      if (previous.filter(stored -> pending(metadata, stored.round())).isPresent()) {
+        throw conflict();
+      }
+      final long sequence = previous.map(stored -> stored.round().sequence()).orElse(0L);
+      final TicketInputDbo round = new TicketInputDbo(ticket, UUID.randomUUID(),
+          Math.incrementExact(sequence), version, metadata.ticketSubState(), texts.size(),
+          State.AWAITING_ANSWERS);
+      final List<TicketInputQuestionDbo> items = new ArrayList<>();
+      for (int index = 0; index < texts.size(); index++) {
+        items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,
+            texts.get(index), Optional.empty()));
+      }
+      writes.create(path, round, items);
+      return round;
+    });
+  }
+
+  @Override
+  public TicketInputDbo answer(TicketId ticket, long version, UUID round,
+      Map<UUID, String> answers) {
+    final Map<UUID, String> submitted = Map.copyOf(answers);
+    return board.at(ticket, path -> {
+      final Stored current = requireCurrent(path, version, round, State.AWAITING_ANSWERS);
+      final List<TicketInputQuestionDbo> items = questions.list(path, current);
+      if (items.size() != submitted.size()) {
+        throw new IllegalArgumentException("Submit one answer per interview question.");
+      }
+      final TicketInputDbo answered = current.round().toBuilder().state(State.ANSWERED).build();
+      return writes.update(path, current, answered, items, question -> {
+        final String answer = submitted.get(question.id());
+        if (answer == null) {
+          throw new IllegalArgumentException("Missing answer for question " + question.id());
+        }
+        return question.toBuilder().answer(Optional.of(answer)).build();
+      });
+    });
+  }
+
+  @Override
+  public TicketInputDbo answer(TicketId ticket, long version, UUID round, String answer) {
+    final List<TicketInputQuestionDbo> items = questions.list(ticket, round);
+    if (items.size() != 1) {
+      throw conflict();
+    }
+    return answer(ticket, version, round, Map.of(items.getFirst().id(), answer));
+  }
+
+  @Override
+  public TicketInputDbo resume(TicketId ticket, long version, UUID round) {
+    return board.at(ticket, path -> {
+      final Stored current = requireCurrent(path, version, round, State.ANSWERED);
+      final TicketInputDbo resumed = current.round().toBuilder().state(State.RESUMED).build();
+      return writes.update(path, current, resumed, questions.list(path, current),
+          UnaryOperator.identity());
+    });
+  }
+
+  private Optional<Stored> latest(Path path) {
+    final List<Stored> history = rounds.history(path);
+    return history.isEmpty() ? Optional.empty() : Optional.of(history.getLast());
+  }
+
+  private static boolean pending(TicketMetadata ticket, TicketInputDbo round) {
+    return round.state() != State.RESUMED && round.ticketVersion() == ticket.version()
+        && round.step().equals(ticket.ticketSubState());
+  }
+
+  private TicketMetadata running(Path path, long version) {
+    final TicketMetadata metadata = board.metadata(path);
+    if (metadata.status() != TicketStatus.RUNNING || metadata.version() != version) {
+      throw conflict();
+    }
+    return metadata;
+  }
+
+  private Stored requireCurrent(Path path, long version, UUID round, State state) {
+    final TicketMetadata metadata = running(path, version);
+    return latest(path).filter(stored -> pending(metadata, stored.round())
+        && stored.round().id().equals(round) && stored.round().state() == state)
+        .orElseThrow(FileTicketInput::conflict);
+  }
+
+  private static TicketOptimisticLockingException conflict() {
+    return new TicketOptimisticLockingException("The ticket's input request changed.");
+  }
+}

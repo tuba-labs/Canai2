@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "needs_input",
+      "questions": ["Which filter should open if the saved category has been deleted?"],
+      "progress": "Located the saved category in the board preferences."
+    }
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "questions",
+    "progress"
+  ],
+  "properties": {
+    "outcome": {
+      "const": "needs_input"
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "progress": {
+      "type": "string"
+    }
+  }
+}

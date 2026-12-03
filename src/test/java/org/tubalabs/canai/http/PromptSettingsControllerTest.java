@@ -1,0 +1,160 @@
+package org.tubalabs.canai.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.util.HtmlUtils;
+import org.tubalabs.canai.app.AppPromptService;
+import org.tubalabs.canai.app.StartupChecks;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptReview;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptReview.Choice;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class PromptSettingsControllerTest {
+  private static final String APP = "/settings/prompts";
+  private static final String BOARD = "/r/team/settings/prompts";
+  private static final PromptType TYPE = PromptType.TICKET_REWRITE;
+  @TempDir
+  static Path runtime;
+  @MockitoBean
+  StartupChecks startup;
+
+  @DynamicPropertySource
+  static void settings(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+    properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void editsWithoutAWarningAndReviewsAppAndBoardUpgrades(@Autowired MockMvc mvc,
+      @Autowired AppPromptService app) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: team
+        name: Team
+        gitPath: fixture
+        """);
+    final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(APP, appPage, Choice.SAVE).param("text", "App wording"))
+        .andExpect(redirectedUrl(APP + "?type=" + TYPE));
+    final MvcResult boardPage = mvc.perform(get(BOARD)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("rewrite-v2")))
+        .andExpect(content().string(containsString("value=\"${fullTicket}\"")))
+        .andExpect(content().string(containsString("App wording"))).andReturn();
+    mvc.perform(submit(BOARD, boardPage, Choice.SAVE).param("text", "Board wording"))
+        .andExpect(redirectedUrl(BOARD + "?type=" + TYPE));
+    mvc.perform(get("/r/team/")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("Review app prompt updates"))))
+        .andExpect(content().string(not(containsString("Review board prompt updates"))));
+
+    final String previous = "Previous bundled wording";
+    Files.writeString(runtime.resolve("prompts/.baselines/ticket-rewrite.md"), previous);
+    Files.writeString(checkout.resolve(".canai/prompts/.baselines/ticket-rewrite.md"), previous);
+    mvc.perform(get("/r/team/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Review app prompt updates")))
+        .andExpect(content().string(containsString("Review board prompt updates")));
+    final MvcResult boardUpdate = mvc.perform(get(BOARD)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(previous)))
+        .andExpect(content().string(containsString("Board wording")))
+        .andExpect(content().string(containsString("Keep my override")))
+        .andExpect(content().string(containsString("Use latest bundled prompt")))
+        .andExpect(content().string(containsString("Save revised override"))).andReturn();
+    mvc.perform(submit(BOARD, boardUpdate, Choice.SAVE).param("text", "My ${invalid} draft"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("rewrite-v2")))
+        .andExpect(content().string(containsString("value=\"${ticket.priority}\"")))
+        .andExpect(content().string(containsString("My ${invalid} draft")));
+    mvc.perform(submit(BOARD, boardUpdate, Choice.SAVE).param("text", "Revised board wording"))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(submit(BOARD, boardUpdate, Choice.USE_BUNDLED)).andExpect(status().isConflict());
+    mvc.perform(get("/r/team/")).andExpect(content().string(
+        not(containsString("Review board prompt updates"))));
+    assertThat(checkout.resolve(".canai/prompts/ticket-rewrite.md"))
+        .hasContent("Revised board wording");
+
+    final MvcResult appUpdate = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(APP, appUpdate, Choice.KEEP)).andExpect(status().is3xxRedirection());
+    assertThat(app.get(TYPE).text()).isEqualTo("App wording");
+    mvc.perform(get("/settings")).andExpect(content().string(
+        not(containsString("Review app prompt updates"))));
+    final MvcResult kept = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(APP, kept, Choice.USE_BUNDLED)).andExpect(status().is3xxRedirection());
+    assertThat(app.get(TYPE).origin()).isEqualTo(Origin.BUNDLED);
+  }
+
+  @Test
+  void showsHelpForTheOpenPrompt(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get(APP).param("type", "CATEGORY_CHECK")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("category-v1")))
+        .andExpect(content().string(containsString("Placeholder help")))
+        .andExpect(content().string(containsString("Example output")))
+        .andExpect(content().string(containsString("value=\"${categoryText}\"")))
+        .andExpect(content().string(containsString("data-example=\"User interface\"")))
+        .andExpect(content().string(containsString("value=\"${allCategories}\"")))
+        .andExpect(content().string(not(containsString("value=\"${ticket}\""))));
+  }
+
+  @Test
+  void showsTheSelectedAnswerAndItsAlternativesAsReadOnlyJson(@Autowired MockMvc mvc,
+      @Autowired PromptContracts contracts) throws Exception {
+    final String body = mvc.perform(get(APP).param("type", "IMPLEMENTATION_RESUME"))
+        .andExpect(status().isOk()).andReturn().getResponse()
+        .getContentAsString(StandardCharsets.UTF_8);
+    final String html = HtmlUtils.htmlUnescape(body);
+    assertThat(html).contains("id=\"expected-answer\"");
+    final int start = html.indexOf("id=\"expected-answer\"");
+    final String section = html.substring(start, html.indexOf("</section>", start));
+    final PromptContracts.Preview expected = contracts.preview(ReplyKind.IMPLEMENTATION);
+    assertThat(section).contains(expected.version(), expected.schema(), "Other accepted answers")
+        .contains(expected.examples().toArray(String[]::new))
+        .contains("implemented", "needs_input", "failed")
+        .doesNotContain("<textarea", "<input", "contenteditable");
+  }
+
+  @Test
+  void requiresTheSessionAndRegisteredPrompt(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(post(APP).param("type", TYPE.name()).param("choice", "KEEP").param("revision", "x"))
+        .andExpect(status().isForbidden());
+    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isNotFound());
+    mvc.perform(get("/r/unknown/settings/prompts")).andExpect(status().isNotFound());
+  }
+
+  private static MockHttpServletRequestBuilder submit(String path, MvcResult page, Choice choice) {
+    final Map<String, Object> model = page.getModelAndView().getModel();
+    final PromptReview review = (PromptReview) model.get("review");
+    return post(path).session((MockHttpSession) page.getRequest().getSession(false))
+        .param("settingsToken", (String) model.get("settingsToken"))
+        .param("type", review.type().name())
+        .param("revision", review.revision())
+        .param("choice", choice.name());
+  }
+}

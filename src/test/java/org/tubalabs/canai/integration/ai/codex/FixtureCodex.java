@@ -1,6 +1,8 @@
 package org.tubalabs.canai.integration.ai.codex;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,6 +28,10 @@ public final class FixtureCodex {
 
   public static void main(String[] args) throws IOException, InterruptedException {
     final String mode = args[0];
+    if (mode.equals("quota")) {
+      accountQuota();
+      return;
+    }
     if (mode.equals("child")) {
       Thread.sleep(Duration.ofSeconds(30));
       return;
@@ -40,6 +46,25 @@ public final class FixtureCodex {
       case "complete" -> respond(response, prompt);
       default -> throw new IllegalArgumentException(mode);
     }
+  }
+
+  private static void accountQuota() throws IOException {
+    final BufferedReader in = new BufferedReader(new InputStreamReader(System.in,
+        StandardCharsets.UTF_8));
+    if (!in.readLine().contains("\"method\":\"initialize\"")) {
+      throw new IOException("Expected initialization");
+    }
+    System.out.println("{\"id\":1,\"result\":{}}");
+    if (!in.readLine().contains("\"method\":\"initialized\"")
+        || !in.readLine().contains("\"method\":\"account/rateLimits/read\"")) {
+      throw new IOException("Expected a rate-limit request");
+    }
+    System.out.println("{\"method\":\"account/updated\",\"params\":{}}");
+    System.out.println("""
+        {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":1}},"rateLimitsByLimitId":{\
+        "codex":{"primary":{"usedPercent":27,"windowDurationMins":300},\
+        "secondary":{"usedPercent":100,"windowDurationMins":10080}}}}}
+        """);
   }
 
   private static void respond(Path response, String prompt)

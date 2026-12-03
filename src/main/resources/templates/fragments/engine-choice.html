@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<template id="harness-model-options" th:fragment="models">
+  <select th:each="entry : ${modelsByHarness}" th:attr="data-harness=${entry.key}">
+    <option th:each="model : ${entry.value}" th:value="${model.modelName()}"></option>
+  </select>
+</template>
+
+<div class="engine-settings" role="group"
+     th:fragment="engine(title, harnessLabel, field, inherited, inheritDefaults, defaultScope, help)"
+     th:attr="aria-labelledby=${field + '-label'}">
+  <div class="settings-row" th:if="${inheritDefaults}"
+       th:with="invalid=${#fields.hasErrors(field + '.configured')}">
+    <span class="settings-label" th:id="${field + '-label'}" th:text="${title}">Engine</span>
+    <div class="settings-control">
+      <label class="settings-toggle">
+        <input type="checkbox" value="true" th:field="*{__${field}__.configured}"
+               th:attr="aria-invalid=${invalid ? 'true' : null},
+                        aria-describedby=${invalid ? field + '-configured-error' : null}">
+        <span th:text="|Override ${defaultScope} default|"></span>
+      </label>
+      <p class="settings-note field-error" th:id="${field + '-configured-error'}" th:if="${invalid}">
+        Choose whether to override the default.
+      </p>
+      <p class="settings-note" th:if="${inherited != null}"
+         th:text="|${#strings.capitalize(defaultScope)} default · ${inherited.summary(harnesses)}|"></p>
+    </div>
+  </div>
+  <div class="engine-inputs">
+    <div class="settings-row" th:with="invalid=${#fields.hasErrors(field + '.harness')}">
+      <label class="settings-label" th:classappend="${!inheritDefaults ? 'engine-label' : null}"
+             th:id="${inheritDefaults ? null : field + '-label'}" th:for="${field + '.harness'}"
+             th:text="${inheritDefaults ? 'Harness' : harnessLabel}">Harness</label>
+      <div class="settings-control">
+        <select th:field="*{__${field}__.harness}" th:required="${!inheritDefaults}"
+                th:attr="data-default-harness=${inherited?.harness},
+                         aria-invalid=${invalid ? 'true' : null},
+                         aria-describedby=${invalid ? field + '-harness-error'
+                                            : (help != null ? field + '-help' : null)}">
+          <option value=""
+                  th:text="${inheritDefaults && inherited != null ? 'Use ' + defaultScope + ' harness' : 'Choose a harness'}"></option>
+          <option th:each="harness : ${harnesses}" th:value="${harness.id()}"
+                  th:text="${harness.name()}"></option>
+        </select>
+        <p class="settings-note field-error" th:id="${field + '-harness-error'}" th:if="${invalid}">
+          Choose a registered harness.
+        </p>
+        <p class="settings-note" th:id="${field + '-help'}" th:if="${help != null}" th:text="${help}"></p>
+      </div>
+    </div>
+    <div class="settings-row" th:with="invalid=${#fields.hasErrors(field + '.model')}">
+      <label class="settings-label" th:for="${field + '.model'}">Model</label>
+      <div class="settings-control">
+        <input th:field="*{__${field}__.model}" placeholder="Tool default" data-engine-model
+               spellcheck="false" autocapitalize="none"
+               th:attr="aria-invalid=${invalid ? 'true' : null},
+                        aria-describedby=${invalid ? field + '-model-error'
+                                           : (help != null ? field + '-help' : null)}">
+        <p class="settings-note field-error" th:id="${field + '-model-error'}" th:if="${invalid}">
+          Enter a single-line model name of up to 256 characters.
+        </p>
+      </div>
+    </div>
+    <div class="settings-row" th:with="invalid=${#fields.hasErrors(field + '.effort')}">
+      <label class="settings-label" th:for="${field + '.effort'}">Effort</label>
+      <div class="settings-control">
+        <select th:field="*{__${field}__.effort}"
+                th:attr="aria-invalid=${invalid ? 'true' : null},
+                         aria-describedby=${invalid ? field + '-effort-error' : null}">
+          <option value="">Tool default</option>
+          <option th:each="effort : ${T(org.tubalabs.canai.integration.ai.AIEffort).values()}"
+                  th:value="${effort}"
+                  th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(effort.name(), '_', ' ')))}">
+          </option>
+        </select>
+        <p class="settings-note field-error" th:id="${field + '-effort-error'}" th:if="${invalid}">
+          Choose an effort from the list.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

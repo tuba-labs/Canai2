@@ -12,6 +12,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Component
 @RequiredArgsConstructor
@@ -19,6 +20,7 @@ import org.tubalabs.canai.app.BoardBaseService;
 class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final BoardBaseService boards;
   private final PromptUpdateNotices promptUpdates;
+  private final HarnessRegistry harnesses;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -32,7 +34,11 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
       return;
     }
     final String view = page.getViewName();
-    if (view == null || view.startsWith("redirect:") || view.equals("setup")) {
+    if (view == null || view.startsWith("redirect:")) {
+      return;
+    }
+    page.addObject("installedHarnesses", harnesses.installed());
+    if (view.equals("setup")) {
       return;
     }
     if (view.equals("board/index") || view.equals("settings") || view.equals("board/settings")) {

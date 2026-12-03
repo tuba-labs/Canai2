@@ -1,0 +1,72 @@
+package org.tubalabs.canai.integration.ai.prompts.template;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import lombok.Getter;
+import lombok.experimental.Accessors;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+/** Compiles trusted template text once. Inserted values are never parsed as template text. */
+@Getter
+@Accessors(fluent = true)
+public final class PromptTemplate {
+  public enum Origin {
+    BUNDLED, APP, BOARD
+  }
+
+  private static final Pattern TOKEN = Pattern.compile("\\$\\$|\\$\\{([^}]*)(}|$)");
+  private final PromptType type;
+  private final Origin origin;
+  private final String text;
+  @Getter(lombok.AccessLevel.NONE)
+  private final List<Token> tokens = new ArrayList<>();
+
+  public PromptTemplate(PromptType type, Origin origin, String text) {
+    this.type = type;
+    this.origin = origin;
+    this.text = Objects.requireNonNull(text);
+    if (text.isBlank()) {
+      throw new IllegalArgumentException(origin + " prompt " + type + " is empty.");
+    }
+    final Matcher matcher = TOKEN.matcher(text);
+    while (matcher.find()) {
+      final String name = matcher.group(1);
+      if (name != null && (!"}".equals(matcher.group(2))
+          || !PromptVariables.forType(type).contains(name))) {
+        throw new IllegalArgumentException(origin + " prompt " + type
+            + " has an invalid placeholder at character " + (matcher.start() + 1) + ": " + name);
+      }
+      tokens.add(new Token(matcher.start(), matcher.end(), name));
+    }
+  }
+
+  public List<String> variables() {
+    return tokens.stream().map(Token::name).filter(Objects::nonNull).distinct().toList();
+  }
+
+  public String render(Map<String, String> values) {
+    final StringBuilder result = new StringBuilder();
+    int at = 0;
+    for (final Token token : tokens) {
+      result.append(text, at, token.start());
+      if (token.name() == null) {
+        result.append('$');
+      } else {
+        final String value = Objects.requireNonNull(values.get(token.name()), token.name());
+        final int line = text.lastIndexOf('\n', token.start() - 1) + 1;
+        final String indent = text.substring(line, token.start());
+        result.append(!indent.isEmpty() && indent.isBlank()
+            ? value.replace("\n", "\n" + indent) : value);
+      }
+      at = token.end();
+    }
+    return result.append(text, at, text.length()).toString();
+  }
+
+  private record Token(int start, int end, String name) {
+  }
+}

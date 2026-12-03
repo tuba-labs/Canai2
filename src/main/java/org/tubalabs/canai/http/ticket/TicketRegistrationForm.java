@@ -1,0 +1,90 @@
+package org.tubalabs.canai.http.ticket;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.validation.BindingResult;
+import org.tubalabs.canai.board.ticket.TicketBranchName;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+
+record TicketRegistrationForm(
+    String title,
+    String description,
+    String branchSuffix,
+    String priority,
+    String ready,
+    TicketEngineSelection designEngine,
+    TicketEngineSelection implementationEngine,
+    List<String> categoryIds,
+    UUID rewriteKey) {
+
+  TicketRegistrationForm {
+    title = Objects.toString(title, "");
+    description = Objects.toString(description, "");
+    branchSuffix = Objects.toString(branchSuffix, "");
+    designEngine = Objects.requireNonNullElse(designEngine, TicketEngineSelection.EMPTY);
+    implementationEngine = Objects.requireNonNullElse(implementationEngine,
+        TicketEngineSelection.EMPTY);
+    categoryIds = categoryIds == null ? List.of() : categoryIds.stream()
+        .filter(Objects::nonNull).distinct().toList();
+    rewriteKey = rewriteKey == null ? UUID.randomUUID() : rewriteKey;
+  }
+
+  static TicketRegistrationForm empty(Optional<EngineChoice> defaultDesign,
+      Optional<EngineChoice> defaultImplementation) {
+    return new TicketRegistrationForm("", "", "", TicketPriority.MEDIUM.name(), null,
+        defaultDesign.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
+        defaultImplementation.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
+        List.of(), null);
+  }
+
+  static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds) {
+    return new TicketRegistrationForm(ticket.title(), ticket.text(),
+        TicketBranchName.suffix(ticket), ticket.priority().name(), Boolean.toString(ticket.ready()),
+        TicketEngineSelection.from(ticket.suggestedDesignEngine()),
+        TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds, null);
+  }
+
+  Optional<TicketDraft> draft(BindingResult binding, HarnessRegistry harnesses,
+      Optional<EngineChoice> defaultDesign, Optional<EngineChoice> defaultImplementation,
+      String savedBranchSuffix, boolean allowMissingTitle) {
+    if (!title.isBlank() || !allowMissingTitle) {
+      try {
+        TicketFields.title(title);
+      } catch (final IllegalArgumentException e) {
+        binding.rejectValue("title", "invalid");
+      }
+    }
+    if (!branchSuffix.equals(savedBranchSuffix) && !TicketBranchName.validInput(branchSuffix)) {
+      binding.rejectValue("branchSuffix", "invalid");
+    }
+    final Optional<TicketPriority> selected = Arrays.stream(TicketPriority.values())
+        .filter(candidate -> candidate.name().equals(priority)).findFirst();
+    if (selected.isEmpty()) {
+      binding.rejectValue("priority", "invalid");
+    }
+    if (ready != null && !"true".equals(ready) && !"false".equals(ready)) {
+      binding.rejectValue("ready", "invalid");
+    }
+    final Optional<EngineChoice> design = withDefault(designEngine, defaultDesign)
+        .choice("designEngine", harnesses, binding);
+    final Optional<EngineChoice> implementation = withDefault(implementationEngine,
+        defaultImplementation).choice("implementationEngine", harnesses, binding);
+    return binding.hasErrors() ? Optional.empty() : Optional.of(new TicketDraft(title,
+        description, selected.orElseThrow(), "true".equals(ready), design.orElseThrow(),
+        implementation.orElseThrow(), branchSuffix));
+  }
+
+  private static TicketEngineSelection withDefault(TicketEngineSelection selection,
+      Optional<EngineChoice> defaults) {
+    return TicketEngineSelection.EMPTY.equals(selection)
+        ? defaults.map(TicketEngineSelection::from).orElse(selection) : selection;
+  }
+}

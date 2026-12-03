@@ -1,0 +1,77 @@
+package org.tubalabs.canai.board.ticket.persistence.prompts;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
+import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+
+public final class FilePromptResponses implements TicketPromptResponseService {
+  private final TicketRecordStore board;
+  private final ChildRecords<TicketPromptRequestDbo> requests;
+  private final ChildRecords<TicketPromptResponseDbo> records;
+
+  public FilePromptResponses(TicketRecordStore board, ChildRecords<TicketPromptRequestDbo> requests,
+      TicketDocument<TicketPromptResponseDbo> document) {
+    this.board = board;
+    this.requests = requests;
+    records = new ChildRecords<>(board, document);
+  }
+
+  @Override
+  public void record(TicketPromptResponseDbo response) {
+    board.at(response.ticketId(), dir -> {
+      final Path path = records.directory(dir, response.id());
+      if (!board.files().directory(path)) {
+        throw new NoSuchElementException("Unknown prompt exchange " + response.id());
+      }
+      board.read(path, () -> requests.metadata(response.ticketId(), path,
+          TicketPromptExchange.Request.class));
+      if (board.read(path, () -> present(path))) {
+        throw new IllegalStateException("This exchange already has a response.");
+      }
+      return records.update(dir, response, Optional.empty());
+    });
+  }
+
+  @Override
+  public Optional<TicketPromptResponseDbo> find(TicketId ticket, UUID exchange) {
+    return board.at(ticket, dir -> {
+      final Path path = records.directory(dir, exchange);
+      return board.read(path, () -> {
+        if (!board.files().directory(path)) {
+          return Optional.empty();
+        }
+        requests.metadata(ticket, path, TicketPromptExchange.Request.class);
+        return present(path) ? Optional.of(records.read(ticket, path)) : Optional.empty();
+      });
+    });
+  }
+
+  void stageInitial(TicketWrite write, TicketPromptResponseDbo response) throws IOException {
+    records.stage(write, response, Optional.empty());
+  }
+
+  Optional<TicketPromptExchange.Response> metadata(TicketId ticket, Path path) throws IOException {
+    return present(path) ? Optional.of(records.metadata(ticket, path,
+        TicketPromptExchange.Response.class)) : Optional.empty();
+  }
+
+  private boolean present(Path path) throws IOException {
+    final TicketDocument<TicketPromptResponseDbo> document = records.document();
+    final boolean metadata = board.files().regular(path.resolve(document.metadata()));
+    if (metadata != board.files().regular(path.resolve(document.content().get("message")))) {
+      throw new IOException("Incomplete prompt response.");
+    }
+    return metadata;
+  }
+}

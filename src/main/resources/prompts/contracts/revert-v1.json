@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "reverted",
+      "summary": "Reverted the board filter change on the target branch.",
+      "commits": ["d493fb02123456789abcdef0123456789abcdef0"]
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "summary",
+        "commits"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "reverted"
+        },
+        "summary": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  ]
+}

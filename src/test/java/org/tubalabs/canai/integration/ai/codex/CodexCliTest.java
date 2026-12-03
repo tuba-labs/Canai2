@@ -32,6 +32,8 @@ class CodexCliTest {
         "--sandbox", "read-only", "--skip-git-repo-check", "--json",
         "--output-last-message", response.toString(), "--model=fixture-model",
         "-c", "model_reasoning_effort='xhigh'", "-");
+    assertThat(cli.appServer().command()).containsExactly(FixtureCodex.javaExecutable().toString(),
+        "app-server", "--listen", "stdio://");
   }
 
   @Test

@@ -1,0 +1,208 @@
+package org.tubalabs.canai.http.ticket;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.security.Principal;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.BoardTicketManager;
+import org.tubalabs.canai.app.StartupChecks;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
+import org.tubalabs.canai.board.ticket.TicketBranchName;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
+import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
+import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+
+@Controller
+@RequestMapping("/r/{id}/tickets")
+@RequiredArgsConstructor
+@Slf4j
+class TicketRegistrationController {
+  private final BoardBaseService boards;
+  private final BoardTicketManager tickets;
+  private final StartupChecks startup;
+  private final TicketRegistrationPage page;
+  private final HarnessRegistry harnesses;
+
+  @InitBinder("form")
+  void registrationBinding(WebDataBinder binder) {
+    binder.setDeclarativeBinding(true);
+  }
+
+  @GetMapping("/new")
+  ModelAndView form(@PathVariable("id") String id, HttpSession session) throws IOException {
+    if (!startup.ready()) {
+      return new ModelAndView("redirect:/setup");
+    }
+    final BoardBaseDbo board = findBoard(id);
+    final Choices choices = page.choices(board);
+    return page.render(board, session, TicketRegistrationForm.empty(choices.design(),
+        choices.implementation()), choices, HttpStatus.OK);
+  }
+
+  @PostMapping({"", "/{ticketId}/edit"})
+  ModelAndView register(
+      @PathVariable("id") String id,
+      @PathVariable(name = "ticketId", required = false) String ticketId,
+      @ModelAttribute("form") TicketRegistrationForm form,
+      BindingResult binding,
+      @RequestParam(name = "attachments", required = false) List<MultipartFile> attachments,
+      @RequestParam(name = "registerAnother", defaultValue = "false") boolean registerAnother,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token,
+      @RequestParam(name = "version", defaultValue = "0") long version,
+      @RequestParam(name = "childrenRevision", defaultValue = "") String childrenRevision,
+      HttpServletRequest request, HttpSession session, Principal user, Model model,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reopen the Register ticket form.");
+    if (!startup.ready()) {
+      return new ModelAndView("redirect:/setup");
+    }
+    final BoardBaseDbo board = findBoard(id);
+    final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
+    final TicketGitRepoStorage editing = key == null ? null : tickets.forBoard(board);
+    final Children saved;
+    final String savedBranchSuffix;
+    if (editing != null) {
+      final TicketDbo current = editing.tickets().find(key)
+          .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket"));
+      if (current.status() != TicketStatus.TODO) {
+        redirect.addFlashAttribute("ticketActionError", "Only To do tickets can be edited.");
+        return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
+      }
+      if (current.version() != version) {
+        return conflict(redirect);
+      }
+      saved = editing.children(key);
+      if (!saved.revision().equals(childrenRevision)) {
+        return conflict(redirect);
+      }
+      model.addAttribute("editorTicket", current);
+      model.addAttribute("editorVersion", version);
+      model.addAttribute("childrenRevision", childrenRevision);
+      model.addAttribute("savedAttachments", saved.attachments());
+      savedBranchSuffix = TicketBranchName.suffix(current);
+    } else {
+      saved = null;
+      savedBranchSuffix = "";
+    }
+    final Choices choices = page.choices(board).withCategories(saved == null ? List.of()
+        : saved.categories().stream().map(TicketMemoryCategoryDbo::categoryId).toList());
+    final String[] goals = request.getParameterValues("goals");
+    final String[] goalIds = request.getParameterValues("goalIds");
+    final TicketRegistrationChildren children;
+    try {
+      model.addAttribute("goalRows", TicketRegistrationChildren.goals(goals, goalIds));
+      children = TicketRegistrationChildren.from(goals, goalIds, attachments,
+          request.getParameterValues("attachmentIds"),
+          key == null ? null : request.getParameterValues("retainedAttachments"));
+    } catch (final IllegalArgumentException e) {
+      return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
+          .addObject("attachmentError", "Review the goals and select the attachments again.");
+    }
+    if (saved != null) {
+      model.addAttribute("savedAttachments", saved.attachments().stream()
+          .filter(file -> children.retained().contains(file.id())).toList());
+    }
+    model.addAttribute("reselectAttachments", !children.uploads().isEmpty());
+    model.addAttribute("draftAttachments", children.uploads());
+    final Optional<TicketDraft> draft = form.draft(binding, harnesses, choices.design(),
+        choices.implementation(), savedBranchSuffix, false);
+    if (!form.categoryIds().isEmpty() && choices.categories().isEmpty()) {
+      return page.render(board, session, form, choices, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+    validateCategories(form, choices, binding);
+    if (children.hasMissingReferences(form.description())) {
+      return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
+          .addObject("attachmentError", "Attach the referenced files or remove their references.");
+    }
+    if (binding.hasErrors()) {
+      return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST);
+    }
+    try {
+      final String userId = user == null ? "System" : user.getName();
+      if (editing != null) {
+        editing.edit(key, new TicketGitRepoStorage.Edit(version, childrenRevision,
+            draft.orElseThrow(), form.categoryIds(), children.goals(), children.uploads(),
+            children.retained(), userId));
+        redirect.addFlashAttribute("ticketSaved", true);
+        return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
+      }
+      final TicketGitRepoStorage store = tickets.forBoard(board);
+      final List<String> goalTexts = children.goals().stream().map(TicketGoalEdit::text).toList();
+      final TicketRewriteDraft pending = TicketRewriteDrafts.open(session, id, form.rewriteKey(),
+          store.tickets()::newDraftId);
+      final TicketDraft fields = draft.orElseThrow().toBuilder()
+          .candidateId(Optional.of(pending.candidate())).build();
+      final TicketId registered = pending.register(attempts -> store.register(fields,
+          form.categoryIds(), goalTexts, children.uploads(), userId, attempts).id());
+      redirect.addFlashAttribute("registeredTicketId", registered.value());
+      final String next = registerAnother ? "/tickets/new" : "/";
+      return new ModelAndView("redirect:/r/{id}" + next);
+    } catch (final TicketOptimisticLockingException e) {
+      return conflict(redirect);
+    } catch (final IOException | TicketStorageException e) {
+      log.error("Could not register ticket on board {}", board.id(), e);
+      return page.render(board, session, form, choices, HttpStatus.INTERNAL_SERVER_ERROR)
+          .addObject("ticketError",
+              editing == null ? "Could not register the ticket. Check the board before retrying."
+                  : "Could not save the ticket. Check the board before retrying.");
+    }
+  }
+
+  private static ModelAndView conflict(RedirectAttributes redirect) {
+    redirect.addFlashAttribute("ticketActionError",
+        "The ticket changed before your edits could be saved. Review the current ticket.");
+    return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
+  }
+
+  private BoardBaseDbo findBoard(String id) throws IOException {
+    return boards.find(id).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+  }
+
+  private static void validateCategories(TicketRegistrationForm form, Choices choices,
+      BindingResult binding) {
+    final Set<String> available = choices.categories().map(Set::copyOf).orElse(Set.of());
+    try {
+      form.categoryIds().forEach(MemoryCategoryName::require);
+      if (!available.containsAll(form.categoryIds())) {
+        binding.rejectValue("categoryIds", "unknown");
+      }
+    } catch (final IllegalArgumentException e) {
+      binding.rejectValue("categoryIds", "invalid");
+    }
+  }
+}

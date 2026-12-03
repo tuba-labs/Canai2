@@ -1,0 +1,81 @@
+package org.tubalabs.canai.board.prompts.context;
+
+import static org.tubalabs.canai.board.prompts.context.PromptYaml.NODES;
+import static org.tubalabs.canai.board.prompts.context.PromptYaml.YAML;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+
+/** Loads the independent records used by one ticket prompt. */
+final class TicketPromptSections {
+  private final TicketGitRepoStorage store;
+  private final Supplier<MemoryService> memories;
+  private final PromptInput.Draft draft;
+  private final TicketId id;
+  private final TicketPromptHistory history;
+  private final boolean includeTestHistory;
+  private List<String> selected;
+  private List<TicketTestableGoalDbo> goals;
+
+  TicketPromptSections(PromptInput input, TicketGitRepoStorage store,
+      Supplier<MemoryService> memories, Instant now, boolean includeTestHistory) {
+    this.store = store;
+    this.memories = memories;
+    this.includeTestHistory = includeTestHistory;
+    draft = input instanceof PromptInput.Draft pending ? pending : null;
+    id = input instanceof PromptInput.Saved saved ? saved.id()
+        : (store == null ? null : draft.ticket().candidateId().orElseThrow());
+    history = id == null ? null : new TicketPromptHistory(store, id, now);
+  }
+
+  JsonNode section(String name) {
+    return switch (name) {
+      case "ticket.categories" -> YAML.valueToTree(categories());
+      case "ticket.testableGoals" -> YAML.valueToTree(draft == null
+          ? goals().stream().filter(goal -> !goal.archived()).map(TicketTestableGoalDbo::text)
+              .toList() : draft.testableGoals());
+      case "ticket.attachments" -> YAML.valueToTree(draft == null
+          ? store.attachments().repositoryPaths(id) : draft.attachments());
+      case "comments" -> history == null ? NODES.arrayNode() : history.comments();
+      case "interview" -> history == null ? NODES.arrayNode() : history.interviews();
+      case "designDocument" -> store != null
+          ? YAML.valueToTree(store.design().getDesignDocument(id)) : NODES.nullNode();
+      case "testResults" -> history == null ? NODES.arrayNode() : history.testResults(goals());
+      case "memories" -> PromptMemories.resolve(memories.get(), categories(), connected());
+      case "allCategories" -> YAML.valueToTree(memories.get().listCategories());
+      default -> throw new IllegalArgumentException("Unknown ticket prompt section " + name);
+    };
+  }
+
+  private List<String> categories() {
+    if (selected == null) {
+      selected = draft == null ? store.categories().list(id).stream()
+          .map(TicketMemoryCategoryDbo::categoryId).sorted().toList()
+          : draft.categories().stream().sorted().toList();
+    }
+    return selected;
+  }
+
+  private List<TicketTestableGoalDbo> goals() {
+    if (goals == null) {
+      goals = store.goals().list(id, includeTestHistory);
+    }
+    return goals;
+  }
+
+  private Set<String> connected() {
+    return store != null ? store.memories().list(id).stream().map(ConnectedMemoryDbo::memoryId)
+        .collect(Collectors.toSet()) : Set.of();
+  }
+}

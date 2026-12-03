@@ -28,6 +28,10 @@ public class HarnessRegistry {
     return id == null ? Optional.empty() : Optional.ofNullable(harnesses.get(id));
   }
 
+  public List<Harness> installed() {
+    return all().stream().filter(Harness::enabled).toList();
+  }
+
   public Map<String, List<AIModel>> modelsByHarness() {
     return all().stream().collect(Collectors.toUnmodifiableMap(Harness::id,
         harness -> harness.supportedChoices().stream().map(EngineChoice::mode)

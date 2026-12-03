@@ -1,0 +1,67 @@
+package org.tubalabs.canai.board.ticket.persistence.input;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+
+class LegacyTicketInputTest extends TicketRepositoryFixture {
+  @ParameterizedTest
+  @EnumSource(State.class)
+  void readsExistingRoundsAndConvertsThemOnlyOnMutation(State state) throws IOException {
+    final TicketDbo ticket = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    final UUID id = UUID.randomUUID();
+    final Path dir = Files.createDirectories(active(ticket.id()).resolve("input")
+        .resolve(id.toString()));
+    final String metadata = """
+        ticketId: "%s"
+        id: "%s"
+        sequence: 1
+        ticketVersion: %d
+        resumed: %s
+        """.formatted(ticket.id(), id, ticket.version(), state == State.RESUMED);
+    final String question = "Which targets?\n\n1. Windows\n2. Linux\r\n";
+    final String answer = "Both targets.\n\nKeep the existing workflow.\r\n";
+    Files.writeString(dir.resolve("metadata.yml"), metadata);
+    Files.writeString(dir.resolve("question.md"), question);
+    Files.writeString(dir.resolve("answer.md"), state == State.AWAITING_ANSWERS ? "" : answer);
+    final TicketInputDbo round = store.input().history(ticket.id()).getFirst();
+    assertThat(round.state()).isEqualTo(state);
+    final TicketInputQuestionDbo old = store.inputQuestions().list(ticket.id(), id).getFirst();
+    assertThat(old.question()).isEqualTo(question);
+    assertThat(old.id()).isEqualTo(id);
+    assertThat(old.answer()).isEqualTo(state == State.AWAITING_ANSWERS
+        ? Optional.empty() : Optional.of(answer));
+    assertThat(Files.readString(dir.resolve("metadata.yml"))).isEqualTo(metadata);
+    assertThat(dir.resolve("questions")).doesNotExist();
+    if (state == State.AWAITING_ANSWERS) {
+      store.input().answer(ticket.id(), ticket.version(), id, answer);
+    }
+    if (state != State.RESUMED) {
+      store.input().resume(ticket.id(), ticket.version(), id);
+      assertThat(dir.resolve("question.md")).doesNotExist();
+      assertThat(dir.resolve("answer.md")).doesNotExist();
+    }
+    open();
+    assertThat(store.input().current(ticket.id())).isEmpty();
+    assertThat(store.input().history(ticket.id()).getFirst().state()).isEqualTo(State.RESUMED);
+    assertThat(store.inputQuestions().find(ticket.id(), id, id))
+        .contains(old.toBuilder().answer(Optional.of(answer)).build());
+    final TicketInputDbo next = store.input().request(ticket.id(), ticket.version(),
+        List.of("Follow-up?", "Any adjustments?"));
+    assertThat(next.sequence()).isEqualTo(2);
+  }
+}

@@ -1,0 +1,53 @@
+package org.tubalabs.canai.integration.ai.prompts;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+
+@Configuration(proxyBeanMethods = false)
+class PromptDefinitions {
+  @Bean
+  PromptDefinition ticketRewritePrompt() {
+    return new PromptDefinition(PromptType.TICKET_REWRITE, ReplyKind.REWRITE);
+  }
+
+  @Bean
+  PromptDefinition categoryCheckPrompt() {
+    return new PromptDefinition(PromptType.CATEGORY_CHECK, ReplyKind.CATEGORY);
+  }
+
+  @Bean
+  PromptDefinition designPrompt() {
+    return new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN);
+  }
+
+  @Bean
+  PromptDefinition implementationPrompt() {
+    return new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION);
+  }
+
+  @Bean
+  PromptDefinition implementationResumePrompt() {
+    return new PromptDefinition(PromptType.IMPLEMENTATION_RESUME, ReplyKind.IMPLEMENTATION);
+  }
+
+  @Bean
+  PromptDefinition mergePrompt() {
+    return new PromptDefinition(PromptType.MERGE, ReplyKind.MERGE);
+  }
+
+  @Bean
+  PromptDefinition mergeResumePrompt() {
+    return new PromptDefinition(PromptType.MERGE_RESUME, ReplyKind.MERGE);
+  }
+
+  @Bean
+  PromptDefinition revertPrompt() {
+    return new PromptDefinition(PromptType.REVERT, ReplyKind.REVERT);
+  }
+
+  @Bean
+  PromptDefinition revertResumePrompt() {
+    return new PromptDefinition(PromptType.REVERT_RESUME, ReplyKind.REVERT);
+  }
+}

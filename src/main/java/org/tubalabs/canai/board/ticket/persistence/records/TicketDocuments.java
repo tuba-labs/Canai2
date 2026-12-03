@@ -1,0 +1,76 @@
+package org.tubalabs.canai.board.ticket.persistence.records;
+
+import java.util.Map;
+import java.util.Set;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+
+/** Immutable formats shared by all board checkouts. Each path starts at the owning record. */
+@Configuration
+public class TicketDocuments {
+  @Bean
+  public TicketDocument<TicketCommentDbo> ticketComments() {
+    return new TicketDocument<>(TicketCommentDbo.class, "comments", "metadata.yml",
+        Map.of("content", "body.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketAttachmentDbo> ticketAttachments() {
+    return new TicketDocument<>(TicketAttachmentDbo.class, "attachments");
+  }
+
+  @Bean
+  public TicketDocument<TicketMemoryCategoryDbo> ticketCategories() {
+    return new TicketDocument<>(TicketMemoryCategoryDbo.class, "categories");
+  }
+
+  @Bean
+  public TicketDocument<ConnectedMemoryDbo> ticketMemories() {
+    return new TicketDocument<>(ConnectedMemoryDbo.class, "memories");
+  }
+
+  @Bean
+  public TicketDocument<TicketTestableGoalDbo> ticketGoals() {
+    return new TicketDocument<>(TicketTestableGoalDbo.class, "testableGoals", "goal.yml",
+        Map.of("text", "description.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketTestableGoalTestDbo> testResponses() {
+    return new TicketDocument<>(TicketTestableGoalTestDbo.class, "responses", "metadata.yml",
+        Map.of("comment", "comment.md", "testedGoalText", "testedGoalText.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketPromptRequestDbo> promptRequests() {
+    return new TicketDocument<>(TicketPromptRequestDbo.class, "prompts", "request.yml",
+        Map.of("message", "request.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketPromptResponseDbo> promptResponses() {
+    return new TicketDocument<>(TicketPromptResponseDbo.class, "prompts", "response.yml",
+        Map.of("message", "response.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketInputDbo> interviewRounds() {
+    return new TicketDocument<>(TicketInputDbo.class, "input");
+  }
+
+  @Bean
+  public TicketDocument<TicketInputQuestionDbo> interviewQuestions() {
+    return new TicketDocument<>(TicketInputQuestionDbo.class, "questions", "metadata.yml",
+        Map.of("question", "question.md", "answer", "answer.md"), Set.of("answer"));
+  }
+}
