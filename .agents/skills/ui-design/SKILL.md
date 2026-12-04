@@ -14,3 +14,10 @@ Follow JetBrains-style settings design.
 - Keep descriptions directly below their associated setting.
 - Reorganize existing settings when adding new ones if necessary.
 - Keep the interface compact, predictable and visually consistent.
+
+For **Back to board**, use the `boardBackLink` fragment in
+`src/main/resources/templates/layout.html`. Place it at the left edge of
+`<main>` before the heading, as on the ticket editor. The text link shows a
+left arrow and the board name and returns to that board's `/r/{id}/` page.
+Start board page content at the shared left `<main>` gutter. Apply maximum
+widths from that edge so Back to board stays in the same place across pages.

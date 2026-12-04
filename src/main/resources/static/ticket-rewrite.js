@@ -114,6 +114,7 @@ if (button && dialog?.showModal) {
       return;
     }
     status.textContent = "Requesting a rewrite from the design engine…";
+    const label = button.textContent;
     button.disabled = true;
     button.textContent = "Rewriting…";
     try {
@@ -132,7 +133,7 @@ if (button && dialog?.showModal) {
         ? "Could not reach the rewrite service. Try again." : failure.message;
     } finally {
       button.disabled = false;
-      button.textContent = "Rewrite";
+      button.textContent = label;
     }
   });
   list.addEventListener("change", () => {

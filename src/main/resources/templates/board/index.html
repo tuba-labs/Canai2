@@ -8,10 +8,10 @@
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
 <main th:if="${board != null}">
-  <div class="board-actions">
+  <div class="board-actions board-toolbar">
     <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Register ticket</a>
     <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
-    <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}"
+    <a class="secondary-action board-settings-link" th:href="@{/r/{id}/settings(id=${board.id})}"
        th:title="${board.gitPath}">Board settings</a>
   </div>
   <p th:replace="~{layout :: promptUpdates}"></p>

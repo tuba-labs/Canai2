@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "implemented",
+      "summary": "The board now restores its last selected category.",
+      "proposedMemories": [
+        {
+          "operation": "create",
+          "filename": "board-preferences.md",
+          "categories": ["Interface"],
+          "content": "Each board stores its own filter preference."
+        },
+        {
+          "operation": "update",
+          "filename": "board-refresh.md",
+          "content": "Keep the selected filter when refreshing the board.",
+          "addCategories": [],
+          "removeCategories": []
+        }
+      ],
+      "proposedTestableGoals": ["Reopen the board and check that the selected category is restored."]
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "categories": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "\\S", "maxLength": 256},
+      "uniqueItems": true
+    },
+    "newMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "filename", "categories", "content"],
+      "properties": {
+        "operation": {"const": "create"},
+        "filename": {
+          "$ref": "#/$defs/text",
+          "description": "Use an unused filename."
+        },
+        "categories": {"$ref": "#/$defs/categories"},
+        "content": {"$ref": "#/$defs/text"}
+      }
+    },
+    "memoryUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "filename", "content", "addCategories", "removeCategories"],
+      "properties": {
+        "operation": {"const": "update"},
+        "filename": {
+          "$ref": "#/$defs/text",
+          "description": "Use the existing memory's exact filename."
+        },
+        "content": {"$ref": "#/$defs/text"},
+        "addCategories": {
+          "$ref": "#/$defs/categories",
+          "description": "Leave empty by default. List only intentional category additions."
+        },
+        "removeCategories": {
+          "$ref": "#/$defs/categories",
+          "description": "Leave empty by default. List only intentional category removals."
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "summary", "proposedMemories", "proposedTestableGoals"],
+      "properties": {
+        "outcome": {"const": "implemented"},
+        "summary": {"$ref": "#/$defs/text"},
+        "proposedMemories": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "#/$defs/newMemory"},
+              {"$ref": "#/$defs/memoryUpdate"}
+            ]
+          },
+          "uniqueItems": true
+        },
+        "proposedTestableGoals": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/text"},
+          "uniqueItems": true
+        }
+      }
+    }
+  ]
+}

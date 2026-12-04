@@ -37,6 +37,11 @@
   <script type="module" th:unless="${#lists.isEmpty(installedHarnesses)}"
           th:src="@{/harness-quotas.js}"></script>
 </header>
+<a class="board-back-link" th:fragment="boardBackLink" th:href="@{/r/{id}/(id=${board.id})}"
+   th:attr="aria-label=|Back to ${board.name}|">
+  <span aria-hidden="true">←</span>
+  <span th:text="${board.name}">Board</span>
+</a>
 <p class="prompt-updates" role="status" th:fragment="promptUpdates"
    th:if="${appPromptUpdate == true or boardPromptUpdate == true}">
   Canai has updated a prompt you override.

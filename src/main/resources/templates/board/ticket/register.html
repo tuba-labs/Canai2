@@ -4,10 +4,7 @@
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page ticket-registration" aria-labelledby="register-ticket-title">
-  <a class="ticket-board-link" th:href="@{/r/{id}/(id=${board.id})}">
-    <span aria-hidden="true">←</span>
-    <span th:text="${board.name}">Board</span>
-  </a>
+  <a th:replace="~{layout :: boardBackLink}"></a>
   <h1 id="register-ticket-title"
       th:text="${editorTicket == null ? 'Register ticket' : (writeProtected == true ? 'Ticket' : 'Edit ticket')}">
     Register ticket
@@ -284,15 +281,15 @@
         </p>
       </div>
       <div class="ticket-registration-buttons">
-        <button class="secondary-action" type="button" id="ticket-rewrite"
-                th:unless="${writeProtected}" aria-haspopup="dialog"
-                aria-controls="ticket-rewrite-review" hidden>Rewrite</button>
         <button class="primary-action" type="submit" th:unless="${writeProtected}"
                 th:text="${editorTicket == null ? 'Register ticket' : 'Save changes'}">Save</button>
         <button class="secondary-action" type="submit" name="registerAnother" value="true"
                 th:if="${editorTicket == null}">
           Register and add another
         </button>
+        <button class="secondary-action" type="button" id="ticket-rewrite"
+                th:unless="${writeProtected}" aria-haspopup="dialog"
+                aria-controls="ticket-rewrite-review" hidden>AI Rewrite</button>
       </div>
     </div>
     </fieldset>

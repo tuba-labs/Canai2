@@ -159,6 +159,17 @@ h1 {
   margin-bottom: .75rem;
 }
 
+.board-toolbar { justify-content: flex-start; }
+.board-toolbar .board-settings-link { margin-inline-start: auto; }
+
+.board-back-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .4rem;
+  margin-bottom: .65rem;
+  font-size: .9rem;
+}
+
 .primary-action, .secondary-action {
   display: inline-flex;
   align-items: center;
@@ -856,15 +867,6 @@ h1 {
 .ticket-registration {
   --settings-label-width: 8rem;
   max-inline-size: 80rem;
-  margin-inline: auto;
-}
-
-.ticket-board-link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: .4rem;
-  margin-bottom: .65rem;
-  font-size: .9rem;
 }
 
 .ticket-fields .settings-row { padding-block: .4rem; }
