@@ -3,8 +3,8 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
-import org.tubalabs.canai.tools.PortableFilename;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
@@ -36,16 +36,8 @@ public sealed interface PromptReply {
                         List<String> proposedTestableGoals) implements PromptReply {
     public Implementation {
       proposedMemories = List.copyOf(proposedMemories);
+      proposedMemories.forEach(MemoryProposal::validateCategories);
       proposedTestableGoals = List.copyOf(proposedTestableGoals);
-    }
-  }
-
-  record MemoryProposal(String filename, List<String> categories, String content) {
-    public MemoryProposal {
-      if (!PortableFilename.valid(filename)) {
-        throw new IllegalArgumentException("Invalid proposed memory filename.");
-      }
-      categories = categoryNames(categories);
     }
   }
 

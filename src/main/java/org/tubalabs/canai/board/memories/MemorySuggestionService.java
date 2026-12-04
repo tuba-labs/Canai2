@@ -2,24 +2,27 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Set;
-import org.tubalabs.canai.tools.CanaiDirectory;
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 /** Pending memory proposals for one board. */
 public interface MemorySuggestionService {
 
   static MemorySuggestionService open(Path boardDirectory, MemoryService approved)
       throws IOException {
-    final MemoryFiles files = new MemoryFiles(boardDirectory, CanaiDirectory.NAME
-        + "/memory-suggestions");
-    return new RepositoryMemorySuggestionService(new RepositoryMemoryService(files), approved);
+    return new RepositoryMemorySuggestionService(new MemorySuggestionFiles(boardDirectory),
+        approved);
   }
 
-  void saveMemory(MemoryDbo memoryDbo);
+  UUID submit(MemoryProposal proposal, Optional<TicketId> ticket) throws IOException;
 
-  Set<MemoryDbo> get();
+  Queue queue() throws IOException;
 
-  void rejectMemory(MemoryDbo memory);
+  void reject(UUID id) throws IOException;
 
-  void acceptMemory(MemoryDbo memory);
+  void accept(UUID id, String revision, MemoryReview.Edit edit) throws IOException;
+
+  record Queue(int size, Optional<MemoryReview> next) {
+  }
 }

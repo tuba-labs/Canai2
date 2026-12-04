@@ -6,7 +6,6 @@ import java.util.regex.Pattern;
 
 /** The text format and derived fields of a saved memory. */
 final class MemoryFile {
-  private static final int REGULAR_MEMORY_LENGTH = 200;
   private static final Pattern CATEGORY_SEPARATORS = Pattern.compile("[,\r\n]");
 
   private MemoryFile() {
@@ -51,7 +50,7 @@ final class MemoryFile {
   }
 
   private static boolean isFact(String content) {
-    return content.codePointCount(0, content.length()) < REGULAR_MEMORY_LENGTH;
+    return content.codePointCount(0, content.length()) < MemoryDbo.FACT_CHARACTER_LIMIT;
   }
 
   private static String summary(String content) {

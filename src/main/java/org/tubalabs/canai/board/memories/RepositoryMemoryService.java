@@ -19,7 +19,8 @@ final class RepositoryMemoryService implements MemoryService {
     refresh();
   }
 
-  synchronized Optional<MemoryDbo> find(String memoryId) {
+  @Override
+  public synchronized Optional<MemoryDbo> find(String memoryId) {
     return cache.find(files.path(memoryId));
   }
 
@@ -37,10 +38,34 @@ final class RepositoryMemoryService implements MemoryService {
     final String filename = cache.find(file).map(MemoryDbo::memoryId).orElse(input.memoryId());
     final MemoryDbo memory = MemoryFile.prepare(input, filename);
     try {
-      files.save(file.resolveSibling(filename), memory);
+      publish(file, memory);
     } catch (final IOException e) {
       throw new UncheckedIOException("Could not save memory " + filename, e);
     }
+  }
+
+  @Override
+  public synchronized void saveReviewed(MemoryDbo input, String expectedRevision) {
+    final Path file = files.path(input.memoryId());
+    try {
+      final Optional<MemoryDbo> saved = files.find(file);
+      final String filename = saved.map(MemoryDbo::memoryId).orElse(input.memoryId());
+      final MemoryDbo result = MemoryFile.prepare(input, filename);
+      saved.ifPresentOrElse(memory -> cache.put(file, memory), () -> cache.remove(file));
+      if (saved.filter(result::equals).isPresent()) {
+        return;
+      }
+      if (!saved.map(MemoryDbo::revision).orElse("").equals(expectedRevision)) {
+        throw new MemoryReviewConflict("The saved memory changed. Review the current version.");
+      }
+      publish(file, result);
+    } catch (final IOException e) {
+      throw new UncheckedIOException("Could not save memory " + input.memoryId(), e);
+    }
+  }
+
+  private void publish(Path file, MemoryDbo memory) throws IOException {
+    files.save(file.resolveSibling(memory.memoryId()), memory);
     cache.put(file, memory);
   }
 

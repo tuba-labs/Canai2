@@ -22,6 +22,11 @@ public interface MemoryService {
    */
   void saveMemory(MemoryDbo memoryDbo);
 
+  Optional<MemoryDbo> find(String filename);
+
+  /** Publishes a reviewed value against the saved revision, or an empty revision for a new file. */
+  void saveReviewed(MemoryDbo memory, String expectedRevision);
+
   Set<MemoryDbo> getMemories();
 
   Optional<String> repositoryPath(String memoryId);

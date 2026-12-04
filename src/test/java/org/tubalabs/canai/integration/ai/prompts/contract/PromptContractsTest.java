@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.tubalabs.canai.board.memories.MemoryProposal;
 
 class PromptContractsTest {
   private static final PromptEngineChoice ENGINE = new PromptEngineChoice("fixture", null, null);
@@ -89,7 +90,7 @@ class PromptContractsTest {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
         {"outcome":"implemented","summary":"Verified layout","proposedMemories":[
-        {"filename":"layout.md","categories":["Board"],"content":"CSS layout"}],
+        {"operation":"create","filename":"layout.md","categories":["Board"],"content":"CSS layout"}],
         "proposedTestableGoals":["Scroll vertically"]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
@@ -107,6 +108,21 @@ class PromptContractsTest {
         .isInstanceOf(PromptReply.GitChange.class);
     rejects(contract(ReplyKind.REVERT), merged);
     rejects(contract(ReplyKind.MERGE), merged.replace("a".repeat(40), "guessed"), design);
+  }
+
+  @Test
+  void updatingAMemoryRequiresExplicitDisjointCategoryChanges() {
+    final ResponseContract contract = contract(ReplyKind.IMPLEMENTATION);
+    final String updates = """
+        {"outcome":"implemented","summary":"Verified","proposedTestableGoals":[],
+         "proposedMemories":[{"operation":"update","filename":"layout.md","content":"CSS layout",
+         "addCategories":["New"],"removeCategories":["Old"]}]}""";
+    final PromptReply.Implementation reply = (PromptReply.Implementation) contract.validate(updates);
+    assertThat(reply.proposedMemories()).containsExactly(
+        new MemoryProposal.Update("layout.md", List.of("New"), List.of("Old"), "CSS layout"));
+    rejects(contract, updates.replace("\"removeCategories\":[\"Old\"]",
+            "\"categories\":[\"Old\"]"),
+        updates.replace("\"Old\"", "\"new\""));
   }
 
   private ResponseContract contract(ReplyKind kind) {

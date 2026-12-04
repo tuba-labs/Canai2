@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,24 @@ final class MemoryFiles {
     } catch (final IllegalArgumentException | IOException e) {
       throw new IOException("Could not read memory from " + file, e);
     }
+  }
+
+  Optional<MemoryDbo> find(Path file) throws IOException {
+    if (!directoryExists()) {
+      return Optional.empty();
+    }
+    try {
+      if (!Files.readAttributes(file, BasicFileAttributes.class, NOFOLLOW_LINKS).isRegularFile()) {
+        throw new IOException("Expected a regular memory file at " + file);
+      }
+      return Optional.of(read(file, file.toRealPath().getFileName().toString()));
+    } catch (final NoSuchFileException e) {
+      return Optional.empty();
+    }
+  }
+
+  FileTime modified(Path file) throws IOException {
+    return Files.getLastModifiedTime(file, NOFOLLOW_LINKS);
   }
 
   void save(Path file, MemoryDbo memory) throws IOException {

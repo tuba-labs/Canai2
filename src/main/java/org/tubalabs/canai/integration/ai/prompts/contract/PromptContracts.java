@@ -58,7 +58,11 @@ public final class PromptContracts {
   }
 
   private static String version(ReplyKind kind) {
-    return kind.name().toLowerCase(Locale.ROOT) + (kind == ReplyKind.REWRITE ? "-v2" : "-v1");
+    final String suffix = switch (kind) {
+      case REWRITE, IMPLEMENTATION -> "-v2";
+      default -> "-v1";
+    };
+    return kind.name().toLowerCase(Locale.ROOT) + suffix;
   }
 
   public record Preview(String version, String schema, List<String> examples) {

@@ -7,10 +7,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
 class BoardMemoryManagerTest {
@@ -45,11 +49,13 @@ class BoardMemoryManagerTest {
       final MemorySuggestionService suggestions = manager.suggestionsForBoard(first);
       final MemoryDbo proposal = new MemoryDbo("build.md", true, List.of("Build"), "Run tests.",
           "Run tests.");
-      suggestions.saveMemory(proposal);
+      final UUID id = suggestions.submit(new MemoryProposal.Create(proposal.memoryId(),
+          proposal.category(), proposal.memory()), Optional.empty());
       assertThat(manager.suggestionsForBoard(first)).isSameAs(suggestions);
-      assertThat(manager.suggestionsForBoard(second).get()).isEmpty();
+      assertThat(manager.suggestionsForBoard(second).queue().next()).isEmpty();
       assertThat(manager.forBoard(first).getMemories()).doesNotContain(proposal);
-      suggestions.acceptMemory(proposal);
+      suggestions.accept(id, "", new MemoryReview.Edit(MemoryReview.Mode.NEW,
+          proposal.memory(), false));
       assertThat(manager.forBoard(first).getMemories()).contains(proposal);
       assertThat(manager.forBoard(second).getMemories()).doesNotContain(proposal);
     }
