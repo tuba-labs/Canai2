@@ -51,7 +51,7 @@ class LegacyTicketInputTest extends TicketRepositoryFixture {
       store.input().answer(ticket.id(), ticket.version(), id, answer);
     }
     if (state != State.RESUMED) {
-      store.input().resume(ticket.id(), ticket.version(), id);
+      store.input().resume(ticket.id(), store.metadata(ticket.id()).version(), id);
       assertThat(dir.resolve("question.md")).doesNotExist();
       assertThat(dir.resolve("answer.md")).doesNotExist();
     }
@@ -60,7 +60,7 @@ class LegacyTicketInputTest extends TicketRepositoryFixture {
     assertThat(store.input().history(ticket.id()).getFirst().state()).isEqualTo(State.RESUMED);
     assertThat(store.inputQuestions().find(ticket.id(), id, id))
         .contains(old.toBuilder().answer(Optional.of(answer)).build());
-    final TicketInputDbo next = store.input().request(ticket.id(), ticket.version(),
+    final TicketInputDbo next = store.input().request(ticket.id(), store.metadata(ticket.id()).version(),
         List.of("Follow-up?", "Any adjustments?"));
     assertThat(next.sequence()).isEqualTo(2);
   }

@@ -1,50 +1,34 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head(${editorTicket == null ? 'Register ticket' : editorTicket.title})}"></head>
+<head th:replace="~{layout :: head(${editorTicket == null ? 'Register implementation' : editorTicket.title})}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
-<main class="settings-page ticket-registration" aria-labelledby="register-ticket-title">
+<main class="settings-page ticket-registration"
+      th:attr="aria-label=${editorTicket == null ? 'Implementation ticket registration' : editorTicket.title}">
   <a th:replace="~{layout :: boardBackLink}"></a>
-  <h1 id="register-ticket-title"
-      th:text="${editorTicket == null ? 'Register ticket' : (writeProtected == true ? 'Ticket' : 'Edit ticket')}">
-    Register ticket
-  </h1>
   <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
-    <span th:if="${writeProtected}">Read-only</span>
+    <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
+          th:text="${feedback.stage}"></span>
+    <span th:if="${writeProtected}">Read-only details</span>
   </p>
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
-  <section class="settings-shell settings-pane ticket-input-panel" id="ticket-input"
-           th:if="${pendingInput != null}" aria-labelledby="ticket-input-title">
-    <h2 id="ticket-input-title">Needs input</h2>
-    <p class="settings-note" th:if="${pendingInput.state.name() == 'ANSWERED'}"
-       th:text="${pendingInput.questionCount == 1 ? 'Answer saved · Queued' : 'Answers saved · Queued'}"></p>
-    <div class="settings-row" th:each="item : ${inputQuestions}">
-      <div class="settings-label" th:id="|question-${item.id}|">
-        <div th:replace="~{fragments/markdown :: viewer(${item.question})}"></div>
-      </div>
-      <div class="settings-control ticket-wide-control">
-        <textarea th:if="${pendingInput.state.name() == 'AWAITING_ANSWERS'}" form="ticket-input-answers"
-                  th:name="|answer.${item.id}|" th:attr="aria-labelledby=|question-${item.id}|"
-                  rows="3" required></textarea>
-        <th:block th:if="${pendingInput.state.name() == 'ANSWERED'}">
-          <div th:replace="~{fragments/markdown :: viewer(${item.answer.orElse('')})}"></div>
-        </th:block>
-      </div>
-    </div>
-    <form id="ticket-input-answers" th:if="${pendingInput.state.name() == 'AWAITING_ANSWERS'}" method="post"
-          th:action="@{/r/{id}/tickets/{key}/input/{round}(id=${board.id},
-              key=${editorTicket.id.value},round=${pendingInput.id})}">
-      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-      <input type="hidden" name="version" th:value="${pendingInput.ticketVersion}">
-      <button type="submit" class="primary-action"
-              th:text="${pendingInput.questionCount == 1 ? 'Save answer' : 'Submit answers'}"></button>
-    </form>
-  </section>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
+  <th:block th:if="${feedback != null && feedback.current != null}">
+    <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
+  </th:block>
+  <th:block th:if="${feedback != null}">
+    <th:block th:if="${feedback.invalidReply != null && !feedback.invalidReply.archived}">
+      <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
+    </th:block>
+    <section th:replace="~{fragments/ticket-feedback :: executionError}"></section>
+    <section th:replace="~{fragments/ticket-feedback :: cancellation}"></section>
+  </th:block>
   <form id="ticket-editor" class="settings-shell settings-pane settings-editor"
         method="post" enctype="multipart/form-data"
+        th:classappend="${writeProtected == true ? 'ticket-editor-readonly' : null}"
+        th:attr="data-attachment-form=${writeProtected == true ? null : 'ticket'}"
         th:action="${editorTicket == null} ? @{/r/{id}/tickets(id=${board.id})}
           : @{/r/{id}/tickets/{key}/edit(id=${board.id},key=${editorTicket.id.value})}"
         th:data-rewrite-url="${editorTicket == null} ? @{/r/{id}/tickets/rewrite(id=${board.id})}
@@ -59,9 +43,8 @@
     <template th:replace="~{fragments/engine-choice :: models}"></template>
     <p class="board-form-error" role="alert" th:if="${ticketError != null}"
        th:text="${ticketError}"></p>
-    <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
     <div class="ticket-editor-layout">
-      <div class="ticket-editor-main">
+      <fieldset class="ticket-editor-main ticket-editor-fields" th:disabled="${writeProtected == true}">
         <div class="settings-group ticket-fields">
           <div class="settings-row" th:with="invalid=${#fields.hasErrors('title')}">
             <label class="settings-label" for="ticket-title">Title</label>
@@ -89,7 +72,8 @@
             </div>
           </div>
         </div>
-        <section class="settings-group" aria-labelledby="ticket-goals-label">
+        <section class="settings-group" aria-labelledby="ticket-goals-label"
+                 th:if="${feedback == null || #lists.isEmpty(feedback.goals)}">
           <div class="settings-row">
             <span class="settings-label" id="ticket-goals-label">Testable goals</span>
             <div class="settings-control ticket-wide-control" data-ticket-goals>
@@ -115,13 +99,20 @@
             </div>
           </div>
         </section>
-      </div>
+        <section class="settings-group settings-row" aria-labelledby="ticket-design-label"
+                 th:if="${feedback != null && !#strings.isEmpty(feedback.design)}">
+          <h2 class="settings-label" id="ticket-design-label">Design</h2>
+          <div class="settings-control ticket-wide-control">
+            <div th:replace="~{fragments/markdown :: viewer(${feedback.design})}"></div>
+          </div>
+        </section>
+      </fieldset>
       <aside class="ticket-editor-sidebar" aria-label="Ticket details">
         <div class="settings-group">
           <div class="settings-row" th:with="invalid=${#fields.hasErrors('priority')}">
             <label class="settings-label" for="ticket-priority">Priority</label>
             <div class="settings-control">
-              <select id="ticket-priority" name="priority" required
+              <select id="ticket-priority" name="priority" required th:disabled="${writeProtected == true}"
                       th:attr="aria-invalid=${invalid ? 'true' : null},
                                aria-describedby=${invalid ? 'ticket-priority-error' : null}">
                 <option value="" disabled selected th:if="${invalid}">Choose a priority</option>
@@ -190,26 +181,32 @@
             <label class="settings-label" id="ticket-attachments-label"
                    for="ticket-attachments">Attachments</label>
             <div class="settings-control ticket-wide-control">
-              <div class="ticket-upload-area" data-attachment-drop th:unless="${writeProtected}">
-                <input id="ticket-attachments" name="attachments" type="file" multiple
+              <div class="ticket-upload-area" data-attachment-drop
+                   th:if="${writeProtected != true || (feedback != null && feedback.canComment)}"
+                   th:hidden="${writeProtected == true}">
+                <input id="ticket-attachments" type="file" multiple
+                       th:name="${writeProtected == true ? null : 'attachments'}"
                        aria-describedby="ticket-attachment-help">
                 <button type="button" class="secondary-action" data-attachment-browse hidden
                         aria-describedby="ticket-attachment-help">Choose files</button>
                 <p class="settings-note" id="ticket-attachment-help">
-                  Drop files here or into the description or a goal.
+                  Drop files here or into a text field to insert a reference.
                 </p>
               </div>
               <ul class="ticket-upload-list" data-attachment-list aria-label="Attachments">
                 <li th:each="file : ${savedAttachments}" th:attr="data-id=${file.id}">
                   <input type="hidden" name="retainedAttachments" th:value="${file.id}">
-                  <span data-attachment-name th:text="${file.originalFilename}"></span>
+                  <a data-attachment-name
+                     th:href="@{/r/{id}/tickets/{key}/attachments/{fileId}(id=${board.id},
+                       key=${editorTicket.id.value},fileId=${file.id})}"
+                     th:text="${file.originalFilename}"></a>
                   <button class="secondary-action" type="button" data-attachment-remove
                           th:unless="${writeProtected}"
                           th:attr="aria-label=|Remove ${file.originalFilename}|">Remove</button>
                 </li>
               </ul>
               <p class="settings-note" data-attachment-drag-help hidden>
-                Drag an attached file into the description or a goal to insert its reference.
+                Drag an attached file into a text field to reuse its reference.
               </p>
               <template data-attachment-retry>
                 <span th:each="upload : ${draftAttachments}"
@@ -218,9 +215,7 @@
               <template data-attachment-row>
                 <li>
                   <span data-attachment-name></span>
-                  <button class="secondary-action" type="button" data-attachment-pick hidden>
-                    Reselect
-                  </button>
+                  <small data-attachment-note class="settings-note"></small>
                   <button class="secondary-action" type="button" data-attachment-remove>Remove</button>
                 </li>
               </template>
@@ -232,11 +227,15 @@
             </div>
           </div>
         </section>
+        <th:block th:if="${feedback != null}">
+          <section th:replace="~{fragments/ticket-feedback :: timeline}"></section>
+        </th:block>
       </aside>
     </div>
     <details class="settings-group ticket-engine-options"
              th:attr="data-board-engines=${board.id}">
       <summary>Technicals</summary>
+      <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
       <div class="settings-row" th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
@@ -269,8 +268,9 @@
            'Design', 'Design', 'designEngine', null, false, 'board', null)}"></div>
       <div th:replace="~{fragments/engine-choice :: engine(
            'Implementation', 'Implementation', 'implementationEngine', null, false, 'board', null)}"></div>
+      </fieldset>
     </details>
-    <div class="settings-actions ticket-registration-actions">
+    <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">
       <div>
         <label class="settings-toggle">
           <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
@@ -281,19 +281,20 @@
         </p>
       </div>
       <div class="ticket-registration-buttons">
-        <button class="primary-action" type="submit" th:unless="${writeProtected}"
+        <button class="primary-action" type="submit"
                 th:text="${editorTicket == null ? 'Register ticket' : 'Save changes'}">Save</button>
         <button class="secondary-action" type="submit" name="registerAnother" value="true"
                 th:if="${editorTicket == null}">
           Register and add another
         </button>
-        <button class="secondary-action" type="button" id="ticket-rewrite"
-                th:unless="${writeProtected}" aria-haspopup="dialog"
+        <button class="secondary-action" type="button" id="ticket-rewrite" aria-haspopup="dialog"
                 aria-controls="ticket-rewrite-review" hidden>AI Rewrite</button>
       </div>
     </div>
-    </fieldset>
   </form>
+  <th:block th:if="${feedback != null}">
+    <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>
+  </th:block>
   <dialog id="ticket-rewrite-review" class="ticket-rewrite-review" th:unless="${writeProtected}"
           aria-labelledby="ticket-rewrite-title">
     <h2 id="ticket-rewrite-title">Review rewrite</h2>
@@ -318,7 +319,7 @@
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>
-<script type="module" th:src="@{/ticket-attachments.js}" th:unless="${writeProtected}"></script>
+<script type="module" th:src="@{/ticket-attachments.js}"></script>
 <script type="module" th:src="@{/ticket-engines.js}"></script>
 <script type="module" th:src="@{/ticket-rewrite.js}" th:unless="${writeProtected}"></script>
 </body>

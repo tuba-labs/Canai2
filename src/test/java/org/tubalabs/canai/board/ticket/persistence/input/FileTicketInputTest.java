@@ -63,8 +63,11 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     assertThat(Files.readString(file.resolveSibling("answer.md"))).isEqualTo(example);
     open();
     assertThat(store.input().current(ticket)).contains(answered);
-    final TicketInputDbo resumed = store.input().resume(ticket, running.version(), first.id());
+    assertThat(store.metadata(ticket).ready()).isTrue();
+    final TicketInputDbo resumed = store.input().resume(ticket, answered.ticketVersion(), first.id());
+    assertThat(store.metadata(ticket).ready()).isFalse();
     assertThat(store.input().current(ticket)).isEmpty();
+    running = store.tickets().find(ticket).orElseThrow();
     final TicketInputDbo followup = ask("Which delimiter?");
     assertThat(followup.sequence()).isEqualTo(first.sequence() + 1);
     assertThat(followup.id()).isNotEqualTo(first.id());

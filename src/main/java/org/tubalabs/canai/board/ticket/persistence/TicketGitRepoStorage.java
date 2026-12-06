@@ -9,13 +9,17 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketBlocker;
+import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketHistoryService;
@@ -27,8 +31,14 @@ import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionService;
 import org.tubalabs.canai.board.ticket.input.TicketInputService;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -38,24 +48,33 @@ import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.comments.FileComments;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityFile;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.input.FileTicketInput;
 import org.tubalabs.canai.board.ticket.persistence.memory.FileConnectedMemories;
 import org.tubalabs.canai.board.ticket.persistence.memory.FileMemoryCategories;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptResponses;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRetries;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileGoals;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileTestResponses;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemProvider;
 
@@ -76,6 +95,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketRunningDesignService design;
   @Getter(AccessLevel.NONE)
   private final FilePromptRequests prompts;
+  @Getter(AccessLevel.NONE)
+  private final FilePromptRetries retries;
   private final TicketPromptResponseService promptResponses;
   @Getter(AccessLevel.NONE)
   private final FileMemoryCategories categories;
@@ -85,6 +106,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketTestResponseService testResponses;
   private final TicketInputService input;
   private final TicketInputQuestionService inputQuestions;
+  private final TicketCancellationService cancellations;
+  private final FileTicketLeases leases;
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults) throws IOException {
@@ -94,25 +117,32 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents) throws IOException {
     board = new TicketBoard(sourceCheckout, clock, defaults);
-    core = new FileTickets(board, ids);
+    leases = new FileTicketLeases(board);
+    core = new FileTickets(board, ids, new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
     attachments = new FileAttachments(board, documents.ticketAttachments());
-    comments = new FileComments(board, documents.ticketComments());
+    comments = new FileComments(board, documents.ticketComments(), attachments);
     design = new FileTicketDesign(board);
     final ChildRecords<TicketPromptRequestDbo> requests = new ChildRecords<>(board,
         documents.promptRequests());
     final FilePromptResponses responses = new FilePromptResponses(board, requests,
         documents.promptResponses());
-    prompts = new FilePromptRequests(board, requests, responses);
+    prompts = new FilePromptRequests(board, requests, responses,
+        new ChildRecords<>(board, documents.invalidReplies()),
+        new ChildRecords<>(board, documents.workFailures()));
+    retries = new FilePromptRetries(board, prompts,
+        new ChildRecords<>(board, documents.retryRequests()));
     promptResponses = responses;
     categories = new FileMemoryCategories(board, documents.ticketCategories());
     memories = new FileConnectedMemories(board, documents.ticketMemories());
     goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder());
-    testResponses = new FileTestResponses(board, goals, documents.testResponses());
+    testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
-        new ChildRecords<>(board, documents.interviewQuestions()));
+        new ChildRecords<>(board, documents.interviewQuestions()), attachments);
     input = interviews;
     inputQuestions = interviews.questions();
+    cancellations = new FileTicketCancellations(board, core,
+        new ChildRecords<>(board, documents.cancellations()), prompts, responses, this::blocker);
   }
 
   public TicketService tickets() {
@@ -154,6 +184,130 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return prompts;
   }
 
+  /** Saves a new exchange and consumes the ready flag in a single ticket transaction. */
+  public TicketPromptRequestDbo startWork(TicketId id, long version, EngineChoice engine,
+      RenderedPrompt prompt) {
+    return board.at(id, dir -> {
+      final TicketMetadata ticket = board.metadata(dir);
+      if (ticket.version() != version || ticket.ticketSubState()
+          .filter(step -> FilePromptRequests.matchesStep(prompt.type(), step)).isEmpty()) {
+        throw new TicketOptimisticLockingException("The active work step changed.");
+      }
+      final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
+          prompt.type(), prompt.text(), engine, nextWorkTime(id), Optional.empty());
+      try (final TicketWrite write = board.writes().begin(id, dir)) {
+        board.stageReadiness(write, dir, false);
+        prompts.stageInitial(write, id, List.of(new TicketPromptAttempt(request, Optional.empty())));
+        write.update();
+      }
+      return request;
+    });
+  }
+
+  private OffsetDateTime nextWorkTime(TicketId id) {
+    final OffsetDateTime now = board.now();
+    final List<TicketPromptExchange> history = prompts.history(id);
+    final Optional<OffsetDateTime> previous = history.isEmpty() ? Optional.empty()
+        : Optional.of(history.getLast().request().timestamp());
+    return Stream.concat(previous.stream(),
+            input.history(id).stream().flatMap(round -> round.resumedAt().stream()))
+        .filter(time -> !time.isBefore(now)).max(OffsetDateTime::compareTo)
+        .map(time -> time.plusNanos(1)).orElse(now);
+  }
+
+  public boolean humanCommentsAllowed(TicketId id) {
+    return board.at(id, dir -> board.metadata(dir).status() != TicketStatus.RUNNING
+        || blocker(id).isPresent() || cancellations.current(id)
+            .filter(job -> job.state() != State.RUNNING).isPresent());
+  }
+
+  public Optional<TicketBlocker> blocker(TicketId id) {
+    return board.at(id, dir -> input.current(id)
+        .map(round -> new TicketBlocker(Kind.INTERVIEW, round.id()))
+        .or(() -> prompts.currentInvalidReply(id)
+            .map(failure -> new TicketBlocker(Kind.INVALID_REPLY, failure.id())))
+        .or(() -> executionBlocker(id, dir)));
+  }
+
+  private Optional<TicketBlocker> executionBlocker(TicketId id, Path directory) {
+    return prompts.currentExecutionFailure(id).filter(exchange -> {
+      final List<TicketTransitionDbo> changes = history.transitions(id);
+      final OffsetDateTime entered = changes.isEmpty() ? board.metadata(directory).created()
+          : changes.getLast().entered();
+      return !exchange.request().timestamp().isBefore(entered);
+    }).map(exchange -> new TicketBlocker(Kind.EXECUTION_ERROR, exchange.request().id()));
+  }
+
+  public void addHumanComment(TicketId id, long version, String user, String text,
+      List<TicketAttachmentUpload> uploads) {
+    if (text.isBlank() && uploads.isEmpty()) {
+      throw new IllegalArgumentException("Enter a comment or choose an attachment.");
+    }
+    board.at(id, dir -> {
+      if (board.metadata(dir).version() != version || !humanCommentsAllowed(id)) {
+        throw new TicketOptimisticLockingException("The ticket no longer accepts this comment.");
+      }
+      return comments.add(id, user, text, Optional.of(TicketCommentDbo.AuthorType.HUMAN), uploads);
+    });
+  }
+
+  public Optional<TicketRetryDbo> currentRetry(TicketId id) {
+    return retries.current(id);
+  }
+
+  public TicketRetryDbo retryInvalidReply(TicketId id, long version, UUID exchange) {
+    return board.at(id, dir -> currentRetry(id)
+        .filter(retry -> retry.id().equals(exchange) && retry.ticketVersion() == version + 1)
+        .orElseGet(() -> {
+          requireFailure(id, version, exchange);
+          return retries.queue(prompts.find(id, exchange).orElseThrow());
+        }));
+  }
+
+  public TicketRetryDbo retryExecution(TicketId id, long version, UUID exchange) {
+    return board.at(id, dir -> {
+      if (board.metadata(dir).version() != version || blocker(id)
+          .filter(item -> item.kind() == Kind.EXECUTION_ERROR && item.reference().equals(exchange))
+          .isEmpty()) {
+        throw new TicketOptimisticLockingException("The failed operation changed.");
+      }
+      return retries.queue(prompts.find(id, exchange).orElseThrow());
+    });
+  }
+
+  public Optional<String> executionExplanation(TicketId id, UUID exchange) {
+    return prompts.workFailure(id, exchange).map(TicketWorkFailureDbo::explanation)
+        .or(() -> promptResponses.find(id, exchange).map(TicketPromptResponseDbo::message));
+  }
+
+  public void recordWorkFailure(TicketWorkFailureDbo failure) {
+    prompts.recordWorkFailure(failure);
+  }
+
+  public TicketDbo finishDesign(TicketDbo running, String text) {
+    final TicketDbo implementing = running.toBuilder().ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build();
+    return core.saveWithChildren(implementing, (saved, write) -> FileTicketDesign.stage(write, text));
+  }
+
+  public TicketDbo archiveInvalidReply(TicketId id, long version, UUID exchange) {
+    return board.at(id, dir -> {
+      final TicketInvalidReplyDbo failure = requireFailure(id, version, exchange);
+      final TicketDbo ticket = core.find(id).orElseThrow();
+      return core.archiveFailedRun(ticket,
+          new FailedRun(failure.id(), ticket.ticketSubState().orElseThrow()));
+    });
+  }
+
+  private TicketInvalidReplyDbo requireFailure(TicketId id, long version, UUID exchange) {
+    if (input.current(id).isPresent()) {
+      throw new TicketOptimisticLockingException("The ticket is waiting for an answer.");
+    }
+    return prompts.currentInvalidReply(id)
+        .filter(failure -> failure.id().equals(exchange) && metadata(id).version() == version)
+        .orElseThrow(() -> new TicketOptimisticLockingException("The failed operation changed."));
+  }
+
   /** Publishes the initial ticket and the submitted child records in one directory move. */
   public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
       List<TicketAttachmentUpload> uploads, String userId) {
@@ -175,8 +329,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         categories.list(id).stream().sorted(Comparator.comparing(TicketMemoryCategoryDbo::id))
             .toList(),
         goals.list(id, false),
-        attachments.list(id).stream().sorted(Comparator.comparing(TicketAttachmentDbo::id))
-            .toList()));
+        attachments.list(id).stream().filter(file -> file.target().isEmpty())
+            .sorted(Comparator.comparing(TicketAttachmentDbo::id)).toList()));
   }
 
   public TicketDbo edit(TicketId id, Edit edit) {
@@ -186,12 +340,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         throw new TicketOptimisticLockingException("The ticket contents changed.");
       }
       final Set<UUID> withHistory = goals.withHistory(id, previous.goals());
+      final List<TicketAttachmentDbo> existingFiles = attachments.list(id);
       return (ticket, write) -> {
         final OffsetDateTime now = board.now();
         categories.stageEdits(write, id, edit.categories(), previous.categories(),
             edit.user(), now);
         goals.stageEdits(write, id, edit.goals(), previous.goals(), withHistory, edit.user(), now);
-        attachments.stageEdits(write, id, edit.uploads(), previous.attachments(),
+        attachments.stageEdits(write, id, edit.uploads(), existingFiles,
             edit.retainedAttachments(), edit.user(), now);
       };
     });

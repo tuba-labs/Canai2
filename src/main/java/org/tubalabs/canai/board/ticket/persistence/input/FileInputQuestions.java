@@ -59,13 +59,13 @@ final class FileInputQuestions implements TicketInputQuestionService {
         throw new IOException("Interview round has missing or extra questions.");
       }
       for (int index = 0; index < questions.size(); index++) {
-        final TicketInputQuestionDbo question = questions.get(index);
-        if (question.position() != index + 1) {
+        if (questions.get(index).position() != index + 1) {
           throw new IOException("Interview questions have inconsistent positions.");
         }
-        if (question.answer().isEmpty() != (round.state() == State.AWAITING_ANSWERS)) {
-          throw new IOException("Interview answers are inconsistent with the submission state.");
-        }
+      }
+      final boolean complete = questions.stream().allMatch(question -> question.answer().isPresent());
+      if (complete != (round.state() != State.AWAITING_ANSWERS)) {
+        throw new IOException("Interview answers are inconsistent with the submission state.");
       }
       return List.copyOf(questions);
     });

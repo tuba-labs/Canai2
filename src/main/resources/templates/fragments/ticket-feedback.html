@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="feedback" class="settings-shell settings-pane ticket-feedback">
+  <p class="ticket-notice" role="status" th:if="${ticketFeedbackSaved != null}"
+     th:text="${ticketFeedbackSaved}"></p>
+  <th:block th:if="${feedback.invalidReply != null && feedback.invalidReply.archived}">
+    <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
+  </th:block>
+  <section th:replace="~{fragments/ticket-feedback :: testGoals}"></section>
+  <section th:replace="~{fragments/ticket-feedback :: previousQuestions}"></section>
+  <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
+</div>
+
+<section th:fragment="invalidReply(invalid)" th:if="${invalid != null}"
+         id="invalid-reply" class="ticket-feedback-section ticket-invalid-reply"
+         th:classappend="${invalid.archived ? null : 'settings-shell settings-pane ticket-attention-panel'}"
+         th:attr="data-tone=${invalid.archived ? null : feedback.attention.tone}"
+         aria-labelledby="invalid-reply-title">
+  <div class="ticket-attention-heading">
+    <h2 id="invalid-reply-title"
+        th:text="${invalid.archived ? 'Invalid AI reply' : feedback.attention.heading()}"></h2>
+    <a href="#ticket-editor" th:unless="${invalid.archived}">Ticket details</a>
+  </div>
+  <p class="settings-note" th:if="${invalid.archived}"
+     th:text="|Moved to history after a failed reply in ${invalid.stage()}.|"></p>
+  <details>
+    <summary>Inspect reply</summary>
+    <h3>Validation error</h3>
+    <pre th:text="${invalid.failure.reason}"></pre>
+    <h3>AI reply</h3>
+    <pre th:text="${invalid.reply}"></pre>
+    <h3>Prompt sent to the AI</h3>
+    <pre th:text="${invalid.prompt}"></pre>
+  </details>
+  <div class="ticket-feedback-actions" th:unless="${invalid.archived}">
+    <form method="post"
+          th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/retry(id=${board.id},
+            key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <button type="submit" class="primary-action" th:disabled="${invalid.retryQueued}"
+              th:text="${invalid.retryQueued ? 'Retry queued' : 'Retry'}"></button>
+    </form>
+    <form method="post"
+          th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/archive(id=${board.id},
+            key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <button type="submit" class="secondary-action">Move to history</button>
+    </form>
+  </div>
+  <th:block th:unless="${invalid.archived}">
+    <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
+  </th:block>
+  <div class="ticket-merge-warning" th:if="${invalid.merging()}">
+    <p>The merge may have left changes that require manual cleanup.</p>
+    <a th:href="@{/r/{id}/tickets/new(id=${board.id},cleanupFor=${editorTicket.id.value})}">
+      Draft emergency cleanup ticket
+    </a>
+  </div>
+</section>
+
+<section th:fragment="interview(round)" id="ticket-input" aria-labelledby="ticket-input-title"
+         class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel"
+         th:with="ready=${round.header.readyToResume()}, remaining=${round.unansweredCount()}"
+         th:attr="data-tone=${feedback.attention.tone}">
+  <div class="ticket-attention-heading">
+    <h2 id="ticket-input-title" th:text="${feedback.attention.heading()}"></h2>
+    <a href="#ticket-editor">Ticket details</a>
+  </div>
+  <p th:unless="${ready}">
+    <strong th:text="${remaining == 1 ? 'One question is blocking this ticket.'
+       : remaining + ' questions are blocking this ticket.'}"></strong>
+    Answer or skip to continue.
+  </p>
+  <p th:if="${ready}" th:text="${round.header.questionCount == 1
+      ? 'Ready. You can edit the answer until work resumes.'
+      : 'Ready. You can edit the answers until work resumes.'}">
+  </p>
+  <form class="ticket-feedback-item" th:each="question : ${round.questions}" method="post"
+        data-attachment-form="answer"
+        enctype="multipart/form-data" th:id="|question-${question.id}|"
+        th:action="@{/r/{id}/tickets/{key}/input/{roundId}/questions/{questionId}(id=${board.id},
+          key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
+    <div th:id="|question-text-${question.id}|">
+      <div th:replace="~{fragments/markdown :: viewer(${question.question})}"></div>
+    </div>
+    <div class="ticket-feedback-form-field">
+      <label th:for="|answer-${question.id}|">Answer</label>
+      <textarea name="answer" th:id="|answer-${question.id}|"
+                th:attr="aria-describedby=|question-text-${question.id}|" rows="3" required>
+[[${question.answer.orElse('')}]]</textarea>
+    </div>
+    <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
+    <div class="ticket-feedback-actions">
+      <button type="submit" class="primary-action"
+              th:text="${question.answer.isPresent() ? 'Update answer' : 'Save answer'}"></button>
+      <button type="submit" class="secondary-action" name="skip" value="true" formnovalidate
+              th:if="${question.answer.isEmpty()}">Skip question</button>
+      <span class="settings-note" th:if="${!ready && question.answer.isPresent()}">Answer saved</span>
+    </div>
+  </form>
+  <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
+</section>
+
+<section th:fragment="executionError" th:if="${feedback.executionError != null}"
+         id="execution-error" aria-labelledby="execution-error-title" data-tone="error"
+         class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel">
+  <div class="ticket-attention-heading">
+    <h2 id="execution-error-title" th:text="${feedback.attention.heading()}"></h2>
+    <a href="#ticket-editor">Ticket details</a>
+  </div>
+  <details>
+    <summary>Inspect error</summary>
+    <p th:text="${feedback.executionError}"></p>
+  </details>
+  <form method="post" class="ticket-feedback-actions"
+        th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/retry(id=${board.id},
+          key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <button type="submit" class="primary-action" th:disabled="${editorTicket.ready}"
+            th:text="${editorTicket.ready ? 'Retry queued' : 'Retry'}"></button>
+  </form>
+  <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
+</section>
+
+<section th:fragment="cancellation" th:if="${feedback.cancellation != null}"
+         id="ticket-cancellation" aria-labelledby="cancellation-title"
+         class="settings-shell settings-pane ticket-feedback-section ticket-attention-panel"
+         th:with="cancellation=${feedback.cancellation}, job=${cancellation.job}"
+         th:attr="data-tone=${feedback.attention?.tone}">
+  <div class="ticket-attention-heading">
+    <h2 id="cancellation-title"
+        th:text="${cancellation.canceled() ? 'Canceled'
+          : (feedback.attention == null ? 'Canceling' : feedback.attention.heading())}"></h2>
+    <a href="#ticket-editor">Ticket details</a>
+  </div>
+  <p th:if="${job.state.name() == 'QUEUED'}">Waiting for a harness that can perform repository cleanup.</p>
+  <p th:if="${job.state.name() == 'RUNNING'}">Cleaning up the ticket’s changes and branch.</p>
+  <p th:if="${cancellation.canceled()}" class="settings-note">Moved to history after cleanup.</p>
+  <th:block th:if="${cancellation.canceled()}">
+    <div th:replace="~{fragments/markdown :: viewer(${job.explanation})}"></div>
+  </th:block>
+  <th:block th:if="${job.failed()}">
+    <details class="ticket-invalid-reply">
+      <summary th:text="${job.state.name() == 'INVALID_REPLY' ? 'Inspect reply' : 'Inspect error'}"></summary>
+      <p th:text="${job.explanation}"></p>
+      <h3 th:unless="${#strings.isEmpty(cancellation.reply)}">AI reply</h3>
+      <pre th:unless="${#strings.isEmpty(cancellation.reply)}" th:text="${cancellation.reply}"></pre>
+      <h3 th:unless="${#strings.isEmpty(cancellation.prompt)}">Prompt sent to the AI</h3>
+      <pre th:unless="${#strings.isEmpty(cancellation.prompt)}" th:text="${cancellation.prompt}"></pre>
+    </details>
+    <form class="ticket-feedback-actions" method="post"
+          th:action="@{/r/{id}/tickets/{key}/cancel/retry(id=${board.id},key=${editorTicket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <input type="hidden" name="exchange" th:value="${job.exchange.orElseThrow()}">
+      <button type="submit" class="primary-action">Retry cleanup</button>
+    </form>
+  </th:block>
+</section>
+
+<details th:fragment="cancelTicket" id="cancel-ticket" class="ticket-cancel"
+         th:if="${feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
+  <summary>Cancel ticket</summary>
+  <form method="post" th:action="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
+    <p>Cleanup reverts the ticket’s merged changes and removes its local and remote branches.</p>
+    <button type="submit" class="secondary-action">Cancel ticket</button>
+  </form>
+</details>
+
+<section th:fragment="testGoals" th:unless="${#lists.isEmpty(feedback.goals)}"
+         id="testable-goals" class="ticket-feedback-section" aria-labelledby="testable-goals-title"
+         th:with="iteration=${editorTicket.responseVersion}, testing=${editorTicket.status.name() == 'TEST'}">
+  <h2 id="testable-goals-title">Testable goals</h2>
+  <article class="ticket-feedback-item" th:each="item : ${feedback.goals}"
+           th:id="|goal-${item.goal.id}|">
+    <div th:id="|goal-text-${item.goal.id}|">
+      <div th:replace="~{fragments/markdown :: viewer(${item.goal.text})}"></div>
+    </div>
+    <p class="settings-note" th:text="|Result · ${item.verdict()}|"></p>
+    <th:block th:if="${!testing && item.result != null}">
+      <div th:replace="~{fragments/markdown :: viewer(${item.result.comment})}"></div>
+    </th:block>
+    <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.testFiles(item.goal.id, iteration)})}"></ul>
+    <form th:if="${testing}" method="post" enctype="multipart/form-data" data-attachment-form="test result"
+          th:action="@{/r/{id}/tickets/{key}/goals/{goalId}/verdict(id=${board.id},
+            key=${editorTicket.id.value},goalId=${item.goal.id})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="responseVersion" th:value="${iteration}">
+      <div class="ticket-feedback-form-field">
+        <label th:for="|test-comment-${item.goal.id}|">Comment</label>
+        <textarea th:id="|test-comment-${item.goal.id}|" name="comment" rows="2">
+[[${item.result?.comment}]]</textarea>
+      </div>
+      <div class="ticket-feedback-actions">
+        <div class="ticket-feedback-actions" role="group"
+             th:attr="aria-labelledby=|goal-text-${item.goal.id}|">
+          <button type="submit" name="result" value="PASSED" class="secondary-action"
+                  th:attr="aria-pressed=${item.verdict() == 'Yes'}">Yes</button>
+          <button type="submit" name="result" value="FAILED" class="secondary-action"
+                  th:attr="aria-pressed=${item.verdict() == 'No'}">No</button>
+        </div>
+      </div>
+    </form>
+  </article>
+</section>
+
+<section th:fragment="previousQuestions" class="ticket-feedback-section"
+         th:unless="${#lists.isEmpty(feedback.previous)}" aria-label="Previous questions">
+  <details>
+    <summary>Previous questions</summary>
+    <div th:each="round : ${feedback.previous}">
+      <h3 th:text="|Round ${round.header.sequence}|"></h3>
+      <article class="ticket-feedback-item" th:each="question : ${round.questions}">
+        <div th:replace="~{fragments/markdown :: viewer(${question.question})}"></div>
+        <th:block th:if="${question.answer.isPresent()}">
+          <p class="settings-note">Saved answer</p>
+          <div th:replace="~{fragments/markdown :: viewer(${question.answer.orElse('')})}"></div>
+        </th:block>
+        <p class="settings-note" th:unless="${question.answer.isPresent()}">No answer saved.</p>
+        <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
+      </article>
+    </div>
+  </details>
+</section>
+
+<section th:fragment="comments" id="ticket-comments" class="ticket-feedback-section"
+         aria-labelledby="ticket-comments-title">
+  <h2 id="ticket-comments-title">Comments</h2>
+  <p class="settings-note" th:if="${#lists.isEmpty(feedback.comments)}">No comments yet.</p>
+  <article class="ticket-feedback-item" th:each="comment : ${feedback.comments}">
+    <header class="ticket-card-meta">
+      <strong th:text="${comment.userId}"></strong>
+      <time th:datetime="${comment.created}"
+            th:text="${#temporals.format(comment.created, 'uuuu-MM-dd HH:mm')}"></time>
+    </header>
+    <div th:replace="~{fragments/markdown :: viewer(${comment.content})}"></div>
+    <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.commentFiles(comment.id)})}"></ul>
+  </article>
+  <form th:if="${feedback.canComment}" class="ticket-feedback-item" method="post"
+        enctype="multipart/form-data" data-attachment-form="comment"
+        th:action="@{/r/{id}/tickets/{key}/comments(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <div class="ticket-feedback-form-field">
+      <label for="ticket-comment">Add a comment</label>
+      <textarea id="ticket-comment" name="comment" rows="3"></textarea>
+    </div>
+    <div class="ticket-feedback-actions">
+      <button type="submit" class="primary-action">Add comment</button>
+    </div>
+  </form>
+</section>
+
+<section th:fragment="timeline" class="settings-group ticket-timeline" aria-labelledby="ticket-history">
+  <h2 id="ticket-history">History</h2>
+  <ol>
+    <li th:each="event : ${feedback.timeline}">
+      <span th:text="${event.label}"></span>
+      <time th:datetime="${event.time}" th:text="${event.formattedTime()}"></time>
+    </li>
+  </ol>
+</section>
+
+<ul th:fragment="files(files)" th:unless="${#lists.isEmpty(files)}"
+    class="ticket-feedback-files" aria-label="Attachments">
+  <li th:each="file : ${files}">
+    <a th:href="@{/r/{id}/tickets/{key}/attachments/{fileId}(id=${board.id},
+         key=${editorTicket.id.value},fileId=${file.id})}" th:text="${file.originalFilename}"></a>
+  </li>
+</ul>
+
+</body>
+</html>

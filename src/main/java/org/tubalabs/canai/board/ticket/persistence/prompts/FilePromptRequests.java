@@ -8,13 +8,19 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
@@ -23,6 +29,8 @@ public final class FilePromptRequests implements TicketPromptService {
   private final TicketRecordStore board;
   private final ChildRecords<TicketPromptRequestDbo> records;
   private final FilePromptResponses responses;
+  private final ChildRecords<TicketInvalidReplyDbo> invalidReplies;
+  private final ChildRecords<TicketWorkFailureDbo> workFailures;
 
   @Override
   public TicketPromptRequestDbo create(TicketId ticket, PromptType type, EngineChoice engine,
@@ -49,15 +57,98 @@ public final class FilePromptRequests implements TicketPromptService {
 
   @Override
   public List<TicketPromptExchange> history(TicketId ticket) {
+    return board.at(ticket, dir -> history(ticket, dir));
+  }
+
+  @Override
+  public void recordInvalidReply(TicketInvalidReplyDbo failure) {
+    board.at(failure.ticketId(), dir -> {
+      final TicketMetadata metadata = board.metadata(dir);
+      if (metadata.version() != failure.ticketVersion()
+          || latestForStep(metadata, dir).filter(exchange -> exchange.request().id()
+              .equals(failure.id()) && exchange.response()
+              .filter(TicketPromptExchange.Response::successfullyCalled).isPresent()).isEmpty()) {
+        throw new TicketOptimisticLockingException("This workflow reply is no longer current.");
+      }
+      final Optional<TicketInvalidReplyDbo> previous = invalidReply(failure.ticketId(),
+          records.directory(dir, failure.id()));
+      if (previous.isPresent() && !previous.orElseThrow().equals(failure)) {
+        throw new IllegalStateException("This reply already has a recorded validation failure.");
+      }
+      return invalidReplies.update(dir, failure, previous);
+    });
+  }
+
+  @Override
+  public Optional<TicketInvalidReplyDbo> currentInvalidReply(TicketId ticket) {
+    return board.at(ticket, dir -> {
+      final TicketMetadata metadata = board.metadata(dir);
+      return latestForStep(metadata, dir)
+          .flatMap(exchange -> invalidReply(ticket,
+              records.directory(dir, exchange.request().id())))
+          .filter(failure -> failure.ticketVersion() == metadata.version()
+              || (metadata.ready() && failure.ticketVersion() == metadata.version() - 1));
+    });
+  }
+
+  @Override
+  public Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, UUID exchange) {
+    return board.at(ticket, dir -> invalidReply(ticket, records.directory(dir, exchange)));
+  }
+
+  @Override
+  public Optional<TicketPromptExchange> currentExecutionFailure(TicketId ticket) {
+    return board.at(ticket, dir -> latestForStep(board.metadata(dir), dir)
+        .filter(exchange -> exchange.response().filter(reply -> !reply.successfullyCalled())
+            .isPresent() || workFailure(ticket, exchange.request().id()).isPresent()));
+  }
+
+  public Optional<TicketWorkFailureDbo> workFailure(TicketId ticket, UUID exchange) {
+    return board.at(ticket, dir -> {
+      final Path path = workFailures.directory(dir, exchange);
+      return board.read(path, () -> board.files().regular(path.resolve(
+          workFailures.document().metadata())) ? Optional.of(workFailures.read(ticket, path))
+              : Optional.empty());
+    });
+  }
+
+  public void recordWorkFailure(TicketWorkFailureDbo failure) {
+    board.at(failure.ticketId(), dir ->
+        workFailures.update(dir, failure, workFailure(failure.ticketId(), failure.id())));
+  }
+
+  private Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, Path path) {
+    return board.read(path, () -> board.files().regular(path.resolve(invalidReplies.document()
+        .metadata())) ? Optional.of(invalidReplies.read(ticket, path)) : Optional.empty());
+  }
+
+  private Optional<TicketPromptExchange> latestForStep(TicketMetadata metadata, Path dir) {
+    if (metadata.status() != TicketStatus.RUNNING || metadata.ticketSubState().isEmpty()) {
+      return Optional.empty();
+    }
+    final TicketSubState step = metadata.ticketSubState().orElseThrow();
+    return history(metadata.id(), dir).reversed().stream()
+        .filter(exchange -> matchesStep(exchange.request().type(), step)).findFirst();
+  }
+
+  public static boolean matchesStep(PromptType type, TicketSubState step) {
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    return switch (type) {
+      case DESIGN -> step == steps.DESIGNING;
+      case IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
+      case MERGE, MERGE_RESUME -> step == steps.MERGING;
+      case CANCEL -> step == steps.CANCELING;
+      default -> false;
+    };
+  }
+
+  private List<TicketPromptExchange> history(TicketId ticket, Path dir) {
     final Comparator<TicketPromptExchange> order = Comparator
         .comparing((TicketPromptExchange item) -> item.request().timestamp().toInstant())
         .thenComparing(item -> item.request().id());
-    return board.at(ticket, dir -> {
-      final Path folder = dir.resolve(records.document().folder());
-      final List<TicketPromptExchange> exchanges = board.rows(folder,
-          path -> exchange(ticket, path));
-      return exchanges.stream().sorted(order).toList();
-    });
+    final Path folder = dir.resolve(records.document().folder());
+    final List<TicketPromptExchange> exchanges = board.rows(folder, path -> exchange(ticket, path));
+    return exchanges.stream().sorted(order).toList();
   }
 
   private TicketPromptExchange exchange(TicketId ticket, Path path) throws IOException {

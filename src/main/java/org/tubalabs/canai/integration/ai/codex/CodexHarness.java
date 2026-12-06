@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import lombok.AccessLevel;
@@ -11,11 +12,12 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 
-/** Records the prompt, stdout, stderr and final response for a read-only Codex query. */
+/** Records the prompt, stdout, stderr and final response for a Codex invocation. */
 @Component
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class CodexHarness implements Harness {
@@ -55,7 +57,15 @@ public class CodexHarness implements Harness {
   }
 
   @Override
+  public Duration runTimeout() {
+    return cli.runTimeout();
+  }
+
+  @Override
   public HarnessRun start(HarnessRequest request) throws AgentException {
+    if (request.access() == Access.REPOSITORY_CLEANUP) {
+      throw new AgentException("The Codex adapter does not support repository cleanup.");
+    }
     final String harness = request.choice().harness();
     if (harness != null && !ID.equals(harness)) {
       throw new AgentException("The selected harness is " + harness + ". Expected " + ID + ".");

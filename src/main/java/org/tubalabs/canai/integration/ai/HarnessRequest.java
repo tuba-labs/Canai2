@@ -8,5 +8,13 @@ public record HarnessRequest(
     @NonNull EngineChoice choice,
     @NonNull String prompt,
     @NonNull Path workspace,
-    @NonNull Path runDirectory) {
+    @NonNull Path runDirectory,
+    @NonNull Access access) {
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory) {
+    this(choice, prompt, workspace, runDirectory, Access.READ_ONLY);
+  }
+
+  public enum Access {
+    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP
+  }
 }

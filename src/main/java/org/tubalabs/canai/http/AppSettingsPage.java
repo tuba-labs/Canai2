@@ -60,9 +60,10 @@ class AppSettingsPage {
 
   private void loadCodexSettings(ModelAndView page) {
     try {
-      final String executable = codexSettings.loadCliSettings()
-          .map(CodexCliSettingsDbo::codexExecutable).orElse("");
-      page.addObject("codexExecutable", executable);
+      final CodexCliSettingsDbo codex = codexSettings.loadCliSettings()
+          .orElseGet(() -> new CodexCliSettingsDbo(null));
+      page.addObject("codexExecutable", codex.codexExecutable());
+      page.addObject("codexRunTimeoutSeconds", codex.runTimeoutSeconds());
     } catch (final IOException e) {
       log.error("Could not load Codex harness settings", e);
       page.addObject("codexSettingsError", "Could not load Codex settings.");

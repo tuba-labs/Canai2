@@ -19,8 +19,9 @@ public final class PromptContracts {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     for (final ReplyKind kind : ReplyKind.values()) {
-      final ReplySchema schema = ReplySchema.read(version(kind)).withWorkflowOutcomes(
-          questions, failure);
+      final ReplySchema bundled = ReplySchema.read(version(kind));
+      final ReplySchema schema = kind == ReplyKind.CANCEL
+          ? bundled.withWorkflowOutcomes(failure) : bundled.withWorkflowOutcomes(questions, failure);
       schemas.put(kind, schema);
       if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY) {
         fixed.put(kind, contract(kind, schema.json()));
@@ -62,7 +63,7 @@ public final class PromptContracts {
       case REWRITE, IMPLEMENTATION -> "-v2";
       default -> "-v1";
     };
-    return kind.name().toLowerCase(Locale.ROOT) + suffix;
+    return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;
   }
 
   public record Preview(String version, String schema, List<String> examples) {

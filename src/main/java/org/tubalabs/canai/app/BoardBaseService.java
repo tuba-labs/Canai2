@@ -40,6 +40,16 @@ public class BoardBaseService {
     return store.find(id);
   }
 
+  public Optional<String> remoteBranchHead(BoardBaseDbo board, String branch) {
+    if (board.githubInstallationId() != null) {
+      final GitHubRepository repository = GitHubRepository.fromCloneUrl(board.gitPath())
+          .orElseThrow(() -> new IllegalArgumentException("Invalid GitHub board URL."));
+      return git.remoteBranchHead(repository, githubApp.authorize(repository), branch);
+    }
+    return git.remoteBranchHead(board.gitPath(), Optional.ofNullable(board.sshKey()).map(Path::of),
+        branch);
+  }
+
   public BoardBaseDbo connect(String name, String folder, String gitPath, String sshKey)
       throws IOException {
     return connect(new BoardBaseDbo(folder, name, gitPath, sshKey));

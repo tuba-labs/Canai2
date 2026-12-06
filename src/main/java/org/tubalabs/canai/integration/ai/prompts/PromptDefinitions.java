@@ -50,4 +50,14 @@ class PromptDefinitions {
   PromptDefinition revertResumePrompt() {
     return new PromptDefinition(PromptType.REVERT_RESUME, ReplyKind.REVERT);
   }
+
+  @Bean
+  PromptDefinition cancellationPrompt() {
+    return new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL);
+  }
+
+  @Bean
+  PromptDefinition releaseCandidatePrompt() {
+    return new PromptDefinition(PromptType.RELEASE_CANDIDATE, ReplyKind.RELEASE_CANDIDATE);
+  }
 }

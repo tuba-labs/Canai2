@@ -1,0 +1,24 @@
+package org.tubalabs.canai.board.ticket.cancellation;
+
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+
+public interface TicketCancellationService {
+  Optional<TicketCancellationDbo> current(TicketId ticket);
+
+  void request(TicketId ticket, long version, UUID blocker, String user);
+
+  void retry(TicketId ticket, long version, UUID exchange);
+
+  Optional<TicketPromptRequestDbo> claim(TicketCancellationDbo queued, EngineChoice engine,
+      RenderedPrompt prompt);
+
+  void complete(TicketPromptRequestDbo request, PromptReply.Cancellation reply);
+
+  void fail(TicketPromptRequestDbo request, TicketCancellationDbo.State state, String explanation);
+}

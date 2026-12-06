@@ -10,13 +10,21 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -25,26 +33,59 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   @Test
   void rendersAllRegisteredOperationsWithoutExecutionOrTicketWrites() throws Exception {
     final TicketDbo ticket = create();
-    final PromptInput.Saved saved = new PromptInput.Saved(ticket.id());
+    final String sourceCommit = "a".repeat(40);
+    final String candidateBranch = "release-candidate/20261202-01";
+    final ReleaseCandidate fields = new ReleaseCandidate(sourceCommit, "qa/stable", "deploy/main",
+        "20261128-0130-ABC234");
+    final TicketDbo release = store.tickets().createTicket(TicketDraft.release(fields,
+        store.tickets().newDraftId(), CLOCK.instant(), ENGINE, ENGINE));
+    final PromptWork work = PromptWork.builder().sourceRef(Optional.of(sourceCommit))
+        .targetRef(Optional.of(candidateBranch)).build();
+    final PromptInput.Saved saved = new PromptInput.Saved(ticket.id(), work);
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
-        PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME);
+        PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
+        PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
     for (final PromptType type : types) {
-      final PromptInput input = type == PromptType.CATEGORY_CHECK
-          ? new PromptInput.Category("Board") : saved;
+      final PromptInput input = switch (type) {
+        case CATEGORY_CHECK -> new PromptInput.Category("Board");
+        case RELEASE_CANDIDATE -> new PromptInput.Saved(release.id());
+        default -> saved;
+      };
       final RenderedPrompt rendered = prompts.render(type, input);
       assertThat(rendered.type()).isEqualTo(type);
       assertThat(rendered.text()).contains(rendered.contract().schema());
       assertThatThrownBy(() -> rendered.validateReply("{}"))
           .isInstanceOf(InvalidPromptReplyException.class);
-      if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK) {
+      assertThat(rendered.text()).doesNotContain("integration/ui");
+      if (type == PromptType.IMPLEMENTATION || type == PromptType.MERGE) {
+        assertThat(rendered.text()).contains("`release/ui`", sourceCommit);
+      }
+      if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME
+          || type == PromptType.REVERT || type == PromptType.REVERT_RESUME) {
+        assertThat(rendered.text()).contains(candidateBranch);
+      }
+      if (type == PromptType.RELEASE_CANDIDATE) {
+        assertThat(rendered.text()).contains(sourceCommit, "qa/stable", "deploy/main",
+            fields.tagName(), "-source").doesNotContain("release/ui");
+        assertThat(rendered.validateReply("""
+            {"outcome":"released","summary":"Tagged both commits.",
+             "sourceCommit":"%s","targetCommit":"%s"}
+            """.formatted(sourceCommit, sourceCommit)))
+            .isInstanceOf(PromptReply.ReleaseCandidate.class);
+      }
+      if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
+          && type != PromptType.CANCEL) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}
             """)).isInstanceOf(PromptReply.Questions.class);
       }
     }
+    assertThatThrownBy(() -> prompts.render(PromptType.RELEASE_CANDIDATE, saved))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.prompts().history(release.id())).isEmpty();
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
     verify(harness, never()).start(any());
@@ -76,6 +117,56 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         .isEqualTo(TicketStatus.DONE);
     assertThatThrownBy(() -> prompts.render(PromptType.DESIGN, draft))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void archivesOnlyAfterTheClaimedCleanupReturnsACompleteResult() throws IOException {
+    final TicketDbo running = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build());
+    final TicketId id = running.id();
+    final TicketInputDbo round = store.input().request(id, running.version(), "Which merge?");
+    store.cancellations().request(id, running.version(), round.id(), "Reviewer");
+    final TicketCancellationDbo initial = store.cancellations().current(id).orElseThrow();
+    open();
+    assertThat(store.cancellations().current(id)).contains(initial);
+    assertThat(store.input().current(id)).isEmpty();
+    assertThat(store.tickets().listActive()).extracting(ticket -> ticket.id()).contains(id);
+
+    final RenderedPrompt prompt = prompts.render(PromptType.CANCEL, new PromptInput.Saved(id));
+    final TicketPromptRequestDbo first = store.cancellations().claim(initial, ENGINE, prompt)
+        .orElseThrow();
+    assertThat(store.prompts().find(id, first.id())).contains(first);
+    assertThat(store.cancellations().claim(initial, ENGINE, prompt)).isEmpty();
+    assertThatThrownBy(() -> prompt.validateReply("""
+        {"outcome":"canceled","summary":"Could not confirm the remote branch."}
+        """)).isInstanceOf(InvalidPromptReplyException.class);
+    store.cancellations().fail(first, State.INVALID_REPLY, "Could not confirm the remote branch.");
+    assertThat(store.tickets().find(id).orElseThrow().status()).isSameAs(TicketStatus.RUNNING);
+
+    store.cancellations().retry(id, store.metadata(id).version(), first.id());
+    final TicketCancellationDbo retried = store.cancellations().current(id).orElseThrow();
+    final TicketPromptRequestDbo second = store.cancellations().claim(retried, ENGINE, prompt)
+        .orElseThrow();
+    final String response = """
+        {"outcome":"canceled","summary":"Reversed the merge and checked both branch locations.",
+         "revertedCommits":[],"localBranch":"deleted","remoteBranch":"absent"}
+        """;
+    final PromptReply.Cancellation canceled =
+        (PromptReply.Cancellation) prompt.validateReply(response);
+    assertThatThrownBy(() -> store.cancellations().complete(first, canceled))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> store.cancellations().complete(second, canceled))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    store.promptResponses().record(new TicketPromptResponseDbo(id, second.id(), true, response,
+        second.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.cancellations().complete(second, canceled);
+    open();
+    assertThat(store.tickets().find(id).orElseThrow().status()).isSameAs(TicketStatus.DONE);
+    assertThat(store.cancellations().current(id)).get().satisfies(job -> {
+      assertThat(job.state()).isEqualTo(State.CANCELED);
+      assertThat(job.explanation()).isEqualTo(canceled.summary());
+    });
   }
 
   @Test

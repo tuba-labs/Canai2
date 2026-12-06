@@ -60,6 +60,13 @@ public final class TicketFields {
     ticketEngine(implementation);
   }
 
+  static void release(TicketType type, Optional<ReleaseCandidate> release, String branchName) {
+    if ((type == TicketType.RELEASE_CANDIDATE) != release.isPresent()
+        || (release.isPresent() && !branchName.isEmpty())) {
+      throw new IllegalArgumentException("Inconsistent release candidate metadata.");
+    }
+  }
+
   public static void ticketEngine(EngineChoice choice) {
     if (choice.harness() == null) {
       throw new IllegalArgumentException("Choose a harness for the ticket engine.");

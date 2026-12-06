@@ -36,6 +36,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -63,14 +64,29 @@ class TicketRegistrationController {
   }
 
   @GetMapping("/new")
-  ModelAndView form(@PathVariable("id") String id, HttpSession session) throws IOException {
+  ModelAndView form(@PathVariable("id") String id,
+      @RequestParam(name = "cleanupFor", required = false) String cleanupFor, HttpSession session)
+      throws IOException {
     if (!startup.ready()) {
       return new ModelAndView("redirect:/setup");
     }
     final BoardBaseDbo board = findBoard(id);
     final Choices choices = page.choices(board);
-    return page.render(board, session, TicketRegistrationForm.empty(choices.design(),
-        choices.implementation()), choices, HttpStatus.OK);
+    final TicketRegistrationForm form = cleanupFor == null
+        ? TicketRegistrationForm.empty(choices.design(), choices.implementation())
+        : cleanupDraft(board, cleanupFor, choices);
+    return page.render(board, session, form, choices, HttpStatus.OK);
+  }
+
+  private TicketRegistrationForm cleanupDraft(BoardBaseDbo board, String source, Choices choices)
+      throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId key = TicketController.parseTicketId(source);
+    final TicketDbo ticket = store.tickets().find(key).filter(candidate ->
+        TicketInvalidReplyView.find(store, candidate, store.history().transitions(key))
+            .filter(TicketInvalidReplyView::merging).isPresent())
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown merge failure"));
+    return TicketRegistrationForm.mergeCleanup(ticket, choices.design(), choices.implementation());
   }
 
   @PostMapping({"", "/{ticketId}/edit"})
@@ -97,6 +113,7 @@ class TicketRegistrationController {
     final String savedBranchSuffix;
     if (editing != null) {
       final TicketDbo current = editing.tickets().find(key)
+          .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION)
           .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket"));
       if (current.status() != TicketStatus.TODO) {
         redirect.addFlashAttribute("ticketActionError", "Only To do tickets can be edited.");

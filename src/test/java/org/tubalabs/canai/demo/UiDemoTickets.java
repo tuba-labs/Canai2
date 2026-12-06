@@ -1,0 +1,176 @@
+package org.tubalabs.canai.demo;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.prompts.BoardPromptService;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
+
+@RequiredArgsConstructor
+final class UiDemoTickets {
+  static final String CATEGORY = "Board";
+  private static final String AUTHOR = "Demo";
+  private static final String DESCRIPTION = """
+      Reopen the board with the previously selected filter.
+
+      - Restore the filter on reload.
+      - Allow the user to clear the filter.
+      """;
+  private static final List<String> GOALS = List.of("Reload preserves the selected filter.",
+      "Clearing the filter shows all tickets.");
+  private final TicketGitRepoStorage store;
+
+  Seeded seed(BoardPromptService prompts) throws IOException {
+    final TicketDbo draft = store.register(draft("To do · Draft", DESCRIPTION, TicketPriority.LOW,
+        false), List.of(CATEGORY), GOALS, List.of(notes("Filter reproduction notes.")), AUTHOR);
+    store.addHumanComment(draft.id(), draft.version(), AUTHOR, "Reproduced on the demo board.",
+        List.of(notes("Filter selected before reload.")));
+    create("To do · High priority", TicketPriority.HIGH, false);
+    create("Ready · Medium priority", TicketPriority.MEDIUM, true);
+    create("Ready · Emergency", TicketPriority.EMERGENCY, true);
+
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    park("Design · One question", steps.DESIGNING, List.of("Which filter should be restored?"));
+    park("Implementation · Two questions", steps.IMPLEMENTING, List.of(
+        "Should a cleared filter be remembered?", "Should the filter apply to other boards?"));
+    park("Merge · Needs input", steps.MERGING, List.of("Which filter behavior should be kept?"));
+    final TicketInputDbo answered = park("Interview · Answer saved", steps.IMPLEMENTING,
+        List.of("Does the filter belong to this board?"));
+    store.input().answer(answered.ticketId(), answered.ticketVersion(), answered.id(),
+        "Yes, keep it with this board.");
+    followUp(steps.DESIGNING);
+    final TicketId invalid = invalidReply(prompts, PromptType.DESIGN, steps.DESIGNING,
+        "Design · Invalid AI reply", """
+        {"outcome":"designed","designDocument":["Unexpected array","Expected a string"]}
+        """);
+    final TicketId invalidMerge = invalidReply(prompts, PromptType.MERGE, steps.MERGING,
+        "Merge · Invalid AI reply", """
+        {"outcome":"merged","summary":"Merged the filter change.","commits":"Expected an array"}
+        """);
+    executionError(steps.IMPLEMENTING);
+
+    manualTest("Manual test · Awaiting results");
+    final TicketDbo tested = manualTest("Manual test · Result recorded");
+    final List<TicketTestableGoalDbo> testedGoals = store.goals().list(tested.id(), false);
+    final TicketTestableGoalDbo failedGoal = testedGoals.getFirst();
+    recordGoal(tested, failedGoal, TestResult.FAILED, "The saved filter was reset.");
+    recordGoal(tested, testedGoals.getLast(), TestResult.PASSED, "Clear restored all tickets.");
+
+    final TicketDbo passed = manualTest("Done · Archived ticket");
+    for (final TicketTestableGoalDbo goal : store.goals().list(passed.id(), false)) {
+      recordGoal(passed, goal, TestResult.PASSED, "Verified in manual testing.");
+    }
+    store.tickets().saveTicket(passed.toBuilder().status(TicketStatus.DONE).build());
+    return new Seeded(passed.id(), invalid, invalidMerge);
+  }
+
+  private void followUp(TicketSubState step) {
+    final TicketInputDbo first = park("Interview · Follow-up question", step,
+        List.of("Which filters should be saved?"));
+    store.input().answer(first.ticketId(), first.ticketVersion(), first.id(),
+        "Save the priority and category filters.");
+    store.input().resume(first.ticketId(), first.ticketVersion(), first.id());
+    store.input().request(first.ticketId(), first.ticketVersion(),
+        "Should the text search be saved as well?");
+  }
+
+  private TicketId invalidReply(BoardPromptService prompts, PromptType type, TicketSubState step,
+      String title, String reply) throws IOException {
+    final TicketDbo draft = store.tickets().createTicket(draft(title,
+        "Restore the selected filter when the board reloads.", TicketPriority.HIGH, false));
+    final TicketDbo ticket = startStep(draft, step);
+    final RenderedPrompt prompt = prompts.render(type, new PromptInput.Saved(ticket.id()));
+    final TicketPromptRequestDbo request = store.prompts().create(ticket.id(), prompt.type(),
+        ticket.suggestedDesignEngine(), prompt.text(), Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), request.id(), true,
+        reply, request.timestamp(), Optional.of(UiDemoHarness.ENGINE), Optional.empty(),
+        Optional.empty()));
+    try {
+      prompt.validateReply(reply);
+    } catch (final InvalidPromptReplyException e) {
+      store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(ticket.id(), request.id(),
+          ticket.version(), e.getMessage()));
+      return ticket.id();
+    }
+    throw new IllegalStateException("The invalid demo reply passed validation.");
+  }
+
+  private TicketInputDbo park(String title, TicketSubState step, List<String> questions) {
+    final TicketDbo ticket = startStep(create(title, TicketPriority.MEDIUM, false), step);
+    return store.input().request(ticket.id(), ticket.version(), questions);
+  }
+
+  private void executionError(TicketSubState step) {
+    final TicketDbo ticket = startStep(
+        create("Implementation · Execution error", TicketPriority.HIGH, false), step);
+    final TicketPromptRequestDbo request = store.prompts().create(ticket.id(),
+        PromptType.IMPLEMENTATION, ticket.suggestedImplementationEngine(),
+        "Implement the saved board filter.", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), request.id(), false,
+        "The demo harness stopped before it could reply.", request.timestamp(), Optional.empty(),
+        Optional.empty(), Optional.empty()));
+  }
+
+  private TicketDbo startStep(TicketDbo draft, TicketSubState step) {
+    final TicketDbo running = draft.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(step)).build();
+    return store.tickets().saveTicket(running);
+  }
+
+  private TicketDbo manualTest(String title) {
+    final TicketDbo draft = store.register(draft(title, DESCRIPTION, TicketPriority.MEDIUM, false),
+        List.of(CATEGORY), GOALS, List.of(), AUTHOR);
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    final TicketDbo designing = startStep(draft, steps.DESIGNING);
+    store.design().saveDesign(draft.id(), "Save the selected filter in board preferences.");
+    final TicketDbo implementing = startStep(designing, steps.IMPLEMENTING);
+    final TicketDbo merging = startStep(implementing, steps.MERGING);
+    return store.tickets().saveTicket(merging.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+  }
+
+  private void recordGoal(TicketDbo ticket, TicketTestableGoalDbo goal, TestResult result,
+      String comment) {
+    store.testResponses().record(ticket.id(), goal.id(), ticket.responseVersion(),
+        AUTHOR, result, comment);
+  }
+
+  private TicketDbo create(String title, TicketPriority priority, boolean ready) {
+    return store.tickets().createTicket(draft(title, DESCRIPTION, priority, ready));
+  }
+
+  private static TicketDraft draft(String title, String description, TicketPriority priority,
+      boolean ready) {
+    return new TicketDraft(title, description, priority, ready,
+        UiDemoHarness.ENGINE, UiDemoHarness.ENGINE, "board_filter");
+  }
+
+  private static TicketAttachmentUpload notes(String text) {
+    return new TicketAttachmentUpload("notes.txt", "text/plain",
+        () -> new ByteArrayInputStream((text + "\n").getBytes(UTF_8)));
+  }
+
+  record Seeded(TicketId archived, TicketId invalidReply, TicketId invalidMerge) {
+  }
+}

@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +14,7 @@ import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 
 @Component
 class CodexCli {
@@ -34,8 +36,10 @@ class CodexCli {
   }
 
   ProcessBuilder process(HarnessRequest request, Path response) {
+    final String sandbox = request.access() == Access.WORKSPACE_WRITE
+        ? "workspace-write" : "read-only";
     final List<String> arguments = new ArrayList<>(List.of("exec",
-        "--sandbox", "read-only", "--skip-git-repo-check", "--json",
+        "--sandbox", sandbox, "--skip-git-repo-check", "--json",
         "--output-last-message", response.toString()));
     final EngineChoice choice = request.choice();
     if (choice.mode() != null) {
@@ -67,10 +71,19 @@ class CodexCli {
   }
 
   private Optional<Path> executable() {
+    final String executable = configured().map(CodexCliSettingsDbo::codexExecutable)
+        .filter(StringUtils::hasText).orElse(defaultExecutable);
+    return CodexExecutable.find(executable);
+  }
+
+  Duration runTimeout() {
+    return Duration.ofSeconds(configured().map(CodexCliSettingsDbo::runTimeoutSeconds)
+        .orElse(CodexCliSettingsDbo.DEFAULT_RUN_TIMEOUT_SECONDS));
+  }
+
+  private Optional<CodexCliSettingsDbo> configured() {
     try {
-      final String executable = settings.loadCliSettings().map(CodexCliSettingsDbo::codexExecutable)
-          .filter(StringUtils::hasText).orElse(defaultExecutable);
-      return CodexExecutable.find(executable);
+      return settings.loadCliSettings();
     } catch (final IOException e) {
       throw new AgentException("Could not read Codex harness settings.", e);
     }

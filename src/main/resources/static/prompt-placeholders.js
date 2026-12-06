@@ -1,4 +1,5 @@
-const editor = document.getElementById("override");
+const editors = document.querySelectorAll("[data-placeholder-editor]");
+let editor = editors[0];
 const help = document.getElementById("placeholder-help");
 const reference = document.getElementById("placeholder-reference");
 const tokens = document.getElementById("reference-token");
@@ -25,17 +26,17 @@ function showExample() {
   document.getElementById("reference-example").textContent = example;
 }
 
-help.addEventListener("click", () => {
+help?.addEventListener("click", () => {
   showExample();
   reference.showModal();
   tokens.focus();
 });
-tokens.addEventListener("change", showExample);
-document.getElementById("reference-insert").addEventListener("click", () => {
+if (reference) tokens.addEventListener("change", showExample);
+document.getElementById("reference-insert")?.addEventListener("click", () => {
   reference.close();
   insert(tokens.value);
 });
-help.hidden = false;
+if (help) help.hidden = false;
 
 const items = Array.from(tokens.options, option => {
   const item = document.createElement("button");
@@ -96,20 +97,25 @@ menu.addEventListener("keydown", event => {
 
 if (typeof menu.showPopover === "function") {
   menu.hidden = false;
-  editor.setAttribute("aria-haspopup", "menu");
-  editor.setAttribute("aria-controls", options.id);
-  editor.setAttribute("aria-keyshortcuts", "Shift+F10");
-  editor.addEventListener("contextmenu", event => {
-    event.preventDefault();
-    const bounds = editor.getBoundingClientRect();
-    openMenu(event.clientX || bounds.left, event.clientY || bounds.top);
-  });
-  editor.addEventListener("keydown", event => {
-    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+  for (const field of editors) {
+    field.setAttribute("aria-haspopup", "menu");
+    field.setAttribute("aria-controls", options.id);
+    field.setAttribute("aria-keyshortcuts", "Shift+F10");
+    field.addEventListener("contextmenu", event => {
       event.preventDefault();
-      const bounds = editor.getBoundingClientRect();
-      openMenu(bounds.left, bounds.top);
-    }
-  });
-  document.getElementById("placeholder-hint").hidden = false;
+      editor = field;
+      const bounds = field.getBoundingClientRect();
+      openMenu(event.clientX || bounds.left, event.clientY || bounds.top);
+    });
+    field.addEventListener("keydown", event => {
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        event.preventDefault();
+        editor = field;
+        const bounds = field.getBoundingClientRect();
+        openMenu(bounds.left, bounds.top);
+      }
+    });
+  }
+  const hint = document.getElementById("placeholder-hint");
+  if (hint) hint.hidden = false;
 }

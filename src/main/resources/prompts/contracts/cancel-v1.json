@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "canceled",
+      "summary": "The ticket had no merged changes. Its local and remote branches are absent.",
+      "revertedCommits": [],
+      "localBranch": "deleted",
+      "remoteBranch": "absent"
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "summary", "revertedCommits", "localBranch", "remoteBranch"],
+      "properties": {
+        "outcome": { "const": "canceled" },
+        "summary": { "type": "string", "pattern": "\\S" },
+        "revertedCommits": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" }
+        },
+        "localBranch": { "enum": ["deleted", "absent"] },
+        "remoteBranch": { "enum": ["deleted", "absent"] }
+      }
+    }
+  ]
+}

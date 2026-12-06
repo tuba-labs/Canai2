@@ -1,8 +1,12 @@
 package org.tubalabs.canai.board.ticket;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.Builder;
 import lombok.NonNull;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /** Core properties for the initial version of a ticket. */
@@ -15,10 +19,21 @@ public record TicketDraft(
     @NonNull EngineChoice designEngine,
     @NonNull EngineChoice implementationEngine,
     @NonNull String branchSuffix,
-    Optional<TicketId> candidateId) {
+    Optional<TicketId> candidateId,
+    Optional<ReleaseCandidate> releaseCandidate,
+    Optional<Instant> releaseTagSuggestedAt) {
 
   public TicketDraft {
-    candidateId = candidateId == null ? Optional.empty() : candidateId;
+    candidateId = Objects.requireNonNullElse(candidateId, Optional.empty());
+    releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
+    releaseTagSuggestedAt = Objects.requireNonNullElse(releaseTagSuggestedAt, Optional.empty());
+  }
+
+  public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
+      EngineChoice designEngine, EngineChoice implementationEngine, String branchSuffix,
+      Optional<TicketId> candidateId) {
+    this(title, text, priority, ready, designEngine, implementationEngine, branchSuffix,
+        candidateId, Optional.empty(), Optional.empty());
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
@@ -30,5 +45,27 @@ public record TicketDraft(
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
       EngineChoice designEngine, EngineChoice implementationEngine) {
     this(title, text, priority, ready, designEngine, implementationEngine, "");
+  }
+
+  public static TicketDraft release(ReleaseCandidate release, TicketId candidateId,
+      Instant openedAt, EngineChoice design, EngineChoice implementation) {
+    final Optional<Instant> suggestedAt = release.tagName()
+        .equals(ReleaseCandidate.suggestTag(openedAt, candidateId))
+        ? Optional.of(openedAt) : Optional.empty();
+    return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, design,
+        implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt);
+  }
+
+  public TicketType type() {
+    return releaseCandidate.isPresent() ? TicketType.RELEASE_CANDIDATE : TicketType.IMPLEMENTATION;
+  }
+
+  public TicketDbo allocate(TicketId id, OffsetDateTime created) {
+    final Optional<ReleaseCandidate> release = releaseTagSuggestedAt.isEmpty() ? releaseCandidate
+        : releaseCandidate.map(fields -> fields.toBuilder().tagName(
+            ReleaseCandidate.suggestTag(releaseTagSuggestedAt.orElseThrow(), id)).build());
+    return new TicketDbo(id, 1, release.map(ReleaseCandidate::title).orElse(title), text, priority,
+        TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, created,
+        Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix), type(), release);
   }
 }

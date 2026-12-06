@@ -2,7 +2,9 @@ package org.tubalabs.canai.board.ticket;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
+import lombok.Builder;
 import lombok.NonNull;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
@@ -11,6 +13,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 /**
  * The core properties available without opening the description or any child entity.
  */
+@Builder(toBuilder = true)
 public record TicketMetadata(
     @NonNull TicketId id,
     long version,
@@ -24,10 +27,15 @@ public record TicketMetadata(
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
     int responseVersion,
-    String branchName) {
+    String branchName,
+    TicketType type,
+    Optional<ReleaseCandidate> releaseCandidate) {
 
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
+    type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
+    TicketFields.release(type, releaseCandidate, branchName);
     TicketFields.core(title, version, responseVersion, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine);
     if ((status == TicketStatus.DONE) != completed.isPresent()
@@ -39,6 +47,6 @@ public record TicketMetadata(
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, created, completed,
-        responseVersion, branchName);
+        responseVersion, branchName, type, releaseCandidate);
   }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.core.io.ClassPathResource;
@@ -21,13 +22,13 @@ record ReplySchema(ObjectNode json, List<String> examples) {
     }
   }
 
-  ReplySchema withWorkflowOutcomes(ReplySchema questions, ReplySchema failure) {
+  ReplySchema withWorkflowOutcomes(ReplySchema... outcomes) {
     if (!json.has("oneOf")) {
       return this;
     }
     final ObjectNode combined = json.deepCopy();
-    combined.withArray("oneOf").add(questions.json).add(failure.json);
-    final List<String> replies = Stream.of(this, questions, failure)
+    Arrays.stream(outcomes).forEach(schema -> combined.withArray("oneOf").add(schema.json));
+    final List<String> replies = Stream.concat(Stream.of(this), Arrays.stream(outcomes))
         .flatMap(source -> source.examples.stream()).toList();
     return new ReplySchema(combined, replies);
   }

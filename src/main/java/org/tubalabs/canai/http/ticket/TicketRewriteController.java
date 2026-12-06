@@ -38,6 +38,7 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
@@ -81,7 +82,8 @@ class TicketRewriteController {
       final TicketGitRepoStorage store = tickets.forBoard(board);
       final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
       final Optional<TicketDbo> current = key == null
-          ? Optional.empty() : store.tickets().find(key);
+          ? Optional.empty() : store.tickets().find(key)
+              .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION);
       if (key != null && current.isEmpty()) {
         return ResponseEntity.notFound().build();
       }

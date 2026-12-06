@@ -9,10 +9,12 @@ import java.util.function.Supplier;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
+import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -28,6 +30,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptVariables;
 
 @RequiredArgsConstructor
 public final class BoardPromptService implements PromptGeneratorService {
@@ -39,6 +42,7 @@ public final class BoardPromptService implements PromptGeneratorService {
   private final HarnessRegistry harnesses;
   private final IoSupplier<TicketGitRepoStorage> tickets;
   private final Supplier<MemoryService> memories;
+  private final IoSupplier<BoardBranches> branches;
   private final Clock clock;
 
   public PromptInput.Draft prepareDraft(TicketDraft draft, List<String> categories,
@@ -62,6 +66,8 @@ public final class BoardPromptService implements PromptGeneratorService {
         || (input instanceof PromptInput.Draft && kind != ReplyKind.REWRITE)) {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
+    final BoardBranches boardBranches = template.variables().stream()
+        .anyMatch(PromptVariables.BRANCH_VARIABLES::contains) ? branches.get() : BoardBranches.unset();
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -71,9 +77,9 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (stored.isPresent()) {
       final TicketGitRepoStorage store = tickets.get();
       values = store.readConsistently(stored.orElseThrow(),
-          () -> collect(template, kind, input, store));
+          () -> collect(template, kind, input, store, boardBranches));
     } else {
-      values = collect(template, kind, input, null);
+      values = collect(template, kind, input, null, boardBranches);
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
@@ -81,10 +87,13 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
-      TicketGitRepoStorage store) {
+      TicketGitRepoStorage store, BoardBranches boardBranches) {
     final List<String> variables = template.variables();
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
-        clock.instant(), variables);
+        clock.instant(), variables, boardBranches);
+    if (kind == ReplyKind.RELEASE_CANDIDATE && context.type() != TicketType.RELEASE_CANDIDATE) {
+      throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
+    }
     return new TicketValues(context.values(variables),
         kind == ReplyKind.REWRITE ? context.engines() : List.of());
   }

@@ -6,9 +6,11 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -48,6 +50,7 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
     final PromptTemplates templates = new PromptTemplates(catalog, checkout,
         checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, catalog::bundled);
     return new BoardPromptService(templates, catalog, contracts,
-        new HarnessRegistry(List.of(harness)), () -> store, () -> memories, clock);
+        new HarnessRegistry(List.of(harness)), () -> store, () -> memories,
+        () -> new BoardBranches(Optional.of("integration/ui"), Optional.of("release/ui")), clock);
   }
 }

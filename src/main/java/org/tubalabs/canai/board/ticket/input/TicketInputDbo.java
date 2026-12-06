@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.ticket.input;
 
+import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
@@ -19,12 +21,26 @@ public record TicketInputDbo(
     long ticketVersion,
     @NonNull Optional<TicketSubState> step,
     int questionCount,
-    @NonNull State state) implements TicketChild {
+    @NonNull State state,
+    Optional<OffsetDateTime> requestedAt,
+    Optional<OffsetDateTime> resumedAt) implements TicketChild {
   public TicketInputDbo {
     if (sequence < 1 || ticketVersion < 1 || questionCount < 1) {
       throw new IllegalArgumentException("Invalid interview round.");
     }
     TicketFields.state(TicketStatus.RUNNING, step);
+    requestedAt = Objects.requireNonNullElse(requestedAt, Optional.empty());
+    resumedAt = Objects.requireNonNullElse(resumedAt, Optional.empty());
+  }
+
+  public TicketInputDbo(TicketId ticketId, UUID id, long sequence, long ticketVersion,
+      Optional<TicketSubState> step, int questionCount, State state) {
+    this(ticketId, id, sequence, ticketVersion, step, questionCount, state,
+        Optional.empty(), Optional.empty());
+  }
+
+  public boolean readyToResume() {
+    return state == State.ANSWERED;
   }
 
   public enum State {

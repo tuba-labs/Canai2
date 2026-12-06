@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="menu" id="placeholder-menu" class="placeholder-menu" popover="auto" hidden>
+  <label for="placeholder-filter">Insert placeholder</label>
+  <input id="placeholder-filter" type="search" placeholder="Filter placeholders"
+         aria-controls="placeholder-options" autocomplete="off" spellcheck="false">
+  <div id="placeholder-options" role="menu" aria-label="Placeholders"></div>
+  <p class="settings-note" id="placeholder-empty" role="status" hidden>No matching placeholders.</p>
+</div>
+</body>
+</html>

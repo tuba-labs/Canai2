@@ -150,6 +150,7 @@ and `ADVICE`. Give category matching its own ID. [Current prompt interfaces](src
 | --- | --- |
 | `${ticket}` | Ticket facts. Always include `id`, `title`, `description`, `createdAgo`, and `lastEditedAgo` for a saved ticket. Include branch name, priority, status, substate, engine choices, selected categories, active goals in order, and attachment paths as available. Use the canonical full ID and substate names such as `DESIGNING`. Show `canai/{id}` when the stored branch is blank. |
 | `${ticketCategories}` and `${allCategories}` | The ticket's selected category names and the board's complete category catalog respectively. Use deterministic ordering. |
+| `${testingBranch}` and `${deploymentBranch}` | The board's configured integration branch and release destination. An unconfigured branch renders as `null`. |
 | `${memories}` | Resolve approved memories from selected categories and explicit ticket links, deduplicated by memory ID. Inline fact text under `memories.facts`. Put repository-relative path and stored summary under `memories.references`. Surface unresolved links through Problems. |
 | `${comments}` | Order comments by creation time and ID. Include the recorded author ID, relative age, creation status and substate, and multiline content. Record an explicit author type for system-authored comments. Preserve the known ID for older records. |
 | `${designDocument}` | Current design Markdown when present. |
@@ -347,9 +348,10 @@ child before issuing a new claim. Permit one ticket runner per board while indep
 editor calls use their own receipts.
 
 Adapt `CodeGit`, `ImplementationVerification`, `TicketMergeWork`,
-`MergeResolutionAgent` and `LifecycleHooks` to the worker steps. Start a ticket branch from
-the board's deploy revision, verify the manifest and publish the reviewed commit. Codex owns
-the merge onto the current deploy branch, including conflict resolution. Give it the
+`MergeResolutionAgent` and `LifecycleHooks` to the worker steps. Start each new ticket branch
+from the current committed revision of the board's testing branch. Record that revision and
+verify the manifest before publishing the reviewed commit. Codex owns the merge onto the
+current testing branch, including conflict resolution. Give it the
 expected revisions and worktree. Verify the reported paths and resulting Git ancestry
 before publishing and checkpointing. The worker resumes transient failures at the saved
 step. When a decision needs a person, it asks a question and releases the slot. Answer queues
@@ -374,13 +376,16 @@ The worker applies the
 board's approval settings.
 When a write, replacement or forget proposal requires a person, show the proposed change
 and record their Answer through `MemorySuggestionService`. Require fresh review if the
-destination changed. Publish accepted edits together on the source deploy branch and record
+destination changed. Publish accepted edits together on the testing branch and record
 the candidate commit before pushing. On restart check whether the branch contains it, then
 finish the board checkpoint. Keep the memory commit distinct from the code revision the tester saw.
 
-Archive the passing ticket and its resolved correction chain together. Once blockers clear,
-the worker drives the final merge through Codex according to the board's merge or
-merge-and-push policy. Track the approved revision until it reaches the delivery branch.
+Archive the passing ticket and its resolved correction chain together. Promote an exact
+testing revision only after every ticket included in it passes and the combined revision
+passes integration verification. A failing ticket blocks that revision until a fix or
+revert is included and verified. The worker drives the final merge into the configured
+deployment branch through Codex according to the board's merge or merge-and-push policy.
+Track that approved revision through promotion, even if the testing branch advances.
 Reuse release blockers, ancestry checks, branch cleanup and hook receipts from `BoardRelease`.
 Check recorded revisions before repeating a Git operation or resuming a failed hook.
 

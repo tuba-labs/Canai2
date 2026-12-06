@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -35,7 +36,11 @@ final class TicketPromptFacts {
       case "title" -> NODES.textNode(draft == null ? header().title() : draft.title());
       case "description" -> NODES.textNode(draft == null
           ? store.description(id) : draft.text());
-      case "branchName" -> NODES.textNode(branchName());
+      case "type" -> NODES.textNode(type().name());
+      case "releaseCandidate" -> PromptYaml.YAML.valueToTree(
+          draft == null ? header().releaseCandidate() : draft.releaseCandidate());
+      case "branchName" -> type() == TicketType.RELEASE_CANDIDATE
+          ? NODES.nullNode() : NODES.textNode(branchName());
       case "createdAgo" -> store != null
           ? NODES.textNode(PromptYaml.age(header().created(), now)) : NODES.nullNode();
       case "lastEditedAgo" -> store != null
@@ -59,6 +64,10 @@ final class TicketPromptFacts {
 
   EngineChoice implementationEngine() {
     return draft == null ? header().suggestedImplementationEngine() : draft.implementationEngine();
+  }
+
+  TicketType type() {
+    return draft == null ? header().type() : draft.type();
   }
 
   private TicketMetadata header() {

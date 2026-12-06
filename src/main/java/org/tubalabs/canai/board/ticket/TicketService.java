@@ -9,6 +9,8 @@ public interface TicketService {
 
   TicketDbo createTicket(TicketDraft draft);
 
+  TicketDbo editReleaseCandidate(TicketId id, long version, ReleaseCandidate release);
+
   Optional<TicketDbo> find(TicketId id);
 
   List<TicketMetadata> listActive();

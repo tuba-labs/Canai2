@@ -27,9 +27,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardHookSettings;
 import org.tubalabs.canai.app.BoardSettingsManager;
 import org.tubalabs.canai.app.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
+import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -65,11 +68,14 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
+        .andExpect(content().string(not(containsString("Testing branch"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
             .param("maxParallelism", "6")
+            .param("recoveryTimeoutSeconds", "200")
+            .param("hookTimeoutSeconds", "40")
             .param("designEngine.harness", "codex")
             .param("designEngine.model", "app-design")
             .param("designEngine.effort", "LOW")
@@ -84,6 +90,8 @@ class BoardSettingsControllerTest {
         .andReturn();
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
         .maxParallelism(Optional.of(6))
+        .recoveryTimeoutSeconds(Optional.of(200))
+        .hookTimeoutSeconds(Optional.of(40))
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(new EngineChoice("codex", null, AIEffort.HIGH)))
@@ -101,7 +109,11 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("href=\"/r/team/settings\"")));
     final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("data-app-parallelism=\"6\"")))
+        .andExpect(content().string(containsString("Testing branch")))
+        .andExpect(content().string(containsString("Deployment branch")))
+        .andExpect(content().string(not(containsString("name=\"maxParallelism\""))))
+        .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
+        .andExpect(content().string(containsString("placeholder=\"200\"")))
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · app-design · low")))
         .andExpect(content().string(
@@ -111,8 +123,10 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadActualSettings(board)).isEmpty();
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
-            .param("overrideParallelism", "true")
+            .param("testingBranch", "integration/team")
+            .param("deploymentBranch", "release/team")
             .param("maxParallelism", "3")
+            .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("mergeEngine.configured", "true")
@@ -122,13 +136,20 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS));
     final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(3))
+        .testingBranch(Optional.of("integration/team"))
+        .deploymentBranch(Optional.of("release/team"))
+        .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
         .suggestedWithdrawTicketEngine(Optional.of(withdrawal))
         .build();
     assertThat(settings.loadActualSettings(board)).contains(overrides);
+    assertThat(settings.loadBranches(board)).isEqualTo(overrides.branches());
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("value=\"integration/team\"")))
+        .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
+        .maxParallelism(defaults.maxParallelism()).hookTimeoutSeconds(defaults.hookTimeoutSeconds())
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
         .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -136,8 +157,16 @@ class BoardSettingsControllerTest {
         .build());
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
-            .param("_overrideParallelism", "on")
-            .param("maxParallelism", "3")
+            .param("testingBranch", "invalid..branch").param("deploymentBranch", "release/team"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("testingBranch", "same").param("deploymentBranch", "same"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Choose different testing and deployment branches.")));
+    assertThat(settings.loadActualSettings(board)).contains(overrides);
+
+    mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("_designEngine.configured", "on")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")
@@ -167,6 +196,32 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Choose an effort from the list.")))
         .andExpect(content().string(containsString("value=\"entered-model\"")));
     assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  @Test
+  void editsLocalStageHooksAndOffersOnlyConsolePlaceholders(
+      @Autowired MockMvc mvc, @Autowired BoardHookSettings hooks) throws Exception {
+    final BoardBaseDbo board = registerBoard();
+    final String path = BOARD_SETTINGS + "/hooks";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Begin design")))
+        .andExpect(content().string(containsString("value=\"${ticket.id}\"")))
+        .andExpect(content().string(not(containsString("value=\"${fullTicket}\""))))
+        .andReturn();
+    final String command = "\"C:\\Board tools\\start.bat\" ${ticket.id}";
+    mvc.perform(submit(page, path).param("enabled-BEGIN_DESIGN", "true")
+            .param("command-BEGIN_DESIGN", command)
+            .param("command-END_DESIGN", "notify ${ticket.title}"))
+        .andExpect(redirectedUrl(path));
+    assertThat(hooks.load(board).commands()).containsEntry(TicketHook.BEGIN_DESIGN,
+        new Hook(true, command)).containsEntry(TicketHook.END_DESIGN,
+            new Hook(false, "notify ${ticket.title}"));
+    mvc.perform(submit(page, path).param("enabled-BEGIN_DESIGN", "true")
+            .param("command-BEGIN_DESIGN", "notify ${fullTicket}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("single-value placeholders")));
+    assertThat(hooks.load(board).commands()).containsEntry(TicketHook.BEGIN_DESIGN,
+        new Hook(true, command));
   }
 
   @Test

@@ -6,11 +6,13 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Names in the prompt format. Dotted selections access explicitly published fields. */
 public final class PromptVariables {
-  public static final List<String> TICKET_FIELDS = List.of("id", "title", "description",
-      "branchName", "createdAgo", "lastEditedAgo", "priority", "status", "ticketSubState",
-      "designEngine", "implementationEngine", "categories", "testableGoals", "attachments");
+  public static final List<String> TICKET_FIELDS = List.of("id", "title", "description", "type",
+      "releaseCandidate", "branchName", "createdAgo", "lastEditedAgo", "priority", "status",
+      "ticketSubState", "designEngine", "implementationEngine", "categories", "testableGoals",
+      "attachments");
   public static final List<String> FULL_TICKET_SECTIONS = List.of("comments", "memories",
       "designDocument", "interviewRounds");
+  public static final List<String> BRANCH_VARIABLES = List.of("testingBranch", "deploymentBranch");
   private static final List<String> TICKET_VARIABLES = ticketVariables();
   private static final List<String> CATEGORY_VARIABLES = List.of("categoryText", "allCategories");
 
@@ -21,10 +23,22 @@ public final class PromptVariables {
     return type == PromptType.CATEGORY_CHECK ? CATEGORY_VARIABLES : TICKET_VARIABLES;
   }
 
+  /** Prompt selections that can be passed as a single console argument. */
+  public static List<String> forCommand() {
+    return TICKET_VARIABLES.stream().filter(name -> BRANCH_VARIABLES.contains(name)
+        || name.matches("(?:fullTicket|ticket)\\.(?:id|title|type|branchName|createdAgo|"
+            + "lastEditedAgo|priority|status|ticketSubState)")
+        || name.matches("(?:fullTicket|ticket)\\.(?:designEngine|implementationEngine|"
+            + "releaseCandidate)\\.[a-zA-Z]+")
+        || name.equals("operation.sourceRef") || name.equals("operation.targetRef")
+        || name.equals("operation.boardCheckout")).toList();
+  }
+
   private static List<String> ticketVariables() {
     final List<String> names = new ArrayList<>(List.of("ticket", "fullTicket", "ticketCategories",
         "allCategories", "comments", "memories", "designDocument", "interview", "testResults",
         "operation"));
+    names.addAll(BRANCH_VARIABLES);
     for (final String root : List.of("ticket.", "fullTicket.")) {
       for (final String field : TICKET_FIELDS) {
         names.add(root + field);
@@ -34,12 +48,15 @@ public final class PromptVariables {
           }
         }
       }
+      for (final String field : List.of("commitId", "sourceBranch", "targetBranch", "tagName")) {
+        names.add(root + "releaseCandidate." + field);
+      }
     }
     FULL_TICKET_SECTIONS.forEach(field -> names.add("fullTicket." + field));
     names.addAll(List.of("fullTicket.memories.facts", "fullTicket.memories.references",
         "memories.facts", "memories.references", "operation.progress", "operation.sourceRef",
         "operation.targetRef", "operation.mergedCommits", "operation.conflicts",
-        "operation.reason"));
+        "operation.reason", "operation.boardCheckout"));
     return List.copyOf(names);
   }
 }

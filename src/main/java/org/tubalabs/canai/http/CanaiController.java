@@ -62,6 +62,7 @@ class CanaiController {
   @PostMapping("/settings/codex")
   ModelAndView saveCodexSettings(
       @RequestParam(name = "codexExecutable", defaultValue = "") String executable,
+      @RequestParam(name = "codexRunTimeoutSeconds", required = false) Integer timeout,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
       HttpSession session,
       Model model,
@@ -69,7 +70,12 @@ class CanaiController {
     FormToken.require(session, token, "Reopen App settings.");
     try {
       final String command = executable.isBlank() ? null : executable.strip();
-      codexSettings.saveCliSettings(new CodexCliSettingsDbo(command));
+      codexSettings.saveCliSettings(new CodexCliSettingsDbo(command, timeout));
+    } catch (final IllegalArgumentException e) {
+      return page.render(session, model, HttpStatus.BAD_REQUEST, HARNESSES)
+          .addObject("codexSettingsError", e.getMessage())
+          .addObject("codexExecutable", executable)
+          .addObject("codexRunTimeoutSeconds", timeout);
     } catch (final IOException e) {
       log.error("Could not save Codex settings", e);
       return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, HARNESSES)

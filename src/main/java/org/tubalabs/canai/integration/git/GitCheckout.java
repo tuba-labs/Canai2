@@ -10,4 +10,9 @@ public interface GitCheckout {
 
   void cloneRepository(GitHubRepository repository, GitHubInstallationToken token,
       Path destination);
+
+  Optional<String> remoteBranchHead(String url, Optional<Path> sshKey, String branch);
+
+  Optional<String> remoteBranchHead(GitHubRepository repository, GitHubInstallationToken token,
+      String branch);
 }

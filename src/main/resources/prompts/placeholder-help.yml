@@ -4,7 +4,15 @@ descriptions:
   ticket.id: The full ticket ID. A new draft uses its proposed ID.
   ticket.title: The ticket title.
   ticket.description: The ticket description, including its Markdown and line breaks.
-  ticket.branchName: The ticket branch name, including the canai/ prefix.
+  ticket.type: The ticket type. Either IMPLEMENTATION or RELEASE_CANDIDATE.
+  ticket.releaseCandidate: The saved release inputs and their source branch. Implementation tickets yield null.
+  ticket.releaseCandidate.commitId: The exact commit selected from the testing branch. Implementation tickets yield null.
+  ticket.releaseCandidate.sourceBranch: The testing branch saved with the release ticket. Implementation tickets yield null.
+  ticket.releaseCandidate.targetBranch: The branch that receives the selected revision. Implementation tickets yield null.
+  ticket.releaseCandidate.tagName: The tag for the resulting target commit. The source tag adds -source.
+  ticket.branchName: The implementation branch name, including the canai/ prefix. Release candidates yield null.
+  testingBranch: The board's current testing branch setting.
+  deploymentBranch: The base branch for ticket branches and release candidates. It receives the approved candidate commit.
   ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
   ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
   ticket.priority: The priority assigned to the ticket.
@@ -32,17 +40,22 @@ descriptions:
   testResults: Recorded goal checks, including the wording that was tested, result and feedback.
   operation: Progress, Git references and other context supplied for the current operation.
   operation.progress: The progress reported for the current operation.
-  operation.sourceRef: The source Git reference supplied for the operation.
-  operation.targetRef: The target Git reference supplied for the operation.
+  operation.sourceRef: The recorded source Git revision, such as the deployment commit for a new ticket branch or the ticket commit for a candidate merge.
+  operation.targetRef: The target Git reference, such as the temporary branch for a release candidate build.
   operation.mergedCommits: The commit IDs reported as merged.
   operation.conflicts: The conflicts reported for the operation.
   operation.reason: The reason supplied for the operation.
+  operation.boardCheckout: The local board checkout containing the ticket and its attachments.
 
 example:
   ticket.id: CA-261201-ABC234
   ticket.title: Remember the board filter
   ticket.description: Restore the selected category when I reopen the board.
+  ticket.type: IMPLEMENTATION
+  ticket.releaseCandidate: null
   ticket.branchName: canai/CA-261201-ABC234_board_filter
+  testingBranch: test
+  deploymentBranch: main
   ticket.createdAgo: 2 days
   ticket.lastEditedAgo: 10 minutes
   ticket.priority: HIGH
@@ -84,9 +97,24 @@ example:
       testedAt: '2026-12-02T09:15:00Z'
       comment: The filter survived a restart.
   operation:
-    progress: The filter changes are ready to merge.
-    sourceRef: canai/CA-261201-ABC234_board_filter
-    targetRef: main
+    progress: The filter ticket is ready to merge into the manually requested release candidate.
+    sourceRef: a5b462c0123456789abcdef0123456789abcdef0
+    targetRef: release-candidate/20261202-01
     mergedCommits: [a5b462c]
     conflicts: [src/board/filter.js]
     reason: The target branch also changed the filter.
+    boardCheckout: /workspace/source
+
+releaseExample:
+  ticket.type: RELEASE_CANDIDATE
+  ticket.title: Release Candidate 20261202-0915-ABC234
+  ticket.branchName: null
+  ticket.description: null
+  ticket.categories: []
+  ticket.testableGoals: []
+  ticket.attachments: []
+  ticket.releaseCandidate:
+    commitId: a5b462c0123456789abcdef0123456789abcdef0
+    sourceBranch: test
+    targetBranch: main
+    tagName: 20261202-0915-ABC234

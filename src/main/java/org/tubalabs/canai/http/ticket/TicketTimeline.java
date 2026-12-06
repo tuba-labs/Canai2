@@ -1,0 +1,77 @@
+package org.tubalabs.canai.http.ticket;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+
+final class TicketTimeline {
+  private static final DateTimeFormatter TIME = DateTimeFormatter
+      .ofPattern("uuuu-MM-dd HH:mm:ss 'UTC'", Locale.ROOT).withZone(ZoneOffset.UTC);
+
+  private TicketTimeline() {
+  }
+
+  static List<Entry> build(TicketDbo ticket, List<TicketTransitionDbo> changes,
+      List<TicketInputDbo> rounds, boolean canceled) {
+    final List<Entry> entries = new ArrayList<>();
+    if (changes.isEmpty() || changes.getFirst().ticketVersion() > 1) {
+      entries.add(new Entry(1, ticket.created(), stage(TicketStatus.TODO, Optional.empty())));
+    }
+    for (final TicketTransitionDbo change : changes) {
+      final String label = change.failedRun()
+          .map(failure -> "Moved to history from " + step(failure.step()))
+          .orElseGet(() -> canceled && change.ticketVersion() == ticket.version()
+              ? "Canceled" : stage(change.status(), change.step()));
+      entries.add(new Entry(change.ticketVersion(), change.entered(), label));
+    }
+    if (changes.isEmpty() || changes.getLast().status() != TicketStatus.DONE) {
+      ticket.completed().ifPresent(time -> entries.add(new Entry(ticket.version(), time, "Done")));
+    }
+    for (final TicketInputDbo round : rounds) {
+      final String running = stage(TicketStatus.RUNNING, round.step());
+      round.requestedAt().ifPresent(time -> entries.add(new Entry(round.ticketVersion(), time,
+          running + " · Needs input (round " + round.sequence() + ")")));
+      round.resumedAt().ifPresent(time -> entries.add(new Entry(round.ticketVersion(), time,
+          running + " · Resumed (round " + round.sequence() + ")")));
+    }
+    return entries.stream().sorted(Comparator.comparingLong(Entry::version)
+        .thenComparing(entry -> entry.time().toInstant())).toList();
+  }
+
+  static String stage(TicketStatus status, Optional<TicketSubState> step) {
+    return switch (status.name()) {
+      case "TODO" -> "To do";
+      case "RUNNING" -> "Running" + step.map(value -> " · " + step(value)).orElse("");
+      case "TEST" -> "Manual test";
+      case "DONE" -> "Done";
+      default -> throw new IllegalArgumentException("Unknown ticket stage.");
+    };
+  }
+
+  static String step(TicketSubState step) {
+    return switch (step.name()) {
+      case "DESIGNING" -> "Designing";
+      case "IMPLEMENTING" -> "Implementing";
+      case "MERGING" -> "Merging";
+      case "CANCELING" -> "Canceling";
+      case "DONE" -> "Done";
+      default -> throw new IllegalArgumentException("Unknown ticket step.");
+    };
+  }
+
+  record Entry(long version, OffsetDateTime time, String label) {
+    public String formattedTime() {
+      return TIME.format(time);
+    }
+  }
+}

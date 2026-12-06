@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 
 public interface TicketCommentService {
   default TicketCommentDbo add(TicketId ticket, String userId, String content) {
@@ -12,6 +13,9 @@ public interface TicketCommentService {
 
   TicketCommentDbo add(TicketId ticket, String userId, String content,
       Optional<TicketCommentDbo.AuthorType> authorType);
+
+  TicketCommentDbo add(TicketId ticket, String userId, String content,
+      Optional<TicketCommentDbo.AuthorType> authorType, List<TicketAttachmentUpload> uploads);
 
   Optional<TicketCommentDbo> find(TicketId ticket, UUID id);
 

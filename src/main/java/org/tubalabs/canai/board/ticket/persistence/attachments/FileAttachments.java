@@ -18,7 +18,9 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
@@ -60,7 +62,8 @@ public final class FileAttachments implements TicketAttachmentService {
         .filter(available::equalsIgnoreCase).orElse(available);
     try (final TicketWrite write = board.writes().begin(ticket, records.directory(dir, id))) {
       final TicketAttachmentDbo attachment = stage(write.content(), ticket, id, userId,
-          original, stored, mimeType, content, board.now());
+          original, stored, mimeType, content, board.now(),
+          before.flatMap(TicketAttachmentDbo::target));
       if (before.isEmpty()) {
         write.create();
       } else {
@@ -74,31 +77,57 @@ public final class FileAttachments implements TicketAttachmentService {
 
   public void stageInitial(TicketWrite write, TicketId ticket, List<TicketAttachmentUpload> uploads,
       String userId, OffsetDateTime created) throws IOException {
-    stageUploads(write, ticket, uploads, userId, created, new HashSet<>());
+    stageUploads(write, ticket, uploads, userId, created, new HashSet<>(), Optional.empty());
+  }
+
+  public void stageFeedback(TicketWrite write, Path directory, TicketId ticket,
+      List<TicketAttachmentUpload> uploads, String userId, OffsetDateTime now,
+      TicketAttachmentTarget target, String text) throws IOException {
+    final Set<UUID> references = TicketAttachmentReferences.in(text);
+    if (uploads.isEmpty() && references.isEmpty()) {
+      return;
+    }
+    final Set<String> occupied = new HashSet<>();
+    final Set<UUID> ids = new HashSet<>();
+    for (final TicketAttachmentDbo file : list(ticket, directory)) {
+      occupied.add(file.storedFilename());
+      ids.add(file.id());
+    }
+    if (uploads.stream().anyMatch(upload -> !ids.add(upload.id()))) {
+      throw new IllegalArgumentException("Each attachment needs a new ID.");
+    }
+    if (!ids.containsAll(references)) {
+      throw new IllegalArgumentException("Attach the referenced files or remove their references.");
+    }
+    stageUploads(write, ticket, uploads, userId, now, occupied, Optional.of(target));
   }
 
   public void stageEdits(TicketWrite write, TicketId ticket, List<TicketAttachmentUpload> uploads,
       List<TicketAttachmentDbo> previous, Set<UUID> retained, String userId, OffsetDateTime now)
       throws IOException {
     final Set<UUID> ids = new HashSet<>();
+    final Set<UUID> editorIds = new HashSet<>();
     final Set<String> occupied = new HashSet<>();
     for (final TicketAttachmentDbo file : previous) {
       ids.add(file.id());
       occupied.add(file.storedFilename());
-      if (!retained.contains(file.id())) {
-        records.stageRemoval(write, file.id());
+      if (file.target().isEmpty()) {
+        editorIds.add(file.id());
+        if (!retained.contains(file.id())) {
+          records.stageRemoval(write, file.id());
+        }
       }
     }
-    if (!ids.containsAll(retained)
+    if (!editorIds.containsAll(retained)
         || uploads.stream().anyMatch(upload -> ids.contains(upload.id()))) {
       throw new TicketOptimisticLockingException("The attachments changed.");
     }
-    stageUploads(write, ticket, uploads, userId, now, occupied);
+    stageUploads(write, ticket, uploads, userId, now, occupied, Optional.empty());
   }
 
   private void stageUploads(TicketWrite write, TicketId ticket,
       List<TicketAttachmentUpload> uploads, String userId, OffsetDateTime created,
-      Set<String> occupied) throws IOException {
+      Set<String> occupied, Optional<TicketAttachmentTarget> target) throws IOException {
     occupied.add(records.document().metadata());
     for (final TicketAttachmentUpload upload : uploads) {
       final String original = AttachmentNames.original(upload.filename());
@@ -106,7 +135,7 @@ public final class FileAttachments implements TicketAttachmentService {
       final UUID id = upload.id();
       try (final InputStream input = upload.content().open()) {
         stage(write.child(records.document().folder(), id), ticket, id, userId, original, filename,
-            upload.mimeType(), input, created);
+            upload.mimeType(), input, created, target);
       }
       occupied.add(filename);
     }
@@ -114,11 +143,11 @@ public final class FileAttachments implements TicketAttachmentService {
 
   private TicketAttachmentDbo stage(TicketWrite.Staged write, TicketId ticket, UUID id,
       String userId, String original, String stored, String mimeType, InputStream input,
-      OffsetDateTime created) throws IOException {
+      OffsetDateTime created, Optional<TicketAttachmentTarget> target) throws IOException {
     final long size = write.upload(stored, input);
     final TicketAttachmentDbo attachment = TicketAttachmentDbo.builder().ticketId(ticket).id(id)
         .userId(userId).originalFilename(original).storedFilename(stored)
-        .mimeType(mimeType).size(size).uploaded(created).build();
+        .mimeType(mimeType).size(size).uploaded(created).target(target).build();
     records.document().stage(write, attachment, Optional.empty());
     return attachment;
   }
@@ -176,8 +205,11 @@ public final class FileAttachments implements TicketAttachmentService {
 
   @Override
   public List<TicketAttachmentDbo> list(TicketId ticket) {
-    return board.at(ticket,
-        dir -> board.rows(dir.resolve(records.document().folder()), path -> read(ticket, path)));
+    return board.at(ticket, dir -> list(ticket, dir));
+  }
+
+  private List<TicketAttachmentDbo> list(TicketId ticket, Path directory) {
+    return board.rows(directory.resolve(records.document().folder()), path -> read(ticket, path));
   }
 
   @Override

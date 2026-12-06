@@ -6,7 +6,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
@@ -17,18 +19,24 @@ public final class TicketPromptContext {
   private final TicketPromptFacts facts;
   private final TicketPromptSections sections;
   private final PromptWork operation;
+  private final BoardBranches branches;
   private final PromptContextValues context = new PromptContextValues(this::field);
 
   public TicketPromptContext(PromptInput input, TicketGitRepoStorage store,
-      Supplier<MemoryService> memories, Instant now, List<String> variables) {
+      Supplier<MemoryService> memories, Instant now, List<String> variables, BoardBranches branches) {
     facts = new TicketPromptFacts(input, store, now);
     sections = new TicketPromptSections(input, store, memories, now,
         variables.contains("testResults"));
     operation = input instanceof PromptInput.Saved saved ? saved.operation() : PromptWork.empty();
+    this.branches = branches;
   }
 
   public List<EngineChoice> engines() {
     return List.of(facts.designEngine(), facts.implementationEngine());
+  }
+
+  public TicketType type() {
+    return facts.type();
   }
 
   public Map<String, String> values(List<String> names) {
@@ -46,6 +54,8 @@ public final class TicketPromptContext {
       case "ticket.categories", "ticket.testableGoals", "ticket.attachments" ->
           sections.section(name);
       case "operation" -> PromptYaml.YAML.valueToTree(operation);
+      case "testingBranch" -> PromptYaml.YAML.valueToTree(branches.testingBranch());
+      case "deploymentBranch" -> PromptYaml.YAML.valueToTree(branches.deploymentBranch());
       default -> name.startsWith("ticket.")
           ? facts.field(name.substring("ticket.".length())) : sections.section(name);
     };

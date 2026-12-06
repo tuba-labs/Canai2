@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -25,10 +26,14 @@ final class FileTicketDesign implements TicketRunningDesignService {
   public void saveDesign(TicketId ticket, String text) {
     board.at(ticket, directory -> {
       try (final TicketWrite write = board.writes().begin(ticket, directory)) {
-        write.text(NAME, text);
+        stage(write, text);
         write.update();
       }
       return null;
     });
+  }
+
+  static void stage(TicketWrite write, String text) throws IOException {
+    write.text(NAME, text);
   }
 }

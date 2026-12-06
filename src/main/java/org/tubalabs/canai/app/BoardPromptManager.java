@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.function.SingletonSupplier;
@@ -11,7 +12,9 @@ import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
 import org.tubalabs.canai.tools.CanaiDirectory;
@@ -23,6 +26,7 @@ public final class BoardPromptManager {
   private final AppPromptService app;
   private final BoardTicketManager tickets;
   private final BoardMemoryManager memories;
+  private final BoardSettingsManager settings;
   private final PromptCatalog catalog;
   private final PromptContracts contracts;
   private final HarnessRegistry harnesses;
@@ -33,7 +37,12 @@ public final class BoardPromptManager {
         checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, app::get);
     return new BoardPromptService(templates, catalog, contracts, harnesses,
         () -> tickets.forBoard(board), SingletonSupplier.of(() -> memoryCatalog(board)),
-        Clock.systemUTC());
+        () -> settings.loadBranches(board), Clock.systemUTC());
+  }
+
+  PromptReply validateSaved(PromptType type, String response) {
+    return contracts.forRequest(catalog.definition(type).reply(), List.of(), List.of())
+        .validate(response);
   }
 
   private MemoryService memoryCatalog(BoardBaseDbo board) {

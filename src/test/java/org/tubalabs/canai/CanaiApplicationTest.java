@@ -28,6 +28,7 @@ import org.springframework.boot.web.embedded.jetty.JettyWebServer;
 import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -38,7 +39,8 @@ import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.path.PathTool;
 import org.tubalabs.canai.integration.path.PathToolManager;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "canai.engine.enabled=true")
 @AutoConfigureMockMvc
 class CanaiApplicationTest {
   @TempDir
@@ -61,6 +63,12 @@ class CanaiApplicationTest {
     final WebServer server = context.getWebServer();
     assertThat(server).isInstanceOf(JettyWebServer.class);
     assertThat(server.getPort()).isPositive();
+  }
+
+  @Test
+  void registersTheTicketEngineSchedule(@Autowired ScheduledTaskHolder schedule) {
+    assertThat(schedule.getScheduledTasks()).singleElement()
+        .hasToString("org.tubalabs.canai.app.BoardTicketEngine.poll");
   }
 
   @Test

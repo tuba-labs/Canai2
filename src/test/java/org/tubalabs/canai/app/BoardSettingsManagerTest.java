@@ -9,6 +9,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,7 +78,7 @@ class BoardSettingsManagerTest {
         .build();
     final EngineChoice boardEngine = new EngineChoice(null, AIEffort.EXTRA_HIGH);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(4))
+        .recoveryTimeoutSeconds(Optional.of(90))
         .suggestedImplementationEngine(Optional.of(boardEngine))
         .build();
 
@@ -85,21 +86,43 @@ class BoardSettingsManagerTest {
     settings.saveBoardSettings(board, overrides);
 
     final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
-    assertThat(Files.readString(file)).contains("maxParallelism: 4", "EXTRA_HIGH")
-        .doesNotContain("suggestedDesignEngine", "suggestedMergeEngine",
+    assertThat(Files.readString(file)).contains("recoveryTimeoutSeconds: 90", "EXTRA_HIGH")
+        .doesNotContain("maxParallelism", "suggestedDesignEngine", "suggestedMergeEngine",
             "suggestedWithdrawTicketEngine", "modelName", "harness:");
     assertThat(settings.loadAppSettings()).contains(defaults);
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadActualSettings(other)).isEmpty();
     assertThat(settings.loadEffectiveSettings(other)).isEqualTo(defaults);
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults.toBuilder()
-        .maxParallelism(Optional.of(4))
+        .recoveryTimeoutSeconds(Optional.of(90))
         .suggestedImplementationEngine(Optional.of(
             boardEngine.toBuilder().harness("codex").build()))
         .build());
 
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults);
+  }
+
+  @Test
+  void ignoresLegacyBoardParallelismAndResolvesTimeouts() throws IOException {
+    final BoardBaseDbo board = board("legacy");
+    final Path local = Files.createDirectories(boards.checkoutDirectory(board).resolve(".canai"));
+    Files.writeString(local.resolve("board-settings.yml"), "maxParallelism: 8\n");
+
+    assertThat(settings.loadScheduling().maxParallelism()).contains(1);
+    assertThat(settings.loadActualSettings(board).orElseThrow().maxParallelism()).isEmpty();
+    assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
+        .isEqualTo(Duration.ofMinutes(5));
+    assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(30));
+
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder().maxParallelism(Optional.of(2))
+        .recoveryTimeoutSeconds(Optional.of(120)).hookTimeoutSeconds(Optional.of(45)).build());
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxParallelism(Optional.of(8))
+        .recoveryTimeoutSeconds(Optional.of(60)).hookTimeoutSeconds(Optional.of(1)).build());
+    assertThat(settings.loadScheduling().maxParallelism()).contains(2);
+    assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
+        .isEqualTo(Duration.ofSeconds(60));
+    assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(45));
   }
 
   @Test
@@ -154,8 +177,6 @@ class BoardSettingsManagerTest {
         .build();
 
     assertThatThrownBy(() -> settings.saveAppSettings(invalid))
-        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 10");
-    assertThatThrownBy(() -> settings.saveBoardSettings(board, invalid))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 10");
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();

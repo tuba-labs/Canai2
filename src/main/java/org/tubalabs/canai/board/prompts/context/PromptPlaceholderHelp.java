@@ -14,6 +14,7 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptVariables;
 public final class PromptPlaceholderHelp {
   private final JsonNode descriptions;
   private final JsonNode example;
+  private final JsonNode releaseExample;
 
   public PromptPlaceholderHelp() throws IOException {
     final ClassPathResource resource = new ClassPathResource("prompts/placeholder-help.yml");
@@ -21,14 +22,23 @@ public final class PromptPlaceholderHelp {
       final JsonNode help = PromptYaml.YAML.readTree(input);
       descriptions = help.required("descriptions");
       example = help.required("example");
+      releaseExample = help.required("releaseExample");
     }
   }
 
   public List<Entry> forType(PromptType type) {
-    final PromptContextValues values = new PromptContextValues(example::required);
+    final PromptContextValues values = new PromptContextValues(field ->
+        type == PromptType.RELEASE_CANDIDATE && releaseExample.has(field)
+            ? releaseExample.required(field) : example.required(field));
     return PromptVariables.forType(type).stream().map(name -> new Entry("${" + name + "}",
         descriptions.required(PromptContextValues.sourceName(name)).textValue(),
         values.render(name))).toList();
+  }
+
+  public List<Entry> forCommand() {
+    return forType(PromptType.DESIGN).stream().filter(entry ->
+        PromptVariables.forCommand().contains(entry.token().substring(2,
+            entry.token().length() - 1))).toList();
   }
 
   public record Entry(String token, String description, String example) {

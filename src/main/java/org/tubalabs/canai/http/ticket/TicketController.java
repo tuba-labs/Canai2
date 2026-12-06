@@ -21,7 +21,6 @@ import org.tubalabs.canai.app.BoardBaseDbo;
 import org.tubalabs.canai.app.BoardBaseService;
 import org.tubalabs.canai.app.BoardTicketManager;
 import org.tubalabs.canai.app.StartupChecks;
-import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -30,8 +29,6 @@ import org.tubalabs.canai.board.ticket.actions.TicketActionManager;
 import org.tubalabs.canai.board.ticket.actions.TicketActionState;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
-import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
-import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
 
@@ -44,7 +41,7 @@ class TicketController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final TicketActionManager actions;
-  private final TicketRegistrationPage page;
+  private final TicketDetailPage page;
 
   @GetMapping
   ModelAndView view(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -54,19 +51,7 @@ class TicketController {
     }
     final BoardBaseDbo board = findBoard(id);
     final TicketId key = parseTicketId(ticketId);
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketDbo ticket = store.tickets().find(key)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket"));
-    final ModelAndView view = page.existing(board, session, ticket, store.children(key));
-    try {
-      store.input().current(key).ifPresent(round -> {
-        view.addObject("inputQuestions", store.inputQuestions().list(key, round.id()));
-        view.addObject("pendingInput", round);
-      });
-    } catch (final TicketDataException e) {
-      view.addObject("ticketActionError", "The interview could not be read. See Problems.");
-    }
-    return view;
+    return page.view(board, session, tickets.forBoard(board), key);
   }
 
   @PostMapping("/input/{roundId}")

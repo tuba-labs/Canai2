@@ -1,0 +1,80 @@
+package org.tubalabs.canai.http;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketBlocker;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+
+/** The next action and its status as shown on the board and on the ticket. */
+public record TicketAttentionView(String type, String reason, String tone, String anchor,
+                                  String action, boolean ready, Optional<UUID> cancelReference,
+                                  String preview) {
+  public static Optional<TicketAttentionView> read(TicketGitRepoStorage store,
+      TicketMetadata ticket) {
+    final Optional<TicketCancellationDbo> cancellation = store.cancellations().current(ticket.id());
+    if (cancellation.isPresent()) {
+      return cancellation.filter(job -> job.state() == State.QUEUED || job.failed())
+          .map(job -> cancellation(job, ticket.ready()));
+    }
+    return store.blocker(ticket.id()).map(blocker -> describe(store, ticket, blocker));
+  }
+
+  private static TicketAttentionView describe(TicketGitRepoStorage store, TicketMetadata ticket,
+      TicketBlocker blocker) {
+    if (blocker.kind() == TicketBlocker.Kind.INTERVIEW) {
+      final List<TicketInputQuestionDbo> questions =
+          store.inputQuestions().list(ticket.id(), blocker.reference());
+      final long answered = questions.stream().filter(question -> question.answer().isPresent())
+          .count();
+      final boolean ready = ticket.ready();
+      final String preview = answered == 0 && questions.size() == 1
+          ? questions.getFirst().question() : "";
+      return new TicketAttentionView(type(ticket, "Interview"),
+          "Questions (" + answered + "/" + questions.size() + ")", ready ? "ready" : "waiting",
+          "ticket-input", ready ? "Review answers" : "Answer", ready,
+          Optional.of(blocker.reference()), preview);
+    }
+    final boolean invalid = blocker.kind() == TicketBlocker.Kind.INVALID_REPLY;
+    final boolean ready = ticket.ready();
+    return new TicketAttentionView(type(ticket, "Processing"),
+        invalid ? "Invalid AI reply" : "Unknown error", ready ? "ready" : "error",
+        invalid ? "invalid-reply" : "execution-error", invalid ? "Inspect reply" : "Inspect error",
+        ready, Optional.of(blocker.reference()), "");
+  }
+
+  private static TicketAttentionView cancellation(TicketCancellationDbo job, boolean ready) {
+    final String reason = switch (job.state()) {
+      case QUEUED -> "Cleanup queued";
+      case INVALID_REPLY -> "Invalid AI reply";
+      default -> "Unknown error";
+    };
+    return new TicketAttentionView("Cancellation", reason, ready ? "ready" : "error",
+        "ticket-cancellation", ready ? "View cleanup" : "Inspect cleanup",
+        ready, Optional.empty(), "");
+  }
+
+  public static TicketAttentionView unreadable(TicketMetadata ticket) {
+    return new TicketAttentionView(type(ticket, "Processing"), "Unknown error", "error",
+        "ticket-action-error", "Review problem", false, Optional.empty(), "");
+  }
+
+  private static String type(TicketMetadata ticket, String fallback) {
+    return switch (ticket.ticketSubState().map(TicketSubState::name).orElse("")) {
+      case "DESIGNING" -> "Design";
+      case "IMPLEMENTING" -> "Implementation";
+      case "MERGING" -> "Merge";
+      case "CANCELING" -> "Cancellation";
+      default -> fallback;
+    };
+  }
+
+  public String heading() {
+    return type + " - " + reason;
+  }
+}

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 
 /** Manages interview rounds within the ticket's current running step. */
 public interface TicketInputService {
@@ -22,6 +23,10 @@ public interface TicketInputService {
     public Round {
       questions = List.copyOf(questions);
     }
+
+    public long unansweredCount() {
+      return questions.stream().filter(question -> question.answer().isEmpty()).count();
+    }
   }
 
   TicketInputDbo request(TicketId ticket, long version, List<String> questions);
@@ -35,6 +40,15 @@ public interface TicketInputService {
 
   /** Accepts a single answer only for a single-question round. */
   TicketInputDbo answer(TicketId ticket, long version, UUID round, String answer);
+
+  /** Saves or edits one answer until the round resumes. The last answer queues the step. */
+  TicketInputDbo saveAnswer(TicketId ticket, long version, UUID round, Answer answer);
+
+  record Answer(UUID questionId, String text, String userId, List<TicketAttachmentUpload> uploads) {
+    public Answer {
+      uploads = List.copyOf(uploads);
+    }
+  }
 
   TicketInputDbo resume(TicketId ticket, long version, UUID round);
 }

@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
@@ -24,6 +25,15 @@ public interface Harness {
 
   /** Starts an execution and reports launch failures through AgentException. */
   HarnessRun start(HarnessRequest request) throws AgentException;
+
+  default Duration runTimeout() {
+    return Duration.ofHours(1);
+  }
+
+  /** Whether the harness is configured to clean up ticket branches in a board repository. */
+  default boolean supportsRepositoryCleanup() {
+    return false;
+  }
 
   /** checks that the harness functions with a minimal query */
   boolean synAck();

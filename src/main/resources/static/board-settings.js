@@ -38,29 +38,18 @@ function enhanceModelPickers() {
 }
 
 function enhanceParallelism() {
-  const group = document.querySelector("[data-app-parallelism]");
+  const group = document.querySelector("[data-parallelism-slider]");
   if (!group) {
     return;
   }
 
   const slider = group.querySelector("input[type=range]");
-  const override = group.querySelector("input[type=checkbox]");
   const output = group.querySelector("output");
-  const appValue = group.dataset.appParallelism;
-  let boardValue = slider.getAttribute("value") || appValue;
-
-  function showValue() {
-    slider.disabled = override !== null && !override.checked;
-    slider.value = slider.disabled ? appValue : boardValue;
-    output.value = slider.value;
-  }
-
+  slider.value = slider.getAttribute("value") || slider.min;
+  output.value = slider.value;
   slider.addEventListener("input", () => {
-    boardValue = slider.value;
     output.value = slider.value;
   });
-  override?.addEventListener("change", showValue);
-  showValue();
 }
 
 enhanceModelPickers();

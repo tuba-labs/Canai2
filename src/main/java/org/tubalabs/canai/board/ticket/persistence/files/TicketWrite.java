@@ -57,6 +57,15 @@ public final class TicketWrite implements AutoCloseable {
     return new Staged(staged);
   }
 
+  public Staged at(Path directory) throws IOException {
+    if (!directory.startsWith(entity) || !directory.equals(directory.normalize())) {
+      throw new IllegalArgumentException("Cannot stage files outside the written entity.");
+    }
+    final Path path = staged.resolve(entity.relativize(directory));
+    files.createDirectories(path);
+    return new Staged(path);
+  }
+
   /** Stages a child for publication with a new ticket directory. */
   public Staged child(String collection, UUID id) throws IOException {
     final Path child = part(staged, collection).resolve(id.toString());

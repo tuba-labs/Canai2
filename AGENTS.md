@@ -57,6 +57,11 @@ For all UI changes, use the ui-design skill.
   leave it alone. All operations on a ticket share its lock with archive and reopen.
   Journal the last activity time in `activity.yml` with core and child mutations, including
   interview answers and execution exchanges. Use creation time for older tickets without it.
+  Journal stage and substage transitions with the core update. When archiving an invalid reply,
+  keep the failed step and exchange in the transition. Queue retries against the failed exchange.
+  Cancellation replaces the parked step with a versioned cleanup request. Claim it with its
+  prompt exchange before invoking a cleanup-capable harness. Archive only after the validated
+  result confirms cleanup, and save the explanation in the archive transaction.
   The optional current design is stored in `design.md` and moves with the ticket.
   Registration saves both engine choices and publishes initial category links, goals
   and attachments with the ticket. Read missing legacy engine choices from current
@@ -68,14 +73,18 @@ For all UI changes, use the ui-design skill.
   version and child snapshot under the ticket lock and journals the full edit.
   Each interview round has a header at `input/{round-id}/metadata.yml`. Keep ordered
   questions under `questions/{question-id}/` with metadata, `question.md`, and
-  `answer.md` after submission. Submit all answers by question ID in one journaled
-  write against the current round, ticket version and running step. Resume once.
-  Follow-ups receive a new round ID and sequence. Legacy single-question rounds
+  `answer.md` after submission. Save each answer by question ID against the current
+  round, ticket version and running step. Keep answers editable until the round
+  resumes. The final answer queues the current step automatically. The current
+  round's `ANSWERED` state is the resume signal. Follow-ups receive a new
+  round ID and sequence. Legacy single-question rounds
   remain readable and convert on their next answer or resume.
   Comments capture their creation state. Entering `TEST` advances `responseVersion`
   once. Only that open iteration accepts human test edits. Each goal response at
   `testableGoals/{goal}/responses/{version}` includes its tested text and comment.
   Archive goals with history. AI verification evidence belongs in a separate record.
+  Store comment, answer and test response attachments as separate attachment records
+  with their owning feedback identifier. Journal the feedback and its uploads together.
 - Save the exact credential-free prompt before invocation. Each retry gets a new
   exchange UUID. Its optional, write-once response records the harness outcome and
   only supplied telemetry. A context Git revision can identify referenced memory

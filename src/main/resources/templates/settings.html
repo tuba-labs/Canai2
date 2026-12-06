@@ -42,6 +42,18 @@
               </p>
             </div>
           </div>
+          <div class="settings-row">
+            <label class="settings-label" for="codex-run-timeout">Run timeout</label>
+            <div class="settings-control">
+              <input id="codex-run-timeout" name="codexRunTimeoutSeconds" type="number"
+                     min="1" step="1" th:value="${codexRunTimeoutSeconds}"
+                     th:placeholder="${T(org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo).DEFAULT_RUN_TIMEOUT_SECONDS}"
+                     aria-describedby="codex-run-timeout-help">
+              <p class="settings-note" id="codex-run-timeout-help">
+                Maximum seconds for one ticket invocation. The default is one hour.
+              </p>
+            </div>
+          </div>
         </section>
         <div class="settings-actions">
           <button class="primary-action" type="submit">Save settings</button>

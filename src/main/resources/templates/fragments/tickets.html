@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<section class="board-running" th:fragment="running(tickets)" aria-labelledby="running-title">
+<section class="board-running" th:fragment="running(tickets)"
+         aria-labelledby="running-title" data-stage="RUNNING">
   <h2 id="running-title">Running</h2>
   <p th:if="${#lists.isEmpty(tickets)}">No tickets running</p>
   <ul th:unless="${#lists.isEmpty(tickets)}">
@@ -16,10 +17,19 @@
 </section>
 <section class="lane" th:fragment="lane(stage, label, tickets)"
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
-  <h2 th:id="${stage + '-title'}" th:text="${label}"></h2>
+  <h2 th:id="${stage + '-title'}"
+      th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
+  <div class="lane-toolbar" role="group" aria-label="Manual test actions"
+       th:if="${stage == 'MANUAL_TEST'}">
+    <a class="secondary-action" th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
+      Release Candidate
+    </a>
+  </div>
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul class="ticket-list" th:unless="${#lists.isEmpty(tickets)}">
-    <li class="ticket-card" th:each="ticket : ${tickets}">
+    <li class="ticket-card" th:each="ticket : ${tickets}"
+        th:with="attention=${ticketAttention.get(ticket.id)}"
+        th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
       <header class="ticket-card-header">
         <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
                th:text="${ticket.title}"></a></h3>
@@ -28,19 +38,22 @@
       <div class="ticket-card-meta">
         <code th:text="${ticket.id.value}"></code>
       </div>
-      <div class="ticket-input-preview" th:if="${stage == 'NEEDS_INPUT'}"
-           th:with="input=${ticketInput.get(ticket.id)}">
-        <p th:if="${input.state.name() == 'ANSWERED'}"
-           th:text="${input.questionCount == 1 ? 'Answer saved · Queued' : 'Answers saved · Queued'}"></p>
-        <th:block th:if="${input.state.name() == 'AWAITING_ANSWERS'}">
-          <p th:if="${input.questionCount == 1}" th:text="${questionPreviews.get(ticket.id)}"></p>
-          <p th:if="${input.questionCount > 1}" th:text="|${input.questionCount} questions|"></p>
+      <section class="ticket-input-preview" th:if="${attention != null}">
+        <div class="ticket-halt">
+          <h4 th:text="${attention.heading()}"></h4>
+          <span class="ticket-ready-label" th:if="${attention.ready}">Ready</span>
+        </div>
+        <p th:unless="${#strings.isEmpty(attention.preview)}" th:text="${attention.preview}"></p>
+        <div class="ticket-feedback-actions">
           <a class="secondary-action"
-             th:href="@{/r/{id}/tickets/{key}#ticket-input(id=${board.id},key=${ticket.id.value})}">
-            Answer
+             th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
+             th:text="${attention.action}"></a>
+          <a class="ticket-cancel-link" th:if="${attention.cancelReference.isPresent()}"
+             th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">
+            Cancel ticket
           </a>
-        </th:block>
-      </div>
+        </div>
+      </section>
       <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
     </li>
@@ -81,11 +94,13 @@
   </ul>
 </th:block>
 <form class="ticket-card-toolbar" method="post" th:fragment="toolbar(ticket, from)"
+      th:if="${ticketActions.isEnabled('ready', ticket)}"
       th:action="@{/r/{id}/tickets/{key}/actions/ready(id=${board.id},key=${ticket.id.value})}">
   <th:block th:replace="~{fragments/tickets :: actionFields(${ticket}, ${from})}"></th:block>
   <button class="secondary-action ticket-ready" type="submit" name="value"
-          th:value="${!ticket.ready}" th:attr="aria-pressed=${ticket.ready}"
-          th:disabled="${!ticketActions.isEnabled('ready', ticket)}"><span>Ready</span></button>
+          th:value="${!ticket.ready}" th:attr="aria-pressed=${ticket.ready}">
+    <span th:text="${ticket.status.name() == 'TEST' ? 'Ready for history' : 'Ready'}">Ready</span>
+  </button>
 </form>
 <th:block th:fragment="actionFields(ticket, from)">
   <input type="hidden" name="ticketToken" th:value="${ticketToken}">
@@ -97,7 +112,7 @@
   <input type="hidden" name="ready" th:value="${ticket.ready}">
   <input type="hidden" name="from" th:value="${from}">
 </th:block>
-<p class="board-form-error" role="alert" th:fragment="actionError"
+<p id="ticket-action-error" class="board-form-error" role="alert" th:fragment="actionError"
    th:if="${ticketActionError != null}" th:text="${ticketActionError}"></p>
 <p class="ticket-notice" role="status" th:fragment="registered" th:if="${registeredTicketId != null}">
   Ticket <code th:text="${registeredTicketId}"></code> registered.

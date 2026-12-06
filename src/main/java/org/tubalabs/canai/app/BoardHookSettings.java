@@ -1,0 +1,39 @@
+package org.tubalabs.canai.app;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
+import org.tubalabs.canai.board.hooks.HookCommand;
+
+/** Executable configuration is local to the board registration. */
+@Service
+@RequiredArgsConstructor
+public class BoardHookSettings {
+  private final BoardBaseStore boards;
+  private final YamlSettingsStore store;
+
+  public BoardHookSettingsDbo load(BoardBaseDbo board) throws IOException {
+    return store.load(file(board), BoardHookSettingsDbo.class)
+        .orElseGet(() -> new BoardHookSettingsDbo(Map.of()));
+  }
+
+  public void save(BoardBaseDbo board, BoardHookSettingsDbo settings) throws IOException {
+    settings.commands().forEach((hook, value) -> {
+      if (value.enabled() || !value.command().isBlank()) {
+        try {
+          new HookCommand(value.command());
+        } catch (final IllegalArgumentException e) {
+          throw new IllegalArgumentException(hook.getLabel() + ". " + e.getMessage(), e);
+        }
+      }
+    });
+    store.save(file(board), settings);
+  }
+
+  private Path file(BoardBaseDbo board) throws IOException {
+    return boards.checkoutDirectory(board).getParent().resolve("stage-hooks.yml");
+  }
+}

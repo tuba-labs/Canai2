@@ -65,6 +65,8 @@ public final class ResponseContract {
         case DESIGN -> PromptReply.Design.class;
         case IMPLEMENTATION -> PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
+        case CANCEL -> PromptReply.Cancellation.class;
+        case RELEASE_CANDIDATE -> PromptReply.ReleaseCandidate.class;
       };
     };
   }

@@ -50,7 +50,7 @@ class TicketActivityTest extends TicketRepositoryFixture {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     final TicketInputDbo round = store.input().request(id, running.version(), "Which?");
     atHour(1);
-    store.input().answer(id, running.version(), round.id(), "Both");
+    final TicketInputDbo answered = store.input().answer(id, running.version(), round.id(), "Both");
     assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(1));
     atHour(2);
     final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.DESIGN, ENGINE,
@@ -68,8 +68,8 @@ class TicketActivityTest extends TicketRepositoryFixture {
     atHour(5);
     store.design().saveDesign(id, "Design");
     assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(4));
-    assertThat(store.metadata(id).version()).isEqualTo(running.version());
-    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.DONE)
+    assertThat(store.metadata(id).version()).isEqualTo(answered.ticketVersion());
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder().status(TicketStatus.DONE)
         .ticketSubState(Optional.empty()).build());
     open();
     assertThat(store.lastActivity(id)).isEqualTo(created.plusHours(5));

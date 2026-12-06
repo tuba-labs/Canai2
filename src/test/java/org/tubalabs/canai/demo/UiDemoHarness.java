@@ -1,0 +1,99 @@
+package org.tubalabs.canai.demo;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.TokenCost;
+
+/** Supplies deterministic demo replies without starting an external process. */
+final class UiDemoHarness implements Harness {
+  static final EngineChoice ENGINE = new EngineChoice("demo", new AIModel("fixture"), null);
+  private static final String REWRITE = """
+      {
+        "title": "Restore the board filter after reload",
+        "text": "Restore the selected filter when the board is reopened.",
+        "designEngine": {"harness": "demo", "model": "fixture", "effort": null},
+        "implementationEngine": {"harness": "demo", "model": "fixture", "effort": null},
+        "categories": ["Board"],
+        "proposedTestableGoals": ["Reload the board and check that the filter remains selected."]
+      }
+      """;
+  private static final String CANCELLATION = """
+      {
+        "outcome": "canceled",
+        "summary": "Demo cleanup verified that the ticket branch is absent locally and remotely.",
+        "revertedCommits": [],
+        "localBranch": "absent",
+        "remoteBranch": "absent"
+      }
+      """;
+
+  @Override
+  public String id() {
+    return ENGINE.harness();
+  }
+
+  @Override
+  public String name() {
+    return "UI demo harness";
+  }
+
+  @Override
+  public boolean enabled() {
+    return true;
+  }
+
+  @Override
+  public List<EngineChoice> supportedChoices() {
+    return List.of(ENGINE);
+  }
+
+  @Override
+  public Optional<TokenCost> cost(EngineChoice engineChoice) {
+    return Optional.empty();
+  }
+
+  @Override
+  public HarnessRun start(HarnessRequest request) {
+    if (request.access() == Access.REPOSITORY_CLEANUP) {
+      return new DemoRun(CompletableFuture.supplyAsync(() -> result(CANCELLATION),
+          CompletableFuture.delayedExecutor(750, TimeUnit.MILLISECONDS)));
+    }
+    return new DemoRun(CompletableFuture.completedFuture(result(REWRITE)));
+  }
+
+  @Override
+  public boolean supportsRepositoryCleanup() {
+    return true;
+  }
+
+  private static HarnessResult result(String message) {
+    return new HarnessResult(message, Optional.of(ENGINE), Optional.empty());
+  }
+
+  @Override
+  public boolean synAck() {
+    return true;
+  }
+
+  private record DemoRun(CompletableFuture<HarnessResult> result) implements HarnessRun {
+    @Override
+    public CompletionStage<HarnessResult> completion() {
+      return result;
+    }
+
+    @Override
+    public void cancel() {
+      result.cancel(false);
+    }
+  }
+}

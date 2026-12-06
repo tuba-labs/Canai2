@@ -47,6 +47,17 @@ public sealed interface PromptReply {
     }
   }
 
+  record ReleaseCandidate(String outcome, String summary, String sourceCommit, String targetCommit)
+      implements PromptReply {
+  }
+
+  record Cancellation(String outcome, String summary, List<String> revertedCommits,
+                      String localBranch, String remoteBranch) implements PromptReply {
+    public Cancellation {
+      revertedCommits = List.copyOf(revertedCommits);
+    }
+  }
+
   record Failure(String outcome, String reason, String progress) implements PromptReply {
   }
 

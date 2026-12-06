@@ -2,8 +2,13 @@ Resume the existing implementation from the supplied progress and answered inter
 
 ${fullTicket}
 
+Verify and continue on the existing ticket branch `${ticket.branchName}` from the saved checkpoint. Keep all implementation commits on that branch. If the branch or checkpoint is missing or inconsistent, report the problem before making changes. Canai integrates ready tickets when a human builds a release candidate for the manual testing board.
+If the workspace allows file edits but restricts Git writes, leave the reviewed changes for Canai to commit.
+
 Implementation checkpoint
 ${operation}
+
+Resolve ticket attachment paths relative to the board checkout in the checkpoint.
 
 Human test history
 ${testResults}

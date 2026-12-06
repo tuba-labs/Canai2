@@ -44,7 +44,8 @@ class BoardPromptManagerTest {
     final BoardBaseDbo second = board(boards, "second");
     final BoardTicketManager tickets = mock(BoardTicketManager.class);
     final BoardPromptManager manager = new BoardPromptManager(boards, app, tickets,
-        new BoardMemoryManager(boards), catalog, new PromptContracts(),
+        new BoardMemoryManager(boards), mock(BoardSettingsManager.class), catalog,
+        new PromptContracts(),
         new HarnessRegistry(List.of()));
     final BoardPromptService one = manager.forBoard(first);
     final BoardPromptService two = manager.forBoard(second);

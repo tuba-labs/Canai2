@@ -1,0 +1,108 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
+
+/** Lease writes use the same ticket lock as workflow edits without changing activity or version. */
+@RequiredArgsConstructor
+public final class FileTicketLeases {
+  private final TicketBoard board;
+
+  public Optional<TicketLeaseDbo> current(TicketId id) {
+    return board.at(id, dir -> read(id));
+  }
+
+  public Optional<TicketLeaseDbo> claim(TicketMetadata expected, UUID instance, Instant cutoff) {
+    final TicketId id = expected.id();
+    return board.at(id, dir -> {
+      if (board.metadata(dir).version() != expected.version()
+          || read(id).filter(lease -> lease.heartbeat().isAfter(cutoff)
+              || lease.child().filter(child -> !child.stopIfOverdue(board.now().toInstant()))
+                  .isPresent()).isPresent()) {
+        return Optional.empty();
+      }
+      final TicketLeaseDbo claimed = new TicketLeaseDbo(id, instance, UUID.randomUUID(),
+          board.now().toInstant(), Optional.empty());
+      write(claimed);
+      return Optional.of(claimed);
+    });
+  }
+
+  public void heartbeat(TicketLeaseDbo lease) {
+    board.at(lease.ticketId(), dir -> {
+      write(requireCurrent(lease).toBuilder().heartbeat(board.now().toInstant()).build());
+      return null;
+    });
+  }
+
+  public void track(TicketLeaseDbo lease, ProcessHandle process, Duration timeout) {
+    board.at(lease.ticketId(), dir -> {
+      final Instant now = board.now().toInstant();
+      write(requireCurrent(lease).toBuilder().heartbeat(now)
+          .child(Optional.of(ChildProcess.of(process, now.plus(timeout)))).build());
+      return null;
+    });
+  }
+
+  public void check(TicketLeaseDbo lease) {
+    board.at(lease.ticketId(), dir -> requireCurrent(lease));
+  }
+
+  public void release(TicketLeaseDbo lease) {
+    board.at(lease.ticketId(), dir -> {
+      final Optional<TicketLeaseDbo> current =
+          read(lease.ticketId()).filter(saved -> owns(saved, lease));
+      if (current.isPresent()
+          && current.orElseThrow().child().filter(ChildProcess::alive).isEmpty()) {
+        Files.delete(file(lease.ticketId()));
+      }
+      return null;
+    });
+  }
+
+  private TicketLeaseDbo requireCurrent(TicketLeaseDbo lease) {
+    return read(lease.ticketId()).filter(saved -> owns(saved, lease)).orElseThrow(
+        () -> new TicketOptimisticLockingException("This ticket run no longer owns its lease."));
+  }
+
+  private static boolean owns(TicketLeaseDbo current, TicketLeaseDbo claimed) {
+    return current.instance().equals(claimed.instance()) && current.token().equals(claimed.token());
+  }
+
+  private Optional<TicketLeaseDbo> read(TicketId id) {
+    final Path path = file(id);
+    return board.read(path, () -> {
+      if (!board.files().regular(path)) {
+        return Optional.empty();
+      }
+      final TicketLeaseDbo lease = TicketYaml.read(board.files(), path, TicketLeaseDbo.class);
+      if (!lease.ticketId().equals(id)) {
+        throw new IOException("Lease belongs to a different ticket.");
+      }
+      return Optional.of(lease);
+    });
+  }
+
+  private void write(TicketLeaseDbo lease) throws IOException {
+    final Path path = file(lease.ticketId());
+    board.files().prepareIgnoredDirectory(path.getParent());
+    board.files().writeText(path, new String(TicketYaml.bytes(lease), StandardCharsets.UTF_8));
+  }
+
+  private Path file(TicketId id) {
+    return board.files().root().resolve(".ticket-leases").resolve(id.value() + ".yml");
+  }
+}

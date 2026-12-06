@@ -11,7 +11,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 @Component
 public class SetReadyAction extends StatusRestrictedAction {
   public SetReadyAction() {
-    super(Set.of(TicketStatus.TODO));
+    super(Set.of(TicketStatus.TODO, TicketStatus.TEST));
   }
 
   @Override

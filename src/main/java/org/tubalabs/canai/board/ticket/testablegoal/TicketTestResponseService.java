@@ -5,14 +5,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 
 /**
  * Human acceptance records for an explicitly identified testing cycle.
  */
 public interface TicketTestResponseService {
+  default TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int responseVersion,
+      String userId, TestResult result, String comment) {
+    return record(ticket, goal, responseVersion, userId, result, comment, List.of());
+  }
+
   TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int responseVersion,
-      String userId, TestResult result, String comment);
+      String userId, TestResult result, String comment, List<TicketAttachmentUpload> uploads);
 
   Optional<TicketTestableGoalTestDbo> find(TicketId ticket, UUID goal, int responseVersion);
 

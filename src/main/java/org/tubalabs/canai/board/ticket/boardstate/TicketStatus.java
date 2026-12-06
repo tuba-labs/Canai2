@@ -63,6 +63,7 @@ public abstract sealed class TicketStatus {
       public final Step DESIGNING = new Step("DESIGNING");
       public final Step IMPLEMENTING = new Step("IMPLEMENTING");
       public final Step MERGING = new Step("MERGING");
+      public final Step CANCELING = new Step("CANCELING");
       public final Step DONE = new Step("DONE");
 
       private Substates() {

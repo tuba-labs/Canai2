@@ -1,0 +1,96 @@
+package org.tubalabs.canai.demo;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.web.context.WebServerApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.BoardMemoryManager;
+import org.tubalabs.canai.app.BoardPromptManager;
+import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.app.BoardTicketManager;
+import org.tubalabs.canai.app.CanaiRuntimeDirectory;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.github.GitHubInstallationToken;
+import org.tubalabs.canai.integration.github.GitHubRepository;
+import org.tubalabs.canai.integration.path.PathToolManager;
+
+/** Loaded explicitly by the demo launcher. */
+class UiDemoConfiguration {
+  @Bean
+  @Primary
+  HarnessRegistry uiDemoHarness() {
+    return new HarnessRegistry(List.of(new UiDemoHarness()));
+  }
+
+  @Bean
+  @Primary
+  PathToolManager uiDemoTools() {
+    return new PathToolManager(List.of());
+  }
+
+  @Bean
+  @Primary
+  GitCheckout uiDemoCheckout() {
+    return new FixtureCheckout();
+  }
+
+  @Bean
+  ApplicationRunner uiDemoBoard(BoardBaseService boards, BoardTicketManager tickets,
+      BoardMemoryManager memories, BoardPromptManager prompts, BoardSettingsManager settings,
+      CanaiRuntimeDirectory runtime, WebServerApplicationContext web) {
+    return args -> {
+      final BoardBaseDbo board = boards.connect("UI Demo", "https://example.invalid/ui-demo.git");
+      settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
+      UiDemoMemories.seed(memories.forBoard(board), memories.suggestionsForBoard(board));
+      final UiDemoTickets fixtures = new UiDemoTickets(tickets.forBoard(board));
+      final UiDemoTickets.Seeded seeded = fixtures.seed(prompts.forBoard(board));
+      final String boardUrl = "http://127.0.0.1:" + web.getWebServer().getPort()
+          + "/r/" + board.id() + "/";
+      System.out.println("UI demo board " + boardUrl);
+      System.out.println("Archived ticket " + boardUrl + "tickets/" + seeded.archived().value());
+      System.out.println("Invalid workflow reply " + boardUrl + "tickets/" + seeded.invalidReply());
+      System.out.println("Invalid merge reply " + boardUrl + "tickets/" + seeded.invalidMerge());
+      System.out.println("Demo files " + runtime.path());
+    };
+  }
+
+  private static final class FixtureCheckout implements GitCheckout {
+    @Override
+    public void cloneRepository(String url, Optional<Path> sshKey, Path destination) {
+      try {
+        Files.createDirectory(destination);
+      } catch (final IOException e) {
+        throw new GitCheckoutException("Could not create the demo checkout.", e);
+      }
+    }
+
+    @Override
+    public void cloneRepository(GitHubRepository repository, GitHubInstallationToken token,
+        Path destination) {
+      cloneRepository(repository.cloneUrl(), Optional.empty(), destination);
+    }
+
+    @Override
+    public Optional<String> remoteBranchHead(String url, Optional<Path> sshKey, String branch) {
+      return branch.equals("test")
+          ? Optional.of("a5b462c0123456789abcdef0123456789abcdef0") : Optional.empty();
+    }
+
+    @Override
+    public Optional<String> remoteBranchHead(GitHubRepository repository,
+        GitHubInstallationToken token, String branch) {
+      return remoteBranchHead(repository.cloneUrl(), Optional.empty(), branch);
+    }
+  }
+}

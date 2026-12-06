@@ -52,6 +52,23 @@ record TicketRegistrationForm(
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds, null);
   }
 
+  static TicketRegistrationForm mergeCleanup(TicketDbo ticket, Optional<EngineChoice> design,
+      Optional<EngineChoice> implementation) {
+    final String branch = ticket.branchName().isEmpty() ? "" : "\nReview branch `"
+        + ticket.branchName() + "`.\n";
+    final String text = """
+        Review the repository state left by ticket `%s` after an invalid AI reply in Merging.
+        %s
+        Inspect the merge state, branch and worktree. Identify any cleanup still needed,
+        preserve unrelated changes, and verify the repository state afterward.
+        """.formatted(ticket.id().value(), branch);
+    return new TicketRegistrationForm("Check merge cleanup for " + ticket.id().value(), text, "",
+        TicketPriority.EMERGENCY.name(), null,
+        design.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
+        implementation.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
+        List.of(), null);
+  }
+
   Optional<TicketDraft> draft(BindingResult binding, HarnessRegistry harnesses,
       Optional<EngineChoice> defaultDesign, Optional<EngineChoice> defaultImplementation,
       String savedBranchSuffix, boolean allowMissingTitle) {

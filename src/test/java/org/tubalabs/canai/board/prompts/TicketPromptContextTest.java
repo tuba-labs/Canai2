@@ -51,9 +51,10 @@ class TicketPromptContextTest extends BoardPromptFixture {
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     final TicketInputDbo round = store.input().request(id, running.version(), "Which view?");
-    store.input().answer(id, running.version(), round.id(), "Both\nviews");
-    store.input().resume(id, running.version(), round.id());
-    store.input().request(id, running.version(), List.of("Width?", "Height?"));
+    final TicketInputDbo answered = store.input().answer(id, round.ticketVersion(), round.id(),
+        "Both\nviews");
+    final TicketInputDbo resumed = store.input().resume(id, answered.ticketVersion(), round.id());
+    store.input().request(id, resumed.ticketVersion(), List.of("Width?", "Height?"));
     final BoardPromptService later = service(Clock.offset(CLOCK, Duration.ofDays(3)));
     later.templates().save(PromptType.DESIGN, "${fullTicket}\nEND");
     final JsonNode context = yaml(later.render(PromptType.DESIGN, new PromptInput.Saved(id)));
@@ -83,7 +84,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
     assertThat(context.path("designDocument").asText()).isEqualTo(design);
     assertThat(context.at("/attachments/0").asText()).startsWith(".canai/tickets/" + id)
         .endsWith("/" + file);
-    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.DONE)
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder().status(TicketStatus.DONE)
         .ticketSubState(Optional.empty()).build());
     open();
     final JsonNode archived = yaml(later.render(PromptType.DESIGN, new PromptInput.Saved(id)));

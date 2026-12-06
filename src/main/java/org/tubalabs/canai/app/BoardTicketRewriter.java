@@ -15,6 +15,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -24,7 +25,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 public class BoardTicketRewriter {
   private final BoardPromptManager prompts;
   private final BoardTicketManager tickets;
-  private final TicketRewriteRunner runner;
+  private final TicketHarnessRunner runner;
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketRewriteDraft draft,
       TicketRewriteInput input) throws IOException {
@@ -32,7 +33,7 @@ public class BoardTicketRewriter {
     final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.TICKET_REWRITE,
         input.prompt(draft.candidate(), List.of(), false));
     final TicketPromptRequestDbo request = draft.begin(prompt, input.ticket().designEngine());
-    return runner.run(board, prompt, request,
+    return (PromptReply.Rewrite) runner.run(board, prompt, request, Access.READ_ONLY,
         response -> draft.finish(response).ifPresent(responses::record));
   }
 
@@ -57,7 +58,8 @@ public class BoardTicketRewriter {
       return new Exchange(prompt, store.prompts().create(id, prompt.type(),
           input.ticket().designEngine(), prompt.text(), Optional.empty()));
     });
-    return runner.run(board, exchange.prompt(), exchange.request(),
+    return (PromptReply.Rewrite) runner.run(board, exchange.prompt(), exchange.request(),
+        Access.READ_ONLY,
         store.promptResponses()::record);
   }
 

@@ -19,37 +19,50 @@ final class InputRoundWrites {
   private final InputRoundFiles rounds;
   private final ChildRecords<TicketInputQuestionDbo> questionRecords;
 
-  void create(Path ticket, TicketInputDbo round, List<TicketInputQuestionDbo> questions)
+  TicketInputDbo create(Path ticket, TicketInputDbo round, List<TicketInputQuestionDbo> questions)
       throws IOException {
     final Path dir = rounds.directory(ticket, round.id());
-    try (final TicketWrite write = board.writes().begin(round.ticketId(), dir)) {
-      rounds.document().stage(write.content(), round, Optional.empty());
+    try (final TicketWrite write = board.writes().begin(round.ticketId(), ticket)) {
+      final long version = board.stageReadiness(write, ticket, false);
+      final TicketInputDbo requested = round.toBuilder().ticketVersion(version).build();
+      rounds.document().stage(write.at(dir), requested, Optional.empty());
       for (final TicketInputQuestionDbo question : questions) {
-        questionRecords.stage(write, question, Optional.empty());
+        questionRecords.document().stage(write.at(questionRecords.directory(dir, question.id())),
+            question, Optional.empty());
       }
-      write.create();
+      write.update();
+      return requested;
     }
   }
 
   TicketInputDbo update(Path ticket, Stored before, TicketInputDbo round,
-      List<TicketInputQuestionDbo> questions, UnaryOperator<TicketInputQuestionDbo> edit)
-      throws IOException {
+      List<TicketInputQuestionDbo> questions, UnaryOperator<TicketInputQuestionDbo> edit,
+      RelatedFiles related) throws IOException {
     final Path dir = rounds.directory(ticket, round.id());
-    try (final TicketWrite write = board.writes().begin(round.ticketId(), dir)) {
-      rounds.document().stage(write.content(), round, Optional.of(before.round()));
+    try (final TicketWrite write = board.writes().begin(round.ticketId(), ticket)) {
+      final long version = board.stageReadiness(write, ticket, round.readyToResume());
+      final TicketInputDbo updatedRound = round.toBuilder().ticketVersion(version).build();
+      final TicketWrite.Staged header = write.at(dir);
+      rounds.document().stage(header, updatedRound, Optional.of(before.round()));
       for (final TicketInputQuestionDbo question : questions) {
         final TicketInputQuestionDbo updated = edit.apply(question);
         if (before.legacy() || !updated.equals(question)) {
-          questionRecords.stage(write, updated, before.legacy() ? Optional.empty()
-              : Optional.of(question));
+          questionRecords.document().stage(write.at(questionRecords.directory(dir, question.id())),
+              updated, before.legacy() ? Optional.empty() : Optional.of(question));
         }
       }
       if (before.legacy()) {
-        write.remove(LegacyInput.QUESTION);
-        write.remove(LegacyInput.ANSWER);
+        header.remove(LegacyInput.QUESTION);
+        header.remove(LegacyInput.ANSWER);
       }
+      related.stage(write);
       write.update();
+      return updatedRound;
     }
-    return round;
+  }
+
+  @FunctionalInterface
+  interface RelatedFiles {
+    void stage(TicketWrite write) throws IOException;
   }
 }

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${editorTicket == null ? 'Release Candidate' : editorTicket.title})}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page ticket-registration release-candidate">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Release Candidate</h1>
+  <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
+    <code th:text="${editorTicket.id.value}"></code>
+    <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
+          th:text="${feedback.stage}"></span>
+    <span th:if="${writeProtected}">Read-only details</span>
+  </p>
+  <p th:replace="~{fragments/tickets :: actionError}"></p>
+  <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
+  <div class="release-readiness" role="alert"
+       th:if="${pendingManualTests != null && !#lists.isEmpty(pendingManualTests)}">
+    <p><strong>Manual testing is incomplete for these tickets.</strong></p>
+    <ul>
+      <li th:each="ticket : ${pendingManualTests}">
+        <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
+           th:text="${ticket.title}"></a>
+      </li>
+    </ul>
+  </div>
+  <th:block th:if="${feedback != null}">
+    <th:block th:if="${feedback.current != null}">
+      <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
+    </th:block>
+    <th:block th:if="${feedback.invalidReply != null && !feedback.invalidReply.archived}">
+      <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
+    </th:block>
+    <section th:replace="~{fragments/ticket-feedback :: executionError}"></section>
+    <section th:replace="~{fragments/ticket-feedback :: cancellation}"></section>
+  </th:block>
+  <form id="ticket-editor" class="settings-shell settings-pane settings-editor" method="post"
+        th:classappend="${editorTicket != null && writeProtected ? 'ticket-editor-readonly' : null}"
+        th:action="${editorTicket == null} ? @{/r/{id}/tickets/release-candidate(id=${board.id})}
+          : @{/r/{id}/tickets/{key}/release-candidate/edit(id=${board.id},key=${editorTicket.id.value})}"
+        th:object="${releaseForm}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="draftKey" th:if="${editorTicket == null}" th:value="${draftKey}">
+    <input type="hidden" name="version" th:if="${editorTicket != null}" th:value="${editorVersion}">
+    <p class="board-form-error" role="alert" th:if="${ticketError != null}" th:text="${ticketError}"></p>
+    <fieldset class="ticket-editor-fields" th:disabled="${writeProtected}">
+      <div class="settings-group ticket-fields">
+        <div class="settings-row" th:if="${!#strings.isEmpty(sourceBranch)}">
+          <span class="settings-label">Testing branch</span>
+          <p class="release-source"><code th:text="${sourceBranch}"></code></p>
+        </div>
+        <p class="settings-note" th:if="${#strings.isEmpty(sourceBranch)}">
+          Set a testing branch in <a th:href="@{/r/{id}/settings(id=${board.id})}">Board settings</a>.
+        </p>
+        <div class="settings-row" th:with="invalid=${#fields.hasErrors('commitId')}">
+          <label class="settings-label" for="commitId">Commit ID</label>
+          <div class="settings-control ticket-wide-control">
+            <input type="text" th:field="*{commitId}" required maxlength="64"
+                   autocapitalize="none" autocomplete="off" spellcheck="false"
+                   th:attr="aria-invalid=${invalid ? 'true' : null},
+                     aria-describedby=${invalid ? 'commitId-error' : (commitUnavailable == true ? 'commitId-note' : null)}">
+            <p class="settings-note" id="commitId-note" th:if="${commitUnavailable}">
+              Could not find the latest commit on the remote testing branch. Enter the full commit ID.
+            </p>
+            <p class="settings-note field-error" id="commitId-error" role="alert"
+               th:if="${invalid}" th:errors="*{commitId}"></p>
+          </div>
+        </div>
+        <div class="settings-row" th:with="invalid=${#fields.hasErrors('targetBranch')}">
+          <label class="settings-label" for="targetBranch">Target branch</label>
+          <div class="settings-control ticket-wide-control">
+            <input type="text" th:field="*{targetBranch}" required
+                   autocapitalize="none" autocomplete="off" spellcheck="false"
+                   th:attr="aria-invalid=${invalid ? 'true' : null},
+                     aria-describedby=${invalid ? 'targetBranch-error' : null}">
+            <p class="settings-note field-error" id="targetBranch-error" role="alert"
+               th:if="${invalid}" th:errors="*{targetBranch}"></p>
+          </div>
+        </div>
+        <div class="settings-row" th:with="invalid=${#fields.hasErrors('tagName')}">
+          <label class="settings-label" for="tagName">Tag name</label>
+          <div class="settings-control ticket-wide-control">
+            <input type="text" th:field="*{tagName}" required
+                   autocapitalize="none" autocomplete="off" spellcheck="false"
+                   th:attr="aria-invalid=${invalid ? 'true' : null},
+                     aria-describedby=${invalid ? 'tagName-error' : 'tagName-note'}">
+            <p class="settings-note" id="tagName-note">The source tag adds <code>-source</code>.</p>
+            <p class="settings-note field-error" id="tagName-error" role="alert"
+               th:if="${invalid}" th:errors="*{tagName}"></p>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions" th:unless="${writeProtected}">
+      <button class="primary-action" type="submit"
+              th:text="${editorTicket == null ? 'Register release candidate' : 'Save changes'}"></button>
+    </div>
+  </form>
+  <th:block th:if="${feedback != null}">
+    <section th:replace="~{fragments/ticket-feedback :: timeline}"></section>
+    <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>
+  </th:block>
+</main>
+</body>
+</html>

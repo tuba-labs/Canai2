@@ -12,7 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
@@ -27,10 +30,11 @@ public final class FileTestResponses implements TicketTestResponseService {
   private final TicketRecordStore board;
   private final FileGoals goals;
   private final TicketDocument<TicketTestableGoalTestDbo> document;
+  private final FileAttachments attachments;
 
   @Override
   public TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int version,
-      String userId, TestResult result, String comment) {
+      String userId, TestResult result, String comment, List<TicketAttachmentUpload> uploads) {
     return board.at(ticket, dir -> {
       requireCurrent(dir, version);
       final TicketTestableGoalDbo tested = goals.active(dir, goal);
@@ -41,13 +45,11 @@ public final class FileTestResponses implements TicketTestResponseService {
               .goalId(goal).responseVersion(version))
           .testedByUserId(userId).comment(comment).result(result).created(board.now())
           .testedGoalText(tested.text()).build();
-      try (final TicketWrite write = board.writes().begin(ticket, path)) {
-        document.stage(write.content(), response, previous);
-        if (previous.isPresent()) {
-          write.update();
-        } else {
-          write.create();
-        }
+      try (final TicketWrite write = board.writes().begin(ticket, dir)) {
+        document.stage(write.at(path), response, previous);
+        attachments.stageFeedback(write, dir, ticket, uploads, userId, response.created(),
+            TicketAttachmentTarget.testResponse(goal, version), comment);
+        write.update();
       }
       return response;
     });

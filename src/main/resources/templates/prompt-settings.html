@@ -59,7 +59,7 @@
         <div class="settings-row">
           <label class="settings-label" for="override">Your override</label>
           <div>
-            <textarea id="override" name="text" rows="12" spellcheck="false"
+            <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
                       aria-describedby="override-source" th:text="${editorText}"></textarea>
             <p class="settings-note" id="override-source">
               <span th:unless="${hasOverride}"
@@ -109,13 +109,7 @@
       </div>
     </section>
   </div>
-  <div id="placeholder-menu" class="placeholder-menu" popover="auto" hidden>
-    <label for="placeholder-filter">Insert placeholder</label>
-    <input id="placeholder-filter" type="search" placeholder="Filter placeholders"
-           aria-controls="placeholder-options" autocomplete="off" spellcheck="false">
-    <div id="placeholder-options" role="menu" aria-label="Placeholders"></div>
-    <p class="settings-note" id="placeholder-empty" role="status" hidden>No matching placeholders.</p>
-  </div>
+  <div th:replace="~{fragments/placeholder-menu :: menu}"></div>
   <dialog id="placeholder-reference" class="placeholder-reference" aria-labelledby="reference-title">
     <div class="board-heading">
       <h2 id="reference-title">Placeholder help</h2>

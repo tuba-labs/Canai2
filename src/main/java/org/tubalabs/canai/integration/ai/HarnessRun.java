@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai;
 
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
 public interface HarnessRun {
@@ -8,4 +9,8 @@ public interface HarnessRun {
 
   /** Requests a stop. Repeated calls are safe. Completion reports cancellation after shutdown. */
   void cancel();
+
+  default Optional<ProcessHandle> process() {
+    return Optional.empty();
+  }
 }

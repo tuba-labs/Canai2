@@ -11,25 +11,43 @@
         th:unless="${settingsReadFailed}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <template th:replace="~{fragments/engine-choice :: models}"></template>
+    <section class="settings-group" aria-labelledby="board-branches-title" th:if="${boardOverrides}">
+      <h2 id="board-branches-title">Git branches</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="testingBranch">Testing branch</label>
+        <div class="settings-control">
+          <input type="text" th:field="*{testingBranch}" placeholder="test"
+                 aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
+          <p class="settings-note" id="testing-branch-help">
+            Manual testing uses this branch.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="deploymentBranch">Deployment branch</label>
+        <div class="settings-control">
+          <input type="text" th:field="*{deploymentBranch}" placeholder="main"
+                 aria-describedby="deployment-branch-help" autocapitalize="none" spellcheck="false">
+          <p class="settings-note" id="deployment-branch-help">
+            New implementation branches start from this branch.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
-      <div class="settings-row"
+      <div class="settings-row" th:unless="${boardOverrides}"
            th:with="invalid=${#fields.hasErrors('maxParallelism')},
                     minimum=${T(org.tubalabs.canai.app.BoardSettingsManager).MIN_PARALLELISM},
                     maximum=${T(org.tubalabs.canai.app.BoardSettingsManager).MAX_PARALLELISM},
-                    appValue=${defaults?.maxParallelism ?: T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_PARALLELISM}">
+                    appValue=${T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_PARALLELISM}">
         <label class="settings-label" for="maxParallelism">Max parallelism</label>
-        <div class="settings-control" th:attr="data-app-parallelism=${appValue}">
-          <label class="settings-toggle" th:if="${boardOverrides}">
-            <input type="checkbox" value="true" th:field="*{overrideParallelism}">
-            <span>Override app default</span>
-          </label>
+        <div class="settings-control" data-parallelism-slider>
           <div class="parallelism-slider">
             <input type="range" step="1" th:field="*{maxParallelism}"
                    th:attr="min=${minimum},max=${maximum},
                             aria-invalid=${invalid ? 'true' : null},
                             aria-describedby=${(invalid ? 'parallelism-error ' : '')
-                                              + (boardOverrides ? 'settings-inheritance ' : '')
                                               + 'parallelism-help'}">
             <output for="maxParallelism"
                     th:text="${settingsForm?.maxParallelism ?: appValue}">1</output>
@@ -37,14 +55,38 @@
           <p class="settings-note field-error" id="parallelism-error" th:if="${invalid}">
             Enter a whole number.
           </p>
-          <p class="settings-note" id="settings-inheritance" th:if="${boardOverrides}">
-            <a th:href="@{/settings#board-defaults}">App default</a>
-            <span th:text="| · ${appValue}|"></span>
-          </p>
           <p class="settings-note" id="parallelism-help">
-            Limits how many tickets Canai processes at once. Parallel builds and tests can
-            compete for CPU and slow each other down or run out of memory. Start at 1 and
-            increase gradually if your machine has spare capacity.
+            Limits simultaneous ticket runs across all boards.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="recoveryTimeoutSeconds">Recovery timeout</label>
+        <div class="settings-control">
+          <input type="number" min="1" step="1" th:field="*{recoveryTimeoutSeconds}"
+                 th:placeholder="${defaults?.recoveryTimeoutSeconds ?:
+                    T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_RECOVERY_TIMEOUT_SECONDS}"
+                 aria-describedby="recovery-timeout-help">
+          <p class="settings-note" id="recovery-timeout-help">
+            Seconds without a Canai heartbeat before an interrupted run can be recovered.
+            <span th:if="${boardOverrides}">Leave blank to use the app setting.</span>
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('recoveryTimeoutSeconds')}">
+            Enter a whole number.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row" th:unless="${boardOverrides}">
+        <label class="settings-label" for="hookTimeoutSeconds">Stage hook timeout</label>
+        <div class="settings-control">
+          <input type="number" min="1" step="1" th:field="*{hookTimeoutSeconds}"
+                 th:placeholder="${T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_HOOK_TIMEOUT_SECONDS}"
+                 aria-describedby="hook-timeout-help">
+          <p class="settings-note" id="hook-timeout-help">
+            Maximum seconds per stage hook command. Canai logs failures and continues.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('hookTimeoutSeconds')}">
+            Enter a whole number.
           </p>
         </div>
       </div>

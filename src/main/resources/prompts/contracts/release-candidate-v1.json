@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "released",
+      "summary": "Promoted the selected testing revision and published both tags.",
+      "sourceCommit": "a5b462c0123456789abcdef0123456789abcdef0",
+      "targetCommit": "fedcba9876543210fedcba9876543210fedcba98"
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "summary", "sourceCommit", "targetCommit"],
+      "properties": {
+        "outcome": { "const": "released" },
+        "summary": { "type": "string", "pattern": "\\S" },
+        "sourceCommit": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" },
+        "targetCommit": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" }
+      }
+    }
+  ]
+}

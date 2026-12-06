@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 
 /** Shared access for repositories that store records inside a ticket directory. */
 public interface TicketRecordStore {
@@ -23,6 +24,17 @@ public interface TicketRecordStore {
   <T> Optional<T> inspect(Path path, IoSupplier<T> operation);
 
   TicketMetadata metadata(Path directory);
+
+  /** Publishes a ready flag change together with the child that queued or consumed it. */
+  default long stageReadiness(TicketWrite write, Path directory, boolean ready) throws IOException {
+    final TicketMetadata current = metadata(directory);
+    if (current.ready() == ready) {
+      return current.version();
+    }
+    final long version = Math.incrementExact(current.version());
+    write.yaml("ticket.yml", current.toBuilder().ready(ready).version(version).build());
+    return version;
+  }
 
   TicketFiles files();
 

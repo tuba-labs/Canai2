@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.Builder;
 import lombok.NonNull;
@@ -23,17 +24,32 @@ public record TicketDbo(
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
     int responseVersion,
-    String branchName) {
+    String branchName,
+    TicketType type,
+    Optional<ReleaseCandidate> releaseCandidate) {
 
   public TicketDbo {
     branchName = TicketBranchName.validate(id, branchName);
+    type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
+    TicketFields.release(type, releaseCandidate, branchName);
     TicketFields.core(title, version, responseVersion, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine);
+  }
+
+  public TicketDbo(TicketId id, long version, String title, String text, TicketPriority priority,
+      TicketStatus status, Optional<TicketSubState> ticketSubState,
+      EngineChoice suggestedDesignEngine, EngineChoice suggestedImplementationEngine,
+      boolean ready, OffsetDateTime created, Optional<OffsetDateTime> completed,
+      int responseVersion, String branchName) {
+    this(id, version, title, text, priority, status, ticketSubState, suggestedDesignEngine,
+        suggestedImplementationEngine, ready, created, completed, responseVersion, branchName,
+        TicketType.IMPLEMENTATION, Optional.empty());
   }
 
   public TicketMetadata metadata() {
     return new TicketMetadata(id, version, title, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, created, completed,
-        responseVersion, branchName);
+        responseVersion, branchName, type, releaseCandidate);
   }
 }

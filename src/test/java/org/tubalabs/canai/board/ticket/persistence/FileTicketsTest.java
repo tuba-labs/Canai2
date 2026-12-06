@@ -13,11 +13,13 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
@@ -60,6 +62,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     final ObjectNode fields = TicketYaml.fields(initial.metadata());
     fields.remove("suggestedDesignEngine");
     fields.remove("branchName");
+    fields.remove("type");
     ((ObjectNode) fields.get("suggestedImplementationEngine")).remove("harness");
     final Path yaml = active(initial.id()).resolve("ticket.yml");
     final byte[] legacy = TicketYaml.bytes(fields);
@@ -67,9 +70,31 @@ class FileTicketsTest extends TicketRepositoryFixture {
     open();
     assertThat(store.tickets().listActive()).containsExactly(initial.metadata());
     assertThat(store.tickets().find(initial.id())).contains(initial);
+    assertThat(initial.type()).isSameAs(TicketType.IMPLEMENTATION);
     assertThat(Files.readAllBytes(yaml)).isEqualTo(legacy);
     store.tickets().saveTicket(initial.toBuilder().title("Edited").build());
-    assertThat(Files.readString(yaml)).contains("suggestedDesignEngine:", "harness: \"fixture\"");
+    assertThat(Files.readString(yaml)).contains("suggestedDesignEngine:", "harness: \"fixture\"",
+        "type: \"IMPLEMENTATION\"");
+  }
+
+  @Test
+  void releaseCandidateRetagsAnUnchangedSuggestionWhenTheFullIdCollides() throws IOException {
+    final TicketDbo existing = create();
+    final TicketId next = new TicketId("CA-261128-XYZ234");
+    store = new TicketGitRepoStorage(checkout, date -> next, CLOCK, () -> DEFAULTS);
+    final ReleaseCandidate release = new ReleaseCandidate("a".repeat(40), "test", "main",
+        ReleaseCandidate.suggestTag(CLOCK.instant(), existing.id()));
+    final TicketDbo registered = store.tickets().createTicket(TicketDraft.release(release,
+        existing.id(), CLOCK.instant(), ENGINE, ENGINE));
+
+    assertThat(registered.id()).isEqualTo(next);
+    assertThat(registered.title()).isEqualTo("Release Candidate 20261128-0130-XYZ234");
+    assertThat(registered.releaseCandidate().orElseThrow().tagName())
+        .isEqualTo("20261128-0130-XYZ234");
+    assertThat(registered.branchName()).isEmpty();
+    open();
+    assertThat(store.tickets().find(next)).contains(registered);
+    assertThat(store.tickets().listActive()).contains(registered.metadata());
   }
 
   @Test

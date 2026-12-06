@@ -45,10 +45,13 @@ class InputFilesystemIT extends TicketRepositoryFixture {
         .isInstanceOf(TicketDataException.class);
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
     final Path journal = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
-    assertThat(Files.readString(journal.resolve("old/metadata.yml"))).contains("AWAITING_ANSWERS");
+    final Path input = Path.of("input", round.id().toString());
+    assertThat(Files.readString(journal.resolve("old").resolve(input).resolve("metadata.yml")))
+        .contains("AWAITING_ANSWERS");
+    assertThat(Files.readString(journal.resolve("old/ticket.yml"))).contains("ready: false");
     for (final Map.Entry<UUID, String> answer : answers.entrySet()) {
       final Path relative = Path.of("questions", answer.getKey().toString(), "answer.md");
-      final Path staged = journal.resolve("new").resolve(relative);
+      final Path staged = journal.resolve("new").resolve(input).resolve(relative);
       assertThat(Files.readString(Files.exists(staged) ? staged : dir.resolve(relative)))
           .isEqualTo(answer.getValue());
     }

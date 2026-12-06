@@ -5,13 +5,18 @@ import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 
@@ -61,6 +66,34 @@ public class TicketDocuments {
   public TicketDocument<TicketPromptResponseDbo> promptResponses() {
     return new TicketDocument<>(TicketPromptResponseDbo.class, "prompts", "response.yml",
         Map.of("message", "response.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketInvalidReplyDbo> invalidReplies() {
+    return new TicketDocument<>(TicketInvalidReplyDbo.class, "prompts", "invalid_reply.yml",
+        Map.of("reason", "invalid_reply.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketRetryDbo> retryRequests() {
+    return new TicketDocument<>(TicketRetryDbo.class, "prompts", "retry.yml", Map.of());
+  }
+
+  @Bean
+  public TicketDocument<TicketWorkFailureDbo> workFailures() {
+    return new TicketDocument<>(TicketWorkFailureDbo.class, "prompts", "work_failure.yml",
+        Map.of("explanation", "work_failure.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketTransitionDbo> ticketTransitions() {
+    return new TicketDocument<>(TicketTransitionDbo.class, "transitions");
+  }
+
+  @Bean
+  public TicketDocument<TicketCancellationDbo> cancellations() {
+    return new TicketDocument<>(TicketCancellationDbo.class, "cancellations", "metadata.yml",
+        Map.of("explanation", "explanation.md"));
   }
 
   @Bean

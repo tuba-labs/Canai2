@@ -1,28 +1,32 @@
-import { insertAtDrop } from "./attachment-text-drop.js";
+import { offsetAtDrop } from "./attachment-text-drop.js";
 
 const transferType = "application/x-canai-draft-attachment";
 const reference = id => "$" + "{attachment:" + id + "}";
 const dropArea = document.querySelector("[data-attachment-drop]");
 
 if (dropArea && window.FormDataEvent) {
-  const form = dropArea.closest("form");
+  const forms = new Set(document.querySelectorAll("form[data-attachment-form]"));
+  const editor = dropArea.closest("form");
+  const sidebar = dropArea.closest("section");
   const picker = dropArea.querySelector("input[type=file]");
   const browse = dropArea.querySelector("[data-attachment-browse]");
-  const list = form.querySelector("[data-attachment-list]");
-  const template = form.querySelector("[data-attachment-row]");
-  const retry = form.querySelector("[data-attachment-retry]");
-  const status = form.querySelector("[data-attachment-status]");
-  const retryNote = form.querySelector("#attachment-reselect");
-  const dragHelp = form.querySelector("[data-attachment-drag-help]");
+  const list = sidebar.querySelector("[data-attachment-list]");
+  const template = sidebar.querySelector("[data-attachment-row]");
+  const retry = sidebar.querySelector("[data-attachment-retry]");
+  const status = sidebar.querySelector("[data-attachment-status]");
+  const retryNote = sidebar.querySelector("#attachment-reselect");
+  const dragHelp = sidebar.querySelector("[data-attachment-drag-help]");
   const entries = new Map();
-  let reselect;
+  let activeForm = forms.has(editor) ? editor
+    : [...forms].find(form => form.dataset.attachmentForm === "comment");
   let target;
   picker.removeAttribute("name");
   picker.hidden = true;
   browse.hidden = false;
+  dropArea.hidden = false;
   browse.addEventListener("click", () => picker.click());
 
-  function rowFor(id, name) {
+  function rowFor(id, name, form) {
     const row = template.content.firstElementChild.cloneNode(true);
     const label = row.querySelector("[data-attachment-name]");
     label.textContent = name;
@@ -31,13 +35,28 @@ if (dropArea && window.FormDataEvent) {
       button.setAttribute("aria-label", button.textContent.trim() + " " + name);
     }
     list.append(row);
-    const entry = { id, name, label, row };
+    const entry = { id, name, label, row, form };
     entries.set(id, entry);
     return entry;
   }
 
-  function pending() {
-    return Array.from(entries.values()).filter(entry => !entry.file && !entry.saved);
+  function fields(form) {
+    return form.querySelectorAll("textarea:enabled:not([readonly])");
+  }
+
+  function references(form, id) {
+    return [...fields(form)].some(field => field.value.includes(reference(id)));
+  }
+
+  function owner(entry) {
+    const note = entry.row.querySelector("[data-attachment-note]");
+    note.textContent = entry.file
+      ? "Saves with " + entry.form.dataset.attachmentForm : "Choose the file again";
+  }
+
+  function refresh() {
+    if (retryNote) retryNote.hidden = ![...entries.values()].some(entry => !entry.file && !entry.saved);
+    dragHelp.hidden = !list.querySelector("[draggable=true]");
   }
 
   for (const row of list.children) {
@@ -46,57 +65,49 @@ if (dropArea && window.FormDataEvent) {
     label.draggable = true;
     entries.set(id, { id, name: label.textContent, label, row, saved: true });
   }
-  dragHelp.hidden = entries.size === 0;
-
   for (const { dataset } of retry.content.children) {
-    rowFor(dataset.id, dataset.name).row.querySelector("[data-attachment-pick]").hidden = false;
+    owner(rowFor(dataset.id, dataset.name, editor));
   }
+  refresh();
 
-  function addFiles(files) {
+  function addFiles(files, form) {
     const ids = [];
     for (const file of files) {
-      const matches = pending().filter(entry => entry.name === file.name);
-      const entry = (reselect && matches.includes(reselect) ? reselect : null)
-        ?? (matches.length === 1 ? matches[0] : rowFor(attachmentId(), file.name));
+      const entry = [...entries.values()].find(item =>
+        !item.file && item.form === form && item.name === file.name)
+        ?? rowFor(attachmentId(), file.name, form);
       entry.file = file;
       entry.label.draggable = true;
-      entry.row.querySelector("[data-attachment-pick]").hidden = true;
+      owner(entry);
       ids.push(entry.id);
     }
-    if (retryNote) retryNote.hidden = pending().length === 0;
-    dragHelp.hidden = !list.querySelector("[draggable=true]");
+    refresh();
     if (ids.length) status.textContent = ids.length === 1
       ? "Attachment added." : ids.length + " attachments added.";
     return ids;
   }
 
   picker.addEventListener("change", () => {
-    addFiles(picker.files);
+    if (activeForm) addFiles(picker.files, activeForm);
     picker.value = "";
-    reselect = undefined;
   });
-  picker.addEventListener("cancel", () => { reselect = undefined; });
 
   list.addEventListener("click", event => {
-    const button = event.target.closest("button");
+    const button = event.target.closest("[data-attachment-remove]");
     if (!button) return;
     const entry = entries.get(button.closest("li").dataset.id);
-    if (button.hasAttribute("data-attachment-pick")) {
-      reselect = entry;
-      picker.click();
-      return;
-    }
     entries.delete(entry.id);
     entry.row.remove();
     const token = reference(entry.id);
-    for (const field of form.querySelectorAll("textarea")) {
-      if (field.value.includes(token)) {
-        field.value = field.value.replaceAll(token, "");
-        field.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const form of forms) {
+      for (const field of fields(form)) {
+        if (field.value.includes(token)) {
+          field.value = field.value.replaceAll(token, "");
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+        }
       }
     }
-    if (retryNote) retryNote.hidden = pending().length === 0;
-    dragHelp.hidden = !list.querySelector("[draggable=true]");
+    refresh();
     status.textContent = "Removed " + entry.name + ".";
     browse.focus();
   });
@@ -109,12 +120,20 @@ if (dropArea && window.FormDataEvent) {
     event.dataTransfer.effectAllowed = "copy";
   });
 
+  function editable(field) {
+    return field instanceof HTMLTextAreaElement && forms.has(field.form)
+      && field.matches(":enabled:not([readonly])");
+  }
+
+  document.addEventListener("focusin", ({ target: field }) => {
+    if (editable(field)) activeForm = field.form;
+  });
+
   function recipient(event) {
     const types = event.dataTransfer.types;
-    if (types.includes("Files") && dropArea.contains(event.target)) return dropArea;
+    if (types.includes("Files") && activeForm && dropArea.contains(event.target)) return dropArea;
     return (types.includes("Files") || types.includes(transferType))
-        && event.target.matches("textarea:not([readonly]):not([disabled])")
-        && form.contains(event.target) ? event.target : null;
+        && editable(event.target) ? event.target : null;
   }
 
   function mark(next) {
@@ -138,33 +157,47 @@ if (dropArea && window.FormDataEvent) {
   });
   document.addEventListener("drop", event => {
     const field = recipient(event);
+    const offset = field && field !== dropArea
+      ? offsetAtDrop(field, event.clientX, event.clientY) : null;
     mark(null);
     if (event.dataTransfer.types.includes("Files")) event.preventDefault();
     if (!field) return;
     event.preventDefault();
     const id = event.dataTransfer.getData(transferType);
     const entry = entries.get(id);
-    const ids = id ? (entry?.file || entry?.saved ? [id] : []) : addFiles(event.dataTransfer.files);
-    if (field !== dropArea && ids.length) {
-      insertAtDrop(field, ids.map(reference).join(" "), event.clientX, event.clientY);
+    const form = field === dropArea ? activeForm : field.form;
+    if (entry?.file && entry.form !== form && !references(entry.form, id)) {
+      entry.form = form;
+      owner(entry);
+    }
+    const ids = id ? (entry?.file || entry?.saved ? [id] : [])
+      : addFiles(event.dataTransfer.files, form);
+    if (offset !== null && ids.length) {
+      field.setRangeText(ids.map(reference).join(" "), offset, offset, "end");
+      field.focus();
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     }
   });
   document.addEventListener("dragend", () => mark(null));
 
-  form.addEventListener("submit", event => {
-    if (pending().length) {
-      event.preventDefault();
-      status.textContent = "Reselect or remove the remaining attachments before saving.";
-      list.querySelector("[data-attachment-pick]:not([hidden])")?.focus();
-    }
-  }, { capture: true });
-  form.addEventListener("formdata", ({ formData }) => {
-    for (const entry of entries.values()) {
-      if (!entry.file) continue;
-      formData.append("attachments", entry.file);
-      formData.append("attachmentIds", entry.id);
-    }
-  });
+  for (const form of forms) {
+    const drafts = () => [...entries.values()].filter(entry =>
+      !entry.saved && (entry.form === form || references(form, entry.id)));
+    form.addEventListener("submit", event => {
+      if (drafts().some(entry => !entry.file)) {
+        event.preventDefault();
+        status.textContent = "Choose or remove the remaining attachments before saving.";
+        browse.focus();
+      }
+    }, { capture: true });
+    form.addEventListener("formdata", ({ formData }) => {
+      for (const entry of drafts()) {
+        if (!entry.file) continue;
+        formData.append("attachments", entry.file);
+        formData.append("attachmentIds", entry.id);
+      }
+    });
+  }
 }
 
 function attachmentId() {

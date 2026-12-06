@@ -11,16 +11,81 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 class FilePromptHistoryTest extends TicketRepositoryFixture {
+  @Test
+  void retainsAnInvalidReplyForItsWorkflowStepAndTicketVersion() throws IOException {
+    final TicketDbo ticket = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketPromptRequestDbo prompt = store.prompts().create(ticket.id(), PromptType.DESIGN,
+        ENGINE, "Write the design", Optional.empty());
+    final TicketPromptResponseDbo reply = new TicketPromptResponseDbo(ticket.id(), prompt.id(), true,
+        "{malformed", OffsetDateTime.now(CLOCK), Optional.empty(), Optional.empty(),
+        Optional.empty());
+    store.promptResponses().record(reply);
+    final TicketInvalidReplyDbo invalid =
+        new TicketInvalidReplyDbo(ticket.id(), prompt.id(), ticket.version(), "Invalid JSON");
+    store.prompts().recordInvalidReply(invalid);
+
+    open();
+    store.prompts().create(ticket.id(), PromptType.TICKET_REWRITE, ENGINE, "Unrelated exchange",
+        Optional.empty());
+    assertThat(store.prompts().currentInvalidReply(ticket.id())).contains(invalid);
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+    assertThat(store.prompts().currentInvalidReply(ticket.id())).isEmpty();
+    assertThat(store.promptResponses().find(ticket.id(), prompt.id())).contains(reply);
+  }
+
+  @Test
+  void queuesTheExactOperationAndArchivesItsFailedStep() throws IOException {
+    final TicketSubState merging = TicketStatus.RUNNING.substate().MERGING;
+    final TicketDbo ticket = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(merging)).build());
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo prompt = store.prompts().create(id, PromptType.MERGE_RESUME,
+        ENGINE, "Continue the merge", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, prompt.id(), true,
+        "{broken", OffsetDateTime.now(CLOCK), Optional.empty(), Optional.empty(),
+        Optional.empty()));
+    final TicketInvalidReplyDbo failure =
+        new TicketInvalidReplyDbo(id, prompt.id(), ticket.version(), "Invalid JSON");
+    store.prompts().recordInvalidReply(failure);
+    final TicketRetryDbo queued = store.retryInvalidReply(id, ticket.version(), prompt.id());
+    assertThat(queued.operation()).isEqualTo(PromptType.MERGE_RESUME);
+    open();
+    assertThat(store.currentRetry(id)).contains(queued);
+    assertThat(store.retryInvalidReply(id, ticket.version(), prompt.id())).isEqualTo(queued);
+    assertThat(store.prompts().history(id)).hasSize(1);
+
+    assertThat(store.metadata(id).ready()).isTrue();
+    final TicketDbo saved = store.archiveInvalidReply(id, queued.ticketVersion(), prompt.id());
+    assertThat(saved.status()).isSameAs(TicketStatus.DONE);
+    open();
+    assertThat(store.currentRetry(id)).isEmpty();
+    assertThat(store.prompts().invalidReply(id, prompt.id())).contains(failure);
+    assertThat(store.history().transitions(id).getLast().failedRun())
+        .contains(new FailedRun(prompt.id(), merging));
+    assertThatThrownBy(() -> store.retryInvalidReply(id, ticket.version(), prompt.id()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+  }
+
   @Test
   void readsPendingFailedAndSuccessfulExchangesOnDemand() throws IOException {
     final TicketId ticket = create().id();

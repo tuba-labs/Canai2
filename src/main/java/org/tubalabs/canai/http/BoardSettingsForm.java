@@ -5,12 +5,15 @@ import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 
 record BoardSettingsForm(
-    Boolean overrideParallelism,
     Integer maxParallelism,
+    Integer recoveryTimeoutSeconds,
+    Integer hookTimeoutSeconds,
     EngineChoiceForm designEngine,
     EngineChoiceForm implementationEngine,
     EngineChoiceForm mergeEngine,
-    EngineChoiceForm withdrawTicketEngine) {
+    EngineChoiceForm withdrawTicketEngine,
+    String testingBranch,
+    String deploymentBranch) {
   BoardSettingsForm {
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
     implementationEngine = Objects.requireNonNullElse(
@@ -22,23 +25,33 @@ record BoardSettingsForm(
   static BoardSettingsForm from(Optional<BoardSettingsDbo> settings) {
     final BoardSettingsDbo values = settings.orElseGet(() -> BoardSettingsDbo.builder().build());
     return new BoardSettingsForm(
-        values.maxParallelism().isPresent(),
         values.maxParallelism().orElse(null),
+        values.recoveryTimeoutSeconds().orElse(null),
+        values.hookTimeoutSeconds().orElse(null),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
         EngineChoiceForm.from(values.suggestedMergeEngine()),
-        EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()));
+        EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
+        values.testingBranch().orElse(""),
+        values.deploymentBranch().orElse(""));
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
-    final Integer parallelism = boardOverrides && Boolean.FALSE.equals(overrideParallelism)
-        ? null : maxParallelism;
     return BoardSettingsDbo.builder()
-        .maxParallelism(Optional.ofNullable(parallelism))
+        .maxParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(maxParallelism))
+        .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
+        .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
+            hookTimeoutSeconds))
         .suggestedDesignEngine(designEngine.toChoice(boardOverrides))
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
         .suggestedMergeEngine(mergeEngine.toChoice(boardOverrides))
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
+        .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
+        .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .build();
+  }
+
+  private static Optional<String> branch(String name) {
+    return Optional.ofNullable(name).map(String::strip).filter(value -> !value.isEmpty());
   }
 }
