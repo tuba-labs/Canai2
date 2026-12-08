@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
-import org.tubalabs.canai.app.BoardBaseDbo;
-import org.tubalabs.canai.app.BoardBaseService;
-import org.tubalabs.canai.app.BoardMemoryManager;
-import org.tubalabs.canai.app.StartupChecks;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.http.FormToken;
 
 @Controller

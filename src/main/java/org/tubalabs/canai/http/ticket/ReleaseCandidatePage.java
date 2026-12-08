@@ -3,7 +3,7 @@ package org.tubalabs.canai.http.ticket;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.servlet.ModelAndView;
-import org.tubalabs.canai.app.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.http.FormToken;

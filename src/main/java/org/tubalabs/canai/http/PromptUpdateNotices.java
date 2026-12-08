@@ -5,9 +5,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
-import org.tubalabs.canai.app.AppPromptService;
-import org.tubalabs.canai.app.BoardBaseDbo;
-import org.tubalabs.canai.app.BoardPromptManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.prompts.AppPromptService;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 
 @Component
 @RequiredArgsConstructor

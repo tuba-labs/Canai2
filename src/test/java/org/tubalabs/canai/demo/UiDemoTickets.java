@@ -88,11 +88,16 @@ final class UiDemoTickets {
   private void followUp(TicketSubState step) {
     final TicketInputDbo first = park("Interview · Follow-up question", step,
         List.of("Which filters should be saved?"));
-    store.input().answer(first.ticketId(), first.ticketVersion(), first.id(),
-        "Save the priority and category filters.");
-    store.input().resume(first.ticketId(), first.ticketVersion(), first.id());
-    store.input().request(first.ticketId(), first.ticketVersion(),
-        "Should the text search be saved as well?");
+    final TicketId ticket = first.ticketId();
+    // Keep the engine from claiming the answered round while we seed its follow-up.
+    store.readConsistently(ticket, () -> {
+      final TicketInputDbo answered = store.input().answer(ticket, first.ticketVersion(),
+          first.id(), "Save the priority and category filters.");
+      final TicketInputDbo resumed = store.input().resume(ticket, answered.ticketVersion(),
+          answered.id());
+      return store.input().request(ticket, resumed.ticketVersion(),
+          "Should the text search be saved as well?");
+    });
   }
 
   private TicketId invalidReply(BoardPromptService prompts, PromptType type, TicketSubState step,

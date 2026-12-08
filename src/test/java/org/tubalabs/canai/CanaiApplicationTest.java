@@ -68,7 +68,7 @@ class CanaiApplicationTest {
   @Test
   void registersTheTicketEngineSchedule(@Autowired ScheduledTaskHolder schedule) {
     assertThat(schedule.getScheduledTasks()).singleElement()
-        .hasToString("org.tubalabs.canai.app.BoardTicketEngine.poll");
+        .hasToString("org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll");
   }
 
   @Test

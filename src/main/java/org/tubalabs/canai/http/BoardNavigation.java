@@ -11,7 +11,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import org.tubalabs.canai.app.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Component

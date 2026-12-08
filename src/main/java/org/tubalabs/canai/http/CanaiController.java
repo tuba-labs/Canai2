@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
 

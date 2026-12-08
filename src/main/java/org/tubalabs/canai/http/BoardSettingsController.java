@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.tubalabs.canai.app.BoardBaseDbo;
-import org.tubalabs.canai.app.BoardBaseService;
-import org.tubalabs.canai.app.BoardSettingsManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Controller

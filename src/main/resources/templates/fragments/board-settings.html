@@ -38,9 +38,9 @@
       <h2 id="scheduling-title">Scheduling</h2>
       <div class="settings-row" th:unless="${boardOverrides}"
            th:with="invalid=${#fields.hasErrors('maxParallelism')},
-                    minimum=${T(org.tubalabs.canai.app.BoardSettingsManager).MIN_PARALLELISM},
-                    maximum=${T(org.tubalabs.canai.app.BoardSettingsManager).MAX_PARALLELISM},
-                    appValue=${T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_PARALLELISM}">
+                    minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
+                    maximum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
+                    appValue=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_PARALLELISM}">
         <label class="settings-label" for="maxParallelism">Max parallelism</label>
         <div class="settings-control" data-parallelism-slider>
           <div class="parallelism-slider">
@@ -65,7 +65,7 @@
         <div class="settings-control">
           <input type="number" min="1" step="1" th:field="*{recoveryTimeoutSeconds}"
                  th:placeholder="${defaults?.recoveryTimeoutSeconds ?:
-                    T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_RECOVERY_TIMEOUT_SECONDS}"
+                    T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_RECOVERY_TIMEOUT_SECONDS}"
                  aria-describedby="recovery-timeout-help">
           <p class="settings-note" id="recovery-timeout-help">
             Seconds without a Canai heartbeat before an interrupted run can be recovered.
@@ -80,7 +80,7 @@
         <label class="settings-label" for="hookTimeoutSeconds">Stage hook timeout</label>
         <div class="settings-control">
           <input type="number" min="1" step="1" th:field="*{hookTimeoutSeconds}"
-                 th:placeholder="${T(org.tubalabs.canai.app.BoardSettingsManager).DEFAULT_HOOK_TIMEOUT_SECONDS}"
+                 th:placeholder="${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_HOOK_TIMEOUT_SECONDS}"
                  aria-describedby="hook-timeout-help">
           <p class="settings-note" id="hook-timeout-help">
             Maximum seconds per stage hook command. Canai logs failures and continues.
