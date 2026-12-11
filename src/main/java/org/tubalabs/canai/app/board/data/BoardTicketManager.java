@@ -1,0 +1,45 @@
+package org.tubalabs.canai.app.board.data;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.ticket.TicketIdGenerator;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+
+@Service
+@RequiredArgsConstructor
+public class BoardTicketManager {
+  private final BoardBaseService boards;
+  private final BoardMemoryManager memories;
+  private final TicketIdGenerator ids;
+  private final BoardSettingsManager settings;
+  private final TicketDocuments documents;
+  private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
+
+  public synchronized TicketGitRepoStorage forBoard(BoardBaseDbo board) throws IOException {
+    final Path checkout = boards.checkoutDirectory(board);
+    final TicketGitRepoStorage existing = stores.get(checkout);
+    if (existing != null) {
+      return existing;
+    }
+    final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
+        () -> settings.loadTicketDefaults(board), documents);
+    stores.put(checkout, opened);
+    return opened;
+  }
+
+  /** Call after Git has changed the source checkout used by this board. */
+  public void refresh(BoardBaseDbo board) throws IOException {
+    forBoard(board).refresh();
+    memories.forBoard(board).refresh();
+  }
+
+}

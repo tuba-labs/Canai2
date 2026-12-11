@@ -1,0 +1,87 @@
+package org.tubalabs.canai.app.settings;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Optional;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+
+@Service
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+public class BoardSettingsManager {
+  public static final int MIN_PARALLELISM = BoardSettingsResolver.MIN_PARALLELISM;
+  public static final int MAX_PARALLELISM = BoardSettingsResolver.MAX_PARALLELISM;
+  public static final int DEFAULT_PARALLELISM = BoardSettingsResolver.DEFAULT_PARALLELISM;
+  public static final int DEFAULT_RECOVERY_TIMEOUT_SECONDS =
+      BoardSettingsResolver.DEFAULT_RECOVERY_TIMEOUT_SECONDS;
+  public static final int DEFAULT_HOOK_TIMEOUT_SECONDS =
+      BoardSettingsResolver.DEFAULT_HOOK_TIMEOUT_SECONDS;
+
+  private static final BoardSettingsDbo EMPTY = BoardSettingsDbo.builder().build();
+
+  private final BoardSettingsStore store;
+  private final BoardSettingsResolver resolver;
+
+  public Optional<BoardSettingsDbo> loadAppSettings() throws IOException {
+    return store.loadApp();
+  }
+
+  public BoardSettingsDbo loadAppDefaults() throws IOException {
+    return resolver.appDefaults(loadAppSettings().orElse(EMPTY));
+  }
+
+  public void saveAppSettings(BoardSettingsDbo settings) throws IOException {
+    final BoardSettingsDbo defaults = BoardSettingsResolver.withDefaultParallelism(settings);
+    resolver.validate(defaults, true);
+    store.saveApp(defaults);
+  }
+
+  /** Returns the saved settings for this board, including only its own overrides. */
+  public Optional<BoardSettingsDbo> loadActualSettings(BoardBaseDbo board) throws IOException {
+    return store.loadBoard(board).map(BoardSettingsResolver::boardFields);
+  }
+
+  public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
+    final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings);
+    resolver.validate(overrides, false);
+    store.saveBoard(board, overrides);
+  }
+
+  public BoardSettingsDbo loadScheduling() throws IOException {
+    return BoardSettingsResolver.scheduling(loadAppSettings().orElse(EMPTY));
+  }
+
+  public Duration recoveryTimeout(BoardBaseDbo board, BoardSettingsDbo appSettings)
+      throws IOException {
+    return resolver.recoveryTimeout(loadActualSettings(board), appSettings);
+  }
+
+  public Duration hookTimeout() throws IOException {
+    return BoardSettingsResolver.hookTimeout(loadScheduling());
+  }
+
+  public BoardBranches loadBranches(BoardBaseDbo board) throws IOException {
+    return loadActualSettings(board).map(BoardSettingsDbo::branches).orElseGet(BoardBranches::unset);
+  }
+
+  /** Applies board overrides and resolves the harness used for each stage. */
+  public BoardSettingsDbo loadEffectiveSettings(BoardBaseDbo board) throws IOException {
+    final BoardSettingsDbo effective = loadTicketDefaults(board);
+    try {
+      resolver.validate(effective, true);
+    } catch (final IllegalArgumentException e) {
+      throw new IllegalStateException(e.getMessage(), e);
+    }
+    return effective;
+  }
+
+  /** Resolves board and app preferences even when some stages still need configuration. */
+  public BoardSettingsDbo loadTicketDefaults(BoardBaseDbo board) throws IOException {
+    final BoardSettingsDbo defaults = loadAppDefaults();
+    return BoardSettingsResolver.overlay(defaults, loadActualSettings(board).orElse(EMPTY));
+  }
+}

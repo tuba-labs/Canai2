@@ -1,0 +1,91 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+
+@Component
+@RequiredArgsConstructor
+class TicketStepHistory {
+  private final BoardPromptManager prompts;
+
+  static boolean hasAttempts(TicketExecution execution, TicketDbo ticket) {
+    return attempts(execution, ticket, false).findFirst().isPresent();
+  }
+
+  static Optional<SavedReply> reusableReply(TicketExecution execution, TicketDbo ticket) {
+    final Optional<TicketPromptExchange> latest = attempts(execution, ticket, true).findFirst();
+    if (execution.store().currentRetry(ticket.id()).isPresent() || latest
+        .flatMap(TicketPromptExchange::response)
+        .filter(TicketPromptExchange.Response::successfullyCalled).isEmpty()) {
+      return Optional.empty();
+    }
+    final TicketPromptRequestDbo request = execution.store().prompts()
+        .find(ticket.id(), latest.orElseThrow().request().id()).orElseThrow();
+    final String response = execution.store().promptResponses().find(ticket.id(), request.id())
+        .orElseThrow().message();
+    return Optional.of(new SavedReply(request, response));
+  }
+
+  private static Stream<TicketPromptExchange> attempts(TicketExecution execution, TicketDbo ticket,
+      boolean afterAnswers) {
+    final TicketSubState step = ticket.ticketSubState().orElseThrow();
+    final OffsetDateTime entered = transition(execution).entered();
+    final OffsetDateTime cutoff = afterAnswers ? execution.store().input().history(ticket.id())
+        .stream().filter(round -> round.step().equals(ticket.ticketSubState()))
+        .flatMap(round -> round.resumedAt().stream()).max(OffsetDateTime::compareTo)
+        .filter(instant -> instant.isAfter(entered)).orElse(entered) : entered;
+    return execution.store().prompts().history(ticket.id()).reversed().stream()
+        .filter(exchange -> !exchange.request().timestamp().isBefore(cutoff)
+            && FilePromptRequests.matchesStep(exchange.request().type(), step));
+  }
+
+  static TicketTransitionDbo transition(TicketExecution execution) {
+    final List<TicketTransitionDbo> transitions =
+        execution.store().history().transitions(execution.id());
+    if (!transitions.isEmpty()) {
+      return transitions.getLast();
+    }
+    final TicketDbo ticket = execution.ticket();
+    return new TicketTransitionDbo(ticket.id(), execution.lease().token(), ticket.version(),
+        ticket.created(), ticket.status(), ticket.ticketSubState(), Optional.empty());
+  }
+
+  Optional<String> progress(TicketExecution execution, TicketDbo ticket) {
+    return attempts(execution, ticket, false)
+        .filter(exchange -> exchange.response().filter(
+            TicketPromptExchange.Response::successfullyCalled).isPresent())
+        .flatMap(exchange -> execution.store().promptResponses()
+            .find(ticket.id(), exchange.request().id())
+            .flatMap(response -> progress(exchange.request().type(), response.message()))
+            .stream()).filter(value -> !value.isBlank()).findFirst();
+  }
+
+  private Optional<String> progress(PromptType type, String text) {
+    try {
+      return switch (prompts.validateSaved(type, text)) {
+        case PromptReply.Questions questions -> Optional.of(questions.progress());
+        case PromptReply.Failure failure -> Optional.of(failure.progress());
+        default -> Optional.empty();
+      };
+    } catch (final InvalidPromptReplyException e) {
+      return Optional.empty();
+    }
+  }
+
+  record SavedReply(TicketPromptRequestDbo request, String message) {
+  }
+}

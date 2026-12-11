@@ -1,0 +1,45 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.time.Duration;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
+import org.tubalabs.canai.integration.ai.AgentException;
+
+record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease) {
+  TicketId id() {
+    return lease.ticketId();
+  }
+
+  TicketDbo ticket() {
+    return store.tickets().find(id()).orElseThrow();
+  }
+
+  <T> T owned(IoSupplier<T> change) {
+    return store.readConsistently(id(), () -> {
+      store.leases().check(lease);
+      return change.get();
+    });
+  }
+
+  void track(ProcessHandle process, Duration timeout) {
+    store.leases().track(lease, process, timeout);
+  }
+
+  void record(TicketPromptResponseDbo response) {
+    owned(() -> {
+      store.promptResponses().record(response);
+      return null;
+    });
+  }
+
+  static void checkInterrupted() {
+    if (Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Ticket execution interrupted.");
+    }
+  }
+}
