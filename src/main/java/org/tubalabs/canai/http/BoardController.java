@@ -22,6 +22,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -46,6 +47,7 @@ class BoardController {
   private final TicketActionManager actions;
   private final BoardReadiness readiness;
   private final BoardSettingsManager settings;
+  private final TicketProgress progress;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -90,6 +92,7 @@ class BoardController {
         }
       }
       model.addAttribute("ticketAttention", attention);
+      model.addAttribute("estimates", progress.forBoard(id));
       final TicketMetadata release = showRelease(repository, active, model);
       model.addAttribute("ticketsByStatus", active.stream()
           .filter(ticket -> release == null || !ticket.id().equals(release.id()))

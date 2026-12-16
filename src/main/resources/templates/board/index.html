@@ -7,88 +7,96 @@
   <p th:replace="~{layout :: promptUpdates}"></p>
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
-<main th:if="${board != null}">
+<main th:if="${board != null}" th:attr="data-board-id=${board.id}">
+  <p id="board-poll-warning" class="board-form-error" role="status" hidden>
+    Could not refresh the board. Retrying every 5 seconds.
+  </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
-  <section class="active-release" th:if="${activeRelease != null}" aria-label="Active release"
-           th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
-                    phase=${activeRelease.ticketSubState.orElseThrow().name()}">
-    <div>
-      <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
-             th:text="${activeRelease.title}"></a></h2>
-      <p th:switch="${phase}">
-        <strong th:case="'PREPARING_RELEASE'">Preparing deployment</strong>
-        <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
-        <strong th:case="'AWAITING_ACCEPTANCE'">Awaiting acceptance</strong>
-        <strong th:case="'ARCHIVING'">Archiving tickets</strong>
-        <strong th:case="*">Tagging release</strong>
-      </p>
-      <p class="settings-note">
-        <code th:text="${release.sourceBranch}"></code> &rarr; <code th:text="${release.targetBranch}"></code>
-        &middot; <code th:text="${release.commitId}"></code>
-        <a th:href="@{/r/{id}/(id=${board.id})}">Refresh status</a>
-      </p>
-      <p class="board-form-error" th:if="${!#strings.isEmpty(releaseMessage)}"
-         th:text="${releaseMessage}"></p>
-      <details th:if="${includedTickets != null && !#lists.isEmpty(includedTickets)}">
-        <summary th:text="|Included tickets (${#lists.size(includedTickets)})|"></summary>
-        <ul>
-          <li th:each="ticket : ${includedTickets}">
-            <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
-               th:text="${ticket.title}"></a>
-          </li>
-        </ul>
-      </details>
-      <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
+  <div id="board-overview">
+    <section class="active-release" th:if="${activeRelease != null}" aria-label="Active release"
+             th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
+                      phase=${activeRelease.ticketSubState.orElseThrow().name()}">
+      <div>
+        <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
+               th:text="${activeRelease.title}"></a></h2>
+        <p th:switch="${phase}">
+          <strong th:case="'PREPARING_RELEASE'">Preparing deployment</strong>
+          <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
+          <strong th:case="'AWAITING_ACCEPTANCE'">Awaiting acceptance</strong>
+          <strong th:case="'ARCHIVING'">Archiving tickets</strong>
+          <strong th:case="*">Tagging release</strong>
+        </p>
+        <p class="settings-note">
+          <code th:text="${release.sourceBranch}"></code> &rarr; <code th:text="${release.targetBranch}"></code>
+          &middot; <code th:text="${release.commitId}"></code>
+          <a th:href="@{/r/{id}/(id=${board.id})}">Refresh status</a>
+        </p>
+        <p class="board-form-error" th:if="${!#strings.isEmpty(releaseMessage)}"
+           th:text="${releaseMessage}"></p>
+        <details th:if="${includedTickets != null && !#lists.isEmpty(includedTickets)}"
+                 th:id="|release-${activeRelease.id.value}|">
+          <summary th:text="|Included tickets (${#lists.size(includedTickets)})|"></summary>
+          <ul>
+            <li th:each="ticket : ${includedTickets}">
+              <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
+                 th:text="${ticket.title}"></a>
+            </li>
+          </ul>
+        </details>
+        <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
+      </div>
+      <div class="ticket-feedback-actions">
+        <form th:if="${phase == 'AWAITING_ACCEPTANCE'}" method="post"
+              th:action="@{/r/{id}/tickets/{key}/release-candidate/accept(id=${board.id},key=${activeRelease.id.value})}">
+          <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+          <input type="hidden" name="version" th:value="${activeRelease.version}">
+          <input type="hidden" name="commit" th:value="${release.commitId}">
+          <button class="primary-action" type="submit"
+                  th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Accept release</button>
+        </form>
+        <form th:if="${phase == 'AWAITING_ACCEPTANCE' || phase == 'PREPARATION_FAILED'}" method="post"
+              th:action="@{/r/{id}/tickets/{key}/release-candidate/abandon(id=${board.id},key=${activeRelease.id.value})}">
+          <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+          <input type="hidden" name="version" th:value="${activeRelease.version}">
+          <button class="secondary-action" type="submit">Abandon release</button>
+        </form>
+      </div>
+    </section>
+    <div class="board-actions board-toolbar">
+      <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Register implementation</a>
+      <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
+      <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
+      <div class="running-placement" th:unless="${ticketLoadError}">
+        <label for="running-placement">Running placement</label>
+        <select id="running-placement" class="secondary-action" th:attr="data-board-id=${board.id}">
+          <option value="swimlane" selected>Swimlane</option>
+          <option value="firstcolumn">Firstcolumn</option>
+          <option value="lastcolumn">Lastcolumn</option>
+        </select>
+      </div>
+      <a class="secondary-action board-settings-link" th:href="@{/r/{id}/settings(id=${board.id})}"
+         th:title="${board.gitPath}">Board settings</a>
     </div>
-    <div class="ticket-feedback-actions">
-      <form th:if="${phase == 'AWAITING_ACCEPTANCE'}" method="post"
-            th:action="@{/r/{id}/tickets/{key}/release-candidate/accept(id=${board.id},key=${activeRelease.id.value})}">
-        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-        <input type="hidden" name="version" th:value="${activeRelease.version}">
-        <input type="hidden" name="commit" th:value="${release.commitId}">
-        <button class="primary-action" type="submit"
-                th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Accept release</button>
-      </form>
-      <form th:if="${phase == 'AWAITING_ACCEPTANCE' || phase == 'PREPARATION_FAILED'}" method="post"
-            th:action="@{/r/{id}/tickets/{key}/release-candidate/abandon(id=${board.id},key=${activeRelease.id.value})}">
-        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-        <input type="hidden" name="version" th:value="${activeRelease.version}">
-        <button class="secondary-action" type="submit">Abandon release</button>
-      </form>
-    </div>
-  </section>
-  <div class="board-actions board-toolbar">
-    <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Register implementation</a>
-    <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
-    <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
-    <div class="running-placement" th:unless="${ticketLoadError}">
-      <label for="running-placement">Running placement</label>
-      <select id="running-placement" class="secondary-action" th:attr="data-board-id=${board.id}">
-        <option value="swimlane" selected>Swimlane</option>
-        <option value="firstcolumn">Firstcolumn</option>
-        <option value="lastcolumn">Lastcolumn</option>
-      </select>
-    </div>
-    <a class="secondary-action board-settings-link" th:href="@{/r/{id}/settings(id=${board.id})}"
-       th:title="${board.gitPath}">Board settings</a>
+    <p th:replace="~{layout :: promptUpdates}"></p>
+    <section class="branch-warning" th:unless="${#lists.isEmpty(branchProblems)}"
+             role="status" aria-labelledby="branch-warning-title">
+      <div>
+        <h2 id="branch-warning-title">Ticket starts paused</h2>
+        <p th:each="reason : ${branchProblems}" th:text="${reason}"></p>
+        <p class="settings-note">Ready tickets stay queued and start automatically when both branches are available.</p>
+      </div>
+      <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
+    </section>
   </div>
-  <p th:replace="~{layout :: promptUpdates}"></p>
-  <section class="branch-warning" th:unless="${#lists.isEmpty(branchProblems)}"
-           role="status" aria-labelledby="branch-warning-title">
-    <div>
-      <h2 id="branch-warning-title">Ticket starts paused</h2>
-      <p th:each="reason : ${branchProblems}" th:text="${reason}"></p>
-      <p class="settings-note">Ready tickets stay queued and start automatically when both branches are available.</p>
-    </div>
-    <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
-  </section>
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
-  <p class="board-form-error" role="alert" th:if="${ticketLoadError}">
+  <p id="ticket-load-error" class="board-form-error" role="alert" th:if="${ticketLoadError}">
     Could not load tickets for this board.
   </p>
   <th:block th:unless="${ticketLoadError}"
             th:with="placement=${runningPlacement.name()}, running=${ticketsByStatus['RUNNING']}">
+    <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->
+    <div class="board-running" th:unless="${placement == 'SWIMLANE'}" style="display: none"></div>
     <th:block th:if="${placement == 'SWIMLANE'}">
       <section th:replace="~{fragments/tickets :: running(${running})}"></section>
     </th:block>
@@ -109,6 +117,6 @@
 </main>
 <script type="module" th:src="@{/ticket-actions.js}"></script>
 <script type="module" th:src="@{/board-layout.js}"></script>
-<script type="module" th:src="@{/ticket-progress.js}"></script>
+<script type="module" th:if="${board != null}" th:src="@{/board-poll.js}"></script>
 </body>
 </html>

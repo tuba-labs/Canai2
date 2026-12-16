@@ -37,8 +37,11 @@
     <div class="ticket-card-meta">
       <code th:text="${ticket.id.value}"></code>
       <span th:if="${stage == 'RUNNING' && ticket.ticketSubState.isPresent()}"
+            th:with="step=${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))},
+                     estimate=${estimates.get(ticket.id.value)}"
             th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-            th:text="${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))}">
+            th:title="${estimate != null ? 'Agent estimate for this step' : null}"
+            th:text="${estimate == null ? step : step + ' · ~' + estimate.percent + '%'}">
       </span>
     </div>
     <section class="ticket-input-preview" th:if="${attention != null}">
@@ -72,7 +75,8 @@
   </li>
 </ul>
 <th:block th:fragment="priority(ticket, from)">
-  <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}">
+  <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}"
+           th:id="|priority-${ticket.id.value}|">
     <summary th:with="label=|${#strings.capitalize(#strings.toLowerCase(ticket.priority.name()))} priority|"
              th:title="${label}" th:attr="aria-label=|Change ${#strings.toLowerCase(label)}|">
       <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
