@@ -16,6 +16,11 @@ public interface HarnessRun {
     return OptionalInt.empty();
   }
 
+  /** Measured time through completion or the caller's timeout, when supported. */
+  default Optional<RunTiming> timing() {
+    return Optional.empty();
+  }
+
   default Optional<ProcessHandle> process() {
     return Optional.empty();
   }

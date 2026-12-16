@@ -12,19 +12,38 @@ import java.util.concurrent.TimeUnit;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 final class CodexRun implements HarnessRun {
   private final ProcessHandle child;
   private final CodexProgress progress;
   private final CompletionStage<HarnessResult> completion;
+  private final CodexTiming timing;
+  private volatile RunTiming measured;
   private CompletableFuture<Void> stopping;
 
-  CodexRun(Process process, CodexRunFiles files, ObjectMapper json) {
+  CodexRun(Process process, CodexRunFiles files, ObjectMapper json, CodexTiming timing,
+      Optional<CodexTelemetry> telemetry) {
+    this.timing = timing;
     child = process.toHandle();
     progress = new CodexProgress(files.stdout(), json);
+    final CodexOutput output = new CodexOutput(json, timing);
+    final CompletableFuture<Void> log = CompletableFuture.runAsync(
+        () -> output.capture(process.getInputStream(), files.stdout()), Thread::startVirtualThread);
     completion = process.onExit()
-        .thenApplyAsync(
-            exited -> finish(exited.exitValue(), files, json), Thread::startVirtualThread)
+        .thenApplyAsync(exited -> {
+          final long elapsed = timing.elapsedMs();
+          telemetry.ifPresent(CodexTelemetry::close);
+          try {
+            log.join();
+          } finally {
+            measured = exited.exitValue() == 0
+                ? timing.completed(elapsed) : timing.snapshot(elapsed);
+          }
+          return finish(exited.exitValue(), files, json);
+        }, Thread::startVirtualThread)
         .minimalCompletionStage();
   }
 
@@ -36,6 +55,12 @@ final class CodexRun implements HarnessRun {
   @Override
   public OptionalInt progress() {
     return child.isAlive() ? progress.read() : OptionalInt.empty();
+  }
+
+  @Override
+  public Optional<RunTiming> timing() {
+    final RunTiming result = measured;
+    return Optional.of(result == null ? timing.snapshot(timing.elapsedMs()) : result);
   }
 
   @Override

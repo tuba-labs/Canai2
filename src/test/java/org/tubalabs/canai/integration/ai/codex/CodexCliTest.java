@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,7 +25,7 @@ class CodexCliTest {
     final Path response = directory.resolve("response.txt");
     final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
         FixtureCodex.javaExecutable().toString());
-    final ProcessBuilder process = cli.process(request, response);
+    final ProcessBuilder process = cli.process(request, response, List.of());
 
     assertThat(new CodexPathTool(cli).isAvailable()).isTrue();
     assertThat(process.directory()).isEqualTo(workspace.toFile());

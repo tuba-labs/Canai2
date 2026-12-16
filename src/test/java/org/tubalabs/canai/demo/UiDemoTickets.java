@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -134,7 +136,8 @@ final class UiDemoTickets {
         "Implement the saved board filter.", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), request.id(), false,
         "The demo harness stopped before it could reply.", request.timestamp(), Optional.empty(),
-        Optional.empty(), Optional.empty()));
+        Optional.empty(), Optional.empty(), Optional.of(
+            new RunTiming(18500, 0, 3000, OptionalLong.empty(), OptionalLong.empty()))));
   }
 
   private TicketDbo startStep(TicketDbo draft, TicketSubState step) {
@@ -150,9 +153,23 @@ final class UiDemoTickets {
     final TicketDbo designing = startStep(draft, steps.DESIGNING);
     store.design().saveDesign(draft.id(), "Save the selected filter in board preferences.");
     final TicketDbo implementing = startStep(designing, steps.IMPLEMENTING);
+    report(implementing.id(), PromptType.IMPLEMENTATION, """
+        {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed."}
+        """, new RunTiming(160000, 51000, 16000, OptionalLong.of(90000), OptionalLong.of(81000)));
     final TicketDbo merging = startStep(implementing, steps.MERGING);
+    report(merging.id(), PromptType.MERGE, """
+        {"outcome":"merged","summary":"Merged the filter changes into test.","commits":[]}
+        """, new RunTiming(20000, 3000, 2000, OptionalLong.of(13000), OptionalLong.empty()));
     return store.tickets().saveTicket(merging.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
+  }
+
+  private void report(TicketId id, PromptType type, String reply, RunTiming timing) {
+    final TicketPromptRequestDbo request = store.prompts().create(id, type, UiDemoHarness.ENGINE,
+        "Restore the board filter.", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, reply,
+        request.timestamp(), Optional.of(UiDemoHarness.ENGINE), Optional.empty(), Optional.empty(),
+        Optional.of(timing)));
   }
 
   private void recordGoal(TicketDbo ticket, TicketTestableGoalDbo goal, TestResult result,

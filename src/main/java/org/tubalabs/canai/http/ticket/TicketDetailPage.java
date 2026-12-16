@@ -28,6 +28,7 @@ import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -63,19 +64,21 @@ class TicketDetailPage {
       return view.addObject("ticketActionError", "Ticket feedback could not be read. See Problems.");
     }
     return view.addObject("feedback", snapshot.feedback())
-        .addObject("workReports", snapshot.reports());
+        .addObject("workReports", snapshot.reports())
+        .addObject("runTimes", snapshot.runTimes());
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
-                          List<TicketWorkReports.Report> reports) {
+                          List<TicketWorkReports.Report> reports, TicketRunTimes runTimes) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
       try {
+        final List<TicketPromptExchange> history = store.prompts().history(key);
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket));
+            reports.read(store, ticket, history), TicketRunTimes.from(history).orElse(null));
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of());
+        return new Snapshot(ticket, children, null, List.of(), null);
       }
     }
   }

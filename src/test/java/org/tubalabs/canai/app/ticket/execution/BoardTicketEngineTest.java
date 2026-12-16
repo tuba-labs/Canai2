@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -80,6 +81,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptDefinition;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
@@ -450,6 +452,8 @@ class BoardTicketEngineTest {
     final HarnessRun run = mock(HarnessRun.class);
     when(run.completion()).thenReturn(reply);
     when(run.progress()).thenReturn(OptionalInt.of(55));
+    final RunTiming timing = new RunTiming(80, 15, 5, OptionalLong.of(42), OptionalLong.empty());
+    when(run.timing()).thenReturn(Optional.of(timing));
     when(harness.start(any())).thenAnswer(call -> {
       active.countDown();
       return run;
@@ -488,6 +492,8 @@ class BoardTicketEngineTest {
         reply.complete(new HarnessResult(QUESTION, Optional.of(ENGINE), Optional.empty()));
         stopped.get(5, TimeUnit.SECONDS);
         assertThat(first.input().current(one)).isPresent();
+        assertThat(first.prompts().history(one).getFirst().response().orElseThrow().timing())
+            .contains(timing);
         assertThat(second.input().current(two)).isPresent();
         assertThat(progress.forBoard(board.id())).isEmpty();
         assertThat(progress.forBoard("two")).isEmpty();
@@ -508,10 +514,14 @@ class BoardTicketEngineTest {
     final CompletableFuture<HarnessResult> stopped = new CompletableFuture<>();
     final HarnessRun run = mock(HarnessRun.class);
     when(run.completion()).thenReturn(stopped);
+    final RunTiming timing = new RunTiming(10, 3, 0, OptionalLong.empty(), OptionalLong.empty());
+    when(run.timing()).thenReturn(Optional.of(timing));
     when(harness.start(any())).thenReturn(run);
     when(harness.runTimeout()).thenReturn(Duration.ofMillis(10));
     run(next(""));
     verify(run).cancel();
+    assertThat(store.prompts().history(ticket).getFirst().response().orElseThrow().timing())
+        .contains(timing);
     assertThat(store.leases().current(ticket)).isEmpty();
     final WorkDrain drain = new WorkDrain(Optional.empty(), runner);
     try (final ExecutorService waiter = Executors.newVirtualThreadPerTaskExecutor()) {

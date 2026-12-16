@@ -18,6 +18,9 @@
     </div>
   </section>
   <section th:replace="~{fragments/ticket-feedback :: testGoals}"></section>
+  <th:block th:if="${runTimes != null}">
+    <section th:replace="~{fragments/ticket-timing :: timing}"></section>
+  </th:block>
   <section th:replace="~{fragments/ticket-feedback :: previousQuestions}"></section>
   <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
 </div>

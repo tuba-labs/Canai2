@@ -21,13 +21,14 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 class TicketWorkReports {
   private final BoardPromptManager prompts;
 
-  List<Report> read(TicketGitRepoStorage store, TicketDbo ticket) {
+  List<Report> read(TicketGitRepoStorage store, TicketDbo ticket,
+      List<TicketPromptExchange> history) {
     if (ticket.responseVersion() == 0
         || (ticket.status() != TicketStatus.TEST && ticket.status() != TicketStatus.DONE)) {
       return List.of();
     }
     final List<Report> reports = new ArrayList<>();
-    for (final TicketPromptExchange exchange : store.prompts().history(ticket.id()).reversed()) {
+    for (final TicketPromptExchange exchange : history.reversed()) {
       final TicketPromptExchange.Request request = exchange.request();
       switch (request.type()) {
         case REVERT, REVERT_RESUME -> {

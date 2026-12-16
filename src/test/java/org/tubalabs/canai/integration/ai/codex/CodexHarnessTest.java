@@ -2,6 +2,9 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -24,6 +27,7 @@ import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 class CodexHarnessTest {
@@ -44,12 +48,19 @@ class CodexHarnessTest {
       abandonedWait.cancel(false);
       assertThat(run.completion().toCompletableFuture()).isNotDone();
 
+      await().atMost(Duration.ofSeconds(3))
+          .until(() -> run.timing().orElseThrow().testMs() > 0);
       Files.createFile(request.runDirectory().resolve("release"));
       final HarnessResult result = run.completion().toCompletableFuture().get(5, TimeUnit.SECONDS);
       assertThat(result.response()).isEqualTo("Reply to " + request.prompt());
       assertThat(run.progress()).isEmpty();
       assertThat(result.usage()).contains(new TokenUsage(9, OptionalLong.of(4), 2));
       assertThat(result.usedEngine()).isEmpty();
+      final RunTiming timing = run.timing().orElseThrow();
+      assertThat(timing.testMs()).isPositive().isLessThanOrEqualTo(timing.elapsedMs());
+      assertThat(timing.commandMs()).isZero();
+      assertThat(timing.modelMs()).isEmpty();
+      assertThat(run.timing()).contains(timing);
       assertThat(request.runDirectory().resolve("prompt.md")).hasContent(request.prompt());
       run.cancel();
       assertThat(run.completion().toCompletableFuture()).isCompletedWithValue(result);
@@ -89,6 +100,7 @@ class CodexHarnessTest {
         .hasRootCauseMessage("Codex exited with code 23. See "
             + request.runDirectory().resolve("stderr.log"));
     assertThat(request.runDirectory().resolve("stderr.log")).hasContent("fixture diagnostic");
+    assertThat(run.timing().orElseThrow().elapsedMs()).isPositive();
   }
 
   @Test
@@ -140,7 +152,7 @@ class CodexHarnessTest {
   private static Harness harness(HarnessRequest request, String mode) {
     final CodexCli cli = mock(CodexCli.class);
     final Path response = request.runDirectory().resolve("response.txt");
-    when(cli.process(request, response))
+    when(cli.process(eq(request), eq(response), anyList()))
         .thenReturn(FixtureCodex.command(mode, response).directory(request.workspace().toFile()));
     return new CodexHarness(cli, new ObjectMapper(), mock(CodexModelCatalog.class));
   }

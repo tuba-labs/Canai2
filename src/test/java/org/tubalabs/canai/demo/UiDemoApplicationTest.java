@@ -76,6 +76,26 @@ class UiDemoApplicationTest {
   }
 
   @Test
+  void showsSampleTimingsOnTheManualTestAndFailedRun(@Autowired BoardBaseService boards,
+      @Autowired BoardTicketManager tickets, @Autowired MockMvc mvc) throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(boards.find("ui-demo").orElseThrow());
+    final List<TicketMetadata> active = store.tickets().listActive();
+    final String path = "/r/ui-demo/tickets/";
+    final TicketMetadata sample = active.stream()
+        .filter(item -> item.title().equals("Manual test · Awaiting results")).findFirst()
+        .orElseThrow();
+    mvc.perform(get(path + sample.id())).andExpect(status().isOk())
+        .andExpect(content().string(containsString("3m 0s")))
+        .andExpect(content().string(containsString("Breakdown by run (2)")));
+    final TicketMetadata failed = active.stream()
+        .filter(item -> item.title().equals("Implementation · Execution error")).findFirst()
+        .orElseThrow();
+    mvc.perform(get(path + failed.id())).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Implementation · Failed")))
+        .andExpect(content().string(containsString("Unavailable")));
+  }
+
+  @Test
   void startsWithAnAnsweredInterviewAndItsPendingFollowUp(@Autowired BoardBaseService boards,
       @Autowired BoardTicketManager tickets) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(boards.list().getFirst());

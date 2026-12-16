@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.ticket.TicketChild;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
@@ -29,7 +30,8 @@ public record TicketPromptExchange(Request request, Optional<Response> response)
                          @NonNull OffsetDateTime timestamp,
                          @NonNull Optional<EngineChoice> usedEngine,
                          @NonNull Optional<TokenUsage> tokenUse,
-                         @NonNull Optional<String> sessionId) implements TicketChild {
+                         @NonNull Optional<String> sessionId,
+                         @NonNull Optional<RunTiming> timing) implements TicketChild {
     public Response {
       usedEngine.ifPresent(TicketFields::engine);
       tokenUse.ifPresent(TicketPromptResponseDbo::requireUsage);

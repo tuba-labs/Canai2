@@ -976,6 +976,23 @@ h1 {
 .ticket-timeline time { display: block; color: var(--muted); font-size: .82rem; }
 .ticket-feedback { margin-block-start: .75rem; }
 .ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-timing { font-size: .93rem; font-variant-numeric: tabular-nums; }
+.ticket-timing .settings-row { align-items: center; }
+.ticket-timing .settings-label { padding-block: 0; }
+.timing-share {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) 7rem 3.3rem;
+  align-items: center;
+  width: min(100%, 32rem);
+  gap: .35rem;
+  text-align: right;
+}
+.timing-share meter { width: 100%; height: .9rem; }
+.timing-percent, .timing-unavailable { color: var(--muted); }
+.ticket-timing details { margin-top: .65rem; }
+.ticket-timing summary { cursor: pointer; font-weight: 600; color: var(--green); }
+.timing-attempt { padding-block: .5rem; }
+.timing-attempt + .timing-attempt { border-top: 1px solid var(--line); }
 .ticket-feedback-section { padding-block: .8rem; scroll-margin-block-start: 1rem; }
 .ticket-feedback-section + .ticket-feedback-section { border-top: 1px solid var(--line); }
 .ticket-feedback-section h2 { margin-bottom: .4rem; font-size: 1.05rem; }

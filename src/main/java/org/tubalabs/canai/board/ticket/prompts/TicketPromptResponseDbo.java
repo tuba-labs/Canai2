@@ -9,6 +9,7 @@ import org.tubalabs.canai.board.ticket.TicketChild;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 @Builder(toBuilder = true)
@@ -20,7 +21,15 @@ public record TicketPromptResponseDbo(
     @NonNull OffsetDateTime timestamp,
     @NonNull Optional<EngineChoice> usedEngine,
     @NonNull Optional<TokenUsage> tokenUse,
-    @NonNull Optional<String> sessionId) implements TicketChild {
+    @NonNull Optional<String> sessionId,
+    @NonNull Optional<RunTiming> timing) implements TicketChild {
+
+  public TicketPromptResponseDbo(TicketId ticketId, UUID id, boolean successfullyCalled,
+      String message, OffsetDateTime timestamp, Optional<EngineChoice> usedEngine,
+      Optional<TokenUsage> tokenUse, Optional<String> sessionId) {
+    this(ticketId, id, successfullyCalled, message, timestamp, usedEngine, tokenUse, sessionId,
+        Optional.empty());
+  }
 
   public TicketPromptResponseDbo {
     usedEngine.ifPresent(TicketFields::engine);

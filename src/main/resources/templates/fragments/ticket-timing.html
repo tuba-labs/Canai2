@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="timing" class="settings-group ticket-timing" aria-labelledby="timing-title"
+         th:with="count=${#lists.size(runTimes.runs)}">
+  <h2 id="timing-title">Agent time</h2>
+  <th:block th:with="summary=${count == 1 ? runTimes.runs[0] : runTimes.total}">
+    <div class="settings-row">
+      <span class="settings-label" th:text="${summary.label}"></span>
+      <strong class="timing-total" th:text="${summary.elapsed}"></strong>
+    </div>
+    <div th:replace="~{fragments/ticket-timing :: breakdown(${summary})}"></div>
+  </th:block>
+  <p class="settings-note">
+    Model response includes network time. Test commands include build and setup time.
+    Overlaps count once, with tests first. Only timed runs are included.
+  </p>
+  <p class="settings-note" th:if="${runTimes.sampled < count}"
+     th:text="|Model timing available for ${runTimes.sampled} of ${count} runs. Gaps count as unattributed.|"></p>
+  <details th:if="${count > 1}">
+    <summary th:text="|Breakdown by run (${count})|"></summary>
+    <div class="timing-attempt" th:each="run, index : ${runTimes.runs}">
+      <div class="settings-row">
+        <span class="settings-label" th:text="|${index.count}. ${run.label}|"></span>
+        <strong class="timing-total" th:text="${run.elapsed}"></strong>
+      </div>
+      <div th:replace="~{fragments/ticket-timing :: breakdown(${run})}"></div>
+    </div>
+  </details>
+</section>
+
+<div th:fragment="breakdown(timing)">
+  <div class="settings-row" th:each="share : ${timing.shares}">
+    <span class="settings-label" th:text="${share.label}"></span>
+    <div class="timing-share" th:if="${share.percent != null}">
+      <meter min="0" max="100" th:value="${share.percent}" th:attr="aria-label=${share.label}"></meter>
+      <span th:text="${share.duration}"></span>
+      <span class="timing-percent" th:text="|${share.percent}%|"></span>
+    </div>
+    <span class="timing-unavailable" th:unless="${share.percent != null}" th:text="${share.duration}"></span>
+  </div>
+  <p class="settings-note" th:if="${timing.inference != null}"
+     th:text="|The provider reported ${timing.inference} of inference time. This is measured separately.|"></p>
+</div>
+</body>
+</html>

@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.Te
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -221,7 +223,8 @@ class TicketRegistrationControllerTest {
     final String detail = "/r/progress/tickets/" + ticket.id();
     final String marker = "data-progress-ticket=\"" + ticket.id() + "\"";
     mvc.perform(get("/r/progress/")).andExpect(content().string(containsString(marker)));
-    mvc.perform(get(detail)).andExpect(content().string(containsString(marker)));
+    mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
+        .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
@@ -235,15 +238,28 @@ class TicketRegistrationControllerTest {
         PromptType.MERGE, engine, "Private merge", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), work.id(), true, """
         {"outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending."}
-        """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+        """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.of(new RunTiming(90000, 30000, 5000, OptionalLong.of(50000),
+            OptionalLong.of(42000)))));
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), merge.id(), true, """
         {"outcome":"merged","summary":"Resolved style conflict.","commits":[]}
-        """, merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+        """, merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.of(new RunTiming(10000, 0, 5000, OptionalLong.empty(), OptionalLong.empty()))));
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
         .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
         .andExpect(content().string(containsString("Resolved style conflict.")))
+        .andExpect(content().string(containsString("Agent time")))
+        .andExpect(content().string(containsString("1m 40s")))
+        .andExpect(content().string(containsString("Model response")))
+        .andExpect(content().string(containsString(">50%</span>")))
+        .andExpect(content().string(containsString("Test commands")))
+        .andExpect(content().string(containsString(">30%</span>")))
+        .andExpect(content().string(containsString("Breakdown by run (2)")))
+        .andExpect(content().string(containsString("Model timing available for 1 of 2 runs")))
+        .andExpect(content().string(containsString("Unavailable")))
+        .andExpect(content().string(containsString("42s of inference time")))
         .andExpect(content().string(not(containsString("Private prompt"))));
   }
 

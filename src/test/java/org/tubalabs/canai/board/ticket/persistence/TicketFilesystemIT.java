@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -22,6 +23,8 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -90,6 +93,11 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
         "text/plain", new ByteArrayInputStream(content));
     final TicketPromptRequestDbo request = store.prompts().create(ticket.id(), PromptType.DESIGN,
         ENGINE, "a\nb\r\n", Optional.empty());
+    final RunTiming timing = new RunTiming(150, 50, 20, OptionalLong.of(70), OptionalLong.empty());
+    final TicketPromptResponseDbo response = new TicketPromptResponseDbo(ticket.id(), request.id(),
+        true, "Reply", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.of(timing));
+    store.promptResponses().record(response);
     run(checkout, "git", "init", "--quiet");
     run(checkout, "git", "-c", "core.autocrlf=true", "add", ".canai");
     run(checkout, "git", "check-ignore", "--quiet", ".canai/.ticket-work/example");
@@ -102,6 +110,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     store.attachments().copyContent(ticket.id(), upload.id(), bytes);
     assertThat(bytes.toByteArray()).isEqualTo(content);
     assertThat(store.prompts().find(ticket.id(), request.id())).contains(request);
+    assertThat(store.promptResponses().find(ticket.id(), request.id())).contains(response);
   }
 
   private static void run(Path dir, String... args) throws Exception {

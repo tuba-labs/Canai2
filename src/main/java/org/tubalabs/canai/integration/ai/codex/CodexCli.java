@@ -35,7 +35,7 @@ class CodexCli {
     }
   }
 
-  ProcessBuilder process(HarnessRequest request, Path response) {
+  ProcessBuilder process(HarnessRequest request, Path response, List<String> telemetry) {
     final String sandbox = request.access() == Access.WORKSPACE_WRITE
         ? "workspace-write" : "read-only";
     final List<String> arguments = new ArrayList<>(List.of("exec",
@@ -50,6 +50,7 @@ class CodexCli {
           ? "xhigh" : choice.effort().name().toLowerCase(Locale.ROOT);
       arguments.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
     }
+    arguments.addAll(telemetry);
     arguments.add("-");
     return command(arguments).directory(request.workspace().toAbsolutePath().toFile());
   }

@@ -24,6 +24,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
@@ -109,12 +110,13 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
         Optional.empty());
     store.promptResponses().record(failure);
     assertThat(Files.readString(dir.resolve("response.yml")))
-        .doesNotContain("usedEngine", "tokenUse", "sessionId", "Process exited");
+        .doesNotContain("usedEngine", "tokenUse", "sessionId", "Process exited", "timing");
     final TicketPromptRequestDbo retry = store.prompts().create(ticket, request.type(), ENGINE,
         message, Optional.of(revision));
     final TicketPromptResponseDbo ok = failure.toBuilder().id(retry.id()).successfullyCalled(true)
         .usedEngine(Optional.of(ENGINE)).sessionId(Optional.of("session-123"))
         .tokenUse(Optional.of(new TokenUsage(9000000000L, OptionalLong.empty(), 5)))
+        .timing(Optional.of(new RunTiming(70, 20, 10, OptionalLong.of(33), OptionalLong.empty())))
         .message("Operation rejected.\n").build();
     store.promptResponses().record(ok);
     assertThatThrownBy(() -> store.promptResponses().record(failure)).isInstanceOf(
@@ -122,6 +124,9 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     open();
     assertThat(store.promptResponses().find(ticket, request.id())).contains(failure);
     assertThat(store.promptResponses().find(ticket, retry.id())).contains(ok);
+    assertThat(store.prompts().history(ticket)).filteredOn(row -> row.request().id()
+        .equals(retry.id())).singleElement().satisfies(row ->
+            assertThat(row.response().orElseThrow().timing()).isEqualTo(ok.timing()));
     assertThat(store.prompts().history(ticket)).extracting(TicketPromptExchange::response)
         .allMatch(Optional::isPresent).hasSize(2);
     // Metadata can still be read when a message cannot be decoded.

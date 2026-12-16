@@ -52,6 +52,27 @@ to `test` and `deploy` and check the saved branches to see a successful check.
    Later testing commits stay for the next release. **Abandon release** leaves both branches
    in place. Only one candidate can be open at a time. Production is outside this board.
 
+## Agent time on tickets
+
+Open **Agent time** on a ticket to see elapsed time and percentages for timed attempts,
+including retries and failures. **Breakdown by run** lists the attempts in order. Time in
+the queue and time awaiting a human reply are excluded. The UI demo's manual test tickets
+include sample implementation and merge timings.
+
+Canai timestamps Codex command events as they arrive. **Test commands** covers the entire
+recognized invocation, including any build and setup. A custom script that hides its test
+runner counts as **Other commands**. When work overlaps, test commands take precedence,
+followed by other commands and then model responses.
+
+**Model response** uses Codex sampling spans and includes network and streaming time.
+Provider-reported inference time appears separately when available. **Unattributed** includes
+startup, shutdown and gaps in telemetry. Missing model measurements stay unavailable.
+
+For each invocation Canai directs the Codex trace and metric exporters to a temporary
+loopback HTTP listener. This overrides those two exporters for that process only. The
+listener discards raw packets. Only the measured durations go into the response metadata.
+If the listener cannot start, command timing still works.
+
 ## Original project milestones
 
 The first milestone is a Spring Boot app that starts on Java 21 and whose Maven build checks

@@ -30,6 +30,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
@@ -54,6 +55,7 @@ public class TicketHarnessRunner {
     final Path directory = runtime.path().resolve("runs").resolve(board.id())
         .resolve(request.ticketId().value()).resolve(request.id().toString());
     final HarnessResult result;
+    Optional<RunTiming> timing = Optional.empty();
     try {
       final Harness harness = harnesses.find(request.requestedEngine().harness())
           .filter(Harness::enabled)
@@ -72,17 +74,19 @@ public class TicketHarnessRunner {
         throw e;
       } finally {
         progress.stop(board.id(), request, run);
+        timing = run.timing();
       }
     } catch (final AgentException e) {
       if (!Thread.currentThread().isInterrupted()) {
         record.accept(failed(request, e.getCause() instanceof TimeoutException
-            ? e.getMessage() : "Ticket execution failed. See the harness run log."));
+            ? e.getMessage() : "Ticket execution failed. See the harness run log.")
+            .toBuilder().timing(timing).build());
       }
       throw e;
     }
     record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
-        Optional.empty()));
+        Optional.empty(), timing));
     return prompt.validateReply(result.response());
   }
 

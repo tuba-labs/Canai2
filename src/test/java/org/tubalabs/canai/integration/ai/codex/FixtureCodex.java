@@ -70,6 +70,9 @@ public final class FixtureCodex {
   private static void respond(Path response, String prompt)
       throws IOException, InterruptedException {
     System.out.println("""
+        {"type":"item.started","item":{"type":"command_execution","id":"a","command":"mvn test"}}
+        """);
+    System.out.println("""
         {"type":"item.completed","item":{"type":"agent_message","text":"{\\"progress\\":55}"}}""");
     final Path release = response.resolveSibling("release");
     final long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
@@ -79,6 +82,9 @@ public final class FixtureCodex {
       }
       Thread.sleep(10);
     }
+    System.out.println("""
+        {"type":"item.completed","item":{"type":"command_execution","id":"a","exit_code":1}}
+        """);
     Files.writeString(response, "Reply to " + prompt);
     System.out.println(
         "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":9,"

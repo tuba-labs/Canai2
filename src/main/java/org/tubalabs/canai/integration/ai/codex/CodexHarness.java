@@ -15,6 +15,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.TokenCost;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 
 /** Records the prompt, stdout, stderr and final response for a Codex invocation. */
@@ -72,14 +74,25 @@ public class CodexHarness implements Harness {
     }
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
-      final Process process = cli.process(request, files.response())
-          .redirectInput(files.prompt().toFile())
-          .redirectOutput(files.stdout().toFile())
-          .redirectError(files.stderr().toFile())
-          .start();
-      return new CodexRun(process, files, json);
+      return launch(request, files);
     } catch (final IOException e) {
       throw new AgentException("Could not start Codex for run " + request.runDirectory(), e);
+    }
+  }
+
+  private CodexRun launch(HarnessRequest request, CodexRunFiles files) throws IOException {
+    final CodexTiming timing = new CodexTiming();
+    final Optional<CodexTelemetry> telemetry = CodexTelemetry.open(json, timing);
+    try {
+      final List<String> options = telemetry.map(CodexTelemetry::options).orElseGet(List::of);
+      final Process process = cli.process(request, files.response(), options)
+          .redirectInput(files.prompt().toFile())
+          .redirectError(files.stderr().toFile())
+          .start();
+      return new CodexRun(process, files, json, timing, telemetry);
+    } catch (final IOException | RuntimeException e) {
+      telemetry.ifPresent(CodexTelemetry::close);
+      throw e;
     }
   }
 
