@@ -16,6 +16,7 @@ public record TicketDraft(
     @NonNull String text,
     @NonNull TicketPriority priority,
     boolean ready,
+    boolean skipDesign,
     @NonNull EngineChoice designEngine,
     @NonNull EngineChoice implementationEngine,
     @NonNull String branchSuffix,
@@ -32,7 +33,7 @@ public record TicketDraft(
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
       EngineChoice designEngine, EngineChoice implementationEngine, String branchSuffix,
       Optional<TicketId> candidateId) {
-    this(title, text, priority, ready, designEngine, implementationEngine, branchSuffix,
+    this(title, text, priority, ready, false, designEngine, implementationEngine, branchSuffix,
         candidateId, Optional.empty(), Optional.empty());
   }
 
@@ -52,7 +53,7 @@ public record TicketDraft(
     final Optional<Instant> suggestedAt = release.tagName()
         .equals(ReleaseCandidate.suggestTag(openedAt, candidateId))
         ? Optional.of(openedAt) : Optional.empty();
-    return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, design,
+    return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, false, design,
         implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt);
   }
 
@@ -65,7 +66,8 @@ public record TicketDraft(
         : releaseCandidate.map(fields -> fields.toBuilder().tagName(
             ReleaseCandidate.suggestTag(releaseTagSuggestedAt.orElseThrow(), id)).build());
     return new TicketDbo(id, 1, release.map(ReleaseCandidate::title).orElse(title), text, priority,
-        TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, created,
-        Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix), type(), release);
+        TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, skipDesign,
+        created, Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix), type(),
+        release);
   }
 }

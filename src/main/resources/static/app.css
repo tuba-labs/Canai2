@@ -1171,7 +1171,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   resize: vertical;
 }
 .ticket-goal-input button[hidden], [data-add-goal][hidden] { display: none; }
-.ticket-registration-actions, .ticket-registration-buttons {
+.ticket-registration-actions, .ticket-registration-options, .ticket-registration-buttons {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

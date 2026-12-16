@@ -20,6 +20,7 @@ record TicketRegistrationForm(
     String branchSuffix,
     String priority,
     String ready,
+    String skipDesign,
     TicketEngineSelection designEngine,
     TicketEngineSelection implementationEngine,
     List<String> categoryIds,
@@ -39,7 +40,7 @@ record TicketRegistrationForm(
 
   static TicketRegistrationForm empty(Optional<EngineChoice> defaultDesign,
       Optional<EngineChoice> defaultImplementation) {
-    return new TicketRegistrationForm("", "", "", TicketPriority.MEDIUM.name(), null,
+    return new TicketRegistrationForm("", "", "", TicketPriority.MEDIUM.name(), null, null,
         defaultDesign.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         defaultImplementation.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         List.of(), null);
@@ -48,6 +49,7 @@ record TicketRegistrationForm(
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds) {
     return new TicketRegistrationForm(ticket.title(), ticket.text(),
         TicketBranchName.suffix(ticket), ticket.priority().name(), Boolean.toString(ticket.ready()),
+        Boolean.toString(ticket.skipDesign()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds, null);
   }
@@ -63,7 +65,7 @@ record TicketRegistrationForm(
         preserve unrelated changes, and verify the repository state afterward.
         """.formatted(ticket.id().value(), branch);
     return new TicketRegistrationForm("Check merge cleanup for " + ticket.id().value(), text, "",
-        TicketPriority.EMERGENCY.name(), null,
+        TicketPriority.EMERGENCY.name(), null, null,
         design.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         implementation.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         List.of(), null);
@@ -90,13 +92,18 @@ record TicketRegistrationForm(
     if (ready != null && !"true".equals(ready) && !"false".equals(ready)) {
       binding.rejectValue("ready", "invalid");
     }
+    if (skipDesign != null && !"true".equals(skipDesign) && !"false".equals(skipDesign)) {
+      binding.rejectValue("skipDesign", "invalid");
+    }
     final Optional<EngineChoice> design = withDefault(designEngine, defaultDesign)
         .choice("designEngine", harnesses, binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
-    return binding.hasErrors() ? Optional.empty() : Optional.of(new TicketDraft(title,
-        description, selected.orElseThrow(), "true".equals(ready), design.orElseThrow(),
-        implementation.orElseThrow(), branchSuffix));
+    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
+        .title(title).text(description).priority(selected.orElseThrow()).branchSuffix(branchSuffix)
+        .ready("true".equals(ready)).skipDesign("true".equals(skipDesign))
+        .designEngine(design.orElseThrow()).implementationEngine(implementation.orElseThrow())
+        .build());
   }
 
   private static TicketEngineSelection withDefault(TicketEngineSelection selection,

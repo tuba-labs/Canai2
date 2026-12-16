@@ -35,13 +35,13 @@ final class TicketWorkEligibility {
         || value.child().filter(child -> !child.canRecover(now)).isPresent()).isPresent();
   }
 
-  static boolean canDesign(TicketMetadata ticket, Set<String> available) {
-    return available.contains(ticket.suggestedDesignEngine().harness());
+  static TicketSubState initialStep(TicketMetadata ticket) {
+    return ticket.skipDesign() ? STEPS.IMPLEMENTING : STEPS.DESIGNING;
   }
 
   static boolean canContinue(TicketMetadata ticket, TicketSubState step, Set<String> available) {
     if (step == STEPS.DESIGNING) {
-      return canDesign(ticket, available);
+      return available.contains(ticket.suggestedDesignEngine().harness());
     }
     return step == STEPS.IMPLEMENTING
         && available.contains(ticket.suggestedImplementationEngine().harness());

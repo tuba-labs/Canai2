@@ -73,6 +73,9 @@ final class TicketHeaders {
         supplyEngine(fields, implementation, settings.suggestedImplementationEngine());
       }
     }
+    if (!fields.has("skipDesign")) {
+      fields.put("skipDesign", false);
+    }
     final TicketMetadata data = TicketYaml.bind(fields, TicketMetadata.class);
     if (!directory.equals(location(data))) {
       throw new IOException("Ticket ID or completion date differs from its directory.");

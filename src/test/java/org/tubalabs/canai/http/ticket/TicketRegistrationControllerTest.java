@@ -599,12 +599,13 @@ class TicketRegistrationControllerTest {
     final MockHttpServletRequestBuilder save = multipart(path + "/edit")
         .file(new MockMultipartFile("attachments", "new.txt", null, new byte[]{3}));
     mvc.perform(edit(save, page, original.version())
-            .param("branchSuffix", "editor_2")
+            .param("branchSuffix", "editor_2").param("skipDesign", "true")
             .param("retainedAttachments", keep.id().toString())
             .param("goals", "Updated goal", "New goal").param("goalIds", goal.id().toString(), ""))
         .andExpect(redirectedUrl(path));
 
     final TicketDbo updated = store.tickets().find(id).orElseThrow();
+    assertThat(updated.skipDesign()).isTrue();
     assertThat(updated.title()).isEqualTo("Edited title");
     assertThat(updated.branchName()).isEqualTo("canai/" + id.value() + "_editor_2");
     assertThat(updated.version()).isEqualTo(original.version() + 1);
@@ -616,7 +617,9 @@ class TicketRegistrationControllerTest {
         .containsExactlyInAnyOrder("keep.txt", "new.txt");
     assertThat(store.attachments().find(id, keep.id())).contains(keep);
 
-    final MvcResult current = mvc.perform(get(path)).andReturn();
+    final MvcResult current = mvc.perform(get(path))
+        .andExpect(content().string(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*")))
+        .andReturn();
     store.goals().edit(id, goal.id(), 0, "Changed independently");
     final MvcResult stale = mvc.perform(edit(post(path + "/edit"), current, updated.version()))
         .andReturn();
@@ -844,6 +847,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(withToken(multipart("/r/validation/tickets")
             .file(new MockMultipartFile("attachments", "retry.txt", null, new byte[]{1})), page)
             .param("title", "Two\nlines").param("priority", "INVALID").param("ready", "true")
+            .param("skipDesign", "true")
             .param("branchSuffix", "x".repeat(51))
             .param("goals", "Keep the goal, including this comma.")
             .param("description", "\n**Draft** <literal>\n"))
@@ -853,6 +857,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("id=\"ticket-branch-error\"")))
         .andExpect(content().string(containsString("\n\n**Draft** &lt;literal&gt;")))
         .andExpect(content().string(containsString("name=\"ready\" value=\"true\" checked")))
+        .andExpect(content().string(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*")))
         .andExpect(content().string(containsString("Keep the goal, including this comma.")))
         .andExpect(content().string(containsString("Select your attachments again")));
     assertThat(services(boards, all, "validation").listActive()).isEmpty();
@@ -865,14 +870,20 @@ class TicketRegistrationControllerTest {
     registerBoard("repeat", "Repeat", true);
     final MvcResult page = mvc.perform(get("/r/repeat/tickets/new")).andReturn();
     final MvcResult saved = mvc.perform(submit(page, "repeat").param("title", "Save as To do")
-            .param("priority", "LOW").param("registerAnother", "true"))
+            .param("priority", "LOW").param("skipDesign", "true").param("registerAnother", "true"))
         .andExpect(redirectedUrl("/r/repeat/tickets/new"))
         .andReturn();
     assertThat(services(boards, all, "repeat").listActive()).singleElement()
-        .satisfies(ticket -> assertThat(ticket.ready()).isFalse());
+        .satisfies(ticket -> {
+          assertThat(ticket.ready()).isFalse();
+          assertThat(ticket.skipDesign()).isTrue();
+        });
     mvc.perform(get("/r/repeat/tickets/new").flashAttrs(saved.getFlashMap()))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("registered.")))
+        .andExpect(content().string(matchesPattern("(?s).*Mark ready.*name=\"skipDesign\""
+            + "[^>]*>\\s*Skip design.*")))
+        .andExpect(content().string(not(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*"))))
         .andExpect(content().string(matchesPattern("(?s).*id=\"ticket-title\"[^>]*value=\"\".*")))
         .andExpect(content().string(matchesPattern(DEFAULT_PRIORITY)));
   }
