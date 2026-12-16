@@ -2,6 +2,8 @@ package org.tubalabs.canai.integration.git;
 
 /** Validates short names that will be used under refs/heads or refs/tags. */
 public final class GitRefNames {
+  static final String TICKET_BASES = "refs/canai/bases/";
+
   private GitRefNames() {
   }
 

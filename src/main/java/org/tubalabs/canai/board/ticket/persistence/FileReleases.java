@@ -44,6 +44,13 @@ public final class FileReleases {
     return TicketYaml.read(board.files(), pointer(), ActiveReleaseDbo.class);
   }
 
+  /** Clears a failed release start while the release and its To do ticket are locked. */
+  void clearDraftPointer(TicketId id) throws IOException {
+    if (board.files().regular(pointer()) && id.equals(read().ticketId())) {
+      Files.deleteIfExists(pointer());
+    }
+  }
+
   public synchronized Optional<TicketMetadata> active() {
     return board.indexed(() -> {
       if (!board.files().regular(pointer())) {

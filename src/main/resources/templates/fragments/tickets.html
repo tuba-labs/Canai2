@@ -63,6 +63,7 @@
       <button class="secondary-action" type="submit"
               th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Start release</button>
     </form>
+    <a th:replace="~{fragments/tickets :: deleteLink(${ticket}, 'board')}"></a>
   </li>
 </ul>
 <th:block th:fragment="priority(ticket, from)">
@@ -108,6 +109,11 @@
     <span th:text="${ticket.status.name() == 'TEST' ? 'Ready for history' : 'Ready'}">Ready</span>
   </button>
 </form>
+<a class="ticket-delete-link" th:fragment="deleteLink(ticket, from)"
+   th:if="${ticket != null && ticket.status.name() == 'TODO'}"
+   th:href="@{/r/{id}/tickets/{key}/delete(id=${board.id},key=${ticket.id.value},from=${from})}">
+  Delete ticket…
+</a>
 <th:block th:fragment="actionFields(ticket, from)">
   <input type="hidden" name="ticketToken" th:value="${ticketToken}">
   <input type="hidden" name="version" th:value="${ticket.version}">

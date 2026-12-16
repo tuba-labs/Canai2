@@ -6,9 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.integration.git.GitTicketRefs.Match;
+import org.tubalabs.canai.integration.git.GitTicketRefs.Origin;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Tag("manual-integration")
@@ -47,6 +52,74 @@ class GitTicketWorkspaceIT {
         "unexpected");
     assertThatThrownBy(() -> reopened.publish(board, resume, "Protected changes"))
         .isInstanceOf(GitCheckoutException.class).hasMessageContaining("Canai board data");
+  }
+
+  @Test
+  void readsBoardWorkspaceAndRemoteTicketRefsWithoutChangingThem() throws IOException {
+    final Path board = repository("probe board");
+    final Path workspace = repository("probe workspace");
+    final Path remote = temporary.resolve("probe remote.git");
+    git(board, "clone", "--bare", "--", board.toString(), remote.toString());
+    final GitRemote access = new GitRemote(remote.toString(), Optional.empty(), Optional.empty());
+    final GitTicketRefs probe = new GitTicketRefsCli();
+    final String branch = "canai/CA-261206-ABCDEF";
+    final String previous = branch + "_previous";
+    final String shared = branch + "_shared";
+    final Set<String> sharedBranches = Set.of(shared);
+    final Predicate<String> owned = name -> name.equals(branch) || name.startsWith(branch + "_");
+
+    git(board, "branch", shared);
+    final String originalHead = git(board, "rev-parse", "HEAD");
+    final String originalRefs = git(board, "show-ref");
+    assertThat(probe.find(board, workspace, () -> access, owned, sharedBranches)).isEmpty();
+
+    git(board, "branch", previous);
+    assertThat(probe.find(board, workspace, () -> access, owned, sharedBranches))
+        .contains(new Match(previous, Origin.BOARD));
+    git(board, "update-ref", "-d", "refs/heads/" + previous);
+
+    git(workspace, "branch", branch);
+    assertThat(probe.find(board, workspace, () -> access, owned, sharedBranches))
+        .contains(new Match(branch, Origin.WORKSPACE));
+    git(workspace, "update-ref", "-d", "refs/heads/" + branch);
+
+    git(remote, "update-ref", "refs/heads/" + branch, originalHead);
+    assertThat(probe.find(board, temporary.resolve("absent"), () -> access, owned, sharedBranches))
+        .contains(new Match(branch, Origin.REMOTE));
+    git(remote, "update-ref", "-d", "refs/heads/" + branch);
+
+    final String reservation = "refs/canai/bases/" + previous;
+    git(board, "update-ref", reservation, originalHead);
+    assertThat(probe.find(board, workspace, () -> access, owned, sharedBranches))
+        .contains(new Match(previous, Origin.RESERVATION));
+    assertThat(git(board, "rev-parse", reservation)).isEqualTo(originalHead);
+    git(board, "update-ref", "-d", reservation);
+    assertThat(git(board, "show-ref")).isEqualTo(originalRefs);
+    assertThat(board.resolve(".git/FETCH_HEAD")).doesNotExist();
+  }
+
+  @Test
+  void treatsUnreadableRefSourcesAsAnInconclusiveCheck() throws IOException {
+    final Path board = repository("probe board");
+    final Path unknownRemote = temporary.resolve("missing remote.git");
+    final GitRemote access = new GitRemote(unknownRemote.toString(), Optional.empty(),
+        Optional.empty());
+    final GitTicketRefs probe = new GitTicketRefsCli();
+    final Path invalidWorkspace = Files.createDirectory(board.resolve("broken checkout"));
+    final Predicate<String> owned = "canai/CA-261206-ABCDEF"::equals;
+    assertThatThrownBy(() -> probe.find(board, invalidWorkspace, () -> access, owned, Set.of()))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("local ticket refs");
+    assertThatThrownBy(() -> probe.find(board, temporary.resolve("absent"), () -> access,
+        owned, Set.of())).isInstanceOf(GitCheckoutException.class)
+        .hasMessageContaining("remote ticket heads");
+  }
+
+  private Path repository(String name) throws IOException {
+    final Path directory = Files.createDirectory(temporary.resolve(name));
+    git(directory, "init", "-b", "main");
+    git(directory, "-c", "user.name=Canai test", "-c", "user.email=canai-test@example.invalid",
+        "commit", "--allow-empty", "-m", "Start");
+    return directory;
   }
 
   private static String git(Path directory, String... arguments) {

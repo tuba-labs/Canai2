@@ -20,7 +20,7 @@ final class GitTicketCli implements GitTicketWorkspace {
     if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(deploymentCommit)) {
       throw new GitCheckoutException("An exact deployment commit and ticket branch are required.");
     }
-    final String pin = "refs/canai/bases/" + branch;
+    final String pin = GitRefNames.TICKET_BASES + branch;
     final Optional<String> pinned = ref(board, pin);
     final boolean exists = Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS);
     if (starting && (exists || pinned.isPresent()

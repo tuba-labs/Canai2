@@ -86,6 +86,43 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
   }
 
   @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void journalsAnInterruptedWholeTicketDeletion() throws IOException {
+    final TicketDbo ticket = create();
+    final TicketDbo unrelated = create();
+    final Path dir = active(ticket.id());
+    final Path pending = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
+    final String text = "Keep this attachment during recovery";
+    final TicketAttachmentDbo attachment = store.attachments().add(ticket.id(), "Tester",
+        "notes.txt", "text/plain", new ByteArrayInputStream(text.getBytes(UTF_8)));
+    assertThat(store.tickets().listActive()).contains(ticket.metadata(), unrelated.metadata());
+
+    try (final FileInputStream handle = new FileInputStream(dir.resolve("ticket.yml").toFile())) {
+      assertThat(handle.read()).isNotNegative();
+      assertThatThrownBy(() -> store.deletion().delete(ticket.id(), ticket.version(), ignored -> {}))
+          .isInstanceOf(TicketStorageException.class);
+    }
+    assertThat(Files.readString(pending.resolve("plan.yml")))
+        .contains("delete", "tickets/" + ticket.id());
+    assertThat(pending.resolve("committed")).doesNotExist();
+    assertThat(dir.resolve("ticket.yml")).exists();
+    open();
+    assertThat(store.tickets().listActive()).containsExactly(unrelated.metadata());
+    assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
+
+    Files.move(pending, checkout.resolve("reviewed-deletion"));
+    store.refresh();
+    assertThat(store.tickets().find(ticket.id())).contains(ticket);
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    store.attachments().copyContent(ticket.id(), attachment.id(), bytes);
+    assertThat(bytes.toString(UTF_8)).isEqualTo(text);
+    store.deletion().delete(ticket.id(), ticket.version(), ignored -> {});
+    assertThat(dir).doesNotExist();
+    assertThat(archived(ticket.id())).doesNotExist();
+    assertThat(store.problems()).isEmpty();
+  }
+
+  @Test
   void gitCheckoutPreservesUploadBytesAndExactPromptLineEndings() throws Exception {
     final TicketDbo ticket = create();
     final byte[] content = "text upload\nwith\r\nmixed endings\n".getBytes(UTF_8);

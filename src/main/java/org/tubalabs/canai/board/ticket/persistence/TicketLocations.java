@@ -114,6 +114,10 @@ final class TicketLocations {
     locations.put(id, List.of(directory));
   }
 
+  void deleted(TicketId id) {
+    locations.remove(id);
+  }
+
   private static YearMonth parseMonth(Path directory) {
     final String name = directory.getFileName().toString();
     if (!name.matches("[0-9]{4}-[0-9]{2}")) {

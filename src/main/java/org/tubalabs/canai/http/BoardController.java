@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -78,6 +79,8 @@ class BoardController {
                 .ifPresent(item -> attention.put(ticket.id(), item));
           } catch (final TicketDataException e) {
             attention.put(ticket.id(), TicketAttentionView.unreadable(ticket));
+          } catch (final NoSuchElementException e) {
+            // The ticket was deleted after it was listed.
           }
         }
       }
