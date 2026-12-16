@@ -52,6 +52,13 @@ to `test` and `deploy` and check the saved branches to see a successful check.
    Later testing commits stay for the next release. **Abandon release** leaves both branches
    in place. Only one candidate can be open at a time. Production is outside this board.
 
+## Unattended Codex approvals
+
+Use a Codex CLI that lists `--approve-for-me` in `codex exec --help`. Canai uses it for
+workspace-write runs. Commands outside the sandbox need approval from the automatic
+reviewer, which can deny them. Read-only runs keep `--sandbox read-only`. These options
+apply per invocation and leave the user's Codex settings unchanged.
+
 ## Agent time on tickets
 
 Open **Agent time** on a ticket to see elapsed time and percentages for timed attempts,
