@@ -227,6 +227,9 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
+    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Implementing · ~55%")))
+        .andExpect(content().string(not(containsString("ticket-progress.js"))));
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))

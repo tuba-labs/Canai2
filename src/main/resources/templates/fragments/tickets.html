@@ -10,8 +10,11 @@
       <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
          th:text="${ticket.title}"></a>
       <span th:if="${ticket.ticketSubState.isPresent()}"
-            th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-            th:text="${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))}">
+            th:with="stage=${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))},
+                     estimate=${estimates.get(ticket.id.value)}"
+            th:attr="data-progress-ticket=${ticket.id.value}"
+            th:title="${estimate != null ? 'Agent estimate for this step' : null}"
+            th:text="${estimate == null ? stage : stage + ' · ~' + estimate.percent + '%'}">
       </span>
     </li>
   </ul>
@@ -70,7 +73,8 @@
   </ul>
 </section>
 <th:block th:fragment="priority(ticket, from)">
-  <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}">
+  <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}"
+           th:id="|priority-${ticket.id.value}|">
     <summary th:with="label=|${#strings.capitalize(#strings.toLowerCase(ticket.priority.name()))} priority|"
              th:title="${label}" th:attr="aria-label=|Change ${#strings.toLowerCase(label)}|">
       <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
