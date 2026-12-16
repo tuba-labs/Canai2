@@ -14,7 +14,7 @@ import org.tubalabs.canai.problems.ProblemProvider;
 
 @Component
 @RequiredArgsConstructor
-class BoardTicketProblems implements ProblemProvider {
+public class BoardTicketProblems implements ProblemProvider {
   private final BoardBaseService boards;
   private final BoardMemoryManager memories;
   private final BoardTicketManager tickets;
@@ -30,14 +30,18 @@ class BoardTicketProblems implements ProblemProvider {
     }
     for (final BoardBaseDbo board : registered) {
       try {
-        final TicketGitRepoStorage store = tickets.forBoard(board);
-        store.problems().forEach(problem -> problems.add(scoped(board, problem)));
-        store.unresolvedMemories(memories.forBoard(board))
-            .forEach(problem -> problems.add(scoped(board, problem)));
+        forBoard(board).forEach(problem -> problems.add(scoped(board, problem)));
       } catch (final IOException e) {
         problems.add(new Problem(board.id() + "/tickets", e.getMessage(), ProblemLevel.WARN));
       }
     }
+    return List.copyOf(problems);
+  }
+
+  public List<Problem> forBoard(BoardBaseDbo board) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final List<Problem> problems = new ArrayList<>(store.problems());
+    problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
     return List.copyOf(problems);
   }
 

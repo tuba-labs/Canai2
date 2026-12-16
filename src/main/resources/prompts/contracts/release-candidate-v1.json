@@ -3,9 +3,9 @@
   "examples": [
     {
       "outcome": "released",
-      "summary": "Promoted the selected testing revision and published both tags.",
+      "summary": "Verified deployment checkout and fast-forward.",
       "sourceCommit": "a5b462c0123456789abcdef0123456789abcdef0",
-      "targetCommit": "fedcba9876543210fedcba9876543210fedcba98"
+      "targetCommit": "a5b462c0123456789abcdef0123456789abcdef0"
     }
   ],
   "oneOf": [

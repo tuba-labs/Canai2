@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HookProblemDbo;
+import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.HookCommand;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -29,6 +32,7 @@ class TicketStageHooks {
   private final BoardHookSettings commands;
   private final BoardSettingsManager settings;
   private final CanaiRuntimeDirectory runtime;
+  private final HookProblems problems;
 
   void run(TicketExecution execution, TicketHook hook, long stageVersion, Path workspace,
       PromptWork work) {
@@ -43,15 +47,25 @@ class TicketStageHooks {
       final ProcessBuilder builder = command.process(values).directory(workspace.toFile())
           .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(
               logFile.toFile()));
-      execute(execution, builder, settings.hookTimeout(), hook, logFile);
+      execute(execution, builder, settings.hookTimeout()).ifPresent(reason -> {
+        log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
+        report(execution, hook, stageVersion, reason);
+      });
     } catch (final FileAlreadyExistsException ignored) {
-      // The hook was already started for this stage entry.
+      // Each stage entry owns one log. A resumed worker must not repeat its side effects.
     } catch (final InterruptedException e) {
+      report(execution, hook, stageVersion, "Hook interrupted.");
       Thread.currentThread().interrupt();
       log.warn("Stage hook {} interrupted for {}", hook, execution.id());
     } catch (final IOException | RuntimeException e) {
+      report(execution, hook, stageVersion, "Could not run the hook. Check the Canai log.");
       log.warn("Stage hook {} failed for {}", hook, execution.id(), e);
     }
+  }
+
+  private void report(TicketExecution execution, TicketHook hook, long version, String reason) {
+    problems.record(execution.board(), new HookProblemDbo(execution.id(), hook, version,
+        Instant.now().toEpochMilli(), reason));
   }
 
   private Path claim(TicketExecution execution, TicketHook hook, long stageVersion)
@@ -73,19 +87,17 @@ class TicketStageHooks {
     return execution.owned(() -> context.values(variables));
   }
 
-  private static void execute(TicketExecution execution, ProcessBuilder builder, Duration timeout,
-      TicketHook hook, Path logFile) throws IOException, InterruptedException {
+  private static Optional<String> execute(TicketExecution execution, ProcessBuilder builder,
+      Duration timeout) throws IOException, InterruptedException {
     final Process process = builder.start();
     try {
       execution.track(process.toHandle(), timeout);
       process.getOutputStream().close();
       if (!process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS)) {
-        log.warn("Stage hook {} timed out for {} after {} seconds. See {}", hook, execution.id(),
-            timeout.toSeconds(), logFile);
-      } else if (process.exitValue() != 0) {
-        log.warn("Stage hook {} exited with status {} for {}. See {}", hook, process.exitValue(),
-            execution.id(), logFile);
+        return Optional.of("Timed out after " + timeout.toSeconds() + " seconds.");
       }
+      return process.exitValue() == 0 ? Optional.empty()
+          : Optional.of("Exited with status " + process.exitValue() + ".");
     } finally {
       if (process.isAlive()) {
         final List<ProcessHandle> children = process.descendants().toList();

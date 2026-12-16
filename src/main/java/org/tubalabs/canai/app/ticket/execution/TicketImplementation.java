@@ -1,21 +1,17 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
-import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
-import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.hooks.TicketHook;
-import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -28,36 +24,21 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 @RequiredArgsConstructor
 @Slf4j
 class TicketImplementation {
-  private final BoardSettingsManager settings;
   private final TicketStepAttempts attempts;
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final GitTicketWorkspace git;
-  private final CanaiRuntimeDirectory runtime;
 
-  void run(TicketExecution execution, Path board) throws IOException {
+  void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
     final TicketDbo ticket = execution.ticket();
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
-    final Path directory = runtime.path().resolve("runs").resolve(execution.board().id())
-        .resolve(ticket.id().value()).resolve("workspace");
-    final boolean resuming = Files.isDirectory(directory)
-        && TicketStepHistory.hasAttempts(execution, ticket);
+    final Path directory = checkout.directory();
+    final boolean resuming = ticket.responseVersion() > 0
+        || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
-    final PromptWork work = PromptWork.builder().progress(history.progress(execution, ticket))
-        .boardCheckout(Optional.of(board.toString())).build();
-    final Checkout checkout;
-    try {
-      checkout = open(execution, board, directory, ticket);
-    } catch (final GitCheckoutException e) {
-      if (Thread.currentThread().isInterrupted()) {
-        throw e;
-      }
-      log.warn("Could not open the implementation workspace for {}", ticket.id(), e);
-      attempts.reject(execution, ticket, invocation(ticket, type, work, directory),
-          "Canai could not open the ticket branch. Check the deployment branch and the run log.");
-      return;
-    }
-    final PromptWork context = work.toBuilder().sourceRef(Optional.of(checkout.head())).build();
+    final PromptWork context = PromptWork.builder().progress(history.progress(execution, ticket))
+        .boardCheckout(Optional.of(board.toString())).sourceRef(Optional.of(checkout.head()))
+        .build();
     hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, directory, context);
     TicketExecution.checkInterrupted();
     final Optional<Result> result =
@@ -67,27 +48,20 @@ class TicketImplementation {
     }
   }
 
-  private Checkout open(TicketExecution execution, Path board, Path directory, TicketDbo ticket)
-      throws IOException {
-    final BoardBranches branches = settings.loadBranches(execution.board());
-    final String branch = ticket.branchName().isEmpty()
-        ? TicketBranchName.NAMESPACE + ticket.id().value() : ticket.branchName();
-    if (branches.testingBranch().filter(branch::equals).isPresent()) {
-      throw new GitCheckoutException("The ticket branch is the testing branch.");
-    }
-    return git.open(board, directory, branch, branches.deploymentBranch()
-        .orElseThrow(() -> new GitCheckoutException("Set the board's deployment branch.")));
-  }
-
   private void apply(TicketExecution execution, Path board, Checkout checkout, long entry,
       PromptWork context, Result result) {
     if (!(result.reply() instanceof PromptReply.Implementation)) {
       TicketStepOutcome.park(execution, result);
       return;
     }
+    final String source;
     try {
       execution.owned(() -> null);
-      git.publish(board, checkout, "Implement ticket " + execution.id().value());
+      source = git.publish(board, checkout, "Implement ticket " + execution.id().value());
+      if (execution.store().tested(execution.id(), execution.ticket().responseVersion())
+          .map(TicketMergeDbo::source).filter(source::equals).isPresent()) {
+        throw new GitCheckoutException("The correction did not change the ticket branch.");
+      }
     } catch (final GitCheckoutException e) {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
@@ -99,11 +73,12 @@ class TicketImplementation {
     }
     hooks.run(execution, TicketHook.END_IMPLEMENTATION, entry, checkout.directory(), context);
     TicketExecution.checkInterrupted();
-    final TicketDbo test = execution.owned(() -> execution.store().tickets().saveTicket(
-        execution.ticket().toBuilder().status(TicketStatus.TEST).ticketSubState(Optional.empty())
-            .ready(false).build()));
-    hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, test.version(), checkout.directory(),
-        context);
+    execution.owned(() -> {
+      final TicketDbo next = execution.ticket().toBuilder().ready(true)
+          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
+      return execution.store().beginIntegration(next, new TicketMergeDbo(execution.id(),
+          TicketMergeDbo.key(execution.id()), source, Optional.empty(), Optional.empty()));
+    });
   }
 
   private static Invocation invocation(TicketDbo ticket, PromptType type, PromptWork work,

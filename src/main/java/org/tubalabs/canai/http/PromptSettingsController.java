@@ -83,6 +83,7 @@ class PromptSettingsController {
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("prompts", catalog.types().stream().map(catalog::definition).toList())
         .addObject("placeholders", placeholderHelp.forType(type))
+        .addObject("sharedInstructions", catalog.instructions(type))
         .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()))
         .addObject("updates", updates)
         .addObject("review", review)

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -14,11 +15,13 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 
 final class CodexRun implements HarnessRun {
   private final ProcessHandle child;
+  private final CodexProgress progress;
   private final CompletionStage<HarnessResult> completion;
   private CompletableFuture<Void> stopping;
 
   CodexRun(Process process, CodexRunFiles files, ObjectMapper json) {
     child = process.toHandle();
+    progress = new CodexProgress(files.stdout(), json);
     completion = process.onExit()
         .thenApplyAsync(
             exited -> finish(exited.exitValue(), files, json), Thread::startVirtualThread)
@@ -28,6 +31,11 @@ final class CodexRun implements HarnessRun {
   @Override
   public CompletionStage<HarnessResult> completion() {
     return completion;
+  }
+
+  @Override
+  public OptionalInt progress() {
+    return child.isAlive() ? progress.read() : OptionalInt.empty();
   }
 
   @Override

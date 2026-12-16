@@ -16,7 +16,12 @@ public sealed interface TicketSubState permits TicketStatus.Running.Step {
   @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
   static TicketSubState valueOf(String name) {
     final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
-    return List.of(steps.DESIGNING, steps.IMPLEMENTING, steps.MERGING, steps.CANCELING, steps.DONE)
+    if (name.equals("FREEZING") || name.equals("FREEZE_FAILED")) {
+      return steps.PREPARATION_FAILED;
+    }
+    return List.of(steps.DESIGNING, steps.IMPLEMENTING, steps.MERGING, steps.CANCELING, steps.DONE,
+        steps.PREPARING_RELEASE, steps.PREPARATION_FAILED, steps.AWAITING_ACCEPTANCE,
+        steps.RELEASING, steps.ARCHIVING, steps.REVERTING)
         .stream()
         .filter(step -> step.name().equals(name)).findFirst()
         .orElseThrow(() -> new IllegalArgumentException("Unknown ticket substate: " + name));

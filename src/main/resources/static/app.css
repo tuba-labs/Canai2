@@ -159,6 +159,39 @@ h1 {
   margin-bottom: .75rem;
 }
 
+.ticket-merge-result { flex-wrap: wrap; overflow-wrap: anywhere; }
+.branch-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .85rem;
+  padding: .65rem .85rem;
+  border-inline-start: 3px solid #ad6633;
+  background: #fff5e6;
+  overflow-wrap: anywhere;
+}
+.branch-warning h2 { font-size: 1rem; margin: 0 0 .15rem; }
+.branch-warning p { font-size: .9rem; margin: 0; }
+.branch-warning .settings-note { margin-top: .25rem; }
+#branches code { overflow-wrap: anywhere; }
+
+.active-release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .8rem 1rem;
+  margin-bottom: .9rem;
+  background: var(--selected);
+  border-inline-start: 4px solid var(--green);
+  overflow-wrap: anywhere;
+}
+.active-release h2 { margin: 0 0 .15rem; font-size: 1.05rem; }
+.active-release code { font-size: .86rem; }
+.active-release .ticket-feedback-actions { margin: 0; }
 .board-toolbar { justify-content: flex-start; }
 .board-toolbar .board-settings-link { margin-inline-start: auto; }
 
@@ -942,6 +975,7 @@ h1 {
 .ticket-timeline li { padding-block: .2rem; font-size: .92rem; }
 .ticket-timeline time { display: block; color: var(--muted); font-size: .82rem; }
 .ticket-feedback { margin-block-start: .75rem; }
+.ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ticket-feedback-section { padding-block: .8rem; scroll-margin-block-start: 1rem; }
 .ticket-feedback-section + .ticket-feedback-section { border-top: 1px solid var(--line); }
 .ticket-feedback-section h2 { margin-bottom: .4rem; font-size: 1.05rem; }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createHookSettings;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
+import static org.tubalabs.canai.app.settings.BoardSettingsFixture.hookProblems;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,7 +64,8 @@ class TicketStageHooksIT {
     commands.save(board, new BoardHookSettingsDbo(Map.of(TicketHook.BEGIN_DESIGN,
         new Hook(true, "powershell.exe -NoProfile -NonInteractive -Command "
             + "\"Start-Sleep -Seconds 15\""))));
-    final TicketStageHooks hooks = new TicketStageHooks(commands, settings, runtime);
+    final TicketStageHooks hooks = new TicketStageHooks(commands, settings, runtime,
+        hookProblems(runtime));
     final Instant started = Instant.now();
 
     hooks.run(new TicketExecution(board, tickets, lease), TicketHook.BEGIN_DESIGN,
@@ -74,6 +76,15 @@ class TicketStageHooksIT {
     final Path log = runtime.path().resolve("runs/fixture").resolve(ticket.id().value())
         .resolve("hooks/1-BEGIN_DESIGN.log");
     assertThat(log).exists();
+    assertThat(hookProblems(runtime).list(board)).singleElement().satisfies(problem -> {
+      assertThat(problem.ticketId()).isEqualTo(ticket.id());
+      assertThat(problem.reason()).contains("Timed out");
+    });
+    commands.save(board, new BoardHookSettingsDbo(Map.of(TicketHook.BEGIN_RELEASE_CANDIDATE,
+        new Hook(true, "cmd.exe /c exit 17"))));
+    hooks.run(new TicketExecution(board, tickets, lease), TicketHook.BEGIN_RELEASE_CANDIDATE,
+        ticket.version(), checkout, PromptWork.empty());
+    assertThat(hookProblems(runtime).list(board).getFirst().reason()).contains("status 17");
     assertThat(tickets.leases().current(ticket.id()).orElseThrow().child())
         .hasValueSatisfying(process -> assertThat(process.alive()).isFalse());
   }

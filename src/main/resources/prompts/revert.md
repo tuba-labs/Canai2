@@ -1,10 +1,9 @@
-Undo this ticket's merge only in the release candidate still being assembled. Verify that `operation.targetRef` is that candidate branch. Use the supplied merged commits and reason to establish which changes to reverse, preserving the other tickets in the build. Report the observed reverting commit IDs.
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
 
-Report failure if the target is the deployment branch, a ticket branch, or a candidate already published for testing. Withdrawing a ticket from a published candidate requires a new manual build from `${deploymentBranch}` with the current set of ready tickets.
+Canai staged the inverse of this ticket's merges, newest first in operation.mergedCommits. Verify HEAD equals targetRef. Inspect staged changes and resolve conflict markers. Preserve other tickets and deployment.
+Check the result. Commit once directly on targetRef. Report the full HEAD in commits. If already committed, verify parent and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
 
+testingRef: `refs/remotes/origin/${testingBranch}`
 ${fullTicket}
-
-Revert context
+${testResults}
 ${operation}
-
-If the target cannot be verified or a conflict requires human judgment, pause and ask all blocking questions in one round.

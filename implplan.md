@@ -11,10 +11,48 @@ The worker schedules those steps and recovers them after interruption. In `TEST`
 has explicit **Pass** and **Fail** actions for the deployment on screen. The plan treats
 marking a new ticket ready as part of intake.
 
-Canai2 currently has a Java 21/Lombok build, Dbo records and service interfaces.
-`MakeReadyAction` is its one concrete ticket action. The action manager is empty and the
-prompt interfaces have no implementations. The wrapper, Checkstyle configuration, tests
-and board guide referenced by `AGENTS.md` are in the donor.
+## Current merge and release workflow
+
+Configure distinct, existing testing and deployment branches in Board settings. The service
+account needs a Git author identity, access to both branches and permission to push the
+testing branch, deployment branch and release tags. GitHub App installations need Contents
+read and write access. Canai requests a repository-scoped write token for publication
+and read tokens for cloning and fetching. Git must support `merge-tree --write-tree`
+with `--merge-base` and the remote must support atomic pushes. Review any local merge,
+revert and implementation prompt overrides when upgrading.
+
+Before design or implementation, Canai checks both remote branches and fetches deployment.
+Ready tickets stay in To do when branch settings are missing or the check fails. The board
+and Problems show the cause. After a remote failure, queued work retries once a minute.
+**Check branches** in Problems reruns the check immediately without starting an agent.
+Design runs read-only in the ticket checkout. Implementation uses that same checkout.
+A local Git ref keeps the initial commit fixed across interviews, restarts and corrections.
+The board checkout holds tickets and referenced files. Synchronization leaves its worktree alone.
+
+The UI demo includes a missing deployment branch on **UI Demo**, unavailable credentials on
+**UI Demo - Access denied**, and unset branches on **UI Demo - Setup**. Set the first board
+to `test` and `deploy` and check the saved branches to see a successful check.
+
+1. After implementation, Canai pins the local ticket commit, fetches the latest testing
+   head, and prepares an isolated Git merge. Each merge or retry gets a read-only origin
+   for that testing revision. Codex fetches it, reviews the merge and resolves conflicts.
+   Questions go to **Needs input**. Canai can commit a resolution left in the checkout.
+2. Canai checks the history, the expected file tree outside conflicting paths and the
+   actual remote revision. Only a confirmed push moves a ticket to **Manual test**.
+   If a goal fails, choose **Send back to Codex** to correct the ticket and retest or
+   **Revert changes** to reverse its published merges on testing and close the ticket.
+3. Pass every current goal and mark the ticket **Ready for history**. **Start release**
+   captures the current testing commit and included tickets. The board lists blockers,
+   including unfinished corrections to tickets already on testing. New work can continue.
+4. Canai fast-forwards the deployment branch to the captured revision and runs the optional
+   deployment hook in a checkout of that revision. Hook failures appear in **Problems**
+   alongside the ticket and runtime log path. Verify the deployed candidate before accepting.
+5. **Accept release** checks the included tickets again, confirms the deployment head,
+   creates `tagName` and `tagName-source` together and archives the included tickets.
+   Later testing commits stay for the next release. **Abandon release** leaves both branches
+   in place. Only one candidate can be open at a time. Production is outside this board.
+
+## Original project milestones
 
 The first milestone is a Spring Boot app that starts on Java 21 and whose Maven build checks
 the project's Java style. [Spring Boot and code style](#1-set-up-spring-boot-and-code-style)
@@ -45,7 +83,7 @@ credentials are local to the host. [Donor runtime assembly](../canai/src/main/ja
 | `TicketDbo`, `TicketService`, `IdGenerator` | `board/ticket/TicketStore`, creation and field checks in `TicketEdits` | Store the immutable ticket, including title and Markdown text. Add active create, find and list operations. Reserve the new generator's dated ID across active and archived tickets, retrying collisions. Create at revision 1. |
 | `TicketCommentService`, `TicketAttachmentService`, `TicketMemoryCategoryService` | Comment receipts and attachment buckets in `TicketStore`, upload handling in `TicketEdits`, normalization in `MemoryNames` | Each edit returns the updated ticket and changed item. Keep ordered `TicketCommentDbo` entries with stable replay IDs. `TicketAttachmentDbo` holds metadata and a distinct file reference even for equal filenames. Category edits change the ticket's assignments. |
 | `TicketAction`, `StatusRestrictedAction`, `TicketActionManager` | User action IDs and availability in `board/ticket/TicketActionManager` | These are backend commands. The page renders a button or form for each available action. On submission the handler receives typed input and rechecks the saved state. |
-| Worker step handlers | `board/work/WorkActionManager`, `WorkAction`, `WorkStep`, `TicketQueue` | Register steps by their durable operation ID. The worker claims a ticket, runs its design, implementation or merge handler, then records the outcome. Board delivery operates on a batch of approved tickets. |
+| Worker step handlers | `board/work/WorkActionManager`, `WorkAction`, `WorkStep`, `TicketQueue` | Register steps by their durable operation ID. The worker claims a ticket, runs its design, implementation or merge handler, then records the outcome. A release promotes one approved testing commit. |
 | `TicketRunningProgressDbo`, `TicketRunningDesignService` | `board/workflow/TicketWorkState`, `ProcessingStep`, `board/ticket/TicketDesign` | Persist the current substep and Markdown design by ticket ID. Record the resumable operation and reason for waiting. The design service owns the board copy and supplies the same text for the ticket worktree and implementation prompt. |
 | `MemoryService`, `MemoryDbo`, `TicketMemoryService`, `MemorySuggestionService` | `board/learning/catalog`, `BoardMemory`, `MemoryReview`, `MemoryUpdates` | A catalog entry has an ID, categories, summary and body. The string passed to `connectTicketToMemory` is the memory ID. A link can outlive the entry. Extend the suggestion contract to retain the originating ticket, round, proposed operation, reviewed revision and decision. |
 | `PromptGeneratorService`, `PromptGenerator`, `PromptType` | `infrastructure/PromptTemplate`, `board/workflow/TicketPrompts`, `board/ticket/TicketEditor`, `repository/BoardAdviceRuns` | Render the requested prompt from the ticket and its board context. |
@@ -111,7 +149,7 @@ and `ADVICE`. Give category matching its own ID. [Current prompt interfaces](src
 
 ### Implementation order
 
-1. **Define the catalog and contracts.** Register the nine operations below with a stable ID,
+1. **Define the catalog and contracts.** Register the eleven operations below with a stable ID,
    a Markdown resource, the inputs it accepts and an application-owned, versioned JSON response
    schema. Use Spring discovery and one renderer. Share a result type where start and resume
    return the same information. Keep schema validation and domain checks in application code. Adapt the
@@ -166,23 +204,36 @@ branch and target refs, merged commits and conflict details relevant to the oper
 
 ### Built-in prompts and response contracts
 
+Shared communication rules apply to bundled prompts and to app and board overrides.
+Keep all fixed instructions first and group placeholders at the end. Canai supplies
+the reply schema before the first line containing a placeholder. Request-specific
+engine and category choices come at the end of their schemas.
+
+During design, implementation, merge and revert, Codex can emit an intermediate
+agent message such as `{"progress":55}` about once per minute. This estimates the
+current step. The board and ticket poll for it while visible. The estimate is
+optional and cleared at the end of each attempt. Raw events stay in the harness
+log. Only the final JSON reply can drive a transition. The final reply's `progress` string records
+resumable work when a question or failure interrupts the step.
+
 | # | Prompt | Inputs and validated result |
 | --- | --- | --- |
 | 1 | `TICKET_REWRITE` | Use `${ticket}` and `${allCategories}` for a saved ticket. Return `title`, `text`, `designEngine`, `implementationEngine`, and `categories`. Supply permitted engine choices with the contract. Accept valid new category names alongside existing ones. Return suggestions for the caller to apply. |
-| 2 | `CATEGORY_CHECK` | Use `${categoryText}` and `${allCategories}`. Return `existingCategory` as an exact catalog name or `null` to keep the proposed name. Validate against the catalog supplied to this request. |
+| 2 | `CATEGORY_CHECK` | Use `${categoryText}` and the catalog supplied in the schema. Return `existingCategory` as an exact catalog name or `null` to keep the proposed name. Validate against the catalog supplied to this request. |
 | 3 | `DESIGN` | Use `${fullTicket}`. Return a Markdown design when requirements are clear, or one ordered batch of blocking interview questions. Reuse this prompt with the answered round to finish design. |
-| 4 | `IMPLEMENTATION` | Use the full ticket, design and test feedback. Return outcome, work summary, proposed memories and proposed testable goals. Keep AI verification distinct from human acceptance. |
+| 4 | `IMPLEMENTATION` | Use the full ticket, design and active goals. Return outcome and a short summary of changes, actual checks and unresolved issues. Show this and Git summaries separately from human test results. |
 | 5 | `IMPLEMENTATION_RESUME` | Use the saved progress, answered round, current requirements and test feedback. Return the implementation result contract. |
 | 6 | `MERGE` | Supply ticket branch, target ref and relevant Git state. Return merge outcome, summary and available commit evidence. |
 | 7 | `MERGE_RESUME` | Supply that merge's refs, current state and answered round. Return the merge result contract. |
 | 8 | `REVERT` | Supply the original ticket, the merged commit or commits, target ref and reason. Return the outcome, summary and evidence of the reverting commit when available. |
 | 9 | `REVERT_RESUME` | Supply that revert's target, current state and answered round. Return the revert result contract. |
+| 10 | `CANCEL` | Verify cleanup of unpublished work with a cleanup-capable harness. Return the summary, reverted commits and local and remote branch results. |
+| 11 | `RELEASE_CANDIDATE` | Validate an isolated deployment checkout against the recorded commit. The release workflow currently performs this check directly. |
 
 When a start or resume prompt reaches a blocker, it returns `needs_input` with the progress
 so far and all blocking questions for one interview round. The answered round and saved progress
 supply the context for resumption. Keep each template individually editable.
-The current interview service records `RUNNING` steps. Future execution of a post-merge revert
-needs its own operation identity to associate answers with the correct work.
+The current interview service records the running step, including a post-merge revert.
 
 ### Verification and decisions
 
@@ -193,7 +244,7 @@ ages and archived paths using fixtures. Exercise each result contract with valid
 replies, including new rewrite categories, unknown category matches and unsupported engine
 choices. Check that the catalog's resources resolve. Keep prompt wording outside test assertions.
 
-The engine renders all nine operations and validates supplied replies. Callers own execution.
+The engine renders all eleven operations and validates supplied replies. Callers own execution.
 Draft rewrite has a separate input with a provisional full ticket ID. On registration try that
 candidate under the normal allocation lock, retry collisions and build the branch name from
 the final ID. Saved ticket prompts always include their five required fields.
@@ -349,8 +400,8 @@ editor calls use their own receipts.
 
 Adapt `CodeGit`, `ImplementationVerification`, `TicketMergeWork`,
 `MergeResolutionAgent` and `LifecycleHooks` to the worker steps. Start each new ticket branch
-from the current committed revision of the board's testing branch. Record that revision and
-verify the manifest before publishing the reviewed commit. Codex owns the merge onto the
+from the board's deployment revision. Record that revision and verify the ticket changes
+before publishing the reviewed commit. Codex owns the merge onto the
 current testing branch, including conflict resolution. Give it the
 expected revisions and worktree. Verify the reported paths and resulting Git ancestry
 before publishing and checkpointing. The worker resumes transient failures at the saved
@@ -380,14 +431,10 @@ destination changed. Publish accepted edits together on the testing branch and r
 the candidate commit before pushing. On restart check whether the branch contains it, then
 finish the board checkpoint. Keep the memory commit distinct from the code revision the tester saw.
 
-Archive the passing ticket and its resolved correction chain together. Promote an exact
-testing revision only after every ticket included in it passes and the combined revision
-passes integration verification. A failing ticket blocks that revision until a fix or
-revert is included and verified. The worker drives the final merge into the configured
-deployment branch through Codex according to the board's merge or merge-and-push policy.
-Track that approved revision through promotion, even if the testing branch advances.
-Reuse release blockers, ancestry checks, branch cleanup and hook receipts from `BoardRelease`.
-Check recorded revisions before repeating a Git operation or resuming a failed hook.
+Archive the passing ticket and its resolved correction chain together. Use the
+[current release workflow](#current-merge-and-release-workflow) for promotion. Preserve
+the exact human-approved revision and check recorded revisions before repeating a Git
+operation or resuming a failed hook.
 
 **Check.** Fail a parent, pass its correction and retrieve both from history. Cover an empty
 proposal set, a rejected change and a changed memory awaiting fresh approval. Race a proposal

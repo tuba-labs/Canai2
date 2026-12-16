@@ -89,17 +89,17 @@ class PromptContractsTest {
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
-        {"outcome":"implemented","summary":"Verified layout","proposedMemories":[
-        {"operation":"create","filename":"layout.md","categories":["Board"],"content":"CSS layout"}],
-        "proposedTestableGoals":["Scroll vertically"]}""";
+        {"outcome":"implemented","summary":"Verified layout"}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
-    final PromptReply.Implementation result = (PromptReply.Implementation)
-        contract(ReplyKind.IMPLEMENTATION).validate(implementation);
-    assertThat(result.proposedMemories().getFirst().filename()).isEqualTo("layout.md");
-    assertThat(result.proposedTestableGoals()).containsExactly("Scroll vertically");
-    rejects(contract(ReplyKind.IMPLEMENTATION), design,
-        implementation.replace("layout.md", "../x"));
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    assertThat(current.version()).isEqualTo("implementation-v3");
+    final PromptReply.Implementation result =
+        (PromptReply.Implementation) current.validate(implementation);
+    assertThat(result.summary()).isEqualTo("Verified layout");
+    assertThat(current.schema()).doesNotContain("proposedMemories", "proposedTestableGoals");
+    rejects(current, design, implementation.replace("}", ",\"proposedMemories\":[]}"),
+        implementation.replace("}", ",\"proposedTestableGoals\":[]}"));
     final String merged = """
         {"outcome":"merged","summary":"Integrated","commits":["%s"]}""".formatted("a".repeat(40));
     assertThat(contract(ReplyKind.MERGE).validate(merged))
@@ -111,12 +111,19 @@ class PromptContractsTest {
   }
 
   @Test
-  void updatingAMemoryRequiresExplicitDisjointCategoryChanges() {
-    final ResponseContract contract = contract(ReplyKind.IMPLEMENTATION);
+  void savedV2RepliesStillValidateMemoryUpdatesAgainstTheirOriginalContract() throws IOException {
+    final String schema = ReplySchema.read("implementation-v2")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"))
+        .json().toString();
+    final String prompt = "Original task\n\nReturn one JSON object matching implementation-v2.\n"
+        + schema;
+    final ResponseContract contract = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+    assertThat(contract.version()).isEqualTo("implementation-v2");
     final String updates = """
         {"outcome":"implemented","summary":"Verified","proposedTestableGoals":[],
          "proposedMemories":[{"operation":"update","filename":"layout.md","content":"CSS layout",
          "addCategories":["New"],"removeCategories":["Old"]}]}""";
+    rejects(contract(ReplyKind.IMPLEMENTATION), updates);
     final PromptReply.Implementation reply = (PromptReply.Implementation) contract.validate(updates);
     assertThat(reply.proposedMemories()).containsExactly(
         new MemoryProposal.Update("layout.md", List.of("New"), List.of("Old"), "CSS layout"));

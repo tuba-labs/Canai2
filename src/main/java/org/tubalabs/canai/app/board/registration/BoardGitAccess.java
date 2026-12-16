@@ -2,10 +2,12 @@ package org.tubalabs.canai.app.board.registration;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardConnectionFieldException.Field;
 import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.github.GitHubApp;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
@@ -15,6 +17,26 @@ import org.tubalabs.canai.integration.github.GitHubRepository;
 class BoardGitAccess {
   private final GitCheckout git;
   private final GitHubApp githubApp;
+
+  GitRemote remote(BoardBaseDbo board) {
+    return remote(board, githubApp::authorize);
+  }
+
+  GitRemote publicationRemote(BoardBaseDbo board) {
+    return remote(board, githubApp::authorizePublication);
+  }
+
+  private GitRemote remote(BoardBaseDbo board,
+      Function<GitHubRepository, GitHubInstallationToken> authorize) {
+    if (board.githubInstallationId() != null) {
+      final GitHubRepository repository = GitHubRepository.fromCloneUrl(board.gitPath())
+          .orElseThrow(() -> new IllegalArgumentException("Invalid GitHub board URL."));
+      return new GitRemote(repository.cloneUrl(), Optional.empty(),
+          Optional.of(authorize.apply(repository)));
+    }
+    return new GitRemote(board.gitPath(), Optional.ofNullable(board.sshKey()).map(Path::of),
+        Optional.empty());
+  }
 
   Optional<String> remoteBranchHead(BoardBaseDbo board, String branch) {
     if (board.githubInstallationId() != null) {

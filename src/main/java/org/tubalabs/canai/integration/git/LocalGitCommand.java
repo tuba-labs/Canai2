@@ -18,12 +18,17 @@ final class LocalGitCommand {
     final List<String> command = new ArrayList<>(List.of("git", "-c",
         "core.hooksPath=" + disabledHooks));
     command.addAll(List.of(arguments));
+    return run(directory, new ProcessBuilder(command));
+  }
+
+  static Result run(Path directory, ProcessBuilder command) {
     try {
       final Path output = Files.createTempFile("canai-local-git-", ".log");
       try {
-        final ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile())
+        final ProcessBuilder builder = command.directory(directory.toFile())
             .redirectErrorStream(true).redirectOutput(output.toFile());
         builder.environment().put("GIT_TERMINAL_PROMPT", "0");
+        builder.environment().put("GIT_NO_REPLACE_OBJECTS", "1");
         builder.environment().remove("GIT_DIR");
         builder.environment().remove("GIT_WORK_TREE");
         builder.environment().remove("GIT_INDEX_FILE");

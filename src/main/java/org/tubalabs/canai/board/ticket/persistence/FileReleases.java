@@ -1,0 +1,143 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.ticket.ReleaseCandidate;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.git.MergeRefs;
+
+/** One active release per board. Ordinary ticket work is independent of its lifetime. */
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+public final class FileReleases {
+  private static final Substates STEPS = TicketStatus.RUNNING.substate();
+  private final TicketBoard board;
+  private final FileTickets tickets;
+  private final TicketGitRepoStorage store;
+  private final ChildRecords<ReleaseMemberDbo> records;
+
+  private Path pointer() {
+    return board.files().root().resolve("active-release.yml");
+  }
+
+  private ActiveReleaseDbo read() throws IOException {
+    return TicketYaml.read(board.files(), pointer(), ActiveReleaseDbo.class);
+  }
+
+  public synchronized Optional<TicketMetadata> active() {
+    return board.indexed(() -> {
+      if (!board.files().regular(pointer())) {
+        return Optional.empty();
+      }
+      final TicketMetadata release = board.at(read().ticketId(), board::metadata);
+      if (release.type() != TicketType.RELEASE_CANDIDATE) {
+        throw new IOException("Invalid active release ticket.");
+      }
+      if (release.status() != TicketStatus.RUNNING) {
+        Files.deleteIfExists(pointer());
+        return Optional.empty();
+      }
+      return Optional.of(release);
+    });
+  }
+
+  public List<ReleaseMemberDbo> members(TicketId id) {
+    final ActiveReleaseDbo saved = board.indexed(this::read);
+    final List<ReleaseMemberDbo> included = records.list(id);
+    if (!saved.ticketId().equals(id) || saved.memberCount() != included.size()) {
+      throw new TicketOptimisticLockingException("The release membership is incomplete.");
+    }
+    return included;
+  }
+
+  public Optional<TicketLeaseDbo> claim(TicketMetadata ticket, UUID instance, Instant cutoff) {
+    if (ticket.type() == TicketType.RELEASE_CANDIDATE
+        && active().filter(item -> item.id().equals(ticket.id())).isEmpty()) {
+      return Optional.empty();
+    }
+    return store.leases().claim(ticket, instance, cutoff);
+  }
+
+  public synchronized void start(TicketId id, long version, MergeRefs refs,
+      Predicate<String> contains) {
+    final TicketDbo ticket = require(id, version);
+    if (active().isPresent() || ticket.status() != TicketStatus.TODO) {
+      throw new TicketOptimisticLockingException("A release has already started.");
+    }
+    final ReleaseCandidate draft = ticket.releaseCandidate().orElseThrow();
+    if (!draft.sourceBranch().equals(refs.sourceBranch())
+        || !draft.targetBranch().equals(refs.targetBranch())
+        || refs.tag().filter(draft.tagName()::equals).isEmpty()) {
+      throw new TicketOptimisticLockingException("Check the release branches and tag.");
+    }
+    final List<ReleaseMemberDbo> members =
+        new ReleaseMembership(board, store).capture(id, contains);
+    final TicketDbo next = ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(STEPS.PREPARING_RELEASE)).ready(true)
+        .releaseCandidate(Optional.of(draft.toBuilder().commitId(refs.source()).build())).build();
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id),
+        refs.source(), Optional.of(refs), Optional.empty());
+    new ReleaseReview(store).whenReady(members, () -> {
+      board.indexed(() -> {
+        board.files().writeText(pointer(), new String(TicketYaml.bytes(
+            new ActiveReleaseDbo(id, members.size())), StandardCharsets.UTF_8));
+        return null;
+      });
+      tickets.saveWithChildren(next, (saved, write) -> {
+        store.merges().stage(write, checkpoint, Optional.empty());
+        for (final ReleaseMemberDbo member : members) {
+          records.stage(write, member, Optional.empty());
+        }
+      });
+    });
+  }
+
+  public synchronized void decide(TicketId id, long version, boolean accept, String commit) {
+    final TicketDbo ticket = require(id, version);
+    if (active().filter(item -> item.id().equals(id)).isEmpty()) {
+      throw new TicketOptimisticLockingException("The release is unavailable.");
+    }
+    final TicketSubState step = ticket.ticketSubState().orElseThrow();
+    if (accept) {
+      if (step != STEPS.AWAITING_ACCEPTANCE
+          || !ticket.releaseCandidate().orElseThrow().commitId().equals(commit)) {
+        throw new TicketOptimisticLockingException("The release changed before acceptance.");
+      }
+      new ReleaseReview(store).whenReady(members(id), () ->
+          tickets.saveTicket(ticket.toBuilder().ticketSubState(Optional.of(STEPS.RELEASING))
+              .ready(true).build()));
+    } else {
+      if (step != STEPS.AWAITING_ACCEPTANCE && step != STEPS.PREPARATION_FAILED) {
+        throw new TicketOptimisticLockingException("Wait for release publication to finish.");
+      }
+      tickets.saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
+          .ticketSubState(Optional.empty()).ready(false).text("Release abandoned.").build());
+    }
+  }
+
+  private TicketDbo require(TicketId id, long version) {
+    return tickets.find(id).filter(ticket -> ticket.version() == version
+        && ticket.type() == TicketType.RELEASE_CANDIDATE)
+        .orElseThrow(() -> new TicketOptimisticLockingException("The release has changed."));
+  }
+}

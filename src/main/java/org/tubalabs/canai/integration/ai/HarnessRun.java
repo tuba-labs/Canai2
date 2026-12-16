@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletionStage;
 
 public interface HarnessRun {
@@ -9,6 +10,11 @@ public interface HarnessRun {
 
   /** Requests a stop. Repeated calls are safe. Completion reports cancellation after shutdown. */
   void cancel();
+
+  /** Latest reported percentage for this attempt. Only completion determines its outcome. */
+  default OptionalInt progress() {
+    return OptionalInt.empty();
+  }
 
   default Optional<ProcessHandle> process() {
     return Optional.empty();

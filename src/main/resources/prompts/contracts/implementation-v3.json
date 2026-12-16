@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "implemented",
+      "summary": "Restored board filter on reload. 6 unit tests passed. Browser check pending."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "summary"],
+      "properties": {
+        "outcome": {"const": "implemented"},
+        "summary": {"type": "string", "pattern": "\\S"}
+      }
+    }
+  ]
+}

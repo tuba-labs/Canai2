@@ -13,5 +13,13 @@ public enum PromptType {
   REVERT,
   REVERT_RESUME,
   CANCEL,
-  RELEASE_CANDIDATE
+  RELEASE_CANDIDATE;
+
+  public boolean reportsProgress() {
+    return switch (this) {
+      case DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+          REVERT, REVERT_RESUME -> true;
+      default -> false;
+    };
+  }
 }

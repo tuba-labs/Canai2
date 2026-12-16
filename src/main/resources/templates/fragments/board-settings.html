@@ -19,17 +19,19 @@
           <input type="text" th:field="*{testingBranch}" placeholder="test"
                  aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="testing-branch-help">
-            Manual testing uses this branch.
+            Canai pushes each verified ticket merge here for manual testing.
           </p>
         </div>
       </div>
       <div class="settings-row">
         <label class="settings-label" for="deploymentBranch">Deployment branch</label>
         <div class="settings-control">
-          <input type="text" th:field="*{deploymentBranch}" placeholder="main"
+          <input type="text" th:field="*{deploymentBranch}" placeholder="deploy"
                  aria-describedby="deployment-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="deployment-branch-help">
-            New implementation branches start from this branch.
+            Design and implementation start at the same fetched commit. Starting a release advances
+            this branch to the selected testing commit.
+            <a th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check saved branches</a>
           </p>
         </div>
       </div>
@@ -105,12 +107,12 @@
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Merge', 'Merge harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
-          'Use a lightweight model for simple conflicts. Step up when both branches change behavior.')}">
+          'Reviews merges and reverts and resolves conflicts.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Withdraw ticket', 'Withdraw ticket harness', 'withdrawTicketEngine',
           ${defaults?.withdrawTicketEngine}, ${boardOverrides}, 'app',
-          'Use a strong model to find dependencies on the withdrawn ticket. Rebuild and test the remaining tickets before updating the test branch.')}">
+          'Checks ticket dependencies and cleans up unpublished work.')}">
       </div>
     </section>
     <div class="settings-actions">

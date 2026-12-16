@@ -1,0 +1,134 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.github.GitHubAppException;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+class TicketIntegration {
+  private final BoardBaseService boards;
+  private final BoardSettingsManager settings;
+  private final GitMerges git;
+  private final TicketStepAttempts attempts;
+  private final TicketStepHistory history;
+  private final TicketStageHooks hooks;
+  private final CanaiRuntimeDirectory runtime;
+
+  void run(TicketExecution execution, Path board) throws IOException {
+    // Only merges on the same board compete for the testing ref. Never hold a ticket lock here.
+    synchronized (execution.store().merges()) {
+      TicketExecution.checkInterrupted();
+      integrate(execution, board, execution.ticket());
+    }
+  }
+
+  private void integrate(TicketExecution execution, Path board, TicketDbo ticket)
+      throws IOException {
+    final BoardSettingsDbo config = settings.loadTicketDefaults(execution.board());
+    final EngineChoice engine = config.suggestedMergeEngine()
+        .orElse(ticket.suggestedImplementationEngine());
+    final boolean revert = ticket.ticketSubState().orElseThrow()
+        == TicketStatus.RUNNING.substate().REVERTING;
+    final boolean resume = TicketStepHistory.hasAttempts(execution, ticket);
+    final PromptType type = revert ? (resume ? PromptType.REVERT_RESUME : PromptType.REVERT)
+        : resume ? PromptType.MERGE_RESUME : PromptType.MERGE;
+    final Path root = runtime.path().resolve("runs").resolve(execution.board().id())
+        .resolve(ticket.id().value());
+    final PromptWork work = PromptWork.builder().progress(history.progress(execution, ticket))
+        .build();
+    final TicketMergePlan plan = new TicketMergePlan(execution, board, boards, git);
+    final Access access = Access.WORKSPACE_WRITE;
+    final List<String> reverts;
+    final MergeRefs refs;
+    final Path workspace;
+    try {
+      refs = plan.prepare(config.branches(), ticket);
+      reverts = revert ? plan.reverts(ticket) : List.of();
+      workspace = root.resolve((revert ? "revert-" : "merge-") + refs.target());
+      if (revert) {
+        git.openRevert(board, workspace, refs, reverts);
+      } else {
+        git.open(board, workspace, refs);
+      }
+    } catch (final GitCheckoutException | GitHubAppException e) {
+      TicketExecution.checkInterrupted();
+      log.warn("Cannot prepare integration for {}", ticket.id(), e);
+      attempts.reject(execution, ticket, new Invocation(type, work, engine, root,
+          access), "Cannot prepare the merge. Check the testing and deployment "
+              + "branches, repository access and the run log.");
+      return;
+    }
+    final PromptWork context = work.toBuilder().sourceRef(Optional.of(refs.source()))
+        .targetRef(Optional.of(refs.target())).mergedCommits(reverts).build();
+    final Optional<Result> result = attempts.obtain(execution, ticket,
+        new Invocation(type, context, engine, workspace, access));
+    if (result.isPresent()) {
+      apply(plan, workspace, refs, reverts, result.orElseThrow());
+    }
+  }
+
+  private void apply(TicketMergePlan plan, Path workspace, MergeRefs refs, List<String> reverts,
+      Result result) throws IOException {
+    final TicketExecution execution = plan.execution();
+    if (result.reply() instanceof PromptReply.Questions
+        || result.reply() instanceof PromptReply.Failure) {
+      TicketStepOutcome.park(execution, result);
+      return;
+    }
+    final String head;
+    final TicketDbo saved;
+    try {
+      if (!(result.reply() instanceof PromptReply.GitChange change)) {
+        throw new GitCheckoutException("Missing Git change evidence.");
+      }
+      head = plan.verify(workspace, refs, change.commits(), reverts);
+      TicketExecution.checkInterrupted();
+      synchronized (execution.store().releases()) {
+        plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
+        saved = execution.owned(() -> finish(execution, reverts.isEmpty()));
+      }
+    } catch (final GitCheckoutException | GitHubAppException e) {
+      TicketExecution.checkInterrupted();
+      log.warn("Could not verify or publish change for {}", execution.id(), e);
+      TicketStepOutcome.fail(execution, result, "Git verification or publication failed. "
+          + "Check branch heads, conflict resolution, push permissions and the run log.");
+      return;
+    }
+    hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, saved.version(), workspace,
+        PromptWork.builder().sourceRef(Optional.of(refs.source()))
+            .targetRef(Optional.of(head)).mergedCommits(List.of(head)).build());
+  }
+
+  private TicketDbo finish(TicketExecution execution, boolean testing) {
+    final TicketDbo ticket = execution.ticket();
+    if (testing) {
+      return execution.store().beginManualTest(ticket);
+    }
+    return execution.store().tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).ready(false).build());
+  }
+}

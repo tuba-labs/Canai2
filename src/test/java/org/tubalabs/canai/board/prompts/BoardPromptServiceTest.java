@@ -34,13 +34,13 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   void rendersAllRegisteredOperationsWithoutExecutionOrTicketWrites() throws Exception {
     final TicketDbo ticket = create();
     final String sourceCommit = "a".repeat(40);
-    final String candidateBranch = "release-candidate/20261202-01";
+    final String targetCommit = "b".repeat(40);
     final ReleaseCandidate fields = new ReleaseCandidate(sourceCommit, "qa/stable", "deploy/main",
         "20261128-0130-ABC234");
     final TicketDbo release = store.tickets().createTicket(TicketDraft.release(fields,
         store.tickets().newDraftId(), CLOCK.instant(), ENGINE, ENGINE));
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of(sourceCommit))
-        .targetRef(Optional.of(candidateBranch)).build();
+        .targetRef(Optional.of(targetCommit)).build();
     final PromptInput.Saved saved = new PromptInput.Saved(ticket.id(), work);
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
@@ -56,16 +56,29 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       };
       final RenderedPrompt rendered = prompts.render(type, input);
       assertThat(rendered.type()).isEqualTo(type);
-      assertThat(rendered.text()).contains(rendered.contract().schema());
+      final String text = rendered.text();
+      assertThat(text).startsWith(catalog.instructions(type))
+          .contains("## Communication", "## Final reply", rendered.contract().schema());
+      final String dynamic = switch (type) {
+        case CATEGORY_CHECK -> "proposedCategory: Board";
+        case RELEASE_CANDIDATE -> fields.commitId();
+        default -> ticket.id().value();
+      };
+      assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().schema()));
+      assertThat(text.contains("{\"progress\":55}")).isEqualTo(type.reportsProgress());
+      assertThatThrownBy(() -> rendered.validateReply("{\"progress\":55}"))
+          .isInstanceOf(InvalidPromptReplyException.class);
       assertThatThrownBy(() -> rendered.validateReply("{}"))
           .isInstanceOf(InvalidPromptReplyException.class);
-      assertThat(rendered.text()).doesNotContain("integration/ui");
+      if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME) {
+        assertThat(rendered.text()).contains("integration/ui");
+      }
       if (type == PromptType.IMPLEMENTATION || type == PromptType.MERGE) {
         assertThat(rendered.text()).contains("`release/ui`", sourceCommit);
       }
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME
           || type == PromptType.REVERT || type == PromptType.REVERT_RESUME) {
-        assertThat(rendered.text()).contains(candidateBranch);
+        assertThat(rendered.text()).contains(targetCommit, "git fetch", "origin/integration/ui");
       }
       if (type == PromptType.RELEASE_CANDIDATE) {
         assertThat(rendered.text()).contains(sourceCommit, "qa/stable", "deploy/main",
@@ -92,6 +105,29 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void changingInputsKeepsTheSamePrefixWithoutDuplicatingTheCatalog() throws IOException {
+    memories.createCategory("StableCategory");
+    final RenderedPrompt a = prompts.render(PromptType.CATEGORY_CHECK,
+        new PromptInput.Category("Alpha"));
+    final RenderedPrompt b = prompts.render(PromptType.CATEGORY_CHECK,
+        new PromptInput.Category("Beta"));
+    assertThat(a.text()).containsOnlyOnce("StableCategory");
+    assertThat(a.text().replace("Alpha", "Beta")).isEqualTo(b.text());
+    final TicketDbo ticket = create();
+    final String first = prompts.render(PromptType.IMPLEMENTATION,
+        new PromptInput.Saved(ticket.id())).text();
+    final String next = prompts.render(PromptType.IMPLEMENTATION,
+        new PromptInput.Saved(create().id())).text();
+    assertThat(first).doesNotContain("proposedMemories", "proposedTestableGoals");
+    assertThat(next).startsWith(first.substring(0, first.indexOf(ticket.id().value())));
+    prompts.templates().save(PromptType.DESIGN, "Static $$ cost\n  ${ticket.title}\n## end");
+    final RenderedPrompt custom = prompts.render(PromptType.DESIGN,
+        new PromptInput.Saved(ticket.id()));
+    assertThat(custom.text()).containsSubsequence("Static $ cost", custom.contract().schema(),
+        "  " + ticket.title(), "## end");
+  }
+
+  @Test
   void givesDraftsReusableCandidatesAndAllocatesTheFinalIdAtRegistration() throws IOException {
     final TicketDraft fields = new TicketDraft("", "Rough draft", TicketPriority.HIGH, false,
         ENGINE, ENGINE, "layout");
@@ -102,7 +138,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     prompts.templates().save(PromptType.TICKET_REWRITE,
         "${ticket.id}|${ticket.branchName}|${ticket.createdAgo}|${ticket.lastEditedAgo}");
     assertThat(prompts.render(PromptType.TICKET_REWRITE, draft).text())
-        .startsWith(candidate + "|canai/" + candidate + "_layout|null|null");
+        .endsWith(candidate + "|canai/" + candidate + "_layout|null|null");
     assertThat(store.tickets().listActive()).isEmpty();
     final TicketDraft named = draft.ticket().toBuilder().title("Registered").build();
     final TicketDbo first = store.register(named, List.of(), List.of(), List.of(), "Editor");
@@ -175,7 +211,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     memories.createCategory("Layout");
     prompts.templates().save(PromptType.CATEGORY_CHECK, "${categoryText}\n${allCategories}");
     final RenderedPrompt first = prompts.render(PromptType.CATEGORY_CHECK, category);
-    assertThat(first.text()).startsWith("Layouts\n").contains("Layout");
+    assertThat(first.text()).contains("Layouts\nallCategories:", "Layout");
     memories.createCategory("Layouts");
     final String match = "{\"existingCategory\":\"Layouts\"}";
     assertThatThrownBy(() -> first.validateReply(match))

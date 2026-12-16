@@ -1,0 +1,216 @@
+package org.tubalabs.canai.integration.git;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.tools.CanaiDirectory;
+
+@Tag("manual-integration")
+class GitMergeIT {
+  private final GitMerges merges = new GitMergeCli();
+  @TempDir
+  Path root;
+  private Path board;
+  private Path server;
+  private Path workspace;
+  private GitRemote remote;
+  private MergeRefs refs;
+
+  @BeforeEach
+  void setUp() throws IOException {
+    board = Files.createDirectory(root.resolve("board"));
+    server = Files.createDirectory(root.resolve("server.git"));
+    workspace = root.resolve("isolated merge");
+    git(server, "init", "--bare");
+    remote = new GitRemote(server.toString(), Optional.empty(), Optional.empty());
+    git(board, "init", "-b", "main");
+    git(board, "config", "user.email", "tester@example.invalid");
+    git(board, "config", "user.name", "Tester");
+    Files.writeString(board.resolve("feature.txt"), "old\n");
+    git(board, "add", ".");
+    git(board, "commit", "-m", "Start");
+    git(board, "branch", "test");
+    git(board, "push", server.toString(), "main", "test");
+    git(board, "switch", "-c", "canai/ticket");
+    Files.writeString(board.resolve("feature.txt"), "new\n");
+    git(board, "commit", "-am", "Implement");
+    final String source = git(board, "rev-parse", "HEAD");
+    git(board, "switch", "main");
+    refs = new MergeRefs("canai/ticket", source, "test", merges.fetch(board, remote, "test"),
+        Optional.empty());
+  }
+
+  @Test
+  void refreshesStaleDeploymentWithoutChangingBoardFilesAndPinsDesignAcrossResumes()
+      throws IOException {
+    final GitBranchSync sync = new GitBranchCli();
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Path data = Files.createDirectories(board.resolve(CanaiDirectory.NAME))
+        .resolve("board-settings.yml");
+    Files.writeString(data, "local settings");
+    final String original = refs.target();
+    git(board, "update-ref", "refs/remotes/origin/deploy", original);
+    git(board, "push", server.toString(), "canai/ticket:refs/heads/deploy");
+    final GitBranchSync.Heads heads = sync.refresh(board, remote, "test", "deploy");
+    assertThat(heads.deployment()).contains(refs.source());
+    assertThat(heads.testing()).contains(original);
+    final String branch = "canai/CA-261216-ABC123";
+    final GitTicketWorkspace.Checkout design = tickets.open(board, workspace, branch,
+        heads.deployment().orElseThrow(), true);
+    assertThat(design.base()).isEqualTo(refs.source());
+    assertThat(Files.readAllLines(workspace.resolve("feature.txt"))).containsExactly("new");
+    assertThat(git(board, "rev-parse", "HEAD")).isEqualTo(original);
+    assertThat(Files.readString(data)).isEqualTo("local settings");
+    assertThat(Files.readAllLines(board.resolve("feature.txt"))).containsExactly("old");
+
+    git(server, "update-ref", "refs/heads/deploy", original);
+    final String newer = sync.refresh(board, remote, "test", "deploy")
+        .deployment().orElseThrow();
+    assertThat(newer).isEqualTo(original);
+    assertThat(tickets.open(board, workspace, branch, newer, false)).isEqualTo(design);
+    assertThatThrownBy(() -> tickets.open(board, workspace, branch, newer, true))
+        .isInstanceOf(GitCheckoutException.class);
+    assertThat(tickets.open(board, root.resolve("another"), "canai/next", newer, true).head())
+        .isEqualTo(newer);
+    git(server, "update-ref", "-d", "refs/heads/deploy");
+    assertThat(sync.refresh(board, remote, "test", "deploy").deployment()).isEmpty();
+    assertThat(sync.refresh(board, remote, "absent", "main").testing()).isEmpty();
+  }
+
+  @Test
+  void publishesOnlyVerifiedCommitsAndCanRecoverAfterAnAtomicRelease() {
+    merges.open(board, workspace, refs);
+    git(workspace, "fetch", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head",
+        "origin");
+    assertThat(git(workspace, "rev-parse", "origin/test")).isEqualTo(refs.target());
+    assertThat(git(workspace, "remote", "get-url", "--push", "origin"))
+        .isEqualTo("disabled://read-only");
+    final String merged = merges.verify(board, workspace, refs, List.of());
+    assertThat(merges.verify(board, workspace, refs, List.of())).isEqualTo(merged);
+    merges.publish(board, remote, refs, merged);
+    merges.publish(board, remote, refs, merged);
+    assertThat(git(server, "show", "test:feature.txt")).isEqualTo("new");
+    assertThat(git(server, "rev-parse", "main")).isEqualTo(refs.target());
+    final MergeRefs release = new MergeRefs("test", merged, "main", refs.target(),
+        Optional.of("v1"));
+    final Path promotion = root.resolve("promotion");
+    merges.open(board, promotion, release);
+    assertThat(merges.verify(board, promotion, release, List.of(merged))).isEqualTo(merged);
+    merges.deploy(board, remote, release);
+    merges.deploy(board, remote, release);
+    assertThat(git(server, "rev-parse", "main")).isEqualTo(merged);
+    assertThat(git(server, "tag", "--list")).isEmpty();
+    git(board, "switch", "-c", "next", merged);
+    git(board, "commit", "--allow-empty", "-m", "Later ticket");
+    git(board, "push", server.toString(), "HEAD:refs/heads/test");
+    merges.publish(board, remote, refs, merged);
+    assertThat(git(board, "rev-parse", "origin/test")).isEqualTo(git(board, "rev-parse", "HEAD"));
+    merges.tag(board, remote, release);
+    merges.tag(board, remote, release);
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(git(board, "rev-parse", "HEAD"));
+    for (final String name : List.of("main", "refs/tags/v1", "refs/tags/v1-source")) {
+      assertThat(git(server, "rev-parse", name)).isEqualTo(merged);
+    }
+    assertThat(git(board, "status", "--porcelain")).isEmpty();
+  }
+
+  @Test
+  void rejectsFalseEvidenceDroppedChangesAndStalePublication() throws IOException {
+    merges.open(board, workspace, refs);
+    assertThatThrownBy(() -> merges.verify(board, workspace, refs, List.of(refs.target())))
+        .isInstanceOf(GitCheckoutException.class);
+    Files.writeString(workspace.resolve("feature.txt"), "old\n");
+    git(workspace, "commit", "-am", "Pretend to merge");
+    final String falseHead = git(workspace, "rev-parse", "HEAD");
+    assertThatThrownBy(() -> merges.verify(board, workspace, refs, List.of(falseHead)))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("no changes");
+    final Path next = root.resolve("next");
+    merges.open(board, next, refs);
+    git(next, "commit", "-m", "Real merge");
+    final String verified = merges.verify(board, next, refs,
+        List.of(git(next, "rev-parse", "HEAD")));
+    git(board, "commit", "--allow-empty", "-m", "Someone else pushed");
+    git(board, "push", server.toString(), "HEAD:refs/heads/test");
+    assertThatThrownBy(() -> merges.publish(board, remote, refs, verified))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("changed");
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(git(board, "rev-parse", "HEAD"));
+  }
+
+  @Test
+  void rejectsExtraFilesEvenWhenTheExpectedChangesArePresent() throws IOException {
+    merges.open(board, workspace, refs);
+    Files.writeString(workspace.resolve("unrelated.txt"), "Surprise");
+    git(workspace, "add", "unrelated.txt");
+    git(workspace, "commit", "-m", "Unexpected content");
+    assertThatThrownBy(() -> merges.verify(board, workspace, refs,
+        List.of(git(workspace, "rev-parse", "HEAD"))))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("conflict set");
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(refs.target());
+  }
+
+  @Test
+  void allowsResolutionOnlyOnConflictedPathsAndRefusesMovedDeploymentHead() throws IOException {
+    Files.writeString(board.resolve("feature.txt"), "other\n");
+    git(board, "commit", "-am", "Conflicting test change");
+    git(board, "push", server.toString(), "HEAD:refs/heads/test");
+    final MergeRefs conflict = new MergeRefs(refs.sourceBranch(), refs.source(), "test",
+        merges.fetch(board, remote, "test"), Optional.empty());
+    merges.open(board, workspace, conflict);
+    Files.writeString(workspace.resolve("feature.txt"), "combined\n");
+    final String verified = merges.verify(board, workspace, conflict, List.of());
+    merges.publish(board, remote, conflict, verified);
+    assertThat(git(server, "show", "test:feature.txt")).isEqualTo("combined");
+    final MergeRefs stale = new MergeRefs("test", conflict.target(), "main", refs.target(),
+        Optional.of("v2"));
+    merges.deploy(board, remote, stale);
+    git(board, "push", server.toString(), verified + ":refs/heads/main");
+    assertThatThrownBy(() -> merges.tag(board, remote, stale))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("deployed");
+    assertThat(git(server, "rev-parse", "main")).isEqualTo(verified);
+    assertThat(git(server, "tag", "--list")).isEmpty();
+  }
+
+  @Test
+  void revertsAllIterationsWithoutDiscardingOtherTickets() throws IOException {
+    merges.open(board, workspace, refs);
+    final String first = merges.verify(board, workspace, refs, List.of());
+    merges.publish(board, remote, refs, first);
+    git(board, "switch", "canai/ticket");
+    Files.writeString(board.resolve("feature.txt"), "corrected\n");
+    git(board, "commit", "-am", "Correction");
+    final MergeRefs fix = new MergeRefs(refs.sourceBranch(), git(board, "rev-parse", "HEAD"),
+        "test", first, Optional.empty());
+    final Path second = root.resolve("fix");
+    merges.open(board, second, fix);
+    final String corrected = merges.verify(board, second, fix, List.of());
+    merges.publish(board, remote, fix, corrected);
+    git(board, "switch", "-c", "other", corrected);
+    Files.writeString(board.resolve("other.txt"), "keep\n");
+    git(board, "add", ".");
+    git(board, "commit", "-m", "Unrelated");
+    git(board, "push", server.toString(), "HEAD:refs/heads/test");
+    final MergeRefs undo = new MergeRefs(refs.sourceBranch(), corrected,
+        "test", merges.fetch(board, remote, "test"), Optional.empty());
+    final Path isolated = root.resolve("undo");
+    final List<String> iterations = List.of(corrected, first);
+    merges.openRevert(board, isolated, undo, iterations);
+    final String reverted = merges.verifyRevert(board, isolated, undo, iterations, List.of());
+    merges.publishRevert(board, remote, undo, reverted, iterations);
+    assertThat(git(server, "show", "test:feature.txt")).isEqualTo("old");
+    assertThat(git(server, "show", "test:other.txt")).isEqualTo("keep");
+    assertThat(git(server, "rev-parse", "test^")).isEqualTo(undo.target());
+  }
+
+  private static String git(Path directory, String... args) {
+    return LocalGitCommand.run(directory, args).require("Fixture");
+  }
+}

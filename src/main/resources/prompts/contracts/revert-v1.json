@@ -3,7 +3,7 @@
   "examples": [
     {
       "outcome": "reverted",
-      "summary": "Reverted the board filter change on the target branch.",
+      "summary": "Reverted filter change. Reload test passed.",
       "commits": ["d493fb02123456789abcdef0123456789abcdef0"]
     }
   ],

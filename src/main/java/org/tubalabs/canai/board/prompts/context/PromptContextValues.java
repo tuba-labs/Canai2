@@ -5,6 +5,7 @@ import static org.tubalabs.canai.board.prompts.context.PromptYaml.NODES;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
@@ -53,19 +54,15 @@ final class PromptContextValues {
       return resolve(name.substring(0, dot)).path(name.substring(dot + 1));
     }
     return switch (name) {
-      case "ticket" -> {
-        final ObjectNode ticket = NODES.objectNode();
-        PromptVariables.TICKET_FIELDS.forEach(key -> ticket.set(key, resolve("ticket." + key)));
-        yield ticket;
-      }
-      case "fullTicket" -> {
-        final ObjectNode full = NODES.objectNode().setAll((ObjectNode) resolve("ticket"));
-        for (final String key : PromptVariables.FULL_TICKET_SECTIONS) {
-          full.set(key, resolve("fullTicket." + key));
-        }
-        yield full;
-      }
+      case "ticket" -> ticket(name, PromptVariables.TICKET_FIELDS);
+      case "fullTicket" -> ticket(name, PromptVariables.FULL_TICKET_FIELDS);
       default -> fields.apply(name);
     };
+  }
+
+  private ObjectNode ticket(String name, List<String> names) {
+    final ObjectNode ticket = NODES.objectNode();
+    names.forEach(key -> ticket.set(key, resolve(name + "." + key)));
+    return ticket;
   }
 }

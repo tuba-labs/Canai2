@@ -1,0 +1,167 @@
+package org.tubalabs.canai.integration.git;
+
+import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.List;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
+
+@Component
+final class GitMergeCli implements GitMerges {
+  @Override
+  public String fetch(Path board, GitRemote remote, String branch) {
+    return new GitPublication(board, remote).fetch(branch);
+  }
+
+  @Override
+  public boolean includes(Path board, String tip, String commit) {
+    if (!MergeRefs.validCommit(tip) || !MergeRefs.validCommit(commit)) {
+      throw new GitCheckoutException("Invalid commit for release membership.");
+    }
+    final Result result = run(board, "merge-base", "--is-ancestor", commit, tip);
+    if (result.exit() != 1) {
+      result.require("Check ticket membership");
+    }
+    return result.ok();
+  }
+
+  @Override
+  public void deploy(Path board, GitRemote remote, MergeRefs refs) {
+    requireRelease(board, refs);
+    new GitPublication(board, remote).advance(refs, refs.source());
+  }
+
+  @Override
+  public void tag(Path board, GitRemote remote, MergeRefs refs) {
+    requireRelease(board, refs);
+    new GitPublication(board, remote).tag(refs);
+  }
+
+  private static void requireRelease(Path board, MergeRefs refs) {
+    if (refs.tag().isEmpty()) {
+      throw new GitCheckoutException("Missing release tag.");
+    }
+    new MergeVerification(board, refs).check(refs.source());
+  }
+
+  @Override
+  public void open(Path board, Path workspace, MergeRefs refs) {
+    prepare(board, workspace, refs, List.of());
+  }
+
+  @Override
+  public void openRevert(Path board, Path workspace, MergeRefs refs, List<String> commits) {
+    prepare(board, workspace, refs, commits);
+  }
+
+  private void prepare(Path board, Path workspace, MergeRefs refs, List<String> revert) {
+    if (Files.isDirectory(workspace, LinkOption.NOFOLLOW_LINKS)) {
+      return;
+    }
+    try {
+      final Path stage = Files.createTempDirectory(Files.createDirectories(workspace.getParent()),
+          ".preparing-");
+      run(stage, "init", "--object-format=" + (refs.source().length() == 64 ? "sha256" : "sha1"))
+          .require("Initialize merge checkout");
+      run(stage, "fetch", "--no-tags", "--no-recurse-submodules", "--", board.toString(),
+          refs.source(), refs.target()).require("Read the selected commits");
+      for (final String key : List.of("user.name", "user.email")) {
+        final Result identity = run(board, "config", "--get", key);
+        if (identity.ok()) {
+          run(stage, "config", "--local", key, identity.output()).require("Set merge identity");
+        }
+      }
+      run(stage, "switch", "-c", refs.targetBranch(), refs.target()).require("Open merge target");
+      run(stage, "branch", refs.sourceBranch(), refs.source()).require("Record merge source");
+      if (refs.tag().isPresent()) {
+        run(stage, "merge", "--ff-only", refs.source()).require("Prepare exact release");
+      } else {
+        new GitFetchOrigin(workspace.getParent(), refs).configure(board, stage);
+        if (revert.isEmpty()) {
+          final Result merge = run(stage, "merge", "--no-commit", "--no-ff", refs.source());
+          if (!merge.ok() && run(stage, "ls-files", "-u").require("Read conflicts").isEmpty()) {
+            merge.require("Prepare ticket merge");
+          }
+        } else {
+          new RevertVerification(stage, refs, revert).prepare();
+        }
+      }
+      Files.move(stage, workspace);
+    } catch (final IOException e) {
+      throw new GitCheckoutException("Could not open the merge workspace.", e);
+    }
+  }
+
+  @Override
+  public String verify(Path board, Path workspace, MergeRefs refs, List<String> reported) {
+    if (reported.isEmpty() && refs.tag().isEmpty()
+        && run(workspace, "rev-parse", "-q", "--verify", "MERGE_HEAD").ok()) {
+      finishPending(workspace, refs);
+    }
+    final String head = importResult(board, workspace, refs, reported);
+    new MergeVerification(board, refs).check(head);
+    return head;
+  }
+
+  private static String importResult(Path board, Path workspace, MergeRefs refs,
+      List<String> reported) {
+    final String branch = run(workspace, "symbolic-ref", "HEAD").require("Read target");
+    if (!branch.equals("refs/heads/" + refs.targetBranch())) {
+      throw new GitCheckoutException("The merge checkout is on the wrong branch.");
+    }
+    final String head = run(workspace, "rev-parse", "HEAD").require("Read merge result");
+    if (!MergeRefs.validCommit(head) || (!reported.isEmpty() && !reported.equals(List.of(head)))
+        || !run(workspace, "status", "--porcelain").require("Inspect merge").isEmpty()
+        || run(workspace, "rev-parse", "-q", "--verify", "MERGE_HEAD").ok()) {
+      throw new GitCheckoutException("The reported merge is incomplete or does not match HEAD.");
+    }
+    run(board, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
+        "--", workspace.toString(), head).require("Import the merge for verification");
+    return head;
+  }
+
+  private static void finishPending(Path workspace, MergeRefs refs) {
+    if (!refs.source().equals(run(workspace, "rev-parse", "--verify", "MERGE_HEAD")
+        .require("Verify the pending merge"))) {
+      throw new GitCheckoutException("The pending merge source changed.");
+    }
+    run(workspace, "add", "-u").require("Stage resolved conflicts");
+    run(workspace, "-c", "core.whitespace=-trailing-space,-space-before-tab",
+        "diff", "--cached", "--check").require("Check for conflict markers");
+    run(workspace, "commit", "-m", "Merge " + refs.sourceBranch() + " into " + refs.targetBranch())
+        .require("Commit reviewed merge");
+  }
+
+  @Override
+  public void publish(Path board, GitRemote remote, MergeRefs refs, String result) {
+    if (refs.tag().isPresent()) {
+      throw new GitCheckoutException("Use the deployment and approval steps for releases.");
+    }
+    new MergeVerification(board, refs).check(result);
+    new GitPublication(board, remote).advance(refs, result);
+  }
+
+  @Override
+  public String verifyRevert(Path board, Path workspace, MergeRefs refs, List<String> commits,
+      List<String> reported) {
+    if (reported.isEmpty() && run(workspace, "rev-parse", "HEAD").output().equals(refs.target())) {
+      run(workspace, "add", "-u").require("Stage the reviewed revert");
+      run(workspace, "commit", "-m", "Revert " + refs.sourceBranch())
+          .require("Commit the reviewed revert");
+    }
+    final String head = importResult(board, workspace, refs, reported);
+    new RevertVerification(board, refs, commits).check(head);
+    return head;
+  }
+
+  @Override
+  public void publishRevert(Path board, GitRemote remote, MergeRefs refs, String result,
+      List<String> commits) {
+    new RevertVerification(board, refs, commits).check(result);
+    new GitPublication(board, remote).advance(refs, result);
+  }
+}

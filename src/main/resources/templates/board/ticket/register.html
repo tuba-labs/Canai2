@@ -9,8 +9,14 @@
   <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
+          th:attr="data-progress-ticket=${editorTicket.status.name() == 'RUNNING' ? editorTicket.id.value : null},
+                   data-progress-url=@{/r/{id}/progress(id=${board.id})}"
           th:text="${feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
+  </p>
+  <p class="ticket-card-meta ticket-merge-result" th:if="${testMerge != null}">
+    Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>
+    at <code th:text="${testMerge.verified.orElseThrow()}"></code>
   </p>
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
@@ -73,7 +79,7 @@
           </div>
         </div>
         <section class="settings-group" aria-labelledby="ticket-goals-label"
-                 th:if="${feedback == null || #lists.isEmpty(feedback.goals)}">
+                 th:if="${feedback == null || (#lists.isEmpty(feedback.goals) && editorTicket.status.name() != 'TEST')}">
           <div class="settings-row">
             <span class="settings-label" id="ticket-goals-label">Testable goals</span>
             <div class="settings-control ticket-wide-control" data-ticket-goals>
@@ -320,6 +326,7 @@
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-attachments.js}"></script>
+<script type="module" th:src="@{/ticket-progress.js}" th:if="${editorTicket != null}"></script>
 <script type="module" th:src="@{/ticket-engines.js}"></script>
 <script type="module" th:src="@{/ticket-rewrite.js}" th:unless="${writeProtected}"></script>
 </body>

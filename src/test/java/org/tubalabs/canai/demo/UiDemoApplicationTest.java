@@ -1,19 +1,33 @@
 package org.tubalabs.canai.demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.tubalabs.canai.CanaiApplication;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
@@ -21,6 +35,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 @SpringBootTest(classes = {CanaiApplication.class, UiDemoConfiguration.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
 class UiDemoApplicationTest {
   @TempDir
   static Path runtime;
@@ -28,6 +43,36 @@ class UiDemoApplicationTest {
   @DynamicPropertySource
   static void useDemoRuntime(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void showsBranchSetupAndRemoteFailuresAndAllowsCheckingTheSavedBranches(
+      @Autowired BoardBaseService boards, @Autowired BoardSettingsManager settings,
+      @Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get("/r/ui-demo-setup/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Choose a testing branch")))
+        .andExpect(content().string(containsString("Choose a deployment branch")));
+    mvc.perform(get("/r/ui-demo-access-denied/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("repository access")));
+    mvc.perform(get("/r/ui-demo/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Ticket starts paused")))
+        .andExpect(content().string(containsString("preview")))
+        .andExpect(content().string(containsString("/r/ui-demo/problems#branches")));
+    final String path = "/r/ui-demo/problems";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("was not found on the remote"))).andReturn();
+    mvc.perform(post(path + "/check-branches")).andExpect(status().isForbidden());
+    settings.saveBoardSettings(boards.find("ui-demo").orElseThrow(), BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
+    final String token = (String) page.getModelAndView().getModel().get("settingsToken");
+    final MvcResult checked = mvc.perform(post(path + "/check-branches")
+            .session((MockHttpSession) page.getRequest().getSession())
+            .param("settingsToken", token))
+        .andExpect(redirectedUrl(path)).andReturn();
+    mvc.perform(get(path).flashAttrs(checked.getFlashMap()))
+        .andExpect(content().string(containsString("Both branches are readable")));
+    mvc.perform(get("/r/ui-demo/"))
+        .andExpect(content().string(not(containsString("Ticket starts paused"))));
   }
 
   @Test

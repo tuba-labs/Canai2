@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,7 +22,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,8 +45,12 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HookProblemDbo;
+import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -56,13 +66,17 @@ import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitMerges;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -78,6 +92,12 @@ class TicketRegistrationControllerTest {
 
   @MockitoBean
   GitCheckout git;
+
+  @MockitoBean
+  GitMerges merges;
+
+  @MockitoBean
+  TicketProgress progress;
 
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
@@ -188,6 +208,141 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void exposesOnlyLiveStepEstimatesAndShowsValidatedReportsForTesters(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("progress", "Progress", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("progress").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Restore", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final String detail = "/r/progress/tickets/" + ticket.id();
+    final String marker = "data-progress-ticket=\"" + ticket.id() + "\"";
+    mvc.perform(get("/r/progress/")).andExpect(content().string(containsString(marker)));
+    mvc.perform(get(detail)).andExpect(content().string(containsString(marker)));
+    when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
+    mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", containsString("no-store")))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].step").value("IMPLEMENTATION"));
+    mvc.perform(get("/r/no-such-progress-board/progress")).andExpect(status().isNotFound());
+    final TicketPromptRequestDbo work = store.prompts().create(ticket.id(),
+        PromptType.IMPLEMENTATION, engine, "Private prompt", Optional.empty());
+    final TicketPromptRequestDbo merge = store.prompts().create(ticket.id(),
+        PromptType.MERGE, engine, "Private merge", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), work.id(), true, """
+        {"outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending."}
+        """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), merge.id(), true, """
+        {"outcome":"merged","summary":"Resolved style conflict.","commits":[]}
+        """, merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+    mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
+        .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
+        .andExpect(content().string(containsString("Resolved style conflict.")))
+        .andExpect(content().string(not(containsString("Private prompt"))));
+  }
+
+  @Test
+  void showsOnlyThisBoardsHookFailuresWithTicketAndLog(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired HookProblems hooks) throws Exception {
+    registerBoard("events", "Events", true);
+    registerBoard("other-events", "Other events", true);
+    final BoardBaseDbo board = boards.find("events").orElseThrow();
+    final TicketId id = new TicketId("CA-260101-ABC234");
+    hooks.record(board, new HookProblemDbo(id, TicketHook.BEGIN_RELEASE_CANDIDATE, 2, 1000L,
+        "Exited with status 17."));
+    mvc.perform(get("/r/events/"))
+        .andExpect(content().string(containsString("href=\"/r/events/problems\"")));
+    mvc.perform(get("/r/events/problems")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("/r/events/tickets/" + id)))
+        .andExpect(content().string(containsString("Exited with status 17.")))
+        .andExpect(content().string(containsString("hooks/2-BEGIN_RELEASE_CANDIDATE.log")));
+    mvc.perform(get("/r/other-events/problems")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No hook failures recorded.")))
+        .andExpect(content().string(not(containsString(id.value()))));
+  }
+
+  @Test
+  void capturesTheLatestTestingCommitAndAllowsWorkAfterRestart(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("snapshot", "Snapshot", true);
+    final BoardBaseDbo board = boards.find("snapshot").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
+        .deploymentBranch(Optional.of("main")).build());
+    final String head = "ab".repeat(20);
+    when(git.remoteBranchHead(board.gitPath(), Optional.empty(), "test"))
+        .thenReturn(Optional.of(head));
+    final String captured = "cd".repeat(20);
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(captured);
+    when(merges.fetch(any(), any(), eq("main"))).thenReturn(head);
+    final String path = "/r/snapshot/tickets/release-candidate";
+    final MvcResult page = mvc.perform(get(path + "/new")).andReturn();
+    final MvcResult started = mvc.perform(releaseSubmit(page, path).param("commitId", head)
+        .param("targetBranch", "main").param("tagName", "v1").param("start", "true"))
+        .andExpect(redirectedUrl("/r/snapshot/")).andReturn();
+    final TicketId id = new TicketId((String) started.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketGitRepoStorage reopened = new TicketGitRepoStorage(boards.checkoutDirectory(board),
+        date -> store.tickets().newDraftId(), Clock.systemUTC(),
+        () -> settings.loadTicketDefaults(board));
+    assertThat(reopened.releases().active().orElseThrow().id()).isEqualTo(id);
+    assertThat(reopened.tickets().find(id).orElseThrow().releaseCandidate()
+        .orElseThrow().commitId()).isEqualTo(captured);
+    mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Preparing deployment")))
+        .andExpect(content().string(containsString("Register implementation")));
+    mvc.perform(submit(page, "snapshot").param("title", "Late").param("priority", "MEDIUM"))
+        .andExpect(redirectedUrl("/r/snapshot/"));
+    final MvcResult other = mvc.perform(get(path + "/new")).andReturn();
+    mvc.perform(releaseSubmit(other, path).param("commitId", head)
+        .param("targetBranch", "main").param("tagName", "v2").param("start", "true"))
+        .andExpect(status().isConflict());
+    final String actions = "/r/snapshot/tickets/" + id + "/release-candidate/";
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE))
+        .ready(false).build());
+    mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Abandon release")));
+    mvc.perform(withToken(post(actions + "accept"), page).param("version", "3")
+        .param("commit", head)).andExpect(redirectedUrl("/r/snapshot/"));
+    assertThat(store.metadata(id).version()).isEqualTo(3);
+    mvc.perform(withToken(post(actions + "abandon"), page).param("version", "3"))
+        .andExpect(redirectedUrl("/r/snapshot/"));
+    assertThat(store.releases().active()).isEmpty();
+    mvc.perform(submit(page, "snapshot").param("title", "Allowed").param("priority", "MEDIUM"))
+        .andExpect(redirectedUrl("/r/snapshot/"));
+  }
+
+  @Test
+  void allowsTheTesterToSupplyAMissingGoalOnce(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("no-goals", "No goals", true);
+    final BoardBaseDbo board = boards.find("no-goals").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Test this", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST).build());
+    final String path = "/r/no-goals/tickets/" + ticket.id();
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("/goals/first"))).andReturn();
+    for (final String text : List.of("Order arrives", "Stale submit")) {
+      mvc.perform(withToken(post(path + "/goals/first"), page).param("responseVersion", "1")
+          .param("goal", text)).andExpect(status().is3xxRedirection());
+    }
+    assertThat(store.goals().list(ticket.id(), false)).extracting(TicketTestableGoalDbo::text)
+        .containsExactly("Order arrives");
+    mvc.perform(get(path)).andExpect(content().string(containsString("/verdict")))
+        .andExpect(content().string(not(containsString("/goals/first"))));
+  }
+
+  @Test
   void warnsWhenTheManualTestToolbarOpensAReleaseWithIncompleteResults(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
@@ -217,7 +372,10 @@ class TicketRegistrationControllerTest {
     store.testResponses().record(ticket.id(), goal, testing.responseVersion(), "Tester",
         TestResult.FAILED, "Checkout failed.");
     mvc.perform(get(path))
-        .andExpect(content().string(containsString("Manual testing is incomplete")));
+        .andExpect(content().string(containsString("Manual testing failed")));
+    mvc.perform(get("/r/manual-test/tickets/" + ticket.id()))
+        .andExpect(content().string(containsString("Send back to Codex")))
+        .andExpect(content().string(containsString("Revert changes")));
     store.testResponses().record(ticket.id(), goal, testing.responseVersion(), "Tester",
         TestResult.PASSED, "Checkout completed.");
     mvc.perform(get(path)).andExpect(status().isOk())

@@ -16,6 +16,10 @@ public final class BoardSettingsFixture {
         new BoardSettingsResolver(new BoardEngineSettings(harnesses)));
   }
 
+  public static HookProblems hookProblems(CanaiRuntimeDirectory runtime) {
+    return new HookProblems(runtime, new YamlSettingsStore(RepositoryYaml.builder().build()));
+  }
+
   public static BoardHookSettings createHookSettings(BoardBaseService boards) {
     return new BoardHookSettings(boards, new YamlSettingsStore(RepositoryYaml.builder().build()));
   }

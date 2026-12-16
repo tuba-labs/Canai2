@@ -224,7 +224,7 @@ class TicketRewriteControllerTest {
       final UUID exchange = UUID.fromString(sent.runDirectory().getFileName().toString());
       assertThat(store.promptResponses().find(id, exchange)).isEmpty();
       assertThat(store.prompts().find(id, exchange).orElseThrow().message())
-          .isEqualTo(sent.prompt()).startsWith("Board draft")
+          .isEqualTo(sent.prompt()).contains("Board draft")
           .contains("Unsaved title", "Unsaved goal", "Remember keyboard access.", "keep.txt")
           .doesNotContain("Stored title", "removed.txt");
       return completed("{\"wrong\":true}");

@@ -29,11 +29,13 @@ class GitTicketWorkspaceIT {
     final Path workspace = temporary.resolve("worktrees").resolve("ticket");
     final GitTicketWorkspace git = new GitTicketCli();
     final String branch = "canai/CA-261206-ABCDEF";
-    final Checkout initial = git.open(board, workspace, branch, "main");
+    final Checkout initial = git.open(board, workspace, branch, base, true);
     assertThat(initial.head()).isEqualTo(base);
+    assertThatThrownBy(() -> git.publish(board, initial, "Nothing changed"))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("no ticket commit");
     Files.writeString(workspace.resolve("settings.txt"), "implementation");
     final GitTicketWorkspace reopened = new GitTicketCli();
-    final Checkout resume = reopened.open(board, workspace, branch, "main");
+    final Checkout resume = reopened.open(board, workspace, branch, base, false);
     assertThat(Files.readString(resume.directory().resolve("settings.txt")))
         .isEqualTo("implementation");
     reopened.publish(board, resume, "Implement ticket");

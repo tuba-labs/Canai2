@@ -32,8 +32,7 @@ class TicketCleanupPolicy {
     if (branches.testingBranch().isEmpty() || branches.deploymentBranch().isEmpty()) {
       return Optional.of("Set the testing and deployment branches in Board Settings.");
     }
-    final String branch = ticket.branchName().isEmpty()
-        ? TicketBranchName.NAMESPACE + ticket.id().value() : ticket.branchName();
+    final String branch = TicketBranchName.forTicket(ticket);
     if (branches.testingBranch().equals(Optional.of(branch))
         || branches.deploymentBranch().equals(Optional.of(branch))) {
       return Optional.of("The ticket branch matches a board branch. Review the branch settings.");

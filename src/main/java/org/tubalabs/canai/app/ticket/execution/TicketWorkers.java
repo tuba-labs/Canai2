@@ -54,7 +54,7 @@ class TicketWorkers {
   boolean start(TicketWorkCandidate candidate) {
     try {
       final Optional<TicketLeaseDbo> lease =
-          candidate.store().leases().claim(candidate.ticket(), instance, candidate.cutoff());
+          candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
       if (lease.isEmpty()) {
         return false;
       }

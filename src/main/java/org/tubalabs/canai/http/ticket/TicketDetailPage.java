@@ -30,18 +30,20 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 
 @Component
 @RequiredArgsConstructor
 class TicketDetailPage {
   private final TicketRegistrationPage page;
+  private final TicketWorkReports reports;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
     final Snapshot snapshot;
     try {
-      snapshot = store.readConsistently(key, () -> Snapshot.read(store, key));
+      snapshot = store.readConsistently(key, () -> Snapshot.read(store, key, reports));
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket", e);
     }
@@ -50,20 +52,30 @@ class TicketDetailPage {
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children());
+    if (ticket.status() == TicketStatus.TEST) {
+      view.addObject("failedTest", snapshot.feedback() != null
+          && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
+      store.merges().find(key, TicketMergeDbo.key(key))
+          .filter(merge -> merge.verified().isPresent())
+          .ifPresent(merge -> view.addObject("testMerge", merge));
+    }
     if (snapshot.feedback() == null) {
       return view.addObject("ticketActionError", "Ticket feedback could not be read. See Problems.");
     }
-    return view.addObject("feedback", snapshot.feedback());
+    return view.addObject("feedback", snapshot.feedback())
+        .addObject("workReports", snapshot.reports());
   }
 
-  private record Snapshot(TicketDbo ticket, Children children, Feedback feedback) {
-    static Snapshot read(TicketGitRepoStorage store, TicketId key) {
+  private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
+                          List<TicketWorkReports.Report> reports) {
+    static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
       try {
-        return new Snapshot(ticket, children, Feedback.read(store, ticket, children));
+        return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
+            reports.read(store, ticket));
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null);
+        return new Snapshot(ticket, children, null, List.of());
       }
     }
   }
@@ -138,6 +150,11 @@ class TicketDetailPage {
   }
 
   record TestGoal(TicketTestableGoalDbo goal, TicketTestableGoalTestDbo result) {
+    boolean failed() {
+      return result != null && result.result() == TicketTestableGoalTestDbo.TestResult.FAILED
+          && goal.text().equals(result.testedGoalText());
+    }
+
     public String verdict() {
       return result == null ? "Not tested" : switch (result.result()) {
         case PASSED -> "Yes";

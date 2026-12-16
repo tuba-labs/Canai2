@@ -41,6 +41,14 @@ public class GitHubApp {
   }
 
   public GitHubInstallationToken authorize(GitHubRepository repository) {
+    return authorize(repository, "read");
+  }
+
+  public GitHubInstallationToken authorizePublication(GitHubRepository repository) {
+    return authorize(repository, "write");
+  }
+
+  private GitHubInstallationToken authorize(GitHubRepository repository, String contents) {
     final String signature = jwt.sign();
     try {
       final JsonNode installation = repositoryResponse(api.get()
@@ -56,7 +64,7 @@ public class GitHubApp {
           .headers(headers -> headers.setBearerAuth(signature))
           .contentType(MediaType.APPLICATION_JSON)
           .body(Map.of("repositories", List.of(repository.name()),
-              "permissions", Map.of("contents", "read"))).retrieve(),
+              "permissions", Map.of("contents", contents))).retrieve(),
           "Review this repository's access and the app's Contents permission on GitHub.");
       final String token = access.path("token").textValue();
       if (token == null || token.isBlank()) {

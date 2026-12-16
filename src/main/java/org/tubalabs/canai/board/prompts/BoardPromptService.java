@@ -98,10 +98,11 @@ public final class BoardPromptService implements PromptGeneratorService {
         kind == ReplyKind.REWRITE ? context.engines() : List.of());
   }
 
-  private static RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
+  private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
       ResponseContract contract) {
-    final String text = template.render(values) + "\n\nReturn one JSON object matching "
-        + contract.version() + ".\n" + contract.schema();
+    final String format = "## Final reply (" + contract.version() + ")\n" + contract.schema();
+    final String text = catalog.instructions(template.type()) + "\n\n"
+        + template.render(values, format);
     return new RenderedPrompt(template.type(), text, contract);
   }
 

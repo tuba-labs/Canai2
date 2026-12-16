@@ -1,12 +1,9 @@
-This merge is one step of a release candidate build started by a human on the manual testing board. Canai starts a fresh candidate branch at a recorded commit of `${deploymentBranch}` and captures the branch commits of all tickets ready for manual testing when the build starts.
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
 
-Merge the recorded commit of `${ticket.branchName}` supplied as `operation.sourceRef` into the candidate branch supplied as `operation.targetRef`. Verify the source and target before changing the candidate. If either ref is missing, or the target is the deployment branch, a ticket branch, or an already published candidate, report failure. Resolve conflicts according to the accepted requirements and preserve the changes of other tickets already included in this build.
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
 
-Canai deploys the completed candidate for testing. Promotion is a separate board action for the exact approved commit. A change to the included tickets or a new deployment commit requires a fresh candidate and verification.
-
+testingRef: `refs/remotes/origin/${testingBranch}`
+deploymentBranch: `${deploymentBranch}`
 ${fullTicket}
-
-Merge context
 ${operation}
-
-Report the merge outcome and observed commit evidence. When the correct resolution requires a human decision, pause with all blocking questions and the exact merge progress.

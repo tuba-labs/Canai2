@@ -104,7 +104,26 @@ class TicketPromptContextTest extends BoardPromptFixture {
     prompts = service(Clock.offset(CLOCK, Duration.ofDays(3)));
     prompts.templates().save(PromptType.DESIGN, "${ticket.createdAgo}|${ticket.lastEditedAgo}");
     assertThat(prompts.render(PromptType.DESIGN, new PromptInput.Saved(ticket.id())).text())
-        .startsWith("3 days|2 hours");
+        .endsWith("3 days|2 hours");
+  }
+
+  @Test
+  void retriesKeepTheSamePrefixThroughTheDesignAndFeedbackAsAgesChange() throws IOException {
+    final TicketId id = create().id();
+    store.design().saveDesign(id, "Reuse design");
+    store.comments().add(id, "Editor", "Keep this feedback");
+    final PromptInput.Saved input = new PromptInput.Saved(id);
+    final BoardPromptService later = service(Clock.offset(CLOCK, Duration.ofHours(2)));
+    for (final PromptType type : List.of(PromptType.TICKET_REWRITE, PromptType.IMPLEMENTATION)) {
+      final String first = prompts.render(type, input).text();
+      final String retry = later.render(type, input).text();
+      final String prefix = first.substring(0, first.indexOf("createdAgo:"));
+      assertThat(prefix).contains("testableGoals:");
+      if (type == PromptType.IMPLEMENTATION) {
+        assertThat(prefix).contains("Reuse design", "Keep this feedback");
+      }
+      assertThat(retry).isNotEqualTo(first).startsWith(prefix);
+    }
   }
 
   @Test
@@ -115,7 +134,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
     prompts.templates().save(PromptType.DESIGN,
         "${ticket.priority} ${fullTicket.designEngine.model}");
     assertThat(prompts.render(PromptType.DESIGN, new PromptInput.Saved(ticket.id())).text())
-        .startsWith("HIGH sample");
+        .endsWith("HIGH sample");
     assertThat(store.problems()).isNotEmpty();
   }
 
@@ -150,6 +169,8 @@ class TicketPromptContextTest extends BoardPromptFixture {
 
   private static JsonNode yaml(RenderedPrompt rendered) throws IOException {
     final String text = rendered.text();
-    return RepositoryYaml.builder().build().readTree(text.substring(0, text.indexOf("\nEND")));
+    final String schema = rendered.contract().schema();
+    final int start = text.indexOf(schema) + schema.length();
+    return RepositoryYaml.builder().build().readTree(text.substring(start, text.indexOf("\nEND")));
   }
 }

@@ -13,17 +13,17 @@
     <span th:if="${writeProtected}">Read-only details</span>
   </p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
+  <p class="settings-note" th:unless="${writeProtected}">
+    Start release captures the latest testing commit and pushes it to the deployment branch.
+    Testing continues independently. Accepting tags that commit and archives its included tickets.
+  </p>
+  <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
+     th:text="${editorTicket.text}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
-  <div class="release-readiness" role="alert"
-       th:if="${pendingManualTests != null && !#lists.isEmpty(pendingManualTests)}">
-    <p><strong>Manual testing is incomplete for these tickets.</strong></p>
-    <ul>
-      <li th:each="ticket : ${pendingManualTests}">
-        <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
-           th:text="${ticket.title}"></a>
-      </li>
-    </ul>
-  </div>
+  <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
+  <p class="board-form-error" th:if="${activeRelease != null}">
+    A release is already active. Review it on the board.
+  </p>
   <th:block th:if="${feedback != null}">
     <th:block th:if="${feedback.current != null}">
       <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
@@ -53,12 +53,16 @@
           Set a testing branch in <a th:href="@{/r/{id}/settings(id=${board.id})}">Board settings</a>.
         </p>
         <div class="settings-row" th:with="invalid=${#fields.hasErrors('commitId')}">
-          <label class="settings-label" for="commitId">Commit ID</label>
+          <label class="settings-label" for="commitId"
+                 th:text="${writeProtected ? 'Commit ID' : 'Commit ID (preview)'}"></label>
           <div class="settings-control ticket-wide-control">
             <input type="text" th:field="*{commitId}" required maxlength="64"
                    autocapitalize="none" autocomplete="off" spellcheck="false"
                    th:attr="aria-invalid=${invalid ? 'true' : null},
                      aria-describedby=${invalid ? 'commitId-error' : (commitUnavailable == true ? 'commitId-note' : null)}">
+            <p class="settings-note" th:if="${!writeProtected && commitUnavailable != true}">
+              Canai reads the current testing commit when you start the release.
+            </p>
             <p class="settings-note" id="commitId-note" th:if="${commitUnavailable}">
               Could not find the latest commit on the remote testing branch. Enter the full commit ID.
             </p>
@@ -73,6 +77,9 @@
                    autocapitalize="none" autocomplete="off" spellcheck="false"
                    th:attr="aria-invalid=${invalid ? 'true' : null},
                      aria-describedby=${invalid ? 'targetBranch-error' : null}">
+            <p class="settings-note" th:unless="${writeProtected}">
+              Use the deployment branch configured in Board settings to start a release.
+            </p>
             <p class="settings-note field-error" id="targetBranch-error" role="alert"
                th:if="${invalid}" th:errors="*{targetBranch}"></p>
           </div>
@@ -92,8 +99,11 @@
       </div>
     </fieldset>
     <div class="settings-actions" th:unless="${writeProtected}">
-      <button class="primary-action" type="submit"
-              th:text="${editorTicket == null ? 'Register release candidate' : 'Save changes'}"></button>
+      <button class="primary-action" type="submit" name="start" value="true"
+              th:if="${editorTicket == null}"
+              th:disabled="${activeRelease != null || (releaseIssues != null && !#lists.isEmpty(releaseIssues))}">Start release</button>
+      <button class="secondary-action" type="submit"
+              th:text="${editorTicket == null ? 'Save draft' : 'Save changes'}"></button>
     </div>
   </form>
   <th:block th:if="${feedback != null}">

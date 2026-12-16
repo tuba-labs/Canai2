@@ -1,8 +1,10 @@
-Resume the same revert in the release candidate still being assembled. Use the human's answers, the merged commits and the saved checkpoint to verify `operation.targetRef` and determine which changes have already been reversed. Preserve the other tickets in the build and report the observed reverting commit IDs.
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
 
-Report failure if the target is the deployment branch, a ticket branch, or a candidate already published for testing. A different set of tickets requires a new manual build from `${deploymentBranch}`. If the target cannot be verified or a human decision still blocks the revert, pause with one round of all blocking questions.
+Resume using saved progress and interview answers. Recheck earlier resolutions against the current testing head.
+Canai staged the inverse of this ticket's merges, newest first in operation.mergedCommits. Verify HEAD equals targetRef. Inspect staged changes and resolve conflict markers. Preserve other tickets and deployment.
+Check the result. Commit once directly on targetRef. Report the full HEAD in commits. If already committed, verify parent and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
 
+testingRef: `refs/remotes/origin/${testingBranch}`
 ${fullTicket}
-
-Revert checkpoint
+${testResults}
 ${operation}

@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -42,6 +43,7 @@ class BoardTicketQueue {
   private final BoardSettingsManager settings;
   private final TicketCleanupPolicy cleanup;
   private final HarnessRegistry harnesses;
+  private final BoardReadiness readiness;
 
   List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active)
       throws IOException {
@@ -57,8 +59,14 @@ class BoardTicketQueue {
     try {
       final TicketGitRepoStorage store = tickets.forBoard(board);
       final Instant cutoff = now.minus(settings.recoveryTimeout(board, app));
-      return store.tickets().listActive().stream()
+      final List<TicketMetadata> waiting = store.tickets().listActive().stream()
+          .filter(TicketWorkEligibility::canInspect)
           .filter(ticket -> !active.test(new Key(board.id(), ticket.id())))
+          .toList();
+      final boolean checkBranches = waiting.stream().anyMatch(TicketWorkEligibility::needsWorkspace);
+      final boolean availableBranches = !checkBranches || readiness.canAttempt(board, now);
+      return waiting.stream()
+          .filter(ticket -> availableBranches || !TicketWorkEligibility.needsWorkspace(ticket))
           .flatMap(ticket -> inspect(board, store, ticket, now, cutoff, available).stream())
           .toList();
     } catch (final IOException | RuntimeException e) {
@@ -69,9 +77,6 @@ class BoardTicketQueue {
 
   private Optional<TicketWorkCandidate> inspect(BoardBaseDbo board, TicketGitRepoStorage store,
       TicketMetadata ticket, Instant now, Instant cutoff, Set<String> available) {
-    if (!TicketWorkEligibility.canInspect(ticket)) {
-      return Optional.empty();
-    }
     try {
       return classify(board, store, ticket, now, cutoff, available);
     } catch (final NoSuchElementException e) {
@@ -117,12 +122,17 @@ class BoardTicketQueue {
       }
       return Optional.of(TicketWorkEligibility.cancellation(store.cancellations().current(id)));
     }
-    if (!TicketWorkEligibility.canContinue(ticket, step, available)) {
+    if (step == STEPS.PREPARING_RELEASE || step == STEPS.RELEASING
+        || step == STEPS.ARCHIVING) {
+      return Optional.of(new Readiness(true, true));
+    }
+    final boolean integration = step == STEPS.MERGING || step == STEPS.REVERTING;
+    if (!integration && !TicketWorkEligibility.canContinue(ticket, step, available)) {
       return Optional.empty();
     }
     final Optional<TicketBlocker> blocker = store.blocker(id);
-    final boolean ready = blocker.isPresent() && (ticket.ready()
-        || store.input().current(id).filter(TicketInputDbo::readyToResume).isPresent()
+    final boolean ready = ticket.ready() || blocker.isPresent() && (
+        store.input().current(id).filter(TicketInputDbo::readyToResume).isPresent()
         || store.currentRetry(id).isPresent());
     return Optional.of(new Readiness(ready, blocker.isEmpty()));
   }

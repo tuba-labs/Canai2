@@ -69,6 +69,8 @@ public final class FixtureCodex {
 
   private static void respond(Path response, String prompt)
       throws IOException, InterruptedException {
+    System.out.println("""
+        {"type":"item.completed","item":{"type":"agent_message","text":"{\\"progress\\":55}"}}""");
     final Path release = response.resolveSibling("release");
     final long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
     while (!Files.exists(release)) {

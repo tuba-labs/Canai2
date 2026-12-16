@@ -37,7 +37,8 @@ class CodexHarnessTest {
     try {
       final Path stdout = request.runDirectory().resolve("stdout.jsonl");
       final Path stderr = request.runDirectory().resolve("stderr.log");
-      awaitOutput(stdout, "thread.started");
+      awaitOutput(stdout, "agent_message");
+      assertThat(run.progress()).hasValue(55);
       awaitOutput(stderr, "fixture diagnostic");
       final CompletableFuture<HarnessResult> abandonedWait = run.completion().toCompletableFuture();
       abandonedWait.cancel(false);
@@ -46,6 +47,7 @@ class CodexHarnessTest {
       Files.createFile(request.runDirectory().resolve("release"));
       final HarnessResult result = run.completion().toCompletableFuture().get(5, TimeUnit.SECONDS);
       assertThat(result.response()).isEqualTo("Reply to " + request.prompt());
+      assertThat(run.progress()).isEmpty();
       assertThat(result.usage()).contains(new TokenUsage(9, OptionalLong.of(4), 2));
       assertThat(result.usedEngine()).isEmpty();
       assertThat(request.runDirectory().resolve("prompt.md")).hasContent(request.prompt());

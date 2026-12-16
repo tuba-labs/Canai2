@@ -57,6 +57,13 @@
           <pre th:text="${review.editorText()}"></pre>
         </div>
         <div class="settings-row">
+          <span class="settings-label">Shared instructions</span>
+          <details>
+            <summary>Show instructions sent before this template</summary>
+            <pre th:text="${sharedInstructions}"></pre>
+          </details>
+        </div>
+        <div class="settings-row">
           <label class="settings-label" for="override">Your override</label>
           <div>
             <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
@@ -66,6 +73,7 @@
                     th:text="${review.inherited.origin().name() == 'APP' ? 'Currently using the app prompt.' : 'Currently using the bundled prompt.'}"></span>
               <span th:if="${hasOverride}"
                     th:text="${board == null ? 'This override applies to boards that inherit the app prompt.' : 'This override applies to this board.'}"></span>
+              <span>Place placeholders last. Canai inserts the final reply schema before the first line with a placeholder.</span>
               <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
             </p>
             <p class="settings-note" th:if="${review.hasCustomAppDefault()}">

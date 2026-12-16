@@ -10,35 +10,6 @@
       "proposedTestableGoals": ["Reopening the board restores the selected category."]
     }
   ],
-  "$defs": {
-    "engine": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "harness",
-        "model",
-        "effort"
-      ],
-      "properties": {
-        "harness": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "model": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "effort": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      }
-    }
-  },
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -76,6 +47,35 @@
         "maxLength": 256
       },
       "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "harness",
+        "model",
+        "effort"
+      ],
+      "properties": {
+        "harness": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     }
   }
 }

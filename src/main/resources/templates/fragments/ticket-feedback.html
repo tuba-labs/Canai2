@@ -7,6 +7,16 @@
   <th:block th:if="${feedback.invalidReply != null && feedback.invalidReply.archived}">
     <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
   </th:block>
+  <section class="settings-group" aria-labelledby="work-reports-title"
+           th:if="${workReports != null && !#lists.isEmpty(workReports)}">
+    <h2 id="work-reports-title">Agent reports</h2>
+    <div class="settings-row" th:each="report : ${workReports}">
+      <span class="settings-label" th:text="${report.step}"></span>
+      <div class="settings-control ticket-wide-control">
+        <p class="ticket-work-report" th:text="${report.summary}"></p>
+      </div>
+    </div>
+  </section>
   <section th:replace="~{fragments/ticket-feedback :: testGoals}"></section>
   <section th:replace="~{fragments/ticket-feedback :: previousQuestions}"></section>
   <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
@@ -42,7 +52,7 @@
       <button type="submit" class="primary-action" th:disabled="${invalid.retryQueued}"
               th:text="${invalid.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     </form>
-    <form method="post"
+    <form method="post" th:if="${editorTicket.responseVersion == 0 && editorTicket.releaseCandidate.isEmpty()}"
           th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/archive(id=${board.id},
             key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
@@ -80,6 +90,7 @@
   </p>
   <form class="ticket-feedback-item" th:each="question : ${round.questions}" method="post"
         data-attachment-form="answer"
+
         enctype="multipart/form-data" th:id="|question-${question.id}|"
         th:action="@{/r/{id}/tickets/{key}/input/{roundId}/questions/{questionId}(id=${board.id},
           key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
@@ -118,6 +129,7 @@
     <p th:text="${feedback.executionError}"></p>
   </details>
   <form method="post" class="ticket-feedback-actions"
+
         th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/retry(id=${board.id},
           key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
@@ -165,21 +177,46 @@
 </section>
 
 <details th:fragment="cancelTicket" id="cancel-ticket" class="ticket-cancel"
-         th:if="${feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
+         th:if="${editorTicket.responseVersion == 0 && editorTicket.releaseCandidate.isEmpty() && feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
   <summary>Cancel ticket</summary>
   <form method="post" th:action="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
-    <p>Cleanup reverts the ticket’s merged changes and removes its local and remote branches.</p>
+    <p>Cleanup removes unpublished ticket work and leaves the testing and deployment branches intact.</p>
     <button type="submit" class="secondary-action">Cancel ticket</button>
   </form>
 </details>
 
-<section th:fragment="testGoals" th:unless="${#lists.isEmpty(feedback.goals)}"
+<section th:fragment="testGoals" th:if="${editorTicket.status.name() == 'TEST' || !#lists.isEmpty(feedback.goals)}"
          id="testable-goals" class="ticket-feedback-section" aria-labelledby="testable-goals-title"
          th:with="iteration=${editorTicket.responseVersion}, testing=${editorTicket.status.name() == 'TEST'}">
   <h2 id="testable-goals-title">Testable goals</h2>
+  <form method="post" th:if="${testing && #lists.isEmpty(feedback.goals)}"
+        th:action="@{/r/{id}/tickets/{key}/goals/first(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="responseVersion" th:value="${iteration}">
+    <label for="first-goal">Add a goal to verify before release</label>
+    <div class="ticket-goal-input">
+      <textarea name="goal" id="first-goal" rows="2" required
+                placeholder="Describe an outcome a tester can verify"></textarea>
+      <button type="submit" class="secondary-action">Add goal</button>
+    </div>
+  </form>
+  <div class="release-readiness" th:if="${testing && failedTest == true}">
+    <p><strong>Manual testing failed.</strong> Send the feedback to Codex for another iteration
+      or undo this ticket’s changes on the testing branch.</p>
+    <div class="ticket-feedback-actions">
+      <form method="post" th:each="decision : ${ {'fix', 'revert'} }"
+            th:action="@{/r/{id}/tickets/{key}/failed-test/{action}(id=${board.id},key=${editorTicket.id.value},action=${decision})}">
+        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+        <input type="hidden" name="version" th:value="${editorVersion}">
+        <input type="hidden" name="responseVersion" th:value="${iteration}">
+        <button type="submit" th:class="${decision == 'fix' ? 'primary-action' : 'secondary-action'}"
+                th:text="${decision == 'fix' ? 'Send back to Codex' : 'Revert changes'}"></button>
+      </form>
+    </div>
+  </div>
   <article class="ticket-feedback-item" th:each="item : ${feedback.goals}"
            th:id="|goal-${item.goal.id}|">
     <div th:id="|goal-text-${item.goal.id}|">

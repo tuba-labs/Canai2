@@ -12,7 +12,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
@@ -36,6 +38,21 @@ public final class FileGoals implements TicketGoalService {
   @Override
   public TicketTestableGoalDbo add(TicketId ticket, int sortingValue, String userId, String text) {
     return records.create(ticket, () -> goal(ticket, sortingValue, userId, text, board.now()));
+  }
+
+  @Override
+  public void addFirstTestGoal(TicketId ticket, int iteration, String userId, String text) {
+    if (text.isBlank()) {
+      throw new IllegalArgumentException("Enter a testable goal.");
+    }
+    board.at(ticket, directory -> {
+      final TicketMetadata state = board.metadata(directory);
+      if (state.status() != TicketStatus.TEST || state.responseVersion() != iteration
+          || !list(ticket, false).isEmpty()) {
+        throw new TicketOptimisticLockingException("The testing iteration or goals changed.");
+      }
+      return add(ticket, 0, userId, text);
+    });
   }
 
   public void stageInitial(TicketWrite write, TicketId ticket, List<String> texts, String userId,

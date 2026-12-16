@@ -141,7 +141,7 @@ final class GitCli implements GitCheckout {
     return List.of("ls-remote", "--exit-code", "--refs", "--", url, "refs/heads/" + branch);
   }
 
-  private static ProcessBuilder githubProcess(GitHubRepository repository,
+  static ProcessBuilder githubProcess(GitHubRepository repository,
       GitHubInstallationToken token, List<String> operation) {
     final String url = repository.cloneUrl();
     final String scope = "http." + url + ".";
@@ -158,7 +158,7 @@ final class GitCli implements GitCheckout {
     return builder;
   }
 
-  private static ProcessBuilder gitProcess(List<String> arguments) {
+  static ProcessBuilder gitProcess(List<String> arguments) {
     final ProcessBuilder builder = new ProcessBuilder(arguments)
         .redirectError(ProcessBuilder.Redirect.DISCARD);
     builder.environment().put("GIT_TERMINAL_PROMPT", "0");
@@ -167,12 +167,12 @@ final class GitCli implements GitCheckout {
     return builder;
   }
 
-  private static void configureSsh(ProcessBuilder builder, String command) {
+  static void configureSsh(ProcessBuilder builder, String command) {
     builder.environment().put("GIT_SSH_COMMAND", command);
     builder.environment().put("GIT_SSH_VARIANT", "ssh");
   }
 
-  private static String sshCommand(Optional<Path> sshKey) {
+  static String sshCommand(Optional<Path> sshKey) {
     final String base = "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes";
     return sshKey.map(key -> base + " -o IdentitiesOnly=yes -i " + quoteIdentity(key))
         .orElse(base);

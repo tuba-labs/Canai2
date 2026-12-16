@@ -1,0 +1,32 @@
+package org.tubalabs.canai.board.ticket.work;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.Builder;
+import org.tubalabs.canai.board.ticket.TicketChild;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.git.MergeRefs;
+
+/** The pinned source and verified publication checkpoint for this ticket. */
+@Builder(toBuilder = true)
+public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
+                             Optional<MergeRefs> inputs, Optional<String> verified)
+    implements TicketChild {
+  public TicketMergeDbo {
+    if (!MergeRefs.validCommit(source) || inputs.filter(refs -> !source.equals(refs.source()))
+        .isPresent() || verified.filter(sha -> inputs.isEmpty() || !MergeRefs.validCommit(sha))
+        .isPresent()) {
+      throw new IllegalArgumentException("Inconsistent merge checkpoint.");
+    }
+  }
+
+  public static UUID testedKey(TicketId id, int iteration) {
+    return UUID.nameUUIDFromBytes(("tested:" + id.value() + ":" + iteration)
+        .getBytes(StandardCharsets.UTF_8));
+  }
+
+  public static UUID key(TicketId id) {
+    return UUID.nameUUIDFromBytes(("merge:" + id.value()).getBytes(StandardCharsets.UTF_8));
+  }
+}

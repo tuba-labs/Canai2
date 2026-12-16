@@ -31,10 +31,10 @@ final class TicketPromptHistory {
       final ObjectNode author = row.putObject("author").put("id", comment.userId());
       comment.authorType().ifPresent(type -> author.put("type",
           type.name().toLowerCase(Locale.ROOT)));
-      row.put("createdAgo", PromptYaml.age(comment.created(), now))
-          .put("status", comment.status().name())
+      row.put("status", comment.status().name())
           .put("ticketSubState", comment.substate().map(TicketSubState::name).orElse(null))
-          .put("content", comment.content());
+          .put("content", comment.content())
+          .put("createdAgo", PromptYaml.age(comment.created(), now));
     }
     return rows;
   }

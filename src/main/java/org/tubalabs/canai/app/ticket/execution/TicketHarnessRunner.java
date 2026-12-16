@@ -39,6 +39,7 @@ public class TicketHarnessRunner {
   private final HarnessRegistry harnesses;
   private final CanaiRuntimeDirectory runtime;
   private final BoardBaseService boards;
+  private final TicketProgress progress;
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
 
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
@@ -63,11 +64,14 @@ public class TicketHarnessRunner {
       final HarnessRun run = harness.start(new HarnessRequest(request.requestedEngine(),
           request.message(), workspace, directory, access));
       try {
+        progress.start(board.id(), request, run);
         run.process().ifPresent(process -> track.accept(process, timeout));
         result = await(run, timeout);
       } catch (final RuntimeException e) {
         cancel(run);
         throw e;
+      } finally {
+        progress.stop(board.id(), request, run);
       }
     } catch (final AgentException e) {
       if (!Thread.currentThread().isInterrupted()) {

@@ -15,30 +15,45 @@ final class GitTicketCli implements GitTicketWorkspace {
   private static final String BASE = "refs/canai/base";
 
   @Override
-  public Checkout open(Path board, Path directory, String branch, String deploymentBranch) {
-    if (!GitRefNames.validBranch(branch) || !GitRefNames.validBranch(deploymentBranch)
-        || branch.equals(deploymentBranch)) {
-      throw new GitCheckoutException("Set a deployment branch distinct from the ticket branch.");
+  public Checkout open(Path board, Path directory, String branch, String deploymentCommit,
+      boolean starting) {
+    if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(deploymentCommit)) {
+      throw new GitCheckoutException("An exact deployment commit and ticket branch are required.");
     }
-    if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
-      create(board, directory, branch, deploymentBranch);
+    final String pin = "refs/canai/bases/" + branch;
+    final Optional<String> pinned = ref(board, pin);
+    final boolean exists = Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS);
+    if (starting && (exists || pinned.isPresent()
+        || ref(board, "refs/heads/" + branch).isPresent())) {
+      throw new GitCheckoutException("A checkout or branch already exists for this new ticket.");
+    }
+    if (!exists) {
+      final String initial = pinned.or(() -> ref(board, "refs/heads/" + branch))
+          .orElse(deploymentCommit);
+      if (pinned.isEmpty()) {
+        LocalGitCommand.run(board, "update-ref", pin, initial, "0".repeat(initial.length()))
+            .require("Pin the ticket's starting commit");
+      }
+      final String head = ref(board, "refs/heads/" + branch).orElse(initial);
+      create(board, directory, branch, initial, head);
     }
     final String baseline = ref(directory, BASE)
         .orElseThrow(() -> new GitCheckoutException("The ticket checkout has no starting commit."));
+    if (pinned.isPresent() && !pinned.orElseThrow().equals(baseline)) {
+      throw new GitCheckoutException("The ticket's starting commit changed.");
+    }
     return new Checkout(directory, branch, verifyBranch(directory, branch), baseline);
   }
 
-  private static void create(Path board, Path directory, String branch, String deploymentBranch) {
-    final Optional<String> existing = ref(board, "refs/heads/" + branch);
-    final String base = existing.or(() -> ref(board, "refs/heads/" + deploymentBranch))
-        .or(() -> ref(board, "refs/remotes/origin/" + deploymentBranch))
-        .orElseThrow(() -> new GitCheckoutException("The deployment branch is unavailable locally."));
+  private static void create(Path board, Path directory, String branch, String base, String head) {
     try {
       final Path parent = Files.createDirectories(directory.getParent());
       final Path staging = Files.createTempDirectory(parent, ".preparing-");
-      LocalGitCommand.run(staging, "init").require("Initialize the ticket checkout");
+      final String format = base.length() == 64 ? "sha256" : "sha1";
+      LocalGitCommand.run(staging, "init", "--object-format=" + format)
+          .require("Initialize the ticket checkout");
       LocalGitCommand.run(staging, "fetch", "--no-tags", "--no-recurse-submodules", "--",
-          board.toString(), base)
+          board.toString(), head)
           .require("Read the ticket's starting commit");
       LocalGitCommand.run(staging, "update-ref", BASE, base)
           .require("Record the ticket's starting commit");
@@ -58,7 +73,7 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
-  public void publish(Path board, Checkout checkout, String commitMessage) {
+  public String publish(Path board, Checkout checkout, String commitMessage) {
     final Path directory = checkout.directory();
     final String head = verifyBranch(directory, checkout.branch());
     LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.base(), head)
@@ -81,12 +96,20 @@ final class GitTicketCli implements GitTicketWorkspace {
         staged.require("Inspect the staged changes");
       }
     }
+    final String saved = verifyBranch(directory, checkout.branch());
+    if (saved.equals(checkout.base())) {
+      throw new GitCheckoutException("The implementation produced no ticket commit.");
+    }
     final String branchRef = "refs/heads/" + checkout.branch();
     LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.head(), branchRef)
         .require("Verify the ticket checkout retained its saved checkpoint");
     LocalGitCommand.run(board, "fetch", "--no-tags", "--no-recurse-submodules",
-        "--no-write-fetch-head", "--", directory.toString(), branchRef + ":" + branchRef)
+        "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef)
         .require("Publish the ticket branch");
+    if (ref(board, branchRef).filter(saved::equals).isEmpty()) {
+      throw new GitCheckoutException("The published ticket branch changed.");
+    }
+    return saved;
   }
 
   private static String verifyBranch(Path directory, String branch) {

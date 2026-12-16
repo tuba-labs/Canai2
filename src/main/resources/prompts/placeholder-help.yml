@@ -6,13 +6,13 @@ descriptions:
   ticket.description: The ticket description, including its Markdown and line breaks.
   ticket.type: The ticket type. Either IMPLEMENTATION or RELEASE_CANDIDATE.
   ticket.releaseCandidate: The saved release inputs and their source branch. Implementation tickets yield null.
-  ticket.releaseCandidate.commitId: The exact commit selected from the testing branch. Implementation tickets yield null.
+  ticket.releaseCandidate.commitId: The testing commit preview in a draft, refreshed and pinned when Start release is pressed. Implementation tickets yield null.
   ticket.releaseCandidate.sourceBranch: The testing branch saved with the release ticket. Implementation tickets yield null.
   ticket.releaseCandidate.targetBranch: The branch that receives the selected revision. Implementation tickets yield null.
   ticket.releaseCandidate.tagName: The tag for the resulting target commit. The source tag adds -source.
   ticket.branchName: The implementation branch name, including the canai/ prefix. Release candidates yield null.
   testingBranch: The board's current testing branch setting.
-  deploymentBranch: The base branch for ticket branches and release candidates. It receives the approved candidate commit.
+  deploymentBranch: The base for new ticket branches. It receives the approved testing commit.
   ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
   ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
   ticket.priority: The priority assigned to the ticket.
@@ -40,9 +40,9 @@ descriptions:
   testResults: Recorded goal checks, including the wording that was tested, result and feedback.
   operation: Progress, Git references and other context supplied for the current operation.
   operation.progress: The progress reported for the current operation.
-  operation.sourceRef: The recorded source Git revision, such as the deployment commit for a new ticket branch or the ticket commit for a candidate merge.
-  operation.targetRef: The target Git reference, such as the temporary branch for a release candidate build.
-  operation.mergedCommits: The commit IDs reported as merged.
+  operation.sourceRef: The recorded source revision, such as the ticket commit for a merge or the captured testing commit for a release.
+  operation.targetRef: The original target commit for a merge or promotion, or the verified testing commit at the start of manual testing.
+  operation.mergedCommits: The verified merge commits. Reverts list this ticket’s merges newest first.
   operation.conflicts: The conflicts reported for the operation.
   operation.reason: The reason supplied for the operation.
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
@@ -97,9 +97,9 @@ example:
       testedAt: '2026-12-02T09:15:00Z'
       comment: The filter survived a restart.
   operation:
-    progress: The filter ticket is ready to merge into the manually requested release candidate.
+    progress: The filter ticket is ready to merge into the testing branch.
     sourceRef: a5b462c0123456789abcdef0123456789abcdef0
-    targetRef: release-candidate/20261202-01
+    targetRef: b6c573d123456789abcdef0123456789abcdef01
     mergedCommits: [a5b462c]
     conflicts: [src/board/filter.js]
     reason: The target branch also changed the filter.

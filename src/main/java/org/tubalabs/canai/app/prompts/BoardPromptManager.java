@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -46,6 +47,11 @@ public final class BoardPromptManager {
   }
 
   /** Validates a persisted reply during workflow recovery. */
+  public PromptReply validateSaved(TicketPromptRequestDbo request, String response) {
+    return contracts.forSavedWorkflow(catalog.definition(request.type()).reply(), request.message())
+        .validate(response);
+  }
+
   public PromptReply validateSaved(PromptType type, String response) {
     return contracts.forRequest(catalog.definition(type).reply(), List.of(), List.of())
         .validate(response);

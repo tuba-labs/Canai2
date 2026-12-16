@@ -10,6 +10,7 @@ import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.integration.git.GitRemote;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -46,6 +47,14 @@ public class BoardBaseService {
 
   public Optional<String> remoteBranchHead(BoardBaseDbo board, String branch) {
     return git.remoteBranchHead(board, branch);
+  }
+
+  public GitRemote remote(BoardBaseDbo board) {
+    return git.remote(board);
+  }
+
+  public GitRemote publicationRemote(BoardBaseDbo board) {
+    return git.publicationRemote(board);
   }
 
   public BoardBaseDbo connect(String name, String folder, String gitPath, String sshKey)

@@ -61,8 +61,8 @@ class BoardPromptManagerTest {
     final PromptInput.Category input = new PromptInput.Category("Layout");
     one.templates().save(TYPE, "first board ${categoryText}");
     app.save(TYPE, "app two ${categoryText}");
-    assertThat(manager.forBoard(first).render(TYPE, input).text()).startsWith("first board Layout");
-    assertThat(two.render(TYPE, input).text()).startsWith("app two Layout");
+    assertThat(manager.forBoard(first).render(TYPE, input).text()).endsWith("first board Layout");
+    assertThat(two.render(TYPE, input).text()).endsWith("app two Layout");
     assertThat(one.templates().get(TYPE).origin()).isEqualTo(Origin.BOARD);
     assertThatThrownBy(() -> one.templates().save(TYPE, "invalid ${ticket.id}"))
         .isInstanceOf(IllegalArgumentException.class);

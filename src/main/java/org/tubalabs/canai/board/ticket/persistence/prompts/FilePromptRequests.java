@@ -137,6 +137,8 @@ public final class FilePromptRequests implements TicketPromptService {
       case DESIGN -> step == steps.DESIGNING;
       case IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
       case MERGE, MERGE_RESUME -> step == steps.MERGING;
+      case REVERT, REVERT_RESUME -> step == steps.REVERTING;
+      case RELEASE_CANDIDATE -> step == steps.RELEASING;
       case CANCEL -> step == steps.CANCELING;
       default -> false;
     };

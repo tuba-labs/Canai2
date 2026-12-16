@@ -15,6 +15,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
+import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -22,11 +23,14 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.actions.TicketActionManager;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 
 @Controller
 @RequiredArgsConstructor
@@ -36,6 +40,7 @@ class BoardController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final TicketActionManager actions;
+  private final BoardReadiness readiness;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -58,6 +63,7 @@ class BoardController {
     final BoardBaseDbo board = boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     model.addAttribute("board", board);
+    model.addAttribute("branchProblems", readiness.problems(board));
     try {
       final TicketGitRepoStorage repository = tickets.forBoard(board);
       final List<TicketMetadata> active = repository.tickets().listActive();
@@ -76,7 +82,9 @@ class BoardController {
         }
       }
       model.addAttribute("ticketAttention", attention);
+      final TicketMetadata release = showRelease(repository, active, model);
       model.addAttribute("ticketsByStatus", active.stream()
+          .filter(ticket -> release == null || !ticket.id().equals(release.id()))
           .sorted(Comparator.comparing((TicketMetadata ticket) -> ticket.created().toInstant())
               .reversed().thenComparing(ticket -> ticket.id().value()))
           .collect(Collectors.groupingBy(ticket ->
@@ -91,4 +99,29 @@ class BoardController {
     return "board/index";
   }
 
+  private TicketMetadata showRelease(TicketGitRepoStorage store, List<TicketMetadata> active,
+      Model model) {
+    final TicketMetadata release;
+    final List<ReleaseMemberDbo> members;
+    synchronized (store.releases()) {
+      release = store.releases().active().orElse(null);
+      members = release == null ? List.of() : store.releases().members(release.id());
+    }
+    model.addAttribute("activeRelease", release);
+    final ReleaseReview review = new ReleaseReview(store);
+    if (release == null) {
+      if (active.stream().anyMatch(ticket -> ticket.type() == TicketType.RELEASE_CANDIDATE)) {
+        model.addAttribute("releaseIssues", review.pending());
+      }
+      return null;
+    }
+    model.addAttribute("releaseMessage", store.description(release.id()));
+    model.addAttribute("includedTickets", members.stream()
+        .map(member -> store.metadata(member.included())).toList());
+    if (release.ticketSubState().orElseThrow()
+        == TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE) {
+      model.addAttribute("releaseIssues", review.blockers(members));
+    }
+    return release;
+  }
 }

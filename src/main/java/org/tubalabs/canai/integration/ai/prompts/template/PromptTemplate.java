@@ -49,6 +49,12 @@ public final class PromptTemplate {
   }
 
   public String render(Map<String, String> values) {
+    return render(values, "");
+  }
+
+  /** Insert the final reply format before the first line containing a variable. */
+  public String render(Map<String, String> values, String format) {
+    int inputs = -1;
     final StringBuilder result = new StringBuilder();
     int at = 0;
     for (final Token token : tokens) {
@@ -56,6 +62,9 @@ public final class PromptTemplate {
       if (token.name() == null) {
         result.append('$');
       } else {
+        if (inputs < 0) {
+          inputs = result.lastIndexOf("\n") + 1;
+        }
         final String value = Objects.requireNonNull(values.get(token.name()), token.name());
         final int line = text.lastIndexOf('\n', token.start() - 1) + 1;
         final String indent = text.substring(line, token.start());
@@ -64,7 +73,14 @@ public final class PromptTemplate {
       }
       at = token.end();
     }
-    return result.append(text, at, text.length()).toString();
+    result.append(text, at, text.length());
+    if (format.isEmpty()) {
+      return result.toString();
+    }
+    if (inputs < 0) {
+      return result.append("\n\n").append(format).toString();
+    }
+    return result.insert(inputs, format + "\n\n").toString();
   }
 
   private record Token(int start, int end, String name) {

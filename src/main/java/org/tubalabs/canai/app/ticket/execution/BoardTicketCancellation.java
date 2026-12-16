@@ -51,7 +51,7 @@ class BoardTicketCancellation {
           .orElseThrow();
       try {
         finish(execution, board, entry, request,
-            prompts.validateSaved(PromptType.CANCEL, response.message()));
+            prompts.validateSaved(request, response.message()));
       } catch (final InvalidPromptReplyException e) {
         fail(execution, request, State.INVALID_REPLY, e.getMessage());
       }

@@ -8,6 +8,8 @@ import org.tubalabs.canai.board.ticket.TicketId;
 public interface TicketGoalService {
   TicketTestableGoalDbo add(TicketId ticket, int sortingValue, String userId, String text);
 
+  void addFirstTestGoal(TicketId ticket, int iteration, String userId, String text);
+
   TicketTestableGoalDbo edit(TicketId ticket, UUID goal, int sortingValue, String text);
 
   Optional<TicketTestableGoalDbo> find(TicketId ticket, UUID goal);

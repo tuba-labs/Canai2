@@ -40,6 +40,10 @@ public final class TicketBranchName {
     return name;
   }
 
+  public static String forTicket(TicketMetadata ticket) {
+    return ticket.branchName().isEmpty() ? NAMESPACE + ticket.id().value() : ticket.branchName();
+  }
+
   public static String suffix(TicketDbo ticket) {
     return suffix(ticket.id(), ticket.branchName());
   }

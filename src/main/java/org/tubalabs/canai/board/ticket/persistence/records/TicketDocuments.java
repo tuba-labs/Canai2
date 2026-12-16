@@ -19,10 +19,22 @@ import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Immutable formats shared by all board checkouts. Each path starts at the owning record. */
 @Configuration
 public class TicketDocuments {
+  @Bean
+  public TicketDocument<ReleaseMemberDbo> releaseMembers() {
+    return new TicketDocument<>(ReleaseMemberDbo.class, "releaseMembers");
+  }
+
+  @Bean
+  public TicketDocument<TicketMergeDbo> merges() {
+    return new TicketDocument<>(TicketMergeDbo.class, "merges");
+  }
+
   @Bean
   public TicketDocument<TicketCommentDbo> ticketComments() {
     return new TicketDocument<>(TicketCommentDbo.class, "comments", "metadata.yml",

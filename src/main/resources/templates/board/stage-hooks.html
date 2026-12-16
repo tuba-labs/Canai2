@@ -24,6 +24,9 @@
               Right-click or press Shift+F10 in a command to insert a placeholder.</p>
             <p class="settings-note">Hooks run on this machine.
               Set their time limit in <a th:href="@{/settings#board-defaults}">App settings</a>.</p>
+            <p class="settings-note">Hook failures appear in
+              <a th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>.
+              Ticket processing continues.</p>
           </div>
         </div>
         <div class="settings-row" th:each="stage : ${stages}"

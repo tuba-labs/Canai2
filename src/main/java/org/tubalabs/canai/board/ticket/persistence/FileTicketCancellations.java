@@ -56,7 +56,8 @@ final class FileTicketCancellations implements TicketCancellationService {
   public void request(TicketId id, long version, UUID blocker, String user) {
     board.at(id, dir -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
-      if (ticket.version() != version
+      if (ticket.version() != version || ticket.responseVersion() > 0
+          || ticket.releaseCandidate().isPresent()
           || blockers.apply(id).filter(current -> current.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }

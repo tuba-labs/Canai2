@@ -24,6 +24,7 @@ import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
@@ -58,6 +59,16 @@ class TicketFeedbackController {
                 TicketRegistrationChildren.uploads(files, attachmentIds))));
   }
 
+  @PostMapping("/goals/first")
+  String firstGoal(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam int responseVersion, @RequestParam String goal,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      Principal user, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before adding a testable goal.");
+    return change(id, ticketId, "#testable-goals", "Testable goal added.", redirect,
+        (store, key) -> store.goals().addFirstTestGoal(key, responseVersion, userId(user), goal));
+  }
+
   @PostMapping("/goals/{goalId}/verdict")
   String verdict(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @PathVariable("goalId") String goalId,
@@ -72,6 +83,18 @@ class TicketFeedbackController {
         redirect, (store, key) -> store.testResponses().record(key, TicketFields.uuid(goalId),
             responseVersion, userId(user), verdict(result), comment,
             TicketRegistrationChildren.uploads(files, attachmentIds)));
+  }
+
+  @PostMapping("/failed-test/{decision:fix|revert}")
+  String resolve(@PathVariable String id, @PathVariable String ticketId,
+      @PathVariable String decision, @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before resolving a failed test.");
+    final TestResolution resolution = "fix".equals(decision)
+        ? TestResolution.FIX : TestResolution.REVERT;
+    return change(id, ticketId, "", "Ticket queued.", redirect,
+        (store, key) -> resolution.queue(store, key, version, responseVersion));
   }
 
   @PostMapping("/comments")

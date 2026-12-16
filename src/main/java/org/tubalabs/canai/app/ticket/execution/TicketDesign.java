@@ -13,6 +13,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
 @RequiredArgsConstructor
@@ -21,14 +22,17 @@ class TicketDesign {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
 
-  boolean run(TicketExecution execution, Path board, TicketDbo ticket) throws IOException {
+  boolean run(TicketExecution execution, Path board, TicketDbo ticket, Checkout checkout)
+      throws IOException {
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
     final PromptWork work = PromptWork.builder().progress(history.progress(execution, ticket))
+        .sourceRef(Optional.of(checkout.base())).boardCheckout(Optional.of(board.toString()))
         .build();
-    hooks.run(execution, TicketHook.BEGIN_DESIGN, entry, board, work);
+    final Path directory = checkout.directory();
+    hooks.run(execution, TicketHook.BEGIN_DESIGN, entry, directory, work);
     TicketExecution.checkInterrupted();
     final Optional<Result> answered = attempts.obtain(execution, ticket, new Invocation(
-        PromptType.DESIGN, work, ticket.suggestedDesignEngine(), board, Access.READ_ONLY));
+        PromptType.DESIGN, work, ticket.suggestedDesignEngine(), directory, Access.READ_ONLY));
     if (answered.isEmpty()) {
       return false;
     }
@@ -37,7 +41,7 @@ class TicketDesign {
       TicketStepOutcome.park(execution, result);
       return false;
     }
-    hooks.run(execution, TicketHook.END_DESIGN, entry, board, work);
+    hooks.run(execution, TicketHook.END_DESIGN, entry, directory, work);
     TicketExecution.checkInterrupted();
     execution.owned(() -> execution.store().finishDesign(execution.ticket(),
         design.designDocument()));

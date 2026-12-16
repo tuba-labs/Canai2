@@ -73,6 +73,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.problems.Problem;
@@ -108,6 +109,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketInputQuestionService inputQuestions;
   private final TicketCancellationService cancellations;
   private final FileTicketLeases leases;
+  private final FileReleases releases;
+  private final ChildRecords<TicketMergeDbo> merges;
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults) throws IOException {
@@ -120,6 +123,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     leases = new FileTicketLeases(board);
     core = new FileTickets(board, ids, new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
+    merges = new ChildRecords<>(board, documents.merges());
     attachments = new FileAttachments(board, documents.ticketAttachments());
     comments = new FileComments(board, documents.ticketComments(), attachments);
     design = new FileTicketDesign(board);
@@ -141,6 +145,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.interviewQuestions()), attachments);
     input = interviews;
     inputQuestions = interviews.questions();
+    releases = new FileReleases(board, core, this,
+        new ChildRecords<>(board, documents.releaseMembers()));
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, responses, this::blocker);
   }
@@ -284,6 +290,36 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     prompts.recordWorkFailure(failure);
   }
 
+  public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge) {
+    if (!next.id().equals(merge.ticketId())) {
+      throw new IllegalArgumentException("Wrong merge ticket.");
+    }
+    return core.saveWithChildren(next, (ticket, write) ->
+        merges.stage(write, merge, Optional.empty()));
+  }
+
+  public Optional<TicketMergeDbo> tested(TicketId id, int iteration) {
+    if (iteration < 1) {
+      return Optional.empty();
+    }
+    return merges.find(id, TicketMergeDbo.testedKey(id, iteration))
+        .or(() -> metadata(id).status() == TicketStatus.TEST
+            && metadata(id).responseVersion() == iteration
+            ? merges.find(id, TicketMergeDbo.key(id)) : Optional.empty())
+        .filter(merge -> merge.verified().isPresent());
+  }
+
+  public TicketDbo beginManualTest(TicketDbo current) {
+    final TicketId id = current.id();
+    final TicketMergeDbo verified = merges.find(id, TicketMergeDbo.key(id))
+        .filter(merge -> merge.verified().isPresent()).orElseThrow();
+    final TicketDbo testing = current.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).ready(false).build();
+    return core.saveWithChildren(testing, (ticket, write) ->
+        merges.stage(write, verified.toBuilder().id(TicketMergeDbo.testedKey(id,
+            ticket.responseVersion())).build(), Optional.empty()));
+  }
+
   public TicketDbo finishDesign(TicketDbo running, String text) {
     final TicketDbo implementing = running.toBuilder().ready(false)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build();
@@ -292,6 +328,9 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketDbo archiveInvalidReply(TicketId id, long version, UUID exchange) {
     return board.at(id, dir -> {
+      if (metadata(id).responseVersion() > 0 || metadata(id).releaseCandidate().isPresent()) {
+        throw new TicketOptimisticLockingException("This work must be resolved before archiving.");
+      }
       final TicketInvalidReplyDbo failure = requireFailure(id, version, exchange);
       final TicketDbo ticket = core.find(id).orElseThrow();
       return core.archiveFailedRun(ticket,

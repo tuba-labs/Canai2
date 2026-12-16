@@ -20,9 +20,14 @@ final class TicketWorkEligibility {
   }
 
   static boolean canInspect(TicketMetadata ticket) {
-    return ticket.type() == TicketType.IMPLEMENTATION
-        && (ticket.status() == TicketStatus.RUNNING
-            || (ticket.status() == TicketStatus.TODO && ticket.ready()));
+    return ticket.status() == TicketStatus.RUNNING
+        || (ticket.type() == TicketType.IMPLEMENTATION && ticket.status() == TicketStatus.TODO
+            && ticket.ready());
+  }
+
+  static boolean needsWorkspace(TicketMetadata ticket) {
+    return ticket.status() == TicketStatus.TODO || ticket.ticketSubState()
+        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING).isPresent();
   }
 
   static boolean hasActiveLease(Optional<TicketLeaseDbo> lease, Instant now, Instant cutoff) {

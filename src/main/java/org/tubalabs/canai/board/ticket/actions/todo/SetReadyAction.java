@@ -4,6 +4,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.actions.StatusRestrictedAction;
 import org.tubalabs.canai.board.ticket.actions.TicketActionState;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -12,6 +13,11 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 public class SetReadyAction extends StatusRestrictedAction {
   public SetReadyAction() {
     super(Set.of(TicketStatus.TODO, TicketStatus.TEST));
+  }
+
+  @Override
+  public boolean isAvailable(TicketMetadata ticket) {
+    return ticket.type() == TicketType.IMPLEMENTATION && super.isAvailable(ticket);
   }
 
   @Override

@@ -1,8 +1,9 @@
-Resume this ticket's merge within the same manually started release candidate build. Use the answered interview round and the saved checkpoint. Verify that `operation.sourceRef` is the recorded commit of `${ticket.branchName}` and `operation.targetRef` is the candidate branch for this build. If either ref is missing, or the target is `${deploymentBranch}`, a ticket branch, or an already published candidate, report failure.
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
 
-Keep the recorded source revision and preserve the changes of other tickets already included in the candidate. Report the resulting merge and the observed commit IDs. If a human decision still blocks the merge, ask all blocking questions together and record the exact progress.
+Resume the merge of branchName into testing. Never target deploymentBranch. A newer testing head may mean a fresh checkout. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Recheck saved progress against current refs. Resolve only conflicted files using design and answers. Preserve testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
 
+testingRef: `refs/remotes/origin/${testingBranch}`
+deploymentBranch: `${deploymentBranch}`
 ${fullTicket}
-
-Merge checkpoint
 ${operation}

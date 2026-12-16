@@ -84,6 +84,26 @@ class GitHubAppTest {
   }
 
   @Test
+  void requestsRepositoryScopedContentsWriteForPublication() {
+    final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
+    when(jwt.sign()).thenReturn("fixture-jwt");
+    final RestClient.Builder builder = GitHubApp.configure(RestClient.builder());
+    final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    server.expect(requestTo(INSTALLATION))
+        .andRespond(withSuccess("{\"id\":321}", MediaType.APPLICATION_JSON));
+    server.expect(requestTo("https://api.github.com/app/installations/321/access_tokens"))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(content().json("""
+            {"repositories":["board"],"permissions":{"contents":"write"}}
+            """))
+        .andRespond(withSuccess("{\"token\":\"fixture-publish\"}", MediaType.APPLICATION_JSON));
+    final GitHubApp app = new GitHubApp(jwt, builder.build());
+    assertThat(app.authorizePublication(REPOSITORY))
+        .isEqualTo(new GitHubInstallationToken(321, "fixture-publish"));
+    server.verify();
+  }
+
+  @Test
   void explainsWhenTheInstallationCannotAccessTheRepository() {
     final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
     when(jwt.sign()).thenReturn("fixture-jwt");

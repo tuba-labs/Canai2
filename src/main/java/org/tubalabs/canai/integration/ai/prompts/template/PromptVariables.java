@@ -6,12 +6,9 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Names in the prompt format. Dotted selections access explicitly published fields. */
 public final class PromptVariables {
-  public static final List<String> TICKET_FIELDS = List.of("id", "title", "description", "type",
-      "releaseCandidate", "branchName", "createdAgo", "lastEditedAgo", "priority", "status",
-      "ticketSubState", "designEngine", "implementationEngine", "categories", "testableGoals",
-      "attachments");
-  public static final List<String> FULL_TICKET_SECTIONS = List.of("comments", "memories",
-      "designDocument", "interviewRounds");
+  public static final List<String> TICKET_FIELDS = ticketFields(List.of());
+  public static final List<String> FULL_TICKET_FIELDS = ticketFields(
+      List.of("memories", "designDocument", "interviewRounds", "comments"));
   public static final List<String> BRANCH_VARIABLES = List.of("testingBranch", "deploymentBranch");
   private static final List<String> TICKET_VARIABLES = ticketVariables();
   private static final List<String> CATEGORY_VARIABLES = List.of("categoryText", "allCategories");
@@ -34,13 +31,23 @@ public final class PromptVariables {
         || name.equals("operation.boardCheckout")).toList();
   }
 
+  private static List<String> ticketFields(List<String> sections) {
+    final List<String> fields = new ArrayList<>(List.of("id", "title", "description", "type",
+        "releaseCandidate", "branchName", "priority", "designEngine", "implementationEngine",
+        "categories", "testableGoals", "attachments", "status", "ticketSubState"));
+    fields.addAll(sections);
+    fields.addAll(List.of("createdAgo", "lastEditedAgo"));
+    return List.copyOf(fields);
+  }
+
   private static List<String> ticketVariables() {
     final List<String> names = new ArrayList<>(List.of("ticket", "fullTicket", "ticketCategories",
         "allCategories", "comments", "memories", "designDocument", "interview", "testResults",
         "operation"));
     names.addAll(BRANCH_VARIABLES);
     for (final String root : List.of("ticket.", "fullTicket.")) {
-      for (final String field : TICKET_FIELDS) {
+      final List<String> fields = root.equals("ticket.") ? TICKET_FIELDS : FULL_TICKET_FIELDS;
+      for (final String field : fields) {
         names.add(root + field);
         if (field.equals("designEngine") || field.equals("implementationEngine")) {
           for (final String part : List.of("harness", "model", "effort")) {
@@ -52,7 +59,6 @@ public final class PromptVariables {
         names.add(root + "releaseCandidate." + field);
       }
     }
-    FULL_TICKET_SECTIONS.forEach(field -> names.add("fullTicket." + field));
     names.addAll(List.of("fullTicket.memories.facts", "fullTicket.memories.references",
         "memories.facts", "memories.references", "operation.progress", "operation.sourceRef",
         "operation.targetRef", "operation.mergedCommits", "operation.conflicts",

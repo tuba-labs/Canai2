@@ -69,6 +69,8 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
       case "DESIGNING" -> "Design";
       case "IMPLEMENTING" -> "Implementation";
       case "MERGING" -> "Merge";
+      case "REVERTING" -> "Revert";
+      case "RELEASING" -> "Release";
       case "CANCELING" -> "Cancellation";
       default -> fallback;
     };

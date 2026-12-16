@@ -26,6 +26,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.ReleaseStart;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -36,9 +37,9 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
-import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -53,6 +54,7 @@ class ReleaseCandidateController {
   private final BoardSettingsManager settings;
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
+  private final ReleaseStart releases;
 
   @InitBinder("releaseForm")
   void bind(WebDataBinder binder) {
@@ -77,12 +79,14 @@ class ReleaseCandidateController {
         branches.deploymentBranch().orElse(""), draft.suggestedTag());
     return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.OK)
         .addObject("commitUnavailable", !source.isEmpty() && commit.isEmpty())
-        .addObject("pendingManualTests", ManualTestReadiness.pending(store));
+        .addObject("releaseIssues", new ReleaseReview(store).pending())
+        .addObject("activeRelease", store.releases().active().orElse(null));
   }
 
   @PostMapping("/release-candidate")
   ModelAndView register(@PathVariable String id, @RequestParam UUID draftKey,
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
+      @RequestParam(defaultValue = "false") boolean start,
       @ModelAttribute("releaseForm") ReleaseCandidateForm form, BindingResult binding,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen the Release Candidate form.");
@@ -110,10 +114,27 @@ class ReleaseCandidateController {
       }
       final TicketDraft fields = TicketDraft.release(release.orElseThrow(), draft.candidateId(),
           draft.openedAt(), design.orElseThrow(), implementation.orElseThrow());
-      final TicketService service = ticketService(board);
-      final TicketId registered = draft.register(() -> service.createTicket(fields).id());
+      final TicketGitRepoStorage store = tickets.forBoard(board);
+      if (start && !matchesBranches(board, release.orElseThrow())) {
+        return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.CONFLICT)
+            .addObject("ticketError", "Use the current testing and deployment branches. "
+                + "Check Board settings and reopen this form.");
+      }
+      final TicketId registered;
+      if (start) {
+        registered = releases.start(board, store, release.orElseThrow(), () -> {
+          final TicketId key = draft.register(() -> store.tickets().createTicket(fields).id());
+          return store.tickets().find(key).orElseThrow();
+        });
+      } else {
+        registered = draft.register(() -> store.tickets().createTicket(fields).id());
+      }
       redirect.addFlashAttribute("registeredTicketId", registered.value());
       return new ModelAndView("redirect:/r/{id}/");
+    } catch (final TicketOptimisticLockingException | GitCheckoutException | GitHubAppException e) {
+      return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.CONFLICT)
+          .addObject("releaseIssues", new ReleaseReview(tickets.forBoard(board)).pending())
+          .addObject("ticketError", startError(e));
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not register a release candidate on board {}", board.id(), e);
       return ReleaseCandidatePage.newTicket(board, session, form, draft,
@@ -159,6 +180,58 @@ class ReleaseCandidateController {
           HttpStatus.INTERNAL_SERVER_ERROR).addObject("ticketError", "Could not save the ticket.");
     }
     return detail;
+  }
+
+  @PostMapping("/{ticketId}/release-candidate/{decision:start|accept|abandon}")
+  String decide(@PathVariable String id, @PathVariable String ticketId,
+      @PathVariable String decision, @RequestParam long version,
+      @RequestParam(defaultValue = "") String commit,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the board to review this release.");
+    final BoardBaseDbo board = board(id);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId key = TicketController.parseTicketId(ticketId);
+    try {
+      if ("start".equals(decision)) {
+        final ReleaseCandidate release = store.tickets().find(key)
+            .flatMap(TicketDbo::releaseCandidate)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!matchesBranches(board, release)) {
+          redirect.addFlashAttribute("ticketActionError",
+              "This draft does not match the branches in Board settings. Open a new release.");
+          return "redirect:/r/{id}/";
+        }
+        releases.start(board, store, release, () -> store.tickets().find(key)
+            .filter(ticket -> ticket.version() == version).orElseThrow(() ->
+                new TicketOptimisticLockingException("The release draft changed.")));
+      } else {
+        store.releases().decide(key, version, "accept".equals(decision), commit);
+      }
+      redirect.addFlashAttribute("releaseNotice", switch (decision) {
+        case "accept" -> "Approval queued. Canai will tag the candidate and archive its tickets.";
+        case "abandon" -> "Candidate abandoned. Both branches are unchanged.";
+        default -> "Release started. Preparing the selected testing commit.";
+      });
+      return "redirect:/r/{id}/";
+    } catch (final TicketOptimisticLockingException | GitCheckoutException | GitHubAppException e) {
+      redirect.addFlashAttribute("ticketActionError", startError(e));
+      return "redirect:/r/{id}/";
+    }
+  }
+
+  private String startError(RuntimeException failure) {
+    if (failure instanceof TicketOptimisticLockingException) {
+      return failure.getMessage();
+    }
+    log.warn("Could not capture the release commit", failure);
+    return "Could not read the release branches. Check repository access and branch settings.";
+  }
+
+  private boolean matchesBranches(BoardBaseDbo board, ReleaseCandidate release) throws IOException {
+    final BoardBranches branches = settings.loadBranches(board);
+    return branches.testingBranch().filter(release.sourceBranch()::equals).isPresent()
+        && branches.deploymentBranch().filter(release.targetBranch()::equals).isPresent();
   }
 
   private Optional<String> suggestCommit(BoardBaseDbo board, String branch) {

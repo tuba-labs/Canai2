@@ -31,6 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.integration.git.GitCheckout;
@@ -96,9 +97,15 @@ class BoardConnectionTest {
             .param("gitPath", gitUrl))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/r/team-board/"));
+    final BoardBaseDbo connected = boards.find("team-board").orElseThrow();
+    assertThat(boards.remote(connected).token()).contains(access);
+    verify(githubApp, never()).authorizePublication(any());
+    final GitHubInstallationToken write = new GitHubInstallationToken(321, "fixture-write");
+    when(githubApp.authorizePublication(repository)).thenReturn(write);
+    assertThat(boards.publicationRemote(connected).token()).contains(write);
     assertThat(Files.readString(runtime.resolve("boards/team-board/settings.yml")))
         .contains("localFolder: \"boards/team-board/checkout\"", "githubInstallationId: 321")
-        .doesNotContain("fixture-app-token", "sshKey");
+        .doesNotContain("fixture-app-token", "fixture-write", "sshKey");
     assertThat(runtime.resolve("boards/team-board/checkout/.git")).isDirectory();
     mvc.perform(get("/r/team-board/"))
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))

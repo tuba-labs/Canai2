@@ -10,6 +10,7 @@ import org.springframework.boot.web.context.WebServerApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -18,6 +19,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
@@ -45,19 +47,41 @@ class UiDemoConfiguration {
   }
 
   @Bean
+  @Primary
+  GitBranchSync demoBranches() {
+    return (path, remote, testing, deployment) -> {
+      if (remote.url().endsWith("/private.git")) {
+        throw new GitCheckoutException("Demo access denied.");
+      }
+      final Optional<String> head = Optional.of("a5b462c0123456789abcdef0123456789abcdef0");
+      return new GitBranchSync.Heads(head.filter(id -> testing.equals("test")),
+          head.filter(id -> deployment.equals("deploy")));
+    };
+  }
+
+  @Bean
   ApplicationRunner uiDemoBoard(BoardBaseService boards, BoardTicketManager tickets,
       BoardMemoryManager memories, BoardPromptManager prompts, BoardSettingsManager settings,
-      CanaiRuntimeDirectory runtime, WebServerApplicationContext web) {
+      CanaiRuntimeDirectory runtime, WebServerApplicationContext web, BoardReadiness readiness) {
     return args -> {
       final BoardBaseDbo board = boards.connect("UI Demo", "https://example.invalid/ui-demo.git");
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
+          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("preview")).build());
+      readiness.refresh(board);
+      final BoardBaseDbo denied = boards.connect("UI Demo - Access denied",
+          "https://example.invalid/private.git");
+      settings.saveBoardSettings(denied, BoardSettingsDbo.builder()
+          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
+      readiness.refresh(denied);
+      boards.connect("UI Demo - Setup", "https://example.invalid/setup.git");
       UiDemoMemories.seed(memories.forBoard(board), memories.suggestionsForBoard(board));
       final UiDemoTickets fixtures = new UiDemoTickets(tickets.forBoard(board));
       final UiDemoTickets.Seeded seeded = fixtures.seed(prompts.forBoard(board));
       final String boardUrl = "http://127.0.0.1:" + web.getWebServer().getPort()
           + "/r/" + board.id() + "/";
       System.out.println("UI demo board " + boardUrl);
+      System.out.println("Missing branch " + boardUrl + "problems#branches");
+      System.out.println("Use test and deploy to clear the demo branch warning.");
       System.out.println("Archived ticket " + boardUrl + "tickets/" + seeded.archived().value());
       System.out.println("Invalid workflow reply " + boardUrl + "tickets/" + seeded.invalidReply());
       System.out.println("Invalid merge reply " + boardUrl + "tickets/" + seeded.invalidMerge());

@@ -63,6 +63,12 @@ final class TicketTimeline {
       case "DESIGNING" -> "Designing";
       case "IMPLEMENTING" -> "Implementing";
       case "MERGING" -> "Merging";
+      case "REVERTING" -> "Reverting";
+      case "ARCHIVING" -> "Archiving released tickets";
+      case "PREPARING_RELEASE" -> "Preparing release";
+      case "PREPARATION_FAILED" -> "Release preparation failed";
+      case "AWAITING_ACCEPTANCE" -> "Awaiting acceptance";
+      case "RELEASING" -> "Releasing";
       case "CANCELING" -> "Canceling";
       case "DONE" -> "Done";
       default -> throw new IllegalArgumentException("Unknown ticket step.");

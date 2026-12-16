@@ -34,7 +34,7 @@ class TicketStepAttempts {
     if (previous.isPresent()) {
       final SavedReply saved = previous.orElseThrow();
       return validated(execution, saved.request(),
-          () -> prompts.validateSaved(saved.request().type(), saved.message()));
+          () -> prompts.validateSaved(saved.request(), saved.message()));
     }
     final RenderedPrompt prompt = render(execution, invocation);
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()

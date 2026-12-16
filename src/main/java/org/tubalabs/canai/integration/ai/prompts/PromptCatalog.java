@@ -15,7 +15,12 @@ public final class PromptCatalog {
   private final Map<PromptType, PromptDefinition> definitions = new EnumMap<>(PromptType.class);
   private final Map<PromptType, PromptTemplate> defaults = new EnumMap<>(PromptType.class);
 
+  private final String communication;
+  private final String progress;
+
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
+    communication = shared("communication");
+    progress = shared("progress");
     for (final PromptDefinition definition : operations) {
       final PromptType type = definition.type();
       if (definitions.putIfAbsent(type, definition) != null) {
@@ -25,6 +30,15 @@ public final class PromptCatalog {
       defaults.put(type, new PromptTemplate(type, Origin.BUNDLED,
           resource.getContentAsString(StandardCharsets.UTF_8)));
     }
+  }
+
+  private static String shared(String name) throws IOException {
+    return new ClassPathResource("prompts/shared/" + name + ".md")
+        .getContentAsString(StandardCharsets.UTF_8).strip();
+  }
+
+  public String instructions(PromptType type) {
+    return type.reportsProgress() ? communication + "\n\n" + progress : communication;
   }
 
   public List<PromptType> types() {

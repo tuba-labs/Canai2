@@ -1,0 +1,106 @@
+package org.tubalabs.canai.app.board.data;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.integration.git.GitBranchSync;
+import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.github.GitHubAppException;
+
+/** Only failures are cached. A worker must always obtain its own deployment revision. */
+@Component
+@RequiredArgsConstructor
+public class BoardReadiness {
+  private final BoardBaseService boards;
+  private final BoardSettingsManager settings;
+  private final GitBranchSync git;
+  private final Map<String, Failure> failures = new ConcurrentHashMap<>();
+
+  public List<String> problems(BoardBaseDbo board) {
+    return configured(board).map(branches -> failure(board, branches)
+        .map(Failure::messages).orElseGet(() -> missing(branches)))
+        .orElseGet(() -> List.of("Cannot read branch settings. Check the board configuration."));
+  }
+
+  public boolean canAttempt(BoardBaseDbo board, Instant now) {
+    return configured(board).filter(branches -> missing(branches).isEmpty())
+        .filter(branches -> failure(board, branches)
+            .filter(problem -> now.isBefore(problem.retryAt())).isEmpty()).isPresent();
+  }
+
+  private Optional<BoardBranches> configured(BoardBaseDbo board) {
+    try {
+      return Optional.of(settings.loadBranches(board));
+    } catch (final IOException | IllegalArgumentException e) {
+      return Optional.empty();
+    }
+  }
+
+  public Optional<Source> refresh(BoardBaseDbo board) {
+    return configured(board).filter(branches -> missing(branches).isEmpty())
+        .flatMap(branches -> refresh(board, branches));
+  }
+
+  private Optional<Source> refresh(BoardBaseDbo board, BoardBranches branches) {
+    final String test = branches.testingBranch().orElseThrow();
+    final String deploy = branches.deploymentBranch().orElseThrow();
+    final List<String> messages = new ArrayList<>();
+    try {
+      final Heads heads = git.refresh(boards.checkoutDirectory(board), boards.remote(board),
+          test, deploy);
+      if (heads.testing().isEmpty()) {
+        messages.add("Testing branch “" + test + "” was not found on the remote.");
+      }
+      if (heads.deployment().isEmpty()) {
+        messages.add("Deployment branch “" + deploy + "” was not found on the remote.");
+      }
+      if (messages.isEmpty()) {
+        if (configured(board).filter(branches::equals).isEmpty()) {
+          return Optional.empty();
+        }
+        failures.remove(board.id());
+        return Optional.of(new Source(branches, heads.deployment().orElseThrow()));
+      }
+    } catch (final GitHubAppException e) {
+      messages.add("GitHub App access failed. Check the installation and Contents permissions.");
+    } catch (final GitCheckoutException | IOException e) {
+      messages.add("Cannot read “" + test + "” or fetch “" + deploy
+          + "”. Check the remote, network and repository access.");
+    }
+    failures.put(board.id(), new Failure(branches, List.copyOf(messages),
+        Instant.now().plusSeconds(60)));
+    return Optional.empty();
+  }
+
+  private Optional<Failure> failure(BoardBaseDbo board, BoardBranches branches) {
+    return Optional.ofNullable(failures.get(board.id())).filter(f -> f.branches().equals(branches));
+  }
+
+  private static List<String> missing(BoardBranches branches) {
+    final List<String> messages = new ArrayList<>();
+    if (branches.testingBranch().isEmpty()) {
+      messages.add("Choose a testing branch in Board settings.");
+    }
+    if (branches.deploymentBranch().isEmpty()) {
+      messages.add("Choose a deployment branch in Board settings.");
+    }
+    return List.copyOf(messages);
+  }
+
+  public record Source(BoardBranches branches, String commit) {
+  }
+
+  private record Failure(BoardBranches branches, List<String> messages, Instant retryAt) {
+  }
+}

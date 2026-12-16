@@ -10,6 +10,7 @@
       <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
          th:text="${ticket.title}"></a>
       <span th:if="${ticket.ticketSubState.isPresent()}"
+            th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
             th:text="${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))}">
       </span>
     </li>
@@ -20,7 +21,7 @@
   <h2 th:id="${stage + '-title'}"
       th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
   <div class="lane-toolbar" role="group" aria-label="Manual test actions"
-       th:if="${stage == 'MANUAL_TEST'}">
+       th:if="${stage == 'MANUAL_TEST' && activeRelease == null}">
     <a class="secondary-action" th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       Release Candidate
     </a>
@@ -48,7 +49,8 @@
           <a class="secondary-action"
              th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
              th:text="${attention.action}"></a>
-          <a class="ticket-cancel-link" th:if="${attention.cancelReference.isPresent()}"
+          <a class="ticket-cancel-link"
+             th:if="${ticket.responseVersion == 0 && attention.cancelReference.isPresent()}"
              th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">
             Cancel ticket
           </a>
@@ -56,6 +58,14 @@
       </section>
       <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+      <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
+            th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">
+        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+        <input type="hidden" name="version" th:value="${ticket.version}">
+        <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
+        <button class="secondary-action" type="submit"
+                th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Start release</button>
+      </form>
     </li>
   </ul>
 </section>
@@ -112,6 +122,17 @@
   <input type="hidden" name="ready" th:value="${ticket.ready}">
   <input type="hidden" name="from" th:value="${from}">
 </th:block>
+<div class="release-readiness" role="alert" th:fragment="releaseIssues"
+     th:if="${releaseIssues != null && !#lists.isEmpty(releaseIssues)}">
+  <p><strong>Resolve these tickets before releasing.</strong></p>
+  <ul>
+    <li th:each="issue : ${releaseIssues}">
+      <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${issue.ticket.id.value})}"
+         th:text="|${issue.ticket.id.shortId()} · ${issue.ticket.title}|"></a>
+      <span th:text="${issue.reason}"></span>
+    </li>
+  </ul>
+</div>
 <p id="ticket-action-error" class="board-form-error" role="alert" th:fragment="actionError"
    th:if="${ticketActionError != null}" th:text="${ticketActionError}"></p>
 <p class="ticket-notice" role="status" th:fragment="registered" th:if="${registeredTicketId != null}">

@@ -3,7 +3,7 @@
   "examples": [
     {
       "outcome": "merged",
-      "summary": "Merged the board filter change into the target branch.",
+      "summary": "Resolved filter conflict. 6 unit tests passed.",
       "commits": ["a5b462c0123456789abcdef0123456789abcdef0"]
     }
   ],
