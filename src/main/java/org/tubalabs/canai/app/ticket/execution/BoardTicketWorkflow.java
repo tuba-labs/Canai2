@@ -75,7 +75,8 @@ class BoardTicketWorkflow {
     }
     if (ticket.status() == TicketStatus.TODO) {
       return Optional.of(execution.store().tickets().saveTicket(ticket.toBuilder()
-          .status(TicketStatus.RUNNING).ticketSubState(Optional.of(STEPS.DESIGNING))
+          .status(TicketStatus.RUNNING)
+          .ticketSubState(Optional.of(TicketWorkEligibility.initialStep(expected)))
           .ready(false).build()));
     }
     execution.store().input().current(ticket.id()).filter(TicketInputDbo::readyToResume)

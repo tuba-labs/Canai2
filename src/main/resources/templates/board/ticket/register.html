@@ -278,12 +278,22 @@
     </details>
     <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">
       <div>
-        <label class="settings-toggle">
-          <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
-          Mark ready
-        </label>
+        <div class="ticket-registration-options">
+          <label class="settings-toggle">
+            <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
+            Mark ready
+          </label>
+          <label class="settings-toggle">
+            <input type="checkbox" name="skipDesign" value="true"
+                   th:checked="${form.skipDesign == 'true'}">
+            Skip design
+          </label>
+        </div>
         <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('ready')}">
           Choose whether to mark the ticket ready.
+        </p>
+        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('skipDesign')}">
+          Choose whether to skip design.
         </p>
       </div>
       <div class="ticket-registration-buttons">
