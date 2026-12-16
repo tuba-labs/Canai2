@@ -61,6 +61,14 @@
     <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Register implementation</a>
     <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
     <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
+    <div class="running-placement" th:unless="${ticketLoadError}">
+      <label for="running-placement">Running placement</label>
+      <select id="running-placement" class="secondary-action" th:attr="data-board-id=${board.id}">
+        <option value="swimlane" selected>Swimlane</option>
+        <option value="firstcolumn">Firstcolumn</option>
+        <option value="lastcolumn">Lastcolumn</option>
+      </select>
+    </div>
     <a class="secondary-action board-settings-link" th:href="@{/r/{id}/settings(id=${board.id})}"
        th:title="${board.gitPath}">Board settings</a>
   </div>
@@ -91,6 +99,7 @@
   </th:block>
 </main>
 <script type="module" th:src="@{/ticket-actions.js}"></script>
+<script type="module" th:src="@{/board-layout.js}"></script>
 <script type="module" th:src="@{/ticket-progress.js}"></script>
 </body>
 </html>

@@ -212,6 +212,26 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void showsRunningPlacementWhenTicketLanesAreAvailable(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("layout", "Layout", true);
+    final String page = mvc.perform(get("/r/layout/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(page)
+        .contains("<label for=\"running-placement\">Running placement</label>",
+            "src=\"/board-layout.js\"")
+        .containsPattern("<select id=\"running-placement\"[^>]*data-board-id=\"layout\">\\s*"
+            + "<option value=\"swimlane\" selected(?:=\"selected\")?>Swimlane</option>\\s*"
+            + "<option value=\"firstcolumn\">Firstcolumn</option>\\s*"
+            + "<option value=\"lastcolumn\">Lastcolumn</option>\\s*</select>")
+        .containsOnlyOnce("data-stage=\"RUNNING\"");
+
+    registerBoard("layout-unavailable", "Unavailable layout", false);
+    mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Could not load tickets for this board.")))
+        .andExpect(content().string(not(containsString("id=\"running-placement\""))));
+  }
+
+  @Test
   void exposesOnlyLiveStepEstimatesAndShowsValidatedReportsForTesters(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("progress", "Progress", true);

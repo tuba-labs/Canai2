@@ -194,6 +194,7 @@ h1 {
 .active-release .ticket-feedback-actions { margin: 0; }
 .board-toolbar { justify-content: flex-start; }
 .board-toolbar .board-settings-link { margin-inline-start: auto; }
+.running-placement { display: flex; align-items: center; gap: .5rem; }
 
 .board-back-link {
   display: inline-flex;
@@ -249,16 +250,14 @@ h1 {
   --lane-padding: .75rem;
 }
 
-.lanes, .board-running > .ticket-list {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .lanes {
   display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--lane-gap);
 }
 
-.lane {
+.lane, .lanes > .board-running {
   min-height: 15rem;
   padding: var(--lane-padding);
   border: 1px solid var(--line);
@@ -266,7 +265,7 @@ h1 {
   background: var(--lane);
 }
 
-.lane h2 {
+.lane h2, .lanes > .board-running h2 {
   display: flex;
   align-items: center;
   gap: .55rem;
@@ -274,7 +273,7 @@ h1 {
   font-size: .97rem;
 }
 
-.lane h2::before {
+.lane h2::before, .lanes > .board-running h2::before {
   content: "";
   width: 9px;
   height: 9px;
@@ -319,9 +318,14 @@ h1 {
 .board-running > p { color: var(--muted); font-size: .84rem; }
 .board-running > .ticket-list {
   flex-basis: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   column-gap: calc(var(--lane-gap) + 2 * (var(--lane-padding) + 1px));
 }
+
+.lanes > .board-running { display: block; margin-bottom: 0; }
+.lanes > .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
+
 .ticket-input-preview { margin-top: .5rem; }
 .ticket-halt { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .45rem; }
 .ticket-halt h4 { margin: 0; font-size: .91rem; }
@@ -1224,8 +1228,9 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   }
   .memory-list { flex-direction: row; flex-wrap: wrap; }
   .top-inner { grid-template-columns: minmax(0, 1fr); }
+  .lanes { grid-auto-flow: row; }
   .lanes, .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
-  .lane { min-height: 0; }
+  .lane, .lanes > .board-running { min-height: 0; }
   .ticket-registration .settings-row { grid-template-columns: minmax(0, 1fr); }
   .ticket-registration .settings-label { padding-block: 0 .2rem; }
 }
