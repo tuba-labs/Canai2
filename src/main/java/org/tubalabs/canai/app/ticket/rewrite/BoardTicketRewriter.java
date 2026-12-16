@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.rewrite;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -19,6 +20,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -32,17 +34,18 @@ public class BoardTicketRewriter {
   private final TicketHarnessRunner runner;
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketRewriteDraft draft,
-      TicketRewriteInput input) throws IOException {
+      TicketRewriteInput input, Consumer<HarnessProgress> updates) throws IOException {
     final TicketPromptResponseService responses = tickets.forBoard(board).promptResponses();
     final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.TICKET_REWRITE,
         input.prompt(draft.candidate(), List.of(), false));
     final TicketPromptRequestDbo request = draft.begin(prompt, input.ticket().designEngine());
     return (PromptReply.Rewrite) runner.run(board, prompt, request, Access.READ_ONLY,
-        response -> draft.finish(response).ifPresent(responses::record));
+        response -> draft.finish(response).ifPresent(responses::record), updates);
   }
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketId id, long version,
-      String childrenRevision, TicketRewriteInput input) throws IOException {
+      String childrenRevision, TicketRewriteInput input, Consumer<HarnessProgress> updates)
+      throws IOException {
     final BoardPromptService service = prompts.forBoard(board);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Exchange exchange = store.readConsistently(id, () -> {
@@ -63,8 +66,7 @@ public class BoardTicketRewriter {
           input.ticket().designEngine(), prompt.text(), Optional.empty()));
     });
     return (PromptReply.Rewrite) runner.run(board, exchange.prompt(), exchange.request(),
-        Access.READ_ONLY,
-        store.promptResponses()::record);
+        Access.READ_ONLY, store.promptResponses()::record, updates);
   }
 
   private record Exchange(RenderedPrompt prompt, TicketPromptRequestDbo request) {

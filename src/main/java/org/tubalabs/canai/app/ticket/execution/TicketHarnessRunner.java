@@ -25,6 +25,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -44,14 +45,21 @@ public class TicketHarnessRunner {
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
 
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
-      Access access, Consumer<TicketPromptResponseDbo> record) throws IOException {
+      Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
+      throws IOException {
     return run(board, prompt, request, access, boards.checkoutDirectory(board), record,
-        (process, timeout) -> {});
+        (process, timeout) -> {}, updates);
   }
 
   PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, Consumer<TicketPromptResponseDbo> record,
       BiConsumer<ProcessHandle, Duration> track) {
+    return run(board, prompt, request, access, workspace, record, track, update -> {});
+  }
+
+  private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
+      Access access, Path workspace, Consumer<TicketPromptResponseDbo> record,
+      BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
     final Path directory = runtime.path().resolve("runs").resolve(board.id())
         .resolve(request.ticketId().value()).resolve(request.id().toString());
     final HarnessResult result;
@@ -64,7 +72,7 @@ public class TicketHarnessRunner {
           .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
       final Duration timeout = harness.runTimeout();
       final HarnessRun run = harness.start(new HarnessRequest(request.requestedEngine(),
-          request.message(), workspace, directory, access));
+          request.message(), workspace, directory, access, updates));
       try {
         progress.start(board.id(), request, run);
         run.process().ifPresent(process -> track.accept(process, timeout));
