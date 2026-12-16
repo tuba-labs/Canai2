@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -38,6 +39,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -63,11 +65,13 @@ class BoardSettingsControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);
     final BoardBaseDbo board = registerBoard();
+    final String checkoutPath = checkoutPathMarkup(runtime.resolve("boards/team/checkout"));
     final MvcResult appPage = mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
+        .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
@@ -120,6 +124,8 @@ class BoardSettingsControllerTest {
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
         .andReturn();
+    assertThat(boardPage.getResponse().getContentAsString())
+        .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>");
     assertThat(settings.loadActualSettings(board)).isEmpty();
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
@@ -159,6 +165,7 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("testingBranch", "invalid..branch").param("deploymentBranch", "release/team"))
         .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString(checkoutPath)))
         .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("testingBranch", "same").param("deploymentBranch", "same"))
@@ -175,6 +182,28 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadActualSettings(board)).contains(BoardSettingsDbo.builder().build());
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults);
     assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  @Test
+  void showsCustomCheckoutPathEvenWhenSettingsCannotBeRead(@Autowired MockMvc mvc)
+      throws Exception {
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/custom/source"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: custom
+        name: Custom board
+        gitPath: git@example.test:team/board.git
+        localFolder: boards/custom/source
+        """);
+    final String page = "/r/custom/settings";
+    final String checkoutPath = checkoutPathMarkup(checkout);
+    mvc.perform(get(page)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(checkoutPath)));
+
+    final Path settingsDirectory = Files.createDirectories(checkout.resolve(CanaiDirectory.NAME));
+    Files.writeString(settingsDirectory.resolve("board-settings.yml"), "[]");
+    mvc.perform(get(page)).andExpect(status().isInternalServerError())
+        .andExpect(content().string(containsString("Could not load board settings.")))
+        .andExpect(content().string(containsString(checkoutPath)));
   }
 
   @Test
@@ -282,6 +311,11 @@ class BoardSettingsControllerTest {
     final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
     final String token = (String) page.getModelAndView().getModel().get("settingsToken");
     return post(path).session(session).param("settingsToken", token);
+  }
+
+  private static String checkoutPathMarkup(Path checkout) throws IOException {
+    return "<code class=\"runtime-path\">" + HtmlUtils.htmlEscape(checkout.toRealPath().toString())
+        + "</code>";
   }
 
   private static BoardBaseDbo registerBoard() throws IOException {
