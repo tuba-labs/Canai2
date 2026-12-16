@@ -87,14 +87,23 @@
   <p class="board-form-error" role="alert" th:if="${ticketLoadError}">
     Could not load tickets for this board.
   </p>
-  <th:block th:unless="${ticketLoadError}">
-    <section th:replace="~{fragments/tickets :: running(${ticketsByStatus['RUNNING']})}"></section>
-    <div class="lanes">
+  <th:block th:unless="${ticketLoadError}"
+            th:with="placement=${runningPlacement.name()}, running=${ticketsByStatus['RUNNING']}">
+    <th:block th:if="${placement == 'SWIMLANE'}">
+      <section th:replace="~{fragments/tickets :: running(${running})}"></section>
+    </th:block>
+    <div class="lanes" th:classappend="${placement != 'SWIMLANE' ? 'with-running' : null}">
+      <th:block th:if="${placement == 'FIRST_COLUMN'}">
+        <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
+      </th:block>
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>
       <section th:replace="~{fragments/tickets :: lane(
           'NEEDS_INPUT', 'Needs input', ${ticketsByStatus['NEEDS_INPUT']})}"></section>
       <section th:replace="~{fragments/tickets :: lane(
           'MANUAL_TEST', 'Manual test', ${ticketsByStatus['TEST']})}"></section>
+      <th:block th:if="${placement == 'LAST_COLUMN'}">
+        <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
+      </th:block>
     </div>
   </th:block>
 </main>

@@ -53,6 +53,7 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -718,6 +719,42 @@ class TicketRegistrationControllerTest {
     mvc.perform(edit(post(path + "/edit"), updatedPage, edited.version()).param("branchSuffix", ""))
         .andExpect(redirectedUrl(path));
     assertThat(tickets.find(original.id()).orElseThrow().branchName()).isEmpty();
+  }
+
+  @Test
+  void movesRunningTicketsWithTheirProgressOnlyOnTheConfiguredBoard(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("layout", "Layout", true);
+    registerBoard("unchanged", "Unchanged", true);
+    final BoardBaseDbo board = boards.find("layout").orElseThrow();
+    final TicketService tickets = all.forBoard(board).tickets();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo initial = tickets.createTicket(new TicketDraft("Update layout", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo running = tickets.saveTicket(initial.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final String stage = "data-stage=\"RUNNING\"";
+    final String lanes = "class=\"lanes";
+    final String todo = "data-stage=\"TODO\"";
+    final String manual = "data-stage=\"MANUAL_TEST\"";
+    for (final RunningPlacement placement : List.of(RunningPlacement.FIRST_COLUMN,
+        RunningPlacement.LAST_COLUMN, RunningPlacement.SWIMLANE)) {
+      settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .runningPlacement(Optional.of(placement)).build());
+      final String html = mvc.perform(get("/r/layout/")).andExpect(status().isOk())
+          .andReturn().getResponse().getContentAsString();
+      assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
+          .containsOnlyOnce("data-progress-ticket=\"" + running.id() + "\"");
+      switch (placement) {
+        case FIRST_COLUMN -> assertThat(html).containsSubsequence(lanes, stage, todo, manual);
+        case LAST_COLUMN -> assertThat(html).containsSubsequence(lanes, todo, manual, stage);
+        case SWIMLANE -> assertThat(html).containsSubsequence(stage, lanes, todo, manual);
+      }
+      assertThat(tickets.find(running.id())).contains(running);
+      mvc.perform(get("/r/unchanged/"))
+          .andExpect(content().string(containsString("class=\"board-running\"")));
+    }
   }
 
   @Test

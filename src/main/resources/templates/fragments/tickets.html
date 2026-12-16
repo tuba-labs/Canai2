@@ -3,11 +3,16 @@
 <body>
 <section class="board-running" th:fragment="running(tickets)"
          aria-labelledby="running-title" data-stage="RUNNING">
+  <script>
+    // Keep board-layout.js from replacing the board setting with a browser preference.
+    document.querySelector(".board-toolbar .running-placement")?.remove();
+  </script>
   <h2 id="running-title">Running</h2>
   <p th:if="${#lists.isEmpty(tickets)}">No tickets running</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, 'RUNNING')}"></ul>
 </section>
 <section class="lane" th:fragment="lane(stage, label, tickets)"
+         th:replace="${stage == 'RUNNING'} ? ~{fragments/tickets :: running(${tickets})} : _"
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
   <h2 th:id="${stage + '-title'}"
       th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
