@@ -28,6 +28,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -220,9 +222,23 @@ class TicketRegistrationControllerTest {
     final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    store.categories().add(ticket.id(), "Build", "System");
     final String detail = "/r/progress/tickets/" + ticket.id();
     final String marker = "data-progress-ticket=\"" + ticket.id() + "\"";
-    mvc.perform(get("/r/progress/")).andExpect(content().string(containsString(marker)));
+    final String board = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final Matcher runningLane = Pattern.compile(
+        "(?s)<section[^>]*data-stage=\"RUNNING\"[^>]*>(.*?)</section>").matcher(board);
+    assertThat(runningLane.find()).isTrue();
+    assertThat(runningLane.group(1))
+        .contains("<ul class=\"ticket-list\">", "<li class=\"ticket-card\"",
+            "<h3><a href=\"" + detail + "\">Restore</a></h3>",
+            "<span class=\"ticket-priority-static\" role=\"img\" title=\"Medium priority\"",
+            "aria-label=\"Medium priority\"", "data-priority=\"MEDIUM\"",
+            "<ul class=\"ticket-category-labels\" aria-label=\"Categories\">", "<li>Build</li>")
+        .containsPattern("<code>" + ticket.id() + "</code>\\s*<span "
+            + Pattern.quote(marker) + " data-progress-url=\"/r/progress/progress\">Implementing</span>")
+        .doesNotContain("ticket-priority-menu", "ticket-card-toolbar");
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
@@ -310,9 +326,14 @@ class TicketRegistrationControllerTest {
     assertThat(reopened.releases().active().orElseThrow().id()).isEqualTo(id);
     assertThat(reopened.tickets().find(id).orElseThrow().releaseCandidate()
         .orElseThrow().commitId()).isEqualTo(captured);
-    mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
+    final String boardHtml = mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Preparing deployment")))
-        .andExpect(content().string(containsString("Register implementation")));
+        .andExpect(content().string(containsString("Register implementation")))
+        .andReturn().getResponse().getContentAsString();
+    final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
+    assertThat(boardHtml).containsOnlyOnce(releaseLink)
+        .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*<h2><a "
+            + Pattern.quote(releaseLink));
     mvc.perform(submit(page, "snapshot").param("title", "Late").param("priority", "MEDIUM"))
         .andExpect(redirectedUrl("/r/snapshot/"));
     final MvcResult other = mvc.perform(get(path + "/new")).andReturn();
@@ -705,10 +726,17 @@ class TicketRegistrationControllerTest {
 
     final TicketInputDbo request = store.input().request(running.id(), running.version(),
         "Which regions should be supported?");
-    mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+    final String parkedBoard = mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("Which regions should be supported?")))
-        .andExpect(content().string(not(containsString(">Ready</span>"))));
+        .andExpect(content().string(not(containsString(">Ready</span>"))))
+        .andReturn().getResponse().getContentAsString();
+    final String ticketLink = "href=\"" + ticketPath + "\"";
+    assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("data-progress-ticket")
+        .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
+            + "<h2[^>]*>Needs input \\(1\\)</h2>\\s*<ul class=\"ticket-list\">\\s*"
+            + "<li class=\"ticket-card\"[^>]*data-tone=\"waiting\"[^>]*>\\s*"
+            + "<header class=\"ticket-card-header\">\\s*<h3><a " + Pattern.quote(ticketLink));
     final MvcResult page = mvc.perform(get(ticketPath)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Save answer")))
         .andExpect(content().string(containsString(">Add comment<"))).andReturn();
