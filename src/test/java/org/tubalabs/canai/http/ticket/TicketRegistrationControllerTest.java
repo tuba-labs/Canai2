@@ -51,6 +51,7 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -674,6 +675,39 @@ class TicketRegistrationControllerTest {
     mvc.perform(edit(post(path + "/edit"), updatedPage, edited.version()).param("branchSuffix", ""))
         .andExpect(redirectedUrl(path));
     assertThat(tickets.find(original.id()).orElseThrow().branchName()).isEmpty();
+  }
+
+  @Test
+  void placesRunningBeforeNeedsInputAndKeepsLiveProgressOnActiveTickets(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("columns", "Columns", true);
+    final BoardBaseDbo board = boards.find("columns").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .runningPlacement(Optional.of(RunningPlacement.BEFORE_NEEDS_INPUT)).build());
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo active = store.tickets().createTicket(new TicketDraft("Active work", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    store.tickets().saveTicket(active.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketDbo waiting = store.tickets().createTicket(new TicketDraft("Waiting for input", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketDbo designing = store.tickets().saveTicket(waiting.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    store.input().request(designing.id(), designing.version(), "Which regions?");
+
+    final String html = mvc.perform(get("/r/columns/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("data-stage=\"TODO\"", "data-stage=\"RUNNING\"",
+        "Running (1)", "Active work", "data-progress-ticket=\"" + active.id() + "\"",
+        "Implementing", "data-stage=\"NEEDS_INPUT\"", "Needs input (1)", "Waiting for input",
+        "Which regions?", "data-stage=\"MANUAL_TEST\"")
+        .containsOnlyOnce("data-stage=\"RUNNING\"")
+        .containsOnlyOnce("data-progress-ticket=")
+        .contains("data-progress-url=\"/r/columns/progress\"")
+        .doesNotContain("class=\"board-running\"");
   }
 
   @Test

@@ -80,9 +80,15 @@
     Could not load tickets for this board.
   </p>
   <th:block th:unless="${ticketLoadError}">
-    <section th:replace="~{fragments/tickets :: running(${ticketsByStatus['RUNNING']})}"></section>
-    <div class="lanes">
+    <th:block th:unless="${runningColumn}">
+      <section th:replace="~{fragments/tickets :: running(${ticketsByStatus['RUNNING']})}"></section>
+    </th:block>
+    <div class="lanes" th:classappend="${runningColumn ? 'with-running' : null}">
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>
+      <th:block th:if="${runningColumn}">
+        <section th:replace="~{fragments/tickets :: lane(
+            'RUNNING', 'Running', ${ticketsByStatus['RUNNING']})}"></section>
+      </th:block>
       <section th:replace="~{fragments/tickets :: lane(
           'NEEDS_INPUT', 'Needs input', ${ticketsByStatus['NEEDS_INPUT']})}"></section>
       <section th:replace="~{fragments/tickets :: lane(

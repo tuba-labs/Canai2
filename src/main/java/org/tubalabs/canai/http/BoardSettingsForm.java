@@ -3,8 +3,10 @@ package org.tubalabs.canai.http;
 import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
+    RunningPlacement runningPlacement,
     Integer maxParallelism,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
@@ -25,6 +27,7 @@ record BoardSettingsForm(
   static BoardSettingsForm from(Optional<BoardSettingsDbo> settings) {
     final BoardSettingsDbo values = settings.orElseGet(() -> BoardSettingsDbo.builder().build());
     return new BoardSettingsForm(
+        values.runningPlacement().orElse(null),
         values.maxParallelism().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
@@ -38,6 +41,7 @@ record BoardSettingsForm(
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
     return BoardSettingsDbo.builder()
+        .runningPlacement(Optional.ofNullable(runningPlacement))
         .maxParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(maxParallelism))
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(

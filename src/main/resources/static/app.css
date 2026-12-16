@@ -250,6 +250,8 @@ h1 {
   gap: .75rem;
 }
 
+.lanes.with-running { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 .lane {
   min-height: 15rem;
   padding: .75rem;
@@ -274,6 +276,7 @@ h1 {
   background: #72847c;
 }
 
+[data-stage="RUNNING"] h2::before { background: #447d9b; }
 [data-stage="NEEDS_INPUT"] h2::before { background: #a76325; }
 [data-stage="MANUAL_TEST"] h2::before { background: #8c76a8; }
 
@@ -1214,6 +1217,11 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
     border-top: 1px solid var(--line);
   }
 }
+@media (max-width: 859px) {
+  .lanes.with-running { grid-template-columns: minmax(0, 1fr); }
+  .with-running .lane { min-height: 0; }
+}
+
 @media (max-width: 760px) {
   .markdown-source, .markdown-preview { min-height: 14rem; }
 }

@@ -7,6 +7,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 
 @Builder(toBuilder = true)
 public record BoardSettingsDbo(
+    Optional<RunningPlacement> runningPlacement,
     Optional<Integer> maxParallelism,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
@@ -17,6 +18,7 @@ public record BoardSettingsDbo(
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
+    runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
     maxParallelism = Objects.requireNonNullElse(maxParallelism, Optional.empty());
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =

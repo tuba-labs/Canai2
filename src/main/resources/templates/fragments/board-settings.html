@@ -36,6 +36,27 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="board-layout-title">
+      <h2 id="board-layout-title">Board layout</h2>
+      <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
+        <label class="settings-label" for="runningPlacement">Running placement</label>
+        <div class="settings-control">
+          <select th:field="*{runningPlacement}"
+                  th:attr="aria-invalid=${invalid ? 'true' : null},
+                           aria-describedby=${invalid ? 'running-placement-error' : null}">
+            <option th:if="${boardOverrides}" value=""
+                    th:text="${defaults == null ? 'App default' :
+                        (defaults.runningPlacement?.name() == 'BEFORE_NEEDS_INPUT'
+                            ? 'App default · Before Needs input' : 'App default · Above columns')}"></option>
+            <option value="ABOVE_COLUMNS">Above columns</option>
+            <option value="BEFORE_NEEDS_INPUT">Column before Needs input</option>
+          </select>
+          <p class="settings-note field-error" id="running-placement-error" th:if="${invalid}">
+            Choose where to show Running.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
       <div class="settings-row" th:unless="${boardOverrides}"

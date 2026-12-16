@@ -31,6 +31,7 @@ import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.integration.ai.AIEffort;
@@ -66,6 +67,7 @@ class BoardSettingsControllerTest {
     final MvcResult appPage = mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
+        .andExpect(content().string(containsString("Column before Needs input")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Testing branch"))))
@@ -73,6 +75,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
+            .param("runningPlacement", "BEFORE_NEEDS_INPUT")
             .param("maxParallelism", "6")
             .param("recoveryTimeoutSeconds", "200")
             .param("hookTimeoutSeconds", "40")
@@ -89,6 +92,7 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl("/settings#board-defaults"))
         .andReturn();
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
+        .runningPlacement(Optional.of(RunningPlacement.BEFORE_NEEDS_INPUT))
         .maxParallelism(Optional.of(6))
         .recoveryTimeoutSeconds(Optional.of(200))
         .hookTimeoutSeconds(Optional.of(40))
@@ -106,11 +110,14 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"app-design\"")));
 
     mvc.perform(get("/r/team/"))
+        .andExpect(content().string(containsString("Running (0)")))
+        .andExpect(content().string(not(containsString("class=\"board-running\""))))
         .andExpect(content().string(containsString("href=\"/r/team/settings\"")));
     final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Testing branch")))
         .andExpect(content().string(containsString("Deployment branch")))
+        .andExpect(content().string(containsString("App default · Before Needs input")))
         .andExpect(content().string(not(containsString("name=\"maxParallelism\""))))
         .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
         .andExpect(content().string(containsString("placeholder=\"200\"")))
@@ -123,6 +130,7 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadActualSettings(board)).isEmpty();
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("runningPlacement", "ABOVE_COLUMNS")
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("maxParallelism", "3")
@@ -136,6 +144,7 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS));
     final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
+        .runningPlacement(Optional.of(RunningPlacement.ABOVE_COLUMNS))
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .recoveryTimeoutSeconds(Optional.of(100))
@@ -145,7 +154,10 @@ class BoardSettingsControllerTest {
         .build();
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadBranches(board)).isEqualTo(overrides.branches());
+    mvc.perform(get("/r/team/"))
+        .andExpect(content().string(containsString("No tickets running")));
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("value=\"ABOVE_COLUMNS\" selected=\"selected\"")))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
@@ -157,6 +169,10 @@ class BoardSettingsControllerTest {
         .build());
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("runningPlacement", "INVALID"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Choose where to show Running.")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("testingBranch", "invalid..branch").param("deploymentBranch", "release/team"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
@@ -167,6 +183,7 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadActualSettings(board)).contains(overrides);
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("runningPlacement", "")
             .param("_designEngine.configured", "on")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")
