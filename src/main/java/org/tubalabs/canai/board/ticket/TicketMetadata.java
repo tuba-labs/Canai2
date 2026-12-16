@@ -24,6 +24,7 @@ public record TicketMetadata(
     @NonNull EngineChoice suggestedDesignEngine,
     @NonNull EngineChoice suggestedImplementationEngine,
     boolean ready,
+    boolean skipDesign,
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
     int responseVersion,
@@ -46,7 +47,7 @@ public record TicketMetadata(
 
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
-        suggestedDesignEngine, suggestedImplementationEngine, ready, created, completed,
+        suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, created, completed,
         responseVersion, branchName, type, releaseCandidate);
   }
 }

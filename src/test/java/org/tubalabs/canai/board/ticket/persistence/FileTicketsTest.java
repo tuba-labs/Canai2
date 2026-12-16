@@ -61,6 +61,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     assertThat(initial.branchName()).isEmpty();
     final ObjectNode fields = TicketYaml.fields(initial.metadata());
     fields.remove("suggestedDesignEngine");
+    fields.remove("skipDesign");
     fields.remove("branchName");
     fields.remove("type");
     ((ObjectNode) fields.get("suggestedImplementationEngine")).remove("harness");
@@ -74,7 +75,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     assertThat(Files.readAllBytes(yaml)).isEqualTo(legacy);
     store.tickets().saveTicket(initial.toBuilder().title("Edited").build());
     assertThat(Files.readString(yaml)).contains("suggestedDesignEngine:", "harness: \"fixture\"",
-        "type: \"IMPLEMENTATION\"");
+        "type: \"IMPLEMENTATION\"", "skipDesign: false");
   }
 
   @Test

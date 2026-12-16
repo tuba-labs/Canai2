@@ -84,6 +84,8 @@ class BoardSettingsResolver {
             defaults.suggestedWithdrawTicketEngine(), overrides.suggestedWithdrawTicketEngine()))
         .testingBranch(overrides.testingBranch())
         .deploymentBranch(overrides.deploymentBranch())
+        .markReadyByDefault(overrides.markReadyByDefault())
+        .skipDesignByDefault(overrides.skipDesignByDefault())
         .build();
   }
 }

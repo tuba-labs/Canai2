@@ -96,7 +96,8 @@ class BoardTicketQueue {
       return Optional.empty();
     }
     if (ticket.status() == TicketStatus.TODO) {
-      if (!TicketWorkEligibility.canDesign(ticket, available)) {
+      final TicketSubState first = TicketWorkEligibility.firstStep(ticket);
+      if (!TicketWorkEligibility.canContinue(ticket, first, available)) {
         return Optional.empty();
       }
       return Optional.of(new TicketWorkCandidate(board, store, ticket, Tier.TODO, cutoff,

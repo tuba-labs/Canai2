@@ -12,6 +12,8 @@ record BoardSettingsForm(
     EngineChoiceForm implementationEngine,
     EngineChoiceForm mergeEngine,
     EngineChoiceForm withdrawTicketEngine,
+    Boolean markReadyByDefault,
+    Boolean skipDesignByDefault,
     String testingBranch,
     String deploymentBranch) {
   BoardSettingsForm {
@@ -32,6 +34,8 @@ record BoardSettingsForm(
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
         EngineChoiceForm.from(values.suggestedMergeEngine()),
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
+        values.markReadyByDefault(),
+        values.skipDesignByDefault(),
         values.testingBranch().orElse(""),
         values.deploymentBranch().orElse(""));
   }
@@ -46,6 +50,8 @@ record BoardSettingsForm(
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
         .suggestedMergeEngine(mergeEngine.toChoice(boardOverrides))
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
+        .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))
+        .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .build();

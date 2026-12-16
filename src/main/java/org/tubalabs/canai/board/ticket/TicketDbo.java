@@ -21,6 +21,7 @@ public record TicketDbo(
     @NonNull EngineChoice suggestedDesignEngine,
     @NonNull EngineChoice suggestedImplementationEngine,
     boolean ready,
+    boolean skipDesign,
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
     int responseVersion,
@@ -43,13 +44,13 @@ public record TicketDbo(
       boolean ready, OffsetDateTime created, Optional<OffsetDateTime> completed,
       int responseVersion, String branchName) {
     this(id, version, title, text, priority, status, ticketSubState, suggestedDesignEngine,
-        suggestedImplementationEngine, ready, created, completed, responseVersion, branchName,
-        TicketType.IMPLEMENTATION, Optional.empty());
+        suggestedImplementationEngine, ready, false, created, completed, responseVersion,
+        branchName, TicketType.IMPLEMENTATION, Optional.empty());
   }
 
   public TicketMetadata metadata() {
     return new TicketMetadata(id, version, title, priority, status, ticketSubState,
-        suggestedDesignEngine, suggestedImplementationEngine, ready, created, completed,
+        suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, created, completed,
         responseVersion, branchName, type, releaseCandidate);
   }
 }

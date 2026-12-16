@@ -263,6 +263,31 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void skipsDesignAndChecksOnlyTheImplementationHarnessBeforeStarting() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice missing = new EngineChoice("missing", null, null);
+    final TicketDraft draft = TicketDraft.builder().title("Use a region").text("")
+        .branchSuffix("").priority(TicketPriority.MEDIUM).ready(true).skipDesign(true)
+        .designEngine(ENGINE).implementationEngine(missing).build();
+    store.tickets().createTicket(draft);
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+
+    final TicketId id = store.tickets().createTicket(draft.toBuilder()
+        .designEngine(missing).implementationEngine(ENGINE).build()).id();
+    when(harness.start(any())).thenReturn(completed(IMPLEMENT), completed(MERGED));
+    run(next(""));
+
+    verify(git).open(any(), any(), anyString(), eq(DEPLOYMENT), eq(true));
+    assertThat(store.history().transitions(id).get(1).step())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
+        .extracting(TicketPromptExchange.Request::type)
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE);
+    assertThat(store.design().getDesignDocument(id)).isEmpty();
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+  }
+
+  @Test
   void consumesReadyPausesForInputAndHandsOffAnUnreadyManualTest() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo ticket = create(store, TicketPriority.MEDIUM);
