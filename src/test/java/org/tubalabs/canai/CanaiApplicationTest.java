@@ -7,6 +7,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -169,15 +171,21 @@ class CanaiApplicationTest {
         new HarnessQuota.Tokens("", 12345))).when(harness).remainingQuota();
     final String html = mvc.perform(get("/markdown")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    final String quota = "data-quota-url=\"/harnesses/codex/quota\"";
-    assertThat(html).contains(quota, "OpenAI Codex");
+    final String quota = "data-quota-url=\"/harnesses/codex/quota?details=true\"";
+    assertThat(html).contains(quota, "aria-label=\"OpenAI Codex\"", "role=\"tooltip\"",
+        "aria-describedby=\"quota-codex\"").doesNotContain("<strong>OpenAI Codex</strong>");
     assertThat(html.indexOf(quota)).isLessThan(html.indexOf("App settings</a>"));
     mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isOk())
         .andExpect(content().string("5h 42.5% left · 12,345 tokens left"));
+    mvc.perform(get("/harnesses/codex/quota?details=true")).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.label").value("42.5% left"))
+        .andExpect(jsonPath("$.tooltip").value("OpenAI Codex\n5h 42.5% left\n12,345 tokens left"));
 
     doReturn(false).when(harness).enabled();
     mvc.perform(get("/markdown")).andExpect(content().string(not(containsString(quota))));
     mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isNotFound());
+    mvc.perform(get("/harnesses/codex/quota?details=true")).andExpect(status().isNotFound());
   }
 
   @Test

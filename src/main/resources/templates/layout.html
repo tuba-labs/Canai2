@@ -26,9 +26,11 @@
     </div>
     <nav class="main-nav" aria-label="Main navigation">
       <span class="harness-quota" th:each="harness : ${installedHarnesses}"
-            th:attr="data-quota-url=@{/harnesses/{id}/quota(id=${harness.id()})}" role="status">
-        <strong th:text="${harness.name()}"></strong>
+            th:attr="data-quota-url=@{/harnesses/{id}/quota(id=${harness.id()},details=true)},
+                     aria-label=${harness.name()},aria-describedby=|quota-${harness.id()}|"
+            role="status" tabindex="0">
         <span data-remaining>Checking quota…</span>
+        <span role="tooltip" th:id="|quota-${harness.id()}|" th:text="${harness.name()}"></span>
       </span>
       <a th:href="@{/settings}"
          th:attr="aria-current=${active == 'settings' ? 'page' : null}">App settings</a>
