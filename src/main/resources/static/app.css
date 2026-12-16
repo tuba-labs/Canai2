@@ -60,16 +60,29 @@ nav { display: flex; gap: .3rem; }
 
 .main-nav { align-items: center; flex-wrap: wrap; }
 .harness-quota {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: .35rem;
+  position: relative;
   margin-inline-end: .45rem;
+  cursor: help;
   color: var(--muted);
   font-size: .83rem;
   font-variant-numeric: tabular-nums;
 }
-.harness-quota strong { color: var(--ink); font-weight: 600; }
+.harness-quota [role="tooltip"] {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: min(24rem, 90vw);
+  padding: .45rem .7rem;
+  border-radius: 6px;
+  color: var(--surface);
+  background: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.harness-quota:is(:hover, :focus):not(.dismissed) [role="tooltip"] { display: block; }
 
 nav a {
   padding: .35rem .65rem;
@@ -1233,6 +1246,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   }
   .memory-list { flex-direction: row; flex-wrap: wrap; }
   .top-inner { grid-template-columns: minmax(0, 1fr); }
+  .harness-quota [role="tooltip"] { inset-inline: 0 auto; }
   .lanes { grid-auto-flow: row; }
   .lanes, .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
   .lane, .lanes > .board-running { min-height: 0; }

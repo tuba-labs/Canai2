@@ -2,12 +2,14 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -24,12 +26,14 @@ final class CodexQuotaQuery {
   List<HarnessQuota> read(ProcessBuilder command) {
     try {
       final Process child = command.redirectError(ProcessBuilder.Redirect.DISCARD).start();
-      try {
-        final FutureTask<JsonNode> query = new FutureTask<>(() -> exchange(child));
-        Thread.startVirtualThread(query);
-        return CodexRateLimits.remaining(query.get(12, TimeUnit.SECONDS));
-      } finally {
-        child.destroyForcibly();
+      try (final BufferedReader in = child.inputReader(StandardCharsets.UTF_8);
+           final BufferedWriter out = child.outputWriter(StandardCharsets.UTF_8)) {
+        try {
+          final JsonNode limits = request(() -> limits(in, out), 12);
+          return CodexRateLimits.remaining(limits, account(in, out));
+        } finally {
+          child.destroyForcibly();
+        }
       }
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -41,20 +45,39 @@ final class CodexQuotaQuery {
     }
   }
 
-  private JsonNode exchange(Process child) throws IOException {
-    try (final BufferedReader in = child.inputReader(StandardCharsets.UTF_8);
-         final BufferedWriter out = child.outputWriter(StandardCharsets.UTF_8)) {
-      out.write("""
-          {"id":1,"method":"initialize","params":{"clientInfo":{"name":"canai","version":"1"}}}
-          """);
-      out.flush();
-      response(in, 1);
-      out.write("""
-          {"method":"initialized","params":{}}
-          {"id":2,"method":"account/rateLimits/read","params":{}}
-          """);
-      out.flush();
-      return response(in, 2);
+  private static JsonNode request(Callable<JsonNode> exchange, int seconds)
+      throws ExecutionException, InterruptedException, TimeoutException {
+    final FutureTask<JsonNode> query = new FutureTask<>(exchange);
+    Thread.startVirtualThread(query);
+    return query.get(seconds, TimeUnit.SECONDS);
+  }
+
+  private JsonNode limits(BufferedReader in, BufferedWriter out) throws IOException {
+    out.write("""
+        {"id":1,"method":"initialize","params":{"clientInfo":{"name":"canai","version":"1"}}}
+        """);
+    out.flush();
+    response(in, 1);
+    out.write("""
+        {"method":"initialized","params":{}}
+        {"id":2,"method":"account/rateLimits/read","params":{}}
+        """);
+    out.flush();
+    return response(in, 2);
+  }
+
+  private JsonNode account(BufferedReader in, BufferedWriter out) throws InterruptedException {
+    try {
+      return request(() -> {
+        out.write("""
+            {"id":3,"method":"account/read","params":{"refreshToken":false}}
+            """);
+        out.flush();
+        return response(in, 3).path("account");
+      }, 2);
+    } catch (final ExecutionException | TimeoutException e) {
+      // Older servers can supply rate limits without account details.
+      return MissingNode.getInstance();
     }
   }
 

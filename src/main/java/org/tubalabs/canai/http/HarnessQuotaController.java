@@ -1,9 +1,7 @@
 package org.tubalabs.canai.http;
 
-import java.text.NumberFormat;
+import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -23,23 +21,24 @@ class HarnessQuotaController {
   private final HarnessRegistry harnesses;
   private final HarnessQuotaCache quotas;
 
-  @GetMapping(path = "/harnesses/{id}/quota", produces = "text/plain;charset=UTF-8")
-  ResponseEntity<String> remaining(@PathVariable String id) {
-    final Harness harness = harnesses.find(id).filter(Harness::enabled)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  @GetMapping(path = "/harnesses/{id}/quota", params = "details=true")
+  ResponseEntity<QuotaDisplay> display(@PathVariable String id) {
+    final Harness harness = installed(id);
     final List<HarnessQuota> balances = quotas.remaining(harness);
-    final String label = balances.isEmpty() ? "Quota unavailable"
-        : balances.stream().map(HarnessQuotaController::label).collect(Collectors.joining(" · "));
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(label);
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .body(QuotaDisplay.forHeader(harness.name(), balances, Instant.now()));
   }
 
-  private static String label(HarnessQuota quota) {
-    final String amount = switch (quota) {
-      case HarnessQuota.Percent percent -> percent.remaining().stripTrailingZeros().toPlainString()
-          + "% left";
-      case HarnessQuota.Tokens tokens -> NumberFormat.getIntegerInstance(Locale.ENGLISH)
-          .format(tokens.remaining()) + (tokens.remaining() == 1 ? " token left" : " tokens left");
-    };
-    return quota.window().isEmpty() ? amount : quota.window() + " " + amount;
+  @GetMapping(path = "/harnesses/{id}/quota", params = "details!=true",
+      produces = "text/plain;charset=UTF-8")
+  ResponseEntity<String> remaining(@PathVariable String id) {
+    final List<HarnessQuota> balances = quotas.remaining(installed(id));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .body(QuotaDisplay.summary(balances));
+  }
+
+  private Harness installed(String id) {
+    return harnesses.find(id).filter(Harness::enabled)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 }
