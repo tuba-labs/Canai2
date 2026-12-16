@@ -14,6 +14,12 @@
   </div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell settings-pane">
+    <dl class="settings-row">
+      <dt class="settings-label">Local repository path</dt>
+      <dd class="runtime-value">
+        <code class="runtime-path" th:text="${checkoutPath}"></code>
+      </dd>
+    </dl>
     <div th:replace="~{fragments/board-settings :: editor(
         @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true)}"></div>
   </div>

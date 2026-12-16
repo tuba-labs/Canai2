@@ -78,9 +78,11 @@ class BoardSettingsController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
   }
 
-  private ModelAndView settingsPage(BoardBaseDbo board, HttpSession session, HttpStatus status) {
+  private ModelAndView settingsPage(BoardBaseDbo board, HttpSession session, HttpStatus status)
+      throws IOException {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
+        .addObject("checkoutPath", boards.checkoutDirectory(board).toString())
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness());
