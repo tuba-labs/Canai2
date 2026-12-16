@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.ticket.persistence.files;
 
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +47,7 @@ public final class TicketTransactions {
    */
   static void discard(TicketFiles files, Path directory) throws IOException {
     for (final Path entry : files.entries(directory)) {
-      if (Files.isDirectory(entry, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+      if (Files.isDirectory(entry, NOFOLLOW_LINKS)) {
         discard(files, entry);
       } else {
         files.requireFile(entry);
@@ -55,13 +57,33 @@ public final class TicketTransactions {
     Files.delete(directory);
   }
 
+  public void deleteTicket(TicketId ticket, Runnable onCommit) throws IOException {
+    final Path entity = files.activeTickets().resolve(ticket.value());
+    files.requireDirectory(entity);
+    validateContents(entity);
+    try (final TicketWrite write = begin(ticket, entity)) {
+      write.delete();
+      onCommit.run();
+    }
+  }
+
+  private void validateContents(Path directory) throws IOException {
+    for (final Path entry : files.entries(directory)) {
+      if (Files.isDirectory(entry, NOFOLLOW_LINKS)) {
+        validateContents(entry);
+      } else {
+        files.requireFile(entry);
+      }
+    }
+  }
+
   public void delete(TicketId ticket, Path entity, Set<String> allowed) throws IOException {
     files.requireTicketPath(ticket, entity);
     for (final Path entry : files.entries(entity)) {
       if (!allowed.contains(entry.getFileName().toString())) {
         throw new IOException("Unexpected file in entity selected for deletion: " + entry);
       }
-      if (Files.isDirectory(entry, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+      if (Files.isDirectory(entry, NOFOLLOW_LINKS)) {
         if (!files.entries(entry).isEmpty()) {
           throw new IOException("Entity still has child records: " + entry);
         }

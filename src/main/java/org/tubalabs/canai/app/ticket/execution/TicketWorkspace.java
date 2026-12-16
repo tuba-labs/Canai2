@@ -7,10 +7,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -27,10 +29,14 @@ class TicketWorkspace {
   private final GitTicketWorkspace git;
   private final TicketStepAttempts attempts;
 
+  static Path directory(CanaiRuntimeDirectory runtime, BoardBaseDbo board, TicketId id) {
+    return runtime.path().resolve("runs").resolve(board.id()).resolve(id.value())
+        .resolve("workspace");
+  }
+
   Optional<Checkout> open(TicketExecution execution, Path board, TicketDbo ticket, Source source,
       boolean starting) throws IOException {
-    final Path directory = runtime.path().resolve("runs").resolve(execution.board().id())
-        .resolve(ticket.id().value()).resolve("workspace");
+    final Path directory = directory(runtime, execution.board(), ticket.id());
     final String branch = TicketBranchName.forTicket(ticket.metadata());
     final boolean design = ticket.ticketSubState().orElseThrow()
         == TicketStatus.RUNNING.substate().DESIGNING;

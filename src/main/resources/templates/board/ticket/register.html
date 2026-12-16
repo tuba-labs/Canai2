@@ -298,6 +298,7 @@
       </div>
     </div>
   </form>
+  <a th:replace="~{fragments/tickets :: deleteLink(${editorTicket}, 'detail')}"></a>
   <th:block th:if="${feedback != null}">
     <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>
   </th:block>

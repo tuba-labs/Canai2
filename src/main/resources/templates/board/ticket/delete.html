@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Delete ticket')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page ticket-delete">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1 th:text="|Delete “${ticket.title}”?|">Delete ticket?</h1>
+  <p>Deleting this ticket removes its attachments and history from the board.</p>
+  <p class="board-form-error" role="alert" th:if="${blocker != null}" th:text="${blocker}"></p>
+  <div class="ticket-feedback-actions">
+    <a class="secondary-action" th:href="${fromDetail}
+        ? @{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}
+        : @{/r/{id}/(id=${board.id})}">Keep ticket</a>
+    <form method="post" th:if="${blocker == null}"
+          th:action="@{/r/{id}/tickets/{key}/delete(id=${board.id},key=${ticket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${ticket.version}">
+      <input type="hidden" name="from" value="detail" th:if="${fromDetail}">
+      <button class="primary-action ticket-delete-submit" type="submit">Delete ticket</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

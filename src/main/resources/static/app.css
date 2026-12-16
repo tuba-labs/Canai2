@@ -350,6 +350,12 @@ h1 {
 }
 .ticket-input-preview .ticket-feedback-actions { margin-top: .4rem; }
 .ticket-cancel-link { font-size: .85rem; }
+.ticket-delete-link { display: inline-block; margin-block-start: .45rem; font-size: .85rem; }
+.ticket-delete h1 { overflow-wrap: anywhere; }
+.ticket-delete > p, .ticket-delete .ticket-feedback-actions { max-inline-size: 38rem; }
+.ticket-delete .board-form-error, .ticket-delete .ticket-feedback-actions { margin-top: .75rem; }
+.ticket-delete-submit { border-color: #9c3228; background: #9c3228; }
+.ticket-delete-submit:hover { background: #79251e; }
 .ticket-invalid-reply details { margin-top: .65rem; }
 .ticket-invalid-reply h3 { margin-bottom: .3rem; font-size: .95rem; }
 .ticket-invalid-reply pre {

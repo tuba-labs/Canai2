@@ -110,6 +110,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketCancellationService cancellations;
   private final FileTicketLeases leases;
   private final FileReleases releases;
+  private final FileTicketDeletion deletion;
   private final ChildRecords<TicketMergeDbo> merges;
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
@@ -147,6 +148,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     inputQuestions = interviews.questions();
     releases = new FileReleases(board, core, this,
         new ChildRecords<>(board, documents.releaseMembers()));
+    deletion = new FileTicketDeletion(board, leases, releases);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, responses, this::blocker);
   }
