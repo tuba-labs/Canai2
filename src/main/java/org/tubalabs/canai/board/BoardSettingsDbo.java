@@ -14,6 +14,7 @@ public record BoardSettingsDbo(
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
     Optional<String> deploymentBranch,
+    Optional<RunningPlacement> runningPlacement,
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
@@ -26,6 +27,7 @@ public record BoardSettingsDbo(
         Objects.requireNonNullElse(suggestedWithdrawTicketEngine, Optional.empty());
     testingBranch = Objects.requireNonNullElse(testingBranch, Optional.empty());
     deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
+    runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
     hookTimeoutSeconds = Objects.requireNonNullElse(hookTimeoutSeconds, Optional.empty());
   }

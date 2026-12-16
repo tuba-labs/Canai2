@@ -9,13 +9,14 @@
     <li th:each="ticket : ${tickets}">
       <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
          th:text="${ticket.title}"></a>
-      <span th:if="${ticket.ticketSubState.isPresent()}"
-            th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-            th:text="${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))}">
-      </span>
+      <span th:replace="~{fragments/tickets :: progress(${ticket})}"></span>
     </li>
   </ul>
 </section>
+<span th:fragment="progress(ticket)" th:if="${ticket.ticketSubState.isPresent()}"
+      th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
+      th:text="${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))}">
+</span>
 <section class="lane" th:fragment="lane(stage, label, tickets)"
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
   <h2 th:id="${stage + '-title'}"
@@ -38,6 +39,9 @@
       </header>
       <div class="ticket-card-meta">
         <code th:text="${ticket.id.value}"></code>
+        <th:block th:if="${stage == 'RUNNING'}">
+          <span th:replace="~{fragments/tickets :: progress(${ticket})}"></span>
+        </th:block>
       </div>
       <section class="ticket-input-preview" th:if="${attention != null}">
         <div class="ticket-halt">

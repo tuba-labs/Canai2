@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
     Integer maxParallelism,
@@ -13,7 +14,8 @@ record BoardSettingsForm(
     EngineChoiceForm mergeEngine,
     EngineChoiceForm withdrawTicketEngine,
     String testingBranch,
-    String deploymentBranch) {
+    String deploymentBranch,
+    RunningPlacement runningPlacement) {
   BoardSettingsForm {
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
     implementationEngine = Objects.requireNonNullElse(
@@ -33,7 +35,8 @@ record BoardSettingsForm(
         EngineChoiceForm.from(values.suggestedMergeEngine()),
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
         values.testingBranch().orElse(""),
-        values.deploymentBranch().orElse(""));
+        values.deploymentBranch().orElse(""),
+        values.runningPlacement().orElse(RunningPlacement.SWIMLANE));
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
@@ -48,6 +51,7 @@ record BoardSettingsForm(
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
+        .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .build();
   }
 

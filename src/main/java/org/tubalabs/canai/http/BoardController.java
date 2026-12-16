@@ -19,7 +19,10 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
@@ -41,6 +44,7 @@ class BoardController {
   private final StartupChecks startup;
   private final TicketActionManager actions;
   private final BoardReadiness readiness;
+  private final BoardSettingsManager settings;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -64,6 +68,7 @@ class BoardController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     model.addAttribute("board", board);
     model.addAttribute("branchProblems", readiness.problems(board));
+    model.addAttribute("runningPlacement", runningPlacement(board));
     try {
       final TicketGitRepoStorage repository = tickets.forBoard(board);
       final List<TicketMetadata> active = repository.tickets().listActive();
@@ -97,6 +102,16 @@ class BoardController {
       model.addAttribute("ticketLoadError", true);
     }
     return "board/index";
+  }
+
+  private RunningPlacement runningPlacement(BoardBaseDbo board) {
+    try {
+      return settings.loadActualSettings(board).flatMap(BoardSettingsDbo::runningPlacement)
+          .orElse(RunningPlacement.SWIMLANE);
+    } catch (final IOException e) {
+      log.warn("Could not load Running placement for board {}", board.id(), e);
+      return RunningPlacement.SWIMLANE;
+    }
   }
 
   private TicketMetadata showRelease(TicketGitRepoStorage store, List<TicketMetadata> active,

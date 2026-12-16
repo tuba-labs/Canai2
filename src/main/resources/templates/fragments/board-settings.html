@@ -36,6 +36,27 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
+      <h2 id="layout-title">Board layout</h2>
+      <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
+        <label class="settings-label" for="runningPlacement">Running placement</label>
+        <div class="settings-control">
+          <select th:field="*{runningPlacement}" required
+                  th:attr="aria-invalid=${invalid ? 'true' : null},
+                           aria-describedby=${invalid ? 'running-error' : 'running-help'}">
+            <option value="SWIMLANE">Swimlane</option>
+            <option value="FIRST_COLUMN">Firstcolumn</option>
+            <option value="LAST_COLUMN">Lastcolumn</option>
+          </select>
+          <p class="settings-note field-error" id="running-error" th:if="${invalid}">
+            Choose a Running placement from the list.
+          </p>
+          <p class="settings-note" id="running-help">
+            Show running tickets above the columns or in the first or last column for everyone on this board.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
       <div class="settings-row" th:unless="${boardOverrides}"
