@@ -75,7 +75,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME) {
         assertThat(rendered.text()).contains("integration/ui");
       }
-      if (type == PromptType.IMPLEMENTATION || type == PromptType.MERGE) {
+      if (type == PromptType.DESIGN || type == PromptType.IMPLEMENTATION) {
+        assertThat(text).contains("`integration/ui`", sourceCommit).doesNotContain("release/ui");
+      }
+      if (type == PromptType.MERGE) {
         assertThat(rendered.text()).contains("`release/ui`", sourceCommit);
       }
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME

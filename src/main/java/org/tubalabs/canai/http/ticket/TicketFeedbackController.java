@@ -24,6 +24,7 @@ import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
@@ -135,6 +136,17 @@ class TicketFeedbackController {
     return change(id, ticketId, "#ticket-cancellation", "Cancellation queued.", redirect,
         (store, key) -> store.cancellations()
             .request(key, version, TicketFields.uuid(blocker), userId(user)));
+  }
+
+  @PostMapping("/execution-error/{exchangeId}/rework")
+  String rework(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before requesting rework.");
+    return change(id, ticketId, "", "Implementation queued against the latest testing commit.",
+        redirect, (store, key) -> new MergeRework(store)
+            .queue(key, version, TicketFields.uuid(exchange)));
   }
 
   @PostMapping("/execution-error/{exchangeId}/retry")

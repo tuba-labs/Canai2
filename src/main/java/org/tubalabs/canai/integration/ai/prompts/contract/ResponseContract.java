@@ -58,7 +58,7 @@ public final class ResponseContract {
   private Class<? extends PromptReply> resultType(String outcome) {
     return switch (outcome) {
       case "needs_input" -> PromptReply.Questions.class;
-      case "failed" -> PromptReply.Failure.class;
+      case "failed", "build_conflict" -> PromptReply.Failure.class;
       default -> switch (kind) {
         case REWRITE -> PromptReply.Rewrite.class;
         case CATEGORY -> PromptReply.Category.class;

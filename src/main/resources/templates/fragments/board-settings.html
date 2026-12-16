@@ -19,7 +19,8 @@
           <input type="text" th:field="*{testingBranch}" placeholder="test"
                  aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="testing-branch-help">
-            Canai pushes each verified ticket merge here for manual testing.
+            New tickets start from the latest commit here. Canai pushes verified merges back
+            to this branch for manual testing.
           </p>
         </div>
       </div>
@@ -29,8 +30,7 @@
           <input type="text" th:field="*{deploymentBranch}" placeholder="deploy"
                  aria-describedby="deployment-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="deployment-branch-help">
-            Design and implementation start at the same fetched commit. Starting a release advances
-            this branch to the selected testing commit.
+            Starting a release advances this branch to the selected testing commit.
             <a th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check saved branches</a>
           </p>
         </div>

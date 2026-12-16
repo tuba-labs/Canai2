@@ -72,8 +72,10 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -82,6 +84,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.MergeRefs;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -259,13 +262,13 @@ class TicketRegistrationControllerTest {
 
   @Test
   void showsRunningPlacementWhenTicketLanesAreAvailable(@Autowired MockMvc mvc) throws Exception {
-    registerBoard("layout", "Layout", true);
-    final String page = mvc.perform(get("/r/layout/")).andExpect(status().isOk()).andReturn()
+    registerBoard("layout-menu", "Layout menu", true);
+    final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(page)
         .contains("<label for=\"running-placement\">Running placement</label>",
             "src=\"/board-layout.js\"")
-        .containsPattern("<select id=\"running-placement\"[^>]*data-board-id=\"layout\">\\s*"
+        .containsPattern("<select id=\"running-placement\"[^>]*data-board-id=\"layout-menu\">\\s*"
             + "<option value=\"swimlane\" selected(?:=\"selected\")?>Swimlane</option>\\s*"
             + "<option value=\"firstcolumn\">Firstcolumn</option>\\s*"
             + "<option value=\"lastcolumn\">Lastcolumn</option>\\s*</select>")
@@ -275,6 +278,43 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Could not load tickets for this board.")))
         .andExpect(content().string(not(containsString("id=\"running-placement\""))));
+  }
+
+  @Test
+  void recognizesLegacyBuildConflictsOnBothPagesAndQueuesRework(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("conflict", "Conflict", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("conflict").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Add placement", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketId id = ticket.id();
+    final MergeRefs refs = new MergeRefs("canai/" + id.value(), "a".repeat(40),
+        "test", "b".repeat(40), Optional.empty());
+    final TicketDbo running = store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), refs.source(), Optional.of(refs),
+            Optional.empty()));
+    final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, engine,
+        "Private merge", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), true, "{}",
+        merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final String reason = "Duplicate field blocking compilation outside the permitted conflict set.";
+    store.recordWorkFailure(new TicketWorkFailureDbo(id, merge.id(), reason));
+    final String path = "/r/conflict/tickets/" + id;
+    final String action = path + "/execution-error/" + merge.id() + "/rework";
+    mvc.perform(get("/r/conflict/")).andExpect(content().string(containsString(
+        "Merge - Build conflict")));
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Merge - Build conflict")))
+        .andExpect(content().string(containsString(reason)))
+        .andExpect(content().string(containsString("formaction=\"" + action + "\"")))
+        .andReturn();
+    mvc.perform(withToken(post(action), page).param("version", Long.toString(running.version())))
+        .andExpect(status().is3xxRedirection());
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    assertThat(store.metadata(id).ready()).isTrue();
   }
 
   @Test

@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -33,10 +34,15 @@ class TicketImplementation {
     final TicketDbo ticket = execution.ticket();
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
     final Path directory = checkout.directory();
-    final boolean resuming = ticket.responseVersion() > 0
+    final Optional<UUID> rework = checkout.reworkTarget().flatMap(target -> execution.store()
+        .merges().find(ticket.id(), TicketMergeDbo.key(ticket.id()))
+        .flatMap(TicketMergeDbo::reworkExchange));
+    final boolean resuming = rework.isPresent() || ticket.responseVersion() > 0
         || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder().progress(history.progress(execution, ticket))
+        .targetRef(checkout.reworkTarget())
+        .reason(rework.flatMap(id -> execution.store().executionExplanation(ticket.id(), id)))
         .boardCheckout(Optional.of(board.toString())).sourceRef(Optional.of(checkout.head()))
         .build();
     hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, directory, context);
@@ -44,12 +50,12 @@ class TicketImplementation {
     final Optional<Result> result =
         attempts.obtain(execution, ticket, invocation(ticket, type, context, directory));
     if (result.isPresent()) {
-      apply(execution, board, checkout, entry, context, result.orElseThrow());
+      apply(execution, board, checkout, entry, context, result.orElseThrow(), rework);
     }
   }
 
   private void apply(TicketExecution execution, Path board, Checkout checkout, long entry,
-      PromptWork context, Result result) {
+      PromptWork context, Result result, Optional<UUID> rework) {
     if (!(result.reply() instanceof PromptReply.Implementation)) {
       TicketStepOutcome.park(execution, result);
       return;
@@ -77,7 +83,7 @@ class TicketImplementation {
       final TicketDbo next = execution.ticket().toBuilder().ready(true)
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
       return execution.store().beginIntegration(next, new TicketMergeDbo(execution.id(),
-          TicketMergeDbo.key(execution.id()), source, Optional.empty(), Optional.empty()));
+          TicketMergeDbo.key(execution.id()), source, Optional.empty(), Optional.empty(), rework));
     });
   }
 

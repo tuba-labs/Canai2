@@ -21,7 +21,8 @@ and read tokens for cloning and fetching. Git must support `merge-tree --write-t
 with `--merge-base` and the remote must support atomic pushes. Review any local merge,
 revert and implementation prompt overrides when upgrading.
 
-Before design or implementation, Canai checks both remote branches and fetches deployment.
+Before design or implementation, Canai checks both remote branches and fetches testing.
+New tickets start from the fetched testing commit, including tickets that skip design.
 Ready tickets stay in To do when branch settings are missing or the check fails. The board
 and Problems show the cause. After a remote failure, queued work retries once a minute.
 **Check branches** in Problems reruns the check immediately without starting an agent.
@@ -37,6 +38,11 @@ to `test` and `deploy` and check the saved branches to see a successful check.
    head, and prepares an isolated Git merge. Each merge or retry gets a read-only origin
    for that testing revision. Codex fetches it, reviews the merge and resolves conflicts.
    Questions go to **Needs input**. Canai can commit a resolution left in the checkout.
+   If a build fix requires editing files outside Git's conflict list, the merge reports
+   **Build conflict**. Before the first publication, **Rework on latest testing branch**
+   brings the latest testing commit into the ticket branch for implementation. Canai keeps
+   the original work and pins the new input across retries. A new merge still needs the
+   same verification before publication. **Retry** repeats the current step.
 2. Canai checks the history, the expected file tree outside conflicting paths and the
    actual remote revision. Only a confirmed push moves a ticket to **Manual test**.
    If a goal fails, choose **Send back to Codex** to correct the ticket and retest or
@@ -428,7 +434,7 @@ editor calls use their own receipts.
 
 Adapt `CodeGit`, `ImplementationVerification`, `TicketMergeWork`,
 `MergeResolutionAgent` and `LifecycleHooks` to the worker steps. Start each new ticket branch
-from the board's deployment revision. Record that revision and verify the ticket changes
+from the board's testing revision. Record that revision and verify the ticket changes
 before publishing the reviewed commit. Codex owns the merge onto the
 current testing branch, including conflict resolution. Give it the
 expected revisions and worktree. Verify the reported paths and resulting Git ancestry

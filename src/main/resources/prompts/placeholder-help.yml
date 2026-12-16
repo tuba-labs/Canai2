@@ -11,8 +11,8 @@ descriptions:
   ticket.releaseCandidate.targetBranch: The branch that receives the selected revision. Implementation tickets yield null.
   ticket.releaseCandidate.tagName: The tag for the resulting target commit. The source tag adds -source.
   ticket.branchName: The implementation branch name, including the canai/ prefix. Release candidates yield null.
-  testingBranch: The board's current testing branch setting.
-  deploymentBranch: The base for new ticket branches. It receives the approved testing commit.
+  testingBranch: New tickets start from this branch. Verified merges return here for manual testing.
+  deploymentBranch: Starting a release advances this branch to the captured testing commit.
   ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
   ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
   ticket.priority: The priority assigned to the ticket.

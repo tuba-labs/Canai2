@@ -18,7 +18,7 @@ import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 
-/** Only failures are cached. A worker must always obtain its own deployment revision. */
+/** Only failures are cached. Each worker fetches the current testing revision. */
 @Component
 @RequiredArgsConstructor
 public class BoardReadiness {
@@ -70,12 +70,12 @@ public class BoardReadiness {
           return Optional.empty();
         }
         failures.remove(board.id());
-        return Optional.of(new Source(branches, heads.deployment().orElseThrow()));
+        return Optional.of(new Source(branches, heads.testing().orElseThrow()));
       }
     } catch (final GitHubAppException e) {
       messages.add("GitHub App access failed. Check the installation and Contents permissions.");
     } catch (final GitCheckoutException | IOException e) {
-      messages.add("Cannot read “" + test + "” or fetch “" + deploy
+      messages.add("Cannot read “" + deploy + "” or fetch “" + test
           + "”. Check the remote, network and repository access.");
     }
     failures.put(board.id(), new Failure(branches, List.copyOf(messages),

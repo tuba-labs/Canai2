@@ -103,6 +103,7 @@ public final class FilePromptRequests implements TicketPromptService {
             .isPresent() || workFailure(ticket, exchange.request().id()).isPresent()));
   }
 
+  @Override
   public Optional<TicketWorkFailureDbo> workFailure(TicketId ticket, UUID exchange) {
     return board.at(ticket, dir -> {
       final Path path = workFailures.directory(dir, exchange);
