@@ -1,3 +1,4 @@
+import { readOperation } from "./operation-stream.js";
 import { ticketCategories } from "./ticket-categories.js";
 import { addSuggestedGoal } from "./ticket-goals.js";
 
@@ -81,7 +82,23 @@ if (button && dialog?.showModal) {
   const template = dialog.querySelector("[data-rewrite-change]");
   const status = dialog.querySelector("[data-rewrite-status]");
   const apply = dialog.querySelector("[data-rewrite-apply]");
+  const bar = dialog.querySelector("[data-rewrite-progress]");
+  const label = button.textContent;
+  let active;
   let choices = [];
+
+  function reset() {
+    active?.abort();
+    active = undefined;
+    bar.hidden = true;
+    bar.removeAttribute("value");
+    button.disabled = false;
+    button.textContent = label;
+  }
+
+  dialog.addEventListener("close", () => {
+    if (!dialog.open) reset();
+  });
 
   function review(changes) {
     choices = changes.map((change, index) => {
@@ -105,6 +122,7 @@ if (button && dialog?.showModal) {
 
   button.hidden = false;
   button.addEventListener("click", async () => {
+    reset();
     list.replaceChildren();
     choices = [];
     apply.hidden = true;
@@ -114,26 +132,29 @@ if (button && dialog?.showModal) {
       return;
     }
     status.textContent = "Requesting a rewrite from the design engine…";
-    const label = button.textContent;
+    const attempt = new AbortController();
+    active = attempt;
+    bar.hidden = false;
     button.disabled = true;
     button.textContent = "Rewriting…";
     try {
       const response = await fetch(form.dataset.rewriteUrl, {
-        method: "POST", headers: { Accept: "application/json, text/plain" }, body: rewriteFields(form)
+        method: "POST", headers: { Accept: "application/x-ndjson, text/plain" },
+        body: rewriteFields(form), signal: attempt.signal
       });
-      if (!response.ok) {
-        const message = response.headers.get("Content-Type")?.startsWith("text/plain")
-          ? await response.text() : "";
-        throw new Error(message || "Could not rewrite the ticket. Reopen the editor and try again.");
-      }
-      const reply = await response.json();
-      if (dialog.open) review(changesFor(reply));
+      const reply = await readOperation(response, (progress, message) => {
+        if (attempt !== active || !dialog.open) return;
+        if (progress === null) bar.removeAttribute("value");
+        else bar.value = progress;
+        status.textContent = message;
+      });
+      if (attempt === active && dialog.open) review(changesFor(reply));
     } catch (failure) {
+      if (attempt !== active || !dialog.open) return;
       status.textContent = failure instanceof TypeError
         ? "Could not reach the rewrite service. Try again." : failure.message;
     } finally {
-      button.disabled = false;
-      button.textContent = label;
+      if (attempt === active) reset();
     }
   });
   list.addEventListener("change", () => {

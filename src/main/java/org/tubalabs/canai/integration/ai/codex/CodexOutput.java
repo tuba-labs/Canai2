@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.ByteArrayOutputStream;
@@ -15,15 +16,18 @@ import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 /** Timestamp command events on arrival while preserving the byte-for-byte live log. */
 final class CodexOutput {
+  private static final int MAX_PROGRESS_EVENT = 4096;
   private static final int MAX_EVENT = 4 * 1024 * 1024;
   private final ObjectReader json;
   private final CodexTiming timing;
+  private final CodexProgress progress;
   private final ByteArrayOutputStream line = new ByteArrayOutputStream();
 
-  CodexOutput(ObjectMapper mapper, CodexTiming timing) {
+  CodexOutput(ObjectMapper mapper, CodexTiming timing, CodexProgress progress) {
     json = mapper.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     this.timing = timing;
+    this.progress = progress;
   }
 
   void capture(InputStream input, Path path) {
@@ -34,7 +38,7 @@ final class CodexOutput {
         log.write(buffer, 0, count);
         events(buffer, count, time);
       }
-      accept(timing.elapsedMs());
+      accept(timing.elapsedMs(), false);
     } catch (final IOException e) {
       throw new AgentException("Could not record Codex output at " + path, e);
     }
@@ -45,7 +49,7 @@ final class CodexOutput {
     for (int i = 0; i < count; i++) {
       if (buffer[i] == '\n') {
         append(buffer, start, i - start);
-        accept(time);
+        accept(time, true);
         line.reset();
         start = i + 1;
       }
@@ -59,12 +63,19 @@ final class CodexOutput {
     }
   }
 
-  private void accept(long time) {
+  private void accept(long time, boolean terminated) {
     if (line.size() == 0 || line.size() > MAX_EVENT) {
       return;
     }
     try {
-      timing.command(json.readTree(line.toByteArray()), time);
+      final JsonNode event = json.readTree(line.toByteArray());
+      if (event == null) {
+        return;
+      }
+      timing.command(event, time);
+      if (terminated && line.size() <= MAX_PROGRESS_EVENT) {
+        progress.accept(event, json);
+      }
     } catch (final IOException ignored) {
       // Malformed diagnostics are still available in stdout.jsonl.
     }

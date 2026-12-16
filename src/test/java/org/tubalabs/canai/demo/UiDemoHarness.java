@@ -2,12 +2,14 @@ package org.tubalabs.canai.demo;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -68,7 +70,11 @@ final class UiDemoHarness implements Harness {
       return new DemoRun(CompletableFuture.supplyAsync(() -> result(CANCELLATION),
           CompletableFuture.delayedExecutor(750, TimeUnit.MILLISECONDS)));
     }
-    return new DemoRun(CompletableFuture.completedFuture(result(REWRITE)));
+    request.progress().accept(new HarnessProgress(OptionalInt.empty(), "Reading the draft"));
+    return new DemoRun(CompletableFuture.runAsync(
+        () -> request.progress().accept(new HarnessProgress(OptionalInt.of(60), "Checking goals")),
+        CompletableFuture.delayedExecutor(750, TimeUnit.MILLISECONDS)).thenApplyAsync(
+            ignored -> result(REWRITE), CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS)));
   }
 
   @Override

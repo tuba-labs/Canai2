@@ -1,0 +1,38 @@
+const interrupted = "The response was interrupted. Try again.";
+
+export async function readOperation(response, onProgress) {
+  if (!response.ok) {
+    const message = response.headers.get("Content-Type")?.startsWith("text/plain")
+      ? await response.text() : "";
+    throw new Error(message || "Request failed. Reopen the editor and try again.");
+  }
+  if (!response.body || !response.headers.get("Content-Type")?.startsWith("application/x-ndjson")) {
+    throw new Error(interrupted);
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error(interrupted);
+      const lines = (pending + value).split("\n");
+      pending = lines.pop();
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        if (event?.type === "result" && event.result) return event.result;
+        if (event?.type === "error") throw new Error(event.message || interrupted);
+        if (event?.type !== "progress") throw new Error(interrupted);
+        const { progress, message } = event;
+        if (typeof message === "string" && message.trim()
+            && (progress === null || Number.isInteger(progress) && progress >= 0 && progress < 100)) {
+          onProgress(progress, message);
+        }
+      }
+    }
+  } catch (failure) {
+    if (failure instanceof SyntaxError) throw new Error(interrupted);
+    throw failure;
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}

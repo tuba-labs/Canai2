@@ -1209,7 +1209,13 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 }
 .ticket-rewrite-review::backdrop { background: rgb(28 48 44 / 40%); }
 .ticket-rewrite-review h2 { font-size: 1.2rem; }
-.ticket-rewrite-review [data-rewrite-status] { margin-bottom: .75rem; }
+.ticket-rewrite-review [data-rewrite-progress] {
+  width: 100%;
+  height: .8rem;
+  margin-top: .5rem;
+  accent-color: var(--green);
+}
+.ticket-rewrite-review [data-rewrite-status] { margin-bottom: .75rem; overflow-wrap: anywhere; }
 .rewrite-change { border-top: 1px solid var(--line); padding-block: .4rem .7rem; }
 .rewrite-comparison {
   display: grid;

@@ -315,6 +315,7 @@
   <dialog id="ticket-rewrite-review" class="ticket-rewrite-review" th:unless="${writeProtected}"
           aria-labelledby="ticket-rewrite-title">
     <h2 id="ticket-rewrite-title">Review rewrite</h2>
+    <progress data-rewrite-progress aria-label="AI rewrite progress" max="100" hidden></progress>
     <p class="settings-note" data-rewrite-status role="status"></p>
     <div data-rewrite-changes></div>
     <template data-rewrite-change>

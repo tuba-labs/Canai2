@@ -85,6 +85,9 @@ public final class FixtureCodex {
         """);
     System.out.println("""
         {"type":"item.completed","item":{"type":"agent_message","text":"{\\"progress\\":55}"}}""");
+    System.out.println("""
+        {"type":"item.completed","item":{"type":"agent_message",\
+        "text":"{\\"progress\\":35,\\"message\\":\\"Checking goals\\"}"}}""");
     final Path release = response.resolveSibling("release");
     final long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
     while (!Files.exists(release)) {

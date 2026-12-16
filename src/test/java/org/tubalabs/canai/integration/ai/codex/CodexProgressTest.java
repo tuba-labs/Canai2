@@ -1,49 +1,80 @@
 package org.tubalabs.canai.integration.ai.codex;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 class CodexProgressTest {
   private final ObjectMapper json = new ObjectMapper();
+  private final List<HarnessProgress> updates = new ArrayList<>();
+  private final CodexProgress progress = new CodexProgress(updates::add);
+
+  @TempDir
+  Path directory;
 
   @Test
-  void readsOnlyCompleteProgressEventsAndSkipsLongCommandOutput(@TempDir Path dir)
-      throws IOException {
-    final Path file = dir.resolve("stdout.jsonl");
-    final CodexProgress reader = new CodexProgress(file, json);
-    assertThat(reader.read()).isEmpty();
+  void readsOnlyCompleteProgressEventsAndSkipsLongCommandOutput() throws IOException {
     final String event = message("{\"progress\":55}");
-    Files.writeString(file, "x".repeat(20000) + "\n" + event.substring(0, 32));
-    assertThat(reader.read()).isEmpty();
-    Files.writeString(file, event.substring(32), StandardOpenOption.APPEND);
-    assertThat(reader.read()).isEmpty();
-    Files.writeString(file, "\r\n", StandardOpenOption.APPEND);
-    assertThat(reader.read()).hasValue(55);
-    assertThat(reader.read()).hasValue(55);
-    Files.writeString(file, message("{\"progress\":80}") + "\n", StandardOpenOption.APPEND);
-    assertThat(reader.read()).hasValue(80);
+    capture("x".repeat(20000) + "\n" + event.substring(0, 32));
+    assertThat(progress.latest()).isEmpty();
+    capture(event);
+    assertThat(progress.latest()).isEmpty();
+    capture(event + "\r\n");
+    assertThat(progress.latest()).hasValue(55);
+    capture(message("{\"progress\":80}") + "\n");
+    assertThat(progress.latest()).hasValue(80);
+    assertThat(updates).isEmpty();
   }
 
   @Test
-  void ignoresOtherItemsProseMalformedPercentagesAndFinalReplies(@TempDir Path dir)
-      throws IOException {
+  void ignoresOtherItemsProseMalformedPercentagesAndFinalReplies() throws IOException {
     final String valid = message("{\"progress\":55}");
-    final Path file = dir.resolve("stdout.jsonl");
-    Files.write(file, List.of("broken", valid.replace("agent_message", "command_execution"),
+    capture(String.join("\n", "broken", valid.replace("agent_message", "command_execution"),
         valid.replace("item.completed", "item.started"), message("55%"),
         message("{\"progress\":\"55\"}"), message("{\"progress\":55.0}"),
         message("{\"progress\":-1}"), message("{\"progress\":100}"),
         message("{\"progress\":55,\"extra\":0}"), message("{\"progress\":1,\"progress\":55}"),
-        message("{\"progress\":55} {}"), message("{\"outcome\":\"failed\",\"progress\":55}")));
-    assertThat(new CodexProgress(file, json).read()).isEmpty();
+        message("{\"progress\":55} {}"), message("{\"outcome\":\"failed\",\"progress\":55}"))
+        + "\n");
+    assertThat(progress.latest()).isEmpty();
+    assertThat(updates).isEmpty();
+  }
+
+  @Test
+  void onlyForwardsBoundedEditorMessagesWithAnIntegerOrExplicitNull() throws IOException {
+    final String valid = "{\"progress\":0,\"message\":\"Reading\"}";
+    final String event = message(valid);
+    capture(String.join("\n", "  ", message(""), message("{\"message\":\"No estimate\"}"),
+        event.replace("agent_message", "command_execution"),
+        event.replace("item.completed", "item.started"), " ".repeat(4096) + event,
+        message(valid.replace("0", "100")), message(valid.replace("0", "0.1")),
+        message(valid.replace("Reading", " ")), message(valid.replace("Reading", "x".repeat(241))),
+        message(valid.replace("Reading", "two\\nlines")), message(valid + " {}"),
+        message(valid.replace("0", "0,\"progress\":4")),
+        message(valid.replace("0", "0,\"extra\":4")), event,
+        message(valid.replace("0", "null")), message(valid.replace("0", "99")), event));
+    assertThat(progress.latest()).isEmpty();
+    assertThat(updates).containsExactly(new HarnessProgress(OptionalInt.of(0), "Reading"),
+        new HarnessProgress(OptionalInt.empty(), "Reading"),
+        new HarnessProgress(OptionalInt.of(99), "Reading"));
+  }
+
+  private void capture(String log) throws IOException {
+    final Path stdout = Files.createTempFile(directory, "stdout", ".jsonl");
+    new CodexOutput(json, new CodexTiming(), progress).capture(
+        new ByteArrayInputStream(log.getBytes(UTF_8)), stdout);
   }
 
   private String message(String text) throws IOException {

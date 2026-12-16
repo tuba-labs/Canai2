@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
@@ -36,12 +38,17 @@ class CodexHarnessTest {
 
   @Test
   void writesLiveLogsAndCompletesWithResponseAndUsage() throws Exception {
-    final HarnessRequest request = request();
+    final CompletableFuture<HarnessProgress> update = new CompletableFuture<>();
+    final HarnessRequest base = request();
+    final HarnessRequest request = new HarnessRequest(base.choice(), base.prompt(), directory,
+        base.runDirectory(), base.access(), update::complete);
     final HarnessRun run = harness(request, "complete").start(request);
     try {
       final Path stdout = request.runDirectory().resolve("stdout.jsonl");
       final Path stderr = request.runDirectory().resolve("stderr.log");
-      awaitOutput(stdout, "agent_message");
+      assertThat(update.get(5, TimeUnit.SECONDS))
+          .isEqualTo(new HarnessProgress(OptionalInt.of(35), "Checking goals"));
+      awaitOutput(stdout, "Checking goals");
       assertThat(run.progress()).hasValue(55);
       awaitOutput(stderr, "fixture diagnostic");
       final CompletableFuture<HarnessResult> abandonedWait = run.completion().toCompletableFuture();
