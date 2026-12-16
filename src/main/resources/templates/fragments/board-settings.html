@@ -57,6 +57,40 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="ticket-defaults-title"
+             th:if="${boardOverrides}">
+      <h2 id="ticket-defaults-title">Ticket defaults</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="markReadyByDefault">Mark ready</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="markReadyByDefault" th:field="*{markReadyByDefault}"
+                   aria-describedby="mark-ready-help">
+          </div>
+          <p class="settings-note" id="mark-ready-help">
+            Preselect Mark ready so new tickets can start as soon as they’re registered.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('markReadyByDefault')}">
+            Choose whether to mark new tickets ready.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="skipDesignByDefault">Skip design</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="skipDesignByDefault" th:field="*{skipDesignByDefault}"
+                   aria-describedby="skip-design-help">
+          </div>
+          <p class="settings-note" id="skip-design-help">
+            Preselect Skip design so new tickets start with implementation when ready.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('skipDesignByDefault')}">
+            Choose whether to skip design for new tickets.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
       <div class="settings-row" th:unless="${boardOverrides}"

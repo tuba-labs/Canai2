@@ -116,6 +116,51 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void appliesBoardDefaultsOnlyToNewFormsAndKeepsTicketChoices(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("defaults", "Defaults", true);
+    final BoardBaseDbo board = boards.find("defaults").orElseThrow();
+    final String path = "/r/defaults/tickets";
+    final String ready = "name=\"ready\" value=\"true\" checked";
+    final String skip = "name=\"skipDesign\" value=\"true\" checked";
+    mvc.perform(get(path + "/new"))
+        .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(not(containsString(skip))));
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .markReadyByDefault(true).skipDesignByDefault(true).build());
+    final MvcResult form = mvc.perform(get(path + "/new"))
+        .andExpect(content().string(containsString(ready)))
+        .andExpect(content().string(containsString(skip))).andReturn();
+    mvc.perform(submit(form, board.id()).param("priority", "LOW").param("skipDesign", "true"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(containsString(skip)));
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("title", "Quick fix")
+            .param("priority", "LOW").param("skipDesign", "true"))
+        .andExpect(redirectedUrl("/r/defaults/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketService tickets = all.forBoard(board).tickets();
+    final TicketDbo created = tickets.find(id).orElseThrow();
+    assertThat(created.ready()).isFalse();
+    assertThat(created.skipDesign()).isTrue();
+
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true).build());
+    mvc.perform(get(path + "/new"))
+        .andExpect(content().string(containsString(ready)))
+        .andExpect(content().string(not(containsString(skip))));
+    final String detail = path + "/" + id.value();
+    final MvcResult editor = mvc.perform(get(detail))
+        .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(containsString(skip))).andReturn();
+    mvc.perform(edit(post(detail + "/edit"), editor, created.version()).param("ready", "true"))
+        .andExpect(redirectedUrl(detail));
+    final TicketDbo edited = tickets.find(id).orElseThrow();
+    assertThat(edited.ready()).isTrue();
+    assertThat(edited.skipDesign()).isFalse();
+  }
+
+  @Test
   void registersOnTheSelectedBoardAndShowsTheTicket(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {

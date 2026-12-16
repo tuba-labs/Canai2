@@ -75,6 +75,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
+        .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
@@ -122,6 +123,9 @@ class BoardSettingsControllerTest {
             "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
         .andExpect(content().string(containsString(">Firstcolumn</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
+        .andExpect(content().string(containsString("Ticket defaults")))
+        .andExpect(content().string(containsString("Mark ready")))
+        .andExpect(content().string(containsString("Skip design")))
         .andExpect(content().string(not(containsString("name=\"maxParallelism\""))))
         .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
         .andExpect(content().string(containsString("placeholder=\"200\"")))
@@ -139,6 +143,8 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("markReadyByDefault", "true")
+            .param("skipDesignByDefault", "true")
             .param("maxParallelism", "3")
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
@@ -153,6 +159,8 @@ class BoardSettingsControllerTest {
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .markReadyByDefault(true)
+        .skipDesignByDefault(true)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
@@ -163,6 +171,10 @@ class BoardSettingsControllerTest {
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
+        .andExpect(content().string(
+            containsString("name=\"markReadyByDefault\" value=\"true\" checked")))
+        .andExpect(content().string(
+            containsString("name=\"skipDesignByDefault\" value=\"true\" checked")))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
@@ -188,6 +200,8 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadActualSettings(board)).contains(overrides);
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
+            .param("_markReadyByDefault", "on")
+            .param("_skipDesignByDefault", "on")
             .param("_designEngine.configured", "on")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")

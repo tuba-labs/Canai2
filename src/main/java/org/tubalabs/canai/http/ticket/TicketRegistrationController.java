@@ -73,7 +73,7 @@ class TicketRegistrationController {
     final BoardBaseDbo board = findBoard(id);
     final Choices choices = page.choices(board);
     final TicketRegistrationForm form = cleanupFor == null
-        ? TicketRegistrationForm.empty(choices.design(), choices.implementation())
+        ? TicketRegistrationForm.empty(choices)
         : cleanupDraft(board, cleanupFor, choices);
     return page.render(board, session, form, choices, HttpStatus.OK);
   }
@@ -86,7 +86,7 @@ class TicketRegistrationController {
         TicketInvalidReplyView.find(store, candidate, store.history().transitions(key))
             .filter(TicketInvalidReplyView::merging).isPresent())
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown merge failure"));
-    return TicketRegistrationForm.mergeCleanup(ticket, choices.design(), choices.implementation());
+    return TicketRegistrationForm.mergeCleanup(ticket, choices);
   }
 
   @PostMapping({"", "/{ticketId}/edit"})

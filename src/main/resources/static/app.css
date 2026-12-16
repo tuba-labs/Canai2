@@ -1195,6 +1195,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   gap: .5rem;
 }
 .ticket-registration-actions { justify-content: space-between; }
+.ticket-registration-actions .settings-toggle + .settings-toggle { margin-inline-start: 1rem; }
 .ticket-registration-buttons { justify-content: flex-end; }
 .ticket-rewrite-review {
   width: min(60rem, calc(100% - 2rem));

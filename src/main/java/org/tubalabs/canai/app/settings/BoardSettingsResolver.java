@@ -85,6 +85,8 @@ class BoardSettingsResolver {
         .testingBranch(overrides.testingBranch())
         .deploymentBranch(overrides.deploymentBranch())
         .runningPlacement(overrides.runningPlacement())
+        .markReadyByDefault(overrides.markReadyByDefault())
+        .skipDesignByDefault(overrides.skipDesignByDefault())
         .build();
   }
 }
