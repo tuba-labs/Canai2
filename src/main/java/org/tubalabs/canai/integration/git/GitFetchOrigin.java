@@ -20,6 +20,13 @@ record GitFetchOrigin(Path parent, MergeRefs refs) {
         .require("Configure read access");
     run(checkout, "remote", "set-url", "--push", "origin", "disabled://read-only")
         .require("Disable pushes");
+    disableHeadUpdates(checkout);
     run(checkout, "fetch", "--no-tags", "origin").require("Fetch the latest testing head");
+  }
+
+  void disableHeadUpdates(Path checkout) {
+    // Git can try to lock even an unchanged origin/HEAD during the agent's read-only fetch.
+    run(checkout, "--git-dir=.git", "config", "--local", "remote.origin.followRemoteHEAD", "never")
+        .require("Disable origin/HEAD updates in the testing checkout");
   }
 }

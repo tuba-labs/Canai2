@@ -87,6 +87,25 @@ class GitMergeIT {
   }
 
   @Test
+  void fetchesOnlyTheTestingBranchOnNewAndResumedMerges() {
+    merges.open(board, workspace, refs);
+    checkAgentFetch(workspace, refs.target());
+
+    // A checkout prepared by an older Canai may still follow the remote's default branch.
+    git(workspace, "config", "remote.origin.followRemoteHEAD", "always");
+    merges.open(board, workspace, refs);
+    checkAgentFetch(workspace, refs.target());
+    assertThat(git(workspace, "rev-parse", "MERGE_HEAD")).isEqualTo(refs.source());
+  }
+
+  private void checkAgentFetch(Path directory, String target) {
+    git(directory, "-c", "fetch.followRemoteHEAD=always", "fetch", "--no-tags",
+        "--no-auto-maintenance", "--no-write-fetch-head", "origin");
+    assertThat(git(directory, "rev-parse", "refs/remotes/origin/test")).isEqualTo(target);
+    assertThat(git(directory, "for-each-ref", "refs/remotes/origin/HEAD")).isEmpty();
+  }
+
+  @Test
   void publishesOnlyVerifiedCommitsAndCanRecoverAfterAnAtomicRelease() {
     merges.open(board, workspace, refs);
     git(workspace, "fetch", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head",
@@ -203,6 +222,7 @@ class GitMergeIT {
     final Path isolated = root.resolve("undo");
     final List<String> iterations = List.of(corrected, first);
     merges.openRevert(board, isolated, undo, iterations);
+    checkAgentFetch(isolated, undo.target());
     final String reverted = merges.verifyRevert(board, isolated, undo, iterations, List.of());
     merges.publishRevert(board, remote, undo, reverted, iterations);
     assertThat(git(server, "show", "test:feature.txt")).isEqualTo("old");

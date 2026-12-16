@@ -59,7 +59,11 @@ final class GitMergeCli implements GitMerges {
   }
 
   private void prepare(Path board, Path workspace, MergeRefs refs, List<String> revert) {
+    final GitFetchOrigin origin = new GitFetchOrigin(workspace.getParent(), refs);
     if (Files.isDirectory(workspace, LinkOption.NOFOLLOW_LINKS)) {
+      if (refs.tag().isEmpty()) {
+        origin.disableHeadUpdates(workspace);
+      }
       return;
     }
     try {
@@ -80,7 +84,7 @@ final class GitMergeCli implements GitMerges {
       if (refs.tag().isPresent()) {
         run(stage, "merge", "--ff-only", refs.source()).require("Prepare exact release");
       } else {
-        new GitFetchOrigin(workspace.getParent(), refs).configure(board, stage);
+        origin.configure(board, stage);
         if (revert.isEmpty()) {
           final Result merge = run(stage, "merge", "--no-commit", "--no-ff", refs.source());
           if (!merge.ok() && run(stage, "ls-files", "-u").require("Read conflicts").isEmpty()) {
