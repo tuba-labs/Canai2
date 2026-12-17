@@ -74,8 +74,12 @@
           <option value="lastcolumn">Lastcolumn</option>
         </select>
       </div>
-      <a class="secondary-action board-settings-link" th:href="@{/r/{id}/settings(id=${board.id})}"
-         th:title="${board.gitPath}">Board settings</a>
+      <div class="board-project-actions">
+        <a class="secondary-action" th:href="${intellijUrl}"
+           th:title="|Select the ${testingBranch} branch in IntelliJ after opening the project.|">Open in IntelliJ</a>
+        <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}"
+           th:title="${board.gitPath}">Board settings</a>
+      </div>
     </div>
     <p th:replace="~{layout :: promptUpdates}"></p>
     <section class="branch-warning" th:unless="${#lists.isEmpty(branchProblems)}"

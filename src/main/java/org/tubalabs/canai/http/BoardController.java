@@ -2,11 +2,14 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,7 +74,13 @@ class BoardController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     model.addAttribute("board", board);
     model.addAttribute("branchProblems", readiness.problems(board));
-    model.addAttribute("runningPlacement", runningPlacement(board));
+    final Optional<BoardSettingsDbo> preferences = boardSettings(board);
+    model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
+        .orElse(RunningPlacement.SWIMLANE));
+    model.addAttribute("testingBranch", preferences.flatMap(BoardSettingsDbo::testingBranch)
+        .orElse("testing"));
+    model.addAttribute("intellijUrl", "jetbrains://open/project?git_url="
+        + URLEncoder.encode(board.gitPath(), StandardCharsets.UTF_8));
     try {
       final TicketGitRepoStorage repository = tickets.forBoard(board);
       final List<TicketMetadata> active = repository.tickets().listActive();
@@ -110,13 +119,12 @@ class BoardController {
     return "board/index";
   }
 
-  private RunningPlacement runningPlacement(BoardBaseDbo board) {
+  private Optional<BoardSettingsDbo> boardSettings(BoardBaseDbo board) {
     try {
-      return settings.loadActualSettings(board).flatMap(BoardSettingsDbo::runningPlacement)
-          .orElse(RunningPlacement.SWIMLANE);
+      return settings.loadActualSettings(board);
     } catch (final IOException e) {
-      log.warn("Could not load Running placement for board {}", board.id(), e);
-      return RunningPlacement.SWIMLANE;
+      log.warn("Could not load board settings for {}", board.id(), e);
+      return Optional.empty();
     }
   }
 

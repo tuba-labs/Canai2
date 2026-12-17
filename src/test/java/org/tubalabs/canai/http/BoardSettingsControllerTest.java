@@ -112,8 +112,12 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Settings saved.")))
         .andExpect(content().string(containsString("value=\"app-design\"")));
 
-    mvc.perform(get("/r/team/"))
-        .andExpect(content().string(containsString("href=\"/r/team/settings\"")));
+    final String toolbar = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(toolbar).containsSubsequence("class=\"board-project-actions\"",
+        "href=\"jetbrains://open/project?git_url=git%40example.test%3Ateam%2Fboard.git\"",
+        "Select the testing branch in IntelliJ after opening the project.",
+        ">Open in IntelliJ</a>", "href=\"/r/team/settings\"", ">Board settings</a>");
     final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Testing branch")))
@@ -170,6 +174,9 @@ class BoardSettingsControllerTest {
         .build();
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadBranches(board)).isEqualTo(overrides.branches());
+    mvc.perform(get("/r/team/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(
+            "title=\"Select the integration/team branch in IntelliJ after opening the project.\"")));
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))

@@ -206,7 +206,13 @@ h1 {
 .active-release code { font-size: .86rem; }
 .active-release .ticket-feedback-actions { margin: 0; }
 .board-toolbar { justify-content: flex-start; }
-.board-toolbar .board-settings-link { margin-inline-start: auto; }
+.board-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-inline-start: auto;
+}
 .running-placement { display: none; }
 
 .board-back-link {
