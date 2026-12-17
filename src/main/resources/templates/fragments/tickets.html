@@ -3,21 +3,16 @@
 <body>
 <section class="board-running" th:fragment="running(tickets)"
          aria-labelledby="running-title" data-stage="RUNNING">
+  <script>
+    // Keep board-layout.js from replacing the board setting with a browser preference.
+    document.querySelector(".board-toolbar .running-placement")?.remove();
+  </script>
   <h2 id="running-title">Running</h2>
   <p th:if="${#lists.isEmpty(tickets)}">No tickets running</p>
-  <ul th:unless="${#lists.isEmpty(tickets)}">
-    <li th:each="ticket : ${tickets}">
-      <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
-         th:text="${ticket.title}"></a>
-      <span th:replace="~{fragments/tickets :: progress(${ticket})}"></span>
-    </li>
-  </ul>
+  <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, 'RUNNING')}"></ul>
 </section>
-<span th:fragment="progress(ticket)" th:if="${ticket.ticketSubState.isPresent()}"
-      th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-      th:text="${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))}">
-</span>
 <section class="lane" th:fragment="lane(stage, label, tickets)"
+         th:replace="${stage == 'RUNNING'} ? ~{fragments/tickets :: running(${tickets})} : _"
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
   <h2 th:id="${stage + '-title'}"
       th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
@@ -28,53 +23,60 @@
     </a>
   </div>
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
-  <ul class="ticket-list" th:unless="${#lists.isEmpty(tickets)}">
-    <li class="ticket-card" th:each="ticket : ${tickets}"
-        th:with="attention=${ticketAttention.get(ticket.id)}"
-        th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
-      <header class="ticket-card-header">
-        <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
-               th:text="${ticket.title}"></a></h3>
-        <th:block th:replace="~{fragments/tickets :: priority(${ticket}, 'board')}"></th:block>
-      </header>
-      <div class="ticket-card-meta">
-        <code th:text="${ticket.id.value}"></code>
-        <th:block th:if="${stage == 'RUNNING'}">
-          <span th:replace="~{fragments/tickets :: progress(${ticket})}"></span>
-        </th:block>
-      </div>
-      <section class="ticket-input-preview" th:if="${attention != null}">
-        <div class="ticket-halt">
-          <h4 th:text="${attention.heading()}"></h4>
-          <span class="ticket-ready-label" th:if="${attention.ready}">Ready</span>
-        </div>
-        <p th:unless="${#strings.isEmpty(attention.preview)}" th:text="${attention.preview}"></p>
-        <div class="ticket-feedback-actions">
-          <a class="secondary-action"
-             th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
-             th:text="${attention.action}"></a>
-          <a class="ticket-cancel-link"
-             th:if="${ticket.responseVersion == 0 && attention.cancelReference.isPresent()}"
-             th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">
-            Cancel ticket
-          </a>
-        </div>
-      </section>
-      <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
-      <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
-      <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
-            th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">
-        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-        <input type="hidden" name="version" th:value="${ticket.version}">
-        <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
-        <button class="secondary-action" type="submit"
-                th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Start release</button>
-      </form>
-    </li>
-  </ul>
+  <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
+<ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
+  <li class="ticket-card" th:each="ticket : ${tickets}"
+      th:with="attention=${ticketAttention.get(ticket.id)}"
+      th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
+    <header class="ticket-card-header">
+      <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
+             th:text="${ticket.title}"></a></h3>
+      <th:block th:replace="~{fragments/tickets :: priority(${ticket}, 'board')}"></th:block>
+    </header>
+    <div class="ticket-card-meta">
+      <code th:text="${ticket.id.value}"></code>
+      <span th:if="${stage == 'RUNNING' && ticket.ticketSubState.isPresent()}"
+            th:with="step=${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))},
+                     estimate=${estimates.get(ticket.id.value)}"
+            th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
+            th:title="${estimate != null ? 'Agent estimate for this step' : null}"
+            th:text="${estimate == null ? step : step + ' · ~' + estimate.percent + '%'}">
+      </span>
+    </div>
+    <section class="ticket-input-preview" th:if="${attention != null}">
+      <div class="ticket-halt">
+        <h4 th:text="${attention.heading()}"></h4>
+        <span class="ticket-ready-label" th:if="${attention.ready}">Ready</span>
+      </div>
+      <p th:unless="${#strings.isEmpty(attention.preview)}" th:text="${attention.preview}"></p>
+      <div class="ticket-feedback-actions">
+        <a class="secondary-action"
+           th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
+           th:text="${attention.action}"></a>
+        <a class="ticket-cancel-link"
+           th:if="${ticket.responseVersion == 0 && attention.cancelReference.isPresent()}"
+           th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">
+          Cancel ticket
+        </a>
+      </div>
+    </section>
+    <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
+    <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+    <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
+          th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${ticket.version}">
+      <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
+      <button class="secondary-action" type="submit"
+              th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Start release</button>
+    </form>
+    <a th:replace="~{fragments/tickets :: deleteLink(${ticket}, 'board')}"></a>
+  </li>
+</ul>
 <th:block th:fragment="priority(ticket, from)">
-  <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}">
+  <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}"
+           th:id="|priority-${ticket.id.value}|">
     <summary th:with="label=|${#strings.capitalize(#strings.toLowerCase(ticket.priority.name()))} priority|"
              th:title="${label}" th:attr="aria-label=|Change ${#strings.toLowerCase(label)}|">
       <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
@@ -116,6 +118,11 @@
     <span th:text="${ticket.status.name() == 'TEST' ? 'Ready for history' : 'Ready'}">Ready</span>
   </button>
 </form>
+<a class="ticket-delete-link" th:fragment="deleteLink(ticket, from)"
+   th:if="${ticket != null && ticket.status.name() == 'TODO'}"
+   th:href="@{/r/{id}/tickets/{key}/delete(id=${board.id},key=${ticket.id.value},from=${from})}">
+  Delete ticket…
+</a>
 <th:block th:fragment="actionFields(ticket, from)">
   <input type="hidden" name="ticketToken" th:value="${ticketToken}">
   <input type="hidden" name="version" th:value="${ticket.version}">

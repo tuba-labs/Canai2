@@ -9,7 +9,9 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
@@ -25,11 +27,11 @@ final class CodexRun implements HarnessRun {
   private CompletableFuture<Void> stopping;
 
   CodexRun(Process process, CodexRunFiles files, ObjectMapper json, CodexTiming timing,
-      Optional<CodexTelemetry> telemetry) {
+      Optional<CodexTelemetry> telemetry, Consumer<HarnessProgress> updates) {
     this.timing = timing;
     child = process.toHandle();
-    progress = new CodexProgress(files.stdout(), json);
-    final CodexOutput output = new CodexOutput(json, timing);
+    progress = new CodexProgress(updates);
+    final CodexOutput output = new CodexOutput(json, timing, progress);
     final CompletableFuture<Void> log = CompletableFuture.runAsync(
         () -> output.capture(process.getInputStream(), files.stdout()), Thread::startVirtualThread);
     completion = process.onExit()
@@ -54,7 +56,7 @@ final class CodexRun implements HarnessRun {
 
   @Override
   public OptionalInt progress() {
-    return child.isAlive() ? progress.read() : OptionalInt.empty();
+    return child.isAlive() ? progress.latest() : OptionalInt.empty();
   }
 
   @Override

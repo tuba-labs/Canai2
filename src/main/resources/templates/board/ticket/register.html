@@ -278,12 +278,22 @@
     </details>
     <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">
       <div>
-        <label class="settings-toggle">
-          <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
-          Mark ready
-        </label>
+        <div class="ticket-registration-options">
+          <label class="settings-toggle">
+            <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
+            Mark ready
+          </label>
+          <label class="settings-toggle">
+            <input type="checkbox" name="skipDesign" value="true"
+                   th:checked="${form.skipDesign == 'true'}">
+            Skip design
+          </label>
+        </div>
         <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('ready')}">
           Choose whether to mark the ticket ready.
+        </p>
+        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('skipDesign')}">
+          Choose whether to skip design.
         </p>
       </div>
       <div class="ticket-registration-buttons">
@@ -298,12 +308,14 @@
       </div>
     </div>
   </form>
+  <a th:replace="~{fragments/tickets :: deleteLink(${editorTicket}, 'detail')}"></a>
   <th:block th:if="${feedback != null}">
     <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>
   </th:block>
   <dialog id="ticket-rewrite-review" class="ticket-rewrite-review" th:unless="${writeProtected}"
           aria-labelledby="ticket-rewrite-title">
     <h2 id="ticket-rewrite-title">Review rewrite</h2>
+    <progress data-rewrite-progress aria-label="AI rewrite progress" max="100" hidden></progress>
     <p class="settings-note" data-rewrite-status role="status"></p>
     <div data-rewrite-changes></div>
     <template data-rewrite-change>

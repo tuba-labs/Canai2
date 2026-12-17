@@ -36,10 +36,14 @@ class CodexCli {
   }
 
   ProcessBuilder process(HarnessRequest request, Path response, List<String> telemetry) {
-    final String sandbox = request.access() == Access.WORKSPACE_WRITE
-        ? "workspace-write" : "read-only";
-    final List<String> arguments = new ArrayList<>(List.of("exec",
-        "--sandbox", sandbox, "--skip-git-repo-check", "--json",
+    final List<String> arguments = new ArrayList<>(List.of("exec"));
+    // Non-interactive exec rejects approvals routed to a human.
+    if (request.access() == Access.WORKSPACE_WRITE) {
+      arguments.add("--approve-for-me");
+    } else {
+      arguments.addAll(List.of("--sandbox", "read-only"));
+    }
+    arguments.addAll(List.of("--skip-git-repo-check", "--json",
         "--output-last-message", response.toString()));
     final EngineChoice choice = request.choice();
     if (choice.mode() != null) {

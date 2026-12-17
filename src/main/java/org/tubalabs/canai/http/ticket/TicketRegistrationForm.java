@@ -6,11 +6,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.validation.BindingResult;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
@@ -20,6 +22,7 @@ record TicketRegistrationForm(
     String branchSuffix,
     String priority,
     String ready,
+    String skipDesign,
     TicketEngineSelection designEngine,
     TicketEngineSelection implementationEngine,
     List<String> categoryIds,
@@ -37,23 +40,32 @@ record TicketRegistrationForm(
     rewriteKey = rewriteKey == null ? UUID.randomUUID() : rewriteKey;
   }
 
-  static TicketRegistrationForm empty(Optional<EngineChoice> defaultDesign,
-      Optional<EngineChoice> defaultImplementation) {
-    return new TicketRegistrationForm("", "", "", TicketPriority.MEDIUM.name(), null,
-        defaultDesign.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
-        defaultImplementation.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
+  static TicketRegistrationForm empty(Choices choices) {
+    return newTicket("", "", TicketPriority.MEDIUM, choices);
+  }
+
+  private static TicketRegistrationForm newTicket(String title, String text,
+      TicketPriority priority, Choices choices) {
+    final BoardSettingsDbo defaults = choices.defaults()
+        .orElseGet(() -> BoardSettingsDbo.builder().build());
+    return new TicketRegistrationForm(title, text, "", priority.name(),
+        Boolean.toString(defaults.markReadyByDefault()),
+        Boolean.toString(defaults.skipDesignByDefault()),
+        choices.design().map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
+        choices.implementation().map(TicketEngineSelection::from)
+            .orElse(TicketEngineSelection.EMPTY),
         List.of(), null);
   }
 
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds) {
     return new TicketRegistrationForm(ticket.title(), ticket.text(),
         TicketBranchName.suffix(ticket), ticket.priority().name(), Boolean.toString(ticket.ready()),
+        Boolean.toString(ticket.skipDesign()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds, null);
   }
 
-  static TicketRegistrationForm mergeCleanup(TicketDbo ticket, Optional<EngineChoice> design,
-      Optional<EngineChoice> implementation) {
+  static TicketRegistrationForm mergeCleanup(TicketDbo ticket, Choices choices) {
     final String branch = ticket.branchName().isEmpty() ? "" : "\nReview branch `"
         + ticket.branchName() + "`.\n";
     final String text = """
@@ -62,11 +74,8 @@ record TicketRegistrationForm(
         Inspect the merge state, branch and worktree. Identify any cleanup still needed,
         preserve unrelated changes, and verify the repository state afterward.
         """.formatted(ticket.id().value(), branch);
-    return new TicketRegistrationForm("Check merge cleanup for " + ticket.id().value(), text, "",
-        TicketPriority.EMERGENCY.name(), null,
-        design.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
-        implementation.map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
-        List.of(), null);
+    return newTicket("Check merge cleanup for " + ticket.id().value(), text,
+        TicketPriority.EMERGENCY, choices);
   }
 
   Optional<TicketDraft> draft(BindingResult binding, HarnessRegistry harnesses,
@@ -87,16 +96,23 @@ record TicketRegistrationForm(
     if (selected.isEmpty()) {
       binding.rejectValue("priority", "invalid");
     }
-    if (ready != null && !"true".equals(ready) && !"false".equals(ready)) {
-      binding.rejectValue("ready", "invalid");
-    }
+    final boolean markReady = checked(ready, "ready", binding);
+    final boolean skip = checked(skipDesign, "skipDesign", binding);
     final Optional<EngineChoice> design = withDefault(designEngine, defaultDesign)
         .choice("designEngine", harnesses, binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
-    return binding.hasErrors() ? Optional.empty() : Optional.of(new TicketDraft(title,
-        description, selected.orElseThrow(), "true".equals(ready), design.orElseThrow(),
-        implementation.orElseThrow(), branchSuffix));
+    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
+        .title(title).text(description).priority(selected.orElseThrow()).branchSuffix(branchSuffix)
+        .ready(markReady).skipDesign(skip).designEngine(design.orElseThrow())
+        .implementationEngine(implementation.orElseThrow()).build());
+  }
+
+  private static boolean checked(String value, String field, BindingResult binding) {
+    if (value != null && !"true".equals(value) && !"false".equals(value)) {
+      binding.rejectValue(field, "invalid");
+    }
+    return "true".equals(value);
   }
 
   private static TicketEngineSelection withDefault(TicketEngineSelection selection,

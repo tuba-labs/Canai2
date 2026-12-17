@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -44,6 +47,7 @@ class BoardController {
   private final TicketActionManager actions;
   private final BoardReadiness readiness;
   private final BoardSettingsManager settings;
+  private final TicketProgress progress;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -67,7 +71,7 @@ class BoardController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     model.addAttribute("board", board);
     model.addAttribute("branchProblems", readiness.problems(board));
-    model.addAttribute("runningColumn", runningColumn(board));
+    model.addAttribute("runningPlacement", runningPlacement(board));
     try {
       final TicketGitRepoStorage repository = tickets.forBoard(board);
       final List<TicketMetadata> active = repository.tickets().listActive();
@@ -82,10 +86,13 @@ class BoardController {
                 .ifPresent(item -> attention.put(ticket.id(), item));
           } catch (final TicketDataException e) {
             attention.put(ticket.id(), TicketAttentionView.unreadable(ticket));
+          } catch (final NoSuchElementException e) {
+            // The ticket was deleted after it was listed.
           }
         }
       }
       model.addAttribute("ticketAttention", attention);
+      model.addAttribute("estimates", progress.forBoard(id));
       final TicketMetadata release = showRelease(repository, active, model);
       model.addAttribute("ticketsByStatus", active.stream()
           .filter(ticket -> release == null || !ticket.id().equals(release.id()))
@@ -103,13 +110,13 @@ class BoardController {
     return "board/index";
   }
 
-  private boolean runningColumn(BoardBaseDbo board) {
+  private RunningPlacement runningPlacement(BoardBaseDbo board) {
     try {
-      return settings.loadTicketDefaults(board).runningPlacement()
-          .orElse(RunningPlacement.ABOVE_COLUMNS) == RunningPlacement.BEFORE_NEEDS_INPUT;
+      return settings.loadActualSettings(board).flatMap(BoardSettingsDbo::runningPlacement)
+          .orElse(RunningPlacement.SWIMLANE);
     } catch (final IOException e) {
       log.warn("Could not load Running placement for board {}", board.id(), e);
-      return false;
+      return RunningPlacement.SWIMLANE;
     }
   }
 

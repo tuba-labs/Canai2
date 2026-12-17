@@ -38,6 +38,21 @@ class CodexCliTest {
   }
 
   @Test
+  void routesWorkspaceWriteApprovalsToAutomaticReview(@TempDir Path directory) {
+    final HarnessRequest request = new HarnessRequest(new EngineChoice(null, null),
+        "prompt", directory, directory, HarnessRequest.Access.WORKSPACE_WRITE);
+    final Path response = directory.resolve("response.txt");
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final ProcessBuilder process = cli.process(request, response,
+        List.of("-c", "otel.trace_exporter='none'"));
+
+    assertThat(process.command()).containsExactly(FixtureCodex.javaExecutable().toString(), "exec",
+        "--approve-for-me", "--skip-git-repo-check", "--json",
+        "--output-last-message", response.toString(), "-c", "otel.trace_exporter='none'", "-");
+  }
+
+  @Test
   void readsTheSavedExecutableAndFallsBackWhenCleared(@TempDir Path directory) throws Exception {
     final CodexCliSettingsService settings = mock(CodexCliSettingsService.class);
     final CodexCli cli = new CodexCli(settings, FixtureCodex.javaExecutable().toString());

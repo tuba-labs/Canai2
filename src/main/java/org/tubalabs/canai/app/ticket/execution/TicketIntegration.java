@@ -68,7 +68,10 @@ class TicketIntegration {
     try {
       refs = plan.prepare(config.branches(), ticket);
       reverts = revert ? plan.reverts(ticket) : List.of();
-      workspace = root.resolve((revert ? "revert-" : "merge-") + refs.target());
+      // A corrected source must never reuse the failed merge directory for the same target.
+      final Path attempt = plan.checkpoint().reworkExchange()
+          .map(id -> root.resolve("rework-" + id)).orElse(root);
+      workspace = attempt.resolve((revert ? "revert-" : "merge-") + refs.target());
       if (revert) {
         git.openRevert(board, workspace, refs, reverts);
       } else {

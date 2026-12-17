@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -54,6 +56,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -64,6 +67,7 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -130,6 +134,7 @@ class BoardTicketEngineTest {
   private final TicketProgress progress = new TicketProgress();
   private GitTicketWorkspace git;
   private Harness harness;
+  private TicketStageHooks hooks;
   private GitMerges merges;
   private GitBranchSync sync;
   private BoardReadiness readiness;
@@ -165,8 +170,8 @@ class BoardTicketEngineTest {
     runner = new TicketHarnessRunner(harnesses, runtime, boards, progress);
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts, runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
-    final TicketStageHooks hooks = new TicketStageHooks(createHookSettings(boards), settings,
-        runtime, hookProblems(runtime));
+    hooks = spy(new TicketStageHooks(createHookSettings(boards), settings,
+        runtime, hookProblems(runtime)));
     final TicketCleanupPolicy cleanup = new TicketCleanupPolicy(settings, harnesses);
     final BoardTicketCancellation cancellation =
         new BoardTicketCancellation(cleanup, prompts, runner, hooks);
@@ -177,7 +182,7 @@ class BoardTicketEngineTest {
     readiness = new BoardReadiness(boards, settings, sync);
     when(git.open(any(), any(), anyString(), anyString(), anyBoolean())).thenAnswer(call ->
         new Checkout(Files.createDirectories(call.getArgument(1)), call.getArgument(2),
-            DEPLOYMENT, DEPLOYMENT));
+            BASE, BASE));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE);
     merges = mock(GitMerges.class);
     when(merges.includes(any(), eq(BASE), eq(HEAD))).thenReturn(true);
@@ -263,6 +268,89 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void skipsDesignAndResumesImplementationAfterInput() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice missing = new EngineChoice("missing", null, null);
+    final TicketDraft draft = new TicketDraft("Region", "", TicketPriority.MEDIUM, false,
+        missing, ENGINE).toBuilder().skipDesign(true).build();
+    final TicketDbo ticket = store.tickets().createTicket(draft);
+    final TicketId id = ticket.id();
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    store.tickets().saveTicket(ticket.toBuilder().ready(true).build());
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      sent.add(call.getArgument(0));
+      return completed(switch (sent.size()) {
+        case 1 -> QUESTION;
+        case 2 -> IMPLEMENT;
+        case 3 -> MERGED;
+        default -> throw new AssertionError("Unexpected harness attempt");
+      });
+    });
+
+    run(next(""));
+    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
+    assertThat(store.metadata(id).ready()).isFalse();
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    store.input().answer(id, round.ticketVersion(), round.id(), "Europe");
+    run(next(""));
+
+    assertThat(sent.getFirst().prompt()).contains("designDocument: null", "ticket context",
+        "testingBranch: `test`", BASE).doesNotContain(DEPLOYMENT);
+    assertThat(sent.get(1).prompt()).contains("designDocument: null", "ticket context",
+        "Europe", "Found the settings.");
+    assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
+        .extracting(TicketPromptExchange.Request::type)
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
+            PromptType.MERGE);
+    assertThat(store.design().getDesignDocument(id)).isEmpty();
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+    verify(hooks, never()).run(any(), eq(TicketHook.BEGIN_DESIGN), anyLong(), any(), any());
+    verify(hooks, never()).run(any(), eq(TicketHook.END_DESIGN), anyLong(), any(), any());
+    verify(hooks, times(2)).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(),
+        any(), any());
+    verify(hooks).run(any(), eq(TicketHook.END_IMPLEMENTATION), anyLong(), any(), any());
+  }
+
+  @Test
+  void waitsForTheHarnessOfTheFirstStep() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice missing = new EngineChoice("missing", null, null);
+    store.tickets().createTicket(new TicketDraft("Region", "", TicketPriority.MEDIUM, true,
+        ENGINE, missing).toBuilder().skipDesign(true).build());
+    store.tickets().createTicket(new TicketDraft("Region", "", TicketPriority.MEDIUM, true,
+        missing, ENGINE));
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+  }
+
+  @Test
+  void skipsDesignAndChecksOnlyTheImplementationHarnessBeforeStarting() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final EngineChoice missing = new EngineChoice("missing", null, null);
+    final TicketDraft draft = TicketDraft.builder().title("Use a region").text("")
+        .branchSuffix("").priority(TicketPriority.MEDIUM).ready(true).skipDesign(true)
+        .designEngine(ENGINE).implementationEngine(missing).build();
+    store.tickets().createTicket(draft);
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+
+    final TicketId id = store.tickets().createTicket(draft.toBuilder()
+        .designEngine(missing).implementationEngine(ENGINE).build()).id();
+    when(harness.start(any())).thenReturn(completed(IMPLEMENT), completed(MERGED));
+    run(next(""));
+
+    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
+    assertThat(store.history().transitions(id).get(1).step())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
+        .extracting(TicketPromptExchange.Request::type)
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE);
+    assertThat(store.design().getDesignDocument(id)).isEmpty();
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+  }
+
+  @Test
   void consumesReadyPausesForInputAndHandsOffAnUnreadyManualTest() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo ticket = create(store, TicketPriority.MEDIUM);
@@ -287,7 +375,7 @@ class BoardTicketEngineTest {
     assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
     store.input().answer(id, round.ticketVersion(), round.id(), "Europe");
     when(sync.refresh(any(), any(), anyString(), anyString()))
-        .thenReturn(new Heads(Optional.of(BASE), Optional.of(HEAD)));
+        .thenReturn(new Heads(Optional.of(HEAD), Optional.of(DEPLOYMENT)));
     assertThat(store.metadata(id).ready()).isTrue();
     run(next(""));
 
@@ -297,10 +385,11 @@ class BoardTicketEngineTest {
     assertThat(sent.subList(0, 3)).extracting(HarnessRequest::workspace)
         .containsOnly(sent.getFirst().workspace());
     assertThat(sent.getFirst().workspace()).isNotEqualTo(boards.checkoutDirectory(board));
-    assertThat(sent.getFirst().prompt()).contains(DEPLOYMENT, "boardCheckout");
-    assertThat(sent.get(1).prompt()).contains("Europe", "Found the settings.", DEPLOYMENT);
-    assertThat(sent.get(2).prompt()).contains(DEPLOYMENT);
-    verify(git).open(any(), any(), anyString(), eq(DEPLOYMENT), eq(true));
+    assertThat(sent.getFirst().prompt()).contains(BASE, "boardCheckout", "testingBranch: `test`")
+        .doesNotContain(DEPLOYMENT);
+    assertThat(sent.get(1).prompt()).contains("Europe", "Found the settings.", BASE);
+    assertThat(sent.get(2).prompt()).contains(BASE).doesNotContain(HEAD, DEPLOYMENT);
+    verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
     verify(git).open(any(), any(), anyString(), eq(HEAD), eq(false));
     assertThat(sent.get(2).prompt()).contains("Use the selected region.");
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
@@ -335,7 +424,7 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest invocation = call.getArgument(0);
       assertThat(invocation.access()).isEqualTo(Access.WORKSPACE_WRITE);
-      return completed(invocation.prompt().contains(BASE) ? MERGED : IMPLEMENT);
+      return completed(invocation.prompt().contains(SOURCE) ? MERGED : IMPLEMENT);
     });
     final TicketWorkCandidate expired = TicketWorkOrder.next(queue.scan(settings.loadScheduling(),
         Instant.now().plusSeconds(301), key -> false), "").orElseThrow();
@@ -540,6 +629,53 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void reworksOnlyTheFailedMergeThenVerifiesANewSource() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final String corrected = "e".repeat(40);
+    final String failure = """
+        {"outcome":"build_conflict","reason":"Duplicate field.","progress":"Checked build."}
+        """;
+    when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
+        completed(failure), completed(IMPLEMENT), completed(MERGED));
+    when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
+    run(next(""));
+    final UUID failed = store.blocker(id).orElseThrow().reference();
+    final long version = store.metadata(id).version();
+    final MergeRework rework = new MergeRework(store);
+    assertThat(rework.available(store.metadata(id), failed)).isTrue();
+    assertThatThrownBy(() -> rework.queue(id, version, UUID.randomUUID()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> rework.queue(id, version - 1, failed))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    verify(merges, never()).publish(any(), any(), any(), any());
+    rework.queue(id, version, failed);
+    assertThatThrownBy(() -> rework.queue(id, version, failed))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    when(sync.refresh(any(), any(), anyString(), anyString()))
+        .thenReturn(new Heads(Optional.of(HEAD), Optional.of(DEPLOYMENT)));
+    final String verified = "9".repeat(40);
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(HEAD);
+    when(merges.verify(any(), any(), any(), any())).thenReturn(verified);
+    when(git.rework(any(), any(), any(), eq(HEAD))).thenAnswer(call -> {
+      final Checkout checkout = call.getArgument(1);
+      return new Checkout(checkout.directory(), checkout.branch(), SOURCE, BASE, Optional.of(HEAD));
+    });
+    run(next(""));
+    final List<TicketPromptExchange> history = store.prompts().history(id);
+    assertThat(history).extracting(entry -> entry.request().type()).containsExactly(
+        PromptType.DESIGN, PromptType.IMPLEMENTATION, PromptType.MERGE,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
+    assertThat(store.prompts().find(id, history.get(3).request().id()).orElseThrow().message())
+        .contains("Duplicate field.", SOURCE, HEAD);
+    final TicketMergeDbo merge = store.tested(id, 1).orElseThrow();
+    assertThat(merge.source()).isEqualTo(corrected);
+    assertThat(merge.inputs().orElseThrow().target()).isEqualTo(HEAD);
+    verify(merges).publish(any(), any(), eq(merge.inputs().orElseThrow()), eq(verified));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
   void parksFailedVerificationAndOnlyAdvancesAfterAMergeRetry() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.MEDIUM).id();
@@ -551,6 +687,8 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().MERGING);
     assertThat(store.metadata(id).responseVersion()).isZero();
+    assertThat(new MergeRework(store).available(store.metadata(id),
+        store.blocker(id).orElseThrow().reference())).isFalse();
     verify(merges, never()).publish(any(), any(), any(), any());
     store.retryExecution(id, store.metadata(id).version(),
         store.blocker(id).orElseThrow().reference());

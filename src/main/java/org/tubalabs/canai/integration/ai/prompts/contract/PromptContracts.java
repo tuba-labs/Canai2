@@ -16,12 +16,15 @@ public final class PromptContracts {
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
   private final ResponseContract implementationV2;
+  private final ResponseContract mergeV1;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     implementationV2 = new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v2",
         ReplySchema.read("implementation-v2").withWorkflowOutcomes(questions, failure).json());
+    mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
+        ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
       final ReplySchema bundled = ReplySchema.read(version(kind));
       final ReplySchema schema = kind == ReplyKind.CANCEL
@@ -52,13 +55,25 @@ public final class PromptContracts {
     return contract(kind, schema);
   }
 
-  /** Reuse the original implementation contract for attempts saved before the v3 upgrade. */
+  /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
-    if (kind == ReplyKind.IMPLEMENTATION && prompt.endsWith("Return one JSON object matching "
-        + implementationV2.version() + ".\n" + implementationV2.schema())) {
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, implementationV2)) {
       return implementationV2;
     }
+    if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
+      return mergeV1;
+    }
     return forRequest(kind, List.of(), List.of());
+  }
+
+  private static boolean matches(String prompt, ResponseContract contract) {
+    final String header = "## Final reply (";
+    final int start = prompt.indexOf(header);
+    if (start >= 0) {
+      return prompt.startsWith(header + contract.version() + ")\n" + contract.schema(), start);
+    }
+    return prompt.endsWith("Return one JSON object matching " + contract.version() + ".\n"
+        + contract.schema());
   }
 
   /** The response format before a request supplies its permitted engines or categories. */
@@ -73,7 +88,7 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE -> "-v2";
+      case REWRITE, MERGE -> "-v2";
       case IMPLEMENTATION -> "-v3";
       default -> "-v1";
     };

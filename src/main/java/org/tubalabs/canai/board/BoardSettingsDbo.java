@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.Builder;
@@ -7,7 +8,6 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 
 @Builder(toBuilder = true)
 public record BoardSettingsDbo(
-    Optional<RunningPlacement> runningPlacement,
     Optional<Integer> maxParallelism,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
@@ -15,10 +15,12 @@ public record BoardSettingsDbo(
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
     Optional<String> deploymentBranch,
+    Optional<RunningPlacement> runningPlacement,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
-    runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
     maxParallelism = Objects.requireNonNullElse(maxParallelism, Optional.empty());
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =
@@ -28,6 +30,7 @@ public record BoardSettingsDbo(
         Objects.requireNonNullElse(suggestedWithdrawTicketEngine, Optional.empty());
     testingBranch = Objects.requireNonNullElse(testingBranch, Optional.empty());
     deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
+    runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
     hookTimeoutSeconds = Objects.requireNonNullElse(hookTimeoutSeconds, Optional.empty());
   }

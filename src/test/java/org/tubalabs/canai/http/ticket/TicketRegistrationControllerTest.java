@@ -28,6 +28,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -70,8 +72,10 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -80,6 +84,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.MergeRefs;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -111,6 +116,51 @@ class TicketRegistrationControllerTest {
   @BeforeEach
   void ready() {
     when(startup.ready()).thenReturn(true);
+  }
+
+  @Test
+  void appliesBoardDefaultsOnlyToNewFormsAndKeepsTicketChoices(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("defaults", "Defaults", true);
+    final BoardBaseDbo board = boards.find("defaults").orElseThrow();
+    final String path = "/r/defaults/tickets";
+    final String ready = "name=\"ready\" value=\"true\" checked";
+    final String skip = "name=\"skipDesign\" value=\"true\" checked";
+    mvc.perform(get(path + "/new"))
+        .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(not(containsString(skip))));
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .markReadyByDefault(true).skipDesignByDefault(true).build());
+    final MvcResult form = mvc.perform(get(path + "/new"))
+        .andExpect(content().string(containsString(ready)))
+        .andExpect(content().string(containsString(skip))).andReturn();
+    mvc.perform(submit(form, board.id()).param("priority", "LOW").param("skipDesign", "true"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(containsString(skip)));
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("title", "Quick fix")
+            .param("priority", "LOW").param("skipDesign", "true"))
+        .andExpect(redirectedUrl("/r/defaults/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketService tickets = all.forBoard(board).tickets();
+    final TicketDbo created = tickets.find(id).orElseThrow();
+    assertThat(created.ready()).isFalse();
+    assertThat(created.skipDesign()).isTrue();
+
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true).build());
+    mvc.perform(get(path + "/new"))
+        .andExpect(content().string(containsString(ready)))
+        .andExpect(content().string(not(containsString(skip))));
+    final String detail = path + "/" + id.value();
+    final MvcResult editor = mvc.perform(get(detail))
+        .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(containsString(skip))).andReturn();
+    mvc.perform(edit(post(detail + "/edit"), editor, created.version()).param("ready", "true"))
+        .andExpect(redirectedUrl(detail));
+    final TicketDbo edited = tickets.find(id).orElseThrow();
+    assertThat(edited.ready()).isTrue();
+    assertThat(edited.skipDesign()).isFalse();
   }
 
   @Test
@@ -211,6 +261,63 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void showsRunningPlacementWhenTicketLanesAreAvailable(@Autowired MockMvc mvc) throws Exception {
+    registerBoard("layout-menu", "Layout menu", true);
+    final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(page)
+        .contains("<label for=\"running-placement\">Running placement</label>",
+            "src=\"/board-layout.js\"")
+        .containsPattern("<select id=\"running-placement\"[^>]*data-board-id=\"layout-menu\">\\s*"
+            + "<option value=\"swimlane\" selected(?:=\"selected\")?>Swimlane</option>\\s*"
+            + "<option value=\"firstcolumn\">Firstcolumn</option>\\s*"
+            + "<option value=\"lastcolumn\">Lastcolumn</option>\\s*</select>")
+        .containsOnlyOnce("data-stage=\"RUNNING\"");
+
+    registerBoard("layout-unavailable", "Unavailable layout", false);
+    mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Could not load tickets for this board.")))
+        .andExpect(content().string(not(containsString("id=\"running-placement\""))));
+  }
+
+  @Test
+  void recognizesLegacyBuildConflictsOnBothPagesAndQueuesRework(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("conflict", "Conflict", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("conflict").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Add placement", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketId id = ticket.id();
+    final MergeRefs refs = new MergeRefs("canai/" + id.value(), "a".repeat(40),
+        "test", "b".repeat(40), Optional.empty());
+    final TicketDbo running = store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), refs.source(), Optional.of(refs),
+            Optional.empty()));
+    final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, engine,
+        "Private merge", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), true, "{}",
+        merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final String reason = "Duplicate field blocking compilation outside the permitted conflict set.";
+    store.recordWorkFailure(new TicketWorkFailureDbo(id, merge.id(), reason));
+    final String path = "/r/conflict/tickets/" + id;
+    final String action = path + "/execution-error/" + merge.id() + "/rework";
+    mvc.perform(get("/r/conflict/")).andExpect(content().string(containsString(
+        "Merge - Build conflict")));
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Merge - Build conflict")))
+        .andExpect(content().string(containsString(reason)))
+        .andExpect(content().string(containsString("formaction=\"" + action + "\"")))
+        .andReturn();
+    mvc.perform(withToken(post(action), page).param("version", Long.toString(running.version())))
+        .andExpect(status().is3xxRedirection());
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @Test
   void exposesOnlyLiveStepEstimatesAndShowsValidatedReportsForTesters(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("progress", "Progress", true);
@@ -221,13 +328,30 @@ class TicketRegistrationControllerTest {
     final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    store.categories().add(ticket.id(), "Build", "System");
     final String detail = "/r/progress/tickets/" + ticket.id();
     final String marker = "data-progress-ticket=\"" + ticket.id() + "\"";
-    mvc.perform(get("/r/progress/")).andExpect(content().string(containsString(marker)));
+    final String board = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final Matcher runningLane = Pattern.compile(
+        "(?s)<section[^>]*data-stage=\"RUNNING\"[^>]*>(.*?)</section>").matcher(board);
+    assertThat(runningLane.find()).isTrue();
+    assertThat(runningLane.group(1))
+        .contains("<ul class=\"ticket-list\">", "<li class=\"ticket-card\"",
+            "<h3><a href=\"" + detail + "\">Restore</a></h3>",
+            "<span class=\"ticket-priority-static\" role=\"img\" title=\"Medium priority\"",
+            "aria-label=\"Medium priority\"", "data-priority=\"MEDIUM\"",
+            "<ul class=\"ticket-category-labels\" aria-label=\"Categories\">", "<li>Build</li>")
+        .containsPattern("<code>" + ticket.id() + "</code>\\s*<span "
+            + Pattern.quote(marker) + " data-progress-url=\"/r/progress/progress\">Implementing</span>")
+        .doesNotContain("ticket-priority-menu", "ticket-card-toolbar");
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
+    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Implementing · ~55%")))
+        .andExpect(content().string(not(containsString("ticket-progress.js"))));
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
@@ -311,9 +435,14 @@ class TicketRegistrationControllerTest {
     assertThat(reopened.releases().active().orElseThrow().id()).isEqualTo(id);
     assertThat(reopened.tickets().find(id).orElseThrow().releaseCandidate()
         .orElseThrow().commitId()).isEqualTo(captured);
-    mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
+    final String boardHtml = mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Preparing deployment")))
-        .andExpect(content().string(containsString("Register implementation")));
+        .andExpect(content().string(containsString("Register implementation")))
+        .andReturn().getResponse().getContentAsString();
+    final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
+    assertThat(boardHtml).containsOnlyOnce(releaseLink)
+        .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*<h2><a "
+            + Pattern.quote(releaseLink));
     mvc.perform(submit(page, "snapshot").param("title", "Late").param("priority", "MEDIUM"))
         .andExpect(redirectedUrl("/r/snapshot/"));
     final MvcResult other = mvc.perform(get(path + "/new")).andReturn();
@@ -600,12 +729,13 @@ class TicketRegistrationControllerTest {
     final MockHttpServletRequestBuilder save = multipart(path + "/edit")
         .file(new MockMultipartFile("attachments", "new.txt", null, new byte[]{3}));
     mvc.perform(edit(save, page, original.version())
-            .param("branchSuffix", "editor_2")
+            .param("branchSuffix", "editor_2").param("skipDesign", "true")
             .param("retainedAttachments", keep.id().toString())
             .param("goals", "Updated goal", "New goal").param("goalIds", goal.id().toString(), ""))
         .andExpect(redirectedUrl(path));
 
     final TicketDbo updated = store.tickets().find(id).orElseThrow();
+    assertThat(updated.skipDesign()).isTrue();
     assertThat(updated.title()).isEqualTo("Edited title");
     assertThat(updated.branchName()).isEqualTo("canai/" + id.value() + "_editor_2");
     assertThat(updated.version()).isEqualTo(original.version() + 1);
@@ -617,7 +747,9 @@ class TicketRegistrationControllerTest {
         .containsExactlyInAnyOrder("keep.txt", "new.txt");
     assertThat(store.attachments().find(id, keep.id())).contains(keep);
 
-    final MvcResult current = mvc.perform(get(path)).andReturn();
+    final MvcResult current = mvc.perform(get(path))
+        .andExpect(content().string(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*")))
+        .andReturn();
     store.goals().edit(id, goal.id(), 0, "Changed independently");
     final MvcResult stale = mvc.perform(edit(post(path + "/edit"), current, updated.version()))
         .andReturn();
@@ -678,36 +810,49 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void placesRunningBeforeNeedsInputAndKeepsLiveProgressOnActiveTickets(
-      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+  void movesRunningTicketsWithTheirProgressOnlyOnTheConfiguredBoard(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
-    registerBoard("columns", "Columns", true);
-    final BoardBaseDbo board = boards.find("columns").orElseThrow();
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .runningPlacement(Optional.of(RunningPlacement.BEFORE_NEEDS_INPUT)).build());
+    registerBoard("layout", "Layout", true);
+    registerBoard("unchanged", "Unchanged", true);
+    final BoardBaseDbo board = boards.find("layout").orElseThrow();
     final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketService tickets = store.tickets();
     final EngineChoice engine = new EngineChoice("codex", null, null);
-    final TicketDbo active = store.tickets().createTicket(new TicketDraft("Active work", "",
-        TicketPriority.MEDIUM, true, engine, engine));
-    store.tickets().saveTicket(active.toBuilder().status(TicketStatus.RUNNING)
+    final TicketDbo initial = tickets.createTicket(new TicketDraft("Update layout", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo running = tickets.saveTicket(initial.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
-    final TicketDbo waiting = store.tickets().createTicket(new TicketDraft("Waiting for input", "",
+    final TicketDbo waiting = tickets.createTicket(new TicketDraft("Waiting for input", "",
         TicketPriority.MEDIUM, true, engine, engine));
-    final TicketDbo designing = store.tickets().saveTicket(waiting.toBuilder()
-        .status(TicketStatus.RUNNING)
+    final TicketDbo designing = tickets.saveTicket(waiting.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     store.input().request(designing.id(), designing.version(), "Which regions?");
-
-    final String html = mvc.perform(get("/r/columns/")).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence("data-stage=\"TODO\"", "data-stage=\"RUNNING\"",
-        "Running (1)", "Active work", "data-progress-ticket=\"" + active.id() + "\"",
-        "Implementing", "data-stage=\"NEEDS_INPUT\"", "Needs input (1)", "Waiting for input",
-        "Which regions?", "data-stage=\"MANUAL_TEST\"")
-        .containsOnlyOnce("data-stage=\"RUNNING\"")
-        .containsOnlyOnce("data-progress-ticket=")
-        .contains("data-progress-url=\"/r/columns/progress\"")
-        .doesNotContain("class=\"board-running\"");
+    final String stage = "data-stage=\"RUNNING\"";
+    final String lanes = "class=\"lanes";
+    final String todo = "data-stage=\"TODO\"";
+    final String manual = "data-stage=\"MANUAL_TEST\"";
+    for (final RunningPlacement placement : RunningPlacement.values()) {
+      settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .runningPlacement(Optional.of(placement)).build());
+      final String html = mvc.perform(get("/r/layout/")).andExpect(status().isOk())
+          .andReturn().getResponse().getContentAsString();
+      assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
+          .containsOnlyOnce("data-progress-ticket=")
+          .contains("data-progress-ticket=\"" + running.id() + "\"",
+              "data-progress-url=\"/r/layout/progress\"");
+      switch (placement) {
+        case FIRST_COLUMN -> assertThat(html).containsSubsequence(lanes, stage, todo, manual);
+        case BEFORE_NEEDS_INPUT -> assertThat(html).containsSubsequence(lanes, todo, stage,
+            "Update layout", "Implementing", "data-stage=\"NEEDS_INPUT\"", "Needs input (1)",
+            "Waiting for input", "Which regions?", manual);
+        case LAST_COLUMN -> assertThat(html).containsSubsequence(lanes, todo, manual, stage);
+        case SWIMLANE -> assertThat(html).containsSubsequence(stage, lanes, todo, manual);
+      }
+      assertThat(tickets.find(running.id())).contains(running);
+      mvc.perform(get("/r/unchanged/"))
+          .andExpect(content().string(containsString("class=\"board-running\"")));
+    }
   }
 
   @Test
@@ -739,10 +884,17 @@ class TicketRegistrationControllerTest {
 
     final TicketInputDbo request = store.input().request(running.id(), running.version(),
         "Which regions should be supported?");
-    mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+    final String parkedBoard = mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("Which regions should be supported?")))
-        .andExpect(content().string(not(containsString(">Ready</span>"))));
+        .andExpect(content().string(not(containsString(">Ready</span>"))))
+        .andReturn().getResponse().getContentAsString();
+    final String ticketLink = "href=\"" + ticketPath + "\"";
+    assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("data-progress-ticket")
+        .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
+            + "<h2[^>]*>Needs input \\(1\\)</h2>\\s*<ul class=\"ticket-list\">\\s*"
+            + "<li class=\"ticket-card\"[^>]*data-tone=\"waiting\"[^>]*>\\s*"
+            + "<header class=\"ticket-card-header\">\\s*<h3><a " + Pattern.quote(ticketLink));
     final MvcResult page = mvc.perform(get(ticketPath)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Save answer")))
         .andExpect(content().string(containsString(">Add comment<"))).andReturn();
@@ -878,6 +1030,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(withToken(multipart("/r/validation/tickets")
             .file(new MockMultipartFile("attachments", "retry.txt", null, new byte[]{1})), page)
             .param("title", "Two\nlines").param("priority", "INVALID").param("ready", "true")
+            .param("skipDesign", "true")
             .param("branchSuffix", "x".repeat(51))
             .param("goals", "Keep the goal, including this comma.")
             .param("description", "\n**Draft** <literal>\n"))
@@ -887,6 +1040,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("id=\"ticket-branch-error\"")))
         .andExpect(content().string(containsString("\n\n**Draft** &lt;literal&gt;")))
         .andExpect(content().string(containsString("name=\"ready\" value=\"true\" checked")))
+        .andExpect(content().string(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*")))
         .andExpect(content().string(containsString("Keep the goal, including this comma.")))
         .andExpect(content().string(containsString("Select your attachments again")));
     assertThat(services(boards, all, "validation").listActive()).isEmpty();
@@ -899,14 +1053,20 @@ class TicketRegistrationControllerTest {
     registerBoard("repeat", "Repeat", true);
     final MvcResult page = mvc.perform(get("/r/repeat/tickets/new")).andReturn();
     final MvcResult saved = mvc.perform(submit(page, "repeat").param("title", "Save as To do")
-            .param("priority", "LOW").param("registerAnother", "true"))
+            .param("priority", "LOW").param("skipDesign", "true").param("registerAnother", "true"))
         .andExpect(redirectedUrl("/r/repeat/tickets/new"))
         .andReturn();
     assertThat(services(boards, all, "repeat").listActive()).singleElement()
-        .satisfies(ticket -> assertThat(ticket.ready()).isFalse());
+        .satisfies(ticket -> {
+          assertThat(ticket.ready()).isFalse();
+          assertThat(ticket.skipDesign()).isTrue();
+        });
     mvc.perform(get("/r/repeat/tickets/new").flashAttrs(saved.getFlashMap()))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("registered.")))
+        .andExpect(content().string(matchesPattern("(?s).*Mark ready.*name=\"skipDesign\""
+            + "[^>]*>\\s*Skip design.*")))
+        .andExpect(content().string(not(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*"))))
         .andExpect(content().string(matchesPattern("(?s).*id=\"ticket-title\"[^>]*value=\"\".*")))
         .andExpect(content().string(matchesPattern(DEFAULT_PRIORITY)));
   }

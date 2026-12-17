@@ -42,8 +42,14 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     }
     final boolean invalid = blocker.kind() == TicketBlocker.Kind.INVALID_REPLY;
     final boolean ready = ticket.ready();
+    final String reason = invalid ? "Invalid AI reply" : store.prompts()
+        .workFailure(ticket.id(), blocker.reference()).map(failure -> switch (failure.kind()) {
+          case AGENT -> "Agent reported a failure";
+          case BUILD_CONFLICT -> "Build conflict";
+          case VERIFICATION -> "Git verification or publication failed";
+        }).orElse("Execution failed");
     return new TicketAttentionView(type(ticket, "Processing"),
-        invalid ? "Invalid AI reply" : "Unknown error", ready ? "ready" : "error",
+        reason, ready ? "ready" : "error",
         invalid ? "invalid-reply" : "execution-error", invalid ? "Inspect reply" : "Inspect error",
         ready, Optional.of(blocker.reference()), "");
   }
@@ -52,7 +58,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     final String reason = switch (job.state()) {
       case QUEUED -> "Cleanup queued";
       case INVALID_REPLY -> "Invalid AI reply";
-      default -> "Unknown error";
+      default -> "Cleanup failed";
     };
     return new TicketAttentionView("Cancellation", reason, ready ? "ready" : "error",
         "ticket-cancellation", ready ? "View cleanup" : "Inspect cleanup",
@@ -60,7 +66,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
   }
 
   public static TicketAttentionView unreadable(TicketMetadata ticket) {
-    return new TicketAttentionView(type(ticket, "Processing"), "Unknown error", "error",
+    return new TicketAttentionView(type(ticket, "Processing"), "Cannot read ticket", "error",
         "ticket-action-error", "Review problem", false, Optional.empty(), "");
   }
 

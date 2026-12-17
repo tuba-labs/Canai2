@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -39,6 +40,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,18 +66,20 @@ class BoardSettingsControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);
     final BoardBaseDbo board = registerBoard();
+    final String checkoutPath = checkoutPathMarkup(runtime.resolve("boards/team/checkout"));
     final MvcResult appPage = mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
-        .andExpect(content().string(containsString("Column before Needs input")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
+        .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
+        .andExpect(content().string(not(containsString("runningPlacement"))))
+        .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
-            .param("runningPlacement", "BEFORE_NEEDS_INPUT")
             .param("maxParallelism", "6")
             .param("recoveryTimeoutSeconds", "200")
             .param("hookTimeoutSeconds", "40")
@@ -92,7 +96,6 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl("/settings#board-defaults"))
         .andReturn();
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
-        .runningPlacement(Optional.of(RunningPlacement.BEFORE_NEEDS_INPUT))
         .maxParallelism(Optional.of(6))
         .recoveryTimeoutSeconds(Optional.of(200))
         .hookTimeoutSeconds(Optional.of(40))
@@ -110,14 +113,21 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"app-design\"")));
 
     mvc.perform(get("/r/team/"))
-        .andExpect(content().string(containsString("Running (0)")))
-        .andExpect(content().string(not(containsString("class=\"board-running\""))))
         .andExpect(content().string(containsString("href=\"/r/team/settings\"")));
     final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Testing branch")))
         .andExpect(content().string(containsString("Deployment branch")))
-        .andExpect(content().string(containsString("App default · Before Needs input")))
+        .andExpect(content().string(containsString("name=\"runningPlacement\"")))
+        .andExpect(content().string(containsString(
+            "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
+        .andExpect(content().string(containsString(">Firstcolumn</option>")))
+        .andExpect(content().string(containsString(
+            "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
+        .andExpect(content().string(containsString(">Lastcolumn</option>")))
+        .andExpect(content().string(containsString("Ticket defaults")))
+        .andExpect(content().string(containsString("Mark ready")))
+        .andExpect(content().string(containsString("Skip design")))
         .andExpect(content().string(not(containsString("name=\"maxParallelism\""))))
         .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
         .andExpect(content().string(containsString("placeholder=\"200\"")))
@@ -127,12 +137,16 @@ class BoardSettingsControllerTest {
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
         .andReturn();
+    assertThat(boardPage.getResponse().getContentAsString())
+        .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>");
     assertThat(settings.loadActualSettings(board)).isEmpty();
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
-            .param("runningPlacement", "ABOVE_COLUMNS")
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
+            .param("runningPlacement", "LAST_COLUMN")
+            .param("markReadyByDefault", "true")
+            .param("skipDesignByDefault", "true")
             .param("maxParallelism", "3")
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
@@ -144,9 +158,11 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS));
     final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
-        .runningPlacement(Optional.of(RunningPlacement.ABOVE_COLUMNS))
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
+        .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .markReadyByDefault(true)
+        .skipDesignByDefault(true)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
@@ -154,10 +170,13 @@ class BoardSettingsControllerTest {
         .build();
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadBranches(board)).isEqualTo(overrides.branches());
-    mvc.perform(get("/r/team/"))
-        .andExpect(content().string(containsString("No tickets running")));
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("value=\"ABOVE_COLUMNS\" selected=\"selected\"")))
+        .andExpect(content().string(containsString(
+            "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
+        .andExpect(content().string(
+            containsString("name=\"markReadyByDefault\" value=\"true\" checked")))
+        .andExpect(content().string(
+            containsString("name=\"skipDesignByDefault\" value=\"true\" checked")))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
@@ -168,13 +187,13 @@ class BoardSettingsControllerTest {
             withdrawal.toBuilder().harness("codex").build()))
         .build());
 
-    mvc.perform(submit(boardPage, BOARD_SETTINGS)
-            .param("runningPlacement", "INVALID"))
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Choose where to show Running.")));
+        .andExpect(content().string(containsString("Choose a Running placement from the list.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("testingBranch", "invalid..branch").param("deploymentBranch", "release/team"))
         .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString(checkoutPath)))
         .andExpect(content().string(containsString("Testing branch must be a Git branch name.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("testingBranch", "same").param("deploymentBranch", "same"))
@@ -182,8 +201,15 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Choose different testing and deployment branches.")));
     assertThat(settings.loadActualSettings(board)).contains(overrides);
 
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "BEFORE_NEEDS_INPUT"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS));
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(
+            "value=\"BEFORE_NEEDS_INPUT\" selected=\"selected\">Before Needs input</option>")));
+
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
-            .param("runningPlacement", "")
+            .param("_markReadyByDefault", "on")
+            .param("_skipDesignByDefault", "on")
             .param("_designEngine.configured", "on")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")
@@ -192,6 +218,28 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadActualSettings(board)).contains(BoardSettingsDbo.builder().build());
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults);
     assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  @Test
+  void showsCustomCheckoutPathEvenWhenSettingsCannotBeRead(@Autowired MockMvc mvc)
+      throws Exception {
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/custom/source"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: custom
+        name: Custom board
+        gitPath: git@example.test:team/board.git
+        localFolder: boards/custom/source
+        """);
+    final String page = "/r/custom/settings";
+    final String checkoutPath = checkoutPathMarkup(checkout);
+    mvc.perform(get(page)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(checkoutPath)));
+
+    final Path settingsDirectory = Files.createDirectories(checkout.resolve(CanaiDirectory.NAME));
+    Files.writeString(settingsDirectory.resolve("board-settings.yml"), "[]");
+    mvc.perform(get(page)).andExpect(status().isInternalServerError())
+        .andExpect(content().string(containsString("Could not load board settings.")))
+        .andExpect(content().string(containsString(checkoutPath)));
   }
 
   @Test
@@ -299,6 +347,11 @@ class BoardSettingsControllerTest {
     final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
     final String token = (String) page.getModelAndView().getModel().get("settingsToken");
     return post(path).session(session).param("settingsToken", token);
+  }
+
+  private static String checkoutPathMarkup(Path checkout) throws IOException {
+    return "<code class=\"runtime-path\">" + HtmlUtils.htmlEscape(checkout.toRealPath().toString())
+        + "</code>";
   }
 
   private static BoardBaseDbo registerBoard() throws IOException {

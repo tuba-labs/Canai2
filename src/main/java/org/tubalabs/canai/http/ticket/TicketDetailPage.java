@@ -25,6 +25,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
+import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
@@ -85,7 +86,7 @@ class TicketDetailPage {
 
   record Feedback(Round current, List<Round> previous, TicketInvalidReplyView invalidReply,
                   TicketAttentionView attention, TicketCancellationView cancellation,
-                  String executionError,
+                  String executionError, boolean canRework,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
@@ -104,10 +105,13 @@ class TicketDetailPage {
       final String executionError = store.blocker(key)
           .filter(blocker -> blocker.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
           .flatMap(blocker -> store.executionExplanation(key, blocker.reference())).orElse(null);
+      final boolean canRework = executionError != null && attention != null
+          && attention.cancelReference().filter(exchange ->
+              new MergeRework(store).available(ticket.metadata(), exchange)).isPresent();
       final boolean canceled = cancellation != null && cancellation.canceled();
       final String stage = displayStage(ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError,
+          invalid, attention, cancellation, executionError, canRework,
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage,

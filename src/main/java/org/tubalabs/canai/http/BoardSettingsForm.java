@@ -6,7 +6,6 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
-    RunningPlacement runningPlacement,
     Integer maxParallelism,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
@@ -14,8 +13,11 @@ record BoardSettingsForm(
     EngineChoiceForm implementationEngine,
     EngineChoiceForm mergeEngine,
     EngineChoiceForm withdrawTicketEngine,
+    Boolean markReadyByDefault,
+    Boolean skipDesignByDefault,
     String testingBranch,
-    String deploymentBranch) {
+    String deploymentBranch,
+    RunningPlacement runningPlacement) {
   BoardSettingsForm {
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
     implementationEngine = Objects.requireNonNullElse(
@@ -27,7 +29,6 @@ record BoardSettingsForm(
   static BoardSettingsForm from(Optional<BoardSettingsDbo> settings) {
     final BoardSettingsDbo values = settings.orElseGet(() -> BoardSettingsDbo.builder().build());
     return new BoardSettingsForm(
-        values.runningPlacement().orElse(null),
         values.maxParallelism().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
@@ -35,13 +36,15 @@ record BoardSettingsForm(
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
         EngineChoiceForm.from(values.suggestedMergeEngine()),
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
+        values.markReadyByDefault(),
+        values.skipDesignByDefault(),
         values.testingBranch().orElse(""),
-        values.deploymentBranch().orElse(""));
+        values.deploymentBranch().orElse(""),
+        values.runningPlacement().orElse(RunningPlacement.SWIMLANE));
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
     return BoardSettingsDbo.builder()
-        .runningPlacement(Optional.ofNullable(runningPlacement))
         .maxParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(maxParallelism))
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
@@ -50,8 +53,11 @@ record BoardSettingsForm(
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
         .suggestedMergeEngine(mergeEngine.toChoice(boardOverrides))
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
+        .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))
+        .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
+        .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .build();
   }
 

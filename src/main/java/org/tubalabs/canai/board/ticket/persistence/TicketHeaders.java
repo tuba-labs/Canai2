@@ -60,6 +60,9 @@ final class TicketHeaders {
   private Header load(Path directory) throws IOException {
     final ObjectNode fields = TicketYaml.read(files, directory.resolve("ticket.yml"),
         ObjectNode.class);
+    if (!fields.has("skipDesign")) {
+      fields.put("skipDesign", false);
+    }
     final String design = "suggestedDesignEngine";
     final String implementation = "suggestedImplementationEngine";
     final boolean missingDesign = needsDefault(fields.get(design));
@@ -72,6 +75,9 @@ final class TicketHeaders {
       if (missingImplementation) {
         supplyEngine(fields, implementation, settings.suggestedImplementationEngine());
       }
+    }
+    if (!fields.has("skipDesign")) {
+      fields.put("skipDesign", false);
     }
     final TicketMetadata data = TicketYaml.bind(fields, TicketMetadata.class);
     if (!directory.equals(location(data))) {

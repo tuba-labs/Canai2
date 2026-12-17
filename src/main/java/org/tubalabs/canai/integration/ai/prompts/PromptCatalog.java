@@ -17,10 +17,12 @@ public final class PromptCatalog {
 
   private final String communication;
   private final String progress;
+  private final String rewriteProgress;
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
     communication = shared("communication");
     progress = shared("progress");
+    rewriteProgress = shared("rewrite-progress");
     for (final PromptDefinition definition : operations) {
       final PromptType type = definition.type();
       if (definitions.putIfAbsent(type, definition) != null) {
@@ -38,6 +40,9 @@ public final class PromptCatalog {
   }
 
   public String instructions(PromptType type) {
+    if (type == PromptType.TICKET_REWRITE) {
+      return communication + "\n\n" + rewriteProgress;
+    }
     return type.reportsProgress() ? communication + "\n\n" + progress : communication;
   }
 

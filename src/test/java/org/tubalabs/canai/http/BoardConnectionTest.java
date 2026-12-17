@@ -76,6 +76,7 @@ class BoardConnectionTest {
     mvc.perform(get("/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"/boards/new\">Setup first board")))
+        .andExpect(content().string(not(containsString("board-poll.js"))))
         .andExpect(content().string(not(containsString("class=\"board-tabs\""))));
     final MvcResult page = mvc.perform(get("/boards/new"))
         .andExpect(status().isOk())
@@ -108,6 +109,10 @@ class BoardConnectionTest {
         .doesNotContain("fixture-app-token", "fixture-write", "sshKey");
     assertThat(runtime.resolve("boards/team-board/checkout/.git")).isDirectory();
     mvc.perform(get("/r/team-board/"))
+        .andExpect(content().string(containsString("data-board-id=\"team-board\"")))
+        .andExpect(content().string(containsString("src=\"/board-poll.js\"")))
+        .andExpect(content().string(containsString("id=\"board-poll-warning\"")))
+        .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
         .andExpect(content().string(containsString("aria-label=\"Add board\"")));
 

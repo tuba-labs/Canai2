@@ -89,7 +89,7 @@ public class CodexHarness implements Harness {
           .redirectInput(files.prompt().toFile())
           .redirectError(files.stderr().toFile())
           .start();
-      return new CodexRun(process, files, json, timing, telemetry);
+      return new CodexRun(process, files, json, timing, telemetry, request.progress());
     } catch (final IOException | RuntimeException e) {
       telemetry.ifPresent(CodexTelemetry::close);
       throw e;

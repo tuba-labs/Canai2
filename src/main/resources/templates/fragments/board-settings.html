@@ -19,7 +19,8 @@
           <input type="text" th:field="*{testingBranch}" placeholder="test"
                  aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="testing-branch-help">
-            Canai pushes each verified ticket merge here for manual testing.
+            New tickets start from the latest commit here. Canai pushes verified merges back
+            to this branch for manual testing.
           </p>
         </div>
       </div>
@@ -29,30 +30,64 @@
           <input type="text" th:field="*{deploymentBranch}" placeholder="deploy"
                  aria-describedby="deployment-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="deployment-branch-help">
-            Design and implementation start at the same fetched commit. Starting a release advances
-            this branch to the selected testing commit.
+            Starting a release advances this branch to the selected testing commit.
             <a th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check saved branches</a>
           </p>
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-labelledby="board-layout-title">
-      <h2 id="board-layout-title">Board layout</h2>
+    <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
+      <h2 id="layout-title">Board layout</h2>
       <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
         <label class="settings-label" for="runningPlacement">Running placement</label>
         <div class="settings-control">
-          <select th:field="*{runningPlacement}"
+          <select th:field="*{runningPlacement}" required
                   th:attr="aria-invalid=${invalid ? 'true' : null},
-                           aria-describedby=${invalid ? 'running-placement-error' : null}">
-            <option th:if="${boardOverrides}" value=""
-                    th:text="${defaults == null ? 'App default' :
-                        (defaults.runningPlacement?.name() == 'BEFORE_NEEDS_INPUT'
-                            ? 'App default · Before Needs input' : 'App default · Above columns')}"></option>
-            <option value="ABOVE_COLUMNS">Above columns</option>
-            <option value="BEFORE_NEEDS_INPUT">Column before Needs input</option>
+                           aria-describedby=${invalid ? 'running-error' : 'running-help'}">
+            <option value="SWIMLANE">Swimlane</option>
+            <option value="FIRST_COLUMN">Firstcolumn</option>
+            <option value="BEFORE_NEEDS_INPUT">Before Needs input</option>
+            <option value="LAST_COLUMN">Lastcolumn</option>
           </select>
-          <p class="settings-note field-error" id="running-placement-error" th:if="${invalid}">
-            Choose where to show Running.
+          <p class="settings-note field-error" id="running-error" th:if="${invalid}">
+            Choose a Running placement from the list.
+          </p>
+          <p class="settings-note" id="running-help">
+            Choose where everyone on this board sees running tickets.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="ticket-defaults-title"
+             th:if="${boardOverrides}">
+      <h2 id="ticket-defaults-title">Ticket defaults</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="markReadyByDefault">Mark ready</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="markReadyByDefault" th:field="*{markReadyByDefault}"
+                   aria-describedby="mark-ready-help">
+          </div>
+          <p class="settings-note" id="mark-ready-help">
+            Preselect Mark ready so new tickets can start as soon as they’re registered.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('markReadyByDefault')}">
+            Choose whether to mark new tickets ready.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="skipDesignByDefault">Skip design</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="skipDesignByDefault" th:field="*{skipDesignByDefault}"
+                   aria-describedby="skip-design-help">
+          </div>
+          <p class="settings-note" id="skip-design-help">
+            Preselect Skip design so new tickets start with implementation when ready.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('skipDesignByDefault')}">
+            Choose whether to skip design for new tickets.
           </p>
         </div>
       </div>

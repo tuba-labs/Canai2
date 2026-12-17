@@ -1,6 +1,8 @@
 package org.tubalabs.canai.board;
 
 public enum RunningPlacement {
-  ABOVE_COLUMNS,
-  BEFORE_NEEDS_INPUT
+  SWIMLANE,
+  FIRST_COLUMN,
+  BEFORE_NEEDS_INPUT,
+  LAST_COLUMN
 }

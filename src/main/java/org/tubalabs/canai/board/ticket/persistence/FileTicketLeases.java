@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -27,18 +28,22 @@ public final class FileTicketLeases {
 
   public Optional<TicketLeaseDbo> claim(TicketMetadata expected, UUID instance, Instant cutoff) {
     final TicketId id = expected.id();
-    return board.at(id, dir -> {
-      if (board.metadata(dir).version() != expected.version()
-          || read(id).filter(lease -> lease.heartbeat().isAfter(cutoff)
-              || lease.child().filter(child -> !child.stopIfOverdue(board.now().toInstant()))
-                  .isPresent()).isPresent()) {
-        return Optional.empty();
-      }
-      final TicketLeaseDbo claimed = new TicketLeaseDbo(id, instance, UUID.randomUUID(),
-          board.now().toInstant(), Optional.empty());
-      write(claimed);
-      return Optional.of(claimed);
-    });
+    try {
+      return board.at(id, dir -> {
+        if (board.metadata(dir).version() != expected.version()
+            || read(id).filter(lease -> lease.heartbeat().isAfter(cutoff)
+                || lease.child().filter(child -> !child.stopIfOverdue(board.now().toInstant()))
+                    .isPresent()).isPresent()) {
+          return Optional.empty();
+        }
+        final TicketLeaseDbo claimed = new TicketLeaseDbo(id, instance, UUID.randomUUID(),
+            board.now().toInstant(), Optional.empty());
+        write(claimed);
+        return Optional.of(claimed);
+      });
+    } catch (final NoSuchElementException e) {
+      return Optional.empty();
+    }
   }
 
   public void heartbeat(TicketLeaseDbo lease) {

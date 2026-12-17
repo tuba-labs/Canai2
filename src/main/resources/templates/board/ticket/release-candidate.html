@@ -106,6 +106,7 @@
               th:text="${editorTicket == null ? 'Save draft' : 'Save changes'}"></button>
     </div>
   </form>
+  <a th:replace="~{fragments/tickets :: deleteLink(${editorTicket}, 'detail')}"></a>
   <th:block th:if="${feedback != null}">
     <section th:replace="~{fragments/ticket-feedback :: timeline}"></section>
     <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>

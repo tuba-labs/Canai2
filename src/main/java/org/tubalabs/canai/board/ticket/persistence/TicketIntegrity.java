@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -39,8 +40,8 @@ final class TicketIntegrity {
             store.input().transcript(id);
             return null;
           });
-        } catch (final TicketDataException e) {
-          // The read has registered the affected path. Other tickets remain inspectable.
+        } catch (final TicketDataException | NoSuchElementException e) {
+          // Continue across deleted tickets and storage problems already recorded by the read.
         }
       }
       return null;
@@ -65,8 +66,8 @@ final class TicketIntegrity {
             result.add(missing(id, "category", link.id(), link.categoryId()));
           }
         }
-      } catch (final TicketDataException e) {
-        // Storage problems are reported separately from missing catalog entries.
+      } catch (final TicketDataException | NoSuchElementException e) {
+        // Continue across deleted tickets and storage problems already recorded by the read.
       }
     }
     return List.copyOf(result);

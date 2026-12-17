@@ -22,4 +22,6 @@ public interface TicketPromptService {
   Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, UUID exchange);
 
   Optional<TicketPromptExchange> currentExecutionFailure(TicketId ticket);
+
+  Optional<TicketWorkFailureDbo> workFailure(TicketId ticket, UUID exchange);
 }

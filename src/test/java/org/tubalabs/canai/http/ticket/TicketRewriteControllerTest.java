@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http.ticket;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,11 +18,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,6 +41,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -44,11 +51,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -58,6 +68,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
@@ -260,6 +271,96 @@ class TicketRewriteControllerTest {
         .andExpect(status().isConflict());
     verify(harness, never()).start(any());
     assertThat(store.prompts().history(ticket.id())).isEmpty();
+  }
+
+  @Test
+  void flushesUpdatesBeforeCompletionAndKeepsConcurrentRewritesSeparate(
+      @Autowired WebApplicationContext context, @Autowired ObjectMapper json,
+      @Autowired TicketProgress progress) throws Exception {
+    final TicketId id = ticket().id();
+    final String path = url + "/" + id.value();
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final String revision = store.children(id).revision();
+    final CompletableFuture<MockHttpServletResponse> opened = new CompletableFuture<>();
+    final MockMvc streaming = MockMvcBuilders.webAppContextSetup(context)
+        .addFilter((request, response, chain) -> {
+          opened.complete((MockHttpServletResponse) response);
+          chain.doFilter(request, response);
+        }).build();
+    final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
+    final HarnessRun pending = mock(HarnessRun.class);
+    when(pending.completion()).thenReturn(result);
+    doAnswer(call -> {
+      final HarnessRequest sent = call.getArgument(0);
+      final boolean first = sent.prompt().contains("First attempt");
+      sent.progress().accept(new HarnessProgress(first ? OptionalInt.of(35) : OptionalInt.empty(),
+          first ? "Reviewing notes" : "Checking descriptions"));
+      return first ? pending : completed(REPLY);
+    }).when(harness).start(any());
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<MvcResult> first = threads.submit(() -> streaming.perform(
+          request(path + "/rewrite", page).param("version", "1").param("childrenRevision", revision)
+              .param("title", "First attempt").accept(MediaType.APPLICATION_NDJSON)).andReturn());
+      try {
+        final MockHttpServletResponse live = opened.get(5, TimeUnit.SECONDS);
+        await().atMost(Duration.ofSeconds(5)).until(live::isCommitted);
+        assertThat(live.getContentAsString()).contains("Reviewing notes", "\"progress\":35")
+            .doesNotContain("Suggested title");
+        assertThat(first.isDone()).isFalse();
+        assertThat(progress.forBoard(board.id())).isEmpty();
+        mvc.perform(request(path + "/rewrite", page).param("version", "1")
+                .param("childrenRevision", revision).param("title", "Second attempt")
+                .accept(MediaType.APPLICATION_NDJSON))
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_NDJSON))
+            .andExpect(content().string(containsString("\"progress\":null")))
+            .andExpect(content().string(containsString("Checking descriptions")))
+            .andExpect(content().string(not(containsString("Reviewing notes"))));
+      } finally {
+        result.complete(new HarnessResult(REPLY, Optional.empty(), Optional.of(USAGE)));
+      }
+      final List<String> lines = first.get(5, TimeUnit.SECONDS).getResponse().getContentAsString()
+          .lines().toList();
+      assertThat(lines).hasSize(2);
+      final JsonNode terminal = json.readTree(lines.getLast());
+      assertThat(terminal.path("type").asText()).isEqualTo("result");
+      assertThat(terminal.path("result")).isEqualTo(json.readTree(REPLY));
+    }
+    final List<TicketPromptExchange> history = store.prompts().history(id);
+    assertThat(history).hasSize(2);
+    for (final TicketPromptExchange exchange : history) {
+      assertThat(store.promptResponses().find(id, exchange.request().id()).orElseThrow().message())
+          .isEqualTo(REPLY);
+    }
+  }
+
+  @Test
+  void endsDraftStreamsWithOneSafeErrorForInvalidRepliesFailuresAndTimeouts() throws Exception {
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey().toString();
+    final MockHttpServletRequestBuilder draft = request(url + "/rewrite", page)
+        .param("rewriteKey", key).param("title", "Try again").accept(MediaType.APPLICATION_NDJSON);
+    doAnswer(call -> {
+      final HarnessRequest sent = call.getArgument(0);
+      sent.progress().accept(new HarnessProgress(OptionalInt.of(50), "Reading notes"));
+      return completed("{\"private\":\"bad response\"}");
+    }).when(harness).start(any());
+    final String invalid = mvc.perform(draft).andReturn().getResponse().getContentAsString();
+    assertThat(invalid.lines().toList()).hasSize(2);
+    assertThat(invalid).contains("Reading notes", "invalid rewrite")
+        .containsOnlyOnce("\"type\":\"error\"").doesNotContain("private", "\"type\":\"result\"");
+    doThrow(new AgentException("private details")).when(harness).start(any());
+    mvc.perform(draft).andExpect(content().string(containsString("could not complete")))
+        .andExpect(content().string(not(containsString("private"))));
+    final HarnessRun slow = mock(HarnessRun.class);
+    final CompletableFuture<HarnessResult> stopped = new CompletableFuture<>();
+    when(slow.completion()).thenReturn(stopped);
+    doReturn(Duration.ofMillis(5)).when(harness).runTimeout();
+    doReturn(slow).when(harness).start(any());
+    mvc.perform(draft).andExpect(content().string(containsString("\"type\":\"error\"")))
+        .andExpect(content().string(containsString("timed out")));
+    stopped.cancel(false);
+    verify(slow).cancel();
   }
 
   private TicketDbo ticket() {

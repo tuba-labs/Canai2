@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.ticket.execution;
 
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 final class TicketStepOutcome {
@@ -12,16 +13,22 @@ final class TicketStepOutcome {
     switch (result.reply()) {
       case PromptReply.Questions questions -> execution.owned(() -> execution.store().input()
           .request(execution.id(), execution.ticket().version(), questions.questions()));
-      case PromptReply.Failure failure -> fail(execution, result, failure.reason()
-          + (failure.progress().isBlank() ? "" : "\n\n" + failure.progress()));
+      case PromptReply.Failure failure -> record(execution, result, failure.reason()
+          + (failure.progress().isBlank() ? "" : "\n\n" + failure.progress()),
+          failure.outcome().equals("build_conflict") ? Kind.BUILD_CONFLICT : Kind.AGENT);
       default -> throw new IllegalStateException("Unexpected reply for the ticket work step.");
     }
   }
 
   static void fail(TicketExecution execution, Result result, String explanation) {
+    record(execution, result, explanation, Kind.VERIFICATION);
+  }
+
+  private static void record(TicketExecution execution, Result result, String explanation,
+      Kind kind) {
     execution.owned(() -> {
       execution.store().recordWorkFailure(new TicketWorkFailureDbo(execution.id(),
-          result.request().id(), explanation));
+          result.request().id(), explanation, kind));
       return null;
     });
   }

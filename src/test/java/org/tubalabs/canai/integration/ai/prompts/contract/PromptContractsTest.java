@@ -86,6 +86,28 @@ class PromptContractsTest {
   }
 
   @Test
+  void onlyMergeCanReportABuildConflict() throws IOException {
+    final String reply = """
+        {"outcome":"build_conflict","reason":"Duplicate field.","progress":"Checked build."}
+        """;
+    assertThat(contract(ReplyKind.MERGE).validate(reply)).isEqualTo(
+        new PromptReply.Failure("build_conflict", "Duplicate field.", "Checked build."));
+    rejects(contract(ReplyKind.MERGE), reply.replace("Duplicate field.", ""));
+    rejects(contract(ReplyKind.IMPLEMENTATION), reply);
+    rejects(contract(ReplyKind.REVERT), reply);
+    final String original = ReplySchema.read("merge-v1")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"))
+        .json().toString();
+    final String saved = "Merge task\n\n## Final reply (merge-v1)\n" + original + "\n\nTicket";
+    final ResponseContract legacy = contracts.forSavedWorkflow(ReplyKind.MERGE, saved);
+    assertThat(legacy.version()).isEqualTo("merge-v1");
+    rejects(legacy, reply);
+    final String current = "## Final reply (merge-v2)\n" + contract(ReplyKind.MERGE).schema();
+    assertThat(contracts.forSavedWorkflow(ReplyKind.MERGE, current + saved).version())
+        .isEqualTo("merge-v2");
+  }
+
+  @Test
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """

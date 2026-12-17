@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -76,8 +77,8 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
     for (final TicketId ticket : tickets) {
       try {
         result.put(ticket, list(ticket));
-      } catch (final TicketDataException e) {
-        // The repository reports the unreadable record through Problems.
+      } catch (final TicketDataException | NoSuchElementException e) {
+        // A ticket can disappear during a board scan. Unreadable records are reported in Problems.
       }
     }
     return Map.copyOf(result);

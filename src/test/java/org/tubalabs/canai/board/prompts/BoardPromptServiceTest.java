@@ -66,6 +66,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       };
       assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().schema()));
       assertThat(text.contains("{\"progress\":55}")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("Checking existing goals"))
+          .isEqualTo(type == PromptType.TICKET_REWRITE);
       assertThatThrownBy(() -> rendered.validateReply("{\"progress\":55}"))
           .isInstanceOf(InvalidPromptReplyException.class);
       assertThatThrownBy(() -> rendered.validateReply("{}"))
@@ -73,7 +75,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME) {
         assertThat(rendered.text()).contains("integration/ui");
       }
-      if (type == PromptType.IMPLEMENTATION || type == PromptType.MERGE) {
+      if (type == PromptType.DESIGN || type == PromptType.IMPLEMENTATION) {
+        assertThat(text).contains("`integration/ui`", sourceCommit).doesNotContain("release/ui");
+      }
+      if (type == PromptType.MERGE) {
         assertThat(rendered.text()).contains("`release/ui`", sourceCommit);
       }
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME
@@ -138,6 +143,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     prompts.templates().save(PromptType.TICKET_REWRITE,
         "${ticket.id}|${ticket.branchName}|${ticket.createdAgo}|${ticket.lastEditedAgo}");
     assertThat(prompts.render(PromptType.TICKET_REWRITE, draft).text())
+        .contains("Checking existing goals", "or null", "rewrite-v2")
         .endsWith(candidate + "|canai/" + candidate + "_layout|null|null");
     assertThat(store.tickets().listActive()).isEmpty();
     final TicketDraft named = draft.ticket().toBuilder().title("Registered").build();

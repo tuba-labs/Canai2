@@ -11,9 +11,16 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 /** The pinned source and verified publication checkpoint for this ticket. */
 @Builder(toBuilder = true)
 public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
-                             Optional<MergeRefs> inputs, Optional<String> verified)
+                             Optional<MergeRefs> inputs, Optional<String> verified,
+                             Optional<UUID> reworkExchange)
     implements TicketChild {
+  public TicketMergeDbo(TicketId ticketId, UUID id, String source, Optional<MergeRefs> inputs,
+      Optional<String> verified) {
+    this(ticketId, id, source, inputs, verified, Optional.empty());
+  }
+
   public TicketMergeDbo {
+    reworkExchange = reworkExchange == null ? Optional.empty() : reworkExchange;
     if (!MergeRefs.validCommit(source) || inputs.filter(refs -> !source.equals(refs.source()))
         .isPresent() || verified.filter(sha -> inputs.isEmpty() || !MergeRefs.validCommit(sha))
         .isPresent()) {

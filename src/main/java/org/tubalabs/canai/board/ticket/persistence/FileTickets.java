@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -119,7 +120,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
       try {
         return board.at(id, dir -> Optional.of(board.headers.forListing(dir)).filter(include))
             .stream();
-      } catch (final TicketDataException e) {
+      } catch (final TicketDataException | NoSuchElementException e) {
         return java.util.stream.Stream.empty();
       }
     }).toList();
@@ -156,7 +157,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
           ? previous.branchName() : TicketBranchName.fromSuffix(id, draft.branchSuffix());
       final TicketDbo input = previous.toBuilder().version(version)
           .title(draft.title()).priority(draft.priority()).ready(draft.ready())
-          .branchName(branchName)
+          .skipDesign(draft.skipDesign()).branchName(branchName)
           .suggestedDesignEngine(draft.designEngine())
           .suggestedImplementationEngine(draft.implementationEngine()).build();
       return save(directory, input, current, children.prepare(), Optional.empty());

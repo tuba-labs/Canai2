@@ -7,17 +7,21 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
+import org.tubalabs.canai.integration.git.MergeRefs;
 
 @Component
 @RequiredArgsConstructor
@@ -27,10 +31,14 @@ class TicketWorkspace {
   private final GitTicketWorkspace git;
   private final TicketStepAttempts attempts;
 
+  static Path directory(CanaiRuntimeDirectory runtime, BoardBaseDbo board, TicketId id) {
+    return runtime.path().resolve("runs").resolve(board.id()).resolve(id.value())
+        .resolve("workspace");
+  }
+
   Optional<Checkout> open(TicketExecution execution, Path board, TicketDbo ticket, Source source,
       boolean starting) throws IOException {
-    final Path directory = runtime.path().resolve("runs").resolve(execution.board().id())
-        .resolve(ticket.id().value()).resolve("workspace");
+    final Path directory = directory(runtime, execution.board(), ticket.id());
     final String branch = TicketBranchName.forTicket(ticket.metadata());
     final boolean design = ticket.ticketSubState().orElseThrow()
         == TicketStatus.RUNNING.substate().DESIGNING;
@@ -42,6 +50,18 @@ class TicketWorkspace {
       final Checkout checkout = git.open(board, directory, branch, source.commit(), starting);
       if (design && !checkout.head().equals(checkout.base())) {
         throw new GitCheckoutException("The design checkout moved from its starting commit.");
+      }
+      if (!design && !starting && ticket.responseVersion() == 0) {
+        final Optional<TicketMergeDbo> rework = execution.store().merges()
+            .find(ticket.id(), TicketMergeDbo.key(ticket.id()))
+            .filter(merge -> merge.reworkExchange().isPresent());
+        if (rework.isPresent()) {
+          final MergeRefs previous = rework.orElseThrow().inputs()
+              .filter(refs -> source.branches().testingBranch().filter(refs.targetBranch()::equals)
+                  .isPresent()).orElseThrow(() -> new GitCheckoutException(
+                      "The testing branch changed before rework."));
+          return Optional.of(git.rework(board, checkout, previous, source.commit()));
+        }
       }
       return Optional.of(checkout);
     } catch (final GitCheckoutException e) {

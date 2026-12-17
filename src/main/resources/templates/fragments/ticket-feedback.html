@@ -131,13 +131,22 @@
     <summary>Inspect error</summary>
     <p th:text="${feedback.executionError}"></p>
   </details>
+  <p class="settings-note" th:if="${feedback.canRework}">
+    The combined code failed to build outside the files Git flagged. Rework keeps the ticket
+    changes and lets Codex fix the combined code on the ticket branch. Retry repeats the merge.
+  </p>
   <form method="post" class="ticket-feedback-actions"
-
         th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/retry(id=${board.id},
           key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
-    <button type="submit" class="primary-action" th:disabled="${editorTicket.ready}"
+    <button type="submit" class="primary-action" th:if="${feedback.canRework}"
+            th:formaction="@{/r/{id}/tickets/{key}/execution-error/{exchange}/rework(id=${board.id},
+              key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
+      Rework on latest testing branch
+    </button>
+    <button type="submit" th:class="${feedback.canRework ? 'secondary-action' : 'primary-action'}"
+            th:disabled="${editorTicket.ready}"
             th:text="${editorTicket.ready ? 'Retry queued' : 'Retry'}"></button>
   </form>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>

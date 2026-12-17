@@ -22,10 +22,10 @@
             Ready tickets stay queued. Canai retries failed remote checks after one minute.
           </p>
           <p role="status" th:if="${checkedCommit != null && #lists.isEmpty(branchProblems)}">
-            Both branches are readable. Fetched deployment commit <code th:text="${checkedCommit}"></code>.
+            Both branches are readable. Fetched testing commit <code th:text="${checkedCommit}"></code>.
           </p>
           <p class="settings-note" th:if="${checkedCommit == null && #lists.isEmpty(branchProblems)}">
-            Check both remote branches and fetch the deployment commit without starting a ticket.
+            Check both remote branches and fetch the testing commit without starting a ticket.
           </p>
           <form class="ticket-feedback-actions" method="post"
                 th:action="@{/r/{id}/problems/check-branches(id=${board.id})}">

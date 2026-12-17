@@ -15,12 +15,12 @@ final class GitTicketCli implements GitTicketWorkspace {
   private static final String BASE = "refs/canai/base";
 
   @Override
-  public Checkout open(Path board, Path directory, String branch, String deploymentCommit,
+  public Checkout open(Path board, Path directory, String branch, String testingCommit,
       boolean starting) {
-    if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(deploymentCommit)) {
-      throw new GitCheckoutException("An exact deployment commit and ticket branch are required.");
+    if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(testingCommit)) {
+      throw new GitCheckoutException("An exact testing commit and ticket branch are required.");
     }
-    final String pin = "refs/canai/bases/" + branch;
+    final String pin = GitRefNames.TICKET_BASES + branch;
     final Optional<String> pinned = ref(board, pin);
     final boolean exists = Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS);
     if (starting && (exists || pinned.isPresent()
@@ -29,7 +29,7 @@ final class GitTicketCli implements GitTicketWorkspace {
     }
     if (!exists) {
       final String initial = pinned.or(() -> ref(board, "refs/heads/" + branch))
-          .orElse(deploymentCommit);
+          .orElse(testingCommit);
       if (pinned.isEmpty()) {
         LocalGitCommand.run(board, "update-ref", pin, initial, "0".repeat(initial.length()))
             .require("Pin the ticket's starting commit");
@@ -73,6 +73,11 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
+  public Checkout rework(Path board, Checkout checkout, MergeRefs previous, String testingCommit) {
+    return new GitTicketRework(board, checkout, previous).prepare(testingCommit);
+  }
+
+  @Override
   public String publish(Path board, Checkout checkout, String commitMessage) {
     final Path directory = checkout.directory();
     final String head = verifyBranch(directory, checkout.branch());
@@ -88,6 +93,7 @@ final class GitTicketCli implements GitTicketWorkspace {
     if (!LocalGitCommand.run(directory, "status", "--porcelain")
         .require("Inspect the implementation checkout").isEmpty()) {
       LocalGitCommand.run(directory, "add", "--all").require("Stage the ticket changes");
+      checkout.reworkTarget().ifPresent(target -> checkResolution(directory, "--cached", target));
       final Result staged = LocalGitCommand.run(directory, "diff", "--cached", "--quiet");
       if (staged.exit() == 1) {
         LocalGitCommand.run(directory, "commit", "-m", commitMessage)
@@ -97,6 +103,11 @@ final class GitTicketCli implements GitTicketWorkspace {
       }
     }
     final String saved = verifyBranch(directory, checkout.branch());
+    checkout.reworkTarget().ifPresent(target -> {
+      LocalGitCommand.run(directory, "merge-base", "--is-ancestor", target, saved)
+          .require("Verify that rework includes testing");
+      checkResolution(directory, target, saved);
+    });
     if (saved.equals(checkout.base())) {
       throw new GitCheckoutException("The implementation produced no ticket commit.");
     }
@@ -112,6 +123,11 @@ final class GitTicketCli implements GitTicketWorkspace {
     return saved;
   }
 
+  private static void checkResolution(Path directory, String from, String to) {
+    LocalGitCommand.run(directory, "-c", "core.whitespace=-trailing-space,-space-before-tab",
+        "diff", "--check", from, to).require("Check the reworked files for conflict markers");
+  }
+
   private static String verifyBranch(Path directory, String branch) {
     final String actual = LocalGitCommand.run(directory, "symbolic-ref", "--short", "HEAD")
         .require("Read the ticket checkout branch");
@@ -122,7 +138,7 @@ final class GitTicketCli implements GitTicketWorkspace {
         .require("Read the ticket checkout revision");
   }
 
-  private static Optional<String> ref(Path directory, String ref) {
+  static Optional<String> ref(Path directory, String ref) {
     final Result result = LocalGitCommand.run(directory, "rev-parse", "--verify", "--quiet",
         ref + "^{commit}");
     return result.ok() ? Optional.of(result.output()) : Optional.empty();

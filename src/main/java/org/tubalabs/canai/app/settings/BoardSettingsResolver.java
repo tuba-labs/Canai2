@@ -72,7 +72,6 @@ class BoardSettingsResolver {
 
   static BoardSettingsDbo overlay(BoardSettingsDbo defaults, BoardSettingsDbo overrides) {
     return defaults.toBuilder()
-        .runningPlacement(overrides.runningPlacement().or(defaults::runningPlacement))
         .recoveryTimeoutSeconds(
             overrides.recoveryTimeoutSeconds().or(defaults::recoveryTimeoutSeconds))
         .suggestedDesignEngine(BoardEngineSettings.overlay(defaults.suggestedDesignEngine(),
@@ -85,6 +84,9 @@ class BoardSettingsResolver {
             defaults.suggestedWithdrawTicketEngine(), overrides.suggestedWithdrawTicketEngine()))
         .testingBranch(overrides.testingBranch())
         .deploymentBranch(overrides.deploymentBranch())
+        .runningPlacement(overrides.runningPlacement())
+        .markReadyByDefault(overrides.markReadyByDefault())
+        .skipDesignByDefault(overrides.skipDesignByDefault())
         .build();
   }
 }
