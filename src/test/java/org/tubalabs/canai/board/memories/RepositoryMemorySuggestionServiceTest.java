@@ -12,6 +12,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
+import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 class RepositoryMemorySuggestionServiceTest {
   @TempDir
@@ -44,6 +47,56 @@ class RepositoryMemorySuggestionServiceTest {
   }
 
   @Test
+  void replayAfterAnInterruptedBatchOrReviewKeepsOneOriginalAndOneDecision() throws IOException {
+    final Path checkout = Files.createDirectory(boardDirectory.resolve("checkout"));
+    final MemoryService approved = MemoryService.open(checkout);
+    final TicketId ticket = new TicketId("CA-261217-ABC234");
+    final Optional<TicketId> origin = Optional.of(ticket);
+    final Optional<TicketId> other = Optional.of(new TicketId("CA-261217-ABC235"));
+    final MemoryProposal first = new MemoryProposal.Create("setup.md", List.of(), "Original.");
+    final MemoryProposal second = new MemoryProposal.Create("build.md", List.of(), "Reject.");
+    final MemorySuggestionService initial = MemorySuggestionService.open(boardDirectory, approved);
+    final UUID accept = initial.submit(first, origin);
+    final MemorySuggestionService resumed = MemorySuggestionService.open(boardDirectory, approved);
+    final List<UUID> batch = resumed.submitAll(List.of(second, first), origin);
+    assertThat(batch.getLast()).isEqualTo(accept);
+    final UUID reject = batch.getFirst();
+    assertThat(resumed.submit(first, other)).isNotEqualTo(accept);
+    assertThat(resumed.pending(ticket)).hasSize(2);
+    assertThat(resumed.counts()).containsEntry(ticket, new Counts(0, 2));
+    assertThatThrownBy(() -> resumed.reject(reject, other))
+        .isInstanceOf(MemoryReviewConflict.class);
+    resumed.reject(reject, origin);
+    assertThat(resumed.counts()).containsEntry(ticket, new Counts(1, 2));
+    assertThat(approved.getMemories()).isEmpty();
+    resumed.accept(accept, origin, "", new MemoryReview.Edit(MemoryReview.Mode.NEW,
+        "Edited.", false));
+    assertThat(approved.find("setup.md").orElseThrow().memory()).isEqualTo("Edited.");
+    approved.saveMemory(MemoryDbo.draft("setup.md", List.of(), "Later revision."));
+
+    final MemorySuggestionService replay = MemorySuggestionService.open(boardDirectory, approved);
+    assertThat(replay.submit(first, origin)).isEqualTo(accept);
+    assertThat(replay.submit(second, origin)).isEqualTo(reject);
+    assertThat(replay.pending(ticket)).isEmpty();
+    assertThat(replay.counts()).containsEntry(ticket, new Counts(2, 2));
+    assertThatThrownBy(() -> replay.reject(accept, origin))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(replay.history()).hasSize(2).allSatisfy(item -> {
+      assertThat(item.ticket()).isEqualTo(origin);
+      assertThat(item.decision().orElseThrow().timestamp()).isNotNull();
+      if (item.id().equals(accept)) {
+        assertThat(item.proposal()).isEqualTo(first);
+        assertThat(item.decision().orElseThrow().outcome()).isEqualTo(Outcome.ACCEPTED);
+        assertThat(item.publication().orElseThrow().result().memory()).isEqualTo("Edited.");
+      } else {
+        assertThat(item.proposal()).isEqualTo(second);
+        assertThat(item.decision().orElseThrow().outcome()).isEqualTo(Outcome.REJECTED);
+        assertThat(item.publication()).isEmpty();
+      }
+    });
+  }
+
+  @Test
   void keepsThePendingProposalIfTheDecisionIsStaleOrTheApprovedWriteFails() throws IOException {
     final Path checkout = Files.createDirectory(boardDirectory.resolve("checkout"));
     final MemoryService approved = MemoryService.open(checkout);
@@ -60,12 +113,16 @@ class RepositoryMemorySuggestionServiceTest {
     assertThatThrownBy(() -> pending.accept(id, "", accept))
         .isInstanceOf(UncheckedIOException.class);
     assertThat(pending.queue().next().orElseThrow().suggestion().publication()).isPresent();
+    assertThat(pending.history()).isEmpty();
     assertThat(approved.getMemories()).isEmpty();
 
     Files.delete(conflict);
     final MemorySuggestionService restarted = MemorySuggestionService.open(boardDirectory, approved);
     restarted.accept(id, "", new MemoryReview.Edit(MemoryReview.Mode.NEW, "Other text.", false));
     assertThat(restarted.queue().next()).isEmpty();
+    assertThat(restarted.history()).singleElement().satisfies(item ->
+        assertThat(item.publication().orElseThrow().result().memory())
+            .isEqualTo(proposal.content()));
     assertThat(approved.getMemories()).containsExactly(
         MemoryDbo.draft("build.md", List.of("Build"), "Run targeted tests."));
   }

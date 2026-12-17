@@ -2,11 +2,13 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 
-/** Pending memory proposals for one board. */
+/** Pending proposals and permanent review history for one board. */
 public interface MemorySuggestionService {
 
   static MemorySuggestionService open(Path boardDirectory, MemoryService approved)
@@ -15,13 +17,41 @@ public interface MemorySuggestionService {
         approved);
   }
 
-  UUID submit(MemoryProposal proposal, Optional<TicketId> ticket) throws IOException;
+  default UUID submit(MemoryProposal proposal, Optional<TicketId> ticket) throws IOException {
+    return submitAll(List.of(proposal), ticket).getFirst();
+  }
+
+  List<UUID> submitAll(List<MemoryProposal> proposals, Optional<TicketId> ticket)
+      throws IOException;
 
   Queue queue() throws IOException;
 
-  void reject(UUID id) throws IOException;
+  List<MemoryReview> pending(TicketId ticket) throws IOException;
 
-  void accept(UUID id, String revision, MemoryReview.Edit edit) throws IOException;
+  Map<TicketId, Counts> counts() throws IOException;
+
+  List<MemorySuggestionDbo> history() throws IOException;
+
+  default void reject(UUID id) throws IOException {
+    reject(id, Optional.empty());
+  }
+
+  void reject(UUID id, Optional<TicketId> ticket) throws IOException;
+
+  default void accept(UUID id, String revision, MemoryReview.Edit edit) throws IOException {
+    accept(id, Optional.empty(), revision, edit);
+  }
+
+  void accept(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
+      throws IOException;
+
+  record Counts(int reviewed, int total) {
+    public static final Counts NONE = new Counts(0, 0);
+
+    Counts plus(Counts other) {
+      return new Counts(reviewed + other.reviewed, total + other.total);
+    }
+  }
 
   record Queue(int size, Optional<MemoryReview> next) {
   }

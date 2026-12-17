@@ -123,7 +123,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         new PromptInput.Saved(ticket.id())).text();
     final String next = prompts.render(PromptType.IMPLEMENTATION,
         new PromptInput.Saved(create().id())).text();
-    assertThat(first).doesNotContain("proposedMemories", "proposedTestableGoals");
+    assertThat(first).contains("proposedMemories", "durable knowledge")
+        .doesNotContain("proposedTestableGoals");
+    assertThat(prompts.render(PromptType.IMPLEMENTATION_RESUME,
+        new PromptInput.Saved(ticket.id())).text())
+        .contains("proposedMemories", "durable knowledge");
     assertThat(next).startsWith(first.substring(0, first.indexOf(ticket.id().value())));
     prompts.templates().save(PromptType.DESIGN, "Static $$ cost\n  ${ticket.title}\n## end");
     final RenderedPrompt custom = prompts.render(PromptType.DESIGN,

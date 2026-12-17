@@ -57,6 +57,7 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -92,6 +93,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
@@ -110,7 +112,9 @@ class BoardTicketEngineTest {
       {"outcome":"designed","designDocument":"Use the selected region."}
       """;
   private static final String IMPLEMENT = """
-      {"outcome":"implemented","summary":"Saved the region. Unit tests passed."}
+      {"outcome":"implemented","summary":"Saved the region. Unit tests passed.",
+       "proposedMemories":[{"operation":"create","filename":"region.md","categories":[],
+         "content":"Infer the region from the tenant because operators work across borders."}]}
       """;
 
   private static final String MERGED = """
@@ -126,6 +130,7 @@ class BoardTicketEngineTest {
   private BoardBaseService boards;
   private BoardBaseDbo board;
   private BoardTicketManager tickets;
+  private BoardMemoryManager memories;
   private BoardSettingsManager settings;
   private BoardPromptManager prompts;
   private BoardTicketQueue queue;
@@ -152,7 +157,7 @@ class BoardTicketEngineTest {
     settings = createSettings(runtime, boards, harnesses);
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
-    final BoardMemoryManager memories = new BoardMemoryManager(boards);
+    memories = new BoardMemoryManager(boards);
     tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
         new TicketDocuments());
     final PromptCatalog catalog = new PromptCatalog(List.of(
@@ -190,7 +195,7 @@ class BoardTicketEngineTest {
     when(merges.fetch(any(), any(), eq("main"))).thenReturn(SOURCE);
     when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD);
     workflow = new BoardTicketWorkflow(boards, new TicketDesign(attempts, history, hooks),
-        new TicketImplementation(attempts, history, hooks, git), cancellation,
+        new TicketImplementation(attempts, history, hooks, git, memories), cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history, hooks, runtime),
         new ReleasePreparation(boards, settings, merges, hooks, runtime), readiness,
         new TicketWorkspace(runtime, git, attempts));
@@ -439,6 +444,37 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void replaysAPublishedProposalWithoutAnotherImplementationCallOrReview() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo running = store.tickets().saveTicket(create(store, TicketPriority.LOW)
+        .toBuilder().status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketId id = running.id();
+    final TicketLeaseDbo lease = store.leases()
+        .claim(running.metadata(), UUID.randomUUID(), Instant.now()).orElseThrow();
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.IMPLEMENTATION,
+        new PromptInput.Saved(id));
+    final TicketPromptRequestDbo request = store.startWork(id, running.version(), ENGINE, prompt);
+    new TicketExecution(board, store, lease).record(new TicketPromptResponseDbo(
+        id, request.id(), true, IMPLEMENT, request.timestamp(), Optional.empty(),
+        Optional.empty(), Optional.empty()));
+    final PromptReply.Implementation work = (PromptReply.Implementation) prompt
+        .validateReply(IMPLEMENT);
+    final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
+    final UUID proposal = suggestions.submit(work.proposedMemories().getFirst(), Optional.of(id));
+    suggestions.reject(proposal);
+    // The worker stopped after submitting the proposal, before the transition to merging.
+    when(harness.start(any())).thenReturn(completed(MERGED));
+    run(TicketWorkOrder.next(queue.scan(settings.loadScheduling(), Instant.now().plusSeconds(301),
+        key -> false), "").orElseThrow());
+    verify(harness).start(any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(suggestions.pending(id)).isEmpty();
+    assertThat(suggestions.history()).singleElement()
+        .satisfies(item -> assertThat(item.id()).isEqualTo(proposal));
+  }
+
+  @Test
   void recoversAnInterruptedImplementationResumeWithTheRecordedProgress() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo ticket = create(store, TicketPriority.HIGH);
@@ -469,7 +505,7 @@ class BoardTicketEngineTest {
 
     assertThat(sent.get(2).workspace()).isEqualTo(sent.get(1).workspace());
     assertThat(sent.get(2).prompt()).contains("Found the settings.", "Europe",
-        "implementation-v3");
+        "implementation-v4");
     assertThat(store.prompts().history(ticket.id()).get(3).request().type())
         .isEqualTo(PromptType.IMPLEMENTATION_RESUME);
     assertThat(store.metadata(ticket.id()).status()).isSameAs(TicketStatus.TEST);
@@ -669,6 +705,8 @@ class BoardTicketEngineTest {
     assertThat(store.prompts().find(id, history.get(3).request().id()).orElseThrow().message())
         .contains("Duplicate field.", SOURCE, HEAD);
     final TicketMergeDbo merge = store.tested(id, 1).orElseThrow();
+    assertThat(memories.suggestionsForBoard(board).pending(id)).hasSize(1);
+    assertThat(memories.forBoard(board).getMemories()).isEmpty();
     assertThat(merge.source()).isEqualTo(corrected);
     assertThat(merge.inputs().orElseThrow().target()).isEqualTo(HEAD);
     verify(merges).publish(any(), any(), eq(merge.inputs().orElseThrow()), eq(verified));
@@ -781,6 +819,7 @@ class BoardTicketEngineTest {
     assertThat(store.releases().active()).isEmpty();
     assertThat(store.metadata(candidate.id()).status()).isEqualTo(TicketStatus.DONE);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(memories.suggestionsForBoard(board).pending(id)).hasSize(1);
     assertThat(store.metadata(late.id()).status()).isEqualTo(TicketStatus.TEST);
   }
 

@@ -334,6 +334,7 @@
   </dialog>
 </main>
 <script type="module" th:src="@{/board-settings.js}"></script>
+<script type="module" th:src="@{/memory-editor.js}" th:if="${memoryReviews != null}"></script>
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>

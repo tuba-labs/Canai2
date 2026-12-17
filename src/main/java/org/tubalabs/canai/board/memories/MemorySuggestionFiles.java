@@ -4,10 +4,11 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ import org.tubalabs.canai.tools.RepositoryYaml;
 final class MemorySuggestionFiles {
   private static final String DIRECTORY = CanaiDirectory.NAME + "/memory-suggestions";
   private static final YAMLMapper YAML = RepositoryYaml.builder()
+      .addModule(new JavaTimeModule())
+      .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
       .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
   private final RepositoryFiles files;
@@ -56,13 +59,6 @@ final class MemorySuggestionFiles {
     files.writeText(path(suggestion.id()), YAML.writeValueAsString(suggestion));
   }
 
-  void remove(UUID id) throws IOException {
-    final Path file = path(id);
-    if (files.regular(file)) {
-      Files.delete(file);
-    }
-  }
-
   private Path path(UUID id) {
     return queue.resolve(id + ".yml");
   }
@@ -85,7 +81,8 @@ final class MemorySuggestionFiles {
       if (!files.regular(path(id))) {
         sequence = Math.incrementExact(sequence);
         save(new MemorySuggestionDbo(id, sequence, Optional.empty(), new MemoryProposal.Create(
-            memory.memoryId(), memory.category(), memory.memory()), Optional.empty()));
+            memory.memoryId(), memory.category(), memory.memory()), Optional.empty(),
+            Optional.empty()));
       }
       legacy.delete(old.file());
     }

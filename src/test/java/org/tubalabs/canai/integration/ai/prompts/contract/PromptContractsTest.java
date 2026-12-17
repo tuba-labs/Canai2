@@ -111,16 +111,17 @@ class PromptContractsTest {
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
-        {"outcome":"implemented","summary":"Verified layout"}""";
+        {"outcome":"implemented","summary":"Verified layout","proposedMemories":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v3");
+    assertThat(current.version()).isEqualTo("implementation-v4");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
-    assertThat(current.schema()).doesNotContain("proposedMemories", "proposedTestableGoals");
-    rejects(current, design, implementation.replace("}", ",\"proposedMemories\":[]}"),
+    assertThat(result.proposedMemories()).isEmpty();
+    rejects(current, design, implementation.replace(",\"proposedMemories\":[]", ""),
+        implementation.replace("[]", "[{}]"),
         implementation.replace("}", ",\"proposedTestableGoals\":[]}"));
     final String merged = """
         {"outcome":"merged","summary":"Integrated","commits":["%s"]}""".formatted("a".repeat(40));
@@ -130,6 +131,36 @@ class PromptContractsTest {
         .isInstanceOf(PromptReply.GitChange.class);
     rejects(contract(ReplyKind.REVERT), merged);
     rejects(contract(ReplyKind.MERGE), merged.replace("a".repeat(40), "guessed"), design);
+  }
+
+  @Test
+  void rejectsInvalidProposalFieldsAndDuplicateItems() {
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    final String proposal = """
+        {"operation":"update","filename":"layout.md","content":"Preserve keyboard focus.",
+         "addCategories":["UI"],"removeCategories":[]}""";
+    final String reply = """
+        {"outcome":"implemented","summary":"Verified","proposedMemories":[%s]}""";
+    final String valid = reply.formatted(proposal);
+    assertThat(current.validate(valid)).isInstanceOf(PromptReply.Implementation.class);
+    rejects(current, valid.replace("layout.md", "../layout.md"),
+        valid.replace("[]", "[\"ui\"]"), valid.replace("Preserve keyboard focus.", " "),
+        reply.formatted(proposal + "," + proposal));
+  }
+
+  @Test
+  void recoversSavedImplementationsBeforeAndAfterProposalsWereRemoved() throws IOException {
+    for (final String version : List.of("implementation-v1", "implementation-v3")) {
+      final ReplySchema schema = ReplySchema.read(version)
+          .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
+      final String prompt = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
+      final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+      assertThat(saved.version()).isEqualTo(version);
+      final String example = schema.examples().getFirst();
+      final PromptReply.Implementation reply = (PromptReply.Implementation) saved.validate(example);
+      assertThat(reply.proposedMemories()).hasSize(version.endsWith("v1") ? 1 : 0);
+      rejects(contract(ReplyKind.IMPLEMENTATION), example);
+    }
   }
 
   @Test

@@ -3,16 +3,37 @@ package org.tubalabs.canai.demo;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.board.memories.MemoryDbo;
-import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.prompts.BoardPromptService;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 final class UiDemoMemories {
+  static final String IMPLEMENTATION = """
+      {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
+       "proposedMemories":[
+         {"operation":"create","filename":"shared-screens.md","categories":["Board"],
+          "content":"Clear personal filters when signing out on shared screens."},
+         {"operation":"create","filename":"filter-test.md","categories":["Board","Testing"],
+          "content":"The demo board passed six filter tests."},
+         {"operation":"update","filename":"board-filters.md","addCategories":["Testing"],
+          "removeCategories":[],
+          "content":"Keep filters independent across tabs so operators can compare queues."},
+         {"operation":"create","filename":"filter-focus.md","categories":["Board","Accessibility"],
+          "content":"Keep focus on Clear after resetting filters for keyboard-only operators."}
+       ]}
+      """;
+
   private UiDemoMemories() {
   }
 
-  static void seed(MemoryService memories, MemorySuggestionService suggestions) throws IOException {
+  static void seed(MemoryService memories) throws IOException {
     for (final String category : List.of(UiDemoTickets.CATEGORY, "Accessibility", "Testing",
         "Release")) {
       memories.createCategory(category);
@@ -30,7 +51,18 @@ final class UiDemoMemories {
         3. Return to the first board and clear the filter. Reload to check that all tickets
            are still visible.
         """));
-    suggestions.submit(new MemoryProposal.Create("release-verification.md", List.of("Release"),
-        "Record the exact revision verified by the release smoke tests."), Optional.empty());
+  }
+
+  static void review(MemorySuggestionService suggestions, BoardPromptService prompts, TicketId id)
+      throws IOException {
+    final PromptReply.Implementation reply = (PromptReply.Implementation) prompts
+        .render(PromptType.IMPLEMENTATION, new PromptInput.Saved(id)).validateReply(IMPLEMENTATION);
+    final Optional<TicketId> ticket = Optional.of(id);
+    final List<UUID> proposals = suggestions.submitAll(reply.proposedMemories(), ticket);
+    final String edited = "Clear personal filters at sign-out. "
+        + "Shift changes often reuse the same workstation.";
+    suggestions.accept(proposals.getFirst(), ticket, "",
+        new MemoryReview.Edit(MemoryReview.Mode.NEW, edited, false));
+    suggestions.reject(proposals.get(1), ticket);
   }
 }

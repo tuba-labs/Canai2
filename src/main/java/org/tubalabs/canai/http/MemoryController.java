@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReview.Mode;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.PortableFilename;
 
 @Controller
@@ -45,6 +47,11 @@ class MemoryController {
   @GetMapping("/proposals")
   ModelAndView proposed(@PathVariable("id") String id, HttpSession session) throws IOException {
     return page.proposed(board(id), session);
+  }
+
+  @GetMapping("/history")
+  ModelAndView history(@PathVariable("id") String id, HttpSession session) throws IOException {
+    return page.history(board(id), session);
   }
 
   @PostMapping
@@ -79,6 +86,7 @@ class MemoryController {
   @PostMapping("/proposals/{proposal}/accept")
   ModelAndView accept(@PathVariable("id") String id, @PathVariable("proposal") UUID proposal,
       HttpSession session, RedirectAttributes redirect, @RequestParam("token") String token,
+      @RequestParam("ticket") Optional<TicketId> ticket,
       @RequestParam("revision") String revision,
       @RequestParam(name = "mode", defaultValue = "NEW") Mode mode,
       @RequestParam(name = "body", defaultValue = "") String body,
@@ -87,9 +95,12 @@ class MemoryController {
     FormToken.require(session, token, "Reopen the memory proposal.");
     final BoardBaseDbo board = board(id);
     try {
-      memories.suggestionsForBoard(board).accept(proposal, revision,
+      memories.suggestionsForBoard(board).accept(proposal, ticket, revision,
           new MemoryReview.Edit(mode, body, applyCategories));
     } catch (final MemoryReviewConflict e) {
+      if (ticket.isPresent()) {
+        return inlineError(redirect, ticket, proposal, mode, body, e.getMessage());
+      }
       final ModelAndView view = proposalError(board, session, HttpStatus.CONFLICT, e.getMessage());
       if ((mode == Mode.MERGE || mode == Mode.NEW)
           && view.getModel().get("review") instanceof MemoryReview review
@@ -99,30 +110,57 @@ class MemoryController {
       }
       return view;
     } catch (final IllegalArgumentException e) {
+      if (ticket.isPresent()) {
+        return inlineError(redirect, ticket, proposal, mode, body, e.getMessage());
+      }
       return proposalError(board, session, HttpStatus.BAD_REQUEST, e.getMessage())
           .addObject("body", body).addObject("mode", mode);
     } catch (final IOException | UncheckedIOException e) {
       log.error("Could not accept memory proposal on board {}", id, e);
+      if (ticket.isPresent()) {
+        return inlineError(redirect, ticket, proposal, mode, body,
+            "Could not save the memory proposal.");
+      }
       return proposalError(board, session, HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not save the memory proposal.");
     }
     redirect.addFlashAttribute("memoryNotice", "Memory accepted.");
-    return new ModelAndView("redirect:/r/{id}/memories/proposals");
+    return returnToReview(ticket);
   }
 
   @PostMapping("/proposals/{proposal}/reject")
   ModelAndView reject(@PathVariable("id") String id, @PathVariable("proposal") UUID proposal,
-      HttpSession session, RedirectAttributes redirect, @RequestParam("token") String token)
+      HttpSession session, RedirectAttributes redirect, @RequestParam("token") String token,
+      @RequestParam("ticket") Optional<TicketId> ticket)
       throws IOException {
     FormToken.require(session, token, "Reopen the memory proposal.");
     final BoardBaseDbo board = board(id);
     try {
-      memories.suggestionsForBoard(board).reject(proposal);
+      memories.suggestionsForBoard(board).reject(proposal, ticket);
     } catch (final MemoryReviewConflict e) {
+      if (ticket.isPresent()) {
+        redirect.addFlashAttribute("memoryError", e.getMessage());
+        return returnToReview(ticket);
+      }
       return proposalError(board, session, HttpStatus.CONFLICT, e.getMessage());
     }
     redirect.addFlashAttribute("memoryNotice", "Proposal rejected.");
-    return new ModelAndView("redirect:/r/{id}/memories/proposals");
+    return returnToReview(ticket);
+  }
+
+  private static ModelAndView inlineError(RedirectAttributes redirect, Optional<TicketId> ticket,
+      UUID proposal, Mode mode, String body, String message) {
+    redirect.addFlashAttribute("memoryError", message);
+    if (mode == Mode.MERGE || mode == Mode.NEW) {
+      redirect.addFlashAttribute("draftProposal", proposal);
+      redirect.addFlashAttribute("draftBody", body);
+    }
+    return returnToReview(ticket);
+  }
+
+  private static ModelAndView returnToReview(Optional<TicketId> ticket) {
+    return new ModelAndView(ticket.map(key -> "redirect:/r/{id}/tickets/" + key.value()
+        + "#memory-proposals").orElse("redirect:/r/{id}/memories/proposals"));
   }
 
   private ModelAndView savedError(BoardBaseDbo board, HttpSession session, String filename,

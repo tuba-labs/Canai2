@@ -35,7 +35,6 @@ public sealed interface PromptReply {
   record Implementation(String outcome, String summary, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals) implements PromptReply {
     public Implementation {
-      // Only saved v2 implementations carried proposals.
       proposedMemories = proposedMemories == null ? List.of() : List.copyOf(proposedMemories);
       proposedMemories.forEach(MemoryProposal::validateCategories);
       proposedTestableGoals = proposedTestableGoals == null ? List.of()

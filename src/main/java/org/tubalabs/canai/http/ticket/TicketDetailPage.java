@@ -33,6 +33,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.http.MemoryPage;
 import org.tubalabs.canai.http.TicketAttentionView;
 
 @Component
@@ -40,6 +41,7 @@ import org.tubalabs.canai.http.TicketAttentionView;
 class TicketDetailPage {
   private final TicketRegistrationPage page;
   private final TicketWorkReports reports;
+  private final MemoryPage memories;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
@@ -55,6 +57,7 @@ class TicketDetailPage {
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children());
     if (ticket.status() == TicketStatus.TEST) {
+      memories.ticketReviews(view, board, key);
       view.addObject("failedTest", snapshot.feedback() != null
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
       store.merges().find(key, TicketMergeDbo.key(key))
