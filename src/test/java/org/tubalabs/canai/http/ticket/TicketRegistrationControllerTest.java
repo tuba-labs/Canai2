@@ -50,6 +50,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
+import org.tubalabs.canai.app.settings.ModelPricingDbo;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -80,6 +82,7 @@ import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -497,6 +500,76 @@ class TicketRegistrationControllerTest {
         .containsExactly("Order arrives");
     mvc.perform(get(path)).andExpect(content().string(containsString("/verdict")))
         .andExpect(content().string(not(containsString("/goals/first"))));
+  }
+
+  @Test
+  void manualCardsCountOnlyCurrentPassesAndPreserveReadyForm(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("results", "Results", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("results").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Review changes", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketId id = draft.id();
+    final TicketDbo test = store.tickets().saveTicket(draft.toBuilder()
+        .status(TicketStatus.TEST).build());
+    final String path = "/r/results/";
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost", "—",
+        "ticket-priority", "actions/ready", "Ready for history", "</form>", "[0/0]",
+        "type=\"checkbox\"", "Select ticket " + id).doesNotContain("<code>" + id + "</code>");
+    final UUID first = store.goals().add(id, 0, "Tester", "First").id();
+    final UUID last = store.goals().add(id, 1, "Tester", "Last").id();
+    store.testResponses().record(id, first, 1, "Tester", TestResult.PASSED, "");
+    store.testResponses().record(id, last, 1, "Tester", TestResult.PASSED, "");
+    mvc.perform(get(path)).andExpect(content().string(containsString("[2/2]")));
+    store.goals().edit(id, first, 0, "Revised");
+    mvc.perform(get(path)).andExpect(content().string(containsString("[1/2]")));
+    store.goals().delete(id, first);
+    mvc.perform(get(path)).andExpect(content().string(containsString("[1/1]")));
+    final TicketDbo returned = store.tickets().saveTicket(test.toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    mvc.perform(get(path)).andExpect(content().string(not(containsString("manual-selection"))));
+    store.tickets().saveTicket(returned.toBuilder().status(TicketStatus.TEST).build());
+    mvc.perform(get(path)).andExpect(content().string(containsString("[0/1]")));
+  }
+
+  @Test
+  void estimatesAllAttemptsWithCurrentRatesAndRoundsOnce(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired ModelPricingService pricing) throws Exception {
+    registerBoard("usage", "Usage", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("usage").orElseThrow());
+    final EngineChoice astra = new EngineChoice("codex", new AIModel("gpt-6.3-astra"),
+        AIEffort.HIGH);
+    final EngineChoice sol = new EngineChoice("codex", new AIModel("gpt-6.2-sol"), null);
+    final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Cost", "",
+        TicketPriority.MEDIUM, false, astra, astra));
+    final TicketId id = draft.id();
+    final String path = "/r/usage/";
+    final TicketPromptRequestDbo rewrite = store.prompts().create(id, PromptType.TICKET_REWRITE,
+        sol, "Private draft", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, rewrite.id(), true, "Reply",
+        rewrite.timestamp(), Optional.of(astra), Optional.of(new TokenUsage(1_000_000,
+            OptionalLong.of(800_000), 100_000)), Optional.empty()));
+    store.tickets().saveTicket(draft.toBuilder().status(TicketStatus.TEST).build());
+    mvc.perform(get(path)).andExpect(content().string(containsString(">$5.92</span>")))
+        .andExpect(content().string(not(containsString("Private draft"))));
+    for (int attempt = 0; attempt < 2; attempt++) {
+      final TicketPromptRequestDbo run = store.prompts().create(id, PromptType.DESIGN, sol,
+          "Try again", Optional.empty());
+      store.promptResponses().record(new TicketPromptResponseDbo(id, run.id(), attempt == 1,
+          "Reply", run.timestamp(), Optional.empty(), Optional.of(
+              new TokenUsage(2000, OptionalLong.empty(), 0)), Optional.empty()));
+    }
+    mvc.perform(get(path)).andExpect(content().string(containsString(">$5.93</span>")))
+        .andExpect(content().string(containsString("treated as uncached")));
+    store.prompts().create(id, PromptType.MERGE, astra, "Unanswered", Optional.empty());
+    mvc.perform(get(path)).andExpect(content().string(containsString("$5.93 partial")));
+    pricing.save(new ModelPricingDbo("codex", "gpt-6.3-astra", "1", "0", "0"));
+    mvc.perform(get(path)).andExpect(content().string(containsString("$0.21 partial")));
+    assertThat(store.prompts().history(id)).hasSize(4);
   }
 
   @Test

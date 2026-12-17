@@ -1,4 +1,4 @@
-package org.tubalabs.canai.http.ticket;
+package org.tubalabs.canai.http;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,26 +15,26 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 /** One request owns the response, even if the client leaves during the exchange. */
 @Slf4j
 @RequiredArgsConstructor
-final class RewriteStream {
+public final class OperationStream {
   private final ObjectMapper json;
+  private final String failureMessage;
   private final BlockingQueue<Event> events = new ArrayBlockingQueue<>(32);
 
-  void write(HttpServletResponse response,
-      Function<Consumer<HarnessProgress>, ResponseEntity<?>> rewrite) {
+  public void write(HttpServletResponse response,
+      Function<Consumer<HarnessProgress>, ResponseEntity<?>> operation) {
     response.setContentType(MediaType.APPLICATION_NDJSON_VALUE);
     final CompletableFuture<Void> finished = CompletableFuture
-        .supplyAsync(() -> rewrite.apply(this::update), Thread::startVirtualThread)
+        .supplyAsync(() -> operation.apply(this::update), Thread::startVirtualThread)
         .handle(this::terminal)
         .thenAccept(events::add);
     try {
       deliver(response.getOutputStream());
     } catch (final IOException e) {
-      log.debug("Rewrite client disconnected", e);
+      log.debug("Operation client disconnected", e);
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
     } finally {
@@ -53,17 +53,14 @@ final class RewriteStream {
 
   private Event terminal(ResponseEntity<?> response, Throwable failure) {
     if (failure != null) {
-      log.warn("Unexpected rewrite failure", failure);
-      return new Failure("error", "Could not rewrite the ticket.");
+      log.warn("Unexpected operation failure", failure);
+      return new Failure("error", failureMessage);
     }
-    if (response.getStatusCode() == HttpStatus.BAD_REQUEST) {
-      return new Failure("error", "Check the ticket before rewriting.");
-    }
-    if (response.getBody() instanceof PromptReply.Rewrite result) {
-      return new Result("result", result);
+    if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
+      return new Result("result", response.getBody());
     }
     return new Failure("error", response.getBody() instanceof String message
-        ? message : "Could not rewrite the ticket.");
+        ? message : failureMessage);
   }
 
   private void deliver(OutputStream output) throws IOException, InterruptedException {
@@ -82,7 +79,7 @@ final class RewriteStream {
   private record Progress(String type, Integer progress, String message) implements Event {
   }
 
-  private record Result(String type, PromptReply.Rewrite result) implements Event {
+  private record Result(String type, Object result) implements Event {
   }
 
   private record Failure(String type, String message) implements Event {

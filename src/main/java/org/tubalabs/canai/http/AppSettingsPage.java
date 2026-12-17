@@ -2,8 +2,11 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +17,11 @@ import org.springframework.ui.Model;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
 import org.tubalabs.canai.integration.path.PathToolManager;
@@ -28,20 +35,56 @@ class AppSettingsPage {
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
   private final CodexCliSettingsService codexSettings;
+  private final ModelPricingService pricing;
 
   ModelAndView render(HttpSession session, Model model, HttpStatus status, String tab) {
+    final Map<String, List<AIModel>> models = harnesses.modelsByHarness();
     final ModelAndView page = new ModelAndView("settings", status)
         .addObject("activeSettingsTab", tab)
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("runtimeDirectory", runtimeDirectory.path())
         .addObject("harnesses", harnesses.all())
-        .addObject("modelsByHarness", harnesses.modelsByHarness());
+        .addObject("modelsByHarness", models);
     if (!model.containsAttribute("settingsForm")) {
       loadBoardDefaults(page);
     }
     loadCodexSettings(page);
+    loadPricing(page, models);
     addTools(page);
     return page;
+  }
+
+  private void loadPricing(ModelAndView page, Map<String, List<AIModel>> models) {
+    final List<PriceOption> options = new ArrayList<>();
+    try {
+      for (final Harness harness : harnesses.all()) {
+        for (final AIModel model : models.get(harness.id())) {
+          options.add(option(harness.id(), model.modelName()));
+        }
+        options.add(option(harness.id(), ""));
+      }
+      page.addObject("pricingOptions", options);
+    } catch (final IOException e) {
+      log.error("Could not load model pricing", e);
+      page.addObject("pricingError", "Could not load model pricing.");
+    }
+  }
+
+  private PriceOption option(String harness, String model) throws IOException {
+    final Optional<TokenCost> cost = pricing.cost(harness, model);
+    return new PriceOption(harness, model,
+        rate(cost.map(TokenCost::costPerInputToken)),
+        rate(cost.map(TokenCost::costPerCachedToken)),
+        rate(cost.map(TokenCost::costPerOutputToken)));
+  }
+
+  private static String rate(Optional<BigDecimal> cost) {
+    return cost.map(value -> value.movePointRight(6).stripTrailingZeros().toPlainString())
+        .orElse("");
+  }
+
+  private record PriceOption(String harness, String model, String input, String cached,
+                             String output) {
   }
 
   private void loadBoardDefaults(ModelAndView page) {

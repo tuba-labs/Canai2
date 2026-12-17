@@ -59,6 +59,61 @@
           <button class="primary-action" type="submit">Save settings</button>
         </div>
       </form>
+      <p class="board-form-error" role="alert" th:if="${pricingError != null}"
+         th:text="${pricingError}"></p>
+      <form class="settings-editor" id="model-pricing" method="post"
+            th:unless="${#lists.isEmpty(pricingOptions)}" th:action="@{/settings/pricing}"
+            th:attr="data-suggest=@{/settings/pricing/suggest}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <section class="settings-group" aria-labelledby="pricing-title">
+          <h2 id="pricing-title">Model pricing</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="pricing-harness">Harness</label>
+            <div class="settings-control">
+              <select id="pricing-harness" name="harness">
+                <option th:each="item : ${harnesses}" th:value="${item.id()}"
+                        th:text="${item.name()}"></option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="pricing-model">Model</label>
+            <div class="settings-control">
+              <select id="pricing-model" name="model" aria-describedby="pricing-help">
+                <option th:each="item : ${pricingOptions}" th:value="${item.model}"
+                        th:text="${item.model.isEmpty() ? 'Tool default' : item.model}"
+                        th:attr="data-harness=${item.harness},data-input=${item.input},
+                                 data-cached=${item.cached},data-output=${item.output}"></option>
+              </select>
+              <p id="pricing-help" class="settings-note">
+                USD per million tokens, across all reasoning efforts. Ticket estimates use
+                current rates. Subscription allowances and credit pricing may differ.
+              </p>
+            </div>
+          </div>
+          <div class="settings-row" th:each="field : ${ {'input', 'cached', 'output'} }">
+            <label class="settings-label" th:for="|pricing-${field}|"
+                   th:text="${field == 'input' ? 'Uncached input' : (field == 'cached' ? 'Cached input' : 'Output')}"></label>
+            <div class="settings-control">
+              <input th:id="|pricing-${field}|" th:name="${field}" inputmode="decimal"
+                     required maxlength="100" placeholder="Unpriced" aria-describedby="pricing-help">
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-control pricing-preview">
+              <button type="button" class="secondary-action">Suggest rates with AI</button>
+              <p class="settings-note">Uses the connected subscription and available model names.
+                Review suggested rates before saving.</p>
+              <progress hidden max="100" aria-label="Rate lookup"></progress>
+              <p class="settings-note" role="status"></p>
+              <a class="settings-note" hidden target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit">Save pricing</button>
+        </div>
+      </form>
     </section>
     <section class="settings-pane runtime-pane" id="runtime" aria-labelledby="runtime-tab">
       <dl class="settings-row">
@@ -78,5 +133,6 @@
 <script type="module" th:src="@{/settings-tabs.js}"></script>
 <script type="module" th:src="@{/tools-filter.js}"></script>
 <script type="module" th:src="@{/board-settings.js}"></script>
+<script type="module" th:src="@{/model-pricing.js}"></script>
 </body>
 </html>
