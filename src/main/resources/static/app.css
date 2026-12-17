@@ -343,7 +343,12 @@ h1 {
   column-gap: calc(var(--lane-gap) + 2 * (var(--lane-padding) + 1px));
 }
 
-.lanes > .board-running { display: block; margin-bottom: 0; }
+.lanes > .board-running {
+  display: block;
+  margin-bottom: 0;
+  background: #e6e8eb;
+}
+
 .lanes > .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
 
 .ticket-input-preview { margin-top: .5rem; }
