@@ -40,11 +40,8 @@ public final class FileTestResponses implements TicketTestResponseService {
       final TicketTestableGoalDbo tested = goals.active(dir, goal);
       final Path path = path(dir, goal, version);
       final Optional<TicketTestableGoalTestDbo> previous = find(dir, goal, version);
-      final TicketTestableGoalTestDbo response = previous.map(TicketTestableGoalTestDbo::toBuilder)
-          .orElseGet(() -> TicketTestableGoalTestDbo.builder().ticketId(ticket)
-              .goalId(goal).responseVersion(version))
-          .testedByUserId(userId).comment(comment).result(result).created(board.now())
-          .testedGoalText(tested.text()).build();
+      final TicketTestableGoalTestDbo response = response(tested, version, userId, result,
+          comment, previous);
       try (final TicketWrite write = board.writes().begin(ticket, dir)) {
         document.stage(write.at(path), response, previous);
         attachments.stageFeedback(write, dir, ticket, uploads, userId, response.created(),
@@ -53,6 +50,43 @@ public final class FileTestResponses implements TicketTestResponseService {
       }
       return response;
     });
+  }
+
+  @Override
+  public boolean approveUnanswered(TicketId ticket, int version, String userId) {
+    return board.at(ticket, dir -> {
+      requireCurrent(dir, version);
+      final List<TicketTestableGoalDbo> active = goals.list(ticket, false);
+      if (active.isEmpty()) {
+        return false;
+      }
+      boolean passed = true;
+      try (final TicketWrite write = board.writes().begin(ticket, dir)) {
+        for (final TicketTestableGoalDbo goal : active) {
+          final Optional<TicketTestableGoalTestDbo> previous = find(dir, goal.id(), version);
+          if (previous.isPresent() && previous.get().result() != TestResult.NOT_TESTED) {
+            passed &= previous.get().result() == TestResult.PASSED
+                && previous.get().testedGoalText().equals(goal.text());
+            continue;
+          }
+          final String comment = previous.map(TicketTestableGoalTestDbo::comment).orElse("");
+          document.stage(write.at(path(dir, goal.id(), version)),
+              response(goal, version, userId, TestResult.PASSED, comment, previous), previous);
+        }
+        write.update();
+      }
+      return passed;
+    });
+  }
+
+  private TicketTestableGoalTestDbo response(TicketTestableGoalDbo goal, int version,
+      String userId, TestResult result, String comment,
+      Optional<TicketTestableGoalTestDbo> previous) {
+    return previous.map(TicketTestableGoalTestDbo::toBuilder)
+        .orElseGet(() -> TicketTestableGoalTestDbo.builder().ticketId(goal.ticketId())
+            .goalId(goal.id()).responseVersion(version))
+        .testedByUserId(userId).comment(comment).result(result).created(board.now())
+        .testedGoalText(goal.text()).build();
   }
 
   @Override
