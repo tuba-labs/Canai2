@@ -27,7 +27,9 @@
 </section>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
   <li class="ticket-card" th:each="ticket : ${tickets}"
-      th:with="attention=${ticketAttention.get(ticket.id)}"
+      th:with="attention=${ticketAttention.get(ticket.id)},
+               step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
+                   ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
       th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
     <header class="ticket-card-header">
       <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
@@ -36,13 +38,7 @@
     </header>
     <div class="ticket-card-meta">
       <code th:text="${ticket.id.value}"></code>
-      <span th:if="${stage == 'RUNNING' && ticket.ticketSubState.isPresent()}"
-            th:with="step=${#strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name()))},
-                     estimate=${estimates.get(ticket.id.value)}"
-            th:attr="data-progress-ticket=${ticket.id.value},data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-            th:title="${estimate != null ? 'Agent estimate for this step' : null}"
-            th:text="${estimate == null ? step : step + ' · ~' + estimate.percent + '%'}">
-      </span>
+      <span th:if="${step != null}" th:text="${step}"></span>
     </div>
     <section class="ticket-input-preview" th:if="${attention != null}">
       <div class="ticket-halt">
@@ -62,6 +58,12 @@
       </div>
     </section>
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
+    <div class="ticket-card-progress" th:if="${stage == 'RUNNING'}"
+         th:with="estimate=${estimates.get(ticket.id.value)}">
+      <progress max="100" th:attr="value=${estimate?.percent},
+                aria-label=|${ticket.id.value} ${step ?: 'Running'} progress|"
+                th:title="${estimate != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
+    </div>
     <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
     <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
           th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">

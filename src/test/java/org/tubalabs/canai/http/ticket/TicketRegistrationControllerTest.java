@@ -208,6 +208,7 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Allow guest sign-in")))
         .andExpect(content().string(containsString(id.value())))
+        .andExpect(content().string(not(containsString("<progress"))))
         .andExpect(content().string(containsString(">Ready</span>")));
   }
 
@@ -342,16 +343,22 @@ class TicketRegistrationControllerTest {
             "<span class=\"ticket-priority-static\" role=\"img\" title=\"Medium priority\"",
             "aria-label=\"Medium priority\"", "data-priority=\"MEDIUM\"",
             "<ul class=\"ticket-category-labels\" aria-label=\"Categories\">", "<li>Build</li>")
-        .containsPattern("<code>" + ticket.id() + "</code>\\s*<span "
-            + Pattern.quote(marker) + " data-progress-url=\"/r/progress/progress\">Implementing</span>")
-        .doesNotContain("ticket-priority-menu", "ticket-card-toolbar");
+        .containsPattern("<code>" + ticket.id() + "</code>\\s*<span>Implementing</span>")
+        .containsSubsequence("<li>Build</li>", "</ul>", "<div class=\"ticket-card-progress\">",
+            "<progress max=\"100\"", "aria-label=\"" + ticket.id() + " Implementing progress\"",
+            "</progress>", "</div>", "</li>")
+        .doesNotContainPattern("<progress [^>]*(value|title)=")
+        .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "%");
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
-    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Implementing · ~55%")))
-        .andExpect(content().string(not(containsString("ticket-progress.js"))));
+    final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(estimated).contains("<span>Implementing</span>", "title=\"Estimated 55%\"")
+        .containsPattern("<progress [^>]*value=\"55\"")
+        .containsOnlyOnce("55%")
+        .doesNotContain("ticket-progress.js");
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
@@ -372,6 +379,10 @@ class TicketRegistrationControllerTest {
         Optional.of(new RunTiming(10000, 0, 5000, OptionalLong.empty(), OptionalLong.empty()))));
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
+    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(containsString("action=\"" + detail + "/actions/ready\"")))
+        .andExpect(content().string(containsString(">Ready for history</span>")));
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
         .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
         .andExpect(content().string(containsString("Resolved style conflict.")))
@@ -828,6 +839,8 @@ class TicketRegistrationControllerTest {
     final TicketDbo designing = tickets.saveTicket(waiting.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     store.input().request(designing.id(), designing.version(), "Which regions?");
+    when(progress.forBoard("layout")).thenReturn(Map.of(running.id().value(),
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0)));
     final String stage = "data-stage=\"RUNNING\"";
     final String lanes = "class=\"lanes";
     final String todo = "data-stage=\"TODO\"";
@@ -838,9 +851,11 @@ class TicketRegistrationControllerTest {
       final String html = mvc.perform(get("/r/layout/")).andExpect(status().isOk())
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
-          .containsOnlyOnce("data-progress-ticket=")
-          .contains("data-progress-ticket=\"" + running.id() + "\"",
-              "data-progress-url=\"/r/layout/progress\"");
+          .containsOnlyOnce("<progress")
+          .containsPattern("<progress [^>]*value=\"0\"")
+          .contains("aria-label=\"" + running.id() + " Implementing progress\"",
+              "title=\"Estimated 0%\"", "<span>Implementing</span>")
+          .containsOnlyOnce("0%");
       switch (placement) {
         case FIRST_COLUMN -> assertThat(html).containsSubsequence(lanes, stage, todo, manual);
         case BEFORE_NEEDS_INPUT -> assertThat(html).containsSubsequence(lanes, todo, stage,
@@ -890,7 +905,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString(">Ready</span>"))))
         .andReturn().getResponse().getContentAsString();
     final String ticketLink = "href=\"" + ticketPath + "\"";
-    assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("data-progress-ticket")
+    assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("<progress")
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<h2[^>]*>Needs input \\(1\\)</h2>\\s*<ul class=\"ticket-list\">\\s*"
             + "<li class=\"ticket-card\"[^>]*data-tone=\"waiting\"[^>]*>\\s*"
