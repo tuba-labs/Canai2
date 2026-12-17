@@ -1,34 +1,32 @@
-const placement = document.querySelector("#running-placement");
-const running = document.querySelector('[data-stage="RUNNING"]');
-const lanes = document.querySelector(".lanes");
-
-if (placement && running && lanes) {
-  const key = "canai.board.running-placement." + placement.dataset.boardId;
-
-  function moveRunning() {
-    if (placement.value === "firstcolumn") {
-      lanes.prepend(running);
-    } else if (placement.value === "lastcolumn") {
-      lanes.append(running);
-    } else {
-      placement.value = "swimlane";
-      lanes.before(running);
-    }
-  }
+export function setupRunningToggle(board) {
+  const key = "canai.board.running-hidden." + board.dataset.boardId;
+  let hidden = false;
 
   try {
-    placement.value = localStorage.getItem(key) ?? "swimlane";
+    hidden = localStorage.getItem(key) === "true";
   } catch {
-    placement.value = "swimlane";
+    // Leave Running visible when browser storage is unavailable.
   }
-  moveRunning();
 
-  placement.addEventListener("change", () => {
-    moveRunning();
+  function applyVisibility(root) {
+    const toggle = root.querySelector("#running-toggle");
+    const running = root.querySelector("#running-tickets");
+    if (!toggle || !running) return;
+    running.hidden = hidden;
+    toggle.setAttribute("aria-expanded", String(!hidden));
+    toggle.hidden = false;
+  }
+
+  applyVisibility(board);
+  board.addEventListener("click", event => {
+    if (!event.target.closest("#running-toggle")) return;
+    hidden = !hidden;
+    applyVisibility(board);
     try {
-      localStorage.setItem(key, placement.value);
+      localStorage.setItem(key, String(hidden));
     } catch {
       // The current page still follows the user's choice.
     }
   });
+  return applyVisibility;
 }

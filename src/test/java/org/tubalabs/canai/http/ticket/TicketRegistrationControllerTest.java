@@ -131,6 +131,7 @@ class TicketRegistrationControllerTest {
     final String ready = "name=\"ready\" value=\"true\" checked";
     final String skip = "name=\"skipDesign\" value=\"true\" checked";
     mvc.perform(get(path + "/new"))
+        .andExpect(content().string(containsString("<title>Create Ticket")))
         .andExpect(content().string(not(containsString(ready))))
         .andExpect(content().string(not(containsString(skip))));
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
@@ -265,23 +266,22 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void showsRunningPlacementWhenTicketLanesAreAvailable(@Autowired MockMvc mvc) throws Exception {
+  void showsRunningToggleBesideCreateTicketWhenLanesAreAvailable(@Autowired MockMvc mvc)
+      throws Exception {
     registerBoard("layout-menu", "Layout menu", true);
     final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(page)
-        .contains("<label for=\"running-placement\">Running placement</label>",
-            "src=\"/board-layout.js\"")
-        .containsPattern("<select id=\"running-placement\"[^>]*data-board-id=\"layout-menu\">\\s*"
-            + "<option value=\"swimlane\" selected(?:=\"selected\")?>Swimlane</option>\\s*"
-            + "<option value=\"firstcolumn\">Firstcolumn</option>\\s*"
-            + "<option value=\"lastcolumn\">Lastcolumn</option>\\s*</select>")
+        .containsPattern("href=\"/r/layout-menu/tickets/new\">Create Ticket</a>\\s*"
+            + "<button id=\"running-toggle\"[^>]*>Running: 0 tickets</button>")
+        .contains("aria-controls=\"running-tickets\"", "aria-expanded=\"true\"")
+        .containsOnlyOnce("id=\"running-tickets\"")
         .containsOnlyOnce("data-stage=\"RUNNING\"");
 
     registerBoard("layout-unavailable", "Unavailable layout", false);
     mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Could not load tickets for this board.")))
-        .andExpect(content().string(not(containsString("id=\"running-placement\""))));
+        .andExpect(content().string(not(containsString("id=\"running-toggle\""))));
   }
 
   @Test
@@ -452,7 +452,8 @@ class TicketRegistrationControllerTest {
         .orElseThrow().commitId()).isEqualTo(captured);
     final String boardHtml = mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Preparing deployment")))
-        .andExpect(content().string(containsString("Register implementation")))
+        .andExpect(content().string(containsString("Create Ticket")))
+        .andExpect(content().string(containsString("Running: 0 tickets")))
         .andReturn().getResponse().getContentAsString();
     final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
     assertThat(boardHtml).containsOnlyOnce(releaseLink)
@@ -925,6 +926,8 @@ class TicketRegistrationControllerTest {
       final String html = mvc.perform(get("/r/layout/")).andExpect(status().isOk())
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
+          .containsOnlyOnce("id=\"running-tickets\"")
+          .containsOnlyOnce("Running: 1 ticket</button>")
           .containsOnlyOnce("<progress")
           .containsPattern("<progress [^>]*value=\"0\"")
           .contains("aria-label=\"" + running.id() + " Implementing progress\"",

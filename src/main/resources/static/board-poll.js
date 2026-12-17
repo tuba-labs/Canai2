@@ -1,4 +1,7 @@
+import { setupRunningToggle } from "./board-layout.js";
+
 const board = document.querySelector("main[data-board-id]");
+const applyRunningVisibility = setupRunningToggle(board);
 const warning = document.getElementById("board-poll-warning");
 const interval = 5000;
 let pending = false;
@@ -13,6 +16,8 @@ function updateBoard(html) {
     throw new Error("Incomplete board response");
   }
 
+  applyRunningVisibility(next);
+  const toggleFocused = document.activeElement.id === "running-toggle";
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
@@ -29,6 +34,7 @@ function updateBoard(html) {
     if (!current) board.append(replacement);
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
+  if (toggleFocused) board.querySelector("#running-toggle")?.focus({ preventScroll: true });
 }
 
 async function refresh() {

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head(${editorTicket == null ? 'Register implementation' : editorTicket.title})}"></head>
+<head th:replace="~{layout :: head(${editorTicket == null ? 'Create Ticket' : editorTicket.title})}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page ticket-registration"

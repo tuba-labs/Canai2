@@ -63,17 +63,13 @@
       </div>
     </section>
     <div class="board-actions board-toolbar">
-      <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Register implementation</a>
+      <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
+      <button id="running-toggle" class="secondary-action" type="button" hidden
+              aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
+              th:with="running=${ticketsByStatus['RUNNING']}, count=${running == null ? 0 : #lists.size(running)}"
+              th:text="|Running: ${count} ${count == 1 ? 'ticket' : 'tickets'}|"></button>
       <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
-      <div class="running-placement" th:unless="${ticketLoadError}">
-        <label for="running-placement">Running placement</label>
-        <select id="running-placement" class="secondary-action" th:attr="data-board-id=${board.id}">
-          <option value="swimlane" selected>Swimlane</option>
-          <option value="firstcolumn">Firstcolumn</option>
-          <option value="lastcolumn">Lastcolumn</option>
-        </select>
-      </div>
       <div class="board-project-actions">
         <a class="secondary-action" th:href="${intellijUrl}"
            th:title="|Select the ${testingBranch} branch in IntelliJ after opening the project.|">Open in IntelliJ</a>
@@ -100,30 +96,29 @@
   <th:block th:unless="${ticketLoadError}"
             th:with="placement=${runningPlacement.name()}, running=${ticketsByStatus['RUNNING']}">
     <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->
-    <div class="board-running" th:unless="${placement == 'SWIMLANE'}" style="display: none"></div>
+    <div class="board-running" th:unless="${placement == 'SWIMLANE'}" hidden></div>
     <th:block th:if="${placement == 'SWIMLANE'}">
       <section th:replace="~{fragments/tickets :: running(${running})}"></section>
     </th:block>
-    <div class="lanes" th:classappend="${placement != 'SWIMLANE' ? 'with-running' : null}">
+    <div class="lanes">
       <th:block th:if="${placement == 'FIRST_COLUMN'}">
-        <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
+        <section th:replace="~{fragments/tickets :: running(${running})}"></section>
       </th:block>
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>
       <th:block th:if="${placement == 'BEFORE_NEEDS_INPUT'}">
-        <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
+        <section th:replace="~{fragments/tickets :: running(${running})}"></section>
       </th:block>
       <section th:replace="~{fragments/tickets :: lane(
           'NEEDS_INPUT', 'Needs input', ${ticketsByStatus['NEEDS_INPUT']})}"></section>
       <section th:replace="~{fragments/tickets :: lane(
           'MANUAL_TEST', 'Manual test', ${ticketsByStatus['TEST']})}"></section>
       <th:block th:if="${placement == 'LAST_COLUMN'}">
-        <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
+        <section th:replace="~{fragments/tickets :: running(${running})}"></section>
       </th:block>
     </div>
   </th:block>
 </main>
 <script type="module" th:src="@{/ticket-actions.js}"></script>
-<script type="module" th:src="@{/board-layout.js}"></script>
 <script type="module" th:if="${board != null}" th:src="@{/board-poll.js}"></script>
 </body>
 </html>
