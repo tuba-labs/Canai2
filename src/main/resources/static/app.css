@@ -1225,6 +1225,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   font-size: .87rem;
   overflow-wrap: anywhere;
 }
+.ticket-editor-readonly .ticket-category-chip { padding-inline-end: .55rem; }
 .ticket-category-chip button {
   flex: none;
   min-inline-size: 1.65rem;
