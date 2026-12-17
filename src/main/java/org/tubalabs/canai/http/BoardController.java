@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -48,6 +50,7 @@ class BoardController {
   private final BoardReadiness readiness;
   private final BoardSettingsManager settings;
   private final TicketProgress progress;
+  private final ModelPricingService pricing;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -92,6 +95,7 @@ class BoardController {
         }
       }
       model.addAttribute("ticketAttention", attention);
+      model.addAttribute("manualTests", manualTests(repository, active));
       model.addAttribute("estimates", progress.forBoard(id));
       final TicketMetadata release = showRelease(repository, active, model);
       model.addAttribute("ticketsByStatus", active.stream()
@@ -108,6 +112,28 @@ class BoardController {
       model.addAttribute("ticketLoadError", true);
     }
     return "board/index";
+  }
+
+  private Map<TicketId, ManualTestCard> manualTests(TicketGitRepoStorage store,
+      List<TicketMetadata> active) {
+    final Map<TicketId, ManualTestCard> cards = new HashMap<>();
+    final TicketCostEstimator estimator = new TicketCostEstimator(pricing);
+    for (final TicketMetadata ticket : active) {
+      if (ticket.status() != TicketStatus.TEST) {
+        continue;
+      }
+      try {
+        store.readConsistently(ticket.id(), () -> {
+          if (store.metadata(ticket.id()).version() == ticket.version()) {
+            cards.put(ticket.id(), ManualTestCard.read(store, ticket, estimator));
+          }
+          return true;
+        });
+      } catch (final TicketDataException | NoSuchElementException e) {
+        log.debug("Manual test summary unavailable for {}", ticket.id(), e);
+      }
+    }
+    return cards;
   }
 
   private RunningPlacement runningPlacement(BoardBaseDbo board) {

@@ -49,6 +49,7 @@ import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.OperationStream;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -130,7 +131,11 @@ class TicketRewriteController {
 
     if (headers.getAccept().stream().anyMatch(type -> type.getQualityValue() > 0
         && MediaType.APPLICATION_NDJSON.includes(type))) {
-      new RewriteStream(json).write(response, updates -> execute(id, action, updates));
+      new OperationStream(json, "Could not rewrite the ticket.").write(response, updates -> {
+        final ResponseEntity<?> result = execute(id, action, updates);
+        return result.getStatusCode() == HttpStatus.BAD_REQUEST
+            ? error(HttpStatus.BAD_REQUEST, "Check the ticket before rewriting.") : result;
+      });
       return null;
     }
     return execute(id, action, update -> {});

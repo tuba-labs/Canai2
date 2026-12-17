@@ -1,12 +1,32 @@
 package org.tubalabs.canai.integration.ai;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public interface HarnessRun {
   /** Completes after execution and output capture, with an AgentException on execution failure. */
   CompletionStage<HarnessResult> completion();
+
+  /** Waits for a reply. The caller owns cancellation and cleanup on failure. */
+  static HarnessResult await(HarnessRun run, Duration timeout) {
+    try {
+      return run.completion().toCompletableFuture().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (final InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AgentException("Harness execution interrupted.", e);
+    } catch (final ExecutionException | CancellationException e) {
+      throw new AgentException("Harness execution failed.", e);
+    } catch (final TimeoutException e) {
+      throw new AgentException(
+          "The harness timed out after " + timeout.toSeconds() + " seconds.", e);
+    }
+  }
 
   /** Requests a stop. Repeated calls are safe. Completion reports cancellation after shutdown. */
   void cancel();

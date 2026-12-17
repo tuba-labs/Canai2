@@ -7,11 +7,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -76,7 +73,7 @@ public class TicketHarnessRunner {
       try {
         progress.start(board.id(), request, run);
         run.process().ifPresent(process -> track.accept(process, timeout));
-        result = await(run, timeout);
+        result = HarnessRun.await(run, timeout);
       } catch (final RuntimeException e) {
         cancel(run);
         throw e;
@@ -114,18 +111,5 @@ public class TicketHarnessRunner {
   static TicketPromptResponseDbo failed(TicketPromptRequestDbo request, String message) {
     return new TicketPromptResponseDbo(request.ticketId(), request.id(), false, message,
         OffsetDateTime.now(ZoneOffset.UTC), Optional.empty(), Optional.empty(), Optional.empty());
-  }
-
-  private static HarnessResult await(HarnessRun run, Duration timeout) {
-    try {
-      return run.completion().toCompletableFuture().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-    } catch (final InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new AgentException("Ticket execution interrupted.", e);
-    } catch (final ExecutionException | CancellationException e) {
-      throw new AgentException("Ticket execution failed.", e);
-    } catch (final TimeoutException e) {
-      throw new AgentException("The harness timed out after " + timeout.toSeconds() + " seconds.", e);
-    }
   }
 }

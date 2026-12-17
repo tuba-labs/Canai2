@@ -1,4 +1,4 @@
-package org.tubalabs.canai.http.ticket;
+package org.tubalabs.canai.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -15,14 +15,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 
-class RewriteStreamTest {
+class OperationStreamTest {
   @Test
   @Timeout(5)
   void disconnectedClientDoesNotBlockDeliveryToTheRecorder() throws IOException {
     final HttpServletResponse response = mock(HttpServletResponse.class);
     when(response.getOutputStream()).thenThrow(new IOException("Disconnected"));
     final AtomicBoolean recorded = new AtomicBoolean();
-    new RewriteStream(new ObjectMapper()).write(response, updates -> {
+    new OperationStream(new ObjectMapper(), "Unexpected failure").write(response, updates -> {
       for (int i = 0; i < 1000; i++) {
         updates.accept(new HarnessProgress(OptionalInt.empty(), "Reading"));
       }
@@ -36,7 +36,7 @@ class RewriteStreamTest {
   @Timeout(5)
   void preservesTheTerminalEventDuringABurst() throws IOException {
     final MockHttpServletResponse response = new MockHttpServletResponse();
-    new RewriteStream(new ObjectMapper()).write(response, updates -> {
+    new OperationStream(new ObjectMapper(), "Unexpected failure").write(response, updates -> {
       for (int i = 0; i < 1000; i++) {
         updates.accept(new HarnessProgress(OptionalInt.empty(), "Reading"));
       }

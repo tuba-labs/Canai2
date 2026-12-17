@@ -17,6 +17,11 @@ function updateBoard(html) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
   }
+  const selection = ".manual-selection input";
+  const checked = new Set(Array.from(board.querySelectorAll(selection + ":checked"), box => box.value));
+  for (const box of next.querySelectorAll(selection)) {
+    box.checked = checked.has(box.value);
+  }
   board.querySelector("#ticket-load-error")?.remove();
   for (const selector of regions) {
     const current = board.querySelector(selector);

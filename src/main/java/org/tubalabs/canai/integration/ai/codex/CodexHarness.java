@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -50,7 +51,22 @@ public class CodexHarness implements Harness {
 
   @Override
   public Optional<TokenCost> cost(EngineChoice engineChoice) {
-    return Optional.empty();
+    if (engineChoice.mode() == null) {
+      return Optional.empty();
+    }
+    // Standard USD estimates per million tokens. Account allowances can differ.
+    return switch (engineChoice.mode().modelName()) {
+      case "gpt-6.3-astra", "gpt-6.2-astra" -> rates("8", "0.40", "40");
+      case "gpt-6.2-sol", "gpt-6.1-sol" -> rates("2", "0.10", "10");
+      case "gpt-6.1-terra" -> rates("1", "0.05", "5");
+      case "gpt-6-luna" -> rates("0.10", "0.01", "0.50");
+      default -> Optional.empty();
+    };
+  }
+
+  private static Optional<TokenCost> rates(String input, String cached, String output) {
+    return Optional.of(TokenCost.perMillion(new BigDecimal(input), new BigDecimal(cached),
+        new BigDecimal(output)));
   }
 
   @Override

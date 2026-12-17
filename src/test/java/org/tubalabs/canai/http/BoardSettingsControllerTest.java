@@ -3,6 +3,12 @@ package org.tubalabs.canai.http;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,9 +17,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +34,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -30,6 +42,7 @@ import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
@@ -38,8 +51,17 @@ import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
+import org.tubalabs.canai.integration.ai.quota.HarnessQuotaCache;
+import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @SpringBootTest
@@ -47,6 +69,13 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 class BoardSettingsControllerTest {
   private static final String APP_SAVE = "/settings/board-defaults";
   private static final String CODEX_SAVE = "/settings/codex";
+  private static final String PRICING = "/settings/pricing";
+  private static final String SUGGEST = PRICING + "/suggest";
+  private static final String ASTRA = "gpt-6.2-astra";
+  private static final String SUGGESTION = """
+      {"harness":"codex","model":"gpt-6.2-astra","input":"9.01234567890123456789",
+       "cached":"0.2","output":"42","source":"https://provider.example/pricing"}
+      """;
   private static final String BOARD_SETTINGS = "/r/team/settings";
 
   @TempDir
@@ -54,6 +83,12 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   StartupChecks startup;
+
+  @MockitoSpyBean
+  CodexHarness harness;
+
+  @MockitoBean
+  HarnessQuotaCache quotas;
 
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
@@ -314,6 +349,106 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(
             containsString("Choose a registered harness for ticket withdrawal.")));
     assertThat(settings.loadAppSettings()).isEqualTo(previous);
+  }
+
+  @Test
+  void savesExactIndependentPricesIncludingToolDefault(@Autowired MockMvc mvc,
+      @Autowired ModelPricingService pricing, @Autowired CodexCliSettingsService cli)
+      throws Exception {
+    final Optional<CodexCliSettingsDbo> before = cli.loadCliSettings();
+    final MvcResult page = mvc.perform(get("/settings"))
+        .andExpect(content().string(containsString("Model pricing")))
+        .andExpect(content().string(containsString("Suggest rates with AI")))
+        .andExpect(content().string(containsString("data-input=\"8\""))).andReturn();
+    final String model = "gpt-6.1-sol";
+    final String rate = "2.1234567890123456789";
+    mvc.perform(price(page, model, rate)).andExpect(status().isOk());
+    mvc.perform(price(page, "", "0")).andExpect(status().isOk());
+    mvc.perform(price(page, model, "-1")).andExpect(status().isBadRequest());
+    mvc.perform(price(page, model, "1e100")).andExpect(status().isBadRequest());
+    mvc.perform(price(page, "unlisted", "1")).andExpect(status().isBadRequest());
+    mvc.perform(price(page, model, "1").session(new MockHttpSession()))
+        .andExpect(status().isForbidden());
+    final TokenCost saved = pricing.cost("codex", model).orElseThrow();
+    assertThat(saved.costPerInputToken()).isEqualByComparingTo("0.0000021234567890123456789");
+    assertThat(saved.costPerCachedToken()).isEqualByComparingTo("0.00000015");
+    assertThat(saved.costPerOutputToken()).isEqualByComparingTo("0.000012");
+    assertThat(pricing.cost("codex", "").orElseThrow().costPerInputToken()).isZero();
+    assertThat(pricing.cost("codex", "unlisted")).isEmpty();
+    assertThat(cli.loadCliSettings()).isEqualTo(before);
+    mvc.perform(get("/settings")).andExpect(content().string(containsString(rate)));
+    verify(harness, never()).start(any());
+  }
+
+  private static MockHttpServletRequestBuilder price(MvcResult page, String model, String input) {
+    return submit(page, PRICING).param("harness", "codex").param("model", model)
+        .param("input", input).param("cached", "0.15").param("output", "12");
+  }
+
+  @Test
+  void streamsSourcedRatesWithoutSavingOrSendingIdentity(@Autowired MockMvc mvc,
+      @Autowired ModelPricingService pricing) throws Exception {
+    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+    final Optional<TokenCost> before = pricing.cost("codex", ASTRA);
+    doReturn(true).when(harness).enabled();
+    mvc.perform(post(SUGGEST).param("harness", "codex").param("model", ASTRA))
+        .andExpect(status().isForbidden());
+    mvc.perform(suggest(page)).andExpect(content().string(containsString("\"error\"")));
+    verify(harness, never()).start(any());
+    connected();
+    doAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+      assertThat(request.prompt()).contains("ChatGPT Pro", ASTRA, "gpt-6-luna")
+          .doesNotContain("private@example.com", "private ticket");
+      request.progress().accept(new HarnessProgress(OptionalInt.of(30), "Checking prices"));
+      return completed(SUGGESTION);
+    }).when(harness).start(any());
+    final String events = mvc.perform(suggest(page).param("title", "private ticket"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(events).containsSubsequence("Checking prices", "\"result\"",
+        "9.01234567890123456789", "https://provider.example/pricing");
+    assertThat(pricing.cost("codex", ASTRA)).isEqualTo(before);
+  }
+
+  @Test
+  void rejectsUnsupportedInvalidAndTimedOutRates(@Autowired MockMvc mvc,
+      @Autowired ModelPricingService pricing) throws Exception {
+    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+    final Optional<TokenCost> before = pricing.cost("codex", ASTRA);
+    connected();
+    for (final String reply : List.of("bad json", "{\"unsupported\":true}",
+        SUGGESTION.replace(ASTRA, "gpt-6-luna"), SUGGESTION.replace("0.2", "-1"),
+        SUGGESTION.replace("https:", "javascript:"), SUGGESTION + "{}")) {
+      doReturn(completed(reply)).when(harness).start(any());
+      mvc.perform(suggest(page)).andExpect(content().string(containsString("\"error\"")));
+    }
+    final HarnessRun slow = mock(HarnessRun.class);
+    when(slow.completion()).thenReturn(new CompletableFuture<>());
+    doReturn(Duration.ofMillis(1)).when(harness).runTimeout();
+    doReturn(slow).when(harness).start(any());
+    mvc.perform(suggest(page)).andExpect(content().string(containsString("timed out")));
+    verify(slow).cancel();
+    assertThat(pricing.cost("codex", ASTRA)).isEqualTo(before);
+  }
+
+  private void connected() {
+    doReturn(true).when(harness).enabled();
+    final QuotaAccount account = new QuotaAccount(Optional.of("ChatGPT Pro"),
+        Optional.of("private@example.com"));
+    when(quotas.remaining(harness)).thenReturn(List.of(
+        new HarnessQuota.Percent("5h", BigDecimal.TEN, Optional.empty(), account)));
+  }
+
+  private static MockHttpServletRequestBuilder suggest(MvcResult page) {
+    return submit(page, SUGGEST).param("harness", "codex").param("model", ASTRA);
+  }
+
+  private static HarnessRun completed(String reply) {
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(CompletableFuture.completedFuture(
+        new HarnessResult(reply, Optional.empty(), Optional.empty())));
+    return run;
   }
 
   @Test
