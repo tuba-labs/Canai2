@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -93,8 +94,7 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 @SpringBootTest
 @AutoConfigureMockMvc
 class TicketRegistrationControllerTest {
-  private static final String DEFAULT_PRIORITY =
-      "(?s).*<option value=\"MEDIUM\"\\s+selected=\"selected\">Medium</option>.*";
+  private static final String DEFAULT_PRIORITY = priorityOption("Medium", "↑↑", true);
 
   @TempDir
   static Path runtime;
@@ -181,7 +181,10 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(not(containsString("<h1"))))
         .andExpect(content().string(containsString("action=\"/r/support/tickets\"")))
+        .andExpect(content().string(matchesPattern(priorityOption("Low", "↑", false))))
         .andExpect(content().string(matchesPattern(DEFAULT_PRIORITY)))
+        .andExpect(content().string(matchesPattern(priorityOption("High", "↑↑↑", false))))
+        .andExpect(content().string(matchesPattern(priorityOption("Emergency", "★", false))))
         .andExpect(content().string(containsString("canai/{ticketId}_")))
         .andExpect(content().string(matchesPattern(
             "(?s).*id=\"ticket-branch-name\"[^>]*value=\"\".*")))
@@ -810,6 +813,7 @@ class TicketRegistrationControllerTest {
         .andReturn();
     mvc.perform(get(path))
         .andExpect(status().isOk())
+        .andExpect(content().string(matchesPattern(priorityOption("Low", "↑", true))))
         .andExpect(content().string(containsString("<strong>Details</strong>")));
 
     tickets.saveTicket(ticket.toBuilder().title("Edited concurrently").build());
@@ -1241,6 +1245,14 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Could not register the ticket.")))
         .andExpect(content().string(containsString("Keep this title")))
         .andExpect(content().string(containsString("Keep this description.")));
+  }
+
+  private static String priorityOption(String label, String icon, boolean selected) {
+    final String value = label.toUpperCase(Locale.ROOT);
+    final String selection = selected ? "\\s+selected=\"selected\"" : "";
+    return "(?s).*<option value=\"" + value + "\"" + selection + ">\\s*" + label
+        + "\\s*<span class=\"ticket-priority-icon\"[^>]*data-priority=\"" + value + "\">"
+        + "\\s*" + icon + "\\s*</span>\\s*</option>.*";
   }
 
   private static TicketService services(BoardBaseService boards, BoardTicketManager all, String id)
