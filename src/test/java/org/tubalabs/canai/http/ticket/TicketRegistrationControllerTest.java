@@ -76,6 +76,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
@@ -538,6 +539,57 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void approvesOnlyCheckedManualTestsAndIgnoresAnEmptySelection(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("approvals", "Approvals", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("approvals").orElseThrow());
+    final TicketDbo first = manualTicket(store, "First");
+    final TicketDbo second = manualTicket(store, "Second");
+    final TicketDbo unchecked = manualTicket(store, "Unchecked");
+    final UUID failed = store.goals().list(unchecked.id(), false).getFirst().id();
+    final TicketTestableGoalTestDbo before = store.testResponses().record(unchecked.id(), failed,
+        1, "Tester", TestResult.FAILED, "Missing file");
+    final String board = "/r/approvals/";
+    final String action = board + "tickets/approve-all";
+    final MvcResult page = mvc.perform(get(board)).andExpect(status().isOk()).andReturn();
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("id=\"approve-tests\"", "action=\"" + action + "\"",
+        "name=\"ticketToken\"", "Approve all</button>", "Release Candidate");
+    for (final TicketDbo ticket : List.of(first, second, unchecked)) {
+      assertThat(html).containsPattern("<input type=\"checkbox\"[^>]*form=\"approve-tests\""
+          + "[^>]*name=\"selected\"[^>]*value=\"" + ticket.id() + ":1\"");
+    }
+    mvc.perform(post(action).param("selected", first.id() + ":1"))
+        .andExpect(status().isForbidden());
+    mvc.perform(withToken(post(action), page)).andExpect(redirectedUrl(board));
+    mvc.perform(get(board)).andExpect(content().string(matchesPattern("(?s).*(\\[0/2].*){3}")));
+
+    mvc.perform(withToken(post(action), page).principal(() -> "Reviewer")
+        .param("selected", first.id() + ":1", second.id() + ":1")).andExpect(redirectedUrl(board));
+    for (final TicketDbo ticket : List.of(first, second)) {
+      mvc.perform(get(board + "tickets/" + ticket.id())).andExpect(status().isOk())
+          .andExpect(content().string(matchesPattern("(?s).*(Result · Yes.*){2}")));
+      assertThat(store.tickets().find(ticket.id())).contains(ticket);
+      for (final TicketTestableGoalDbo goal : store.goals().list(ticket.id(), false)) {
+        assertThat(store.testResponses().find(ticket.id(), goal.id(), 1).orElseThrow()
+            .testedByUserId()).isEqualTo("Reviewer");
+      }
+    }
+    assertThat(store.testResponses().forIteration(unchecked.id(), store.goals()
+        .list(unchecked.id(), false).stream().map(TicketTestableGoalDbo::id).toList(), 1))
+        .containsExactly(before);
+  }
+
+  private static TicketDbo manualTicket(TicketGitRepoStorage store, String title) {
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft(title, "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    store.goals().add(ticket.id(), 0, "Tester", "Export succeeds");
+    store.goals().add(ticket.id(), 1, "Tester", "File opens");
+    return store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST).build());
+  }
+
+  @Test
   void estimatesAllAttemptsWithCurrentRatesAndRoundsOnce(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired ModelPricingService pricing) throws Exception {
@@ -595,7 +647,8 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/manual-test/"))
         .andExpect(status().isOk())
         .andExpect(content().string(matchesPattern("(?s).*data-stage=\"MANUAL_TEST\"[^>]*>"
-            + ".*class=\"lane-toolbar\"[^>]*>\\s*<a[^>]*href=\"" + path + "\".*")));
+            + ".*class=\"lane-toolbar\"[^>]*>\\s*<input[^>]*>\\s*<button[^>]*>Approve all"
+            + "</button>\\s*<a[^>]*href=\"" + path + "\".*")));
 
     mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Manual testing is incomplete")))

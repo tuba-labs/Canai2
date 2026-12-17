@@ -20,6 +20,9 @@ public interface TicketTestResponseService {
   TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int responseVersion,
       String userId, TestResult result, String comment, List<TicketAttachmentUpload> uploads);
 
+  /** Pass unanswered active goals. Returns true only if there are goals and all now pass. */
+  boolean approveUnanswered(TicketId ticket, int responseVersion, String userId);
+
   Optional<TicketTestableGoalTestDbo> find(TicketId ticket, UUID goal, int responseVersion);
 
   List<TicketTestableGoalTestDbo> history(TicketId ticket, Collection<UUID> goals);

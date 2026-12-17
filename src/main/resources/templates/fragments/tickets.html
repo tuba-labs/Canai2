@@ -11,12 +11,17 @@
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
   <h2 th:id="${stage + '-title'}"
       th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
-  <div class="lane-toolbar" role="group" aria-label="Manual test actions"
-       th:if="${stage == 'MANUAL_TEST' && activeRelease == null}">
-    <a class="secondary-action" th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
+  <form class="lane-toolbar" id="approve-tests" method="post" aria-label="Manual test actions"
+        th:if="${stage == 'MANUAL_TEST'}"
+        th:action="@{/r/{id}/tickets/approve-all(id=${board.id})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <button class="secondary-action" type="submit"
+            title="Mark unanswered goals on checked tickets as Yes">Approve all</button>
+    <a class="secondary-action" th:if="${activeRelease == null}"
+       th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       Release Candidate
     </a>
-  </div>
+  </form>
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
@@ -77,7 +82,8 @@
               th:attr="aria-label=|${card.goals.passed} of ${card.goals.total} goals passed|"
               th:text="|[${card.goals.passed}/${card.goals.total}]|"></span>
         <span th:unless="${card != null}" title="Goal results unavailable">—</span>
-        <input type="checkbox" autocomplete="off" th:value="${ticket.id.value}"
+        <input type="checkbox" autocomplete="off" form="approve-tests" name="selected"
+               th:value="|${ticket.id.value}:${ticket.responseVersion}|"
                th:attr="aria-label=|Select ticket ${ticket.id.value}|">
       </div>
     </footer>
