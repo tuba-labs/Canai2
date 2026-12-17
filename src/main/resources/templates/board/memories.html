@@ -9,10 +9,12 @@
   <div class="settings-shell">
     <nav class="settings-tabs memory-tabs" aria-label="Memories">
       <a th:href="@{/r/{id}/memories(id=${board.id})}"
-         th:attr="aria-current=${proposed ? null : 'page'}">Saved</a>
+         th:attr="aria-current=${proposed or memoryHistory != null ? null : 'page'}">Saved</a>
       <a th:href="@{/r/{id}/memories/proposals(id=${board.id})}"
          th:attr="aria-current=${proposed ? 'page' : null}"
          th:text="${pendingCount == 0 ? 'Proposed' : 'Proposed (' + pendingCount + ')'}">Proposed</a>
+      <a th:href="@{/r/{id}/memories/history(id=${board.id})}"
+         th:attr="aria-current=${memoryHistory != null ? 'page' : null}">History</a>
     </nav>
     <div class="settings-pane">
       <p class="board-form-error" role="alert" th:if="${memoryError != null}"
@@ -24,7 +26,13 @@
         <section th:if="${review != null}" class="settings-group"
                  th:replace="~{fragments/memories :: review}"></section>
       </th:block>
-      <th:block th:unless="${proposed}">
+      <th:block th:if="${memoryHistory != null}">
+        <p class="settings-note" th:if="${#lists.isEmpty(memoryHistory)}">No reviewed proposals.</p>
+        <th:block th:each="item : ${memoryHistory}">
+          <section th:replace="~{fragments/memories :: history(${item})}"></section>
+        </th:block>
+      </th:block>
+      <th:block th:if="${!proposed and memoryHistory == null}">
         <div class="board-actions" th:unless="${creating == true}">
           <a class="secondary-action" th:href="@{/r/{id}/memories/new(id=${board.id})}">New memory</a>
         </div>

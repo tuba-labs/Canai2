@@ -7,6 +7,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -29,6 +30,7 @@ class TicketImplementation {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final GitTicketWorkspace git;
+  private final BoardMemoryManager memories;
 
   void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
     final TicketDbo ticket = execution.ticket();
@@ -56,7 +58,7 @@ class TicketImplementation {
 
   private void apply(TicketExecution execution, Path board, Checkout checkout, long entry,
       PromptWork context, Result result, Optional<UUID> rework) {
-    if (!(result.reply() instanceof PromptReply.Implementation)) {
+    if (!(result.reply() instanceof PromptReply.Implementation work)) {
       TicketStepOutcome.park(execution, result);
       return;
     }
@@ -80,6 +82,10 @@ class TicketImplementation {
     hooks.run(execution, TicketHook.END_IMPLEMENTATION, entry, checkout.directory(), context);
     TicketExecution.checkInterrupted();
     execution.owned(() -> {
+      if (!work.proposedMemories().isEmpty()) {
+        memories.suggestionsForBoard(execution.board())
+            .submitAll(work.proposedMemories(), Optional.of(execution.id()));
+      }
       final TicketDbo next = execution.ticket().toBuilder().ready(true)
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
       return execution.store().beginIntegration(next, new TicketMergeDbo(execution.id(),

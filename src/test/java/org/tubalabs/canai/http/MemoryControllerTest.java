@@ -26,12 +26,21 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -85,6 +94,62 @@ class MemoryControllerTest {
         proposed));
     mvc.perform(get(MEMORIES + "/proposals")).andExpect(status().isOk())
         .andExpect(content().string(containsString("No pending proposals.")));
+  }
+
+  @Test
+  void reviewsIndividualProposalsInlineAndRetainsTheHistoryAfterArchive(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager memories,
+      @Autowired BoardTicketManager manager) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/review/checkout"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: review
+        name: Review
+        gitPath: fixture
+        """);
+    final BoardBaseDbo board = boards.find("review").orElseThrow();
+    final TicketService tickets = manager.forBoard(board).tickets();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo draft = tickets.createTicket(new TicketDraft("Filters", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo test = tickets.saveTicket(draft.toBuilder().status(TicketStatus.TEST).build());
+    final Optional<TicketId> origin = Optional.of(test.id());
+    final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
+    final MemoryDbo saved = MemoryDbo.draft("filters.md", List.of("UI"), "Existing text.");
+    memories.forBoard(board).saveMemory(saved);
+    final UUID reject = suggestions.submit(new MemoryProposal.Create("notes.md", List.of(),
+        "One-off note."), origin);
+    final UUID accept = suggestions.submit(new MemoryProposal.Update("filters.md",
+        List.of("UX"), List.of(), "Proposed <filter> rule."), origin);
+    final String detail = "/r/review/tickets/" + test.id();
+    final String library = "/r/review/memories";
+    final String actions = library + "/proposals/";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(detail).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Reviewed memories 0/2", "One-off note.", "Existing text.",
+        "Proposed &lt;filter&gt; rule.", "memory-body-" + reject, "memory-body-" + accept,
+        "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"");
+    mvc.perform(post(actions + accept + "/accept").session(session)
+        .param("token", token).param("ticket", test.id().value()).param("mode", "MERGE")
+        .param("revision", saved.revision()).param("body", "Edited rule."))
+        .andExpect(redirectedUrl(detail + "#memory-proposals"));
+    mvc.perform(get("/r/review/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Reviewed memories 1/2")));
+    mvc.perform(post(actions + reject + "/reject").session(session)
+        .param("token", token).param("ticket", test.id().value()))
+        .andExpect(redirectedUrl(detail + "#memory-proposals"));
+    mvc.perform(get(detail)).andExpect(content().string(containsString("Reviewed memories 2/2")));
+    assertThat(memories.forBoard(board).find("notes.md")).isEmpty();
+    assertThat(memories.forBoard(board).find("filters.md").orElseThrow().memory())
+        .isEqualTo("Edited rule.");
+    tickets.saveTicket(test.toBuilder().status(TicketStatus.DONE).build());
+    final String history = mvc.perform(get(library + "/history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(history).contains("Accepted", "Rejected", "One-off note.", detail,
+        "Proposed &lt;filter&gt; rule.", "Edited rule.", "<time", "Add categories · UX")
+        .doesNotContain("data-memory-editor");
   }
 
   @Test

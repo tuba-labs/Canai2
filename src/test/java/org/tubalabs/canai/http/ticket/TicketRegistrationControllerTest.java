@@ -372,7 +372,8 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo merge = store.prompts().create(ticket.id(),
         PromptType.MERGE, engine, "Private merge", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), work.id(), true, """
-        {"outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending."}
+        {"outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending.",
+         "proposedMemories":[]}
         """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
         Optional.of(new RunTiming(90000, 30000, 5000, OptionalLong.of(50000),
             OptionalLong.of(42000)))));

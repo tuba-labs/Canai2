@@ -19,6 +19,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
@@ -48,6 +49,7 @@ import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 class BoardController {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
+  private final BoardMemoryManager memories;
   private final StartupChecks startup;
   private final TicketActionManager actions;
   private final BoardReadiness readiness;
@@ -105,6 +107,13 @@ class BoardController {
       }
       model.addAttribute("ticketAttention", attention);
       model.addAttribute("manualTests", manualTests(repository, active));
+      if (active.stream().anyMatch(ticket -> ticket.status() == TicketStatus.TEST)) {
+        try {
+          model.addAttribute("reviewCounts", memories.suggestionsForBoard(board).counts());
+        } catch (final IOException e) {
+          log.warn("Could not load memory review counts for {}", id, e);
+        }
+      }
       model.addAttribute("estimates", progress.forBoard(id));
       final TicketMetadata release = showRelease(repository, active, model);
       model.addAttribute("ticketsByStatus", active.stream()

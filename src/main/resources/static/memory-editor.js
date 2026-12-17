@@ -1,12 +1,11 @@
-const editor = document.querySelector("[data-memory-body]");
-
-if (editor) {
-  const metrics = document.querySelector("[data-fact-limit]");
+for (const editor of document.querySelectorAll("[data-memory-body]")) {
+  const scope = editor.closest(".memory-review") ?? editor.form;
+  const metrics = scope.querySelector("[data-fact-limit]");
   const factLimit = Number(metrics.dataset.factLimit);
   const count = metrics.querySelector("[data-memory-count]");
   const fact = metrics.querySelector("[data-memory-fact]");
   const reference = metrics.querySelector("[data-memory-reference]");
-  const preview = document.querySelector("[data-memory-preview]");
+  const preview = scope.querySelector("[data-memory-preview]");
   const summary = preview.querySelector("[data-memory-summary]");
 
   function showPreview() {
@@ -20,13 +19,12 @@ if (editor) {
     summary.textContent = body.split("\n", 1)[0];
   }
 
-  const mode = document.querySelector("#memory-mode");
+  const mode = scope.querySelector("select[name=mode]");
   if (mode) {
-    const appended = document.querySelector("[data-memory-appended]").textContent;
-    const proposed = document.querySelector("[data-memory-proposed]").textContent;
-    const saved = document.querySelector("[data-memory-saved]").textContent;
+    const appended = scope.querySelector("[data-memory-appended]").textContent;
+    const proposed = scope.querySelector("[data-memory-proposed]").textContent;
     let previous = mode.value;
-    let draft = previous === "MERGE" ? editor.value : saved;
+    let draft = editor.value;
     editor.readOnly = previous !== "MERGE";
 
     mode.addEventListener("change", () => {
@@ -40,7 +38,7 @@ if (editor) {
     });
   }
 
-  const filename = document.querySelector("#memory-filename");
+  const filename = scope.querySelector("#memory-filename");
   if (filename) {
     const path = preview.querySelector("[data-memory-path]");
     filename.addEventListener("input", () => {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
@@ -47,6 +48,10 @@ public final class ResponseContract {
       if (!errors.isEmpty()) {
         throw new InvalidPromptReplyException(version + " reply: " + errors.stream()
             .map(ValidationMessage::getMessage).sorted().collect(Collectors.joining(", ")));
+      }
+      if (version.equals("implementation-v1")) {
+        reply.path("proposedMemories").forEach(item -> ((ObjectNode) item).put("operation",
+            "create"));
       }
       return JSON.treeToValue(reply, resultType(reply.path("outcome").asText()));
     } catch (final JsonProcessingException e) {

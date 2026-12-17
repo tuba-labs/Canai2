@@ -25,13 +25,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.tubalabs.canai.CanaiApplication;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @SpringBootTest(classes = {CanaiApplication.class, UiDemoConfiguration.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -76,6 +80,20 @@ class UiDemoApplicationTest {
   }
 
   @Test
+  void exposesOnlyAcceptedMemoryTextToLaterImplementations(@Autowired BoardBaseService boards,
+      @Autowired BoardTicketManager tickets, @Autowired BoardPromptManager prompts)
+      throws IOException {
+    final BoardBaseDbo board = boards.find("ui-demo").orElseThrow();
+    final TicketMetadata next = tickets.forBoard(board).tickets().listActive().stream()
+        .filter(item -> item.title().equals("To do · Draft")).findFirst().orElseThrow();
+    final String prompt = prompts.forBoard(board)
+        .render(PromptType.IMPLEMENTATION, new PromptInput.Saved(next.id())).text();
+    assertThat(prompt).contains("Shift changes often reuse the same workstation.")
+        .doesNotContain("Clear personal filters when signing out", "passed six filter tests",
+            "operators can compare queues", "Keep focus on Clear");
+  }
+
+  @Test
   void showsSampleTimingsOnTheManualTestAndFailedRun(@Autowired BoardBaseService boards,
       @Autowired BoardTicketManager tickets, @Autowired MockMvc mvc) throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(boards.find("ui-demo").orElseThrow());
@@ -85,6 +103,9 @@ class UiDemoApplicationTest {
         .filter(item -> item.title().equals("Manual test · Awaiting results")).findFirst()
         .orElseThrow();
     mvc.perform(get(path + sample.id())).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Reviewed memories 2/4")))
+        .andExpect(content().string(containsString("board-filters.md")))
+        .andExpect(content().string(containsString("filter-focus.md")))
         .andExpect(content().string(containsString("3m 0s")))
         .andExpect(content().string(containsString("Breakdown by run (2)")));
     final TicketMetadata failed = active.stream()

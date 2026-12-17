@@ -1,10 +1,17 @@
 package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Decision;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Publication;
 import org.tubalabs.canai.board.ticket.TicketId;
 
@@ -12,38 +19,82 @@ import org.tubalabs.canai.board.ticket.TicketId;
 final class RepositoryMemorySuggestionService implements MemorySuggestionService {
   private final MemorySuggestionFiles files;
   private final MemoryService approved;
+  private Map<TicketId, Counts> counts;
 
   @Override
-  public synchronized UUID submit(MemoryProposal proposal, Optional<TicketId> ticket)
-      throws IOException {
-    proposal.validateCategories();
-    final long latest = files.list().stream().mapToLong(MemorySuggestionDbo::sequence)
-        .max().orElse(0);
-    final UUID id = UUID.randomUUID();
-    files.save(new MemorySuggestionDbo(id, Math.incrementExact(latest), ticket, proposal,
-        Optional.empty()));
-    return id;
+  public synchronized List<UUID> submitAll(List<MemoryProposal> proposals,
+      Optional<TicketId> ticket) throws IOException {
+    proposals.forEach(MemoryProposal::validateCategories);
+    final List<MemorySuggestionDbo> all = files.list();
+    final Map<MemoryProposal, UUID> existing = new HashMap<>();
+    // A retry may have a new exchange ID. Include both pending and completed reviews.
+    if (ticket.isPresent()) {
+      all.stream().filter(item -> item.ticket().equals(ticket))
+          .forEach(item -> existing.put(item.proposal(), item.id()));
+    }
+    long latest = all.isEmpty() ? 0 : all.getLast().sequence();
+    final List<UUID> ids = new ArrayList<>();
+    for (final MemoryProposal proposal : proposals) {
+      if (existing.containsKey(proposal)) {
+        ids.add(existing.get(proposal));
+        continue;
+      }
+      final UUID id = UUID.randomUUID();
+      latest = Math.incrementExact(latest);
+      files.save(new MemorySuggestionDbo(id, latest, ticket, proposal, Optional.empty(),
+          Optional.empty()));
+      counts = null;
+      existing.put(proposal, id);
+      ids.add(id);
+    }
+    return List.copyOf(ids);
   }
 
   @Override
   public synchronized Queue queue() throws IOException {
-    final List<MemorySuggestionDbo> pending = files.list();
+    final List<MemorySuggestionDbo> pending = pending();
     return new Queue(pending.size(), pending.stream().findFirst().map(this::review));
   }
 
   @Override
-  public synchronized void reject(UUID id) throws IOException {
-    final MemorySuggestionDbo suggestion = requireNext(id);
-    if (suggestion.publication().isPresent()) {
-      throw new MemoryReviewConflict("Finish the saved decision for this suggestion.");
-    }
-    files.remove(id);
+  public synchronized List<MemoryReview> pending(TicketId ticket) throws IOException {
+    return pending().stream().filter(item -> item.ticket().filter(ticket::equals).isPresent())
+        .map(this::review).toList();
   }
 
   @Override
-  public synchronized void accept(UUID id, String revision, MemoryReview.Edit edit)
-      throws IOException {
-    final MemorySuggestionDbo suggestion = requireNext(id);
+  public synchronized Map<TicketId, Counts> counts() throws IOException {
+    if (counts == null) {
+      final Map<TicketId, Counts> totals = new HashMap<>();
+      for (final MemorySuggestionDbo item : files.list()) {
+        item.ticket().ifPresent(ticket -> totals.merge(ticket,
+            new Counts(item.decision().isPresent() ? 1 : 0, 1), Counts::plus));
+      }
+      counts = Map.copyOf(totals);
+    }
+    return counts;
+  }
+
+  @Override
+  public synchronized List<MemorySuggestionDbo> history() throws IOException {
+    return files.list().stream().filter(item -> item.decision().isPresent())
+        .sorted(Comparator.comparing(item -> item.decision().orElseThrow().timestamp(),
+            Comparator.reverseOrder())).toList();
+  }
+
+  @Override
+  public synchronized void reject(UUID id, Optional<TicketId> ticket) throws IOException {
+    final MemorySuggestionDbo suggestion = requirePending(id, ticket);
+    if (suggestion.publication().isPresent()) {
+      throw new MemoryReviewConflict("Finish the saved decision for this suggestion.");
+    }
+    complete(suggestion, Outcome.REJECTED);
+  }
+
+  @Override
+  public synchronized void accept(UUID id, Optional<TicketId> ticket, String revision,
+      MemoryReview.Edit edit) throws IOException {
+    final MemorySuggestionDbo suggestion = requirePending(id, ticket);
     final Publication publication;
     if (suggestion.publication().isPresent()) {
       publication = suggestion.publication().orElseThrow();
@@ -61,16 +112,31 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
       files.save(suggestion.toBuilder().publication(Optional.empty()).build());
       throw e;
     }
-    files.remove(id);
+    complete(suggestion.toBuilder().publication(Optional.of(publication)).build(),
+        Outcome.ACCEPTED);
+  }
+
+  private void complete(MemorySuggestionDbo suggestion, Outcome outcome) throws IOException {
+    final Decision decision = new Decision(outcome, Instant.now());
+    files.save(suggestion.toBuilder().decision(Optional.of(decision)).build());
+    counts = null;
   }
 
   private MemoryReview review(MemorySuggestionDbo suggestion) {
     return new MemoryReview(suggestion, approved.find(suggestion.proposal().filename()));
   }
 
-  private MemorySuggestionDbo requireNext(UUID id) throws IOException {
-    return files.list().stream().findFirst().filter(suggestion -> suggestion.id().equals(id))
+  private List<MemorySuggestionDbo> pending() throws IOException {
+    return files.list().stream().filter(item -> item.decision().isEmpty()).toList();
+  }
+
+  private MemorySuggestionDbo requirePending(UUID id, Optional<TicketId> ticket)
+      throws IOException {
+    // Board reviews follow arrival order. A ticket can review any of its own pending items.
+    return pending().stream()
+        .filter(item -> ticket.isEmpty() || (item.ticket().equals(ticket) && item.id().equals(id)))
+        .findFirst().filter(item -> item.id().equals(id))
         .orElseThrow(() -> new MemoryReviewConflict(
-            "The review queue changed. Open the next item."));
+            "This proposal is no longer available. Refresh the review."));
   }
 }

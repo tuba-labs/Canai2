@@ -74,9 +74,11 @@ class UiDemoConfiguration {
           .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
       readiness.refresh(denied);
       boards.connect("UI Demo - Setup", "https://example.invalid/setup.git");
-      UiDemoMemories.seed(memories.forBoard(board), memories.suggestionsForBoard(board));
+      UiDemoMemories.seed(memories.forBoard(board));
       final UiDemoTickets fixtures = new UiDemoTickets(tickets.forBoard(board));
       final UiDemoTickets.Seeded seeded = fixtures.seed(prompts.forBoard(board));
+      UiDemoMemories.review(memories.suggestionsForBoard(board), prompts.forBoard(board),
+          seeded.manual());
       final String boardUrl = "http://127.0.0.1:" + web.getWebServer().getPort()
           + "/r/" + board.id() + "/";
       System.out.println("UI demo board " + boardUrl);

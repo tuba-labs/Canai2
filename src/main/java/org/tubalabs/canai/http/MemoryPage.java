@@ -5,21 +5,24 @@ import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.memories.MemoryDbo;
-import org.tubalabs.canai.board.memories.MemoryReview;
-import org.tubalabs.canai.board.memories.MemoryReview.Mode;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Queue;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
 @RequiredArgsConstructor
-class MemoryPage {
+@Slf4j
+public class MemoryPage {
   private final BoardMemoryManager memories;
 
   ModelAndView saved(BoardBaseDbo board, HttpSession session, String filename) throws IOException {
@@ -63,29 +66,38 @@ class MemoryPage {
 
   ModelAndView proposed(BoardBaseDbo board, HttpSession session) throws IOException {
     final Queue queue = memories.suggestionsForBoard(board).queue();
-    final ModelAndView page = page(board, session, true, queue);
-    queue.next().ifPresent(review -> addReview(page, review));
-    return page;
+    return page(board, session, true, queue).addObject("review", queue.next().orElse(null));
+  }
+
+  ModelAndView history(BoardBaseDbo board, HttpSession session) throws IOException {
+    final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
+    return page(board, session, false, suggestions.queue())
+        .addObject("memoryHistory", suggestions.history());
+  }
+
+  public void ticketReviews(ModelAndView view, BoardBaseDbo board, TicketId ticket) {
+    try {
+      final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
+      view.addObject("memoryReviews", suggestions.pending(ticket))
+          .addObject("memoryCounts", suggestions.counts().getOrDefault(ticket, Counts.NONE));
+      editor(view);
+    } catch (final IOException e) {
+      log.warn("Could not load memory proposals for {}", ticket, e);
+      view.addObject("memoryError", "Memory proposals are unavailable.");
+    }
   }
 
   private static ModelAndView page(BoardBaseDbo board, HttpSession session, boolean proposed,
       Queue queue) {
-    return new ModelAndView("board/memories")
+    return editor(new ModelAndView("board/memories"))
         .addObject("board", board)
         .addObject("token", FormToken.forSession(session))
         .addObject("proposed", proposed)
-        .addObject("pendingCount", queue.size())
-        .addObject("factLimit", MemoryDbo.FACT_CHARACTER_LIMIT)
-        .addObject("memoryDirectory", CanaiDirectory.NAME + "/memories/");
+        .addObject("pendingCount", queue.size());
   }
 
-  private static void addReview(ModelAndView page, MemoryReview review) {
-    final boolean existing = review.saved().isPresent();
-    final String body = existing ? review.appendedBody() : review.suggestion().proposal().content();
-    page.addObject("review", review)
-        .addObject("saved", review.saved().orElse(null))
-        .addObject("categoryChange", review.categoryRequest().orElse(null))
-        .addObject("mode", existing ? Mode.APPEND : Mode.NEW)
-        .addObject("body", body);
+  private static ModelAndView editor(ModelAndView view) {
+    return view.addObject("factLimit", MemoryDbo.FACT_CHARACTER_LIMIT)
+        .addObject("memoryDirectory", CanaiDirectory.NAME + "/memories/");
   }
 }

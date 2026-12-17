@@ -650,6 +650,8 @@ h1 {
   overflow-wrap: anywhere;
 }
 .memory-page h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.memory-review { overflow-wrap: anywhere; }
+.memory-review-actions { flex-wrap: wrap; gap: .45rem; }
 .memory-editor { margin-block: .65rem; }
 .memory-editor > label { display: block; }
 .memory-editor textarea {

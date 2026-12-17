@@ -15,14 +15,16 @@ public final class PromptContracts {
   private final Map<ReplyKind, ReplySchema> schemas = new EnumMap<>(ReplyKind.class);
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
-  private final ResponseContract implementationV2;
+  private final List<ResponseContract> previousImplementations;
   private final ResponseContract mergeV1;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
-    implementationV2 = new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v2",
-        ReplySchema.read("implementation-v2").withWorkflowOutcomes(questions, failure).json());
+    previousImplementations = List.of(
+        previousImplementation("implementation-v3", questions, failure),
+        previousImplementation("implementation-v2", questions, failure),
+        previousImplementation("implementation-v1", questions, failure));
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
@@ -57,13 +59,23 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
-    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, implementationV2)) {
-      return implementationV2;
+    if (kind == ReplyKind.IMPLEMENTATION) {
+      for (final ResponseContract previous : previousImplementations) {
+        if (matches(prompt, previous)) {
+          return previous;
+        }
+      }
     }
     if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
       return mergeV1;
     }
     return forRequest(kind, List.of(), List.of());
+  }
+
+  private static ResponseContract previousImplementation(String version, ReplySchema questions,
+      ReplySchema failure) throws IOException {
+    return new ResponseContract(ReplyKind.IMPLEMENTATION, version,
+        ReplySchema.read(version).withWorkflowOutcomes(questions, failure).json());
   }
 
   private static boolean matches(String prompt, ResponseContract contract) {
@@ -89,7 +101,7 @@ public final class PromptContracts {
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
       case REWRITE, MERGE -> "-v2";
-      case IMPLEMENTATION -> "-v3";
+      case IMPLEMENTATION -> "-v4";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;
