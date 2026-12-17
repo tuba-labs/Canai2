@@ -213,7 +213,12 @@ h1 {
   gap: .5rem;
   margin-inline-start: auto;
 }
-.running-placement { display: none; }
+#running-toggle[hidden] { display: none; }
+#running-toggle[aria-expanded="true"] {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--selected);
+}
 
 .board-back-link {
   display: inline-flex;
@@ -350,6 +355,7 @@ h1 {
 }
 
 .lanes > .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
+.board-running[hidden] { display: none; }
 
 .ticket-input-preview { margin-top: .5rem; }
 .ticket-halt { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .45rem; }
@@ -1274,11 +1280,13 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 .ticket-rewrite-review .settings-actions { gap: .5rem; padding-bottom: 0; }
 #ticket-rewrite[hidden], [data-rewrite-apply][hidden] { display: none; }
 
-@media (max-width: 900px) {
-  .with-running {
+@media (640px < width <= 900px) {
+  .lanes:has(> .board-running:not([hidden])) {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+@media (max-width: 900px) {
   .ticket-editor-layout { grid-template-columns: minmax(0, 1fr); }
   .ticket-editor-sidebar {
     --settings-label-width: inherit;
