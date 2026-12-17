@@ -121,10 +121,13 @@
               <select id="ticket-priority" name="priority" required th:disabled="${writeProtected == true}"
                       th:attr="aria-invalid=${invalid ? 'true' : null},
                                aria-describedby=${invalid ? 'ticket-priority-error' : null}">
+                <button type="button"><selectedcontent></selectedcontent></button>
                 <option value="" disabled selected th:if="${invalid}">Choose a priority</option>
                 <option th:each="level : ${priorities}" th:value="${level.name()}"
-                        th:selected="${!invalid && form.priority == level.name()}"
-                        th:text="${#strings.capitalize(#strings.toLowerCase(level.name()))}"></option>
+                        th:selected="${!invalid && form.priority == level.name()}">
+                  [[${#strings.capitalize(#strings.toLowerCase(level.name()))}]]
+                  <span th:replace="~{fragments/tickets :: priorityIcon(${level})}"></span>
+                </option>
               </select>
               <p id="ticket-priority-error" class="settings-note field-error" role="alert"
                  th:if="${invalid}">Choose one of the available priorities.</p>
