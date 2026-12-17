@@ -46,13 +46,14 @@
                            aria-describedby=${invalid ? 'running-error' : 'running-help'}">
             <option value="SWIMLANE">Swimlane</option>
             <option value="FIRST_COLUMN">Firstcolumn</option>
+            <option value="BEFORE_NEEDS_INPUT">Before Needs input</option>
             <option value="LAST_COLUMN">Lastcolumn</option>
           </select>
           <p class="settings-note field-error" id="running-error" th:if="${invalid}">
             Choose a Running placement from the list.
           </p>
           <p class="settings-note" id="running-help">
-            Show running tickets above the columns or in the first or last column for everyone on this board.
+            Choose where everyone on this board sees running tickets.
           </p>
         </div>
       </div>

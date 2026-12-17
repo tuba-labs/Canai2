@@ -105,6 +105,9 @@
         <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
       </th:block>
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>
+      <th:block th:if="${placement == 'BEFORE_NEEDS_INPUT'}">
+        <section th:replace="~{fragments/tickets :: lane('RUNNING', 'Running', ${running})}"></section>
+      </th:block>
       <section th:replace="~{fragments/tickets :: lane(
           'NEEDS_INPUT', 'Needs input', ${ticketsByStatus['NEEDS_INPUT']})}"></section>
       <section th:replace="~{fragments/tickets :: lane(

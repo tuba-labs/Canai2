@@ -122,6 +122,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString(
             "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
         .andExpect(content().string(containsString(">Firstcolumn</option>")))
+        .andExpect(content().string(containsString(
+            "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
         .andExpect(content().string(containsString("Ticket defaults")))
         .andExpect(content().string(containsString("Mark ready")))
@@ -198,6 +200,12 @@ class BoardSettingsControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose different testing and deployment branches.")));
     assertThat(settings.loadActualSettings(board)).contains(overrides);
+
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "BEFORE_NEEDS_INPUT"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS));
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(
+            "value=\"BEFORE_NEEDS_INPUT\" selected=\"selected\">Before Needs input</option>")));
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("_markReadyByDefault", "on")

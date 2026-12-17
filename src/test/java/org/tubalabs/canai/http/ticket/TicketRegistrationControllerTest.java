@@ -816,26 +816,36 @@ class TicketRegistrationControllerTest {
     registerBoard("layout", "Layout", true);
     registerBoard("unchanged", "Unchanged", true);
     final BoardBaseDbo board = boards.find("layout").orElseThrow();
-    final TicketService tickets = all.forBoard(board).tickets();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketService tickets = store.tickets();
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDbo initial = tickets.createTicket(new TicketDraft("Update layout", "",
         TicketPriority.MEDIUM, false, engine, engine));
     final TicketDbo running = tickets.saveTicket(initial.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketDbo waiting = tickets.createTicket(new TicketDraft("Waiting for input", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketDbo designing = tickets.saveTicket(waiting.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    store.input().request(designing.id(), designing.version(), "Which regions?");
     final String stage = "data-stage=\"RUNNING\"";
     final String lanes = "class=\"lanes";
     final String todo = "data-stage=\"TODO\"";
     final String manual = "data-stage=\"MANUAL_TEST\"";
-    for (final RunningPlacement placement : List.of(RunningPlacement.FIRST_COLUMN,
-        RunningPlacement.LAST_COLUMN, RunningPlacement.SWIMLANE)) {
+    for (final RunningPlacement placement : RunningPlacement.values()) {
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
           .runningPlacement(Optional.of(placement)).build());
       final String html = mvc.perform(get("/r/layout/")).andExpect(status().isOk())
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
-          .containsOnlyOnce("data-progress-ticket=\"" + running.id() + "\"");
+          .containsOnlyOnce("data-progress-ticket=")
+          .contains("data-progress-ticket=\"" + running.id() + "\"",
+              "data-progress-url=\"/r/layout/progress\"");
       switch (placement) {
         case FIRST_COLUMN -> assertThat(html).containsSubsequence(lanes, stage, todo, manual);
+        case BEFORE_NEEDS_INPUT -> assertThat(html).containsSubsequence(lanes, todo, stage,
+            "Update layout", "Implementing", "data-stage=\"NEEDS_INPUT\"", "Needs input (1)",
+            "Waiting for input", "Which regions?", manual);
         case LAST_COLUMN -> assertThat(html).containsSubsequence(lanes, todo, manual, stage);
         case SWIMLANE -> assertThat(html).containsSubsequence(stage, lanes, todo, manual);
       }

@@ -294,6 +294,7 @@ h1 {
   background: #72847c;
 }
 
+[data-stage="RUNNING"] h2::before { background: #447d9b; }
 [data-stage="NEEDS_INPUT"] h2::before { background: #a76325; }
 [data-stage="MANUAL_TEST"] h2::before { background: #8c76a8; }
 
