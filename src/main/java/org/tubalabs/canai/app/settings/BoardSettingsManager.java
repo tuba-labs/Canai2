@@ -15,7 +15,10 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 public class BoardSettingsManager {
   public static final int MIN_PARALLELISM = BoardSettingsResolver.MIN_PARALLELISM;
   public static final int MAX_PARALLELISM = BoardSettingsResolver.MAX_PARALLELISM;
-  public static final int DEFAULT_PARALLELISM = BoardSettingsResolver.DEFAULT_PARALLELISM;
+  public static final int DEFAULT_WRITE_PARALLELISM =
+      BoardSettingsResolver.DEFAULT_WRITE_PARALLELISM;
+  public static final int DEFAULT_READ_ONLY_PARALLELISM =
+      BoardSettingsResolver.DEFAULT_READ_ONLY_PARALLELISM;
   public static final int DEFAULT_RECOVERY_TIMEOUT_SECONDS =
       BoardSettingsResolver.DEFAULT_RECOVERY_TIMEOUT_SECONDS;
   public static final int DEFAULT_HOOK_TIMEOUT_SECONDS =

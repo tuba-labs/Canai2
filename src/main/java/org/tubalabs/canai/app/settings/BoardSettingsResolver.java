@@ -11,7 +11,8 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 class BoardSettingsResolver {
   static final int MIN_PARALLELISM = 1;
   static final int MAX_PARALLELISM = 10;
-  static final int DEFAULT_PARALLELISM = 1;
+  static final int DEFAULT_WRITE_PARALLELISM = 1;
+  static final int DEFAULT_READ_ONLY_PARALLELISM = 5;
   static final int DEFAULT_RECOVERY_TIMEOUT_SECONDS = 300;
   static final int DEFAULT_HOOK_TIMEOUT_SECONDS = 30;
 
@@ -45,13 +46,18 @@ class BoardSettingsResolver {
   }
 
   private static void validateScheduling(BoardSettingsDbo settings) {
-    final int parallelism = settings.maxParallelism().orElse(DEFAULT_PARALLELISM);
-    if (parallelism < MIN_PARALLELISM || parallelism > MAX_PARALLELISM) {
-      throw new IllegalArgumentException(
-          "Max parallelism must be between " + MIN_PARALLELISM + " and " + MAX_PARALLELISM + ".");
-    }
+    settings.writeParallelism().ifPresent(value -> requireParallelism(value, "Write parallelism"));
+    settings.readOnlyParallelism().ifPresent(value ->
+        requireParallelism(value, "Read-only parallelism"));
     settings.recoveryTimeoutSeconds().ifPresent(value -> requirePositive(value, "Recovery timeout"));
     settings.hookTimeoutSeconds().ifPresent(value -> requirePositive(value, "Hook timeout"));
+  }
+
+  private static void requireParallelism(int value, String label) {
+    if (value < MIN_PARALLELISM || value > MAX_PARALLELISM) {
+      throw new IllegalArgumentException(
+          label + " must be between " + MIN_PARALLELISM + " and " + MAX_PARALLELISM + ".");
+    }
   }
 
   private static void requirePositive(int seconds, String label) {
@@ -61,13 +67,18 @@ class BoardSettingsResolver {
   }
 
   static BoardSettingsDbo boardFields(BoardSettingsDbo settings) {
-    return settings.toBuilder().maxParallelism(Optional.empty()).hookTimeoutSeconds(Optional.empty())
+    return settings.toBuilder().writeParallelism(Optional.empty())
+        .readOnlyParallelism(Optional.empty()).hookTimeoutSeconds(Optional.empty())
         .build();
   }
 
   static BoardSettingsDbo withDefaultParallelism(BoardSettingsDbo settings) {
-    return settings.maxParallelism().isPresent() ? settings
-        : settings.toBuilder().maxParallelism(Optional.of(DEFAULT_PARALLELISM)).build();
+    return settings.toBuilder()
+        .writeParallelism(settings.writeParallelism()
+            .or(() -> Optional.of(DEFAULT_WRITE_PARALLELISM)))
+        .readOnlyParallelism(settings.readOnlyParallelism()
+            .or(() -> Optional.of(DEFAULT_READ_ONLY_PARALLELISM)))
+        .build();
   }
 
   static BoardSettingsDbo overlay(BoardSettingsDbo defaults, BoardSettingsDbo overrides) {

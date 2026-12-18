@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
@@ -39,6 +40,7 @@ public class TicketHarnessRunner {
   private final CanaiRuntimeDirectory runtime;
   private final BoardBaseService boards;
   private final TicketProgress progress;
+  private final HarnessRunManager runs;
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
 
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
@@ -68,7 +70,7 @@ public class TicketHarnessRunner {
               || candidate.supportsRepositoryCleanup())
           .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
       final Duration timeout = harness.runTimeout();
-      final HarnessRun run = harness.start(new HarnessRequest(request.requestedEngine(),
+      final HarnessRun run = runs.start(harness, new HarnessRequest(request.requestedEngine(),
           request.message(), workspace, directory, access, updates));
       try {
         progress.start(board.id(), request, run);

@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
+import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Kind;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 
@@ -28,8 +29,8 @@ class TicketWorkers {
     return executor.isShutdown();
   }
 
-  int activeCount() {
-    return running.size();
+  long activeCount(Kind kind) {
+    return running.values().stream().filter(active -> active.kind() == kind).count();
   }
 
   boolean isActive(Key key) {
@@ -60,7 +61,7 @@ class TicketWorkers {
       }
       final TicketExecution execution =
           new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow());
-      running.put(candidate.key(), new Active(execution,
+      running.put(candidate.key(), new Active(execution, candidate.kind(),
           executor.submit(() -> perform(execution, candidate))));
       return true;
     } catch (final RuntimeException e) {
@@ -97,6 +98,6 @@ class TicketWorkers {
     executor.shutdownNow();
   }
 
-  private record Active(TicketExecution execution, Future<?> future) {
+  private record Active(TicketExecution execution, Kind kind, Future<?> future) {
   }
 }

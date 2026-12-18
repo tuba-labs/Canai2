@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -33,6 +34,7 @@ public class RateSuggestionService {
   private final CanaiRuntimeDirectory runtime;
   private final AppPromptService prompts;
   private final ObjectMapper json;
+  private final HarnessRunManager runs;
 
   public RateSuggestion suggest(String id, String model, Consumer<HarnessProgress> updates)
       throws IOException {
@@ -55,8 +57,9 @@ public class RateSuggestionService {
     final EngineChoice choice = new EngineChoice(id, model.isEmpty() ? null : new AIModel(model),
         null);
     final Duration timeout = harness.runTimeout();
-    final HarnessRun run = harness.start(new HarnessRequest(choice, prompt, workspace, directory,
-        HarnessRequest.Access.READ_ONLY, updates));
+    final HarnessRequest request = new HarnessRequest(choice, prompt, workspace, directory,
+        HarnessRequest.Access.READ_ONLY, updates);
+    final HarnessRun run = runs.start(harness, request);
     final String reply;
     try {
       reply = HarnessRun.await(run, timeout).response();

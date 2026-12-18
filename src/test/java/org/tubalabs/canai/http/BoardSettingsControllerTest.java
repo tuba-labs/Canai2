@@ -105,6 +105,8 @@ class BoardSettingsControllerTest {
     final MvcResult appPage = mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
+        .andExpect(content().string(containsString("Write parallelism")))
+        .andExpect(content().string(containsString("Read-only parallelism")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
@@ -115,7 +117,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
-            .param("maxParallelism", "6")
+            .param("writeParallelism", "6")
+            .param("readOnlyParallelism", "4")
             .param("recoveryTimeoutSeconds", "200")
             .param("hookTimeoutSeconds", "40")
             .param("designEngine.harness", "codex")
@@ -131,7 +134,8 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl("/settings#board-defaults"))
         .andReturn();
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(6))
+        .writeParallelism(Optional.of(6))
+        .readOnlyParallelism(Optional.of(4))
         .recoveryTimeoutSeconds(Optional.of(200))
         .hookTimeoutSeconds(Optional.of(40))
         .suggestedDesignEngine(Optional.of(
@@ -145,6 +149,9 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadAppSettings()).contains(defaults);
     mvc.perform(get("/settings").flashAttrs(saved.getFlashMap()))
         .andExpect(content().string(containsString("Settings saved.")))
+        .andExpect(content().string(containsString("<output for=\"writeParallelism\">6</output>")))
+        .andExpect(content().string(
+            containsString("<output for=\"readOnlyParallelism\">4</output>")))
         .andExpect(content().string(containsString("value=\"app-design\"")));
 
     final String toolbar = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
@@ -167,7 +174,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Ticket defaults")))
         .andExpect(content().string(containsString("Mark ready")))
         .andExpect(content().string(containsString("Skip design")))
-        .andExpect(content().string(not(containsString("name=\"maxParallelism\""))))
+        .andExpect(content().string(not(containsString("name=\"writeParallelism\""))))
+        .andExpect(content().string(not(containsString("name=\"readOnlyParallelism\""))))
         .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
         .andExpect(content().string(containsString("placeholder=\"200\"")))
         .andExpect(content().string(
@@ -186,7 +194,8 @@ class BoardSettingsControllerTest {
             .param("runningPlacement", "LAST_COLUMN")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
-            .param("maxParallelism", "3")
+            .param("writeParallelism", "3")
+            .param("readOnlyParallelism", "8")
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
             .param("designEngine.effort", "EXTRA_HIGH")
@@ -222,7 +231,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
-        .maxParallelism(defaults.maxParallelism()).hookTimeoutSeconds(defaults.hookTimeoutSeconds())
+        .writeParallelism(defaults.writeParallelism())
+        .readOnlyParallelism(defaults.readOnlyParallelism())
+        .hookTimeoutSeconds(defaults.hookTimeoutSeconds())
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
         .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -288,13 +299,17 @@ class BoardSettingsControllerTest {
   void reportsInvalidFieldsAndKeepsTheSavedDefaults(
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(5))
+        .writeParallelism(Optional.of(5))
         .build();
     Files.writeString(runtime.resolve("board-settings.yml"), "maxParallelism: 5\n");
-    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+    final MvcResult page = mvc.perform(get("/settings"))
+        .andExpect(content().string(
+            containsString("<output for=\"readOnlyParallelism\">5</output>")))
+        .andReturn();
 
     mvc.perform(submit(page, APP_SAVE)
-            .param("maxParallelism", "2.5")
+            .param("writeParallelism", "2.5")
+            .param("readOnlyParallelism", "2.5")
             .param("designEngine.harness", "codex")
             .param("designEngine.model", "entered-model")
             .param("designEngine.effort", "invalid"))

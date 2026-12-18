@@ -51,7 +51,8 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(1))
+        .writeParallelism(Optional.of(1))
+        .readOnlyParallelism(Optional.of(5))
         .suggestedDesignEngine(Optional.of(codex))
         .suggestedImplementationEngine(Optional.of(codex))
         .suggestedMergeEngine(Optional.of(codex))
@@ -68,7 +69,8 @@ class BoardSettingsManagerTest {
     Files.createDirectories(boards.checkoutDirectory(board));
     final BoardBaseDbo other = board("other");
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(2))
+        .writeParallelism(Optional.of(2))
+        .readOnlyParallelism(Optional.of(7))
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(
@@ -89,8 +91,8 @@ class BoardSettingsManagerTest {
 
     final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
     assertThat(Files.readString(file)).contains("recoveryTimeoutSeconds: 90", "EXTRA_HIGH")
-        .doesNotContain("maxParallelism", "suggestedDesignEngine", "suggestedMergeEngine",
-            "suggestedWithdrawTicketEngine", "modelName", "harness:");
+        .doesNotContain("writeParallelism", "readOnlyParallelism", "suggestedDesignEngine",
+            "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "modelName", "harness:");
     assertThat(settings.loadAppSettings()).contains(defaults);
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadActualSettings(other)).isEmpty();
@@ -111,17 +113,23 @@ class BoardSettingsManagerTest {
     final Path local = Files.createDirectories(boards.checkoutDirectory(board).resolve(".canai"));
     Files.writeString(local.resolve("board-settings.yml"), "maxParallelism: 8\n");
 
-    assertThat(settings.loadScheduling().maxParallelism()).contains(1);
-    assertThat(settings.loadActualSettings(board).orElseThrow().maxParallelism()).isEmpty();
+    Files.writeString(runtime.path().resolve("board-settings.yml"), "maxParallelism: 4\n");
+    assertThat(settings.loadScheduling().writeParallelism()).contains(4);
+    assertThat(settings.loadScheduling().readOnlyParallelism()).contains(5);
+    assertThat(settings.loadActualSettings(board).orElseThrow().writeParallelism()).isEmpty();
     assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
         .isEqualTo(Duration.ofMinutes(5));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(30));
 
-    settings.saveAppSettings(settings.loadAppDefaults().toBuilder().maxParallelism(Optional.of(2))
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder().writeParallelism(Optional.of(2))
         .recoveryTimeoutSeconds(Optional.of(120)).hookTimeoutSeconds(Optional.of(45)).build());
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxParallelism(Optional.of(8))
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().writeParallelism(Optional.of(8))
+        .readOnlyParallelism(Optional.of(9))
         .recoveryTimeoutSeconds(Optional.of(60)).hookTimeoutSeconds(Optional.of(1)).build());
-    assertThat(settings.loadScheduling().maxParallelism()).contains(2);
+    assertThat(settings.loadScheduling().writeParallelism()).contains(2);
+    assertThat(settings.loadActualSettings(board).orElseThrow().readOnlyParallelism()).isEmpty();
+    assertThat(Files.readString(runtime.path().resolve("board-settings.yml")))
+        .contains("writeParallelism: 2", "readOnlyParallelism: 5").doesNotContain("maxParallelism");
     assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
         .isEqualTo(Duration.ofSeconds(60));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(45));
@@ -164,7 +172,8 @@ class BoardSettingsManagerTest {
         .build();
     multiple.saveAppSettings(defaults);
     assertThat(multiple.loadEffectiveSettings(board)).isEqualTo(defaults.toBuilder()
-        .maxParallelism(Optional.of(1))
+        .writeParallelism(Optional.of(1))
+        .readOnlyParallelism(Optional.of(5))
         .build());
   }
 
@@ -173,11 +182,14 @@ class BoardSettingsManagerTest {
   void rejectsParallelismOutsideTheSliderRange(int parallelism) throws IOException {
     final BoardBaseDbo board = board("first");
     final BoardSettingsDbo invalid = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(parallelism))
+        .writeParallelism(Optional.of(parallelism))
         .build();
 
     assertThatThrownBy(() -> settings.saveAppSettings(invalid))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 10");
+    assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
+        .readOnlyParallelism(Optional.of(parallelism)).build()))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Read-only parallelism");
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();
   }

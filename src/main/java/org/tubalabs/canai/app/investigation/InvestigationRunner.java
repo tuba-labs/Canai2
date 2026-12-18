@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
@@ -42,6 +43,7 @@ class InvestigationRunner {
   private final GitInvestigation git;
   private final HarnessRegistry harnesses;
   private final InvestigationLogs logs;
+  private final HarnessRunManager runs;
 
   UUID run(BoardBaseDbo board, InvestigationStore store, Conversation chat,
       Consumer<String> progress) throws IOException {
@@ -90,11 +92,11 @@ class InvestigationRunner {
     return id;
   }
 
-  private static HarnessResult invoke(Harness harness, HarnessRequest request) {
+  private HarnessResult invoke(Harness harness, HarnessRequest request) {
     if (Thread.currentThread().isInterrupted()) {
       throw new AgentException("Investigation stopped.");
     }
-    final HarnessRun run = harness.start(request);
+    final HarnessRun run = runs.start(harness, request);
     try {
       return HarnessRun.await(run, harness.runTimeout());
     } catch (final AgentException e) {

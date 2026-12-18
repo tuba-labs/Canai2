@@ -94,30 +94,18 @@
     </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
-      <div class="settings-row" th:unless="${boardOverrides}"
-           th:with="invalid=${#fields.hasErrors('maxParallelism')},
-                    minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
-                    maximum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
-                    appValue=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_PARALLELISM}">
-        <label class="settings-label" for="maxParallelism">Max parallelism</label>
-        <div class="settings-control" data-parallelism-slider>
-          <div class="parallelism-slider">
-            <input type="range" step="1" th:field="*{maxParallelism}"
-                   th:attr="min=${minimum},max=${maximum},
-                            aria-invalid=${invalid ? 'true' : null},
-                            aria-describedby=${(invalid ? 'parallelism-error ' : '')
-                                              + 'parallelism-help'}">
-            <output for="maxParallelism"
-                    th:text="${settingsForm?.maxParallelism ?: appValue}">1</output>
-          </div>
-          <p class="settings-note field-error" id="parallelism-error" th:if="${invalid}">
-            Enter a whole number.
-          </p>
-          <p class="settings-note" id="parallelism-help">
-            Limits simultaneous ticket runs across all boards.
-          </p>
+      <th:block th:unless="${boardOverrides}"
+                th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
+                         readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM}">
+        <div th:replace="~{fragments/board-settings :: parallelism(
+            'writeParallelism', 'Write parallelism', ${writeDefault},
+            'Limits concurrent implementation, merge, cleanup and release work across all boards.')}">
         </div>
-      </div>
+        <div th:replace="~{fragments/board-settings :: parallelism(
+            'readOnlyParallelism', 'Read-only parallelism', ${readDefault},
+            'Limits concurrent designs, AI rewrites, investigations and pricing suggestions across all boards.')}">
+        </div>
+      </th:block>
       <div class="settings-row">
         <label class="settings-label" for="recoveryTimeoutSeconds">Recovery timeout</label>
         <div class="settings-control">
@@ -175,6 +163,26 @@
       <button class="primary-action" type="submit">Save settings</button>
     </div>
   </form>
+</div>
+
+<div class="settings-row" th:fragment="parallelism(field, label, defaultValue, help)"
+     th:with="invalid=${#fields.hasErrors(field)},
+              minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
+              maximum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM}">
+  <label class="settings-label" th:for="${field}" th:text="${label}"></label>
+  <div class="settings-control" data-parallelism-slider>
+    <div class="parallelism-slider">
+      <input type="range" step="1" th:field="*{__${field}__}"
+             th:attr="min=${minimum},max=${maximum},
+                      aria-invalid=${invalid ? 'true' : null},
+                      aria-describedby=${(invalid ? field + '-error ' : '') + field + '-help'}">
+      <output th:for="${field}" th:text="${settingsForm?.__${field}__ ?: defaultValue}"></output>
+    </div>
+    <p class="settings-note field-error" th:id="${field + '-error'}" th:if="${invalid}">
+      Enter a whole number.
+    </p>
+    <p class="settings-note" th:id="${field + '-help'}" th:text="${help}"></p>
+  </div>
 </div>
 </body>
 </html>
