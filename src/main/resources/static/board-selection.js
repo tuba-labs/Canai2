@@ -1,0 +1,62 @@
+const checkbox = '.ticket-card-footer input[type="checkbox"]';
+
+export function setupTicketSelection(board) {
+  const key = "canai.board.selection." + board.dataset.boardId;
+  let selected = new Set();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key));
+    if (Array.isArray(saved)) selected = new Set(saved);
+  } catch {
+    // Polling can still preserve selection without browser storage.
+  }
+
+  function save(root) {
+    selected = new Set(Array.from(root.querySelectorAll(checkbox + ":checked"), box => box.value));
+    try {
+      if (selected.size) sessionStorage.setItem(key, JSON.stringify([...selected]));
+      else sessionStorage.removeItem(key);
+    } catch {
+      // Keep the selection in memory for this page.
+    }
+  }
+
+  function restore(root) {
+    if (!root.querySelector(".lanes")) return;
+    let restored = 0;
+    for (const box of root.querySelectorAll(checkbox)) {
+      box.hidden = false;
+      // Manual test values include the response version, To do values only the ticket ID.
+      box.checked = selected.has(box.value);
+      if (box.checked) restored++;
+    }
+    if (restored !== selected.size) save(root);
+    for (const button of root.querySelectorAll("[data-select-all]")) {
+      updateButton(button.closest(".lane"));
+    }
+  }
+
+  board.addEventListener("click", event => {
+    const button = event.target.closest("[data-select-all]");
+    if (!button) return;
+    const lane = button.closest(".lane");
+    const check = !!lane.querySelector(checkbox + ":not(:checked)");
+    for (const box of lane.querySelectorAll(checkbox)) box.checked = check;
+    updateButton(lane);
+    save(board);
+  });
+  board.addEventListener("change", event => {
+    if (!event.target.matches(checkbox)) return;
+    updateButton(event.target.closest(".lane"));
+    save(board);
+  });
+  restore(board);
+  return restore;
+}
+
+function updateButton(lane) {
+  const button = lane.querySelector("[data-select-all]");
+  button.hidden = false;
+  button.disabled = !lane.querySelector(checkbox);
+  const all = !button.disabled && !lane.querySelector(checkbox + ":not(:checked)");
+  button.textContent = all ? "Select none" : "Select all";
+}

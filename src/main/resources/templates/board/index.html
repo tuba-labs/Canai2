@@ -63,7 +63,8 @@
       </div>
     </section>
     <div class="board-actions board-toolbar">
-      <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
+      <a class="primary-action" th:if="${ticketLoadError}"
+         th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
       <button id="running-toggle" class="secondary-action" type="button" hidden
               aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
               th:with="running=${ticketsByStatus['RUNNING']}, count=${running == null ? 0 : #lists.size(running)}"

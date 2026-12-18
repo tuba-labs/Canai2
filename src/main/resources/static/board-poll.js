@@ -1,7 +1,9 @@
 import { setupRunningToggle } from "./board-layout.js";
+import { setupTicketSelection } from "./board-selection.js";
 
 const board = document.querySelector("main[data-board-id]");
 const applyRunningVisibility = setupRunningToggle(board);
+const applyTicketSelection = setupTicketSelection(board);
 const warning = document.getElementById("board-poll-warning");
 const interval = 5000;
 let pending = false;
@@ -17,15 +19,11 @@ function updateBoard(html) {
   }
 
   applyRunningVisibility(next);
+  applyTicketSelection(next);
   const toggleFocused = document.activeElement.id === "running-toggle";
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
-  }
-  const selection = ".manual-selection input";
-  const checked = new Set(Array.from(board.querySelectorAll(selection + ":checked"), box => box.value));
-  for (const box of next.querySelectorAll(selection)) {
-    box.checked = checked.has(box.value);
   }
   board.querySelector("#ticket-load-error")?.remove();
   for (const selector of regions) {
