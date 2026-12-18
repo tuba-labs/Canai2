@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Objects;
 import java.util.Optional;
@@ -8,7 +9,8 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 
 @Builder(toBuilder = true)
 public record BoardSettingsDbo(
-    Optional<Integer> maxParallelism,
+    @JsonAlias("maxParallelism") Optional<Integer> writeParallelism,
+    Optional<Integer> readOnlyParallelism,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
     Optional<EngineChoice> suggestedMergeEngine,
@@ -21,7 +23,8 @@ public record BoardSettingsDbo(
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
-    maxParallelism = Objects.requireNonNullElse(maxParallelism, Optional.empty());
+    writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
+    readOnlyParallelism = Objects.requireNonNullElse(readOnlyParallelism, Optional.empty());
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =
         Objects.requireNonNullElse(suggestedImplementationEngine, Optional.empty());

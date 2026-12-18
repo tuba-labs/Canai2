@@ -44,6 +44,7 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -172,7 +173,8 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.IMPLEMENTATION_RESUME, ReplyKind.IMPLEMENTATION)));
     prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, new PromptContracts(), harnesses);
-    runner = new TicketHarnessRunner(harnesses, runtime, boards, progress);
+    runner = new TicketHarnessRunner(harnesses, runtime, boards, progress,
+        new HarnessRunManager(settings));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts, runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
     hooks = spy(new TicketStageHooks(createHookSettings(boards), settings,
@@ -384,6 +386,10 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).ready()).isTrue();
     run(next(""));
 
+    assertThat(store.metadata(id).ready()).isTrue();
+    assertThat(store.leases().current(id)).isEmpty();
+    run(next(""));
+
     assertThat(sent).extracting(HarnessRequest::access)
         .containsExactly(Access.READ_ONLY, Access.READ_ONLY, Access.WORKSPACE_WRITE,
             Access.WORKSPACE_WRITE);
@@ -395,7 +401,7 @@ class BoardTicketEngineTest {
     assertThat(sent.get(1).prompt()).contains("Europe", "Found the settings.", BASE);
     assertThat(sent.get(2).prompt()).contains(BASE).doesNotContain(HEAD, DEPLOYMENT);
     verify(git).open(any(), any(), anyString(), eq(BASE), eq(true));
-    verify(git).open(any(), any(), anyString(), eq(HEAD), eq(false));
+    verify(git, times(2)).open(any(), any(), anyString(), eq(HEAD), eq(false));
     assertThat(sent.get(2).prompt()).contains("Use the selected region.");
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
         .extracting(TicketPromptExchange.Request::type)
@@ -436,6 +442,11 @@ class BoardTicketEngineTest {
     assertThat(expired.tier()).isEqualTo(Tier.RECOVERY);
     assertThat(expired.ticket().id()).isEqualTo(running.id());
     run(expired);
+    final TicketWorkCandidate implementation = queue.scan(settings.loadScheduling(), Instant.now(),
+        key -> false).stream().filter(item -> item.ticket().id().equals(running.id()))
+        .findFirst().orElseThrow();
+    assertThat(implementation.kind()).isEqualTo(TicketWorkCandidate.Kind.WRITE);
+    run(implementation);
 
     assertThat(store.metadata(running.id()).status()).isSameAs(TicketStatus.TEST);
     assertThat(store.prompts().history(running.id())).hasSize(3);
@@ -490,6 +501,7 @@ class BoardTicketEngineTest {
       });
     });
     run(next(""));
+    run(next(""));
     final TicketInputDbo stopped = store.input().current(ticket.id()).orElseThrow();
     final TicketInputDbo answered = store.input().answer(ticket.id(), stopped.ticketVersion(),
         stopped.id(), "Europe");
@@ -529,9 +541,15 @@ class BoardTicketEngineTest {
 
   @Test
   void limitsActiveWorkAcrossBoardsAndAppliesChangesToTheAppLimit() throws Exception {
-    final TicketDbo first = create(tickets.forBoard(board), TicketPriority.HIGH);
-    final TicketDbo second = create(tickets.forBoard(secondBoard()),
-        TicketPriority.HIGH);
+    final TicketDraft draft = new TicketDraft("Write", "", TicketPriority.HIGH, true,
+        ENGINE, ENGINE).toBuilder().skipDesign(true).build();
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .readOnlyParallelism(Optional.of(1)).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo design = create(store, TicketPriority.EMERGENCY);
+    final TicketDbo waiting = create(store, TicketPriority.LOW);
+    final TicketDbo first = store.tickets().createTicket(draft);
+    final TicketDbo second = tickets.forBoard(secondBoard()).tickets().createTicket(draft);
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
     final BoardTicketWorkflow hold = mock(BoardTicketWorkflow.class);
@@ -552,12 +570,15 @@ class BoardTicketEngineTest {
     try {
       engine.poll();
       assertThat(one.await(3, TimeUnit.SECONDS)).isTrue();
+      assertThat(store.leases().current(design.id())).isPresent();
+      assertThat(store.leases().current(waiting.id())).isEmpty();
       engine.poll();
       assertThat(two.getCount()).isOne();
-      settings.saveAppSettings(settings.loadAppDefaults().toBuilder().maxParallelism(Optional.of(2))
-          .build());
+      settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+          .writeParallelism(Optional.of(2)).build());
       engine.poll();
       assertThat(two.await(3, TimeUnit.SECONDS)).isTrue();
+      assertThat(store.leases().current(waiting.id())).isEmpty();
     } finally {
       release.countDown();
       engine.stop();
@@ -566,8 +587,8 @@ class BoardTicketEngineTest {
 
   @Test
   void drainKeepsLeasesAliveUntilHarnessRepliesAreSavedAcrossBoards() throws Exception {
-    settings.saveAppSettings(settings.loadAppDefaults().toBuilder().maxParallelism(Optional.of(3))
-        .build());
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .readOnlyParallelism(Optional.of(3)).build());
     final TicketGitRepoStorage first = tickets.forBoard(board);
     final TicketGitRepoStorage second = tickets.forBoard(secondBoard());
     final TicketId one = create(first, TicketPriority.MEDIUM).id();
@@ -676,6 +697,7 @@ class BoardTicketEngineTest {
         completed(failure), completed(IMPLEMENT), completed(MERGED));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
     run(next(""));
+    run(next(""));
     final UUID failed = store.blocker(id).orElseThrow().reference();
     final long version = store.metadata(id).version();
     final MergeRework rework = new MergeRework(store);
@@ -722,6 +744,7 @@ class BoardTicketEngineTest {
     when(merges.verify(any(), any(), any(), any()))
         .thenThrow(new GitCheckoutException("Dropped previous test history")).thenReturn(HEAD);
     run(next(""));
+    run(next(""));
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().MERGING);
     assertThat(store.metadata(id).responseVersion()).isZero();
@@ -750,6 +773,7 @@ class BoardTicketEngineTest {
     doThrow(new GitCheckoutException("Target changed")).when(merges)
         .publish(any(), any(), any(), eq(HEAD));
     run(next(""));
+    run(next(""));
     store.retryExecution(id, store.metadata(id).version(),
         store.blocker(id).orElseThrow().reference());
     run(next(""));
@@ -766,6 +790,7 @@ class BoardTicketEngineTest {
     final TicketId id = create(store, TicketPriority.HIGH).id();
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
         completed(QUESTION), completed(MERGED));
+    run(next(""));
     run(next(""));
     final TicketInputDbo input = store.input().current(id).orElseThrow();
     assertThat(input.step()).contains(TicketStatus.RUNNING.substate().MERGING);
@@ -788,6 +813,7 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
         completed(MERGED));
     run(next(""));
+    run(next(""));
     final TicketDbo release = release(store);
     assertThatThrownBy(() -> start(store, release)).hasMessageContaining("incomplete");
     store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "OK");
@@ -805,6 +831,7 @@ class BoardTicketEngineTest {
     final TicketDbo late = create(store, TicketPriority.MEDIUM);
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
         completed(MERGED));
+    run(next(""));
     run(next(""));
     assertThat(store.metadata(late.id()).status()).isEqualTo(TicketStatus.TEST);
     assertThatThrownBy(() -> store.releases().decide(candidate.id(), candidate.version(), true,
@@ -837,6 +864,7 @@ class BoardTicketEngineTest {
         completed("""
             {"outcome":"reverted","summary":"Removed changes.","commits":[]}
             """));
+    run(next(""));
     run(next(""));
     store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Wrong region");
     TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);

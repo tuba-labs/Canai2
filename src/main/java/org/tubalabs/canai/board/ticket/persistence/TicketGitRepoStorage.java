@@ -326,7 +326,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public TicketDbo finishDesign(TicketDbo running, String text) {
-    final TicketDbo implementing = running.toBuilder().ready(false)
+    final TicketDbo implementing = running.toBuilder().ready(true)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build();
     return core.saveWithChildren(implementing, (saved, write) -> FileTicketDesign.stage(write, text));
   }

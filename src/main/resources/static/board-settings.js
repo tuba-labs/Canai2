@@ -37,15 +37,11 @@ function enhanceModelPickers() {
   }
 }
 
-function enhanceParallelism() {
-  const group = document.querySelector("[data-parallelism-slider]");
-  if (!group) {
-    return;
-  }
-
+function enhanceParallelism(group) {
   const slider = group.querySelector("input[type=range]");
   const output = group.querySelector("output");
-  slider.value = slider.getAttribute("value") || slider.min;
+  slider.value = slider.getAttribute("aria-invalid") === "true"
+    ? output.value : slider.getAttribute("value") || output.value;
   output.value = slider.value;
   slider.addEventListener("input", () => {
     output.value = slider.value;
@@ -53,4 +49,4 @@ function enhanceParallelism() {
 }
 
 enhanceModelPickers();
-enhanceParallelism();
+document.querySelectorAll("[data-parallelism-slider]").forEach(enhanceParallelism);

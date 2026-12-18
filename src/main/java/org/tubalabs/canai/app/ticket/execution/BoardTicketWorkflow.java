@@ -57,8 +57,8 @@ class BoardTicketWorkflow {
       if (checkout.isEmpty()) {
         return;
       }
-      if (ticket.ticketSubState().orElseThrow() == STEPS.DESIGNING
-          && !design.run(execution, board, ticket, checkout.orElseThrow())) {
+      if (ticket.ticketSubState().orElseThrow() == STEPS.DESIGNING) {
+        design.run(execution, board, ticket, checkout.orElseThrow());
         return;
       }
       implementation.run(execution, board, checkout.orElseThrow());
