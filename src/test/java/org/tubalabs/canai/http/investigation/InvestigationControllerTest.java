@@ -1,0 +1,249 @@
+package org.tubalabs.canai.http.investigation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.git.GitInvestigation;
+import org.tubalabs.canai.tools.CanaiDirectory;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class InvestigationControllerTest {
+  private static final String FIRST = "a".repeat(40);
+  private static final String NEXT = "b".repeat(40);
+  private static final String ANSWER = """
+      {"answer":"**Read** [code](repo:src/App.java#L12) ![image](https://example.org/test)"}
+      """;
+  @TempDir
+  static Path runtime;
+  @MockitoBean
+  StartupChecks startup;
+  @MockitoBean
+  HarnessRegistry harnesses;
+  @MockitoBean
+  GitInvestigation git;
+  private final UUID thread = UUID.randomUUID();
+  private final List<HarnessRequest> calls = new ArrayList<>();
+  private final Harness harness = mock(Harness.class);
+  private final MockHttpSession session = new MockHttpSession();
+  private final String token = FormToken.forSession(session);
+  private BoardBaseDbo board;
+  private InvestigationRoom room;
+  private String path;
+
+  @DynamicPropertySource
+  static void runtime(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+    properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @BeforeEach
+  void setup(@Autowired BoardBaseService boards, @Autowired InvestigationManager investigations,
+      @Autowired BoardSettingsManager settings) throws IOException {
+    when(startup.ready()).thenReturn(true);
+    when(harnesses.onlyId()).thenReturn(Optional.of("fixture"));
+    when(harnesses.find("fixture")).thenReturn(Optional.of(harness));
+    when(harnesses.all()).thenReturn(List.of(harness));
+    when(harness.id()).thenReturn("fixture");
+    when(harness.enabled()).thenReturn(true);
+    when(harness.runTimeout()).thenReturn(Duration.ofMinutes(1));
+    when(git.refresh(any(), any(), any())).thenReturn(FIRST, NEXT);
+    final String id = "board-" + UUID.randomUUID();
+    final Path root = Files.createDirectories(runtime.resolve("boards").resolve(id));
+    Files.createDirectory(root.resolve("checkout"));
+    Files.writeString(root.resolve("settings.yml"), """
+        id: %s
+        name: Investigation test
+        gitPath: https://github.com/owner/project.git
+        """.formatted(id));
+    board = boards.find(id).orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
+        .markReadyByDefault(true).build());
+    final UUID key = investigations.create(board, "Questions").id();
+    room = investigations.room(board, key);
+    path = "/r/" + id + "/investigations/" + key;
+  }
+
+  @Test
+  void resumesOnlyTheExplicitThreadAndForksToCreateIndependentTickets(
+      @Autowired MockMvc mvc, @Autowired BoardTicketManager boards,
+      @Autowired InvestigationView view) throws Exception {
+    final UUID file = UUID.randomUUID();
+    final String reference = "${attachment:" + file + "}";
+    when(harness.start(any())).thenAnswer(invocation -> {
+      final HarnessRequest request = invocation.getArgument(0);
+      calls.add(request);
+      final boolean fork = request.thread().filter(HarnessThread::fork).isPresent();
+      return reply(fork ? proposals(file) : ANSWER, fork ? UUID.randomUUID() : thread);
+    });
+    mvc.perform(get(path)).andExpect(status().isOk());
+    mvc.perform(post(path + "/messages").param("revision", room.read().revision()))
+        .andExpect(status().isForbidden());
+    assertThat(calls).isEmpty();
+    mvc.perform(multipart(path + "/messages").file("attachments", "hello".getBytes())
+        .session(session).param("ticketToken", token).param("revision", room.read().revision())
+        .param("text", "original question")).andExpect(status().isAccepted());
+    final Conversation first = finished();
+    mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString(
+            "data-answers=\"" + first.turns().getFirst().message().id() + "\"")));
+    assertThat(first.lastAnswer()).isPresent();
+    final String html = view.snapshot(board, first, "").history().getFirst().html();
+    assertThat(html).contains("<strong>Read</strong>", "github.com/owner/project/blob/" + FIRST)
+        .doesNotContain("example.org", "<img");
+    mvc.perform(multipart(path + "/messages")
+        .file(new org.springframework.mock.web.MockMultipartFile("attachments", "evidence.txt",
+            "text/plain", "hello".getBytes())).session(session).param("ticketToken", token)
+        .param("attachmentIds", file.toString()).param("revision", first.revision())
+        .param("text", "follow up " + reference)).andExpect(status().isAccepted());
+    final Conversation second = finished();
+    assertThat(view.snapshot(board, second, "").history().getLast().inputHtml())
+        .contains("evidence.txt", "/files/" + file).doesNotContain(reference);
+    assertThat(calls.getFirst().thread()).isEmpty();
+    assertThat(calls.get(1).thread()).contains(new HarnessThread(thread, false));
+    assertThat(calls.get(1).prompt()).contains(FIRST, NEXT, "follow up", "evidence.txt")
+        .doesNotContain("original question", ANSWER, "## Communication");
+    room.send(second.revision(), Kind.BREAKDOWN, "split", List.of(), false);
+    final Conversation drafts = finished();
+    assertThat(calls.getLast().thread()).contains(new HarnessThread(thread, true));
+    assertThat(calls).allSatisfy(call ->
+        assertThat(call.access()).isEqualTo(HarnessRequest.Access.READ_ONLY));
+    assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
+    final List<Selection> edits = List.of(
+        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(), Set.of(file)),
+        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of()));
+    final UUID turn = drafts.turns().getLast().message().id();
+    mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-answers=\""
+            + first.turns().getFirst().message().id() + ","
+            + second.turns().getLast().message().id() + "\"")));
+    room.promote(drafts.revision(), turn, edits, "human");
+    room.promote(drafts.revision(), turn, edits, "human");
+    final TicketGitRepoStorage tickets = boards.forBoard(board);
+    assertThat(tickets.tickets().listActive()).hasSize(2);
+    final TicketId ticket = tickets.tickets().listActive().stream()
+        .filter(item -> item.title().equals("Revised")).findFirst().orElseThrow().id();
+    final String detail = "/r/" + board.id() + "/tickets/" + ticket.value();
+    mvc.perform(get(detail)).andExpect(content().string(
+        org.hamcrest.Matchers.containsString("Source investigation")));
+    room.trash(room.read().revision());
+    mvc.perform(get(detail)).andExpect(content().string(org.hamcrest.Matchers.not(
+        org.hamcrest.Matchers.containsString("Source investigation"))));
+    assertThat(tickets.tickets().find(ticket).orElseThrow().ready()).isFalse();
+    assertThat(tickets.origins().list(ticket).getFirst().investigationId())
+        .isEqualTo(first.header().id());
+    final UUID copy = tickets.attachments().list(ticket).getFirst().id();
+    assertThat(tickets.description(ticket)).contains(copy.toString()).doesNotContain(file.toString());
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    tickets.attachments().copyContent(ticket, copy, bytes);
+    assertThat(bytes.toString()).isEqualTo("hello");
+  }
+
+  @Test
+  void rejectsConcurrentMessagesAndRetriesTheSameTurn(@Autowired BoardBaseService boards)
+      throws Exception {
+    final HarnessRun pending = mock(HarnessRun.class);
+    final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
+    when(pending.completion()).thenReturn(result);
+    org.mockito.Mockito.doAnswer(invocation -> result.cancel(false)).when(pending).cancel();
+    final HarnessRun success = reply(ANSWER, thread);
+    when(harness.start(any())).thenReturn(pending, success);
+    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), false);
+    await().until(() -> result.getNumberOfDependents() > 0);
+    final String revision = room.read().revision();
+    assertThatThrownBy(() -> room.send(revision, Kind.CHAT, "Another", List.of(), false))
+        .isInstanceOf(InvestigationConflict.class);
+    room.stop(revision);
+    final Conversation stopped = finished();
+    assertThat(stopped.turns().getFirst().attempt().status()).isEqualTo(Status.STOPPED);
+    room.send(stopped.revision(), Kind.CHAT, "", List.of(), true);
+    final Conversation retried = finished();
+    assertThat(retried.turns()).hasSize(1);
+    assertThat(retried.turns().getFirst().attempt().number()).isEqualTo(2);
+    room.change(retried.revision(), "Renamed", true);
+    final Path directory = boards.checkoutDirectory(board);
+    final InvestigationStore reopened = new InvestigationStore(directory);
+    assertThat(reopened.read(retried.header().id()).header().archived()).isTrue();
+    assertThat(directory.resolve(CanaiDirectory.NAME).resolve("investigations/.gitignore"))
+        .hasContent("*");
+  }
+
+  private Conversation finished() throws IOException {
+    await().until(() -> !room.running());
+    return room.read();
+  }
+
+  private static HarnessRun reply(String json, UUID id) {
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(CompletableFuture.completedFuture(new HarnessResult(json,
+        Optional.of(new EngineChoice("fixture", null, null)), Optional.empty(), Optional.of(id))));
+    return run;
+  }
+
+  private static String proposals(UUID file) {
+    final String engine = """
+        {"harness":"fixture","model":null,"effort":null}
+        """;
+    final String draft = """
+        {"title":"Draft","text":"Apply","designEngine":%s,"implementationEngine":%s,
+         "categories":[],"attachmentIds":["%s"],"proposedTestableGoals":[],"dependsOn":%s}
+        """;
+    return "{\"tickets\":[" + draft.formatted(engine, engine, file, "[]") + ","
+        + draft.formatted(engine, engine, file, "[1]") + "]}";
+  }
+}

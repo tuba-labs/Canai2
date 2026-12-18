@@ -1,0 +1,179 @@
+package org.tubalabs.canai.board.investigation;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.UUID;
+import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
+
+/** Board listing reads message headers only. The application serializes writes per conversation. */
+public final class InvestigationStore {
+  private final Map<UUID, Card> summaries = new HashMap<>();
+  private final InvestigationFiles files;
+  private final InvestigationAttachments attachments;
+  private final InvestigationMessages messages;
+  private final InvestigationExchanges exchanges;
+  final PromotionReceipts receipts;
+
+  public InvestigationStore(Path checkout) throws IOException {
+    files = new InvestigationFiles(checkout);
+    attachments = new InvestigationAttachments(files);
+    exchanges = new InvestigationExchanges(files);
+    receipts = new PromotionReceipts(files);
+    messages = new InvestigationMessages(files, attachments, exchanges, receipts);
+  }
+
+  public InvestigationExchanges exchanges() {
+    return exchanges;
+  }
+
+  public InvestigationDbo create(String title) throws IOException {
+    final Instant now = Instant.now();
+    final InvestigationDbo item = new InvestigationDbo(UUID.randomUUID(), title.strip(), false,
+        now, now);
+    files.prepareIgnoredDirectory(files.root);
+    save(item);
+    return item;
+  }
+
+  public void save(InvestigationDbo item) throws IOException {
+    files.save(files.home(item.id()).resolve("investigation.yml"), item);
+    invalidate(item.id());
+  }
+
+  private InvestigationDbo header(UUID id) throws IOException {
+    final Path file = files.home(id).resolve("investigation.yml");
+    if (!files.regular(file)) {
+      throw new NoSuchElementException("Unknown investigation");
+    }
+    final InvestigationDbo item = files.read(file, InvestigationDbo.class);
+    if (!item.id().equals(id)) {
+      throw new IOException("Invalid investigation identity.");
+    }
+    return item;
+  }
+
+  private synchronized void invalidate(UUID id) {
+    summaries.remove(id);
+  }
+
+  public synchronized List<Card> list() throws IOException {
+    final List<Card> cards = new ArrayList<>();
+    for (final Path dir : files.children(files.root)) {
+      final UUID id = TicketFields.uuid(dir.getFileName().toString());
+      if (!files.regular(dir.resolve("investigation.yml"))) {
+        continue;
+      }
+      final Card cached = summaries.get(id);
+      cards.add(cached == null ? summarize(header(id)) : cached);
+    }
+    return cards.stream().sorted(Comparator.comparing(Card::activity).reversed()).toList();
+  }
+
+  private Card summarize(InvestigationDbo item) throws IOException {
+    final List<TurnDbo> turns = messages.list(item.id());
+    final List<UUID> answers = new ArrayList<>();
+    Instant activity = item.modified();
+    boolean running = false;
+    for (final TurnDbo turn : turns) {
+      final ExchangeDbo exchange = exchanges.latest(turn);
+      final Instant last = exchange.completed().orElse(exchange.started());
+      if (last.isAfter(activity)) {
+        activity = last;
+      }
+      running = exchange.status() == Status.RUNNING;
+      if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
+        answers.add(turn.id());
+      }
+    }
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers));
+    if (!running) {
+      summaries.put(item.id(), card);
+    }
+    return card;
+  }
+
+  public boolean exists(UUID id) throws IOException {
+    return files.regular(files.home(id).resolve("investigation.yml"));
+  }
+
+  public Conversation read(UUID id) throws IOException {
+    final InvestigationDbo item = header(id);
+    final List<Turn> turns = new ArrayList<>();
+    for (final TurnDbo turn : messages.list(id)) {
+      turns.add(messages.read(turn));
+    }
+    return new Conversation(item, List.copyOf(turns));
+  }
+
+  public TurnDbo begin(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads)
+      throws IOException {
+    if (kind == Kind.CHAT && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
+      throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
+    }
+    if (kind != Kind.CHAT && chat.lastAnswer().isEmpty()) {
+      throw new InvestigationConflict("Wait for a chat reply before creating tickets.");
+    }
+    final Set<UUID> ids = new HashSet<>(chat.files().map(InvestigationFileDbo::id).toList());
+    if (uploads.stream().anyMatch(upload -> !ids.add(upload.id()))
+        || !ids.containsAll(TicketAttachmentReferences.in(text))) {
+      throw new IllegalArgumentException("Check the attachment references.");
+    }
+    final TurnDbo turn = messages.append(chat, kind, text, uploads);
+    invalidate(chat.header().id());
+    return turn;
+  }
+
+  public TurnDbo retry(Conversation chat) throws IOException {
+    final Turn turn = chat.latest().orElseThrow();
+    if (turn.attempt().status() != Status.FAILED && turn.attempt().status() != Status.STOPPED) {
+      throw new InvestigationConflict("Only a failed or stopped message can be retried.");
+    }
+    exchanges.begin(turn.message(), turn.attempt().number() + 1);
+    invalidate(chat.header().id());
+    return turn.message();
+  }
+
+  public List<File> references(Conversation chat, boolean all) throws IOException {
+    final List<File> result = new ArrayList<>();
+    for (final InvestigationFileDbo file : all ? chat.files().toList()
+        : chat.turns().getLast().attachments()) {
+      result.add(attachments.reference(chat.header().id(), file));
+    }
+    return result;
+  }
+
+  public InputStream open(UUID id, InvestigationFileDbo file) throws IOException {
+    return files.input(attachments.content(id, file));
+  }
+
+  public synchronized void delete(UUID id) throws IOException {
+    header(id);
+    files.discard(files.home(id));
+    summaries.remove(id);
+  }
+
+  public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers) {
+    public String when() {
+      return DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault())
+          .format(activity);
+    }
+  }
+}

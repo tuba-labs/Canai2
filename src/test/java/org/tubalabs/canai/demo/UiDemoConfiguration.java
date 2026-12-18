@@ -22,6 +22,7 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.path.PathToolManager;
@@ -44,6 +45,12 @@ class UiDemoConfiguration {
   @Primary
   GitCheckout uiDemoCheckout() {
     return new FixtureCheckout();
+  }
+
+  @Bean
+  @Primary
+  GitInvestigation demoInvestigation() {
+    return (path, remote, testing) -> "a5b462c0123456789abcdef0123456789abcdef0";
   }
 
   @Bean

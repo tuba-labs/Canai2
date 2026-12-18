@@ -44,12 +44,15 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptInput.Saved saved = new PromptInput.Saved(ticket.id(), work);
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
+        PromptType.INVESTIGATION, PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
     for (final PromptType type : types) {
       final PromptInput input = switch (type) {
+        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
+            "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
         case RELEASE_CANDIDATE -> new PromptInput.Saved(release.id());
         default -> saved;
@@ -60,6 +63,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(text).startsWith(catalog.instructions(type))
           .contains("## Communication", "## Final reply", rendered.contract().schema());
       final String dynamic = switch (type) {
+        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case RELEASE_CANDIDATE -> fields.commitId();
         default -> ticket.id().value();
@@ -95,6 +99,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             .isInstanceOf(PromptReply.ReleaseCandidate.class);
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
+          && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.CANCEL) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}

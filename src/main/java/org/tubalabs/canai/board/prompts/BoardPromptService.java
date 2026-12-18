@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -56,6 +57,20 @@ public final class BoardPromptService implements PromptGeneratorService {
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    final boolean proposals = kind == ReplyKind.INVESTIGATION_TO_TICKETS;
+    if (kind == ReplyKind.INVESTIGATION || proposals) {
+      if (!(input instanceof PromptInput.Investigation conversation)) {
+        throw new IllegalArgumentException("Expected investigation input.");
+      }
+      final List<String> categories = proposals ? memories.get().listCategories().stream().toList()
+          : List.of();
+      return assemble(template, InvestigationContext.fields(conversation, categories),
+          contracts.forRequest(kind, proposals ? RewriteEngines.choices(harnesses, List.of())
+              : List.of(), categories));
+    }
+    if (input instanceof PromptInput.Investigation) {
+      throw new IllegalArgumentException("Expected investigation prompt.");
+    }
     if (kind == ReplyKind.CATEGORY && input instanceof PromptInput.Category category) {
       final List<String> names = List.copyOf(memories.get().listCategories());
       return assemble(template, Map.of("categoryText", category.categoryText(),

@@ -17,7 +17,13 @@ public final class PromptVariables {
   }
 
   public static List<String> forType(PromptType type) {
-    return type == PromptType.CATEGORY_CHECK ? CATEGORY_VARIABLES : TICKET_VARIABLES;
+    return switch (type) {
+      case CATEGORY_CHECK -> CATEGORY_VARIABLES;
+      case INVESTIGATION -> List.of("repository", "attachments", "message");
+      case INVESTIGATION_TO_TICKETS ->
+          List.of("repository", "attachments", "allCategories", "conversionInstructions");
+      default -> TICKET_VARIABLES;
+    };
   }
 
   /** Prompt selections that can be passed as a single console argument. */

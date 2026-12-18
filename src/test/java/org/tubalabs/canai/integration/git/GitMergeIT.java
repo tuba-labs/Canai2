@@ -146,6 +146,24 @@ class GitMergeIT {
   }
 
   @Test
+  void refreshesTheSharedBoardWithoutDeploymentOrOverwritingLocalWork() throws IOException {
+    final GitInvestigation refresh = new GitTestingCheckout();
+    final Path data = Files.createDirectories(board.resolve(CanaiDirectory.NAME));
+    Files.writeString(data.resolve("keep.md"), "local ticket");
+    assertThat(refresh.refresh(board, remote, "test")).isEqualTo(refs.target());
+    assertThat(git(board, "branch", "--show-current")).isEqualTo("test");
+    git(board, "push", server.toString(), "canai/ticket:refs/heads/test");
+    Files.writeString(board.resolve("feature.txt"), "local change");
+    assertThatThrownBy(() -> refresh.refresh(board, remote, "test"))
+        .isInstanceOf(GitCheckoutException.class);
+    assertThat(Files.readString(board.resolve("feature.txt"))).isEqualTo("local change");
+    git(board, "restore", "feature.txt");
+    assertThat(refresh.refresh(board, remote, "test")).isEqualTo(refs.source());
+    assertThat(Files.readString(board.resolve("feature.txt")).strip()).isEqualTo("new");
+    assertThat(Files.readString(data.resolve("keep.md"))).isEqualTo("local ticket");
+  }
+
+  @Test
   void publishesOnlyVerifiedCommitsAndCanRecoverAfterAnAtomicRelease() {
     merges.open(board, workspace, refs);
     git(workspace, "fetch", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head",
@@ -157,6 +175,8 @@ class GitMergeIT {
     assertThat(merges.verify(board, workspace, refs, List.of())).isEqualTo(merged);
     merges.publish(board, remote, refs, merged);
     merges.publish(board, remote, refs, merged);
+    assertThat(git(board, "branch", "--show-current")).isEqualTo("test");
+    assertThat(git(board, "rev-parse", "HEAD")).isEqualTo(merged);
     assertThat(git(server, "show", "test:feature.txt")).isEqualTo("new");
     assertThat(git(server, "rev-parse", "main")).isEqualTo(refs.target());
     final MergeRefs release = new MergeRefs("test", merged, "main", refs.target(),
@@ -265,6 +285,7 @@ class GitMergeIT {
     checkAgentFetch(isolated, undo.target());
     final String reverted = merges.verifyRevert(board, isolated, undo, iterations, List.of());
     merges.publishRevert(board, remote, undo, reverted, iterations);
+    assertThat(git(board, "rev-parse", "HEAD")).isEqualTo(reverted);
     assertThat(git(server, "show", "test:feature.txt")).isEqualTo("old");
     assertThat(git(server, "show", "test:other.txt")).isEqualTo("keep");
     assertThat(git(server, "rev-parse", "test^")).isEqualTo(undo.target());

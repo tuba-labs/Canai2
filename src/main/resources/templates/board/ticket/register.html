@@ -8,6 +8,8 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
+    <a th:if="${sourceInvestigation != null}"
+       th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${sourceInvestigation})}">Source investigation</a>
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
           th:attr="data-progress-ticket=${editorTicket.status.name() == 'RUNNING' ? editorTicket.id.value : null},
                    data-progress-url=@{/r/{id}/progress(id=${board.id})}"

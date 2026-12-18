@@ -28,7 +28,28 @@ and Problems show the cause. After a remote failure, queued work retries once a 
 **Check branches** in Problems reruns the check immediately without starting an agent.
 Design runs read-only in the ticket checkout. Implementation uses that same checkout.
 A local Git ref keeps the initial commit fixed across interviews, restarts and corrections.
-The board checkout holds tickets and referenced files. Synchronization leaves its worktree alone.
+The board checkout holds tickets and referenced files. After publishing a merge or revert,
+Canai selects and fast-forwards the configured testing branch in that checkout. A local
+conflict leaves the remote publication intact. Investigations retry synchronization before
+each turn and stop if local changes or divergent history prevent a safe update.
+
+## Investigations
+
+Use **New investigation** before To do to discuss the testing branch with the Design engine.
+The board toggle remembers column visibility and counts unseen chat answers in this browser.
+Chat content stays under the Git-ignored `.canai/investigations/` in the board checkout.
+Only the seen answer IDs and visibility preference are kept in browser storage.
+
+The first message uses the **Investigation** template. Codex must support
+`exec resume` and `exec fork` and have access to its saved sessions. Follow-ups resume
+the exact saved thread with the new message, files and testing revisions. The chat shows live
+progress and completed replies over SSE. Closing the page does not cancel the run.
+
+**Create tickets** forks the thread using **Investigation to tickets**. Review and edit
+the suggestions, include dependencies and confirm the selection. Each To do ticket starts
+with Ready off and owns copies of its selected attachments. Archiving a chat lets you reopen
+it later. Trashing it removes Canai's transcript, uploads and run logs. Created tickets
+and the provider's own retained history have separate lifecycles.
 
 The UI demo includes a missing deployment branch on **UI Demo**, unavailable credentials on
 **UI Demo - Access denied**, and unset branches on **UI Demo - Setup**. Set the first board

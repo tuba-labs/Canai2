@@ -30,7 +30,8 @@ final class PromptYaml {
     final JsonNode block = switch (name) {
       case "interview" -> named("interviewRounds", value);
       case "ticketCategories" -> named("categories", value);
-      case "comments", "memories", "testResults", "operation", "allCategories" ->
+      case "comments", "memories", "testResults", "operation", "allCategories",
+          "repository", "attachments" ->
           named(name, value);
       default -> value;
     };

@@ -1,0 +1,114 @@
+package org.tubalabs.canai.app.investigation;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo;
+import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.TurnDbo;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.prompts.context.InvestigationContext;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitInvestigation;
+
+@Component
+@RequiredArgsConstructor
+class InvestigationRunner {
+  private final BoardBaseService boards;
+  private final BoardSettingsManager settings;
+  private final BoardPromptManager prompts;
+  private final GitInvestigation git;
+  private final HarnessRegistry harnesses;
+  private final InvestigationLogs logs;
+
+  UUID run(BoardBaseDbo board, InvestigationStore store, Conversation chat,
+      Consumer<String> progress) throws IOException {
+    final Conversation.Turn latest = chat.turns().getLast();
+    final TurnDbo turn = latest.message();
+    final boolean fork = turn.kind() != Kind.CHAT;
+    final Optional<ExchangeDbo> previous = chat.lastAnswer();
+    final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
+        .map(id -> new HarnessThread(id, fork));
+    final Optional<EngineChoice> configured = settings.loadTicketDefaults(board)
+        .suggestedDesignEngine();
+    final EngineChoice choice = previous.flatMap(ExchangeDbo::engine).or(() -> configured)
+        .orElseThrow(() -> new AgentException("Choose a Design engine."));
+    final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
+        .orElseThrow(() -> new AgentException("Design engine unavailable."));
+    final Path checkout = boards.checkoutDirectory(board);
+    final String branch = settings.loadBranches(board).testingBranch()
+        .orElseThrow(() -> new AgentException("Choose a testing branch."));
+    final String commit = git.refresh(checkout, boards.remote(board), branch);
+    final Investigation input = new Investigation(branch, commit,
+        previous.flatMap(ExchangeDbo::commit), store.references(chat, fork),
+        instructions(turn.kind(), latest.text()));
+    final RenderedPrompt rendered = prompts.forBoard(board).render(fork
+        ? PromptType.INVESTIGATION_TO_TICKETS : PromptType.INVESTIGATION, input);
+    final String prompt = !fork && thread.isPresent() ? InvestigationContext.followUp(input)
+        : rendered.text();
+    store.exchanges().prepare(turn, branch, commit, choice, prompt);
+    progress.accept(fork ? "Drafting tickets…" : "Investigating " + branch + "…");
+    final HarnessRequest request = new HarnessRequest(choice, prompt, checkout,
+        logs.directory(board, turn.investigationId()).resolve(latest.attempt().id().toString()),
+        HarnessRequest.Access.READ_ONLY, update -> progress.accept(update.message()), thread);
+    final HarnessResult result = invoke(harness, request);
+    store.exchanges().record(turn, result);
+    final PromptReply reply = rendered.validateReply(result.response());
+    if (reply instanceof PromptReply.Proposals proposals) {
+      final List<UUID> files = chat.files().map(InvestigationFileDbo::id).toList();
+      if (turn.kind() == Kind.SINGLE && proposals.tickets().size() != 1
+          || proposals.tickets().stream().anyMatch(item -> !files.containsAll(item.attachmentIds()))) {
+        throw new IllegalArgumentException("Invalid ticket breakdown or attachment.");
+      }
+    }
+    final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
+    if (thread.isPresent() && thread.get().id().equals(id) == fork) {
+      throw new AgentException("Unexpected session returned by the Design engine.");
+    }
+    return id;
+  }
+
+  private static HarnessResult invoke(Harness harness, HarnessRequest request) {
+    if (Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Investigation stopped.");
+    }
+    final HarnessRun run = harness.start(request);
+    try {
+      return HarnessRun.await(run, harness.runTimeout());
+    } catch (final AgentException e) {
+      run.cancel();
+      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
+      throw e;
+    }
+  }
+
+  private static String instructions(Kind kind, String text) {
+    return switch (kind) {
+      case CHAT -> text;
+      case SINGLE -> "Create exactly one ticket.\n" + text;
+      case BREAKDOWN -> "Suggest a breakdown into tickets.\n" + text;
+    };
+  }
+}

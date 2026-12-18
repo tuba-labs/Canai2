@@ -1,0 +1,73 @@
+package org.tubalabs.canai.app.investigation;
+
+import jakarta.annotation.PreDestroy;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.board.investigation.InvestigationDbo;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+
+@Service
+@RequiredArgsConstructor
+public class InvestigationManager {
+  private final BoardBaseService boards;
+  private final BoardTicketManager tickets;
+  private final InvestigationRunner runner;
+  private final InvestigationLogs logs;
+  private final Map<Path, InvestigationStore> stores = new HashMap<>();
+  private final Map<Key, InvestigationRoom> rooms = new ConcurrentHashMap<>();
+
+  private synchronized InvestigationStore store(BoardBaseDbo board) throws IOException {
+    final Path path = boards.checkoutDirectory(board);
+    if (!stores.containsKey(path)) {
+      stores.put(path, new InvestigationStore(path));
+    }
+    return stores.get(path);
+  }
+
+  public InvestigationDbo create(BoardBaseDbo board, String title) throws IOException {
+    return store(board).create(title);
+  }
+
+  public List<Card> list(BoardBaseDbo board) throws IOException {
+    return store(board).list();
+  }
+
+  public boolean exists(BoardBaseDbo board, UUID id) {
+    try {
+      return store(board).exists(id);
+    } catch (final IOException unavailable) {
+      return false;
+    }
+  }
+
+  public boolean running(BoardBaseDbo board, UUID id) {
+    final InvestigationRoom room = rooms.get(new Key(board.id(), id));
+    return room != null && room.running();
+  }
+
+  public InvestigationRoom room(BoardBaseDbo board, UUID id) throws IOException {
+    final InvestigationStore store = store(board);
+    final Key key = new Key(board.id(), id);
+    return rooms.computeIfAbsent(key, ignored -> new InvestigationRoom(board, id, store,
+        runner, tickets, logs, () -> rooms.remove(key)));
+  }
+
+  @PreDestroy
+  void shutdown() {
+    rooms.values().forEach(InvestigationRoom::shutdown);
+  }
+
+  private record Key(String board, UUID investigation) {
+  }
+}

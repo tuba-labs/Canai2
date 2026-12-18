@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai;
 
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.function.Consumer;
 import lombok.NonNull;
 
@@ -11,7 +12,13 @@ public record HarnessRequest(
     @NonNull Path workspace,
     @NonNull Path runDirectory,
     @NonNull Access access,
-    @NonNull Consumer<HarnessProgress> progress) {
+    @NonNull Consumer<HarnessProgress> progress,
+    @NonNull Optional<HarnessThread> thread) {
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress) {
+    this(choice, prompt, workspace, runDirectory, access, progress, Optional.empty());
+  }
+
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access) {
     this(choice, prompt, workspace, runDirectory, access, update -> {});

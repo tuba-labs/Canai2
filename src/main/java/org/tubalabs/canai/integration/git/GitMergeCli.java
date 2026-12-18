@@ -146,7 +146,7 @@ final class GitMergeCli implements GitMerges {
       throw new GitCheckoutException("Use the deployment and approval steps for releases.");
     }
     new MergeVerification(board, refs).check(result);
-    new GitPublication(board, remote).advance(refs, result);
+    GitTestingCheckout.publish(board, remote, refs, result);
   }
 
   @Override
@@ -166,6 +166,6 @@ final class GitMergeCli implements GitMerges {
   public void publishRevert(Path board, GitRemote remote, MergeRefs refs, String result,
       List<String> commits) {
     new RevertVerification(board, refs, commits).check(result);
-    new GitPublication(board, remote).advance(refs, result);
+    GitTestingCheckout.publish(board, remote, refs, result);
   }
 }

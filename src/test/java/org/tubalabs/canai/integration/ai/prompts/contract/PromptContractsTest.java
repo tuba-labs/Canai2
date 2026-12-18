@@ -31,7 +31,7 @@ class PromptContractsTest {
         List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"));
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
-    if (kind == ReplyKind.REWRITE) {
+    if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
       assertThat(schema.withObject("/$defs/engine").remove("enum")).isNotNull();
     } else if (kind == ReplyKind.CATEGORY) {
       assertThat(schema.withObject("/properties/existingCategory").remove("enum")).isNotNull();

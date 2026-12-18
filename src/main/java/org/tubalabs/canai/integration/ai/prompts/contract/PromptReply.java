@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -17,6 +18,35 @@ public sealed interface PromptReply {
       categories = categoryNames(categories);
       proposedTestableGoals = proposedTestableGoals == null ? List.of()
           : List.copyOf(proposedTestableGoals);
+    }
+  }
+
+  record Answer(String answer) implements PromptReply {
+  }
+
+  record Proposals(List<Proposal> tickets) implements PromptReply {
+    public Proposals {
+      tickets = List.copyOf(tickets);
+      for (int i = 0; i < tickets.size(); i++) {
+        for (final int dependency : tickets.get(i).dependsOn()) {
+          if (dependency < 1 || dependency > i) {
+            throw new IllegalArgumentException("Expected a dependency on an earlier ticket.");
+          }
+        }
+      }
+    }
+  }
+
+  record Proposal(String title, String text, PromptEngineChoice designEngine,
+                  PromptEngineChoice implementationEngine, List<String> categories,
+                  List<String> proposedTestableGoals, List<UUID> attachmentIds,
+                  List<Integer> dependsOn) {
+    public Proposal {
+      TicketFields.title(title);
+      categories = categoryNames(categories);
+      proposedTestableGoals = List.copyOf(proposedTestableGoals);
+      attachmentIds = List.copyOf(attachmentIds);
+      dependsOn = List.copyOf(dependsOn);
     }
   }
 

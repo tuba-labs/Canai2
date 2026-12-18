@@ -1,0 +1,220 @@
+import { element, button, review, diagrams } from "./investigation-review.js";
+import { forgetReplies, watchReplies } from "./investigation-visibility.js";
+import { attachmentId } from "./ticket-attachments.js";
+
+const byId = id => document.getElementById(id);
+const page = document.querySelector(".investigation");
+const base = location.pathname;
+const composer = byId("composer");
+const text = composer.elements.text;
+const picker = byId("picker");
+const pending = new Map();
+const transcript = byId("transcript");
+const history = byId("history");
+const chatId = base.split("/").at(-1);
+const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
+const options = byId("ticket-options");
+let chat;
+let sending = false;
+
+function error(message = "") {
+  byId("chat-error").hidden = !message;
+  byId("chat-error").textContent = message;
+}
+
+async function post(action, data = {}) {
+  const headers = { "X-Canai-Token": page.dataset.token };
+  let body;
+  if (action === "promote") {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify({ revision: chat.revision, ...data });
+  } else {
+    body = data instanceof FormData ? data : new URLSearchParams(data);
+    body.set("revision", chat.revision);
+  }
+  error();
+  try {
+    const response = await fetch(base + "/" + action, { method: "POST", body, headers, redirect: "error" });
+    if (response.ok) return true;
+    error(response.headers.get("content-type")?.startsWith("text/plain")
+      ? await response.text() : "The operation failed. Check the investigation and try again.");
+  } catch {
+    error("Connection lost. Check the latest message before retrying.");
+  }
+  return false;
+}
+
+function pick(files) {
+  for (const file of files) {
+    const id = attachmentId();
+    const token = "${attachment:" + id + "}";
+    const row = element("div", "", "chat-actions");
+    row.append(button(file.name, () => {
+      text.setRangeText(token, text.selectionStart, text.selectionEnd, "end");
+      text.focus();
+    }), button("Remove", () => {
+      pending.delete(id);
+      text.value = text.value.replaceAll(token, "");
+      row.remove();
+    }));
+    row.firstChild.title = "Insert file reference";
+    pending.set(id, file);
+    byId("files").append(row);
+  }
+}
+
+byId("attach").onclick = () => picker.click();
+picker.onchange = () => { pick(picker.files); picker.value = ""; };
+composer.ondragover = event => { event.preventDefault(); composer.classList.add("drag"); };
+composer.ondragleave = () => composer.classList.remove("drag");
+composer.ondrop = event => {
+  event.preventDefault();
+  composer.classList.remove("drag");
+  pick(event.dataTransfer.files);
+};
+text.onpaste = event => {
+  if (event.clipboardData.files.length) {
+    event.preventDefault();
+    pick(event.clipboardData.files);
+  }
+};
+text.onkeydown = event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    composer.requestSubmit();
+  }
+};
+composer.onsubmit = async event => {
+  event.preventDefault();
+  if (sending || byId("send").hidden || (!text.value.trim() && !pending.size)) return;
+  const form = new FormData(composer);
+  for (const [id, file] of pending) {
+    form.append("attachments", file);
+    form.append("attachmentIds", id);
+  }
+  sending = true;
+  text.readOnly = true;
+  if (await post("messages", form)) {
+    text.value = "";
+    pending.clear();
+    byId("files").replaceChildren();
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+  text.readOnly = false;
+  sending = false;
+  text.focus();
+};
+byId("stop").onclick = () => post("stop");
+byId("suggest").onclick = () => options.showModal();
+options.querySelector("form").onsubmit = async event => {
+  if (event.submitter.value === "cancel") return;
+  event.preventDefault();
+  options.close();
+  await post("messages", new FormData(event.target));
+};
+byId("rename").onclick = () => {
+  const title = prompt("Investigation title", chat.title);
+  if (title?.trim()) post("update", { title, archived: chat.archived });
+};
+byId("archive").onclick = async () => {
+  const archived = !chat.archived;
+  if (await post("update", { title: chat.title, archived }) && archived) back();
+};
+byId("trash").onclick = async () => {
+  if (confirm("Delete this investigation, its messages and files? Created tickets will remain.")
+      && await post("trash")) {
+    forgetReplies(page.dataset.board, chatId);
+    back();
+  }
+};
+function back() {
+  events.close();
+  location.assign(page.querySelector(".board-back-link").href);
+}
+byId("chat-menu").onclick = event => {
+  if (event.target.tagName === "BUTTON") byId("chat-menu").open = false;
+};
+
+function copy(label, source) {
+  const control = button(label, async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      control.textContent = "Copied";
+      setTimeout(() => { control.textContent = label; }, 1400);
+    } catch { error("Clipboard unavailable. Select the text to copy it."); }
+  });
+  return control;
+}
+
+function message(author, html, raw, metrics = "") {
+  const item = element("article", "", author === "You" ? "chat-user" : "chat-answer");
+  const header = element("header", "", "message-heading");
+  header.append(element("strong", author), element("span", metrics));
+  if (raw) header.append(copy("Copy", raw));
+  const content = element("div", "", "chat-content");
+  // Only the server's escaped, URL-filtered CommonMark output is inserted as HTML.
+  content.innerHTML = html;
+  for (const code of content.querySelectorAll("pre > code")) {
+    code.parentNode.after(copy("Copy code", code.textContent));
+  }
+  item.append(header, content);
+  history.append(item);
+  return item;
+}
+
+function show(next) {
+  const stick = !chat || transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 65;
+  chat = next;
+  const latest = chat.history.at(-1);
+  const busy = latest?.status === "RUNNING";
+  byId("chat-title").textContent = chat.title;
+  const revision = chat.history.findLast(turn => turn.commit);
+  byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
+  byId("suggest").disabled = !chat.canSuggest || busy || chat.archived;
+  byId("stop").hidden = !busy;
+  byId("send").hidden = busy;
+  for (const control of byId("chat-menu").querySelectorAll("button")) control.disabled = busy;
+  byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
+  composer.hidden = chat.archived;
+  history.replaceChildren();
+  if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
+  const files = chat.history.flatMap(turn => turn.attachments);
+  for (const turn of chat.history) {
+    const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
+    const user = message("You", turn.inputHtml, turn.input, turn.kind === "CHAT" ? ""
+      : turn.kind === "SINGLE" ? "Suggest one ticket" : "Suggest a breakdown");
+    for (const file of turn.attachments) {
+      const link = element("a", file.name, "file-link");
+      link.href = base + "/files/" + file.id;
+      user.append(link);
+      if (["image/jpeg", "image/png", "image/gif"].includes(file.mediaType)) {
+        const image = new Image();
+        image.alt = file.name;
+        image.src = link.href + "?inline=true";
+        user.append(image);
+      }
+    }
+    if (turn.answer) message("Design", turn.html, turn.answer, metrics).dataset.answer = turn.id;
+    if (turn.proposals.length) {
+      history.append(review(turn, files, page.dataset.board, post, turn === latest && !chat.archived));
+    }
+    if (turn.error) {
+      const warning = element("div", turn.error, "board-form-error");
+      if (turn === latest && !chat.archived) warning.append(button("Retry", () => post("retry")));
+      history.append(warning);
+    }
+  }
+  byId("typing").textContent = chat.archived ? "Archived · Reopen to continue." : chat.progress;
+  if (stick) transcript.scrollTop = transcript.scrollHeight;
+  observeReplies();
+  diagrams(history);
+}
+
+const events = new EventSource(base + "/events");
+events.addEventListener("conversation", event => show(JSON.parse(event.data)));
+events.addEventListener("progress", event => { byId("typing").textContent = event.data; });
+events.onerror = () => { byId("typing").textContent = "Connection lost. Reconnecting…"; };
+window.addEventListener("pagehide", () => events.close());
+window.addEventListener("pageshow", event => {
+  if (event.persisted) location.reload();
+});

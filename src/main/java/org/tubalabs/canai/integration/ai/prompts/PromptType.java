@@ -2,6 +2,8 @@ package org.tubalabs.canai.integration.ai.prompts;
 
 public enum PromptType {
   TICKET_REWRITE,
+  INVESTIGATION,
+  INVESTIGATION_TO_TICKETS,
   DESIGN,
   IMPLEMENTATION,
   MEMORY_CHOICE,

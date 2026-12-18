@@ -69,6 +69,11 @@
               aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
               th:with="running=${ticketsByStatus['RUNNING']}, count=${running == null ? 0 : #lists.size(running)}"
               th:text="|Running: ${count} ${count == 1 ? 'ticket' : 'tickets'}|"></button>
+      <button id="toggle-investigations" class="secondary-action" type="button" hidden
+              aria-controls="investigations-lane" aria-expanded="true" th:unless="${ticketLoadError}">
+        <span>Investigations</span>
+        <b aria-live="polite" title="Unseen answers">0</b>
+      </button>
       <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
       <div class="board-project-actions">
@@ -105,6 +110,26 @@
       <th:block th:if="${placement == 'FIRST_COLUMN'}">
         <section th:replace="~{fragments/tickets :: running(${running})}"></section>
       </th:block>
+      <section class="lane" id="investigations-lane" data-stage="INVESTIGATIONS">
+        <h2>Investigations</h2>
+        <div class="lane-toolbar">
+          <form method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
+            <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+            <button type="submit" class="secondary-action">+ New investigation</button>
+          </form>
+          <a class="secondary-action" th:href="@{/r/{id}/investigations/archive(id=${board.id})}">Archive</a>
+        </div>
+        <p th:if="${investigationError}" class="board-form-error">Could not load investigations.</p>
+        <div class="ticket-list">
+          <a th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
+             class="investigation-card" th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
+            <strong th:text="${entry.item.title}"></strong>
+            <b hidden th:attr="data-chat=${entry.item.id},data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
+            <span th:text="|${entry.turns} ${entry.turns == 1 ? 'turn' : 'turns'} · ${entry.when()}|"></span>
+            <b th:if="${investigationManager.running(board, entry.item.id)}">Working…</b>
+          </a>
+        </div>
+      </section>
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>
       <th:block th:if="${placement == 'BEFORE_NEEDS_INPUT'}">
         <section th:replace="~{fragments/tickets :: running(${running})}"></section>

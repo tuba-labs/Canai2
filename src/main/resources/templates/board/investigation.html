@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${chat.title})}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="investigation" th:attr="data-token=${ticketToken},data-board=${board.id}">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <header class="chat-heading">
+    <div>
+      <h1 id="chat-title" th:text="${chat.title}"></h1>
+      <div class="chat-info">Read-only · Design <span id="revision"></span></div>
+    </div>
+    <div class="chat-actions">
+      <button id="suggest" class="primary-action" disabled>Create tickets</button>
+      <details id="chat-menu">
+        <summary class="secondary-action">Manage</summary>
+        <div>
+          <button id="rename">Rename</button>
+          <button id="archive" th:text="${chat.archived ? 'Reopen' : 'Archive'}"></button>
+          <button id="trash">Trash</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <p id="chat-error" class="board-form-error" role="alert" hidden></p>
+  <section id="transcript" aria-label="Conversation" tabindex="0">
+    <div id="history"></div>
+    <div id="typing" role="status">Connecting…</div>
+  </section>
+  <form id="composer" hidden>
+    <div id="files"></div>
+    <textarea name="text" aria-label="Message" maxlength="100000" rows="3"
+              placeholder="Ask about this repository or describe an idea…"></textarea>
+    <div class="chat-actions">
+      <input type="file" multiple hidden id="picker">
+      <button id="attach" type="button" class="secondary-action">Attach files</button>
+      <span class="chat-info">Markdown · Shift+Enter for a new line</span>
+      <button type="button" id="stop" class="secondary-action" hidden>Stop</button>
+      <button id="send" class="primary-action">Send</button>
+    </div>
+  </form>
+  <dialog id="ticket-options">
+    <form method="dialog">
+      <h2>Create tickets</h2>
+      <p>Review the suggestions before adding them to To do.</p>
+      <label><input type="radio" name="kind" value="SINGLE" checked> One ticket</label>
+      <label><input type="radio" name="kind" value="BREAKDOWN"> Suggest a breakdown</label>
+      <label>Additional instructions
+        <textarea name="text" rows="3" maxlength="5000" placeholder="Optional"></textarea>
+      </label>
+      <div class="chat-actions">
+        <button class="secondary-action" value="cancel">Cancel</button>
+        <button class="primary-action" value="suggest">Suggest tickets</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script type="module" th:src="@{/investigation.js}"></script>
+</body>
+</html>

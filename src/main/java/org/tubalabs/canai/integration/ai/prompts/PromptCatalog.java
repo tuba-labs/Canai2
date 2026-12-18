@@ -15,11 +15,13 @@ public final class PromptCatalog {
   private final Map<PromptType, PromptDefinition> definitions = new EnumMap<>(PromptType.class);
   private final Map<PromptType, PromptTemplate> defaults = new EnumMap<>(PromptType.class);
 
+  private final String investigation;
   private final String communication;
   private final String progress;
   private final String rewriteProgress;
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
+    investigation = shared("investigation");
     communication = shared("communication");
     progress = shared("progress");
     rewriteProgress = shared("rewrite-progress");
@@ -40,6 +42,9 @@ public final class PromptCatalog {
   }
 
   public String instructions(PromptType type) {
+    if (type == PromptType.INVESTIGATION || type == PromptType.INVESTIGATION_TO_TICKETS) {
+      return investigation;
+    }
     if (type == PromptType.TICKET_REWRITE) {
       return communication + "\n\n" + rewriteProgress;
     }

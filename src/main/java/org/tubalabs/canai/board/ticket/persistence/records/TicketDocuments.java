@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
@@ -25,6 +26,11 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 /** Immutable formats shared by all board checkouts. Each path starts at the owning record. */
 @Configuration
 public class TicketDocuments {
+  @Bean
+  public TicketDocument<TicketOriginDbo> origins() {
+    return new TicketDocument<>(TicketOriginDbo.class, "origins");
+  }
+
   @Bean
   public TicketDocument<ReleaseMemberDbo> releaseMembers() {
     return new TicketDocument<>(ReleaseMemberDbo.class, "releaseMembers");

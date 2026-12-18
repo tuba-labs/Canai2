@@ -12,6 +12,17 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition investigationPrompt() {
+    return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION);
+  }
+
+  @Bean
+  PromptDefinition investigationTicketsPrompt() {
+    return new PromptDefinition(PromptType.INVESTIGATION_TO_TICKETS,
+        ReplyKind.INVESTIGATION_TO_TICKETS);
+  }
+
+  @Bean
   PromptDefinition categoryCheckPrompt() {
     return new PromptDefinition(PromptType.CATEGORY_CHECK, ReplyKind.CATEGORY);
   }

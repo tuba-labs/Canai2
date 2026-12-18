@@ -32,7 +32,8 @@ public final class PromptContracts {
       final ReplySchema schema = kind == ReplyKind.CANCEL
           ? bundled.withWorkflowOutcomes(failure) : bundled.withWorkflowOutcomes(questions, failure);
       schemas.put(kind, schema);
-      if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY) {
+      if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
+          && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
         fixed.put(kind, contract(kind, schema.json()));
       }
     }
@@ -44,7 +45,7 @@ public final class PromptContracts {
       return fixed.get(kind);
     }
     final ObjectNode schema = schemas.get(kind).json().deepCopy();
-    if (kind == ReplyKind.REWRITE) {
+    if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
       if (engines.isEmpty()) {
         throw new IllegalArgumentException("Ticket rewrite requires an available engine choice.");
       }

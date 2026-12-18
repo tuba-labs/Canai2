@@ -1,9 +1,12 @@
 import { setupRunningToggle } from "./board-layout.js";
 import { setupTicketSelection } from "./board-selection.js";
+import { investigationColumn } from "./investigation-visibility.js";
 
 const board = document.querySelector("main[data-board-id]");
 const applyRunningVisibility = setupRunningToggle(board);
 const applyTicketSelection = setupTicketSelection(board);
+const column = investigationColumn(board);
+column.render(board);
 const warning = document.getElementById("board-poll-warning");
 const interval = 5000;
 let pending = false;
@@ -14,17 +17,19 @@ function updateBoard(html) {
   const regions = ["#board-overview", ".board-running", ".lanes"];
   if (next?.dataset.boardId !== board.dataset.boardId ||
       regions.some(selector => !next.querySelector(selector)) ||
-      next.querySelectorAll(".lanes > .lane").length !== 3) {
+      !["INVESTIGATIONS", "TODO", "NEEDS_INPUT", "MANUAL_TEST"]
+        .every(stage => next.querySelector('.lanes > [data-stage="' + stage + '"]'))) {
     throw new Error("Incomplete board response");
   }
 
   applyRunningVisibility(next);
   applyTicketSelection(next);
-  const toggleFocused = document.activeElement.id === "running-toggle";
+  const focused = document.activeElement.id;
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
   }
+  column.render(next);
   board.querySelector("#ticket-load-error")?.remove();
   for (const selector of regions) {
     const current = board.querySelector(selector);
@@ -32,7 +37,9 @@ function updateBoard(html) {
     if (!current) board.append(replacement);
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
-  if (toggleFocused) board.querySelector("#running-toggle")?.focus({ preventScroll: true });
+  if (focused === "running-toggle" || focused === "toggle-investigations") {
+    document.getElementById(focused)?.focus({ preventScroll: true });
+  }
 }
 
 async function refresh() {

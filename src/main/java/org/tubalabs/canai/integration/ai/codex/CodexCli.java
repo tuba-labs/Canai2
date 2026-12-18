@@ -55,6 +55,10 @@ class CodexCli {
       arguments.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
     }
     arguments.addAll(telemetry);
+    request.thread().ifPresent(thread -> {
+      arguments.add(thread.fork() ? "fork" : "resume");
+      arguments.add(thread.id().toString());
+    });
     arguments.add("-");
     return command(arguments).directory(request.workspace().toAbsolutePath().toFile());
   }

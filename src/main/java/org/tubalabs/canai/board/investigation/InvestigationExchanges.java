@@ -1,0 +1,70 @@
+package org.tubalabs.canai.board.investigation;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+
+@RequiredArgsConstructor
+public final class InvestigationExchanges {
+  private final InvestigationFiles files;
+
+  ExchangeDbo latest(TurnDbo turn) throws IOException {
+    ExchangeDbo latest = null;
+    for (final Path dir : files.children(files.turn(turn).resolve("attempts"))) {
+      if (!files.regular(dir.resolve("metadata.yml"))) {
+        continue;
+      }
+      final ExchangeDbo entry = files.read(dir.resolve("metadata.yml"), ExchangeDbo.class);
+      if (!entry.turnId().equals(turn.id()) || !entry.id().toString().equals(
+          dir.getFileName().toString())) {
+        throw new IOException("Invalid exchange identity.");
+      }
+      if (latest == null || entry.number() > latest.number()) {
+        latest = entry;
+      }
+    }
+    if (latest == null) {
+      throw new IOException("Missing investigation exchange.");
+    }
+    return latest;
+  }
+
+  void begin(TurnDbo turn, int number) throws IOException {
+    save(turn, ExchangeDbo.begin(turn.id(), number));
+  }
+
+  private void save(TurnDbo turn, ExchangeDbo exchange) throws IOException {
+    files.save(files.attempt(turn, exchange).resolve("metadata.yml"), exchange);
+  }
+
+  public void prepare(TurnDbo turn, String branch, String commit, EngineChoice engine,
+      String prompt) throws IOException {
+    final ExchangeDbo current = latest(turn);
+    files.writeText(files.attempt(turn, current).resolve("prompt.md"), prompt);
+    save(turn, current.toBuilder().branch(Optional.of(branch)).commit(Optional.of(commit))
+        .engine(Optional.of(engine)).build());
+  }
+
+  public void record(TurnDbo turn, HarnessResult result) throws IOException {
+    final ExchangeDbo current = latest(turn);
+    files.writeText(files.attempt(turn, current).resolve("response.txt"), result.response());
+    save(turn, current.toBuilder().engine(result.usedEngine().or(current::engine))
+        .usage(result.usage()).build());
+  }
+
+  public void finish(TurnDbo turn, Status status, Optional<UUID> thread, Optional<String> error)
+      throws IOException {
+    final ExchangeDbo current = latest(turn);
+    if (current.status() != Status.RUNNING) {
+      throw new IllegalStateException("The exchange already finished.");
+    }
+    save(turn, current.toBuilder().status(status).completed(Optional.of(Instant.now()))
+        .thread(thread).error(error).build());
+  }
+}

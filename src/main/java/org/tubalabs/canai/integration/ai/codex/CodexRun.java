@@ -90,7 +90,9 @@ final class CodexRun implements HarnessRun {
       throw new AgentException("Codex exited with code " + exitCode + ". See " + files.stderr());
     }
     try {
-      return files.readResult(json);
+      final HarnessResult answer = files.readResult(json);
+      return new HarnessResult(answer.response(), answer.usedEngine(), answer.usage(),
+          progress.thread());
     } catch (final IOException e) {
       throw new AgentException("Could not read the final Codex response at " + files.response(), e);
     }

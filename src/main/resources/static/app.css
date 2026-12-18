@@ -213,12 +213,21 @@ h1 {
   gap: .5rem;
   margin-inline-start: auto;
 }
-#running-toggle[hidden] { display: none; }
-#running-toggle[aria-expanded="true"] {
+#running-toggle[hidden], #toggle-investigations[hidden], #investigations-lane[hidden] { display: none; }
+#running-toggle[aria-expanded="true"], #toggle-investigations[aria-expanded="true"] {
   border-color: var(--green);
   color: var(--green);
   background: var(--selected);
 }
+#toggle-investigations { gap: .55rem; }
+#toggle-investigations b {
+  padding-inline: .45rem;
+  background: var(--lane);
+  border-radius: 1rem;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+#toggle-investigations.has-unread b { background: var(--green); color: white; }
 
 .board-back-link {
   display: inline-flex;
@@ -305,6 +314,122 @@ h1 {
   background: #72847c;
 }
 
+[data-stage="INVESTIGATIONS"] h2::before { background: #288779; }
+.investigation-card {
+  display: grid;
+  padding: .75rem;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.investigation-card:hover { border-color: var(--focus-ring); }
+.investigation-card span, .chat-info, #typing { color: var(--muted); font-size: .86rem; }
+.investigation-card b { color: var(--green); font-size: .85rem; }
+.investigation {
+  display: flex;
+  flex-direction: column;
+  max-width: 64rem;
+  height: calc(100dvh - 3.75rem);
+  min-height: 30rem;
+  gap: .65rem;
+}
+.investigation [hidden] { display: none; }
+.investigation .board-back-link { align-self: start; margin: 0; }
+.chat-heading, .chat-actions, .message-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.chat-heading { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
+.chat-heading h1 { font-size: 1.4rem; line-height: 1.35; overflow-wrap: anywhere; }
+#chat-menu { position: relative; }
+#chat-menu summary { cursor: pointer; }
+#chat-menu > div {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  min-width: 10rem;
+  display: grid;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px #15282016;
+  border-radius: 6px;
+  padding: .3rem;
+}
+#chat-menu button, .chat-text-button {
+  background: transparent;
+  border: 0;
+  color: var(--green);
+  padding: .35rem .5rem;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+#chat-menu button:hover, .chat-text-button:hover { background: var(--selected); }
+#chat-menu #trash { color: #983737; }
+#transcript { flex: 1; overflow: auto; padding: .5rem .65rem .5rem 0; scrollbar-gutter: stable; }
+#typing { padding-block: .6rem; }
+#chat-error { margin: 0; }
+#history { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); }
+#history article { overflow-wrap: anywhere; }
+#history .chat-user { justify-self: end; background: var(--selected); padding: .6rem 1rem; border-radius: .9rem; max-width: 90%; }
+#history .message-heading { font-size: .83rem; color: var(--muted); margin-bottom: .3rem; }
+#history .message-heading strong { color: var(--green); }
+#history .chat-content > * + * { margin-block-start: .65rem; }
+#history pre { overflow: auto; padding: .8rem; border-radius: 6px; background: #e8ede8; }
+#history img, #history svg { display: block; max-width: 100%; max-height: 26rem; object-fit: contain; margin-block: .4rem; }
+#history .file-link { display: block; margin-block: .5rem; }
+#composer, #history .ticket-proposals, .investigation dialog {
+  background: var(--surface);
+  border-radius: 10px;
+  border: 1px solid var(--control-line);
+  padding: .85rem;
+  color: var(--ink);
+}
+#composer:focus-within, #composer.drag { border-color: var(--focus-ring); }
+#composer textarea {
+  display: block;
+  width: 100%;
+  border: none;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  margin-bottom: .5rem;
+  max-height: 30dvh;
+}
+#composer textarea:focus-visible { outline: none; }
+#composer .chat-info { flex: 1; }
+.investigation dialog { width: min(30rem, 94vw); padding: 1.3rem; }
+.investigation dialog::backdrop { background: #132c2366; }
+.investigation dialog form, .ticket-proposals, .ticket-proposals fieldset {
+  display: grid;
+  gap: .75rem;
+}
+.investigation dialog .chat-actions { justify-content: end; }
+.investigation dialog textarea, .ticket-proposals input[type=text], .ticket-proposals textarea {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  font: inherit;
+  padding: .4rem;
+  border: 1px solid var(--control-line);
+  border-radius: 5px;
+  resize: vertical;
+}
+.ticket-proposals fieldset { min-width: 0; border: none; border-top: 1px solid var(--line); }
+.ticket-proposals legend { padding: .25rem; font-weight: 600; }
+@media (max-width: 1100px) and (min-width: 641px) {
+  .lanes { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .investigation { height: calc(100dvh - 6.5rem); }
+  #composer .chat-info { display: none; }
+  #composer .chat-actions { justify-content: space-between; }
+}
 [data-stage="RUNNING"] h2::before { background: #447d9b; }
 [data-stage="NEEDS_INPUT"] h2::before { background: #a76325; }
 [data-stage="MANUAL_TEST"] h2::before { background: #8c76a8; }

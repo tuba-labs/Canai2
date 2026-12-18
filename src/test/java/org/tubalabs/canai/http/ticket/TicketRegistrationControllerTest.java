@@ -280,7 +280,9 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     assertThat(page)
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
-        .containsSubsequence("id=\"running-toggle\"", "Running: 0 tickets", "data-stage=\"TODO\"",
+        .containsSubsequence("id=\"running-toggle\"", "Running: 0 tickets",
+            "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
+            "data-stage=\"INVESTIGATIONS\"", "data-stage=\"TODO\"",
             "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
             "data-select-all", "Select all</button>", "data-stage=\"NEEDS_INPUT\"",
             "data-stage=\"MANUAL_TEST\"", "id=\"approve-tests\"", "data-select-all",

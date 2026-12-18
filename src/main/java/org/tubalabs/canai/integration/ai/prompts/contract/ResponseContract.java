@@ -67,6 +67,8 @@ public final class ResponseContract {
       default -> switch (kind) {
         case REWRITE -> PromptReply.Rewrite.class;
         case CATEGORY -> PromptReply.Category.class;
+        case INVESTIGATION -> PromptReply.Answer.class;
+        case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;
         case DESIGN -> PromptReply.Design.class;
         case IMPLEMENTATION -> PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;

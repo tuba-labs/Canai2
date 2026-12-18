@@ -8,12 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessThread;
 
 class CodexCliTest {
   @Test
@@ -35,6 +37,22 @@ class CodexCliTest {
         "-c", "model_reasoning_effort='xhigh'", "-");
     assertThat(cli.appServer().command()).containsExactly(FixtureCodex.javaExecutable().toString(),
         "app-server", "--listen", "stdio://");
+  }
+
+  @Test
+  void continuesAnExplicitReadOnlyThread(@TempDir Path directory) {
+    final UUID id = UUID.randomUUID();
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    for (final boolean fork : List.of(false, true)) {
+      final HarnessRequest request = new HarnessRequest(new EngineChoice(null, null),
+          "message", directory, directory, HarnessRequest.Access.READ_ONLY,
+          update -> {}, Optional.of(new HarnessThread(id, fork)));
+      assertThat(cli.process(request, directory.resolve("reply"), List.of()).command())
+          .containsSubsequence("exec", "--sandbox", "read-only", "--json",
+              fork ? "fork" : "resume", id.toString(), "-")
+          .doesNotContain("--last", "--ephemeral");
+    }
   }
 
   @Test

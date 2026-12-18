@@ -1,0 +1,168 @@
+package org.tubalabs.canai.http.investigation;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.security.Principal;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationDbo;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
+
+@Controller
+@RequestMapping("/r/{id}/investigations")
+@RequiredArgsConstructor
+class InvestigationController {
+  private final BoardBaseService boards;
+  private final StartupChecks startup;
+  private final InvestigationManager investigations;
+  private final InvestigationStream stream;
+
+  @ModelAttribute("board")
+  BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
+    if (!startup.ready()) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    if ("POST".equals(request.getMethod())) {
+      final String token = Optional.ofNullable(request.getHeader("X-Canai-Token"))
+          .orElseGet(() -> request.getParameter("ticketToken"));
+      FormToken.require(request.getSession(), token == null ? "" : token,
+          "Reload the investigation before making changes.");
+    }
+    return boards.find(id).orElseThrow();
+  }
+
+  @PostMapping
+  String create(@ModelAttribute("board") BoardBaseDbo board) throws IOException {
+    final InvestigationDbo chat = investigations.create(board, "New investigation");
+    return "redirect:/r/{id}/investigations/" + chat.id();
+  }
+
+  @GetMapping("/archive")
+  ModelAndView archive(@ModelAttribute("board") BoardBaseDbo board) throws IOException {
+    return new ModelAndView("board/investigation-archive")
+        .addObject("archive", investigations.list(board).stream()
+            .filter(entry -> entry.item().archived()).toList());
+  }
+
+  @GetMapping("/{key}")
+  ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      HttpSession session) throws IOException {
+    return new ModelAndView("board/investigation")
+        .addObject("chat", investigations.room(board, key).read().header())
+        .addObject("ticketToken", FormToken.forSession(session));
+  }
+
+  @GetMapping(value = "/{key}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  SseEmitter events(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key)
+      throws IOException {
+    return stream.open(board, investigations.room(board, key));
+  }
+
+  @PostMapping("/{key}/messages")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
+      @RequestParam(defaultValue = "") String text,
+      @RequestParam(required = false) List<MultipartFile> attachments,
+      @RequestParam(required = false) String[] attachmentIds) throws IOException {
+    if (attachments != null && (attachments.size() > 20
+        || attachments.stream().mapToLong(MultipartFile::getSize).sum() > 50L * 1024 * 1024)) {
+      throw new IllegalArgumentException("Attach up to 20 files totaling at most 50 MB.");
+    }
+    investigations.room(board, key).send(revision, kind, text,
+        TicketRegistrationChildren.uploads(attachments, attachmentIds), false);
+  }
+
+  @PostMapping("/{key}/retry")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void retry(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    investigations.room(board, key).send(revision, Kind.CHAT, "", List.of(), true);
+  }
+
+  @PostMapping("/{key}/stop")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void stop(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    investigations.room(board, key).stop(revision);
+  }
+
+  @PostMapping("/{key}/update")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void update(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam String title, @RequestParam boolean archived)
+      throws IOException {
+    investigations.room(board, key).change(revision, title, archived);
+  }
+
+  @PostMapping("/{key}/trash")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void trash(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    investigations.room(board, key).trash(revision);
+  }
+
+  @PostMapping("/{key}/promote")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void promote(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestBody Review review, Principal principal) throws IOException {
+    investigations.room(board, key).promote(review.revision(), review.turn(), review.selected(),
+        principal == null ? "System" : principal.getName());
+  }
+
+  record Review(String revision, UUID turn, List<Selection> selected) {
+  }
+
+  @GetMapping("/{key}/files/{file}")
+  @ResponseBody
+  ResponseEntity<?> download(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @PathVariable UUID file, @RequestParam(defaultValue = "false") boolean inline)
+      throws IOException {
+    final InvestigationRoom room = investigations.room(board, key);
+    return InvestigationDownloads.download(room, room.read().file(file), inline);
+  }
+
+  @ExceptionHandler(NoSuchElementException.class)
+  ResponseEntity<String> missing() {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Investigation or file unavailable.");
+  }
+
+  @ExceptionHandler({IllegalArgumentException.class, InvestigationConflict.class})
+  ResponseEntity<String> invalid(RuntimeException failure) {
+    final HttpStatus status = failure instanceof InvestigationConflict
+        ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+    return ResponseEntity.status(status).contentType(MediaType.TEXT_PLAIN)
+        .body(failure.getMessage());
+  }
+}

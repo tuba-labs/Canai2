@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -23,6 +24,17 @@ class CodexProgressTest {
 
   @TempDir
   Path directory;
+
+  @Test
+  void capturesTheProviderThreadFromTheFirstStartEvent() throws IOException {
+    final UUID id = UUID.randomUUID();
+    capture("""
+        {"type":"thread.started","thread_id":"malformed"}
+        {"type":"thread.started","thread_id":"%s"}
+        {"type":"thread.started","thread_id":"%s"}
+        """.formatted(id, UUID.randomUUID()));
+    assertThat(progress.thread()).contains(id);
+  }
 
   @Test
   void readsOnlyCompleteProgressEventsAndSkipsLongCommandOutput() throws IOException {

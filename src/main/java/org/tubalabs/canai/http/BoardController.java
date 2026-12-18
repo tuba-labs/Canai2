@@ -25,6 +25,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -56,6 +57,7 @@ class BoardController {
   private final BoardSettingsManager settings;
   private final TicketProgress progress;
   private final ModelPricingService pricing;
+  private final InvestigationManager investigations;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -79,6 +81,13 @@ class BoardController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     model.addAttribute("board", board);
     model.addAttribute("branchProblems", readiness.problems(board));
+    try {
+      model.addAttribute("investigations", investigations.list(board));
+      model.addAttribute("investigationManager", investigations);
+    } catch (final IOException | IllegalArgumentException e) {
+      log.warn("Could not list investigations for {}", id, e);
+      model.addAttribute("investigationError", true);
+    }
     final Optional<BoardSettingsDbo> preferences = boardSettings(board);
     model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
         .orElse(RunningPlacement.SWIMLANE));

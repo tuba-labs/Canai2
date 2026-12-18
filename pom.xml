@@ -52,6 +52,19 @@
       <version>0.24.0</version>
     </dependency>
     <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>mermaid</artifactId>
+      <version>12.3.0</version>
+      <scope>runtime</scope>
+      <!-- Use the standalone browser bundle only. -->
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <scope>provided</scope>

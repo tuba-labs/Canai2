@@ -3,7 +3,9 @@ package org.tubalabs.canai.integration.ai.codex;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -13,12 +15,24 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 final class CodexProgress {
   private final Consumer<HarnessProgress> updates;
   private volatile OptionalInt latest = OptionalInt.empty();
+  private Optional<UUID> thread = Optional.empty();
+
+  Optional<UUID> thread() {
+    return thread;
+  }
 
   OptionalInt latest() {
     return latest;
   }
 
   void accept(JsonNode event, ObjectReader json) throws IOException {
+    if ("thread.started".equals(event.path("type").textValue()) && thread.isEmpty()) {
+      final String id = event.path("thread_id").asText();
+      if (id.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")) {
+        thread = Optional.of(UUID.fromString(id));
+      }
+      return;
+    }
     final JsonNode item = event.path("item");
     if (!"item.completed".equals(event.path("type").textValue())
         || !"agent_message".equals(item.path("type").textValue())

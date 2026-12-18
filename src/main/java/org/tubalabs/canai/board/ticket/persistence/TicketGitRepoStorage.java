@@ -27,6 +27,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketIdGenerator;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
@@ -90,6 +91,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   @Getter(AccessLevel.NONE)
   private final FileTickets core;
   private final TicketHistoryService history;
+  private final ChildRecords<TicketOriginDbo> origins;
   @Getter(AccessLevel.NONE)
   private final FileAttachments attachments;
   private final TicketCommentService comments;
@@ -124,6 +126,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     leases = new FileTicketLeases(board);
     core = new FileTickets(board, ids, new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
+    origins = new ChildRecords<>(board, documents.origins());
     merges = new ChildRecords<>(board, documents.merges());
     attachments = new FileAttachments(board, documents.ticketAttachments());
     comments = new FileComments(board, documents.ticketComments(), attachments);
@@ -357,12 +360,26 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
       List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts) {
+    return register(draft, categoryIds, goalTexts, uploads, userId, attempts, Optional.empty());
+  }
+
+  public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
+      List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
+      Optional<Origin> origin) {
     return core.createTicket(draft, (ticket, write) -> {
+      if (origin.isPresent()) {
+        final Origin source = origin.orElseThrow();
+        origins.stage(write, new TicketOriginDbo(ticket.id(), source.proposal(),
+            source.investigation()), Optional.empty());
+      }
       categories.stageInitial(write, ticket.id(), categoryIds, userId, ticket.created());
       goals.stageInitial(write, ticket.id(), goalTexts, userId, ticket.created());
       attachments.stageInitial(write, ticket.id(), uploads, userId, ticket.created());
       prompts.stageInitial(write, ticket.id(), attempts);
     });
+  }
+
+  public record Origin(UUID investigation, UUID proposal) {
   }
 
   public Children children(TicketId id) {

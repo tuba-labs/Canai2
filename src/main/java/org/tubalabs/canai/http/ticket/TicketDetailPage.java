@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -42,6 +43,7 @@ class TicketDetailPage {
   private final TicketRegistrationPage page;
   private final TicketWorkReports reports;
   private final MemoryPage memories;
+  private final InvestigationManager investigations;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
@@ -56,6 +58,9 @@ class TicketDetailPage {
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children());
+    store.origins().list(key).stream().findFirst()
+        .filter(origin -> investigations.exists(board, origin.investigationId()))
+        .ifPresent(origin -> view.addObject("sourceInvestigation", origin.investigationId()));
     if (ticket.status() == TicketStatus.TEST) {
       memories.ticketReviews(view, board, key);
       view.addObject("failedTest", snapshot.feedback() != null
