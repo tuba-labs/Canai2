@@ -317,6 +317,8 @@ h1 {
   padding-bottom: .55rem;
   border-bottom: 1px solid var(--line);
 }
+.lane-toolbar [hidden] { display: none; }
+.lane-toolbar button:disabled { color: var(--muted); cursor: default; background: var(--surface); }
 
 .release-readiness {
   margin-bottom: .75rem;
@@ -517,21 +519,26 @@ h1 {
   overflow-wrap: anywhere;
 }
 .manual-cost { max-width: 40%; padding-block: .25rem; text-align: end; }
-.manual-footer, .manual-selection {
+.ticket-card-footer, .manual-selection {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .45rem;
 }
-.manual-footer {
+.ticket-card-footer {
   margin-top: .5rem;
   padding-top: .45rem;
   border-top: 1px solid var(--line);
 }
-.manual-footer .ticket-card-toolbar { margin: 0; padding: 0; border: 0; min-width: 0; }
-.manual-footer .ticket-ready { max-width: 100%; overflow-wrap: anywhere; }
-.manual-selection { margin-inline-start: auto; }
-.manual-selection input { margin: 0; width: 1rem; height: 1rem; accent-color: var(--green); }
+.ticket-card-footer .ticket-card-toolbar { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ticket-card-footer .ticket-ready { max-width: 100%; overflow-wrap: anywhere; }
+.ticket-card-footer input[type="checkbox"] {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--green);
+}
+.ticket-card-footer > :is(.manual-selection, input[type="checkbox"]) { margin-inline-start: auto; }
 .ticket-detail { padding-block: 1rem; }
 .ticket-card-meta {
   display: flex;

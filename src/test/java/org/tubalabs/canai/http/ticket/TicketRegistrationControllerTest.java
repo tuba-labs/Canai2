@@ -216,6 +216,9 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Allow guest sign-in")))
         .andExpect(content().string(containsString(id.value())))
+        .andExpect(content().string(matchesPattern("(?s).*data-stage=\"TODO\".*"
+            + "<input type=\"checkbox\"[^>]*value=\"" + id + "\"[^>]*"
+            + "aria-label=\"Select ticket " + id + "\"[^>]*>.*")))
         .andExpect(content().string(not(containsString("<progress"))))
         .andExpect(content().string(containsString(">Ready</span>")));
   }
@@ -270,21 +273,29 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void showsRunningToggleBesideCreateTicketWhenLanesAreAvailable(@Autowired MockMvc mvc)
+  void putsCreateTicketFirstInToDoAndSelectionOnlyInToDoAndManualTest(@Autowired MockMvc mvc)
       throws Exception {
     registerBoard("layout-menu", "Layout menu", true);
     final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(page)
-        .containsPattern("href=\"/r/layout-menu/tickets/new\">Create Ticket</a>\\s*"
-            + "<button id=\"running-toggle\"[^>]*>Running: 0 tickets</button>")
+        .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
+        .containsSubsequence("id=\"running-toggle\"", "Running: 0 tickets", "data-stage=\"TODO\"",
+            "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
+            "data-select-all", "Select all</button>", "data-stage=\"NEEDS_INPUT\"",
+            "data-stage=\"MANUAL_TEST\"", "id=\"approve-tests\"", "data-select-all",
+            "Select all</button>")
+        .containsPattern("class=\"lane-toolbar\"[^>]*>\\s*<a class=\"primary-action\"")
         .contains("aria-controls=\"running-tickets\"", "aria-expanded=\"true\"")
         .containsOnlyOnce("id=\"running-tickets\"")
         .containsOnlyOnce("data-stage=\"RUNNING\"");
+    assertThat(Pattern.compile("<button[^>]*type=\"button\"[^>]*data-select-all")
+        .matcher(page).results()).hasSize(2);
 
     registerBoard("layout-unavailable", "Unavailable layout", false);
     mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Could not load tickets for this board.")))
+        .andExpect(content().string(containsString("href=\"/r/layout-unavailable/tickets/new\"")))
         .andExpect(content().string(not(containsString("id=\"running-toggle\""))));
   }
 

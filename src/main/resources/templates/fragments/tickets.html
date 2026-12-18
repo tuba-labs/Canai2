@@ -11,6 +11,10 @@
          th:attr="data-stage=${stage},aria-labelledby=${stage + '-title'}">
   <h2 th:id="${stage + '-title'}"
       th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
+  <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
+    <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
+    <button th:replace="~{fragments/tickets :: selectAll}"></button>
+  </div>
   <form class="lane-toolbar" id="approve-tests" method="post" aria-label="Manual test actions"
         th:if="${stage == 'MANUAL_TEST'}"
         th:action="@{/r/{id}/tickets/approve-all(id=${board.id})}">
@@ -21,10 +25,13 @@
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       Release Candidate
     </a>
+    <button th:replace="~{fragments/tickets :: selectAll}"></button>
   </form>
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
+<button th:fragment="selectAll" class="secondary-action" type="button"
+        data-select-all hidden>Select all</button>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
   <li class="ticket-card" th:each="ticket : ${tickets}"
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
@@ -68,16 +75,16 @@
                 aria-label=|${ticket.id.value} ${step ?: 'Running'} progress|"
                 th:title="${estimate != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>
-    <th:block th:unless="${manual}">
+    <th:block th:unless="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
     </th:block>
     <a class="ticket-card-meta" th:if="${manual and reviewCounts != null}"
        th:with="counts=${reviewCounts.get(ticket.id)}"
        th:href="@{/r/{id}/tickets/{key}#memory-proposals(id=${board.id},key=${ticket.id.value})}"
        th:text="|Reviewed memories ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
-    <footer class="manual-footer" th:if="${manual}">
+    <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
-      <div class="manual-selection">
+      <div class="manual-selection" th:if="${manual}">
         <span th:if="${card != null}" role="img" title="Passed goals"
               th:attr="aria-label=|${card.goals.passed} of ${card.goals.total} goals passed|"
               th:text="|[${card.goals.passed}/${card.goals.total}]|"></span>
@@ -86,6 +93,8 @@
                th:value="|${ticket.id.value}:${ticket.responseVersion}|"
                th:attr="aria-label=|Select ticket ${ticket.id.value}|">
       </div>
+      <input th:unless="${manual}" type="checkbox" autocomplete="off" hidden
+             th:value="${ticket.id.value}" th:attr="aria-label=|Select ticket ${ticket.id.value}|">
     </footer>
     <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
           th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">
