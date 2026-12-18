@@ -32,6 +32,7 @@ public class BoardTicketManager {
     }
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
         () -> settings.loadTicketDefaults(board), documents);
+    memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
     return opened;
   }

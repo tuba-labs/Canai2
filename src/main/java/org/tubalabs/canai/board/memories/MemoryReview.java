@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved) {
   public String revision() {
@@ -62,18 +61,8 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
           ? create.categories() : List.of();
     }
     final List<String> current = saved.orElseThrow().category();
-    return applyChanges ? categoryRequest().map(change -> withChanges(current, change))
-        .orElse(current) : current;
-  }
-
-  private static List<String> withChanges(List<String> current, MemoryProposal.Update change) {
-    final Set<String> removed = keys(change.removeCategories());
-    final Set<String> existing = keys(current);
-    final Stream<String> retained = current.stream()
-        .filter(category -> !removed.contains(MemoryCategoryName.key(category)));
-    final Stream<String> added = change.addCategories().stream()
-        .filter(category -> !existing.contains(MemoryCategoryName.key(category)));
-    return Stream.concat(retained, added).toList();
+    return applyChanges ? categoryRequest().map(change -> MemoryCategoryName.apply(current,
+        change.addCategories(), change.removeCategories())).orElse(current) : current;
   }
 
   private static Set<String> keys(List<String> categories) {

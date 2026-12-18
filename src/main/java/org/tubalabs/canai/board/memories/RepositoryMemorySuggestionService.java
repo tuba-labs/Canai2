@@ -10,16 +10,51 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Decision;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Publication;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 @RequiredArgsConstructor
 final class RepositoryMemorySuggestionService implements MemorySuggestionService {
   private final MemorySuggestionFiles files;
   private final MemoryService approved;
   private Map<TicketId, Counts> counts;
+
+  @Override
+  public synchronized KnowledgeSnapshot snapshot() throws IOException {
+    return KnowledgeSnapshot.of(approved, files.knowledge().lessons())
+        .withReviewedSummaries(files.list());
+  }
+
+  @Override
+  public synchronized void validate(KnowledgeBatch batch) throws IOException {
+    final KnowledgePublisher publisher = new KnowledgePublisher(files, approved);
+    publisher.validate(batch, publisher.history());
+  }
+
+  @Override
+  public synchronized TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket,
+      KnowledgeBatch batch) throws IOException {
+    synchronized (approved) {
+      counts = null;
+      return new KnowledgePublisher(files, approved).beginManualTest(store, ticket, batch);
+    }
+  }
+
+  @Override
+  public synchronized void recover(TicketGitRepoStorage store) throws IOException {
+    for (final KnowledgePublicationDbo pending : files.knowledge().publications(false)) {
+      if (pending.eligible(store)) {
+        files.knowledge().publish(pending);
+        counts = null;
+      }
+    }
+  }
 
   @Override
   public synchronized List<UUID> submitAll(List<MemoryProposal> proposals,

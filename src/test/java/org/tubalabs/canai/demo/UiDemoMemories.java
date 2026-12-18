@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgePlan;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -17,18 +20,19 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 final class UiDemoMemories {
   static final String IMPLEMENTATION = """
       {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
-       "proposedMemories":[
-         {"operation":"create","filename":"shared-screens.md","categories":["Board"],
+       "lessons":[],"proposedProductKnowledge":[
+         {"operation":"create","summary":"Shared screens","categories":["Board"],
           "content":"Clear personal filters when signing out on shared screens."},
-         {"operation":"create","filename":"filter-test.md","categories":["Board","Testing"],
-          "content":"The demo board passed six filter tests."},
-         {"operation":"update","filename":"board-filters.md","addCategories":["Testing"],
+         {"operation":"create","summary":"Global filters","categories":["Board","Testing"],
+          "content":"Apply each filter to every open board."},
+         {"operation":"update","entryId":"%s","summary":"Per-tab filters",
+          "addCategories":["Testing"],
           "removeCategories":[],
           "content":"Keep filters independent across tabs so operators can compare queues."},
-         {"operation":"create","filename":"filter-focus.md","categories":["Board","Accessibility"],
+         {"operation":"create","summary":"Clear focus","categories":["Board","Accessibility"],
           "content":"Keep focus on Clear after resetting filters for keyboard-only operators."}
        ]}
-      """;
+      """.formatted(MemoryDbo.entryId("board-filters.md"));
 
   private UiDemoMemories() {
   }
@@ -58,7 +62,11 @@ final class UiDemoMemories {
     final PromptReply.Implementation reply = (PromptReply.Implementation) prompts
         .render(PromptType.IMPLEMENTATION, new PromptInput.Saved(id)).validateReply(IMPLEMENTATION);
     final Optional<TicketId> ticket = Optional.of(id);
-    final List<UUID> proposals = suggestions.submitAll(reply.proposedMemories(), ticket);
+    final KnowledgeSnapshot snapshot = suggestions.snapshot();
+    final KnowledgeBatch batch = new KnowledgeBatch(id, UUID.randomUUID(), snapshot.revisions(),
+        reply.proposedProductKnowledge(), reply.lessons(), List.of());
+    final List<UUID> proposals = suggestions.submitAll(batch.resolve(snapshot).products().stream()
+        .map(KnowledgePlan.Product::proposal).toList(), ticket);
     final String edited = "Clear personal filters at sign-out. "
         + "Shift changes often reuse the same workstation.";
     suggestions.accept(proposals.getFirst(), ticket, "",

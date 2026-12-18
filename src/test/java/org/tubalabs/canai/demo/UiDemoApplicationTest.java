@@ -89,7 +89,7 @@ class UiDemoApplicationTest {
     final String prompt = prompts.forBoard(board)
         .render(PromptType.IMPLEMENTATION, new PromptInput.Saved(next.id())).text();
     assertThat(prompt).contains("Shift changes often reuse the same workstation.")
-        .doesNotContain("Clear personal filters when signing out", "passed six filter tests",
+        .doesNotContain("Clear personal filters when signing out", "Apply each filter to every",
             "operators can compare queues", "Keep focus on Clear");
   }
 
@@ -105,7 +105,7 @@ class UiDemoApplicationTest {
     mvc.perform(get(path + sample.id())).andExpect(status().isOk())
         .andExpect(content().string(containsString("Reviewed memories 2/4")))
         .andExpect(content().string(containsString("board-filters.md")))
-        .andExpect(content().string(containsString("filter-focus.md")))
+        .andExpect(content().string(containsString("Keep focus on Clear")))
         .andExpect(content().string(containsString("3m 0s")))
         .andExpect(content().string(containsString("Breakdown by run (2)")));
     final TicketMetadata failed = active.stream()

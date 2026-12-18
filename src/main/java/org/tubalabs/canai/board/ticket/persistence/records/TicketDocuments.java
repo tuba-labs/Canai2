@@ -14,6 +14,7 @@ import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
@@ -72,6 +73,11 @@ public class TicketDocuments {
   public TicketDocument<TicketTestableGoalTestDbo> testResponses() {
     return new TicketDocument<>(TicketTestableGoalTestDbo.class, "responses", "metadata.yml",
         Map.of("comment", "comment.md", "testedGoalText", "testedGoalText.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketKnowledgeContextDbo> knowledgeContexts() {
+    return new TicketDocument<>(TicketKnowledgeContextDbo.class, "knowledgeContexts");
   }
 
   @Bean

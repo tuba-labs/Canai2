@@ -6,7 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** Pending proposals and permanent review history for one board. */
 public interface MemorySuggestionService {
@@ -23,6 +27,15 @@ public interface MemorySuggestionService {
 
   List<UUID> submitAll(List<MemoryProposal> proposals, Optional<TicketId> ticket)
       throws IOException;
+
+  KnowledgeSnapshot snapshot() throws IOException;
+
+  void validate(KnowledgeBatch batch) throws IOException;
+
+  TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket, KnowledgeBatch batch)
+      throws IOException;
+
+  void recover(TicketGitRepoStorage store) throws IOException;
 
   Queue queue() throws IOException;
 

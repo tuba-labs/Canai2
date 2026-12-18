@@ -12,15 +12,16 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 @Builder(toBuilder = true)
 public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
                              Optional<MergeRefs> inputs, Optional<String> verified,
-                             Optional<UUID> reworkExchange)
+                             Optional<UUID> reworkExchange, Optional<UUID> knowledgeExchange)
     implements TicketChild {
   public TicketMergeDbo(TicketId ticketId, UUID id, String source, Optional<MergeRefs> inputs,
       Optional<String> verified) {
-    this(ticketId, id, source, inputs, verified, Optional.empty());
+    this(ticketId, id, source, inputs, verified, Optional.empty(), Optional.empty());
   }
 
   public TicketMergeDbo {
     reworkExchange = reworkExchange == null ? Optional.empty() : reworkExchange;
+    knowledgeExchange = knowledgeExchange == null ? Optional.empty() : knowledgeExchange;
     if (!MergeRefs.validCommit(source) || inputs.filter(refs -> !source.equals(refs.source()))
         .isPresent() || verified.filter(sha -> inputs.isEmpty() || !MergeRefs.validCommit(sha))
         .isPresent()) {

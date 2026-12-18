@@ -1,0 +1,50 @@
+package org.tubalabs.canai.board.knowledge;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
+
+/** Only human-approved entries and already published Lessons participate in lookup. */
+public record KnowledgeSnapshot(Map<UUID, MemoryDbo> products, Map<UUID, LessonDbo> lessons) {
+  public KnowledgeSnapshot {
+    products = Map.copyOf(products);
+    lessons = Map.copyOf(lessons);
+  }
+
+  public static KnowledgeSnapshot of(MemoryService approved, List<LessonDbo> published) {
+    final Map<UUID, LessonDbo> current = new HashMap<>();
+    published.forEach(lesson -> current.put(lesson.entryId(), lesson));
+    return new KnowledgeSnapshot(approved.getMemories().stream()
+        .collect(Collectors.toMap(MemoryDbo::entryId, Function.identity())), current);
+  }
+
+  /** Keep the supplied summary only while the exact reviewed text is still approved. */
+  public KnowledgeSnapshot withReviewedSummaries(List<MemorySuggestionDbo> reviews) {
+    final Map<UUID, MemoryDbo> entries = new HashMap<>(products);
+    for (final MemorySuggestionDbo review : reviews) {
+      final MemoryDbo saved = products.get(review.entryId());
+      if (saved != null && review.summary().isPresent()
+          && review.decision().filter(item -> item.outcome() == Outcome.ACCEPTED).isPresent()
+          && review.proposal().content().equals(saved.memory())
+          && review.publication().filter(item -> item.result().equals(saved)).isPresent()) {
+        entries.put(review.entryId(), saved.toBuilder()
+            .memorySummary(review.summary().orElseThrow()).build());
+      }
+    }
+    return new KnowledgeSnapshot(entries, lessons);
+  }
+
+  public Map<UUID, String> revisions() {
+    final Map<UUID, String> revisions = new HashMap<>();
+    products.forEach((id, product) -> revisions.put(id, product.revision()));
+    lessons.forEach((id, lesson) -> revisions.put(id, lesson.origin().exchange().toString()));
+    return Map.copyOf(revisions);
+  }
+}

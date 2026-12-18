@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
@@ -45,6 +46,7 @@ public final class BoardPromptService implements PromptGeneratorService {
   private final Supplier<MemoryService> memories;
   private final IoSupplier<BoardBranches> branches;
   private final Clock clock;
+  private final IoSupplier<KnowledgeSnapshot> knowledge;
 
   public PromptInput.Draft prepareDraft(TicketDraft draft, List<String> categories,
       List<String> goals) throws IOException {
@@ -98,19 +100,24 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
-    return assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+    final RenderedPrompt rendered = assemble(template, values.fields(),
+        contracts.forRequest(kind, engines, List.of()));
+    return values.snapshot().map(snapshot -> new RenderedPrompt(rendered.type(), rendered.text(),
+        rendered.contract(), snapshot.revisions())).orElse(rendered);
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
-      TicketGitRepoStorage store, BoardBranches boardBranches) {
+      TicketGitRepoStorage store, BoardBranches boardBranches) throws IOException {
     final List<String> variables = template.variables();
+    final Optional<KnowledgeSnapshot> snapshot = kind == ReplyKind.IMPLEMENTATION
+        ? Optional.of(knowledge.get()) : Optional.empty();
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
-        clock.instant(), variables, boardBranches);
+        clock.instant(), variables, boardBranches, snapshot);
     if (kind == ReplyKind.RELEASE_CANDIDATE && context.type() != TicketType.RELEASE_CANDIDATE) {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }
     return new TicketValues(context.values(variables),
-        kind == ReplyKind.REWRITE ? context.engines() : List.of());
+        kind == ReplyKind.REWRITE ? context.engines() : List.of(), snapshot);
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
@@ -121,6 +128,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     return new RenderedPrompt(template.type(), text, contract);
   }
 
-  private record TicketValues(Map<String, String> fields, List<EngineChoice> engines) {
+  private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
+                              Optional<KnowledgeSnapshot> snapshot) {
   }
 }

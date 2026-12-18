@@ -62,6 +62,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileGoals;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileTestResponses;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -114,6 +115,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileReleases releases;
   private final FileTicketDeletion deletion;
   private final ChildRecords<TicketMergeDbo> merges;
+  private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults) throws IOException {
@@ -128,6 +130,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     history = core;
     origins = new ChildRecords<>(board, documents.origins());
     merges = new ChildRecords<>(board, documents.merges());
+    knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());
     attachments = new FileAttachments(board, documents.ticketAttachments());
     comments = new FileComments(board, documents.ticketComments(), attachments);
     design = new FileTicketDesign(board);
@@ -209,6 +212,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       try (final TicketWrite write = board.writes().begin(id, dir)) {
         board.stageReadiness(write, dir, false);
         prompts.stageInitial(write, id, List.of(new TicketPromptAttempt(request, Optional.empty())));
+        if (!prompt.knowledgeRevisions().isEmpty()) {
+          knowledgeContexts.stage(write, new TicketKnowledgeContextDbo(id, request.id(),
+              prompt.knowledgeRevisions()), Optional.empty());
+        }
         write.update();
       }
       return request;
