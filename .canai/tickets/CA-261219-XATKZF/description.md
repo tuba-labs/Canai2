@@ -1,0 +1,1 @@
+Before starting an investigation allow setting of model and effort. Keep the current one suggested but allow the user to override.
