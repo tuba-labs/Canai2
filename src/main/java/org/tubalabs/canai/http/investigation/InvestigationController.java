@@ -36,6 +36,7 @@ import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
@@ -44,6 +45,8 @@ import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Controller
 @RequestMapping("/r/{id}/investigations")
@@ -55,6 +58,7 @@ class InvestigationController {
   private final InvestigationManager investigations;
   private final InvestigationStream stream;
   private final BoardSettingsManager settings;
+  private final HarnessRegistry harnesses;
 
   @ModelAttribute("board")
   BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
@@ -115,12 +119,20 @@ class InvestigationController {
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       HttpSession session) throws IOException {
+    final Conversation chat = investigations.room(board, key).read();
+    final BoardSettingsDbo defaults = ticketDefaults(board);
     return new ModelAndView("board/investigation")
-        .addObject("chat", investigations.room(board, key).read().header())
-        .addObject("ticketDefaults", ticketDefaults(board))
+        .addObject("chat", chat.header())
+        .addObject("ticketDefaults", defaults)
+        .addObject("engine", chat.turns().isEmpty() ? engine(defaults).orElse(null) : null)
         .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
         .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
         .addObject("ticketToken", FormToken.forSession(session));
+  }
+
+  private Optional<InvestigationEngine> engine(BoardSettingsDbo defaults) {
+    return defaults.suggestedDesignEngine().filter(choice -> choice.harness() != null)
+        .map(choice -> InvestigationEngine.from(choice, harnesses));
   }
 
   private BoardSettingsDbo ticketDefaults(BoardBaseDbo board) {
@@ -143,21 +155,26 @@ class InvestigationController {
   void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
       @RequestParam(defaultValue = "") String text,
+      @RequestParam(required = false) String model, @RequestParam(required = false) String effort,
       @RequestParam(required = false) List<MultipartFile> attachments,
       @RequestParam(required = false) String[] attachmentIds) throws IOException {
     if (attachments != null && (attachments.size() > 20
         || attachments.stream().mapToLong(MultipartFile::getSize).sum() > 50L * 1024 * 1024)) {
       throw new IllegalArgumentException("Attach up to 20 files totaling at most 50 MB.");
     }
+    final Optional<EngineChoice> selected = model == null && effort == null ? Optional.empty()
+        : Optional.of(engine(settings.loadTicketDefaults(board))
+            .orElseThrow(() -> new IllegalArgumentException("Choose a Design engine in settings."))
+            .select(model, effort));
     investigations.room(board, key).send(revision, kind, text,
-        TicketRegistrationChildren.uploads(attachments, attachmentIds), false);
+        TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);
   }
 
   @PostMapping("/{key}/retry")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void retry(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
-    investigations.room(board, key).send(revision, Kind.CHAT, "", List.of(), true);
+    investigations.room(board, key).retry(revision);
   }
 
   @PostMapping("/{key}/stop")

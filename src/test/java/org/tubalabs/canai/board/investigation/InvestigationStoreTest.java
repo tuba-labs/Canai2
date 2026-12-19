@@ -81,7 +81,8 @@ class InvestigationStoreTest {
   private TurnDbo turn(InvestigationDbo item, int sequence, Kind kind, Status status, long second)
       throws IOException {
     final Instant time = Instant.ofEpochSecond(second);
-    final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), sequence, kind, time);
+    final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), sequence, kind, time,
+        Optional.empty());
     files.save(files.turn(turn).resolve("metadata.yml"), turn);
     final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
         .started(time).status(status)

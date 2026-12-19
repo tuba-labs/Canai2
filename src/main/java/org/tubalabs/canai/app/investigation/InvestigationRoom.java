@@ -26,6 +26,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -78,12 +79,23 @@ public final class InvestigationRoom {
     return chat;
   }
 
-  public synchronized void send(String revision, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, boolean retry) throws IOException {
+  public void send(String revision, Kind kind, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine) throws IOException {
     final Operation operation = kind == Kind.CHAT ? Operation.INVESTIGATION : Operation.SUGGESTION;
-    final Permit permit = admission.interactive(retry ? Operation.RETRY : operation);
+    start(operation, revision, kind, text, uploads, initialEngine);
+  }
+
+  public void retry(String revision) throws IOException {
+    start(Operation.RETRY, revision, Kind.CHAT, "", List.of(), Optional.empty());
+  }
+
+  private synchronized void start(Operation operation, String revision, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
+      throws IOException {
+    final Permit permit = admission.interactive(operation);
     try {
-      final Conversation current = prepare(revision, kind, text, uploads, retry);
+      final Conversation current = prepare(revision, kind, text, uploads, initialEngine,
+          operation == Operation.RETRY);
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
           execute(current);
@@ -96,7 +108,8 @@ public final class InvestigationRoom {
   }
 
   private Conversation prepare(String revision, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, boolean retry) throws IOException {
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
+      throws IOException {
     final Conversation chat = check(revision);
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
@@ -104,7 +117,7 @@ public final class InvestigationRoom {
     if (retry) {
       store.retry(chat);
     } else {
-      store.begin(chat, kind, text, uploads);
+      store.begin(chat, kind, text, uploads, initialEngine);
     }
     if (chat.turns().isEmpty() && chat.header().title().equals("New investigation")
         && !text.isBlank()) {

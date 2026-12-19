@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 
 /** Board listing reads message headers only. The application serializes writes per conversation. */
@@ -137,9 +138,14 @@ public final class InvestigationStore {
     return new Conversation(item, List.copyOf(turns));
   }
 
-  public TurnDbo begin(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads)
+  public TurnDbo begin(Conversation chat, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
       throws IOException {
     attempts.requireIdle(chat);
+    if (initialEngine.isPresent() && (!chat.turns().isEmpty() || kind != Kind.CHAT)) {
+      throw new InvestigationConflict("Choose model and effort only before the first message.");
+    }
+    initialEngine.ifPresent(TicketFields::ticketEngine);
     if (kind == Kind.CHAT && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
     }
@@ -151,7 +157,7 @@ public final class InvestigationStore {
         || !ids.containsAll(TicketAttachmentReferences.in(text))) {
       throw new IllegalArgumentException("Check the attachment references.");
     }
-    final TurnDbo turn = messages.append(chat, kind, text, uploads);
+    final TurnDbo turn = messages.append(chat, kind, text, uploads, initialEngine);
     invalidate(chat.header().id());
     return turn;
   }

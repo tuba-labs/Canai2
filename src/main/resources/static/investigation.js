@@ -117,12 +117,17 @@ composer.onsubmit = async event => {
   }
   sending = true;
   text.readOnly = true;
+  const engine = byId("investigation-engine");
+  if (engine) engine.disabled = true;
   if (await post("messages", form)) {
+    engine?.remove();
     text.value = "";
     pending.clear();
     byId("files").replaceChildren();
     pinned = true;
     follow();
+  } else if (engine) {
+    engine.disabled = false;
   }
   text.readOnly = false;
   sending = false;
@@ -228,6 +233,7 @@ function show(next) {
   }
   chat = next;
   const latest = chat.history.at(-1);
+  if (latest) byId("investigation-engine")?.remove();
   const busy = latest?.status === "RUNNING";
   const resuming = Boolean(latest?.pending?.length);
   byId("chat-title").textContent = chat.title;

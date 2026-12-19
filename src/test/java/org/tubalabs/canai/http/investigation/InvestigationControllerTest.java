@@ -165,7 +165,7 @@ class InvestigationControllerTest {
   void archivesOnlyCheckedInvestigationsFromTheBoard(@Autowired MockMvc mvc,
       @Autowired InvestigationManager manager) throws Exception {
     doReturn(reply(ANSWER, thread)).when(harness).start(any());
-    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(), Optional.empty());
     final Conversation first = finished();
     final InvestigationRoom second = manager.room(board, manager.create(board, "Second").id());
     manager.create(board, "Keep active");
@@ -203,7 +203,7 @@ class InvestigationControllerTest {
     changed.change(before.revision(), "After", false);
     final InvestigationRoom idle = manager.room(board, manager.create(board, "Idle").id());
     final String home = "/r/" + board.id() + "/";
-    room.send(room.read().revision(), Kind.CHAT, "Working", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Working", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     try {
       final String working = selection(room.read());
@@ -229,6 +229,70 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void suggestsDesignSettingsAndKeepsTheChosenEngineForThisInvestigation(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final EngineChoice suggested = new EngineChoice("fixture", new AIModel("saved"), AIEffort.HIGH);
+    final EngineChoice selected = new EngineChoice("fixture", new AIModel("fast"), AIEffort.LOW);
+    when(harness.supportedChoices()).thenReturn(List.of(selected));
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedDesignEngine(Optional.of(suggested)).build());
+    final String html = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
+    assertThat(html.replaceAll("\\s+", " ")).containsSubsequence(
+        "id=\"composer\"", "id=\"investigation-engine\"",
+        "name=\"model\"", "value=\"fast\"", "value=\"saved\" selected", "name=\"effort\"",
+        "value=\"HIGH\" selected", "name=\"text\"");
+
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("text", "Question")
+        .param("model", "fast").param("effort", "LOW").param("harness", "other"))
+        .andExpect(status().isAccepted());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    first.complete("invalid", thread);
+    final Conversation failed = finished();
+    assertThat(first.request().choice()).isEqualTo(selected);
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThat(body(mvc.perform(get(path)).andReturn())).doesNotContain("investigation-engine");
+    mvc.perform(post(path + "/retry").session(session).param("ticketToken", token)
+        .param("revision", failed.revision())).andExpect(status().isAccepted());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    retry.complete(ANSWER, thread);
+    final Conversation answered = finished();
+    assertThat(retry.request().choice()).isEqualTo(selected);
+    assertThat(answered.lastAnswer().orElseThrow().engine()).contains(selected);
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", answered.revision()).param("text", "Switch").param("effort", "MAX"))
+        .andExpect(status().isConflict());
+    room.send(answered.revision(), Kind.CHAT, "Next", List.of(), Optional.empty());
+    final Pending next = pending.poll(5, TimeUnit.SECONDS);
+    next.complete(ANSWER, thread);
+    assertThat(finished().turns()).hasSize(2);
+    assertThat(next.request().choice()).isEqualTo(selected);
+    assertThat(settings.loadTicketDefaults(board).suggestedDesignEngine()).contains(suggested);
+  }
+
+  @Test
+  void rejectsInvalidSelectionsBeforeWritingAndAllowsToolDefaults(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final EngineChoice suggested = new EngineChoice("fixture", new AIModel("saved"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedDesignEngine(Optional.of(suggested)).build());
+    final String revision = room.read().revision();
+    for (final String field : List.of("model", "effort")) {
+      mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+          .param("revision", revision).param("text", "Question").param(field, "invalid"))
+          .andExpect(status().isBadRequest());
+    }
+    assertThat(room.read().turns()).isEmpty();
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", revision).param("text", "Question").param("model", "")
+        .param("effort", "")).andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    run.complete(ANSWER, thread);
+    assertThat(finished().lastAnswer().orElseThrow().engine())
+        .contains(new EngineChoice("fixture", null, null));
+  }
+
+  @Test
   void showsSuggestionCardsWithBoardRegistrationDefaults(@Autowired MockMvc mvc) throws Exception {
     final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -251,8 +315,8 @@ class InvestigationControllerTest {
         .replace("\"model\":null,\"effort\":null", "\"model\":\"suggested\",\"effort\":\"HIGH\"")
         .replace("\"proposedTestableGoals\":[]", "\"proposedTestableGoals\":[\"First\",\"Second\"]");
     doReturn(reply(ANSWER, thread), reply(suggested, UUID.randomUUID())).when(harness).start(any());
-    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), false);
-    room.send(finished().revision(), Kind.SINGLE, "", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), Optional.empty());
+    room.send(finished().revision(), Kind.SINGLE, "", List.of(), Optional.empty());
     final Conversation chat = finished();
     final String tickets = "/r/" + board.id() + "/tickets";
     final MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
@@ -325,8 +389,8 @@ class InvestigationControllerTest {
         () -> new ByteArrayInputStream(new byte[0]));
     doReturn(reply(ANSWER, thread), reply(proposals(file.id(), false), UUID.randomUUID()))
         .when(harness).start(any());
-    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), false);
-    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), Optional.empty());
+    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), Optional.empty());
     final Conversation drafts = finished();
     final UUID turn = drafts.latest().orElseThrow().message().id();
     final String tickets = "/r/" + board.id() + "/tickets";
@@ -369,8 +433,8 @@ class InvestigationControllerTest {
         () -> new ByteArrayInputStream("note".getBytes(StandardCharsets.UTF_8)));
     doReturn(reply(ANSWER, thread), reply(proposals(file.id(), false), UUID.randomUUID()))
         .when(harness).start(any());
-    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), false);
-    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), Optional.empty());
+    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), Optional.empty());
     final Conversation drafts = finished();
     final UUID turn = drafts.latest().orElseThrow().message().id();
     final String request = """
@@ -457,7 +521,7 @@ class InvestigationControllerTest {
     assertThat(calls.get(1).thread()).contains(new HarnessThread(thread, false));
     assertThat(calls.get(1).prompt()).contains(FIRST, NEXT, "follow up", "evidence.txt")
         .doesNotContain("original question", ANSWER, "## Communication");
-    room.send(second.revision(), Kind.BREAKDOWN, "split", List.of(), false);
+    room.send(second.revision(), Kind.BREAKDOWN, "split", List.of(), Optional.empty());
     final Conversation drafts = finished();
     assertThat(calls.getLast().thread()).contains(new HarnessThread(thread, true));
     assertThat(calls).allSatisfy(call -> {
@@ -492,11 +556,11 @@ class InvestigationControllerTest {
     final String detail = "/r/" + board.id() + "/tickets/" + ticket.value();
     mvc.perform(get(detail)).andExpect(content().string(
         org.hamcrest.Matchers.containsString("Source investigation")));
-    room.send(room.read().revision(), Kind.SINGLE, "one", List.of(), false);
+    room.send(room.read().revision(), Kind.SINGLE, "one", List.of(), Optional.empty());
     final Conversation single = finished();
     assertThat(single.turns().getLast().proposals()).hasSize(1);
     assertThat(calls.getLast().thread()).contains(new HarnessThread(thread, true));
-    room.send(single.revision(), Kind.CHAT, "continue", List.of(), false);
+    room.send(single.revision(), Kind.CHAT, "continue", List.of(), Optional.empty());
     assertThat(finished().lastAnswer().orElseThrow().thread()).contains(thread);
     assertThat(calls.getLast().thread()).contains(new HarnessThread(thread, false));
     assertThat(calls).extracting(call -> call.responseText().isPresent())
@@ -523,15 +587,16 @@ class InvestigationControllerTest {
     doAnswer(invocation -> result.cancel(false)).when(pending).cancel();
     final HarnessRun success = reply(ANSWER, thread);
     doReturn(pending, success).when(harness).start(any());
-    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
     await().until(() -> result.getNumberOfDependents() > 0);
     final String revision = room.read().revision();
-    assertThatThrownBy(() -> room.send(revision, Kind.CHAT, "Another", List.of(), false))
+    assertThatThrownBy(() -> room.send(revision, Kind.CHAT, "Another", List.of(),
+        Optional.empty()))
         .isInstanceOf(InvestigationConflict.class);
     room.stop(revision);
     final Conversation stopped = finished();
     assertThat(stopped.turns().getFirst().attempt().status()).isEqualTo(Status.STOPPED);
-    room.send(stopped.revision(), Kind.CHAT, "", List.of(), true);
+    room.retry(stopped.revision());
     final Conversation retried = finished();
     assertThat(retried.turns()).hasSize(1);
     assertThat(retried.turns().getFirst().attempt().number()).isEqualTo(2);
@@ -548,7 +613,7 @@ class InvestigationControllerTest {
     final String home = "/r/" + board.id() + "/";
     final String bar = "aria-label=\"Questions investigation progress\"";
     mvc.perform(get(path)).andExpect(content().string(containsString("id=\"chat-progress\"")));
-    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     try {
       final String revision = room.read().revision();
@@ -575,7 +640,7 @@ class InvestigationControllerTest {
   void streamsFullPrefixesToTwoWindowsAndReconnectsWithoutRecordingThem(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
       @Autowired InvestigationManager manager) throws Exception {
-    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     final MvcResult first = mvc.perform(get(path + "/events")).andReturn();
     final MvcResult second = mvc.perform(get(path + "/events")).andReturn();
@@ -632,7 +697,7 @@ class InvestigationControllerTest {
         | <script> | ![image](https://example.org/test) |
         """.strip();
     final String reply = "{\"answer\":\"" + table.replace("\n", "\\n") + "\"}";
-    room.send(room.read().revision(), Kind.CHAT, "Compare files", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "Compare files", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     run.append(reply);
     final String preview = view.preview(room.await(-1, -1).preview()).html();
@@ -650,7 +715,7 @@ class InvestigationControllerTest {
 
   @Test
   void stopRetryAndInvalidResponseDiscardPreviewsAndIgnoreOldCallbacks() throws Exception {
-    room.send(room.read().revision(), Kind.CHAT, "original", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "original", List.of(), Optional.empty());
     final Pending old = pending.poll(5, TimeUnit.SECONDS);
     old.request().progress().accept(new HarnessProgress(OptionalInt.of(55), "Reading"));
     old.append("{\"answer\":\"stale");
@@ -660,7 +725,7 @@ class InvestigationControllerTest {
     final Conversation stopped = finished();
     assertThat(stopped.lastAnswer()).isEmpty();
     assertThat(room.await(-1, -1).preview().answer()).isEmpty();
-    room.send(stopped.revision(), Kind.CHAT, "", List.of(), true);
+    room.retry(stopped.revision());
     final Pending retry = pending.poll(5, TimeUnit.SECONDS);
     retry.request().responseText().orElseThrow().append("earlier", "{\"answer\":\"other");
     retry.append("{\"answer\":\"new");
@@ -683,7 +748,7 @@ class InvestigationControllerTest {
   @Test
   void timeoutCancelsAndDoesNotAdvanceConversation() throws Exception {
     when(harness.runTimeout()).thenReturn(Duration.ofMillis(300));
-    room.send(room.read().revision(), Kind.CHAT, "timeout", List.of(), false);
+    room.send(room.read().revision(), Kind.CHAT, "timeout", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     run.append("{\"answer\":\"partial");
     final Conversation failed = finished();
