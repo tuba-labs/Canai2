@@ -1,0 +1,13 @@
+ticketId: "CA-261218-BZBDUG"
+id: "52c1e3e8-7f92-4eb4-b857-5a3f4727e323"
+successfullyCalled: true
+timestamp: "2026-12-19T05:10:01.1112018Z"
+tokenUse:
+  inputTokens: 635085
+  cachedInputTokens: 610971
+  outputTokens: 1668
+timing:
+  elapsedMs: 322842
+  testMs: 255065
+  commandMs: 4152
+  modelMs: 52792
