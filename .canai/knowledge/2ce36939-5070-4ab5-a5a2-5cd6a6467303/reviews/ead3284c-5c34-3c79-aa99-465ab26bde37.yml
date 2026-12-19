@@ -1,0 +1,18 @@
+id: "ead3284c-5c34-3c79-aa99-465ab26bde37"
+sequence: 9
+ticket: "CA-261219-MXY8TV"
+proposal: !<create>
+  filename: "e1c869dd-ce83-35ab-b14d-4054cd50f73f.md"
+  categories:
+  - "Board layout"
+  content: "Center width-constrained pages horizontally as one column, including headings,\
+    \ notices, validation errors, forms, feedback and actions. Place Back to board\
+    \ at the column’s left edge before the page content. Its position varies with\
+    \ the page width. Keep global navigation full width and preserve existing gutters\
+    \ and usable content widths on narrow screens."
+origin:
+  ticketId: "CA-261219-MXY8TV"
+  exchange: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
+  source: "d683894bd7efe946bf255c1bc0ac3a399fbbd969"
+summary: "Center width-constrained pages and align Back to board with their content"
+entryId: "b4661ee1-690d-3a6d-92a0-bb802f78beaf"

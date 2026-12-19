@@ -1,0 +1,13 @@
+ticketId: "CA-261219-MXY8TV"
+id: "4aa6cc52-fe58-42db-85c8-cfe436cf5e34"
+successfullyCalled: true
+timestamp: "2026-12-19T13:07:54.2946032Z"
+tokenUse:
+  inputTokens: 759872
+  cachedInputTokens: 735448
+  outputTokens: 2439
+timing:
+  elapsedMs: 296568
+  testMs: 207530
+  commandMs: 3577
+  modelMs: 74213

@@ -1,0 +1,16 @@
+entryId: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+summary: "Preserve usable widths when moving CSS limits to page containers"
+content: "When moving a maximum width from an inner element to a padded page container,\
+  \ account for the box-sizing model. Canai uses border-box globally, so moving an\
+  \ inner width limit directly to main would subtract both gutters from the usable\
+  \ width. Use content-box for those containers and compare rendered inner widths\
+  \ against the original stylesheet at desktop and mobile sizes. Grid children with\
+  \ automatic horizontal margins may also need an explicit inline-size to retain their\
+  \ available width."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261219-MXY8TV"
+  exchange: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
+  source: "d683894bd7efe946bf255c1bc0ac3a399fbbd969"
+revision: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
