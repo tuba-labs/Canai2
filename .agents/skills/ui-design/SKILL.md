@@ -15,9 +15,13 @@ Follow JetBrains-style settings design.
 - Reorganize existing settings when adding new ones if necessary.
 - Keep the interface compact, predictable and visually consistent.
 
+Center width-constrained pages horizontally as one column, including headings,
+notices, validation errors, forms, feedback and actions. Keep global navigation
+full width. Preserve page gutters, usable widths and the alignment of text and
+controls within the column. On narrow screens use the available width.
+
 For **Back to board**, use the `boardBackLink` fragment in
-`src/main/resources/templates/layout.html`. Place it at the left edge of
-`<main>` before the heading, as on the ticket editor. The text link shows a
+`src/main/resources/templates/layout.html`. Place it inside the page container
+before the heading or other content. Align it with the left edge of that page's
+content, which varies with the centered column's width. The text link shows a
 left arrow and the board name and returns to that board's `/r/{id}/` page.
-Start board page content at the shared left `<main>` gutter. Apply maximum
-widths from that edge so Back to board stays in the same place across pages.
