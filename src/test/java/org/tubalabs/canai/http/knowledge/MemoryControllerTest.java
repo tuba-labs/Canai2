@@ -45,6 +45,7 @@ import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.git.GitCheckout;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -52,6 +53,9 @@ class MemoryControllerTest {
   private static final String KNOWLEDGE = "/r/team/knowledge";
   @TempDir
   static Path runtime;
+  @MockitoBean
+  GitCheckout git;
+
   @MockitoBean
   StartupChecks startup;
 
@@ -66,6 +70,7 @@ class MemoryControllerTest {
       @Autowired BoardMemoryManager memories) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: team
         name: Team
@@ -106,6 +111,7 @@ class MemoryControllerTest {
       @Autowired BoardTicketManager manager) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/review/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: review
         name: Review
@@ -326,6 +332,7 @@ class MemoryControllerTest {
 
   private BoardBaseDbo register(BoardBaseService boards, String id) throws Exception {
     final Path checkout = Files.createDirectories(runtime.resolve("boards/" + id + "/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"),
         "id: " + id + "\nname: Board " + id + "\ngitPath: fixture\n");
     return boards.find(id).orElseThrow();
