@@ -1,0 +1,1 @@
+A legacy ticket or unavailable original session can receive advice through a fresh conversation with compact context.

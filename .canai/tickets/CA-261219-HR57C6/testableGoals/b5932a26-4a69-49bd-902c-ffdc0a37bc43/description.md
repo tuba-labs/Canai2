@@ -1,0 +1,1 @@
+Generating recommendations requires no additional harness invocation.

@@ -1,0 +1,1 @@
+An unrelated game repository fixture produces an advice prompt containing sufficient Canai workflow context to explain a competing push and the effect of Retry.

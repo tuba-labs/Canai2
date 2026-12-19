@@ -1,0 +1,1 @@
+Successful, failed and interrupted advice requests leave workflow state, saved answers, retry eligibility and source files unchanged.

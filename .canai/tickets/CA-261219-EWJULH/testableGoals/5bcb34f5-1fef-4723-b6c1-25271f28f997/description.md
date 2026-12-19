@@ -1,0 +1,1 @@
+Offline harness fixtures verify the advice flow without invoking a real coding agent.

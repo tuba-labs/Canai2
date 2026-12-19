@@ -1,0 +1,1 @@
+Existing interview records remain readable, and answering the final question continues to queue the interrupted workflow step.

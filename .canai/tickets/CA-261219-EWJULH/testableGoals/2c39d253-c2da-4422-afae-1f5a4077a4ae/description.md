@@ -1,0 +1,1 @@
+The first advice request for an interview question with a compatible saved session requests a read-only fork of the originating Codex thread.

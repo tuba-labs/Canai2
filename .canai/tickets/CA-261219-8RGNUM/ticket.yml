@@ -1,0 +1,19 @@
+id: "CA-261219-8RGNUM"
+version: 1
+title: "Explain Needs input errors in plain language and provide Copy diagnostic"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T12:14:39.8962821Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

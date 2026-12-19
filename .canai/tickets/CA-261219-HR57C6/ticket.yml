@@ -1,0 +1,19 @@
+id: "CA-261219-HR57C6"
+version: 1
+title: "Include recommendations and trade-offs when AI asks blocking questions"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+ready: true
+skipDesign: true
+created: "2026-12-19T12:14:43.4968226Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

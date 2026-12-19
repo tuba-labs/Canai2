@@ -1,0 +1,1 @@
+A ticket invocation returning a Codex thread identifier retains that identifier after reopening the ticket repository.
