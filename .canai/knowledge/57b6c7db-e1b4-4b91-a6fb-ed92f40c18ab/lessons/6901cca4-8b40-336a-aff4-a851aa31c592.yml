@@ -1,0 +1,15 @@
+entryId: "6901cca4-8b40-336a-aff4-a851aa31c592"
+summary: "Resolve cancellation failures before ordinary execution blockers"
+content: "A failed cleanup harness response can also satisfy the ordinary execution-failure\
+  \ lookup. When assembling ticket feedback, check the current cancellation first\
+  \ and use its exact exchange for diagnostics. Suppress the duplicate execution-error\
+  \ panel, which would otherwise expect an ordinary cancellation reference that the\
+  \ cleanup attention view does not provide. Exercise this case with an unsuccessful\
+  \ cleanup response after a previous invalid reply."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-8RGNUM"
+  exchange: "57b6c7db-e1b4-4b91-a6fb-ed92f40c18ab"
+  source: "892b8ffef2a72b0feb64d6e375a95a1ba3d71ce0"
+revision: "57b6c7db-e1b4-4b91-a6fb-ed92f40c18ab"

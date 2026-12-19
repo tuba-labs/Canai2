@@ -1,0 +1,13 @@
+ticketId: "CA-261219-8RGNUM"
+id: "45beee33-c7be-4393-8da5-eed65de6367d"
+successfullyCalled: true
+timestamp: "2026-12-19T14:33:32.3772877Z"
+tokenUse:
+  inputTokens: 633927
+  cachedInputTokens: 609952
+  outputTokens: 2095
+timing:
+  elapsedMs: 323898
+  testMs: 247606
+  commandMs: 3228
+  modelMs: 63038

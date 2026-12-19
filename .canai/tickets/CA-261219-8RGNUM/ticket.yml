@@ -1,9 +1,8 @@
 id: "CA-261219-8RGNUM"
-version: 4
+version: 5
 title: "Explain Needs input errors in plain language and provide Copy diagnostic"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T12:14:39.8962821Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

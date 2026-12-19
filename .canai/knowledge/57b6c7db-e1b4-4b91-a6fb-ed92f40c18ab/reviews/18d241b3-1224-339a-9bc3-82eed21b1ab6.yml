@@ -1,0 +1,19 @@
+id: "18d241b3-1224-339a-9bc3-82eed21b1ab6"
+sequence: 13
+ticket: "CA-261219-8RGNUM"
+proposal: !<create>
+  filename: "dcf10e73-682d-3658-95ff-9e7aa8243a4d.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Needs input explanations and Copy diagnostic must work without an AI engine\
+    \ or token usage. Shared text should explain the workflow, preserved work, uncertainty\
+    \ and available recovery actions using selected evidence. Keep original prompts,\
+    \ replies, execution logs, credentials, session identifiers and private paths\
+    \ out of shared text. Preserve the original inspection controls for local review."
+origin:
+  ticketId: "CA-261219-8RGNUM"
+  exchange: "57b6c7db-e1b4-4b91-a6fb-ed92f40c18ab"
+  source: "892b8ffef2a72b0feb64d6e375a95a1ba3d71ce0"
+summary: "Keep shareable ticket diagnostics separate from private inspection evidence"
+entryId: "c7f16928-eb34-3b55-8e29-36e230656bae"
