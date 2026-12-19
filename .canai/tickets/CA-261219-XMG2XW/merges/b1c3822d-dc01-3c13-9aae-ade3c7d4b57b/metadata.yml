@@ -1,0 +1,10 @@
+ticketId: "CA-261219-XMG2XW"
+id: "b1c3822d-dc01-3c13-9aae-ade3c7d4b57b"
+source: "0a2047c13d1385d6bbdff6216f18efece2406353"
+inputs:
+  sourceBranch: "canai/CA-261219-XMG2XW"
+  source: "0a2047c13d1385d6bbdff6216f18efece2406353"
+  targetBranch: "test"
+  target: "5c90dc24c9eb7887d382e5000433aa584a42bd56"
+verified: "d4477bf2633bfb0d90eccfb17c54ccdd6cc65014"
+knowledgeExchange: "7ae42bf0-d6dd-4624-b1de-c8855e021a59"

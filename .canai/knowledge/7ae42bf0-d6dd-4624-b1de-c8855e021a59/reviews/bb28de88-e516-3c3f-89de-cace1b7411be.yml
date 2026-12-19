@@ -1,0 +1,23 @@
+id: "bb28de88-e516-3c3f-89de-cace1b7411be"
+sequence: 15
+ticket: "CA-261219-XMG2XW"
+proposal: !<create>
+  filename: "510ece56-6f88-3662-a72b-42c3ae7ec8c9.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Each completed investigation answer retains its original context measurement.\
+    \ Distinguish estimates from measured usage and show unavailable when reliable\
+    \ telemetry is missing. Manual compaction operates on the existing idle investigation\
+    \ session and preserves visible answers, attachments, repository references and\
+    \ ticket proposals. Record success only after engine confirmation. When fresh\
+    \ usage is unavailable, retain the historical measurement without presenting it\
+    \ as current. Subsequent questions resume the compacted session and ticket drafts\
+    \ fork from it."
+origin:
+  ticketId: "CA-261219-XMG2XW"
+  exchange: "7ae42bf0-d6dd-4624-b1de-c8855e021a59"
+  source: "0a2047c13d1385d6bbdff6216f18efece2406353"
+summary: "Investigation compaction preserves visible history and historical context\
+  \ measurements."
+entryId: "694feb53-5a13-395a-a755-47fbebf4887f"

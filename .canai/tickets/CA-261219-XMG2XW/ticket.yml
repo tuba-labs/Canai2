@@ -1,9 +1,8 @@
 id: "CA-261219-XMG2XW"
-version: 5
+version: 6
 title: "Show context window usage after investigation answers and support manual compaction"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T14:19:06.2668107Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

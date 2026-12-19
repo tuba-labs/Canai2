@@ -1,0 +1,15 @@
+entryId: "2a6363bb-325e-3c4f-99ef-c0f6ad1857c2"
+summary: "Observe resource lease occupancy without draining the scheduling queue."
+content: "ResourceLeaseManager.positions(board) calls drain(), which can grant leases\
+  \ and expire pending requests. Monitoring should read holder counts, capacity and\
+  \ unexpired queue entries under the manager monitor without calling drain(). Before\
+  \ the first admission, read configured capacity outside the monitor without initializing\
+  \ the scheduler's limit. Test with a controlled clock that observing an expired\
+  \ request leaves its waiter untouched until normal scheduling resumes."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-2Z9DGT"
+  exchange: "ae331a56-dcf7-4cda-af08-e780a420b999"
+  source: "857f5fb6ad6d8cd921e417afd5de7c871aecf889"
+revision: "ae331a56-dcf7-4cda-af08-e780a420b999"

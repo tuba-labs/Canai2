@@ -1,5 +1,5 @@
 id: "CA-261219-P7ZU8D"
-version: 4
+version: 5
 title: "Show token usage and estimated costs by token type in ticket Agent time"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T13:59:13.3199792Z"
 responseVersion: 0
