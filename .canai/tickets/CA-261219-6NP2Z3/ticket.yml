@@ -1,10 +1,10 @@
 id: "CA-261219-6NP2Z3"
-version: 5
+version: 7
 title: "Coordinate resource-intensive builds, tests and runtimes across parallel workers\
   \ using MCP leases"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

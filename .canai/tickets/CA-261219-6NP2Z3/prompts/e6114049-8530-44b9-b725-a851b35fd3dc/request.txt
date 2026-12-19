@@ -1,0 +1,124 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261219-6NP2Z3"
+title: "Coordinate resource-intensive builds, tests and runtimes across parallel workers using MCP leases"
+description: "Allow multiple workers to implement tickets concurrently while limiting simultaneous CPU- and memory-intensive operations. Use cooperative resource management through the existing Canai MCP server. The coding agent decides which operations require a lease, and Canai controls available capacity.\r\n\r\n## Settings and resource management\r\n\r\nAdd an application-wide scheduling setting for maximum concurrent resource leases, defaulting to 1. Keep it independent of write and read-only parallelism.\r\n\r\nImplement an in-memory FIFO lease manager shared across all boards within one Canai instance. Apply configuration changes without restarting or interrupting existing lease holders. When capacity decreases, allow outstanding operations to finish before admitting additional work under the new limit.\r\n\r\n## MCP integration\r\n\r\nAdd two MCP tools.\r\n\r\n- `acquire_resource_lease(reason)` waits for available capacity and returns a lease ID.\r\n- `release_resource_lease(leaseId)` releases capacity immediately.\r\n\r\nBind ownership to the authenticated managed harness run. Restrict lease operations to eligible managed write runs and preserve read-only access for external MCP clients. Prevent one run from releasing another run's lease. Make retries safe against duplicate grants and preserve queue position across acquisition retries.\r\n\r\nUse the existing HarnessRunManager completion lifecycle to remove abandoned queue entries and release outstanding leases when a run finishes, fails or completes cancellation. Avoid releasing capacity prematurely while cancellation is still stopping processes.\r\n\r\n## Agent instructions\r\n\r\nAdd one shared instruction through PromptCatalog for implementation, implementation resume, merge, merge resume, revert and revert resume. Include it when custom prompt overrides are used.\r\n\r\nInstruct agents to acquire a lease before resource-intensive operations such as compilation, running full test suites or launching applications. Allow lightweight operations without a lease. Wait for an explicit grant before proceeding and release immediately after the operation finishes, including on failure.\r\n\r\nSuspend agent progress reporting while waiting. Avoid model-driven polling and unnecessary tool calls. Resume normal reporting once granted.\r\n\r\n## Waiting and visibility\r\n\r\nDisplay Waiting for resources and queue position on the board using Canai's own live progress information. Preserve the existing workflow stage and ticket history.\r\n\r\nInvestigate Codex MCP tool timeouts and Code Mode behaviour. Configure acquisition to minimise repeated model inference during long waits. Prefer server-side waiting with bounded, safe retries where necessary. Verify whether direct MCP tool invocation is needed. Account for the existing overall harness timeout and document the chosen behaviour when queue waits approach it.\r\n\r\n## Scope exclusions\r\n\r\nNo lock files, lock directory configuration, Janitor jobs, command interception, automatic command classification or hard enforcement. Coordination between independent Canai instances and external scripts is outside scope. Agent compliance remains cooperative."
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261219-6NP2Z3"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MAX"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MAX"
+categories:
+- "Board layout"
+- "prompts"
+- "workflow"
+testableGoals:
+- "An application-wide resource lease limit defaults to 1, persists across restarts and can be changed independently of worker parallelism."
+- "With three parallel workers and a lease limit of 1, all three can perform ordinary development work while only one holds a resource lease at a time."
+- "Competing acquisition requests across different boards receive capacity in FIFO order without exceeding the configured limit."
+- "Increasing capacity admits eligible waiting workers. Decreasing capacity allows existing holders to finish and prevents further grants until capacity is available."
+- "Repeated acquisition and release requests cannot create duplicate leases, lose queue position or release a different run's lease."
+- "External read-only MCP clients and managed read-only runs cannot acquire or release resource leases."
+- "A completed, failed or cancelled harness run leaves no outstanding lease or queued acquisition after shutdown completes."
+- "All six implementation, merge and revert prompt variants include the shared lease instructions, including when customised templates are active. Other prompts remain unaffected."
+- "A waiting ticket displays its resource wait status and queue position without requiring agent-generated progress messages or changing persisted workflow state."
+- "A worker resumes after receiving a lease and releases it after both successful and failed resource-intensive operations."
+- "A controlled long-wait experiment records actual Codex token usage and model activity, demonstrates that waiting avoids repeated short polling cycles, and documents the configured MCP and harness timeout behaviour."
+- "Automated concurrency, lifecycle, authorisation, prompt and progress tests run offline using fixtures or test doubles without consuming agent tokens."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references: []
+lessons:
+  references:
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Calculate Codex App Server usage from cumulative counters across resumed turns."
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+designDocument: |-
+  # Cooperative resource leases
+
+  ## Integration baseline
+
+  Pinned `test` commit `4a904e631de647fcda03c3e09db91a10b8d42892` includes scheduling, managed MCP and live progress support. No outstanding prerequisite identified. Coordinate shutdown changes with CA-261219-R37YCT and queue presentation with CA-261218-ZLRSLT. Resource waiters retain their worker slots. Keep dependency scheduling in CA-261219-C6CYTQ independent.
+
+  ## Scheduling and ownership
+
+  - Add optional `maxResourceLeases` to `BoardSettingsDbo`, default 1. Reuse the 1–10 scheduling slider and validation in `BoardSettingsResolver`, `BoardSettingsForm` and `board-settings.html`. Persist in application `board-settings.yml`. Exclude board overrides. Leave both worker limits unchanged.
+  - Introduce an application-wide `ResourceLeaseManager` in `app.ai`. Initialize from `loadScheduling()` and apply successful application saves immediately, in save order.
+  - Protect a FIFO queue, active grants and run lifecycle with one lock. Each run has at most one pending acquisition or active UUID lease. Concurrent acquisitions join the same pending result or recover the existing grant. Wait outside the lock. Request interruption must preserve the pending result and queue position.
+  - Grant from the head while holder count is below capacity. Drain on enqueue, release, completion and limit changes. Decreases preserve holders. Release requires matching owner and lease ID. Duplicate releases are harmless. Stale IDs cannot affect subsequent grants.
+
+  ## Managed MCP
+
+  Use one `PromptType` eligibility predicate covering implementation, merge, revert and their three resume variants. `TicketHarnessRunner` supplies the exchange identity and captured timeout to `HarnessRunManager`. Create a fresh run capability before launching an eligible `WORKSPACE_WRITE` harness with board MCP support.
+
+  Extend `BoardMcpAccess.Scope` and the per-request transport context in `BoardMcpController`. Preserve revision binding and external read-only credentials. Register `acquire_resource_lease(reason)` and `release_resource_lease(leaseId)` through `BoardToolSet`. Use the SDK's `addToolFilter` for discovery and independently authorize every call. Never accept ownership from tool arguments or capture it in the cached board endpoint.
+
+  Validate bounded, nonblank reasons and UUIDs. Return an explicit grant with `leaseId`. Keep credentials and reasons out of ticket history. On launch failure or `run.completion()`, atomically close ownership, revoke access, remove pending requests, wake waiters and release grants. Reject late calls. Cancellation requests and progress teardown must leave held capacity intact until process shutdown completes. Preserve MCP availability during deployment drain.
+
+  ## Waiting and Codex
+
+  Codex documents a [60-second default MCP timeout](https://developers.openai.com/codex/config-reference/). [Code Mode yields independently](https://github.com/openai/codex/blob/main/codex-rs/code-mode-runtime/src/service.rs). Increasing the MCP timeout alone cannot prevent repeated inference.
+
+  - Configure the existing managed `canai` override in `CodexCli` for eligible writes only. Set `tool_timeout_sec` to the captured harness timeout, default 3,600 seconds. Preserve one registration and existing project configuration.
+  - Prefer direct invocation using `omit_tools_from=["code_mode","deferred"]`. [Codex 0.178.0](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/src/tools/spec_plan.rs#L353-L403) can ignore this setting under strict Code Mode. In that case request a long yield and continue observing the same pending cell. Verify both paths experimentally.
+  - Block acquisition server-side until grant or the remaining run budget reaches a reporting reserve of 30 seconds, capped at 10% of the configured timeout. Respect credential expiry. Return a terminal timeout without granting when the budget expires. Allow one retry for an interrupted transport against the same acquisition. Never extend the overall harness deadline or expire an active holder independently.
+
+  ## Instructions and visibility
+
+  Add `prompts/shared/resource-lease.md` through `PromptCatalog.instructions()` for exactly the six eligible types. Existing assembly includes it with bundled, application and board templates. Require explicit acquisition before intensive builds, tests or application launches, immediate release in failure-safe cleanup, and no lease for lightweight work. Suspend progress messages and polling while waiting. Resume reporting after grant. Never proceed with intensive work without a grant.
+
+  Extend `TicketProgress` with an optional one-based global queue position matched to the active exchange. Render **Waiting for resources · Position N** in `fragments/tickets.html` instead of the progress bar, including before any percentage arrives. Reuse board polling and update `ticket-progress.js` for the detail view. Restore ordinary progress on grant. Preserve stage, activity, history and worker heartbeats.
+
+  ## Verification
+
+  - Offline fixtures with controlled futures, clocks and barriers. Cover three concurrent workers, cross-board FIFO, live resizing, retry races, stale releases, authorization, delayed cancellation, launch failure, drain and late requests. Check settings restart persistence, all prompt variants and overrides, board placement, queue movement and unchanged ticket records.
+  - Run `.\mvnw.cmd test`, Checkstyle and targeted `PowerShellDeploymentIT#waitsForWorkAndDeploysTheRevisionPublishedDuringDrain`.
+  - Separately verify MCP discovery with isolated `CODEX_HOME`, synthetic credentials and App Server status/tool calls without a model turn. Compare real managed Codex executions with immediate grants and a controlled 180-second hold under direct and nested invocation. Record CLI version, effective settings, acquisition timestamps, retries, model sampling spans and actual input, cached and output tokens. Use `turn.completed` for exec and cumulative counter differences for resumed App Server turns. Require no repeated short inference cycles during the hold. Exercise success, failed operation and near-deadline timeout. Document measured results and retain the lowest-inference reliable configuration.
+
+  Design only. No code changes, automated tests or paid experiments performed. Live feature lookup could not resolve `CODEX_HOME` in the sandbox, and elevated lookup approval failed. Effective Code Mode behavior remains an implementation verification item.
+interviewRounds: []
+comments: []
+createdAgo: "56 minutes"
+lastEditedAgo: "1 second"
+
+operation:
+  progress: null
+  sourceRef: "b5078eaf3b02679d8b8a8c347c9a68bf8e5fe786"
+  targetRef: "39595fe79134f69285914813ae0f4729d8e62e8b"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+
