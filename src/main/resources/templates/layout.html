@@ -32,6 +32,13 @@
         <span data-remaining>Checking quota…</span>
         <span role="tooltip" th:id="|quota-${harness.id()}|" th:text="${harness.name()}"></span>
       </span>
+      <a class="metrics-link" th:href="@{/metrics}" aria-label="Metrics" title="Metrics"
+         th:attr="aria-current=${active == 'metrics' ? 'page' : null}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18M6 14l4-5 4 4 7-9"/>
+        </svg>
+      </a>
       <a th:href="@{/settings}"
          th:attr="aria-current=${active == 'settings' ? 'page' : null}">App settings</a>
     </nav>

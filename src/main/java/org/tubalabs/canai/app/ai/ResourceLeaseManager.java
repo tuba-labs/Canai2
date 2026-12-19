@@ -56,6 +56,27 @@ public final class ResourceLeaseManager {
     drain();
   }
 
+  public record Occupancy(int occupied, Optional<Integer> capacity, int waiting) {
+  }
+
+  /** Observe the queue without granting leases, expiring requests or initializing the limit. */
+  public Occupancy occupancy() {
+    synchronized (this) {
+      if (limit != 0) {
+        final Instant now = clock.instant();
+        final int waiting = (int) queue.keySet().stream()
+            .filter(run -> now.isBefore(run.deadline)).count();
+        return new Occupancy(holders, Optional.of(limit), waiting);
+      }
+    }
+    // No run has opened yet. Keep settings I/O outside the scheduling monitor.
+    try {
+      return new Occupancy(0, settings.loadScheduling().maxResourceLeases(), 0);
+    } catch (final IOException | RuntimeException ignored) {
+      return new Occupancy(0, Optional.empty(), 0);
+    }
+  }
+
   public synchronized Map<UUID, Integer> positions(String board) {
     drain();
     final Map<UUID, Integer> positions = new HashMap<>();
