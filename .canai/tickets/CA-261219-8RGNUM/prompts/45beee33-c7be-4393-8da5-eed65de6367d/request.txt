@@ -1,0 +1,119 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261219-8RGNUM"
+title: "Explain Needs input errors in plain language and provide Copy diagnostic"
+description: |-
+  Make ticket errors understandable without requiring familiarity with Canai's source code or an additional AI invocation.
+
+  Build a reusable diagnostic explanation service that combines recorded failure evidence with Canai's workflow rules and currently available recovery actions. Ship these explanations with Canai so they work equally well on unrelated repositories, including games.
+
+  Show a concise explanation in the ticket's existing Needs input panel covering what happened, why processing stopped, what work is preserved, what remains uncertain and the recommended next action when one can be justified. Keep additional technical information expandable.
+
+  For example, when testing advances before a merge can be published, explain that the implementation is preserved and Retry will prepare another merge against the latest testing branch. Explain the difference between Retry and Rework when both are available.
+
+  Add Copy diagnostic to copy a self-contained, sanitized description suitable for sharing with another AI. Include relevant Canai workflow rules and the meaning of available actions. Reuse the same explanation and evidence for the future built-in adviser.
+
+  Follow the ui-design skill and existing ticket presentation conventions. Preserve existing inspection and recovery controls. Avoid introducing new workflow actions or changing their eligibility.
+
+  Depends on CA-261219-Z25EUV.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261219-8RGNUM"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.2-sol"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "Board layout"
+- "workflow"
+testableGoals:
+- "A ticket blocked by a competing push explains the changed testing branch, preserved implementation and effect of Retry without opening technical details."
+- "An eligible build conflict explains the difference between Retry and Rework on latest testing branch."
+- "An invalid AI reply explains which response requirement failed while retaining the existing reply and prompt inspection controls."
+- "A failure with uncertain publication status explicitly communicates that uncertainty."
+- "Copy diagnostic produces self-contained text that explains the Canai operation and available recovery actions without referring the reader to Canai source code."
+- "Copied diagnostics exclude credentials, private paths, session identifiers and raw execution logs."
+- "Explanations remain available when no AI harness is available, and opening or copying them consumes no AI tokens."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references:
+  - id: "a7b4c46c-3fc3-3aed-8ed0-24918e011544"
+    summary: "MCP installation status describes repository configuration independently of client authentication."
+lessons:
+  references:
+  - id: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+    summary: "Preserve usable widths when moving CSS limits to page containers"
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Calculate Codex App Server usage from cumulative counters across resumed turns."
+  - id: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+    summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps coincide"
+  - id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+    summary: "Read existing ticket evidence before opening the write journal"
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "2 hours"
+lastEditedAgo: "3 seconds"
+
+operation:
+  progress: null
+  sourceRef: "892b8ffef2a72b0feb64d6e375a95a1ba3d71ce0"
+  targetRef: "49d95aa48eb35d7dd5eabb4aaaec48024db7bf4e"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+

@@ -1,0 +1,9 @@
+ticketId: "CA-261219-8RGNUM"
+id: "a12a11e1-5458-3f3e-8c96-a2f09fb72b8e"
+source: "892b8ffef2a72b0feb64d6e375a95a1ba3d71ce0"
+inputs:
+  sourceBranch: "canai/CA-261219-8RGNUM"
+  source: "892b8ffef2a72b0feb64d6e375a95a1ba3d71ce0"
+  targetBranch: "test"
+  target: "49d95aa48eb35d7dd5eabb4aaaec48024db7bf4e"
+knowledgeExchange: "57b6c7db-e1b4-4b91-a6fb-ed92f40c18ab"
