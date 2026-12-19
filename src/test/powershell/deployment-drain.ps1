@@ -5,6 +5,7 @@ $checkout = Join-Path $Directory 'test checkout'
 $state = Join-Path $Directory 'launcher state'
 $receipt = Join-Path $state 'running.json'
 $env:CANAI_FIXTURE_JAR = Join-Path $Directory 'fixture.jar'
+$env:CANAI_CODEX_EXECUTABLE = Join-Path $Directory 'missing-codex.exe'
 $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $probe.Start()
 try { $port = $probe.LocalEndpoint.Port } finally { $probe.Stop() }
@@ -54,6 +55,13 @@ $client = $null
 try {
     Invoke-Launcher deploy
     $original = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
+    $settings = Invoke-WebRequest "http://127.0.0.1:$port/settings" -UseBasicParsing -TimeoutSec 10
+    $logs = Split-Path -Parent $original.jar
+    if (!([Net.WebUtility]::HtmlDecode($settings.Content)).Contains($logs) -or
+        !(Test-Path -LiteralPath (Join-Path $logs 'app.log')) -or
+        !(Test-Path -LiteralPath (Join-Path $logs 'app-errors.log'))) {
+        throw 'App settings must identify the folder receiving the launcher output.'
+    }
     $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $port)
     $client.ReceiveTimeout = 20000
     $stream = $client.GetStream()

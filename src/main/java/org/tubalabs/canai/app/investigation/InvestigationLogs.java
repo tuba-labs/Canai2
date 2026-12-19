@@ -16,7 +16,7 @@ class InvestigationLogs {
   private final CanaiRuntimeDirectory runtime;
 
   Path directory(BoardBaseDbo board, UUID id) throws IOException {
-    final Path directory = runtime.path().resolve("runs").resolve(board.id())
+    final Path directory = runtime.runs().resolve(board.id())
         .resolve("investigations").resolve(id.toString());
     new RepositoryFiles(runtime.path()).createDirectories(directory);
     return directory;
