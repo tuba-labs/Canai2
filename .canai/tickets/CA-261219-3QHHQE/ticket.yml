@@ -1,0 +1,21 @@
+id: "CA-261219-3QHHQE"
+version: 2
+title: "In investigative chat show markdown commands on input field"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-19T12:22:40.7466022Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
