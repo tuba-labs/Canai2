@@ -8,6 +8,7 @@ import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -35,7 +36,8 @@ class BoardTicketManagerTest {
     final BoardMemoryManager memories = new BoardMemoryManager(boards);
     final BoardTicketManager manager = new BoardTicketManager(boards, memories,
         instant -> id, mock(BoardSettingsManager.class), new TicketDocuments());
-    final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager);
+    final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager,
+        Optional.empty());
     final TicketGitRepoStorage first = manager.forBoard(one);
     assertThat(manager.forBoard(one)).isSameAs(first);
     final EngineChoice engine = new EngineChoice("codex", null, null);

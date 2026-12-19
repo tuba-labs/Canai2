@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.board.data;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -18,6 +19,7 @@ public class BoardTicketProblems implements ProblemProvider {
   private final BoardBaseService boards;
   private final BoardMemoryManager memories;
   private final BoardTicketManager tickets;
+  private final Optional<BoardSynchronization> synchronization;
 
   @Override
   public List<Problem> problems() {
@@ -42,6 +44,7 @@ public class BoardTicketProblems implements ProblemProvider {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final List<Problem> problems = new ArrayList<>(store.problems());
     problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
+    synchronization.flatMap(sync -> sync.problem(board)).ifPresent(problems::add);
     return List.copyOf(problems);
   }
 

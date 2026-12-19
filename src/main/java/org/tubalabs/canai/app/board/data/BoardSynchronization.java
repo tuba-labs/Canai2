@@ -23,13 +23,12 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.git.BoardHistory;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemLevel;
-import org.tubalabs.canai.problems.ProblemProvider;
 
 @Service
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "canai.engine.enabled", matchIfMissing = true)
 @Slf4j
-class BoardSynchronization implements ProblemProvider {
+class BoardSynchronization {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
   private final BoardMemoryManager knowledge;
@@ -97,12 +96,10 @@ class BoardSynchronization implements ProblemProvider {
   }
 
   private void warn(BoardBaseDbo board, String reason) {
-    failures.put(board.id(), new Problem(board.id() + "/board-history",
-        board.name() + " – " + reason, ProblemLevel.WARN));
+    failures.put(board.id(), new Problem("board-history", reason, ProblemLevel.WARN));
   }
 
-  @Override
-  public List<Problem> problems() {
-    return List.copyOf(failures.values());
+  Optional<Problem> problem(BoardBaseDbo board) {
+    return Optional.ofNullable(failures.get(board.id()));
   }
 }
