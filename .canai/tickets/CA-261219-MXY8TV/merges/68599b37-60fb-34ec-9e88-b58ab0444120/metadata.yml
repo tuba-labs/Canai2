@@ -1,0 +1,9 @@
+ticketId: "CA-261219-MXY8TV"
+id: "68599b37-60fb-34ec-9e88-b58ab0444120"
+source: "d683894bd7efe946bf255c1bc0ac3a399fbbd969"
+inputs:
+  sourceBranch: "canai/CA-261219-MXY8TV"
+  source: "d683894bd7efe946bf255c1bc0ac3a399fbbd969"
+  targetBranch: "test"
+  target: "8969277738367876823c802b4fadd1bd2773f173"
+knowledgeExchange: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"
