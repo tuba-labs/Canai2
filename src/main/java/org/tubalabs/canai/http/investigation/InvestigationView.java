@@ -10,13 +10,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
+import org.tubalabs.canai.app.investigation.InvestigationRunner;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
+import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.TokenUsage;
@@ -27,6 +30,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 class InvestigationView {
   private final MarkdownRenderer markdown;
   private final ModelPricingService pricing;
+  private final InvestigationRunner runner;
 
   PreviewView preview(Preview preview) {
     return new PreviewView(preview.attempt().orElse(null), preview.revision(),
@@ -50,10 +54,13 @@ class InvestigationView {
           exchange.error().orElse(""), markdown.render(links.labelFiles(turn.answer()),
               links::resolve),
           turn.answer(), turn.proposals(), turn.promotions().stream()
-              .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange));
+              .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange),
+          exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
+          exchange.beforeContext().orElse(null));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
-        chat.lastAnswer().isPresent(), history, progress(report, preview), preview(preview));
+        chat.lastAnswer().isPresent(), runner.canCompact(chat), history, progress(report, preview),
+        preview(preview));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -90,12 +97,14 @@ class InvestigationView {
   }
 
   record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
-                  List<Message> history, Progress progress, PreviewView preview) {
+                  boolean canCompact, List<Message> history, Progress progress,
+                  PreviewView preview) {
   }
 
   record Message(UUID id, String kind, String inputHtml, String input,
                  List<InvestigationFileDbo> attachments, String status, String branch,
                  String commit, String error, String html, String answer, List<Proposal> proposals,
-                 List<PromotionDbo> promotions, List<Selection> pending, String metrics) {
+                 List<PromotionDbo> promotions, List<Selection> pending, String metrics,
+                 ContextUsage context, ContextUsage beforeContext) {
   }
 }

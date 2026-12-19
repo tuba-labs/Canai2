@@ -1,4 +1,5 @@
 import { mutate } from "./restart.js";
+import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
@@ -57,7 +58,7 @@ async function post(action, data = {}, report = error) {
   report("");
   try {
     const response = await mutate(base + "/" + action, { method: "POST", body, headers },
-      action === "messages" || action === "retry");
+      action === "messages" || action === "retry" || action === "compact");
     if (response.ok) return true;
     report(response.headers.get("content-type")?.startsWith("text/plain")
       ? await response.text() : "The operation failed. Check the investigation and try again.");
@@ -109,7 +110,8 @@ text.onkeydown = event => {
 };
 composer.onsubmit = async event => {
   event.preventDefault();
-  if (sending || byId("send").hidden || (!text.value.trim() && !pending.size)) return;
+  if (sending || byId("send").disabled || byId("send").hidden
+      || (!text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
   for (const [id, file] of pending) {
     form.append("attachments", file);
@@ -133,12 +135,27 @@ composer.onsubmit = async event => {
   sending = false;
   text.focus();
 };
+async function compact() {
+  if (sending || !chat.canCompact) return;
+  const control = byId("compact-context");
+  if (control.disabled) return;
+  control.disabled = true;
+  byId("send").disabled = true;
+  byId("suggest").disabled = true;
+  if (!await post("compact") && control.isConnected) {
+    control.disabled = false;
+    byId("send").disabled = false;
+    byId("suggest").disabled = !chat.canSuggest;
+  }
+}
+
 byId("stop").onclick = () => post("stop");
 byId("suggest").onclick = () => options.showModal();
 options.querySelector("form").onsubmit = async event => {
   if (event.submitter.value === "cancel") return;
   event.preventDefault();
   options.close();
+  if (byId("suggest").disabled) return;
   await post("messages", new FormData(event.target));
 };
 byId("rename").onclick = () => {
@@ -222,11 +239,15 @@ function showProgress({ message, percent, attempt }) {
 
 function show(next) {
   showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
-  const sameReview = latestReview && !chat.history.at(-1).pending.length
-    && !next.history.at(-1)?.pending.length
-    && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0];
-  if (chat && (chat.revision === next.revision || sameReview)) {
-    if (latestReview) latestReview.update(next.history.at(-1).promotions, next.revision);
+  const lastMessage = next.history.findLast(turn => turn.kind !== "COMPACT");
+  const sameReview = latestReview && latestReview.id === lastMessage?.id
+    && !latestReview.pending && !lastMessage.pending.length && !next.archived;
+  if (chat && chat.canCompact === next.canCompact && (chat.revision === next.revision ||
+      (sameReview && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0]))) {
+    if (latestReview) {
+      latestReview.update(lastMessage.promotions, next.revision);
+      latestReview.area.inert = next.history.at(-1).status === "RUNNING";
+    }
     chat = next;
     showPreview(chat.preview);
     return;
@@ -235,22 +256,35 @@ function show(next) {
   const latest = chat.history.at(-1);
   if (latest) byId("investigation-engine")?.remove();
   const busy = latest?.status === "RUNNING";
-  const resuming = Boolean(latest?.pending?.length);
+  const resuming = Boolean(lastMessage?.pending?.length);
+  const indicator = chat.canCompact ? latestContext(chat.history) : null;
   byId("chat-title").textContent = chat.title;
   const revision = chat.history.findLast(turn => turn.commit);
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
   byId("suggest").disabled = !chat.canSuggest || busy || resuming || chat.archived;
   byId("stop").hidden = !busy;
+  byId("send").disabled = busy;
   byId("send").hidden = busy;
   for (const control of byId("chat-menu").querySelectorAll("button")) control.disabled = busy || resuming;
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived || resuming;
   preview = null;
+  const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
   history.replaceChildren();
   if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
   const files = chat.history.flatMap(turn => turn.attachments);
   for (const turn of chat.history) {
+    const action = turn === indicator ? compact : null;
+    if (turn.kind === "COMPACT") {
+      if (turn.status === "COMPLETED") history.append(contextFooter(turn, action));
+      if (turn.error) {
+        const failure = element("div", turn.error, "board-form-error");
+        failure.setAttribute("role", "alert");
+        history.append(failure);
+      }
+      continue;
+    }
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
     const user = message("You", turn.inputHtml, turn.input, turn.kind === "CHAT" ? ""
       : turn.kind === "SINGLE" ? "Suggest one ticket" : "Suggest a breakdown");
@@ -265,13 +299,22 @@ function show(next) {
         user.append(image);
       }
     }
-    if (turn.answer) message("Design", turn.html, turn.answer, metrics).dataset.answer = turn.id;
+    if (turn.answer) {
+      const answer = message("Design", turn.html, turn.answer, metrics);
+      answer.dataset.answer = turn.id;
+      answer.append(contextFooter(turn, action));
+    }
     if (turn.proposals.length) {
-      const editable = turn === latest && !chat.archived;
-      const suggestions = review(turn, files, page.dataset.board, post,
+      const editable = turn === lastMessage && !chat.archived;
+      const saved = editable && retainedReview;
+      const suggestions = saved || review(turn, files, page.dataset.board, post,
         editable ? { investigation: chatId, turn: turn.id, revision: chat.revision } : null);
+      if (saved) suggestions.update(turn.promotions, chat.revision);
       history.append(suggestions.area);
-      if (editable) latestReview = suggestions;
+      if (editable) {
+        suggestions.area.inert = busy;
+        latestReview = { ...suggestions, id: turn.id, pending: resuming };
+      }
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");

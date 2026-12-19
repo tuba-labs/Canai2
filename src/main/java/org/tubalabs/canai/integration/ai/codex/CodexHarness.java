@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -14,6 +15,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
@@ -28,10 +30,25 @@ public class CodexHarness implements Harness {
   private final CodexCli cli;
   private final ObjectMapper json;
   private final CodexModelCatalog models;
+  private volatile Binary withoutCompaction;
 
   @Override
   public boolean supportsBoardMcp() {
     return true;
+  }
+
+  @Override
+  public boolean supportsCompaction() {
+    final Binary unsupported = withoutCompaction;
+    return unsupported == null || !unsupported.equals(Binary.of(cli.appServer()));
+  }
+
+  // Remember explicit method-not-found replies only until the configured CLI changes.
+  private record Binary(File file, long modified) {
+    static Binary of(ProcessBuilder server) {
+      final File file = new File(server.command().getFirst());
+      return new Binary(file, file.lastModified());
+    }
   }
 
   @Override
@@ -95,11 +112,20 @@ public class CodexHarness implements Harness {
     }
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
-      if (request.access() == Access.READ_ONLY && request.responseText().isPresent()
-          && request.thread().filter(thread -> thread.fork()).isEmpty()) {
-        final Process process = cli.appServer().directory(request.workspace().toFile())
+      final boolean stream = request.access() == Access.READ_ONLY
+          && request.responseText().isPresent() && request.thread().filter(t -> t.fork()).isEmpty();
+      if (request.operation() == Operation.COMPACT || stream) {
+        final ProcessBuilder server = cli.appServer();
+        final Binary binary = Binary.of(server);
+        final Process process = server.directory(request.workspace().toFile())
             .redirectError(files.stderr().toFile()).start();
-        return new CodexServerRun(process, files, json, request, () -> launch(request, files));
+        return new CodexServerRun(process, files, json, request, () -> {
+          withoutCompaction = binary;
+          if (request.operation() == Operation.COMPACT) {
+            throw new AgentException("This Codex version does not support native compaction.");
+          }
+          return launch(request, files);
+        });
       }
       return launch(request, files);
     } catch (final IOException e) {

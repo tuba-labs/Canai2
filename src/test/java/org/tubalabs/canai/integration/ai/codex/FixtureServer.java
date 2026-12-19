@@ -37,12 +37,16 @@ final class FixtureServer {
     if (thread.contains("thread/resume") && !mode.equals("server-no-baseline")) {
       usage("historical", 200, 80, 50);
     }
-    read();
+    final String operation = read();
     if (mode.equals("server-disconnect")) {
       return;
     }
     if (mode.equals("server-reject")) {
       send("{\"id\":3,\"error\":{\"code\":-32601}}");
+      return;
+    }
+    if (operation.contains("thread/compact/start")) {
+      compact(mode);
       return;
     }
     send("{\"id\":3,\"result\":{\"turn\":{\"id\":\"current\"}}}");
@@ -65,6 +69,32 @@ final class FixtureServer {
     while (input.readLine() != null) {
       throw new IOException("Unexpected extra request");
     }
+  }
+
+  private void compact(String mode) throws IOException {
+    final String start = "\"turn\":{\"id\":\"current\",\"status\":\"inProgress\"}";
+    final String marker = "\"item\":{\"id\":\"compact\",\"type\":\"contextCompaction\"}";
+    send("{\"id\":3,\"result\":{}}");
+    event("turn/started", SCOPE.replace(THREAD, "other"), start);
+    event("turn/started", SCOPE, start);
+    event("item/started", SCOPE, marker);
+    usage("current", 231, 90, 60);
+    if (mode.equals("server-compact-cancel")) {
+      read();
+      finish("interrupted");
+      return;
+    }
+    final String estimate = "\"tokenUsage\":{\"modelContextWindow\":95000,"
+        + "\"last\":{\"inputTokens\":0,\"outputTokens\":0,\"totalTokens\":9362}}";
+    event("thread/tokenUsage/updated", SCOPE.replace("current", "old"), estimate);
+    event("thread/tokenUsage/updated", SCOPE.replace(THREAD, "other"), estimate);
+    if (mode.equals("server-compact")) {
+      event("thread/tokenUsage/updated", SCOPE, estimate);
+    }
+    event("item/completed", SCOPE, mode.equals("server-wrong-item")
+        ? marker.replace("compact", "other") : marker);
+    event("turn/completed", SCOPE, "\"turn\":{\"id\":\"other\",\"status\":\"failed\"}");
+    finish(mode.equals("server-failed") ? "failed" : "completed");
   }
 
   private void messages(String mode) {
@@ -99,10 +129,13 @@ final class FixtureServer {
   }
 
   private void usage(String turn, int input, int cached, int output) {
+    final String last = input == 240
+        ? "\"inputTokens\":9,\"cachedInputTokens\":2,\"outputTokens\":3,\"totalTokens\":12"
+        : "\"inputTokens\":31,\"cachedInputTokens\":10,\"outputTokens\":10,\"totalTokens\":41";
     event("thread/tokenUsage/updated", SCOPE.replace("current", turn),
-        "\"tokenUsage\":{\"last\":{\"inputTokens\":31,\"cachedInputTokens\":10,"
-            + "\"outputTokens\":10},\"total\":{\"inputTokens\":" + input + ",\"cachedInputTokens\":"
-            + cached + ",\"outputTokens\":" + output + "}}");
+        "\"tokenUsage\":{\"modelContextWindow\":95000,\"last\":{" + last
+            + "},\"total\":{\"inputTokens\":" + input + ",\"cachedInputTokens\":" + cached
+            + ",\"outputTokens\":" + output + "}}");
   }
 
   private void finish(String status) {
