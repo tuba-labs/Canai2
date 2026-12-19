@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
 import org.tubalabs.canai.http.TokenBreakdown;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Every exchange contributes its own telemetry. Only timed attempts contribute to elapsed time. */
 record TicketRunTimes(Summary total, List<Summary> runs, int timed, int sampled) {
@@ -51,12 +52,16 @@ record TicketRunTimes(Summary total, List<Summary> runs, int timed, int sampled)
     return Optional.of(new TicketRunTimes(total, List.copyOf(runs), timed, sampled));
   }
 
+  static String label(PromptType type) {
+    final String name = type.name().replace('_', ' ').toLowerCase(Locale.ROOT);
+    return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+  }
+
   private static String label(TicketPromptExchange exchange) {
-    final String name = exchange.request().type().name().replace('_', ' ').toLowerCase(Locale.ROOT);
     final String suffix = exchange.response()
         .map(response -> response.successfullyCalled() ? "" : " · Failed")
         .orElse(" · No response");
-    return Character.toUpperCase(name.charAt(0)) + name.substring(1) + suffix;
+    return label(exchange.request().type()) + suffix;
   }
 
   record Summary(String label, TimingBreakdown timing, TokenBreakdown usage) {

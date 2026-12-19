@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="tabs" th:if="${editorTicket != null}">
+  <nav class="settings-tabs ticket-tabs" aria-label="Ticket views" role="tablist">
+    <a id="ticket-tab" href="#ticket-panel" role="tab" aria-controls="ticket-panel"
+       aria-selected="true">Ticket</a>
+    <a id="history-tab" href="#ai-history" role="tab" aria-controls="ai-history"
+       aria-selected="false" tabindex="-1" th:text="|AI history (${exchangeCount})|"></a>
+  </nav>
+  <section id="ai-history" class="settings-shell settings-pane" role="tabpanel" hidden
+           aria-labelledby="history-tab"
+           th:data-url="@{/r/{id}/tickets/{key}/ai-history(id=${board.id},key=${editorTicket.id.value})}">
+    <p class="settings-note" role="status" data-history-status></p>
+    <button class="secondary-action" type="button" data-history-retry hidden>Try again</button>
+    <div data-history-content></div>
+  </section>
+  <template id="exchange-message">
+    <section class="exchange-message">
+      <div class="message-actions">
+        <h3></h3>
+        <span role="status" class="settings-note"></span>
+        <button type="button" class="secondary-action">Copy</button>
+        <button type="button" class="secondary-action">Download</button>
+      </div>
+      <pre tabindex="0"></pre>
+    </section>
+  </template>
+  <script type="module" th:src="@{/ticket-history.js}"></script>
+</th:block>
+
+<div th:fragment="messages(id)" th:data-exchange="${id}">
+  <p role="status" class="settings-note"></p>
+  <button type="button" class="secondary-action" hidden>Try again</button>
+</div>
+
+<div th:fragment="history" th:data-history-count="${#lists.size(history.rows)}"
+     th:with="total=${history.totals}, count=${#lists.size(history.rows)}">
+  <p class="settings-group" th:if="${count == 0}">No AI exchanges recorded for this ticket.</p>
+  <section class="settings-group" th:if="${count > 0}" aria-label="AI usage">
+    <div class="history-totals">
+      <strong th:text="|${count} ${count == 1 ? 'exchange' : 'exchanges'}|"></strong>
+      <span>Estimated cost <strong th:text="${history.cost}"></strong>
+        <span th:if="${total.priced < count}">(incomplete)</span>
+      </span>
+      <span th:if="${total.reported == 0}">Token usage unknown</span>
+      <span th:if="${total.reported > 0}" th:with="tokens=${total.tokens.orElse(null)}">
+        <strong th:text="|${#numbers.formatInteger(tokens.inputTokens + tokens.outputTokens, 1, 'COMMA')} tokens|"></strong>
+        <span th:if="${total.reported < count}">(incomplete)</span>
+        <span th:text="|· ${#numbers.formatInteger(tokens.inputTokens, 1, 'COMMA')} input|"></span>
+        <span th:if="${tokens.cachedInputTokens.isEmpty()}">· Cached input unknown</span>
+        <span th:if="${tokens.cachedInputTokens.isPresent()}"
+              th:text="|· ${#numbers.formatInteger(tokens.cachedInputTokens.getAsLong(), 1, 'COMMA')} reported cached|"></span>
+        <span th:if="${tokens.cachedInputTokens.isPresent() && (total.assumedUncached || total.invalidCache)}">(incomplete)</span>
+        <span th:text="|· ${#numbers.formatInteger(tokens.outputTokens, 1, 'COMMA')} output|"></span>
+      </span>
+    </div>
+    <p class="settings-note">Estimates use reported tokens and USD rates. Provider billing may differ.</p>
+    <p class="settings-note" th:if="${total.priced < count}">Some exchanges lack usage or valid pricing.</p>
+    <p class="settings-note" th:if="${total.retrospective}">Includes retrospective estimates at current rates.</p>
+    <p class="settings-note" th:if="${total.invalidCache}">Invalid cache counts excluded from cached usage and pricing.</p>
+    <p class="settings-note" th:if="${total.assumedUncached}">Unknown cache counts treated as uncached input.</p>
+  </section>
+
+  <details class="history-exchange" th:each="row, index : ${history.rows}"
+           th:with="request=${row.exchange.request}, response=${row.exchange.response.orElse(null)},
+                    cost=${row.cost}, timing=${row.timing()}, outcome=${row.outcome}">
+    <summary>
+      <span class="exchange-summary">
+        <strong th:text="|${index.count}. ${row.step()}|"></strong>
+        <time th:datetime="${request.timestamp}" th:text="${row.time()}"></time>
+        <span th:text="${row.model()}"></span>
+        <span th:text="${row.elapsed()}"></span>
+        <span th:text="${outcome.label}"></span>
+        <strong th:text="${cost.amount}"></strong>
+      </span>
+    </summary>
+    <dl class="exchange-facts">
+      <dt>Exchange</dt><dd><code th:text="${request.id}"></code></dd>
+      <th:block th:if="${row.retryOf != null}">
+        <dt>Retry of</dt><dd><code th:text="${row.retryOf}"></code></dd>
+      </th:block>
+      <th:block th:if="${row.retry != null}">
+        <dt>Retry queued</dt><dd th:text="${row.retry.queuedAt}"></dd>
+      </th:block>
+      <dt>Requested engine</dt><dd th:text="${row.requested()}"></dd>
+      <dt>Actual engine</dt><dd th:text="${row.actual()}"></dd>
+      <dt>Requested</dt><dd th:text="${request.timestamp}"></dd>
+      <th:block th:if="${response != null}">
+        <dt>Responded</dt><dd th:text="${response.timestamp}"></dd>
+      </th:block>
+      <th:block th:if="${request.contextRevision.isPresent()}">
+        <dt>Context revision</dt><dd><code th:text="${request.contextRevision.get()}"></code></dd>
+      </th:block>
+      <th:block th:if="${outcome.failure != null}">
+        <dt>Failure</dt><dd th:text="${outcome.failure}"></dd>
+      </th:block>
+    </dl>
+    <div th:if="${timing != null}" class="ticket-timing">
+      <div th:replace="~{fragments/ticket-timing :: timingRows(${row.step()}, ${timing})}"></div>
+    </div>
+    <th:block th:if="${outcome.diagnostic != null}">
+      <dl th:replace="~{fragments/ticket-history :: diagnostic(${outcome.diagnostic})}"></dl>
+    </th:block>
+    <h3 th:text="|Estimated cost · ${cost.amount}|"></h3>
+    <p class="settings-note" th:text="${cost.basis}"></p>
+    <table th:unless="${#lists.isEmpty(cost.charges)}">
+      <thead><tr><th>Usage</th><th>Tokens</th><th>USD per million</th><th>Cost</th></tr></thead>
+      <tbody>
+      <tr th:each="charge : ${cost.charges}">
+        <th scope="row" th:text="${charge.label}"></th>
+        <td th:text="${charge.tokens}"></td><td th:text="${charge.rate}"></td>
+        <td th:text="${charge.cost}"></td>
+      </tr>
+      </tbody>
+    </table>
+    <p class="settings-note" th:unless="${#lists.isEmpty(cost.charges)}">
+      Input includes cached tokens. The input charge covers only uncached tokens.
+      <span th:if="${cost.assumedUncached}">Cached input unknown. All input treated as uncached.</span>
+    </p>
+    <div th:replace="~{fragments/ticket-history :: messages(${request.id})}"></div>
+  </details>
+</div>
+
+<dl th:fragment="diagnostic(data)" class="exchange-facts">
+  <dt>Diagnostic</dt><dd th:text="|${data.origin} · ${data.code} · ${data.stage}|"></dd>
+  <dt>Operation</dt><dd th:text="${data.operation}"></dd>
+  <dt>Expected</dt><dd th:text="${data.expected}"></dd>
+  <dt>Observed</dt><dd th:text="${data.observed}"></dd>
+  <dt>Completed</dt><dd th:text="${data.completed}"></dd>
+  <dt>Uncertainty</dt><dd th:text="${data.uncertainty}"></dd>
+  <th:block th:if="${data.contract.isPresent()}">
+    <dt>Contract</dt><dd th:text="${data.contract.get()}"></dd>
+  </th:block>
+  <th:block th:if="${data.sourceRevision.isPresent()}">
+    <dt>Source revision</dt><dd th:text="${data.sourceRevision.get()}"></dd>
+  </th:block>
+  <th:block th:if="${data.targetRevision.isPresent()}">
+    <dt>Target revision</dt><dd th:text="${data.targetRevision.get()}"></dd>
+  </th:block>
+  <th:block th:if="${data.resultRevision.isPresent()}">
+    <dt>Result revision</dt><dd th:text="${data.resultRevision.get()}"></dd>
+  </th:block>
+  <th:block th:if="${data.expectedRevision.isPresent()}">
+    <dt>Expected revision</dt><dd th:text="${data.expectedRevision.get()}"></dd>
+  </th:block>
+  <th:block th:if="${data.observedRevision.isPresent()}">
+    <dt>Observed revision</dt><dd th:text="${data.observedRevision.get()}"></dd>
+  </th:block>
+</dl>
+</body>
+</html>

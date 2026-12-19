@@ -25,7 +25,7 @@ record TimingBreakdown(String elapsed, List<Share> shares, String inference) {
     return new Share(label, duration(time), percent);
   }
 
-  private static String duration(long time) {
+  static String duration(long time) {
     if (time == 0) {
       return "0s";
     }

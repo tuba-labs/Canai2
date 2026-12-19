@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.ticket.persistence.prompts;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @RequiredArgsConstructor
 public final class FilePromptRetries {
@@ -28,13 +30,19 @@ public final class FilePromptRetries {
       }
       try (final TicketWrite write = board.writes().begin(ticket, dir)) {
         final long version = board.stageReadiness(write, dir, true);
-        final TicketRetryDbo retry =
-            new TicketRetryDbo(ticket, id, version, request.type(), board.now());
-        records.stage(write, retry, Optional.empty());
+        final TicketRetryDbo retry = stage(write, ticket, id, version, request.type());
         write.update();
         return retry;
       }
     });
+  }
+
+  public TicketRetryDbo stage(TicketWrite write, TicketId ticket, UUID exchange, long version,
+      PromptType operation) throws IOException {
+    final TicketRetryDbo retry = new TicketRetryDbo(ticket, exchange, version, operation,
+        board.now());
+    records.stage(write, retry, Optional.empty());
+    return retry;
   }
 
   public Optional<TicketRetryDbo> current(TicketId ticket) {
@@ -42,7 +50,12 @@ public final class FilePromptRetries {
         .map(failure -> failure.id()).or(() -> prompts.currentExecutionFailure(ticket)
             .map(failure -> failure.request().id()))
         .flatMap(exchange -> find(ticket, dir, exchange))
+        .filter(retry -> retry.operation() != PromptType.CANCEL)
         .filter(retry -> retry.ticketVersion() == board.metadata(dir).version()));
+  }
+
+  public Optional<TicketRetryDbo> find(TicketId ticket, UUID exchange) {
+    return board.at(ticket, dir -> find(ticket, dir, exchange));
   }
 
   private Optional<TicketRetryDbo> find(TicketId ticket, Path dir, UUID id) {

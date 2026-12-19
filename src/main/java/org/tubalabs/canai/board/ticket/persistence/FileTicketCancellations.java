@@ -20,6 +20,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptDiagnostics;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRetries;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
@@ -37,6 +38,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final FileTickets tickets;
   private final ChildRecords<TicketCancellationDbo> records;
   private final FilePromptRequests prompts;
+  private final FilePromptRetries retries;
   private final FilePromptDiagnostics diagnostics;
   private final TicketPromptResponseService responses;
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
@@ -92,6 +94,7 @@ final class FileTicketCancellations implements TicketCancellationService {
           .orElseThrow(FileTicketCancellations::changed);
       try (final TicketWrite write = board.writes().begin(id, dir)) {
         final long queuedVersion = board.stageReadiness(write, dir, true);
+        retries.stage(write, id, exchange, queuedVersion, PromptType.CANCEL);
         final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
             .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
         records.stage(write, queued, Optional.of(failed));
@@ -117,7 +120,7 @@ final class FileTicketCancellations implements TicketCancellationService {
       RenderedPrompt prompt) throws IOException {
     final TicketId id = queued.ticketId();
     final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
-        PromptType.CANCEL, prompt.text(), engine, board.now(), prompt.contextRevision());
+        PromptType.CANCEL, prompt.text(), engine, prompts.nextTime(id), prompt.contextRevision());
     try (final TicketWrite write = board.writes().begin(id, dir)) {
       final long version = board.stageReadiness(write, dir, false);
       final TicketCancellationDbo running = queued.toBuilder().state(State.RUNNING)

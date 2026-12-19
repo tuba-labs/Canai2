@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -10,7 +9,7 @@ import org.tubalabs.canai.app.board.data.TicketUsage;
 import org.tubalabs.canai.integration.ai.TokenCharges;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
-/** Shared presentation of recorded usage and current estimates on the board and ticket. */
+/** Shared presentation of recorded usage and estimates on the board and ticket. */
 public record TokenBreakdown(List<Row> rows, String totalTokens, String totalCost, String note) {
   public static TokenBreakdown from(TicketUsage usage) {
     if (usage.tokens().isEmpty()) {
@@ -27,7 +26,7 @@ public record TokenBreakdown(List<Row> rows, String totalTokens, String totalCos
                 cost(usd.map(TokenCharges::cachedInput)))
             : new Row("Cached input", usage.invalidCache() ? "Invalid" : "Not reported", "—"),
         new Row("Output", count(tokens.outputTokens()), cost(usd.map(TokenCharges::output))));
-    final String total = usd.map(TokenCharges::total).map(TokenBreakdown::dollars)
+    final String total = usd.map(TokenCharges::total).map(TicketCost::total)
         .orElse("Unavailable");
     return new TokenBreakdown(rows, count(tokens.inputTokens() + tokens.outputTokens()),
         usage.partial() ? total + " partial" : total, note(usage));
@@ -49,6 +48,9 @@ public record TokenBreakdown(List<Row> rows, String totalTokens, String totalCos
       notes.add(usage.priced() == 0 ? "Model pricing unavailable."
           : "Model pricing unavailable for some runs.");
     }
+    if (usage.retrospective()) {
+      notes.add("Includes retrospective estimates at current rates.");
+    }
     if (usage.assumedUncached()) {
       notes.add("When cache counts are missing, all input is priced as uncached.");
     }
@@ -60,16 +62,7 @@ public record TokenBreakdown(List<Row> rows, String totalTokens, String totalCos
   }
 
   private static String cost(Optional<BigDecimal> amount) {
-    if (amount.isEmpty()) {
-      return "Unavailable";
-    }
-    final BigDecimal value = amount.orElseThrow();
-    return value.signum() > 0 && value.compareTo(BigDecimal.ONE.movePointLeft(2)) < 0
-        ? "$" + value.stripTrailingZeros().toPlainString() : dollars(value);
-  }
-
-  private static String dollars(BigDecimal amount) {
-    return "$" + amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    return amount.map(TicketCost::total).orElse("Unavailable");
   }
 
   public record Row(String label, String tokens, String cost) {

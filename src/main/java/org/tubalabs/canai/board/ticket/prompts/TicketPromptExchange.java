@@ -31,7 +31,8 @@ public record TicketPromptExchange(Request request, Optional<Response> response)
                          @NonNull Optional<EngineChoice> usedEngine,
                          @NonNull Optional<TokenUsage> tokenUse,
                          @NonNull Optional<String> sessionId,
-                         @NonNull Optional<RunTiming> timing) implements TicketChild {
+                         @NonNull Optional<RunTiming> timing,
+                         @NonNull Optional<PromptPricing> pricing) implements TicketChild {
     public Response {
       usedEngine.ifPresent(TicketFields::engine);
       tokenUse.ifPresent(TicketPromptResponseDbo::requireUsage);

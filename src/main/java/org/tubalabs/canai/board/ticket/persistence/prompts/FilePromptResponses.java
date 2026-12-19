@@ -15,19 +15,32 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 
 public final class FilePromptResponses implements TicketPromptResponseService {
   private final TicketRecordStore board;
   private final FilePromptDiagnostics diagnostics;
   private final ChildRecords<TicketPromptRequestDbo> requests;
   private final ChildRecords<TicketPromptResponseDbo> records;
+  private final Pricing pricing;
 
   public FilePromptResponses(TicketRecordStore board, ChildRecords<TicketPromptRequestDbo> requests,
-      TicketDocument<TicketPromptResponseDbo> document, FilePromptDiagnostics diagnostics) {
+      TicketDocument<TicketPromptResponseDbo> document, FilePromptDiagnostics diagnostics,
+      Pricing pricing) {
+    this.pricing = pricing;
     this.diagnostics = diagnostics;
     this.board = board;
     this.requests = requests;
     records = new ChildRecords<>(board, document);
+  }
+
+  @Override
+  public TicketPromptResponseDbo priced(EngineChoice requested, TicketPromptResponseDbo response) {
+    if (response.pricing().isPresent() || response.tokenUse().isEmpty()) {
+      return response;
+    }
+    return response.toBuilder().pricing(pricing.estimate(requested, response.usedEngine(),
+        response.tokenUse().orElseThrow())).build();
   }
 
   @Override
@@ -40,13 +53,13 @@ public final class FilePromptResponses implements TicketPromptResponseService {
       if (!board.files().directory(path)) {
         throw new NoSuchElementException("Unknown prompt exchange " + response.id());
       }
-      board.read(path, () -> requests.metadata(response.ticketId(), path,
-          TicketPromptExchange.Request.class));
+      final TicketPromptExchange.Request request = board.read(path, () ->
+          requests.metadata(response.ticketId(), path, TicketPromptExchange.Request.class));
       if (board.read(path, () -> present(path))) {
         throw new IllegalStateException("This exchange already has a response.");
       }
-      return diagnostics.update(dir, records, response, Optional.empty(), response.id(),
-          diagnostic);
+      return diagnostics.update(dir, records, priced(request.requestedEngine(), response),
+          Optional.empty(), response.id(), diagnostic);
     });
   }
 
@@ -64,8 +77,9 @@ public final class FilePromptResponses implements TicketPromptResponseService {
     });
   }
 
-  void stageInitial(TicketWrite write, TicketPromptResponseDbo response) throws IOException {
-    records.stage(write, response, Optional.empty());
+  void stageInitial(TicketWrite write, EngineChoice requested, TicketPromptResponseDbo response)
+      throws IOException {
+    records.stage(write, priced(requested, response), Optional.empty());
   }
 
   Optional<TicketPromptExchange.Response> metadata(TicketId ticket, Path path) throws IOException {

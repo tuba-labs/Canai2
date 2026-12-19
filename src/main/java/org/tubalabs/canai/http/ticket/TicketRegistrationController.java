@@ -162,6 +162,7 @@ class TicketRegistrationController {
         return conflict(redirect);
       }
       model.addAttribute("editorTicket", current);
+      model.addAttribute("exchangeCount", editing.prompts().history(key).size());
       model.addAttribute("editorVersion", version);
       model.addAttribute("childrenRevision", childrenRevision);
       model.addAttribute("savedAttachments", saved.attachments());

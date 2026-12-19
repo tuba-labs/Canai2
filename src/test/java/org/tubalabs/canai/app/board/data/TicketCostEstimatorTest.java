@@ -32,7 +32,7 @@ class TicketCostEstimatorTest {
     when(pricing.cost("codex", "new")).thenReturn(Optional.of(TokenCost.perMillion(
         BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN)));
     final TicketCostEstimator estimator = new TicketCostEstimator(pricing);
-    final List<TicketRunEstimate> runs = estimator.estimate(List.of(
+    final List<TicketRunEstimate> runs = estimator.estimateRuns(List.of(
         exchange("old", new TokenUsage(1000, OptionalLong.of(800), 100)),
         exchange("new", new TokenUsage(700, OptionalLong.empty(), 0)),
         exchange("new", new TokenUsage(300, OptionalLong.empty(), 0))));
@@ -47,7 +47,7 @@ class TicketCostEstimatorTest {
   @Test
   void preservesInputAndOutputWithoutPricingAnImpossibleCacheSplit() {
     final TicketCostEstimator estimator = new TicketCostEstimator(mock(ModelPricingService.class));
-    final TicketUsage total = TicketUsage.summarize(estimator.estimate(List.of(
+    final TicketUsage total = TicketUsage.summarize(estimator.estimateRuns(List.of(
         exchange("old", new TokenUsage(100, OptionalLong.of(101), 20)))));
     assertThat(total.tokens()).contains(new TokenUsage(100, OptionalLong.empty(), 20));
     assertThat(total.invalidCache()).isTrue();
@@ -62,6 +62,6 @@ class TicketCostEstimatorTest {
     final EngineChoice actual = new EngineChoice(new AIModel(model), null);
     return new TicketPromptExchange(new Request(ticket, id, PromptType.DESIGN, requested, time,
         Optional.empty()), Optional.of(new Response(ticket, id, true, time, Optional.of(actual),
-        Optional.of(tokens), Optional.empty(), Optional.empty())));
+        Optional.of(tokens), Optional.empty(), Optional.empty(), Optional.empty())));
   }
 }

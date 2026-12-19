@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
@@ -19,7 +20,10 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
@@ -27,10 +31,44 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.tools.IdGenerator;
 
 class FilePromptHistoryTest extends TicketRepositoryFixture {
+  @Test
+  void savesExactPricingWithTheWriteOnceResponseAndReadsItWithoutRates() throws IOException {
+    final TokenCost rates = TokenCost.perMillion(new BigDecimal("0.12345678901234567890"),
+        new BigDecimal("0.01"), BigDecimal.ZERO);
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), CLOCK, () -> DEFAULTS,
+        new TicketDocuments(), (requested, actual, usage) ->
+            Optional.of(new PromptPricing(rates, usage)));
+    final TicketId id = create().id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.DESIGN, ENGINE,
+        "Private request", Optional.empty());
+    final TicketPromptResponseDbo response = new TicketPromptResponseDbo(id, request.id(), false,
+        "Private response", request.timestamp(), Optional.empty(),
+        Optional.of(new TokenUsage(2, OptionalLong.of(1), 1)), Optional.empty());
+    final long version = store.metadata(id).version();
+    store.promptResponses().record(response);
+    assertThat(store.metadata(id).version()).isEqualTo(version);
+    final Path dir = active(id).resolve("prompts").resolve(request.id().toString());
+    assertThat(Files.readString(dir.resolve("response.yml"))).contains("pricing:", "usd:",
+        "inputPerMillion:", "cachedPerMillion:", "outputPerMillion:")
+        .doesNotContain("Private", "sessionId");
+    open();
+    final PromptPricing saved = store.promptResponses().find(id, request.id()).orElseThrow()
+        .pricing().orElseThrow();
+    assertThat(new BigDecimal(saved.usd())).isEqualByComparingTo("0.00000013345678901234567890");
+    assertThat(saved.rates().costPerCachedToken()).isEqualByComparingTo("0.00000001");
+    assertThat(saved.rates().costPerOutputToken()).isZero();
+    assertThat(store.prompts().history(id).getFirst().response().orElseThrow().pricing())
+        .contains(saved);
+    assertThatThrownBy(() -> store.promptResponses().record(response))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
   @Test
   void retainsAnInvalidReplyForItsWorkflowStepAndTicketVersion() throws IOException {
     final TicketDbo ticket = store.tickets().saveTicket(create().toBuilder()

@@ -12,7 +12,7 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals) {
       TicketCostEstimator estimator) {
     final ManualTestResults goals = ManualTestResults.read(store, ticket);
     final TicketUsage usage = TicketUsage.summarize(
-        estimator.estimate(store.prompts().history(ticket.id())));
+        estimator.estimateRuns(store.prompts().history(ticket.id())));
     if (usage.tokens().isEmpty()) {
       return new ManualTestCard("—", "No token usage with known rates.", goals);
     }
@@ -21,8 +21,7 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals) {
     tooltip.add((usage.priced() == usage.reported() ? "Tokens in estimate: " : "Reported tokens: ")
         + breakdown.totalTokens());
     breakdown.rows().forEach(row -> tooltip.add(row.label() + ": " + row.tokens()));
-    tooltip.add("\nEstimated USD at current rates. Subscription allowances and credit "
-        + "pricing may differ.");
+    tooltip.add("\nEstimated USD. Subscription allowances and credit pricing may differ.");
     if (!breakdown.note().isEmpty()) {
       tooltip.add(breakdown.note());
     }

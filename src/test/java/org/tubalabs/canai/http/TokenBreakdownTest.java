@@ -18,7 +18,7 @@ class TokenBreakdownTest {
     final TokenCost rates = TokenCost.perMillion(BigDecimal.valueOf(80), BigDecimal.valueOf(20),
         BigDecimal.valueOf(160));
     final TokenBreakdown display = TokenBreakdown.from(new TicketUsage(1, 1, 1,
-        Optional.of(tokens), false, false, Optional.of(rates.breakdown(tokens))));
+        Optional.of(tokens), false, false, false, Optional.of(rates.breakdown(tokens))));
     assertThat(display.rows()).containsExactly(
         new Row("Uncached input", "200", "$0.02"),
         new Row("Cached input", "800", "$0.02"),

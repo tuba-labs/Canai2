@@ -167,7 +167,8 @@ class ReleaseCandidateController {
       final Optional<ReleaseCandidate> release = form.validate(
           ticket.releaseCandidate().orElseThrow().sourceBranch(), binding);
       if (release.isEmpty()) {
-        return ReleaseCandidatePage.existing(board, session, ticket, form, HttpStatus.BAD_REQUEST);
+        return ReleaseCandidatePage.existing(board, session, ticket, form, HttpStatus.BAD_REQUEST)
+            .addObject("exchangeCount", tickets.forBoard(board).prompts().history(key).size());
       }
       service.editReleaseCandidate(key, version, release.orElseThrow());
       redirect.addFlashAttribute("ticketSaved", true);
@@ -177,7 +178,8 @@ class ReleaseCandidateController {
     } catch (final TicketStorageException e) {
       log.error("Could not edit release candidate {} on board {}", key, board.id(), e);
       return ReleaseCandidatePage.existing(board, session, ticket, form,
-          HttpStatus.INTERNAL_SERVER_ERROR).addObject("ticketError", "Could not save the ticket.");
+          HttpStatus.INTERNAL_SERVER_ERROR).addObject("ticketError", "Could not save the ticket.")
+          .addObject("exchangeCount", tickets.forBoard(board).prompts().history(key).size());
     }
     return detail;
   }

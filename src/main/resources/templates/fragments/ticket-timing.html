@@ -15,7 +15,7 @@
      th:text="|Model timing available for ${runTimes.sampled} of ${runTimes.timed} runs. Gaps count as unattributed.|"></p>
   <div th:replace="~{fragments/ticket-timing :: tokens(${runTimes.total.usage})}"></div>
   <p class="settings-note" th:unless="${#lists.isEmpty(runTimes.total.usage.rows)}">
-    Estimates use current configured rates. Totals are rounded to cents after adding all costs.
+    Estimates use saved rates when available. Totals are rounded after adding all costs.
   </p>
   <details th:if="${count > 1}">
     <summary th:text="|Breakdown by run (${count})|"></summary>
