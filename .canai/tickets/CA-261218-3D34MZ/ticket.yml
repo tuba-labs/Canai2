@@ -1,9 +1,9 @@
 id: "CA-261218-3D34MZ"
-version: 2
+version: 3
 title: "Suggesting tickets in investigations"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-18T23:55:51.3474099Z"
 responseVersion: 0
