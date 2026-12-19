@@ -6,4 +6,5 @@ inputs:
   source: "1c8ffc807e03d842ebbb38dc08faaadc08488dd4"
   targetBranch: "test"
   target: "39595fe79134f69285914813ae0f4729d8e62e8b"
+reworkExchange: "eeddf680-8870-45c6-970d-ef66b47ee1c4"
 knowledgeExchange: "a1eee299-a4cb-4b18-b11a-1e1fb43d168c"
