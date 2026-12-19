@@ -82,7 +82,9 @@ function updateButton(lane) {
   button.hidden = false;
   button.disabled = !lane.querySelector(checkbox);
   const all = !button.disabled && !lane.querySelector(checkbox + ":not(:checked)");
-  button.textContent = all ? "Select none" : "Select all";
+  button.toggleAttribute("data-all-selected", all);
+  button.title = all ? "Select none" : "Select all";
+  button.setAttribute("aria-label", button.title);
 
   const menu = lane.querySelector(".selection-menu");
   if (!menu) return;
