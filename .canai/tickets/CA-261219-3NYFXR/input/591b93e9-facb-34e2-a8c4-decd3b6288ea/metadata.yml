@@ -1,10 +1,11 @@
 ticketId: "CA-261219-3NYFXR"
 id: "591b93e9-facb-34e2-a8c4-decd3b6288ea"
 sequence: 1
-ticketVersion: 3
+ticketVersion: 5
 step: "IMPLEMENTING"
 questionCount: 3
-state: "AWAITING_ANSWERS"
+state: "RESUMED"
 requestedAt: "2026-12-19T22:52:05.2372754Z"
+resumedAt: "2026-12-19T22:55:15.7106798Z"
 originatingExchange: "612fe986-5cca-4f72-8ebd-530942f20919"
 sourceRevision: "4ea296df2d61844c783395dc5aa473fe6b19aa4d"

@@ -1,0 +1,9 @@
+ticketId: "CA-261219-3NYFXR"
+id: "a1a63596-c295-4a11-b90f-308a27be30cb"
+type: "IMPLEMENTATION_RESUME"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-19T22:55:18.0745633Z"
+contextRevision: "d8a4c8b09eeea4e7af6ba683e2c76db265b45117"
