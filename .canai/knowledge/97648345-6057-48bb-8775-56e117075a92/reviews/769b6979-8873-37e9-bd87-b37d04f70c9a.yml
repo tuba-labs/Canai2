@@ -10,6 +10,9 @@ proposal: !<create>
     \ independently limits on-demand operations such as AI rewrites, investigations\
     \ and pricing suggestions, keeping capacity available when ticket workers are\
     \ busy."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-19T22:44:06.490260200Z"
 origin:
   ticketId: "CA-261218-6AEG88"
   exchange: "97648345-6057-48bb-8775-56e117075a92"
