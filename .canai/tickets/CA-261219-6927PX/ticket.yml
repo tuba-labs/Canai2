@@ -1,5 +1,5 @@
 id: "CA-261219-6927PX"
-version: 3
+version: 4
 title: "Dark theme"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T14:36:47.8009509Z"
 responseVersion: 0

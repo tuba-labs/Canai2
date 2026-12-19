@@ -1,3 +1,8 @@
 ticketId: "CA-261219-6927PX"
 id: "a4dde0f8-d882-31f4-8dcc-3f01d4544a4c"
 source: "4d29d8727828b3fda80254d27f4558f32ae25966"
+inputs:
+  sourceBranch: "canai/CA-261219-6927PX"
+  source: "4d29d8727828b3fda80254d27f4558f32ae25966"
+  targetBranch: "test"
+  target: "c6465e268b3f238f4c2e07587d4b8c18a285a9ac"
