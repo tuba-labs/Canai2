@@ -1,0 +1,9 @@
+ticketId: "CA-261219-9BTZPL"
+id: "3b9f3234-1d8b-3cd5-abcb-bf23c32d8055"
+source: "00f0e4cee82381fcf79cbd6a6e21312e4f7a5960"
+inputs:
+  sourceBranch: "canai/CA-261219-9BTZPL"
+  source: "00f0e4cee82381fcf79cbd6a6e21312e4f7a5960"
+  targetBranch: "test"
+  target: "48a0e17a46abf59291457a7632b5f78bd40bd860"
+knowledgeExchange: "a93754bd-b043-4810-859a-85d9f9cc0041"

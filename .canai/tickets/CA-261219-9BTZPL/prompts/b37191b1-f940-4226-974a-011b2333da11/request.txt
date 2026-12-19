@@ -1,0 +1,114 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261219-9BTZPL"
+title: "Automatically rework merge build conflicts once before requesting human intervention"
+description: |-
+  When Codex reports a `build_conflict` during a merge, Canai currently parks the ticket and requires a human to request rework, even when Codex has already diagnosed the necessary correction.
+
+  Automatically initiate the existing Rework on latest testing branch workflow once for an eligible build conflict before the ticket's first publication to testing. Preserve the original implementation, incorporate the latest testing revision and provide Codex with the failed merge's explanation and progress.
+
+  Allow Codex to correct affected production code and tests during rework. Explicitly instruct it to preserve the intent and coverage of existing tests and never weaken assertions merely to achieve a passing build. Verify the correction and proceed through the normal merge workflow.
+
+  Keep the existing merge restrictions and independent Git verification intact. Changes outside Git's conflicted files belong in the implementation rework step.
+
+  Persist the automatic rework decision so worker restarts, repeated scheduling and concurrent activity cannot cause duplicate attempts or an unlimited recovery loop. Respect existing ticket locks, execution leases and rework eligibility rules.
+
+  If the subsequent merge reports another build conflict, park the ticket for human intervention with the existing manual recovery options. Preserve the failure history for inspection.
+
+  Other failure types, requests for input, reverts, release operations and corrections following manual testing retain their existing behaviour.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261219-9BTZPL"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "prompts"
+- "workflow"
+testableGoals:
+- "An eligible initial merge build conflict automatically queues implementation rework without requiring a human action."
+- "Rework preserves the original ticket implementation, incorporates the latest testing revision and receives the failed merge's explanation and progress."
+- "A failing test fixture outside Git's conflict set can be corrected during rework while preserving its original behavioural assertions."
+- "The rework prompt explicitly requires preserving test intent and coverage and prohibits weakening assertions merely to make tests pass."
+- "Successful rework proceeds through normal merge verification and publication before the ticket enters Manual test."
+- "Merge verification continues to reject additional changes outside Git's conflicted files during the merge step."
+- "A second build conflict after automatic rework parks the ticket with the failure explanation and existing manual recovery options, without scheduling another automatic rework."
+- "Worker restarts and repeated or concurrent scheduling cannot duplicate automatic rework or reset the one-attempt limit."
+- "Unrelated execution failures, verification failures, requests for input, reverts, releases and post-testing corrections do not trigger automatic merge rework."
+- "Ticket history retains the original failed merge, the automatic rework exchange and the subsequent merge outcome."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references: []
+lessons:
+  references:
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Calculate Codex App Server usage from cumulative counters across resumed turns."
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "52 minutes"
+lastEditedAgo: "3 seconds"
+
+operation:
+  progress: null
+  sourceRef: "00f0e4cee82381fcf79cbd6a6e21312e4f7a5960"
+  targetRef: "48a0e17a46abf59291457a7632b5f78bd40bd860"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+
