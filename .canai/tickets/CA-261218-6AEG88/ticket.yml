@@ -1,9 +1,9 @@
 id: "CA-261218-6AEG88"
-version: 2
+version: 4
 title: "Designing should use Write parallelism"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

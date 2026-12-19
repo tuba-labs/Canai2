@@ -1,0 +1,9 @@
+ticketId: "CA-261218-6AEG88"
+id: "3422d64b-bb28-3cf4-b4a5-0a5e11297147"
+source: "1b0f44e323ba7c70bf9279b11e2f0be7ba59ecad"
+inputs:
+  sourceBranch: "canai/CA-261218-6AEG88"
+  source: "1b0f44e323ba7c70bf9279b11e2f0be7ba59ecad"
+  targetBranch: "test"
+  target: "ba4dcb14ea7451c32c5275ee2561ddfe3ea817ee"
+knowledgeExchange: "97648345-6057-48bb-8775-56e117075a92"
