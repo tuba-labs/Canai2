@@ -68,6 +68,16 @@ public final class FileReleases {
     });
   }
 
+  /** Historical reads never consult or clean up the active release pointer. */
+  public Optional<ReleaseMemberDbo> historicalMember(TicketId release, TicketId included) {
+    return records.find(release, ReleaseMemberDbo.key(release, included))
+        .filter(member -> member.included().equals(included));
+  }
+
+  public List<ReleaseMemberDbo> historicalMembers(TicketId release) {
+    return records.list(release);
+  }
+
   public List<ReleaseMemberDbo> members(TicketId id) {
     final ActiveReleaseDbo saved = board.indexed(this::read);
     final List<ReleaseMemberDbo> included = records.list(id);
