@@ -1,0 +1,13 @@
+ticketId: "CA-261219-VX3HGQ"
+id: "ec702053-fefd-4f4c-a37e-766ab7f36dbd"
+successfullyCalled: true
+timestamp: "2026-12-19T05:57:42.3284822Z"
+tokenUse:
+  inputTokens: 826505
+  cachedInputTokens: 796513
+  outputTokens: 1889
+timing:
+  elapsedMs: 325640
+  testMs: 261185
+  commandMs: 2478
+  modelMs: 50358
