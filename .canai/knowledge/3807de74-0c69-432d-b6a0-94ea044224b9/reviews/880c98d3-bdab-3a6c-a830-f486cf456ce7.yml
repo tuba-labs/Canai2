@@ -1,0 +1,18 @@
+id: "880c98d3-bdab-3a6c-a830-f486cf456ce7"
+sequence: 21
+ticket: "CA-261219-J3KTFN"
+proposal: !<create>
+  filename: "10284405-6177-34aa-86ea-5d715cb4cfa2.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Asking for advice must preserve unsaved answers and leave workflow state\
+    \ unchanged. Only explicit human actions may submit or skip an answer or initiate\
+    \ recovery. Keep each conversation associated with its original question or failure\
+    \ so later blockers never inherit misleading advice."
+origin:
+  ticketId: "CA-261219-J3KTFN"
+  exchange: "3807de74-0c69-432d-b6a0-94ea044224b9"
+  source: "b6b777288c00fc58d813dc54e7e272395fadce12"
+summary: "Keep AI advice separate from human ticket decisions."
+entryId: "f4d0e1a3-087b-32be-b383-5c57b285361f"
