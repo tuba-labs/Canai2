@@ -1,0 +1,13 @@
+ticketId: "CA-261219-A34F85"
+id: "e53975e5-8362-4a4d-9f92-4a3a21c553b3"
+successfullyCalled: true
+timestamp: "2026-12-19T15:34:10.6845286Z"
+tokenUse:
+  inputTokens: 5736367
+  cachedInputTokens: 5634997
+  outputTokens: 11111
+timing:
+  elapsedMs: 2147903
+  testMs: 1031279
+  commandMs: 17638
+  modelMs: 209978
