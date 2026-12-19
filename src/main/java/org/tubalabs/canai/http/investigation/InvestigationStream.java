@@ -12,6 +12,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 
 /** Every connection starts with the saved transcript, even after a missed terminal event. */
 @Component
@@ -50,7 +51,7 @@ final class InvestigationStream {
       long seen = -1;
       long snapshot = -1;
       long revision = -1;
-      String progress = "";
+      HarnessProgress progress = null;
       try {
         while (clients.contains(emitter)) {
           final Signal update = room.await(seen, snapshot);
@@ -65,8 +66,9 @@ final class InvestigationStream {
                 .data(view.snapshot(board, update.chat().get(), update.progress(),
                     update.preview())));
           } else {
-            if (!progress.equals(update.progress())) {
-              emitter.send(SseEmitter.event().name("progress").data(update.progress()));
+            if (!update.progress().equals(progress)) {
+              emitter.send(SseEmitter.event().name("progress")
+                  .data(view.progress(update.progress(), update.preview())));
             }
             if (revision != update.preview().revision()) {
               emitter.send(SseEmitter.event().name("preview").data(view.preview(update.preview())));

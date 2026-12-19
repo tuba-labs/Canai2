@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,7 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 
@@ -42,7 +44,7 @@ public final class InvestigationRoom {
   private boolean stopping;
   private long change;
   private long snapshot;
-  private String progress = "";
+  private HarnessProgress progress = new HarnessProgress(OptionalInt.empty(), "");
   private UUID attempt;
   private String messageId;
   private AnswerPreview preview;
@@ -50,6 +52,10 @@ public final class InvestigationRoom {
 
   public synchronized boolean running() {
     return worker != null;
+  }
+
+  synchronized Optional<HarnessProgress> activeProgress() {
+    return running() ? Optional.of(progress) : Optional.empty();
   }
 
   public synchronized Conversation read() throws IOException {
@@ -120,7 +126,7 @@ public final class InvestigationRoom {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
-        text -> progress(exchange, text), (key, delta) -> append(exchange, key, delta),
+        report -> progress(exchange, report), (key, delta) -> append(exchange, key, delta),
         () -> discard(exchange));
     Optional<UUID> thread = Optional.empty();
     String error = "";
@@ -160,7 +166,7 @@ public final class InvestigationRoom {
   public synchronized void stop(String revision) throws IOException {
     if (running() && read().revision().equals(revision)) {
       shutdown();
-      update("Stopping…");
+      update(new HarnessProgress(OptionalInt.empty(), "Stopping…"));
     }
   }
 
@@ -217,9 +223,9 @@ public final class InvestigationRoom {
     return store.open(id, file);
   }
 
-  private synchronized void progress(UUID exchange, String text) {
+  private synchronized void progress(UUID exchange, HarnessProgress report) {
     if (exchange.equals(attempt) && preview != null) {
-      update(text);
+      update(report);
     }
   }
 
@@ -249,11 +255,11 @@ public final class InvestigationRoom {
 
   private void publish(String text) {
     snapshot++;
-    update(text);
+    update(new HarnessProgress(OptionalInt.empty(), text));
   }
 
-  private void update(String text) {
-    progress = text;
+  private void update(HarnessProgress report) {
+    progress = report;
     change++;
     notifyAll();
   }
@@ -269,8 +275,8 @@ public final class InvestigationRoom {
         previewRevision, preview == null ? "" : preview.answer()));
   }
 
-  public record Signal(long version, long snapshot, String progress, Optional<Conversation> chat,
-                       Preview preview) {
+  public record Signal(long version, long snapshot, HarnessProgress progress,
+                       Optional<Conversation> chat, Preview preview) {
   }
 
   public record Preview(Optional<UUID> attempt, long revision, String answer) {

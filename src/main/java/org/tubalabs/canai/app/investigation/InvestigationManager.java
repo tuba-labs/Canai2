@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 
 @Service
 @RequiredArgsConstructor
@@ -53,9 +55,9 @@ public class InvestigationManager {
     }
   }
 
-  public boolean running(BoardBaseDbo board, UUID id) {
+  public Optional<HarnessProgress> progress(BoardBaseDbo board, UUID id) {
     final InvestigationRoom room = rooms.get(new Key(board.id(), id));
-    return room != null && room.running();
+    return room == null ? Optional.empty() : room.activeProgress();
   }
 
   public InvestigationRoom room(BoardBaseDbo board, UUID id) throws IOException {
