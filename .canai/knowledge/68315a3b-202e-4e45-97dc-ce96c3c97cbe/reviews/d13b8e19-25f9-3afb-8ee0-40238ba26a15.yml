@@ -1,0 +1,18 @@
+id: "d13b8e19-25f9-3afb-8ee0-40238ba26a15"
+sequence: 6
+ticket: "CA-261218-ZLRSLT"
+proposal: !<create>
+  filename: "5e9bf065-c5da-30d9-8991-9e39f28961a9.md"
+  categories:
+  - "workflow"
+  content: "Count Running tickets by actual worker ownership. A ticket waiting for\
+    \ a worker appears queued, below active tickets, with its pending stage and no\
+    \ progress animation. A worker waiting for a resource lease still occupies its\
+    \ execution slot and counts as running. Preserve its resource queue position.\
+    \ This distinction lets operators see how much execution capacity is occupied."
+origin:
+  ticketId: "CA-261218-ZLRSLT"
+  exchange: "68315a3b-202e-4e45-97dc-ce96c3c97cbe"
+  source: "7a36636c16e22392006b49ba4659a875b84a446f"
+summary: "Distinguish worker queues from resource waits on the board"
+entryId: "717bafe7-4627-34bb-a1cb-7add34e9dd71"
