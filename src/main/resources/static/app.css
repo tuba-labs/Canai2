@@ -345,6 +345,10 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+.investigation-card:has(> [data-chat]:not([hidden])) {
+  background: #def5f2;
+  box-shadow: inset 4px 0 #288779;
+}
 .investigation-card:hover { border-color: var(--focus-ring); }
 .investigation-card span, .chat-info, #typing { color: var(--muted); font-size: .86rem; }
 .investigation-card b { color: var(--green); font-size: .85rem; }
