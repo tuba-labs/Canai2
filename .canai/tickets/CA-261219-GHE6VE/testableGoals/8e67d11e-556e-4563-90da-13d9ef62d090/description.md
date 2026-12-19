@@ -1,0 +1,1 @@
+Temporary delivery failures are retried independently per destination. A failing destination does not prevent successful delivery to another destination.

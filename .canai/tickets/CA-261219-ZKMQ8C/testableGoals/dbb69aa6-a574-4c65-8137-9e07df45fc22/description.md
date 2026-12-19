@@ -1,0 +1,1 @@
+Each supported operational event can be independently enabled or disabled for a destination and is delivered without an open browser session.

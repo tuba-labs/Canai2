@@ -1,0 +1,1 @@
+A Slack destination can be configured and tested without exposing its credentials, and setup guidance identifies the required permissions.

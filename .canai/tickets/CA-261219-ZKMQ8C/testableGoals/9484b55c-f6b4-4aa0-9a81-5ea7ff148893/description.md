@@ -1,0 +1,1 @@
+A completed investigation chat answer generates one notification. Failed, stopped, compacted and ticket-suggestion turns do not generate answer-ready alerts.

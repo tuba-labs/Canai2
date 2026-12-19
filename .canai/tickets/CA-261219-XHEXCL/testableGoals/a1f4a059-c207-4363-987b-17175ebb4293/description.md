@@ -1,0 +1,1 @@
+Rate limits and network retries preserve stable transaction identifiers where applicable. Secrets, encryption keys and private device state remain outside Git, prompts and diagnostic logs.

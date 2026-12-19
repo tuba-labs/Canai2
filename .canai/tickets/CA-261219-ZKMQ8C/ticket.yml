@@ -1,0 +1,20 @@
+id: "CA-261219-ZKMQ8C"
+version: 2
+title: "Generate server-side operational alerts for tickets, investigations and board\
+  \ problems"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T23:42:32.1477792Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

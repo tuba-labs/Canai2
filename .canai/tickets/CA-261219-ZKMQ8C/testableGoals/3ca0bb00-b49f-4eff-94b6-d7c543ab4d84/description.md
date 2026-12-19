@@ -1,0 +1,1 @@
+Each new manual testing iteration generates one alert, including a later iteration following corrections.

@@ -1,0 +1,1 @@
+Persistent delivery failures are visible in Problems and can recover after configuration or connectivity is restored.

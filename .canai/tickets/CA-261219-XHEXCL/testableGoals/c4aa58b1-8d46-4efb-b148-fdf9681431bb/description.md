@@ -1,0 +1,1 @@
+A test notification and a blog announcement are readable by an authorized recipient in an end-to-end encrypted room. The homeserver receives encrypted message content.

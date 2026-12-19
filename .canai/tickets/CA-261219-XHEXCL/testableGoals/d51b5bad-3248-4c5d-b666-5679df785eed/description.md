@@ -1,0 +1,1 @@
+A manual integration scenario documents successful encrypted delivery and reply behavior against a non-production custom homeserver.

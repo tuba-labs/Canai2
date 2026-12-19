@@ -1,0 +1,1 @@
+Operational messages exclude raw exchanges, private feedback, credentials and diagnostic logs.

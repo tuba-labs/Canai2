@@ -1,0 +1,1 @@
+An execution failure or invalid reply produces the appropriate failure alert without a duplicate interview alert.

@@ -1,0 +1,1 @@
+Approval, rejection, resubmission and confirmed withdrawal generate separately selectable announcements. Routine goal updates, pending withdrawals and failed publications do not generate unintended announcements.
