@@ -41,6 +41,8 @@ class CodexCli {
     // Non-interactive exec rejects approvals routed to a human.
     if (request.access() == Access.WORKSPACE_WRITE) {
       arguments.add("--approve-for-me");
+      request.reportDirectory().ifPresent(path ->
+          arguments.addAll(List.of("--add-dir", path.toAbsolutePath().toString())));
     } else {
       arguments.addAll(List.of("--sandbox", "read-only"));
     }
@@ -64,6 +66,8 @@ class CodexCli {
     arguments.add("-");
     final ProcessBuilder process = command(arguments)
         .directory(request.workspace().toAbsolutePath().toFile());
+    request.reportDirectory().ifPresent(path ->
+        process.environment().put("CANAI_REPORT_DIR", path.toAbsolutePath().toString()));
     request.mcp().ifPresent(connection ->
         process.environment().put(McpConnection.TOKEN_ENV, connection.token()));
     return process;
@@ -107,6 +111,7 @@ class CodexCli {
     final List<String> command = new ArrayList<>(arguments);
     command.addFirst(binary.toString());
     final ProcessBuilder builder = new ProcessBuilder(command);
+    builder.environment().remove("CANAI_REPORT_DIR");
     builder.environment().remove(McpConnection.TOKEN_ENV);
     builder.environment().remove("GH_TOKEN");
     builder.environment().remove("GITHUB_TOKEN");

@@ -182,6 +182,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Codex MCP"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
+        .andExpect(content().string(not(containsString("publishBlog"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
@@ -249,6 +250,9 @@ class BoardSettingsControllerTest {
             "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
         .andExpect(content().string(containsString("Ticket defaults")))
+        .andExpect(content().string(containsString("Publish on GitHub Pages")))
+        .andExpect(content().string(
+            containsString("Include ticket details and timing in blog posts")))
         .andExpect(content().string(containsString("name=\"maxFactCharacters\"")))
         .andExpect(content().string(containsString("placeholder=\"199\"")))
         .andExpect(content().string(containsString("Mark ready")))
@@ -279,6 +283,7 @@ class BoardSettingsControllerTest {
             .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
+            .param("includeBlogDetails", "true")
             .param("writeParallelism", "3")
             .param("readOnlyParallelism", "8")
             .param("maxResourceLeases", "7")
@@ -304,6 +309,7 @@ class BoardSettingsControllerTest {
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
+        .includeBlogDetails(true)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedInvestigationEngine(Optional.of(investigation))

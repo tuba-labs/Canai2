@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
-import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
@@ -35,7 +34,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class TicketHarnessRunner {
   private final HarnessRegistry harnesses;
-  private final CanaiRuntimeDirectory runtime;
+  private final TicketRunFiles files;
   private final BoardBaseService boards;
   private final TicketProgress progress;
   private final HarnessRunManager runs;
@@ -59,8 +58,6 @@ public class TicketHarnessRunner {
       Access access, Path workspace,
       BiConsumer<TicketPromptResponseDbo, Optional<HarnessFailure>> record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
-    final Path directory = runtime.runs().resolve(board.id())
-        .resolve(request.ticketId().value()).resolve(request.id().toString());
     final HarnessResult result;
     Optional<RunTiming> timing = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
@@ -73,8 +70,8 @@ public class TicketHarnessRunner {
           .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
       phase = HarnessFailure.START;
       timeout = harness.runTimeout();
-      final HarnessRun run = runs.start(harness, new HarnessRequest(request.requestedEngine(),
-          request.message(), workspace, directory, access, updates), board, request, timeout);
+      final HarnessRequest invocation = files.prepare(board, request, workspace, access, updates);
+      final HarnessRun run = runs.start(harness, invocation, board, request, timeout);
       phase = HarnessFailure.RUN;
       try {
         progress.start(board.id(), request, run);

@@ -1,0 +1,288 @@
+package org.tubalabs.canai.app.report;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.report.ReportPublished.Type;
+import org.tubalabs.canai.app.report.ReportSnapshot.Status;
+import org.tubalabs.canai.app.report.site.BlogRenderer;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TestResolution;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.tools.IdGenerator;
+
+@Tag("automated-integration")
+class ReportDeliveryTest {
+  private static final EngineChoice ENGINE = new EngineChoice("fixture", null, null);
+  private static final String TESTED = "c".repeat(40);
+  private static final String SOURCE = "b".repeat(40);
+  private static final String TARGET = "a".repeat(40);
+  private static final BoardBaseDbo BOARD = new BoardBaseDbo("team", "Team",
+      "https://github.com/team/app.git", null);
+  private static final URI URL = URI.create("https://team.github.io/app/post.html");
+  private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+  private final List<ReportPublished> events = new ArrayList<>();
+  private final List<ReportSnapshot> posts = new ArrayList<>();
+  private final BlogRenderer renderer = new BlogRenderer();
+  private ReportDelivery delivery;
+  private TicketGitRepoStorage store;
+  private TicketDbo ticket;
+  private UUID goal;
+  private boolean fail;
+  private boolean confirmedRemotely;
+  @TempDir
+  Path root;
+
+  @BeforeEach
+  void setup() throws IOException {
+    final BoardTicketManager tickets = mock(BoardTicketManager.class);
+    final BoardPromptManager prompts = mock(BoardPromptManager.class);
+    final PromptContracts contracts = new PromptContracts();
+    when(prompts.validateSaved(any(TicketPromptRequestDbo.class), anyString())).thenAnswer(call ->
+        contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(), List.of())
+            .validate(call.getArgument(1)));
+    store = new TicketGitRepoStorage(Files.createDirectory(root.resolve("board")),
+        new IdGenerator(), Clock.systemUTC(), () -> BoardSettingsDbo.builder().build());
+    when(tickets.forBoard(BOARD)).thenReturn(store);
+    store.onTestingChange(new ReportCapture(BOARD, settings, store));
+    configure(true, true);
+    delivery = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
+        new Destination(), event -> events.add((ReportPublished) event));
+    ticket = draft();
+    goal = store.goals().add(ticket.id(), 0, "private tester", "Open <menu>").id();
+  }
+
+  private final class Destination implements ReportPublisher {
+    @Override
+    public URI publish(BoardBaseDbo board, ReportSnapshot post) throws IOException {
+      if (fail) {
+        throw new IOException("Unavailable");
+      }
+      posts.add(post);
+      return URL;
+    }
+
+    @Override
+    public Optional<URI> recover(BoardBaseDbo board, TicketId id, int revision) {
+      return confirmedRemotely ? Optional.of(URL) : Optional.empty();
+    }
+  }
+
+  private void configure(boolean enabled, boolean details) throws IOException {
+    when(settings.boardOverrides(BOARD)).thenReturn(BoardSettingsDbo.builder()
+        .publishBlog(enabled).includeBlogDetails(details).build());
+  }
+
+  private TicketDbo draft() {
+    return store.tickets().createTicket(new TicketDraft("Better <filters>", "private description",
+        TicketPriority.MEDIUM, false, ENGINE, ENGINE));
+  }
+
+  private TicketDbo submit(TicketDbo input, String change) throws IOException {
+    final TicketId id = input.id();
+    final TicketPromptRequestDbo request = store.prompts().create(id,
+        input.responseVersion() == 0 ? PromptType.IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME,
+        ENGINE, "private prompt", Optional.empty());
+    final String reply = """
+        {"outcome":"implemented","summary":"private summary","lessons":[],
+        "proposedProductKnowledge":[],"report":{"paragraphs":["%s","Choose <script> & save."],
+        "images":[{"file":"filters.png","alt":"Filter menu"}]}}
+        """.formatted(change);
+    final RunTiming timing = new RunTiming(5000, 1500, 500, OptionalLong.of(2000),
+        OptionalLong.empty(), OptionalLong.of(250));
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, reply,
+        request.timestamp(), Optional.of(ENGINE), Optional.empty(), Optional.empty(),
+        Optional.of(timing)));
+    final MergeRefs refs = new MergeRefs("branch", SOURCE, "test", TARGET, Optional.empty());
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE,
+        Optional.of(refs), Optional.of(TESTED)).toBuilder()
+        .reportExchange(Optional.of(request.id())).build();
+    ImageIO.write(new BufferedImage(30, 20, BufferedImage.TYPE_INT_RGB), "png",
+        root.resolve("filters.png").toFile());
+    final ReportScreenshot screenshot = ReportScreenshot.read(root,
+        new ImplementationReport.Image("filters.png", "Filter menu"));
+    return store.beginManualTest(store.beginIntegration(input.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(TicketStatus.RUNNING.substate()
+            .MERGING)).build(), checkpoint, List.of(screenshot)));
+  }
+
+  private void record(TestResult result) {
+    store.testResponses().record(ticket.id(), goal, ticket.responseVersion(), "private tester",
+        result, "private comment");
+  }
+
+  private Map<String, byte[]> render() throws IOException {
+    return renderer.render(posts.getLast());
+  }
+
+  private String html(Map<String, byte[]> site, String path) {
+    return new String(site.get(path), StandardCharsets.UTF_8);
+  }
+
+  @Test
+  void freezesDetailsAndPreservesEvidenceAcrossFailuresReworkApprovalAndHistory() throws Exception {
+    ticket = submit(ticket, "Initial filter");
+    final TicketId id = ticket.id();
+    delivery.deliver(BOARD);
+    final Map<String, byte[]> first = render();
+    assertThat(html(first, "index.html")).contains("Better &lt;filters&gt;", id + ".html");
+    assertThat(html(first, id + ".html")).contains("Initial filter", "Not tested", "Filter menu",
+        "Open &lt;menu&gt;", "In testing", id + "-details.html", "&lt;script&gt;")
+        .doesNotContain("<script>", "private");
+    assertThat(first.get(id + "-1-0.png")).isNotEmpty();
+    assertThat(html(first, id + "-details.html")).contains("Resource wait", "250 ms", "5.0 s")
+        .doesNotContain("private");
+    configure(true, false);
+    record(TestResult.BLOCKED);
+    fail = true;
+    assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    assertThat(events).hasSize(1);
+    record(TestResult.FAILED);
+    TestResolution.FIX.queue(store, id, ticket.version(), 1);
+    ticket = submit(store.tickets().find(id).orElseThrow(), "Corrected filter");
+    fail = false;
+    delivery.deliver(BOARD);
+    record(TestResult.PASSED);
+    delivery.deliver(BOARD);
+    ticket = store.tickets().saveTicket(ticket.toBuilder().ready(true).build());
+    delivery.deliver(BOARD);
+    close(ticket);
+    delivery.deliver(BOARD);
+    delivery.deliver(BOARD);
+    assertThat(events).extracting(ReportPublished::status).containsExactly(Status.TESTING,
+        Status.RESUBMITTED, Status.APPROVED, Status.READY, Status.ARCHIVED);
+    assertThat(events.getFirst().type()).isEqualTo(Type.PUBLISHED);
+    assertThat(events.getLast().type()).isEqualTo(Type.REPUBLISHED);
+    assertThat(events).extracting(ReportPublished::articleUrl).containsOnly(URL);
+    assertThat(posts).extracting(post -> post.article().published())
+        .containsOnly(posts.getFirst().article().published());
+    final Map<String, byte[]> updated = render();
+    assertThat(html(updated, id + ".html")).containsSubsequence("Initial filter", "Not tested",
+        "Blocked", "Rejected", "Failed", "Sent back for correction", "Corrected filter",
+        "Resubmitted for testing", "Passed", "Ready for history", "In history")
+        .containsOnlyOnce("Corrected filter").contains(id + "-details.html")
+        .doesNotContain("private");
+    final TicketDbo another = submit(draft(), "Next feature");
+    delivery.deliver(BOARD);
+    configure(true, true);
+    store.goals().addFirstTestGoal(another.id(), 1, "private tester", "New goal");
+    delivery.deliver(BOARD);
+    final Map<String, byte[]> latest = render();
+    assertThat(latest).doesNotContainKey(another.id() + "-details.html");
+    assertThat(html(latest, another.id() + ".html")).doesNotContain("-details.html");
+    assertThat(html(latest, "index.html"))
+        .containsSubsequence(another.id() + ".html", id + ".html");
+  }
+
+  @Test
+  void recoversLostAcknowledgementBeforePublishingLaterEvidence() throws Exception {
+    ticket = submit(ticket, "First");
+    fail = true;
+    assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    configure(true, false);
+    confirmedRemotely = true;
+    delivery.deliver(BOARD);
+    delivery.deliver(BOARD);
+    assertThat(events).extracting(ReportPublished::type).containsExactly(Type.PUBLISHED);
+    assertThat(posts).isEmpty();
+    fail = false;
+    store.testResponses().approve(ticket.id(), 1, "private tester", Optional.empty());
+    delivery.deliver(BOARD);
+    assertThat(events).extracting(ReportPublished::type)
+        .containsExactly(Type.PUBLISHED, Type.REPUBLISHED);
+    assertThat(posts.getFirst().article().status()).isEqualTo(Status.APPROVED);
+    assertThat(posts.getFirst().details()).isPresent();
+  }
+
+  @Test
+  void noPublicationWithoutVerifiedCheckpointAndNoRollbackOnCaptureFailure() throws Exception {
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST).build());
+    delivery.deliver(BOARD);
+    assertThat(events).isEmpty();
+    Files.writeString(ReportJournal.directory(store.checkout(), BOARD), "unavailable");
+    ticket = submit(draft(), "Second");
+    assertThat(store.metadata(ticket.id()).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(events).isEmpty();
+  }
+
+  @Test
+  void onlyVerifiedRevertAnnouncesWithdrawalWithExplicitReplacement() throws Exception {
+    ticket = submit(ticket, "Filter");
+    record(TestResult.FAILED);
+    final TicketId id = ticket.id();
+    final TicketId other = draft().id();
+    TestResolution.REVERT.queue(store, id, ticket.version(), 1, Optional.of(other));
+    delivery.deliver(BOARD);
+    assertThat(html(render(), id + ".html")).contains("Revert pending")
+        .doesNotContain("Withdrawn", other.value());
+    final MergeRefs refs = new MergeRefs("ticket", TESTED, "test", TARGET, Optional.empty());
+    store.merges().edit(id, TicketMergeDbo.key(id), row -> row.toBuilder()
+        .inputs(Optional.of(refs)).verified(Optional.of(SOURCE)).build());
+    close(store.tickets().find(id).orElseThrow());
+    delivery.deliver(BOARD);
+    assertThat(html(render(), id + ".html")).contains("Withdrawn", other.value());
+    assertThat(events.getLast().status()).isEqualTo(Status.WITHDRAWN);
+  }
+
+  @Test
+  void optOutAndGenericCompletionCannotAnnounceWithdrawal() throws Exception {
+    configure(false, true);
+    ticket = submit(ticket, "Private");
+    delivery.deliver(BOARD);
+    configure(true, false);
+    delivery.deliver(BOARD);
+    assertThat(events).isEmpty();
+    record(TestResult.FAILED);
+    close(ticket);
+    delivery.deliver(BOARD);
+    assertThat(events).extracting(ReportPublished::status).containsExactly(Status.REJECTED);
+  }
+
+  private void close(TicketDbo input) {
+    store.tickets().saveTicket(input.toBuilder().ready(false).status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).build());
+  }
+}

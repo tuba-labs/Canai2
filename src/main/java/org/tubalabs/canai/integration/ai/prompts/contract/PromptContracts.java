@@ -22,6 +22,7 @@ public final class PromptContracts {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
     previousImplementations = List.of(
+        previousImplementation("implementation-v5", questions, failure),
         previousImplementation("implementation-v4", questions, failure),
         previousImplementation("implementation-v3", questions, failure),
         previousImplementation("implementation-v2", questions, failure),
@@ -109,7 +110,7 @@ public final class PromptContracts {
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
       case REWRITE, MERGE -> "-v2";
-      case IMPLEMENTATION -> "-v5";
+      case IMPLEMENTATION -> "-v6";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

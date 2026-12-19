@@ -78,6 +78,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
               *.md -text
               *.txt -text
               attachments/** -text
+              reportImages/** -text
               """);
           stageTransition(write, ticket, now, Optional.empty());
           board.timeLog().changed(write, ticket, now);
@@ -259,6 +260,10 @@ final class FileTickets implements TicketService, TicketHistoryService {
     }
     board.locations.published(input.id(), destination);
     board.headers.invalidate(input.id());
+    if (updated.responseVersion() > 0 && (updated.status() == TicketStatus.TEST
+        || current.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE)) {
+      board.testingChanged(input.id());
+    }
     return updated;
   }
 

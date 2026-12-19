@@ -19,6 +19,7 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.tools.RepositoryFiles;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
 public final class TicketYaml {
@@ -42,7 +43,7 @@ public final class TicketYaml {
   private TicketYaml() {
   }
 
-  public static <T> T read(TicketFiles files, Path path, Class<T> type) throws IOException {
+  public static <T> T read(RepositoryFiles files, Path path, Class<T> type) throws IOException {
     try (final InputStream input = files.input(path)) {
       final T result = YAML.readValue(input, type);
       if (result == null) {

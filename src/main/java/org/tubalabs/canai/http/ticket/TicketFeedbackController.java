@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -89,13 +90,15 @@ class TicketFeedbackController {
   @PostMapping("/failed-test/{decision:fix|revert}")
   String resolve(@PathVariable String id, @PathVariable String ticketId,
       @PathVariable String decision, @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String replacement,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before resolving a failed test.");
     final TestResolution resolution = "fix".equals(decision)
         ? TestResolution.FIX : TestResolution.REVERT;
     return change(id, ticketId, "", "Ticket queued.", redirect,
-        (store, key) -> resolution.queue(store, key, version, responseVersion));
+        (store, key) -> resolution.queue(store, key, version, responseVersion,
+            Optional.of(replacement.strip()).filter(value -> !value.isEmpty()).map(TicketId::new)));
   }
 
   @PostMapping("/comments")

@@ -22,6 +22,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 final class UiDemoMemories {
   static final String IMPLEMENTATION = """
       {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
+       "report":{"paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
        "lessons":[],"proposedProductKnowledge":[
          {"operation":"create","summary":"Shared screens","categories":["Board"],
           "content":"Clear personal filters when signing out on shared screens."},

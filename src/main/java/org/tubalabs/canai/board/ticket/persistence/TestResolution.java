@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
@@ -22,12 +23,24 @@ public enum TestResolution {
   }
 
   public void queue(TicketGitRepoStorage store, TicketId id, long version, int iteration) {
+    queue(store, id, version, iteration, Optional.empty());
+  }
+
+  public void queue(TicketGitRepoStorage store, TicketId id, long version, int iteration,
+      Optional<TicketId> replacement) {
     synchronized (store.dependencies()) {
-      resolve(store, id, version, iteration);
+      replacement.ifPresent(other -> {
+        if (this != REVERT || other.equals(id) || store.tickets().find(other)
+            .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION).isEmpty()) {
+          throw new IllegalArgumentException("Choose another implementation ticket on this board.");
+        }
+      });
+      resolve(store, id, version, iteration, replacement);
     }
   }
 
-  private void resolve(TicketGitRepoStorage store, TicketId id, long version, int iteration) {
+  private void resolve(TicketGitRepoStorage store, TicketId id, long version, int iteration,
+      Optional<TicketId> replacement) {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = store.tickets().find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() != iteration
@@ -45,7 +58,8 @@ public enum TestResolution {
           .ticketSubState(Optional.of(step)).ready(true).build();
       if (this == REVERT) {
         final TicketMergeDbo revert = new TicketMergeDbo(id, TicketMergeDbo.key(id),
-            tested.verified().orElseThrow(), Optional.empty(), Optional.empty());
+            tested.verified().orElseThrow(), Optional.empty(), Optional.empty())
+            .toBuilder().replacement(replacement).build();
         return store.beginIntegration(next, revert);
       }
       return store.tickets().saveTicket(next);

@@ -23,6 +23,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
@@ -49,6 +50,11 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketMergeDbo> merges() {
     return new TicketDocument<>(TicketMergeDbo.class, "merges");
+  }
+
+  @Bean
+  public TicketDocument<ReportImageDbo> reportImages() {
+    return new TicketDocument<>(ReportImageDbo.class, "reportImages");
   }
 
   @Bean

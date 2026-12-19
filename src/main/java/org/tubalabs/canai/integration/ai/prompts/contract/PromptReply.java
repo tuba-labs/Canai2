@@ -7,6 +7,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
@@ -69,7 +70,8 @@ public sealed interface PromptReply {
   record Implementation(String outcome, String summary,
                         List<KnowledgeChange> proposedProductKnowledge,
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
-                        List<String> proposedTestableGoals) implements PromptReply {
+                        List<String> proposedTestableGoals,
+                        Optional<ImplementationReport> report) implements PromptReply {
     public Implementation {
       if (proposedProductKnowledge != null && summary.isBlank()) {
         throw new IllegalArgumentException("An implementation summary is required.");

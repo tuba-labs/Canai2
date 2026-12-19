@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,8 @@ import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -33,6 +36,7 @@ class TicketImplementation {
   private final GitTicketWorkspace git;
   private final TicketKnowledge knowledge;
   private final DependencyGate dependencies;
+  private final TicketRunFiles files;
 
   void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
     final TicketDbo ticket = execution.ticket();
@@ -63,6 +67,16 @@ class TicketImplementation {
       PromptWork context, Result result, Optional<UUID> rework) throws IOException {
     if (!(result.reply() instanceof PromptReply.Implementation work)) {
       TicketStepOutcome.park(execution, result);
+      return;
+    }
+    final List<ReportScreenshot> images;
+    try {
+      images = files.screenshots(execution.board(), result.request(),
+          work.report().map(ImplementationReport::images).orElse(List.of()));
+    } catch (final IOException e) {
+      log.warn("Cannot import report images for {}", execution.id(), e);
+      TicketStepAttempts.invalid(execution, result.diagnostics().reportImage(),
+          "A screenshot is missing, unsafe or invalid. Check the report directory and retry.");
       return;
     }
     final Optional<UUID> staged;
@@ -102,7 +116,7 @@ class TicketImplementation {
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
       return execution.store().beginIntegration(next, new TicketMergeDbo(execution.id(),
           TicketMergeDbo.key(execution.id()), source, Optional.empty(), Optional.empty(), rework,
-          staged));
+          staged, work.report().map(report -> result.request().id()), Optional.empty()), images);
     });
   }
 

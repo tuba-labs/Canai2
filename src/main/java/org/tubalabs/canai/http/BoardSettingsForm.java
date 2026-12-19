@@ -19,6 +19,8 @@ record BoardSettingsForm(
     EngineChoiceForm withdrawTicketEngine,
     Boolean markReadyByDefault,
     Boolean skipDesignByDefault,
+    Boolean publishBlog,
+    Boolean includeBlogDetails,
     String testingBranch,
     String deploymentBranch,
     RunningPlacement runningPlacement) {
@@ -47,6 +49,8 @@ record BoardSettingsForm(
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
         values.markReadyByDefault(),
         values.skipDesignByDefault(),
+        values.publishBlog(),
+        values.includeBlogDetails(),
         values.testingBranch().orElse(""),
         values.deploymentBranch().orElse(""),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE));
@@ -72,6 +76,8 @@ record BoardSettingsForm(
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
         .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))
         .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
+        .publishBlog(boardOverrides && Boolean.TRUE.equals(publishBlog))
+        .includeBlogDetails(boardOverrides && Boolean.TRUE.equals(includeBlogDetails))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())

@@ -37,7 +37,12 @@ public final class FileGoals implements TicketGoalService {
 
   @Override
   public TicketTestableGoalDbo add(TicketId ticket, int sortingValue, String userId, String text) {
-    return records.create(ticket, () -> goal(ticket, sortingValue, userId, text, board.now()));
+    return board.at(ticket, dir -> {
+      final TicketTestableGoalDbo saved = records.create(dir,
+          goal(ticket, sortingValue, userId, text, board.now()));
+      board.testingChanged(ticket);
+      return saved;
+    });
   }
 
   @Override
@@ -114,8 +119,11 @@ public final class FileGoals implements TicketGoalService {
   public TicketTestableGoalDbo edit(TicketId ticket, UUID goal, int sortingValue, String text) {
     return board.at(ticket, dir -> {
       final TicketTestableGoalDbo current = active(dir, goal);
-      return records.update(dir, current.toBuilder().sortingValue(sortingValue).text(text).build(),
+      final TicketTestableGoalDbo saved = records.update(dir,
+          current.toBuilder().sortingValue(sortingValue).text(text).build(),
           Optional.of(current));
+      board.testingChanged(ticket);
+      return saved;
     });
   }
 
@@ -149,6 +157,7 @@ public final class FileGoals implements TicketGoalService {
       } else if (!current.archived()) {
         records.update(dir, current.toBuilder().archived(true).build(), Optional.of(current));
       }
+      board.testingChanged(ticket);
       return null;
     });
   }
