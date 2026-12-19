@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -14,12 +15,13 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 @Service
 @EnableScheduling
 @ConditionalOnProperty(name = "canai.engine.enabled", matchIfMissing = true)
 @Slf4j
-class BoardTicketEngine {
+class BoardTicketEngine implements TicketWorkerActivity {
   private final StartupChecks startup;
   private final BoardSettingsManager settings;
   private final BoardTicketQueue queue;
@@ -32,6 +34,11 @@ class BoardTicketEngine {
     this.settings = settings;
     this.queue = queue;
     this.workers = new TicketWorkers(workflow, admission);
+  }
+
+  @Override
+  public Set<TicketId> activeTickets(String board) {
+    return workers.activeTickets(board);
   }
 
   @Scheduled(fixedDelay = 1000)

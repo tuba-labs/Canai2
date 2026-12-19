@@ -753,6 +753,63 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void reportsOnlyLiveWorkersAsImplementationSlotsChangeHands() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(1)).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final List<TicketId> ids = new ArrayList<>();
+    for (int index = 0; index < 5; index++) {
+      final TicketDbo design = store.tickets().saveTicket(create(store, TicketPriority.HIGH)
+          .toBuilder().status(TicketStatus.RUNNING)
+          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+      ids.add(store.finishDesign(design, "Plan").id());
+    }
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final BoardTicketWorkflow hold = mock(BoardTicketWorkflow.class);
+    final CountDownLatch finishFirst = new CountDownLatch(1);
+    final CountDownLatch finishOthers = new CountDownLatch(1);
+    final TicketId first = next("").ticket().id();
+    doAnswer(call -> {
+      final TicketExecution execution = call.getArgument(0);
+      if (execution.id().equals(first)) {
+        finishFirst.await(10, TimeUnit.SECONDS);
+        store.tickets().saveTicket(execution.ticket().toBuilder().status(TicketStatus.TEST)
+            .ticketSubState(Optional.empty()).ready(false).build());
+      } else {
+        finishOthers.await(10, TimeUnit.SECONDS);
+      }
+      return null;
+    }).when(hold).run(any(), any());
+    final BoardTicketEngine engine = new BoardTicketEngine(startup, settings, queue,
+        hold, admission);
+    try {
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(first);
+      assertThat(engine.activeTickets("other")).isEmpty();
+      finishFirst.countDown();
+      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      ids.remove(first);
+      final TicketId second = next("").ticket().id();
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(second);
+      settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+          .writeParallelism(Optional.of(3)).build());
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).hasSize(3).isSubsetOf(ids);
+      settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+          .writeParallelism(Optional.of(1)).build());
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).hasSize(3);
+    } finally {
+      finishFirst.countDown();
+      finishOthers.countDown();
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
   void sharesWriteSlotsAcrossDesignAndImplementationAsTheLimitChanges() throws Exception {
     final TicketDraft draft = new TicketDraft("Write", "", TicketPriority.HIGH, true,
         ENGINE, ENGINE).toBuilder().skipDesign(true).build();
