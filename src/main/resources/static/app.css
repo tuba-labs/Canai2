@@ -500,16 +500,16 @@ h1 {
 #current-model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #model-options h2 { margin-bottom: .65rem; font-size: 1.2rem; }
 #model-options .chat-actions { margin-top: .65rem; justify-content: end; }
-#composer textarea {
-  display: block;
-  width: 100%;
-  border: none;
-  resize: vertical;
-  font: inherit;
-  color: inherit;
+#composer .markdown-workspace { border: 0; }
+#composer .markdown-toolbar { padding: 0 0 .5rem; min-height: 0; }
+#composer .markdown-source, #composer .markdown-preview {
+  padding: .5rem 0 0;
   margin-bottom: .5rem;
+  min-height: 5rem;
   max-height: 30dvh;
+  overflow: auto;
 }
+#composer textarea { font: inherit; }
 #composer textarea:focus-visible { outline: none; }
 #composer .chat-info { flex: 1; }
 .investigation dialog { width: min(30rem, 94vw); padding: 1.3rem; }
