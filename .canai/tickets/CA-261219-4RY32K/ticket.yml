@@ -1,0 +1,19 @@
+id: "CA-261219-4RY32K"
+version: 2
+title: "Play browser notification sounds once across all open Canai tabs"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T12:27:08.9280486Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

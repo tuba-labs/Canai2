@@ -1,0 +1,1 @@
+With sounds enabled and browser playback permitted, notifications work when all relevant Canai tabs are in the background.

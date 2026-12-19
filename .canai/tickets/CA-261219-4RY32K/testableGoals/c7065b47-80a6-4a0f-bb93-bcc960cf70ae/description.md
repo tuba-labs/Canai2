@@ -1,0 +1,1 @@
+Opening, reloading or reconnecting to a board or investigation does not replay previously completed events.

@@ -1,0 +1,1 @@
+Sound preferences survive browser reloads and changes are reflected across open tabs.
