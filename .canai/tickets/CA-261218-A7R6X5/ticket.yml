@@ -1,8 +1,9 @@
 id: "CA-261218-A7R6X5"
-version: 1
+version: 2
 title: "Mark investigations with new answers in a special color"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-18T23:48:38.7661165Z"
 responseVersion: 0
