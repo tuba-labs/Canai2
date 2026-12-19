@@ -6,13 +6,18 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
 /** Board-scoped Product knowledge catalog and human review queue. */
@@ -44,6 +49,28 @@ public class BoardMemoryManager {
 
   public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
     return memories(board, boards.boardCheckoutDirectory(board));
+  }
+
+  public KnowledgeVersion current(BoardBaseDbo board) throws IOException {
+    final Path data = boards.boardCheckoutDirectory(board);
+    final MemoryService products = forBoard(board);
+    final MemorySuggestionService reviews = suggestionsForBoard(board);
+    synchronized (reviews) {
+      synchronized (products) {
+        final Map<UUID, KnowledgeOrigin> origins = new HashMap<>();
+        for (final MemorySuggestionDbo suggestion : reviews.history()) {
+          if (suggestion.decision().filter(item -> item.outcome() == Outcome.ACCEPTED).isPresent()
+              && products.find(suggestion.entryId()).isPresent()) {
+            suggestion.origin().ifPresent(origin -> origins.put(suggestion.entryId(), origin));
+          }
+        }
+        return KnowledgeVersion.capture(data, reviews.snapshot(), products.listCategories(), origins);
+      }
+    }
+  }
+
+  public KnowledgeVersion revision(BoardBaseDbo board, String revision) throws IOException {
+    return KnowledgeVersion.read(boards.boardCheckoutDirectory(board), revision);
   }
 
   public LessonService lessonsForBoard(BoardBaseDbo board) throws IOException {
