@@ -1665,6 +1665,55 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void missingAndArchivedFailuresBothExplainWhyReadyWorkIsBlocked() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId failed = dependent(store, "Failure", true);
+    final TicketId missing = dependent(store, "Missing", true);
+    final TicketId child = dependent(store, "Join", true, failed, missing);
+    Files.move(store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
+        .resolve(missing.value()), home.resolve("removed"));
+    tickets.refresh(board);
+    when(harness.start(any())).thenReturn(completed("invalid"));
+    run(next(""));
+    store.archiveInvalidReply(failed, store.metadata(failed).version(),
+        store.blocker(failed).orElseThrow().reference());
+    assertThat(eligible()).isEmpty();
+    final DependencyGate.Decision decision = dependencies.snapshot(board, store)
+        .forCard(store.metadata(child));
+    assertThat(decision.blockers()).extracting(DependencyGate.Blocker::id)
+        .containsExactlyInAnyOrder(failed, missing);
+    assertThat(decision.blockers()).extracting(DependencyGate.Blocker::reason)
+        .anyMatch(reason -> reason.contains("archived after failure"))
+        .anyMatch(reason -> reason.contains("missing"));
+    assertThat(store.metadata(child).ready()).isTrue();
+  }
+
+  @Test
+  void higherPrioritySkipDesignRechecksManualFailureAfterClaimBeforeOpening() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Base", false);
+    final TicketId child = dependent(store, "Urgent", true, base);
+    store.tickets().saveTicket(store.tickets().find(child).orElseThrow().toBuilder()
+        .priority(TicketPriority.EMERGENCY).build());
+    final TicketId unrelated = dependent(store, "Independent", true);
+    assertThat(eligible()).containsExactlyInAnyOrder(base, unrelated);
+    verified(store, base, HEAD);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    final TicketWorkCandidate urgent = next("");
+    assertThat(urgent.ticket().id()).isEqualTo(child);
+    final TicketLeaseDbo lease = workflow.claim(urgent, UUID.randomUUID()).orElseThrow();
+    final UUID goal = store.goals().add(base, 0, "Reviewer", "Works").id();
+    store.testResponses().record(base, goal, 1, "Reviewer", TestResult.FAILED, "Broken");
+    workflow.run(new TicketExecution(board, store, lease), urgent.ticket());
+    store.leases().release(lease);
+    assertThat(store.metadata(child).ready()).isTrue();
+    assertThat(store.metadata(child).status()).isEqualTo(TicketStatus.TODO);
+    assertThat(eligible()).containsExactly(unrelated);
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(harness, never()).start(any());
+  }
+
+  @Test
   void rechecksBeforeLeaseAndResumeAndPreservesAnswersOnStalePins() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId a = dependent(store, "Foundation", false);

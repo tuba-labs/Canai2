@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,7 +82,14 @@ public final class DependencyGate {
     }
   }
 
-  public record Decision(String reason, boolean stale) {
+  public record Blocker(TicketId id, String reason) {
+  }
+
+  public record Decision(String reason, boolean stale, List<Blocker> blockers) {
+    private Decision(String reason, boolean stale) {
+      this(reason, stale, List.of());
+    }
+
     public boolean allowed() {
       return reason.isEmpty();
     }
@@ -108,6 +116,14 @@ public final class DependencyGate {
     }
 
     public Decision check(TicketMetadata ticket) {
+      return check(ticket, false);
+    }
+
+    public Decision forCard(TicketMetadata ticket) {
+      return check(ticket, true);
+    }
+
+    private Decision check(TicketMetadata ticket, boolean allBlockers) {
       if (ticket.type() != TicketType.IMPLEMENTATION || ticket.ticketSubState()
           .filter(step -> step == STEPS.CANCELING || step == STEPS.REVERTING).isPresent()) {
         return new Decision("", false);
@@ -118,15 +134,25 @@ public final class DependencyGate {
           return new Decision(pending.get(), false);
         }
         final Map<TicketId, TicketMergeDbo> required = new LinkedHashMap<>();
+        final List<Blocker> blockers = new ArrayList<>();
         for (final TicketId target : store.dependencies().list(ticket.id())) {
-          required.putAll(verify(target, new HashSet<>(Set.of(ticket.id()))));
+          try {
+            required.putAll(verify(target, new HashSet<>(Set.of(ticket.id()))));
+          } catch (final Waiting wait) {
+            blockers.add(new Blocker(target, wait.reasonFor(target)));
+            if (!allBlockers) {
+              break;
+            }
+          }
+        }
+        if (!blockers.isEmpty()) {
+          final Blocker first = blockers.getFirst();
+          return new Decision(first.id() + " · " + first.reason(), false, List.copyOf(blockers));
         }
         if (!required.isEmpty() && ticket.status() == TicketStatus.RUNNING) {
           return pins(ticket, required);
         }
         return new Decision("", false);
-      } catch (final Waiting wait) {
-        return new Decision(wait.getMessage(), false);
       } catch (final IOException | GitCheckoutException failure) {
         return new Decision("Cannot verify testing. Check Git access and branch settings.", false);
       } catch (final TicketStorageException | NoSuchElementException | IllegalArgumentException e) {
@@ -140,15 +166,10 @@ public final class DependencyGate {
         return "Verified on testing";
       } catch (final Waiting wait) {
         return wait.getMessage();
-      } catch (final IOException | GitCheckoutException failure) {
-        return "Check Git access and branch settings.";
-      } catch (final TicketStorageException | IllegalArgumentException failure) {
-        return "Check dependency records in Problems.";
       }
     }
 
-    private Map<TicketId, TicketMergeDbo> verify(TicketId target, Set<TicketId> path)
-        throws IOException {
+    private Map<TicketId, TicketMergeDbo> verify(TicketId target, Set<TicketId> path) {
       if (!path.add(target)) {
         throw new Waiting(target, "remove the dependency cycle.");
       }
@@ -162,6 +183,10 @@ public final class DependencyGate {
         return verified.get(target);
       } catch (final NoSuchElementException missing) {
         throw new Waiting(target, "missing. Restore this ticket or change Depends on.");
+      } catch (final IOException | GitCheckoutException failure) {
+        throw new Waiting(target, "cannot verify testing. Check Git access and branch settings.");
+      } catch (final TicketStorageException | IllegalArgumentException failure) {
+        throw new Waiting(target, "check dependency records in Problems.");
       } finally {
         path.remove(target);
       }

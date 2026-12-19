@@ -20,6 +20,7 @@ import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
@@ -34,9 +35,12 @@ class TicketSuggestionPage {
 
   ModelAndView open(BoardBaseDbo board, TicketSuggestionSource source, Optional<Boolean> ready,
       Optional<Boolean> skipDesign, Model model, HttpSession session) throws IOException {
+    final Choices choices = page.choices(board);
+    final BoardSettingsDbo defaults = defaults(choices);
     final Turn latest;
     try {
-      latest = load(investigations.room(board, source.investigation()), source, model);
+      latest = load(investigations.room(board, source.investigation()), source, model, defaults)
+          .turn();
     } catch (final InvestigationConflict e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
     } catch (final NoSuchElementException | IllegalArgumentException e) {
@@ -47,9 +51,6 @@ class TicketSuggestionPage {
     if (saved.isPresent()) {
       return new ModelAndView("redirect:/r/{id}/tickets/" + saved.get().ticketId());
     }
-    final Choices choices = page.choices(board);
-    final BoardSettingsDbo defaults = choices.defaults()
-        .orElseGet(() -> BoardSettingsDbo.builder().build());
     final Proposal draft = latest.proposal(source.proposal());
     model.addAttribute("selectedFiles", draft.attachmentIds());
     model.addAttribute("goalRows", draft.proposedTestableGoals().stream()
@@ -64,42 +65,47 @@ class TicketSuggestionPage {
     return page.render(board, session, form, choices, HttpStatus.OK);
   }
 
-  InvestigationRoom restore(BoardBaseDbo board, TicketSuggestionSource source, Model model)
-      throws IOException {
+  private static BoardSettingsDbo defaults(Choices choices) {
+    return choices.defaults().orElseGet(() -> BoardSettingsDbo.builder().build());
+  }
+
+  TicketSuggestionReview restore(BoardBaseDbo board, TicketSuggestionSource source, Model model,
+      Choices choices) throws IOException {
     final InvestigationRoom room = investigations.room(board, source.investigation());
     try {
-      load(room, source, model);
-      return room;
+      return load(room, source, model, defaults(choices));
     } catch (final NoSuchElementException | IllegalArgumentException e) {
       throw new InvestigationConflict("Suggestion unavailable.", e);
     }
   }
 
-  private Turn load(InvestigationRoom room, TicketSuggestionSource source, Model model)
-      throws IOException {
+  private TicketSuggestionReview load(InvestigationRoom room, TicketSuggestionSource source,
+      Model model, BoardSettingsDbo defaults) throws IOException {
     final Conversation chat = room.read();
     if (!source.revision().equals(chat.revision())
-        && !chat.alreadyPublished(source.revision(), source.turn(), source.proposal())) {
+        && !chat.sameSuggestions(source.revision(), source.turn())) {
       throw new InvestigationConflict("This investigation changed. Check the latest message.");
     }
     final Turn latest = chat.suggestions(source.turn());
-    final Proposal draft = latest.proposal(source.proposal());
     if (!latest.pending().isEmpty()) {
       throw new InvestigationConflict("Resume Create tickets in the investigation first.");
     }
-    final List<Integer> numbers = source.selected(draft.dependsOn());
+    final TicketSuggestionReview review = TicketSuggestionReview.from(room, chat.revision(),
+        latest, source, defaults);
     final List<Prerequisite> earlier = IntStream.range(1, source.proposal())
         .mapToObj(number -> new Prerequisite(number, latest.proposal(number).title(),
-            numbers.contains(number), latest.promotions().stream()
+            review.numbers().contains(number), latest.promotions().stream()
                 .filter(item -> item.published() && item.number() == number)
                 .map(PromotionDbo::ticketId).findFirst().orElse(null))).toList();
     model.addAttribute("earlierProposals", earlier);
+    model.addAttribute("registeredProposals", earlier.stream().map(Prerequisite::ticket)
+        .filter(java.util.Objects::nonNull).toList());
+    model.addAttribute("reviewOptions", review.encoded());
     model.addAttribute("suggestion", source);
     model.addAttribute("investigationFiles", chat.files().toList());
-    model.addAttribute("requiredTickets", earlier.stream()
-        .filter(item -> item.selected() && item.ticket() == null)
-        .map(Prerequisite::title).toList());
-    return latest;
+    model.addAttribute("requiredTickets", review.required().stream()
+        .map(Selection::number).toList());
+    return review;
   }
 
   record Prerequisite(int number, String title, boolean selected, TicketId ticket) {

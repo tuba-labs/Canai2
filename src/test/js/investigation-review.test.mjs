@@ -4,6 +4,7 @@ import { review } from "../../main/resources/static/investigation-review.js";
 
 // Minimal card template and input events used by the proposal review.
 class Element {
+  checked = false;
   children = [];
   dataset = {};
   fields = {};
@@ -67,18 +68,35 @@ function preview(promotions = []) {
   return { form, rows, submit, update, result: () => saved, save: async () => { await submit.onclick(); return saved; } };
 }
 
-test("siblings, join and include prerequisite keep one-based positions", async () => {
+test("selected join previews and registers unchecked prerequisites once in dependency order", async () => {
   const { form, rows, submit, save } = preview();
-  rows[0][0].checked = false;
+  for (const row of rows.slice(0, 3)) row[0].checked = false;
   form.input();
-  assert.ok(submit.disabled);
-  assert.deepEqual(form.find("p").map(p => p.textContent), [
-    "2. Left requires 1. Base. Include it or clear this link.",
-    "3. Right requires 1. Base. Include it or clear this link."
-  ]);
-  form.find("button").find(control => control.textContent === "Include prerequisite").onclick();
+  assert.match(form.find("p").at(-1).textContent, /1. Base, 2. Left, 3. Right/);
   assert.ok(!submit.disabled);
   assert.deepEqual((await save()).map(edit => edit.dependsOn), [[], [1], [1], [2, 3]]);
+});
+
+test("quick and full registration carry per-ticket choices and omit unrelated edits", async () => {
+  const { form, rows, result } = preview();
+  const footers = form.find("footer");
+  footers[0].querySelector("[name=skipDesign]").checked = true;
+  footers[1].querySelector("[name=ready]").checked = true;
+  rows[3][3].checked = false;
+  rows[2][1].checked = false;
+  form.input();
+  const join = footers[3];
+  assert.equal(join.querySelector(".chat-info").textContent, "Will register first · 1. Base, 2. Left");
+  const params = new URL(join.querySelector("[data-review]").href).searchParams;
+  assert.deepEqual(params.getAll("prerequisites"), ["2"]);
+  assert.deepEqual(JSON.parse(params.get("reviewOptions")), [
+    { number: 1, ready: false, skipDesign: true, dependsOn: [] },
+    { number: 2, ready: true, skipDesign: false, dependsOn: [1] },
+    { number: 3, ready: false, skipDesign: false, dependsOn: [] }
+  ]);
+  await join.querySelector("[data-register]").onclick();
+  assert.deepEqual(result().map(item => [item.number, item.ready, item.skipDesign]),
+    [[1, false, true], [2, true, false], [4, false, false]]);
 });
 
 test("correcting a link keeps the original number of a published prerequisite", async () => {
@@ -86,7 +104,8 @@ test("correcting a link keeps the original number of a published prerequisite", 
   assert.equal(form.find("a")[0].href, "/r/board/tickets/CA-261218-7E4A8B");
   rows[0][0].checked = false;
   form.input();
-  assert.ok(submit.disabled);
+  assert.ok(!submit.disabled);
+  assert.match(form.find("p").at(-1).textContent, /2. Left/);
   rows[2][2].checked = false;
   form.input();
   assert.ok(!submit.disabled);
@@ -97,7 +116,7 @@ test("individual registration and editor keep reviewed links and options after a
   const { form, rows, update, result } = preview();
   const footer = form.find("footer")[1];
   const submit = footer.querySelector("[data-register]");
-  assert.ok(submit.disabled);
+  assert.ok(!submit.disabled);
   footer.querySelector("[name=ready]").checked = true;
   footer.querySelector("[name=skipDesign]").checked = true;
   rows[2][1].checked = false;

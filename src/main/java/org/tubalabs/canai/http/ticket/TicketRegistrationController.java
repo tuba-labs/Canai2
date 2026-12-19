@@ -29,7 +29,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
-import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
@@ -140,8 +139,6 @@ class TicketRegistrationController {
     }
     final BoardBaseDbo board = findBoard(id);
     final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
-    final Optional<InvestigationRoom> suggestion = key == null && source.present()
-        ? Optional.of(suggestions.restore(board, source, model)) : Optional.empty();
     final TicketGitRepoStorage editing = key == null ? null : tickets.forBoard(board);
     final Children saved;
     final String savedBranchSuffix;
@@ -175,6 +172,8 @@ class TicketRegistrationController {
     }
     final Choices choices = page.choices(board).withCategories(saved == null ? List.of()
         : saved.categories().stream().map(TicketMemoryCategoryDbo::categoryId).toList());
+    final Optional<TicketSuggestionReview> suggestion = key == null && source.present()
+        ? Optional.of(suggestions.restore(board, source, model, choices)) : Optional.empty();
     final String[] goals = request.getParameterValues("goals");
     final String[] goalIds = request.getParameterValues("goalIds");
     final TicketRegistrationChildren children;

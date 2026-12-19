@@ -47,12 +47,16 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
     return base + "/review/" + UUID.nameUUIDFromBytes(state.getBytes(StandardCharsets.UTF_8));
   }
 
-  public boolean alreadyPublished(String revision, UUID turn, int number) {
+  public boolean sameSuggestions(String revision, UUID turn) {
     final Turn current = suggestions(turn);
     final String base = revision(header, Optional.of(current.attempt()), List.of(), false);
     return revision != null && revision.split("/review/", 2)[0].equals(base)
-        && current.pending().isEmpty() && current.promotions().stream()
-            .anyMatch(receipt -> receipt.number() == number && receipt.published());
+        && current.pending().isEmpty();
+  }
+
+  public boolean alreadyPublished(String revision, UUID turn, int number) {
+    return sameSuggestions(revision, turn) && suggestions(turn).promotions().stream()
+        .anyMatch(receipt -> receipt.number() == number && receipt.published());
   }
 
   public Stream<InvestigationFileDbo> files() {

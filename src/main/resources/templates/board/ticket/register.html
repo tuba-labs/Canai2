@@ -8,8 +8,6 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <p class="ticket-card-meta ticket-editor-id" th:if="${suggestion != null}">
     <a th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${suggestion.investigation})}">Source investigation</a>
-    <span th:if="${!#lists.isEmpty(requiredTickets)}"
-          th:text="|Register first · ${#strings.listJoin(requiredTickets, ', ')}|"></span>
   </p>
   <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
@@ -65,6 +63,7 @@
       <input type="hidden" name="proposal" th:value="${suggestion.proposal}">
       <input type="hidden" name="revision" th:value="${suggestion.revision}">
       <input type="hidden" name="reviewed" value="true">
+      <input type="hidden" name="reviewOptions" th:value="${reviewOptions}">
     </th:block>
     <input type="hidden" th:if="${editorTicket == null}" th:field="*{rewriteKey}">
     <th:block th:if="${editorTicket != null}">
@@ -275,13 +274,10 @@
         </th:block>
       </aside>
     </div>
-    <details class="settings-group ticket-engine-options"
-             th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">
-      <summary>Technicals</summary>
-      <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
+    <fieldset class="ticket-editor-fields ticket-dependencies" th:disabled="${writeProtected == true}">
       <div class="settings-row">
         <span class="settings-label" id="dependency-label">Depends on</span>
-        <div class="settings-control" aria-labelledby="dependency-label" data-dependencies>
+        <div class="settings-control ticket-wide-control" aria-labelledby="dependency-label" data-dependencies>
           <p class="settings-note" th:if="${#lists.isEmpty(form.dependsOn) && writeProtected == true}">None</p>
           <div th:each="earlier : ${earlierProposals}">
             <label>
@@ -291,7 +287,16 @@
             </label>
             <a th:if="${earlier.ticket != null}" th:text="${earlier.ticket}"
                th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${earlier.ticket})}"></a>
-            <span th:unless="${earlier.ticket != null}" class="settings-note">Register first or leave unchecked</span>
+          </div>
+          <div class="settings-note" role="status" data-registration-preview
+               th:if="${suggestion != null}" th:hidden="${#lists.isEmpty(requiredTickets)}">
+            Will register first
+            <ol>
+              <li th:each="earlier : ${earlierProposals}" th:if="${earlier.ticket == null}"
+                  th:attr="data-proposal=${earlier.number}" th:value="${earlier.number}"
+                  th:hidden="${!requiredTickets.contains(earlier.number)}"
+                  th:text="${earlier.title}"></li>
+            </ol>
           </div>
           <div th:each="link : ${form.dependsOn}" data-prerequisite>
             <label th:unless="${writeProtected}">
@@ -302,7 +307,7 @@
             <span th:text="${dependencyTitles.get(link)}"></span>
             <p class="settings-note" th:text="${dependencyReasons.get(link)}"></p>
           </div>
-          <div th:unless="${writeProtected}">
+          <div th:unless="${writeProtected}" class="settings-control">
             <p class="settings-note" th:unless="${#lists.isEmpty(legacyLinks)}">
               Review recovered links from the investigation. Select links to import on save.
             </p>
@@ -321,7 +326,8 @@
             <div data-targets>
               <div th:each="target : ${dependencyTargets}"
                    th:unless="${(editorTicket != null && target.id == editorTicket.id) ||
-                     form.dependsOn.contains(target.id.value) || (legacyLinks != null && legacyLinks.contains(target.id))}"
+                     form.dependsOn.contains(target.id.value) || (legacyLinks != null && legacyLinks.contains(target.id))
+                     || (registeredProposals != null && registeredProposals.contains(target.id))}"
                    hidden>
                 <label>
                   <input type="checkbox" name="dependsOn" th:value="${target.id.value}">
@@ -332,10 +338,16 @@
               </div>
             </div>
             <p class="settings-note" role="status" data-match-count></p>
-            <p class="settings-note">Work waits for each selected ticket’s verified change on testing.</p>
+            <p class="settings-note">Ready tickets wait until every prerequisite reaches Manual test
+              on the testing branch. A failed test blocks new work.</p>
           </div>
         </div>
       </div>
+    </fieldset>
+    <details class="settings-group ticket-engine-options"
+             th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">
+      <summary>Technicals</summary>
+      <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
       <div class="settings-row" th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">

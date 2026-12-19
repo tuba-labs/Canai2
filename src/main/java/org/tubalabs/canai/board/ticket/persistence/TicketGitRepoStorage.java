@@ -91,6 +91,8 @@ import org.tubalabs.canai.problems.ProblemProvider;
 public final class TicketGitRepoStorage implements ProblemProvider {
   @Getter(AccessLevel.NONE)
   private final TicketBoard board;
+  @Getter(AccessLevel.NONE)
+  private final IoSupplier<BoardSettingsDbo> defaults;
   private final Path checkout;
   @Getter(AccessLevel.NONE)
   private final FileTickets core;
@@ -130,6 +132,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents) throws IOException {
     checkout = sourceCheckout;
+    this.defaults = defaults;
     board = new TicketBoard(checkout, clock, defaults);
     leases = new FileTicketLeases(board);
     origins = new ChildRecords<>(board, documents.origins());
@@ -462,6 +465,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         prompts.stageInitial(write, ticket.id(), attempts);
       });
     }
+  }
+
+  public BoardSettingsDbo ticketDefaults() throws IOException {
+    return defaults.get();
   }
 
   public record Origin(UUID investigation, UUID proposal, Optional<UUID> batch) {

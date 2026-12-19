@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
@@ -44,19 +45,17 @@ public final class InvestigationPromotion {
         || selected.stream().anyMatch(java.util.Objects::isNull)) {
       throw new IllegalArgumentException("Select at least one valid ticket proposal.");
     }
-    final List<Review> ordered = new ArrayList<>(selected);
-    ordered.sort(Comparator.comparingInt(Review::number));
     synchronized (tickets.dependencies()) {
       try {
-        return promote(chat, turn, ordered, user);
+        return promote(chat, turn, selected, user);
       } finally {
         store.invalidate(chat.header().id());
       }
     }
   }
 
-  private List<TicketId> promote(Conversation chat, Turn turn, List<Review> ordered, String user)
-      throws IOException {
+  private List<TicketId> promote(Conversation chat, Turn turn, List<? extends Review> selected,
+      String user) throws IOException {
     final Map<Integer, PromotionDbo> receipts = new HashMap<>();
     for (final PromotionDbo record : turn.promotions()) {
       if (receipts.put(record.number(), record) != null) {
@@ -66,13 +65,20 @@ public final class InvestigationPromotion {
     final Optional<PromotionAttempt> pending = store.attempts.pending(turn.message());
     final PromotionTargets targets = new PromotionTargets(tickets, chat.header().id());
     final PromotionAttempt attempt;
+    final List<Review> ordered;
     if (pending.isPresent()) {
       attempt = pending.get();
+      ordered = new ArrayList<>(selected);
+      ordered.sort(Comparator.comparingInt(Review::number));
       if (!ordered.equals(attempt.items().stream().map(Item::selection).toList())) {
         throw new InvestigationConflict("Resume the previously reviewed selection first.");
       }
     } else {
-      validate(chat, turn, ordered, receipts, targets);
+      final BoardSettingsDbo defaults = tickets.ticketDefaults();
+      ordered = new PromotionPlan(turn, number -> PromotionPlan.suggested(turn, number,
+          defaults.markReadyByDefault(), defaults.skipDesignByDefault(),
+          turn.proposal(number).dependsOn())).expand(selected);
+      validate(chat, ordered, receipts, targets);
       final List<Item> items = ordered.stream()
           .filter(edit -> !published(receipts.get(edit.number())))
           .map(edit -> item(turn, edit, receipts.get(edit.number()))).toList();
@@ -101,33 +107,20 @@ public final class InvestigationPromotion {
     return receipt != null && receipt.published();
   }
 
-  private void validate(Conversation chat, Turn turn, List<Review> ordered,
+  private void validate(Conversation chat, List<Review> ordered,
       Map<Integer, PromotionDbo> receipts, PromotionTargets targets) {
-    final Set<Integer> seen = new HashSet<>();
     for (final Review review : ordered) {
       final Selection edit = review.selection();
-      turn.proposal(edit.number());
-      if (!seen.add(edit.number())) {
-        throw new IllegalArgumentException("Check duplicate proposal numbers.");
+      if (published(receipts.get(edit.number()))) {
+        targets.resolve(receipts.get(edit.number()), Optional.empty());
+        continue;
       }
-      final boolean registered = published(receipts.get(edit.number()));
       final List<TicketId> links = new ArrayList<>();
-      final Set<Integer> unique = new HashSet<>();
       for (final int number : edit.dependsOn()) {
-        if (number <= 0 || number >= edit.number() || !unique.add(number)) {
-          throw new IllegalArgumentException("Choose distinct earlier prerequisites.");
-        }
         final PromotionDbo previous = receipts.get(number);
         if (published(previous)) {
           links.add(targets.resolve(previous, Optional.empty()).orElseThrow());
-        } else if (!seen.contains(number)) {
-          throw new IllegalArgumentException("Ticket " + edit.number() + " requires ticket "
-              + number + ". Include it or change Depends on.");
         }
-      }
-      if (registered) {
-        targets.resolve(receipts.get(edit.number()), Optional.empty());
-        continue;
       }
       if (review instanceof Registration editor) {
         if (editor.rewrite().registered().isPresent()) {
