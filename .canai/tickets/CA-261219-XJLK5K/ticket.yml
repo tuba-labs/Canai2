@@ -1,5 +1,5 @@
 id: "CA-261219-XJLK5K"
-version: 8
+version: 9
 title: "Add an AI history tab to tickets with full prompts, replies and per-exchange\
   \ costs"
 priority: "MEDIUM"
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T14:10:17.2595001Z"
 responseVersion: 0
