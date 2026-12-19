@@ -19,6 +19,16 @@ final class GitCli implements GitCheckout {
   private static final String AUTHORIZATION = "CANAI_GIT_AUTHORIZATION";
 
   @Override
+  public void createBoard(Path source, Path destination, GitRemote remote) {
+    new GitBoardCheckout(destination).create(source, remote);
+  }
+
+  @Override
+  public void verifyBoard(Path directory, String url) {
+    new GitBoardCheckout(directory).verify(url);
+  }
+
+  @Override
   public void cloneRepository(String url, Optional<Path> sshKey, Path destination) {
     clone(cloneCommand(url, sshKey, destination));
   }

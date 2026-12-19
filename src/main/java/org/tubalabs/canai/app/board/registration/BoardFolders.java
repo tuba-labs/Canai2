@@ -45,6 +45,10 @@ final class BoardFolders {
     return checkoutPath(board).substring(checkoutPrefix(board.id()).length());
   }
 
+  static String boardName(BoardBaseDbo board) {
+    return "board".equalsIgnoreCase(checkoutName(board)) ? "board-data" : "board";
+  }
+
   static String defaultCheckoutPath(String id) {
     return checkoutPrefix(id) + CHECKOUT;
   }

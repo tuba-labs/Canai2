@@ -2,7 +2,9 @@ package org.tubalabs.canai.integration.git;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
@@ -25,6 +27,35 @@ class GitRemoteIT {
     run(repository, "git", "branch", "other/refs/heads/missing");
     run(repository, "git", "tag", "missing");
     assertThat(git.remoteBranchHead(url, Optional.empty(), "missing")).isEmpty();
+  }
+
+  @Test
+  void provisionsIndependentBoardHistoryAndReusesExistingData(@TempDir Path root) throws Exception {
+    final Path source = Files.createDirectory(root.resolve("source"));
+    run(source, "git", "init", "--quiet", "--initial-branch=test");
+    final String original = commit(source);
+    final Path data = root.resolve("data");
+    final GitCheckout git = new GitCli();
+    final GitRemote remote = new GitRemote(source.toString(), Optional.empty(), Optional.empty());
+    git.createBoard(source, data, remote);
+    final String initial = run(data, "git", "rev-parse", "HEAD");
+    assertThat(initial).isNotEqualTo(original);
+    assertThat(run(data, "git", "rev-list", "--parents", "HEAD")).isEqualTo(initial);
+    assertThat(run(source, "git", "branch", "--list", "canai-board")).isEmpty();
+    Files.writeString(data.resolve("ticket.txt"), "saved");
+    run(data, "git", "add", "ticket.txt");
+    final String saved = commit(data);
+    run(data, "git", "push", "origin", "canai-board");
+    final Path copy = root.resolve("copy");
+    git.createBoard(source, copy, remote);
+    assertThat(run(copy, "git", "rev-parse", "HEAD")).isEqualTo(saved);
+    Files.writeString(copy.resolve("ticket.txt"), "dirty");
+    git.verifyBoard(copy, remote.url());
+    assertThatThrownBy(() -> git.createBoard(source, copy, remote))
+        .isInstanceOf(GitCheckoutException.class);
+    assertThat(Files.readString(copy.resolve("ticket.txt"))).isEqualTo("dirty");
+    assertThat(run(source, "git", "rev-parse", "HEAD")).isEqualTo(original);
+    assertThat(GitRefNames.validBranch("canai-board")).isFalse();
   }
 
   private static String commit(Path repository) throws Exception {

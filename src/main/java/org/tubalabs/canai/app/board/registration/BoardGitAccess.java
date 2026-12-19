@@ -48,6 +48,14 @@ class BoardGitAccess {
         branch);
   }
 
+  void createBoard(BoardBaseDbo board, Path source, Path destination) {
+    git.createBoard(source, destination, remote(board));
+  }
+
+  void verifyBoard(BoardBaseDbo board, Path directory) {
+    git.verifyBoard(directory, board.gitPath());
+  }
+
   BoardBaseDbo cloneBoard(BoardBaseDbo board, Path destination) {
     final Optional<Path> identity = Optional.ofNullable(board.sshKey()).map(Path::of);
     final Optional<GitHubRepository> github;

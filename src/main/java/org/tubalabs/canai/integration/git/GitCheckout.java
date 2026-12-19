@@ -6,6 +6,10 @@ import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 
 public interface GitCheckout {
+  void createBoard(Path source, Path destination, GitRemote remote);
+
+  void verifyBoard(Path directory, String url);
+
   void cloneRepository(String url, Optional<Path> sshKey, Path destination);
 
   void cloneRepository(GitHubRepository repository, GitHubInstallationToken token,

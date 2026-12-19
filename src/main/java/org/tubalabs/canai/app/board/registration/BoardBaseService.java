@@ -27,9 +27,31 @@ public class BoardBaseService {
     return store.prepareRoot();
   }
 
-  /** Resolves the board's checkout on disk. */
+  /** Compatibility accessor for callers operating on source code. */
   public Path checkoutDirectory(BoardBaseDbo board) throws IOException {
+    return sourceCheckoutDirectory(board);
+  }
+
+  public Path sourceCheckoutDirectory(BoardBaseDbo board) throws IOException {
     return store.checkoutDirectory(board);
+  }
+
+  /** Provision older registrations once, keeping a missing registered checkout recoverable. */
+  public synchronized Path boardCheckoutDirectory(BoardBaseDbo board) throws IOException {
+    final Path source = sourceCheckoutDirectory(board);
+    final Path data = store.boardCheckoutDirectory(board);
+    final Path marker = data.resolveSibling(".board-initialized");
+    if (!Files.exists(data, LinkOption.NOFOLLOW_LINKS)) {
+      if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
+        throw new IOException("Restore the missing board checkout at " + data);
+      }
+      git.createBoard(board, source, data);
+    }
+    git.verifyBoard(board, data);
+    if (!Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
+      Files.createFile(marker);
+    }
+    return data;
   }
 
   /** Returns the checkout folder relative to the Canai runtime directory. */
@@ -74,6 +96,11 @@ public class BoardBaseService {
 
     try (final BoardBaseStore.Staging staging = store.stage(board)) {
       final BoardBaseDbo connected = git.cloneBoard(board, staging.checkout());
+      final Path data = staging.directory().resolve(BoardFolders.boardName(connected));
+      git.createBoard(connected, staging.checkout(), data);
+      if (Files.isDirectory(data, LinkOption.NOFOLLOW_LINKS)) {
+        Files.createFile(staging.directory().resolve(".board-initialized"));
+      }
       store.publish(staging, connected);
       return connected;
     }
