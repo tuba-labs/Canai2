@@ -1,13 +1,14 @@
 id: "CA-261219-MXY8TV"
-version: 1
+version: 2
 title: "Center width-constrained pages and align Back to board with their content"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
   harness: "codex"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T11:57:56.0524628Z"
 responseVersion: 0

@@ -1,0 +1,13 @@
+ticketId: "CA-261219-XATKZF"
+id: "ec44c7f3-fbdd-47a1-ba66-a50a3f364e48"
+successfullyCalled: true
+timestamp: "2026-12-19T12:53:24.4833688Z"
+tokenUse:
+  inputTokens: 753228
+  cachedInputTokens: 722894
+  outputTokens: 1895
+timing:
+  elapsedMs: 288015
+  testMs: 213207
+  commandMs: 3747
+  modelMs: 62482
