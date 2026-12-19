@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -16,8 +17,36 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.McpConnection;
 
 class CodexCliTest {
+  @Test
+  void configuresOneBoardForResumedAndForkedRunsWithoutLeakingSecrets(@TempDir Path directory)
+      throws Exception {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final URI endpoint = URI.create("http://127.0.0.1:8081/mcp/boards/test");
+    final McpConnection grant = new McpConnection(endpoint, "private-fixture", () -> {});
+    final Path config = Files.createDirectory(directory.resolve(".codex")).resolve("config.toml");
+    final String original = "[mcp_servers.canai]\nurl = '" + endpoint + "'\n";
+    Files.writeString(config, original);
+    for (final boolean fork : List.of(true, false)) {
+      final HarnessThread thread = new HarnessThread(UUID.randomUUID(), fork);
+      final HarnessRequest request = new HarnessRequest(new EngineChoice(null, null), "fixture",
+          directory, directory, HarnessRequest.Access.READ_ONLY, update -> {}, Optional.of(thread))
+          .withMcp(grant);
+      final ProcessBuilder process = cli.process(request, directory.resolve("reply"), List.of());
+      assertThat(process.command().stream().filter(arg -> arg.startsWith("mcp_servers.canai=")))
+          .hasSize(1);
+      assertThat(process.command()).contains("read-only", fork ? "fork" : "resume");
+      assertThat(process.command().toString()).doesNotContain(grant.token());
+      assertThat(request.toString()).doesNotContain(grant.token());
+      assertThat(process.environment()).containsEntry(McpConnection.TOKEN_ENV, grant.token());
+      assertThat(Files.readString(config)).isEqualTo(original);
+    }
+    assertThat(cli.appServer().environment()).doesNotContainKey(McpConnection.TOKEN_ENV);
+  }
+
   @Test
   void passesTheEngineChoiceAndRunsReadOnly(@TempDir Path directory) throws Exception {
     final Path workspace = Files.createDirectory(directory.resolve("workspace"));

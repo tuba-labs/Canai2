@@ -75,7 +75,7 @@ class InvestigationRunner {
     final HarnessRequest request = new HarnessRequest(choice, prompt, checkout,
         logs.directory(board, turn.investigationId()).resolve(latest.attempt().id().toString()),
         HarnessRequest.Access.READ_ONLY, update -> progress.accept(update.message()), thread);
-    final HarnessResult result = invoke(harness, request);
+    final HarnessResult result = invoke(board, harness, request);
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {
@@ -92,11 +92,11 @@ class InvestigationRunner {
     return id;
   }
 
-  private HarnessResult invoke(Harness harness, HarnessRequest request) {
+  private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request) {
     if (Thread.currentThread().isInterrupted()) {
       throw new AgentException("Investigation stopped.");
     }
-    final HarnessRun run = runs.start(harness, request);
+    final HarnessRun run = runs.start(harness, request, board, Optional.empty());
     try {
       return HarnessRun.await(run, harness.runTimeout());
     } catch (final AgentException e) {

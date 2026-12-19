@@ -1,33 +1,72 @@
 package org.tubalabs.canai.app.ai;
 
 import java.io.IOException;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
-import lombok.RequiredArgsConstructor;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
 
 @Component
-@RequiredArgsConstructor
 public class HarnessRunManager {
+  private final Optional<BoardMcpAccess> connections;
   private final BoardSettingsManager settings;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
   private int readers;
 
+  public HarnessRunManager(BoardSettingsManager settings) {
+    this(settings, Optional.empty());
+  }
+
+  @Autowired
+  public HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections) {
+    this.settings = settings;
+    this.connections = connections;
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      Optional<String> revision) {
+    if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
+      return start(harness, request);
+    }
+    return admitted(request, () -> {
+      final McpConnection connection = connections.flatMap(access -> access.connect(board, revision))
+          .orElseThrow(() -> new AgentException(
+              "Canai MCP is unavailable. Check the local listener and retry the run."));
+      try {
+        final HarnessRun run = harness.start(request.withMcp(connection));
+        run.completion().whenComplete((result, failure) -> connection.close());
+        return run;
+      } catch (final RuntimeException | Error e) {
+        connection.close();
+        throw e;
+      }
+    });
+  }
+
   public HarnessRun start(Harness harness, HarnessRequest request) {
+    return admitted(request, () -> harness.start(request));
+  }
+
+  private HarnessRun admitted(HarnessRequest request, Supplier<HarnessRun> launch) {
     if (request.access() != Access.READ_ONLY) {
-      return harness.start(request);
+      return launch.get();
     }
     acquire();
     try {
-      final HarnessRun run = harness.start(request);
+      final HarnessRun run = launch.get();
       // Cancellation can return before the process stops. Count it until completion.
       run.completion().whenComplete((result, failure) -> release());
       return run;
