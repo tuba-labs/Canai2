@@ -1,0 +1,1 @@
+**Should “Include ticket details and timing in blog posts” default to enabled or disabled?** I recommend disabled. Projects can explicitly expose additional workflow information when appropriate. Enabled would provide richer articles immediately but disclose more information by default. Either choice will be captured at first publication and retained through updates.
