@@ -1,5 +1,5 @@
 id: "CA-261219-A34F85"
-version: 3
+version: 4
 title: "Setting for investigation model"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T13:47:00.5728058Z"
 responseVersion: 0
