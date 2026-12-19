@@ -1018,6 +1018,7 @@ class TicketRegistrationControllerTest {
       final String html = mvc.perform(get("/r/queue/")).andExpect(status().isOk())
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce("Running: 1 · Queued: 4")
+          .contains("<h2 id=\"running-title\">Running (5)</h2>")
           .containsSubsequence("Work 0", "<span>Implementing</span>", "<progress",
               "Waiting for implementation")
           .containsOnlyOnce("<progress").containsOnlyOnce("ticket-card-progress")
@@ -1031,6 +1032,7 @@ class TicketRegistrationControllerTest {
     final String next = mvc.perform(get("/r/queue/")).andReturn()
         .getResponse().getContentAsString();
     assertThat(next).containsOnlyOnce("Running: 1 · Queued: 3")
+        .contains("<h2 id=\"running-title\">Running (4)</h2>")
         .containsSubsequence("Work 1", "Estimated 45%", "Waiting for implementation");
     when(workers.activeTickets("queue")).thenReturn(Set.of(second.id(), tickets.get(2).id()));
     mvc.perform(get("/r/queue/"))
@@ -1100,6 +1102,7 @@ class TicketRegistrationControllerTest {
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
           .containsOnlyOnce("id=\"running-tickets\"")
+          .contains("<h2 id=\"running-title\">Running (1)</h2>")
           .containsOnlyOnce("Running: 1 · Queued: 0</button>")
           .containsOnlyOnce("<progress")
           .containsPattern("<progress [^>]*value=\"0\"")
@@ -1116,6 +1119,7 @@ class TicketRegistrationControllerTest {
       }
       assertThat(tickets.find(running.id())).contains(running);
       mvc.perform(get("/r/unchanged/"))
+          .andExpect(content().string(containsString("Running (0)</h2>")))
           .andExpect(content().string(containsString("class=\"board-running\"")));
     }
   }
