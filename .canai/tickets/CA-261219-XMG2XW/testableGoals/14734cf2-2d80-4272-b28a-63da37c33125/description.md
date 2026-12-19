@@ -1,0 +1,1 @@
+Each completed investigation answer with valid context telemetry displays occupied tokens, effective capacity and percentage used.

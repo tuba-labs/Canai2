@@ -1,0 +1,1 @@
+Successful compaction creates a persistent conversation event with before and after measurements when available, and correctly handles missing post-compaction telemetry.

@@ -1,0 +1,1 @@
+Compact context is available only for an idle, active investigation with a resumable thread and a supporting engine.

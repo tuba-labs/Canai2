@@ -1,0 +1,1 @@
+The indicator changes presentation at 70% and 90%, with an explicit compaction suggestion at 90% or above.
