@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
+import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @Component
 @RequiredArgsConstructor
@@ -19,7 +20,11 @@ class DrainingRequests extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
-    return READ_METHODS.contains(request.getMethod());
+    // Active workers still initialize sessions and read board tools while a restart waits.
+    final String method = request.getMethod();
+    return READ_METHODS.contains(method) || ("POST".equals(method)
+        && McpEndpoint.isBoardPath(request.getRequestURI().substring(
+            request.getContextPath().length())));
   }
 
   @Override

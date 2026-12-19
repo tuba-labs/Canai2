@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @Component
 @RequiredArgsConstructor
@@ -36,7 +37,7 @@ public class BoardMcpAccess {
     if (port == 0) {
       return Optional.empty();
     }
-    final URI url = URI.create("http://127.0.0.1:" + port + "/mcp/boards/" + board.id());
+    final URI url = URI.create("http://127.0.0.1:" + port + McpEndpoint.BOARD_PATH + board.id());
     final Instant now = Instant.now();
     tokens.values().removeIf(scope -> !scope.expires().isAfter(now));
     final byte[] bytes = new byte[32];

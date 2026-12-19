@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @RestController
 @RequiredArgsConstructor
@@ -34,7 +35,7 @@ final class BoardMcpController {
   private final List<BoardToolSet> tools;
   private final Map<BoardBaseDbo, Endpoint> endpoints = new ConcurrentHashMap<>();
 
-  @PostMapping("/mcp/boards/{boardId}")
+  @PostMapping(McpEndpoint.BOARD_PATH + "{boardId}")
   void serve(@PathVariable String boardId, HttpServletRequest request, HttpServletResponse response)
       throws IOException, ServletException {
     final Optional<Scope> scope = local(request)
@@ -65,7 +66,7 @@ final class BoardMcpController {
 
   private Endpoint create(BoardBaseDbo board) {
     final HttpServletStatelessServerTransport transport = HttpServletStatelessServerTransport
-        .builder().messageEndpoint("/mcp/boards/" + board.id()).maxRequestSize(65536)
+        .builder().messageEndpoint(McpEndpoint.BOARD_PATH + board.id()).maxRequestSize(65536)
         .contextExtractor(request -> McpTransportContext.create(
             Map.of(REVISION, request.getAttribute(REVISION)))).build();
     final StatelessSyncSpecification spec = McpServer.sync(transport)
