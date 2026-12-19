@@ -64,6 +64,10 @@ public record TicketRegistrationChildren(List<TicketGoalEdit> goals,
     return List.copyOf(result);
   }
 
+  List<String> goalTexts() {
+    return goals.stream().map(TicketGoalEdit::text).toList();
+  }
+
   boolean hasMissingReferences(String description) {
     final Set<UUID> available = new HashSet<>(retained);
     uploads.forEach(upload -> available.add(upload.id()));

@@ -477,21 +477,22 @@ h1 {
 }
 .ticket-proposals { grid-template-columns: minmax(0, 1fr); }
 .proposal-summary { position: relative; }
-.proposal-summary button {
+.proposal-summary :is(button, a) {
   padding: 0;
   border: none;
   background: none;
   font: inherit;
   text-align: left;
   color: inherit;
+  text-decoration: none;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.proposal-summary button::after { content: ""; position: absolute; inset: 0; }
-.proposal-summary button:hover { text-decoration: underline; }
+.proposal-summary :is(button, a)::after { content: ""; position: absolute; inset: 0; }
+.proposal-summary :is(button, a):hover { text-decoration: underline; }
 .ticket-proposals .ticket-card-footer label { display: flex; align-items: center; gap: .35rem; }
 .ticket-proposals .ticket-card-footer p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
-.ticket-proposals [data-register] { margin-inline-start: auto; }
+.ticket-proposals [data-review] { margin-inline-start: auto; }
 .ticket-proposals [data-register]:disabled { opacity: .6; cursor: default; }
 .investigation .proposal-details {
   --settings-label-width: 10rem;

@@ -20,10 +20,11 @@ import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
-import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
@@ -203,14 +204,12 @@ public final class InvestigationRoom {
     publish("");
   }
 
-  public synchronized void promote(String revision, UUID turn, List<Selection> selected,
-      String user) throws IOException {
+  public synchronized List<TicketId> promote(String revision, UUID turn,
+      List<? extends Review> selected, String user) throws IOException {
     final Conversation chat = check(revision);
-    if (chat.header().archived()) {
-      throw new InvestigationConflict("Reopen the investigation before creating tickets.");
-    }
     try {
-      new InvestigationPromotion(store, tickets.forBoard(board)).create(chat, turn, selected, user);
+      return new InvestigationPromotion(store, tickets.forBoard(board))
+          .create(chat, turn, selected, user);
     } finally {
       if (!chat.latest().map(Conversation.Turn::promotions)
           .equals(store.read(id).latest().map(Conversation.Turn::promotions))) {

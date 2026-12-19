@@ -14,6 +14,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -28,7 +29,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
@@ -42,7 +45,6 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
-import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -57,20 +59,27 @@ class TicketRegistrationController {
   private final StartupChecks startup;
   private final TicketRegistrationPage page;
   private final HarnessRegistry harnesses;
+  private final TicketSuggestionPage suggestions;
 
-  @InitBinder("form")
+  @InitBinder({"form", "source"})
   void registrationBinding(WebDataBinder binder) {
     binder.setDeclarativeBinding(true);
   }
 
   @GetMapping("/new")
   ModelAndView form(@PathVariable("id") String id,
+      @ModelAttribute("source") TicketSuggestionSource source,
+      @RequestParam Optional<Boolean> ready, @RequestParam Optional<Boolean> skipDesign,
+      Model model,
       @RequestParam(name = "cleanupFor", required = false) String cleanupFor, HttpSession session)
       throws IOException {
     if (!startup.ready()) {
       return new ModelAndView("redirect:/setup");
     }
     final BoardBaseDbo board = findBoard(id);
+    if (source.present()) {
+      return suggestions.open(board, source, ready, skipDesign, model, session);
+    }
     final Choices choices = page.choices(board);
     final TicketRegistrationForm form = cleanupFor == null
         ? TicketRegistrationForm.empty(choices)
@@ -95,6 +104,7 @@ class TicketRegistrationController {
       @PathVariable(name = "ticketId", required = false) String ticketId,
       @ModelAttribute("form") TicketRegistrationForm form,
       BindingResult binding,
+      @ModelAttribute("source") TicketSuggestionSource source,
       @RequestParam(name = "attachments", required = false) List<MultipartFile> attachments,
       @RequestParam(name = "registerAnother", defaultValue = "false") boolean registerAnother,
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
@@ -108,6 +118,8 @@ class TicketRegistrationController {
     }
     final BoardBaseDbo board = findBoard(id);
     final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
+    final Optional<InvestigationRoom> suggestion = key == null && source.present()
+        ? Optional.of(suggestions.restore(board, source, model)) : Optional.empty();
     final TicketGitRepoStorage editing = key == null ? null : tickets.forBoard(board);
     final Children saved;
     final String savedBranchSuffix;
@@ -144,12 +156,15 @@ class TicketRegistrationController {
       model.addAttribute("goalRows", TicketRegistrationChildren.goals(goals, goalIds));
       children = TicketRegistrationChildren.from(goals, goalIds, attachments,
           request.getParameterValues("attachmentIds"),
-          key == null ? null : request.getParameterValues("retainedAttachments"));
+          key != null || suggestion.isPresent()
+              ? request.getParameterValues("retainedAttachments") : null);
     } catch (final IllegalArgumentException e) {
       return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
           .addObject("attachmentError", "Review the goals and select the attachments again.");
     }
-    if (saved != null) {
+    if (suggestion.isPresent()) {
+      model.addAttribute("selectedFiles", children.retained());
+    } else if (saved != null) {
       model.addAttribute("savedAttachments", saved.attachments().stream()
           .filter(file -> children.retained().contains(file.id())).toList());
     }
@@ -178,13 +193,26 @@ class TicketRegistrationController {
         return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
       }
       final TicketGitRepoStorage store = tickets.forBoard(board);
-      final List<String> goalTexts = children.goals().stream().map(TicketGoalEdit::text).toList();
       final TicketRewriteDraft pending = TicketRewriteDrafts.open(session, id, form.rewriteKey(),
           store.tickets()::newDraftId);
-      final TicketDraft fields = draft.orElseThrow().toBuilder()
-          .candidateId(Optional.of(pending.candidate())).build();
-      final TicketId registered = pending.register(attempts -> store.register(fields,
-          form.categoryIds(), goalTexts, children.uploads(), userId, attempts).id());
+      final TicketId registered;
+      if (suggestion.isPresent()) {
+        try {
+          registered = source.register(suggestion.get(), draft.orElseThrow(), form.categoryIds(),
+              children, pending, userId);
+        } catch (final IllegalArgumentException e) {
+          return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
+              .addObject("ticketError", e.getMessage());
+        }
+        if (!registerAnother) {
+          return new ModelAndView("redirect:/r/{id}/tickets/" + registered.value());
+        }
+      } else {
+        final TicketDraft fields = draft.orElseThrow().toBuilder()
+            .candidateId(Optional.of(pending.candidate())).build();
+        registered = pending.register(attempts -> store.register(fields, form.categoryIds(),
+            children.goalTexts(), children.uploads(), userId, attempts).id());
+      }
       redirect.addFlashAttribute("registeredTicketId", registered.value());
       final String next = registerAnother ? "/tickets/new" : "/";
       return new ModelAndView("redirect:/r/{id}" + next);
@@ -197,6 +225,12 @@ class TicketRegistrationController {
               editing == null ? "Could not register the ticket. Check the board before retrying."
                   : "Could not save the ticket. Check the board before retrying.");
     }
+  }
+
+  @ExceptionHandler(InvestigationConflict.class)
+  ModelAndView staleSuggestion() {
+    return new ModelAndView("fragments/tickets :: actionError", HttpStatus.CONFLICT)
+        .addObject("ticketActionError", "Reopen the latest suggestions in the investigation.");
   }
 
   private static ModelAndView conflict(RedirectAttributes redirect) {
