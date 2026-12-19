@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import java.util.Locale;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator.Estimate;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -15,10 +16,19 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals) {
       return new ManualTestCard("—", "No token usage with known rates.", goals);
     }
     final String cost = "$" + estimate.usd().orElseThrow().toPlainString();
-    final String tooltip = "Estimated USD at current rates. Subscription allowances and credit "
+    return new ManualTestCard(estimate.partial() ? cost + " partial" : cost,
+        tooltip(estimate), goals);
+  }
+
+  private static String tooltip(Estimate estimate) {
+    final String breakdown = String.format(Locale.ENGLISH,
+        "Tokens in estimate: %,d\nUncached input: %,d\nCached input: %,d\nOutput: %,d",
+        estimate.inputTokens() + estimate.outputTokens(),
+        estimate.inputTokens() - estimate.cachedInputTokens(),
+        estimate.cachedInputTokens(), estimate.outputTokens());
+    return breakdown + "\n\nEstimated USD at current rates. Subscription allowances and credit "
         + "pricing may differ."
-        + (estimate.partial() ? " Some attempts lack usage or rates." : "")
-        + (estimate.assumedUncached() ? " Missing cache counts treated as uncached input." : "");
-    return new ManualTestCard(estimate.partial() ? cost + " partial" : cost, tooltip, goals);
+        + (estimate.partial() ? "\nSome attempts lack usage or rates." : "")
+        + (estimate.assumedUncached() ? "\nMissing cache counts treated as uncached input." : "");
   }
 }

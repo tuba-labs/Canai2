@@ -567,7 +567,8 @@ class TicketRegistrationControllerTest {
     final String path = "/r/results/";
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost", "—",
+    assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost",
+        "No token usage with known rates.", "—",
         "ticket-priority", "actions/ready", "Ready for history", "</form>", "[0/0]",
         "type=\"checkbox\"", "Select ticket " + id).doesNotContain("<code>" + id + "</code>");
     final UUID first = store.goals().add(id, 0, "Tester", "First").id();
@@ -657,6 +658,8 @@ class TicketRegistrationControllerTest {
             OptionalLong.of(800_000), 100_000)), Optional.empty()));
     store.tickets().saveTicket(draft.toBuilder().status(TicketStatus.TEST).build());
     mvc.perform(get(path)).andExpect(content().string(containsString(">$5.92</span>")))
+        .andExpect(content().string(containsString("title=\"Tokens in estimate: 1,100,000\n"
+            + "Uncached input: 200,000\nCached input: 800,000\nOutput: 100,000")))
         .andExpect(content().string(not(containsString("Private draft"))));
     for (int attempt = 0; attempt < 2; attempt++) {
       final TicketPromptRequestDbo run = store.prompts().create(id, PromptType.DESIGN, sol,
@@ -667,10 +670,20 @@ class TicketRegistrationControllerTest {
     }
     mvc.perform(get(path)).andExpect(content().string(containsString(">$5.93</span>")))
         .andExpect(content().string(containsString("treated as uncached")));
-    store.prompts().create(id, PromptType.MERGE, astra, "Unanswered", Optional.empty());
+    final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, astra,
+        "Merge", Optional.empty());
     mvc.perform(get(path)).andExpect(content().string(containsString("$5.93 partial")));
+    final EngineChoice unknown = new EngineChoice("codex", new AIModel("unlisted"), null);
+    store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), true, "Reply",
+        merge.timestamp(), Optional.of(unknown), Optional.of(new TokenUsage(900,
+            OptionalLong.of(100), 50)), Optional.empty()));
     pricing.save(new ModelPricingDbo("codex", "gpt-6.3-astra", "1", "0", "0"));
-    mvc.perform(get(path)).andExpect(content().string(containsString("$0.21 partial")));
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("title=\"Tokens in estimate: 1,104,000",
+        "Uncached input: 204,000", "Cached input: 800,000", "Output: 100,000",
+        "Estimated USD at current rates.", "Some attempts lack usage or rates.",
+        "Missing cache counts treated as uncached input.", "$0.21 partial");
     assertThat(store.prompts().history(id)).hasSize(4);
   }
 
