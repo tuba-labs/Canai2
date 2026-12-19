@@ -31,6 +31,32 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
   @Test
+  void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
+    final List<PromptType> writes = List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE, PromptType.MERGE_RESUME,
+        PromptType.REVERT, PromptType.REVERT_RESUME);
+    final PromptInput input = new PromptInput.Saved(create().id(), PromptWork.builder()
+        .sourceRef(Optional.of("a".repeat(40))).targetRef(Optional.of("b".repeat(40))).build());
+    for (final PromptType type : PromptType.values()) {
+      if (!writes.contains(type)) {
+        assertThat(catalog.instructions(type)).doesNotContain("resource_lease");
+        continue;
+      }
+      final String bundled = prompts.render(type, input).text();
+      appTemplates.save(type, "App override");
+      final String app = prompts.render(type, input).text();
+      prompts.templates().save(type, "Board override");
+      final String board = prompts.render(type, input).text();
+      assertThat(app).contains("App override");
+      assertThat(board).contains("Board override").doesNotContain("App override");
+      assertThat(List.of(bundled, app, board)).allSatisfy(text -> assertThat(text)
+          .containsOnlyOnce("acquire_resource_lease(reason)")
+          .containsOnlyOnce("release_resource_lease(leaseId)")
+          .contains("suspend progress", "Do not poll", "granted: true", "including on failure"));
+    }
+  }
+
+  @Test
   void rendersAllRegisteredOperationsWithoutExecutionOrTicketWrites() throws Exception {
     final TicketDbo ticket = create();
     final String sourceCommit = "a".repeat(40);

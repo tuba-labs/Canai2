@@ -42,6 +42,10 @@ class FileMemoryLinksTest extends TicketRepositoryFixture {
     assertThat(store.memories().list(id)).containsExactly(link);
     assertThat(store.categories().find(id, "Build")).contains(category);
     assertThat(store.unresolvedMemories(catalog)).hasSize(2);
+    assertThat(store.unresolvedMemories(catalog)).anySatisfy(problem -> {
+      assertThat(problem.problemId()).isEqualTo(id + "/memory/" + link.id());
+      assertThat(problem.name()).contains("missing Product knowledge entry", "setup.md");
+    });
     assertThat(store.tickets().find(id)).contains(ticket);
     assertThat(store.prompts().find(id, request.id())).contains(request);
     store.categories().remove(id, "Build");

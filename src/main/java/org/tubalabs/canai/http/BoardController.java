@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +33,7 @@ import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
+import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -59,6 +61,7 @@ class BoardController {
   private final BoardSettingsManager settings;
   private final TicketProgress progress;
   private final DependencyGate dependencies;
+  private final Optional<TicketWorkerActivity> activity;
   private final ModelPricingService pricing;
   private final InvestigationManager investigations;
 
@@ -118,7 +121,7 @@ class BoardController {
         }
         if (ticket.status() == TicketStatus.RUNNING) {
           try {
-            repository.readConsistently(ticket.id(), () -> TicketAttentionView.read(repository,
+            repository.readConsistently(ticket.id(), () -> TicketAttentionView.onBoard(repository,
                 repository.metadata(ticket.id())))
                 .ifPresent(item -> attention.put(ticket.id(), item));
           } catch (final TicketDataException e) {
@@ -136,17 +139,23 @@ class BoardController {
         try {
           model.addAttribute("reviewCounts", memories.suggestionsForBoard(board).counts());
         } catch (final IOException e) {
-          log.warn("Could not load memory review counts for {}", id, e);
+          log.warn("Could not load Product knowledge review counts for {}", id, e);
         }
       }
       model.addAttribute("estimates", progress.forBoard(id));
       final TicketMetadata release = showRelease(repository, active, model);
-      model.addAttribute("ticketsByStatus", active.stream()
+      final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
+          .orElseGet(Set::of);
+      model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
+      final Map<String, List<TicketMetadata>> lanes = active.stream()
           .filter(ticket -> release == null || !ticket.id().equals(release.id()))
           .sorted(Comparator.comparing((TicketMetadata ticket) -> ticket.created().toInstant())
               .reversed().thenComparing(ticket -> ticket.id().value()))
           .collect(Collectors.groupingBy(ticket ->
-              attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name())));
+              attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name()));
+      model.addAttribute("runningTickets", RunningTickets.forLane(
+          lanes.getOrDefault("RUNNING", List.of()), workers));
+      model.addAttribute("ticketsByStatus", lanes);
       model.addAttribute("ticketActions", actions);
       model.addAttribute("ticketToken", FormToken.forSession(session));
       model.addAttribute("priorities", TicketPriority.values());

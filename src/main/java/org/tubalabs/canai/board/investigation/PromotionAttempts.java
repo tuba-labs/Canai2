@@ -25,13 +25,31 @@ final class PromotionAttempts {
   void begin(TurnDbo turn, PromotionAttempt attempt) throws IOException {
     files.createDirectories(root(turn));
     final Path stage = Files.createTempDirectory(root(turn), ".review-");
-    for (final Item item : attempt.items()) {
-      final Path dir = stage.resolve(item.receipt().id().toString());
-      files.save(dir.resolve("metadata.yml"), item.receipt());
-      files.writeText(dir.resolve("selection.json"), JSON.writeValueAsString(item.selection()));
+    try {
+      for (final Item item : attempt.items()) {
+        final Path dir = stage.resolve(item.receipt().id().toString());
+        files.save(dir.resolve("metadata.yml"), item.receipt());
+        files.writeText(dir.resolve("selection.json"), JSON.writeValueAsString(item.selection()));
+        if (item.editor().isPresent()) {
+          new PromotionEditor(files, dir).save(item.receipt().id(), item.editor().get());
+        }
+      }
+      files.writeText(stage.resolve(".count"), Integer.toString(attempt.items().size()));
+      Files.move(stage, root(turn).resolve(attempt.id().toString()));
+    } finally {
+      if (files.directory(stage)) {
+        files.discard(stage);
+      }
     }
-    files.writeText(stage.resolve(".count"), Integer.toString(attempt.items().size()));
-    Files.move(stage, root(turn).resolve(attempt.id().toString()));
+  }
+
+  boolean hasPending(TurnDbo turn) throws IOException {
+    for (final Path dir : files.children(root(turn))) {
+      if (!files.regular(dir.resolve(".completed"))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Optional<PromotionAttempt> pending(TurnDbo turn) throws IOException {
@@ -52,7 +70,7 @@ final class PromotionAttempts {
             || !receipt.id().toString().equals(child.getFileName().toString())) {
           throw new IOException("Invalid reviewed ticket identity.");
         }
-        items.add(new Item(receipt, edit));
+        items.add(new Item(receipt, edit, new PromotionEditor(files, child).read(receipt, edit)));
       }
       if (items.isEmpty() || !files.text(dir.resolve(".count")).equals("" + items.size())) {
         throw new IOException("Incomplete ticket review records.");

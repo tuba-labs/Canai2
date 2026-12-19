@@ -3,23 +3,33 @@ package org.tubalabs.canai.board.investigation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Registration;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
+import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptEngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
@@ -70,6 +80,45 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void resumesFullEditorWithUploadsRewritesAndReadyOptions() throws IOException {
+    final TicketId required = create().id();
+    final TicketRewriteDraft rewrite = new TicketRewriteDraft(store.tickets().newDraftId());
+    final TicketPromptRequestDbo request = rewrite.begin(
+        new RenderedPrompt(PromptType.TICKET_REWRITE, "Rewrite", null), ENGINE);
+    rewrite.finish(new TicketPromptResponseDbo(rewrite.candidate(), request.id(), true, "Saved",
+        OffsetDateTime.now(CLOCK), Optional.empty(), Optional.empty(), Optional.empty()));
+    final TicketAttachmentUpload extra = new TicketAttachmentUpload("extra.txt", "text/plain",
+        () -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
+    final TicketDraft fields = draft.toBuilder().ready(true).skipDesign(true)
+        .priority(TicketPriority.HIGH).branchSuffix("custom").build();
+    final Selection edit = new Selection(1, fields.title(), fields.text(), List.of(),
+        List.of(), Set.of(), List.of(), true, true);
+    final Registration editor = new Registration(edit, fields, List.of(required), List.of(extra),
+        rewrite);
+    final PromotionDbo receipt = new PromotionDbo(turn, UUID.randomUUID(), 1,
+        rewrite.candidate(), false);
+    final InvestigationStore chat = new InvestigationStore(checkout);
+    chat.attempts.begin(message, new PromotionAttempt(UUID.randomUUID(),
+        List.of(new Item(receipt, edit, Optional.of(editor)))));
+    open();
+    final InvestigationStore restarted = new InvestigationStore(checkout);
+    final List<Selection> pending = List.of(edit);
+    final TicketId id = new InvestigationPromotion(restarted, store)
+        .create(conversation(List.of(), pending), turn, pending, "reviewer").getFirst();
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.ready()).isTrue();
+    assertThat(ticket.skipDesign()).isTrue();
+    assertThat(ticket.priority()).isEqualTo(TicketPriority.HIGH);
+    assertThat(ticket.branchName()).isEqualTo("canai/" + id + "_custom");
+    assertThat(store.dependencies().list(id)).containsExactly(required);
+    assertThat(store.prompts().history(id).getFirst().response().orElseThrow().id())
+        .isEqualTo(request.id());
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    store.attachments().copyContent(id, extra.id(), bytes);
+    assertThat(bytes.toByteArray()).containsExactly(1, 2, 3);
+  }
+
+  @Test
   void validatesAllNumbersAndPermitsRemovingAnEdgeBeforePromotion() throws IOException {
     final InvestigationStore chat = new InvestigationStore(checkout);
     final InvestigationPromotion promotion = new InvestigationPromotion(chat, store);
@@ -117,6 +166,6 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
 
   private static Selection selection(int number, List<Integer> links) {
     return new Selection(number, "Title " + number, "Description", List.of(), List.of(),
-        Set.of(), links);
+        Set.of(), links, false, false);
   }
 }

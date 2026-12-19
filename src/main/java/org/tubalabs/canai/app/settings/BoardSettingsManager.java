@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.BoardBranches;
@@ -21,6 +22,8 @@ public class BoardSettingsManager {
       BoardSettingsResolver.DEFAULT_WRITE_PARALLELISM;
   public static final int DEFAULT_READ_ONLY_PARALLELISM =
       BoardSettingsResolver.DEFAULT_READ_ONLY_PARALLELISM;
+  public static final int DEFAULT_MAX_RESOURCE_LEASES =
+      BoardSettingsResolver.DEFAULT_MAX_RESOURCE_LEASES;
   public static final int DEFAULT_RECOVERY_TIMEOUT_SECONDS =
       BoardSettingsResolver.DEFAULT_RECOVERY_TIMEOUT_SECONDS;
   public static final int DEFAULT_HOOK_TIMEOUT_SECONDS =
@@ -30,6 +33,7 @@ public class BoardSettingsManager {
 
   private final BoardSettingsStore store;
   private final BoardSettingsResolver resolver;
+  private final ApplicationEventPublisher events;
   private final ConcurrentMap<String, Object> branchLocks = new ConcurrentHashMap<>();
 
   public Optional<BoardSettingsDbo> loadAppSettings() throws IOException {
@@ -40,10 +44,11 @@ public class BoardSettingsManager {
     return resolver.appDefaults(loadAppSettings().orElse(EMPTY));
   }
 
-  public void saveAppSettings(BoardSettingsDbo settings) throws IOException {
-    final BoardSettingsDbo defaults = BoardSettingsResolver.withDefaultParallelism(settings);
+  public synchronized void saveAppSettings(BoardSettingsDbo settings) throws IOException {
+    final BoardSettingsDbo defaults = BoardSettingsResolver.withSchedulingDefaults(settings);
     resolver.validate(defaults, true);
     store.saveApp(defaults);
+    events.publishEvent(new ResourceLimitChanged(defaults.maxResourceLeases().orElseThrow()));
   }
 
   /** Returns the saved settings for this board, including only its own overrides. */

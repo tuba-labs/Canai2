@@ -39,10 +39,17 @@ public final class TicketDependencies {
   }
 
   void validate(TicketId owner, List<TicketId> targets, Optional<UUID> batch) {
+    validate(new ArrayList<>(List.of(owner)), targets, batch);
+  }
+
+  public synchronized void validateNew(List<TicketId> targets) {
+    validate(new ArrayList<>(), targets, Optional.empty());
+  }
+
+  private void validate(List<TicketId> path, List<TicketId> targets, Optional<UUID> batch) {
     if (new HashSet<>(targets).size() != targets.size()) {
       throw new IllegalArgumentException("Remove duplicate prerequisites.");
     }
-    final List<TicketId> path = new ArrayList<>(List.of(owner));
     final Set<TicketId> visited = new HashSet<>();
     for (final TicketId target : targets) {
       check(target, path, visited, batch);

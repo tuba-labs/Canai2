@@ -23,11 +23,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,6 +41,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -48,6 +51,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
@@ -55,6 +59,7 @@ import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
+import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -110,6 +115,9 @@ class TicketRegistrationControllerTest {
 
   @MockitoBean
   TicketProgress progress;
+
+  @MockitoBean
+  TicketWorkerActivity workers;
 
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
@@ -217,7 +225,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Allow guest sign-in")))
         .andExpect(content().string(containsString(id.value())))
         .andExpect(content().string(matchesPattern("(?s).*data-stage=\"TODO\".*"
-            + "<input type=\"checkbox\"[^>]*value=\"" + id + "\"[^>]*"
+            + "<input type=\"checkbox\"[^>]*form=\"todo-actions\"[^>]*name=\"selected\""
+            + "[^>]*value=\"" + id + ":1\"[^>]*data-selection-key=\"" + id + "\"[^>]*"
             + "aria-label=\"Select ticket " + id + "\"[^>]*>.*")))
         .andExpect(content().string(not(containsString("<progress"))))
         .andExpect(content().string(containsString(">Ready</span>")));
@@ -273,18 +282,24 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void putsCreateTicketFirstInToDoAndSelectionOnlyInToDoAndManualTest(@Autowired MockMvc mvc)
+  void putsCreateTicketFirstAndSelectionInInvestigationsToDoAndManualTest(@Autowired MockMvc mvc)
       throws Exception {
     registerBoard("layout-menu", "Layout menu", true);
     final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(page)
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
-        .containsSubsequence("id=\"running-toggle\"", "Running: 0 tickets",
+        .containsSubsequence("id=\"running-toggle\"", "Running: 0 · Queued: 0",
             "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
-            "data-stage=\"INVESTIGATIONS\"", "data-stage=\"TODO\"",
+            "data-stage=\"INVESTIGATIONS\"", "View archive", "data-select-all",
+            "id=\"investigations-menu\"", "id=\"investigation-actions\"",
+            "action=\"/r/layout-menu/investigations/archive\"", "name=\"ticketToken\"",
+            "disabled>Archive</button>", "data-stage=\"TODO\"",
             "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
-            "data-select-all", "Select all</button>", "data-stage=\"NEEDS_INPUT\"",
+            "data-select-all", "Select all</button>", "id=\"todo-menu\"",
+            "id=\"todo-actions\"", "action=\"/r/layout-menu/tickets/todo-actions\"",
+            "name=\"ticketToken\"", "value=\"READY\"", "value=\"UNREADY\"", "value=\"DELETE\"",
+            "data-stage=\"NEEDS_INPUT\"",
             "data-stage=\"MANUAL_TEST\"", "id=\"approve-tests\"", "data-select-all",
             "Select all</button>")
         .containsPattern("class=\"lane-toolbar\"[^>]*>\\s*<a class=\"primary-action\"")
@@ -292,7 +307,7 @@ class TicketRegistrationControllerTest {
         .containsOnlyOnce("id=\"running-tickets\"")
         .containsOnlyOnce("data-stage=\"RUNNING\"");
     assertThat(Pattern.compile("<button[^>]*type=\"button\"[^>]*data-select-all")
-        .matcher(page).results()).hasSize(2);
+        .matcher(page).results()).hasSize(3);
 
     registerBoard("layout-unavailable", "Unavailable layout", false);
     mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())
@@ -350,6 +365,7 @@ class TicketRegistrationControllerTest {
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     store.categories().add(ticket.id(), "Build", "System");
+    when(workers.activeTickets("progress")).thenReturn(Set.of(ticket.id()));
     final String detail = "/r/progress/tickets/" + ticket.id();
     final String marker = "data-progress-ticket=\"" + ticket.id() + "\"";
     final String board = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
@@ -372,6 +388,17 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, null, 2)));
+    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Waiting for resources · Position 2")))
+        .andExpect(content().string(containsString("<span>Implementing</span>")))
+        .andExpect(content().string(not(containsString("<progress"))));
+    mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
+        .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").value(2))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].percent").doesNotExist());
+    assertThat(store.tickets().find(ticket.id())).contains(running);
+    assertThat(store.prompts().history(ticket.id())).isEmpty();
+    when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
     final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
@@ -382,6 +409,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].step").value("IMPLEMENTATION"));
     mvc.perform(get("/r/no-such-progress-board/progress")).andExpect(status().isNotFound());
     final TicketPromptRequestDbo work = store.prompts().create(ticket.id(),
@@ -468,14 +496,18 @@ class TicketRegistrationControllerTest {
     assertThat(reopened.tickets().find(id).orElseThrow().releaseCandidate()
         .orElseThrow().commitId()).isEqualTo(captured);
     final String boardHtml = mvc.perform(get("/r/snapshot/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Preparing deployment")))
+        .andExpect(content().string(containsString("Waiting for deployment preparation")))
         .andExpect(content().string(containsString("Create Ticket")))
-        .andExpect(content().string(containsString("Running: 0 tickets")))
+        .andExpect(content().string(containsString("Running: 0 · Queued: 0")))
         .andReturn().getResponse().getContentAsString();
     final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
     assertThat(boardHtml).containsOnlyOnce(releaseLink)
         .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*<h2><a "
             + Pattern.quote(releaseLink));
+    when(workers.activeTickets("snapshot")).thenReturn(Set.of(id));
+    mvc.perform(get("/r/snapshot/"))
+        .andExpect(content().string(containsString("Preparing deployment")))
+        .andExpect(content().string(containsString("Running: 0 · Queued: 0")));
     mvc.perform(submit(page, "snapshot").param("title", "Late").param("priority", "MEDIUM"))
         .andExpect(redirectedUrl("/r/snapshot/"));
     final MvcResult other = mvc.perform(get(path + "/new")).andReturn();
@@ -535,7 +567,8 @@ class TicketRegistrationControllerTest {
     final String path = "/r/results/";
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost", "—",
+    assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost",
+        "No token usage with known rates.", "—",
         "ticket-priority", "actions/ready", "Ready for history", "</form>", "[0/0]",
         "type=\"checkbox\"", "Select ticket " + id).doesNotContain("<code>" + id + "</code>");
     final UUID first = store.goals().add(id, 0, "Tester", "First").id();
@@ -625,6 +658,8 @@ class TicketRegistrationControllerTest {
             OptionalLong.of(800_000), 100_000)), Optional.empty()));
     store.tickets().saveTicket(draft.toBuilder().status(TicketStatus.TEST).build());
     mvc.perform(get(path)).andExpect(content().string(containsString(">$5.92</span>")))
+        .andExpect(content().string(containsString("title=\"Tokens in estimate: 1,100,000\n"
+            + "Uncached input: 200,000\nCached input: 800,000\nOutput: 100,000")))
         .andExpect(content().string(not(containsString("Private draft"))));
     for (int attempt = 0; attempt < 2; attempt++) {
       final TicketPromptRequestDbo run = store.prompts().create(id, PromptType.DESIGN, sol,
@@ -635,10 +670,20 @@ class TicketRegistrationControllerTest {
     }
     mvc.perform(get(path)).andExpect(content().string(containsString(">$5.93</span>")))
         .andExpect(content().string(containsString("treated as uncached")));
-    store.prompts().create(id, PromptType.MERGE, astra, "Unanswered", Optional.empty());
+    final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, astra,
+        "Merge", Optional.empty());
     mvc.perform(get(path)).andExpect(content().string(containsString("$5.93 partial")));
+    final EngineChoice unknown = new EngineChoice("codex", new AIModel("unlisted"), null);
+    store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), true, "Reply",
+        merge.timestamp(), Optional.of(unknown), Optional.of(new TokenUsage(900,
+            OptionalLong.of(100), 50)), Optional.empty()));
     pricing.save(new ModelPricingDbo("codex", "gpt-6.3-astra", "1", "0", "0"));
-    mvc.perform(get(path)).andExpect(content().string(containsString("$0.21 partial")));
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("title=\"Tokens in estimate: 1,104,000",
+        "Uncached input: 204,000", "Cached input: 800,000", "Output: 100,000",
+        "Estimated USD at current rates.", "Some attempts lack usage or rates.",
+        "Missing cache counts treated as uncached input.", "$0.21 partial");
     assertThat(store.prompts().history(id)).hasSize(4);
   }
 
@@ -973,6 +1018,81 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void refreshesWorkerCountsAndOrdersActiveCardsBeforeQueuedWork(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("queue", "Queue", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("queue").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final List<TicketDbo> tickets = new ArrayList<>();
+    for (int index = 0; index < 5; index++) {
+      final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Work " + index, "",
+          TicketPriority.MEDIUM, true, engine, engine));
+      final TicketDbo design = store.tickets().saveTicket(draft.toBuilder()
+          .status(TicketStatus.RUNNING)
+          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+      tickets.add(store.finishDesign(design, "Plan"));
+    }
+    final TicketDbo first = tickets.getFirst();
+    final TicketDbo second = tickets.get(1);
+    when(workers.activeTickets("queue")).thenReturn(Set.of(first.id()));
+    when(progress.forBoard("queue")).thenReturn(Map.of(second.id().value(),
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 45)));
+    for (int refresh = 0; refresh < 2; refresh++) {
+      final String html = mvc.perform(get("/r/queue/")).andExpect(status().isOk())
+          .andReturn().getResponse().getContentAsString();
+      assertThat(html).containsOnlyOnce("Running: 1 · Queued: 4")
+          .contains("<h2 id=\"running-title\">Running (5)</h2>")
+          .containsSubsequence("Work 0", "<span>Implementing</span>", "<progress",
+              "Waiting for implementation")
+          .containsOnlyOnce("<progress").containsOnlyOnce("ticket-card-progress")
+          .doesNotContain("Estimated 45%");
+      assertThat(Pattern.compile("Waiting for implementation").matcher(html).results().count())
+          .isEqualTo(4);
+    }
+    store.tickets().saveTicket(first.toBuilder().status(TicketStatus.TEST)
+        .ready(false).ticketSubState(Optional.empty()).build());
+    when(workers.activeTickets("queue")).thenReturn(Set.of(second.id()));
+    final String next = mvc.perform(get("/r/queue/")).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(next).containsOnlyOnce("Running: 1 · Queued: 3")
+        .contains("<h2 id=\"running-title\">Running (4)</h2>")
+        .containsSubsequence("Work 1", "Estimated 45%", "Waiting for implementation");
+    when(workers.activeTickets("queue")).thenReturn(Set.of(second.id(), tickets.get(2).id()));
+    mvc.perform(get("/r/queue/"))
+        .andExpect(content().string(containsString("Running: 2 · Queued: 2")));
+    assertThat(store.metadata(second.id())).isEqualTo(second.metadata());
+  }
+
+  @Test
+  void queuesIntegrationAndCleanupButKeepsInterviewsSeparate(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("jobs", "Jobs", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("jobs").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    for (final TicketStatus.Running.Step step : List.of(steps.MERGING, steps.REVERTING,
+        steps.DESIGNING)) {
+      final TicketDbo draft = store.tickets().createTicket(new TicketDraft(step.name(), "",
+          TicketPriority.MEDIUM, true, engine, engine));
+      final TicketDbo ticket = store.tickets().saveTicket(draft.toBuilder()
+          .status(TicketStatus.RUNNING).ticketSubState(Optional.of(step)).build());
+      if (step == steps.DESIGNING) {
+        final TicketInputDbo round = store.input().request(ticket.id(), ticket.version(), "Where?");
+        mvc.perform(get("/r/jobs/"))
+            .andExpect(content().string(containsString("Running: 0 · Queued: 2")))
+            .andExpect(content().string(containsString("Needs input (1)")));
+        store.cancellations().request(ticket.id(), round.ticketVersion(), round.id(), "User");
+      }
+    }
+    mvc.perform(get("/r/jobs/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Running: 0 · Queued: 3")))
+        .andExpect(content().string(containsString("Waiting for merge")))
+        .andExpect(content().string(containsString("Waiting for revert")))
+        .andExpect(content().string(containsString("Waiting for cleanup")))
+        .andExpect(content().string(not(containsString("<progress"))));
+  }
+
+  @Test
   void movesRunningTicketsWithTheirProgressOnlyOnTheConfiguredBoard(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
@@ -991,6 +1111,7 @@ class TicketRegistrationControllerTest {
     final TicketDbo designing = tickets.saveTicket(waiting.toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     store.input().request(designing.id(), designing.version(), "Which regions?");
+    when(workers.activeTickets("layout")).thenReturn(Set.of(running.id()));
     when(progress.forBoard("layout")).thenReturn(Map.of(running.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0)));
     final String stage = "data-stage=\"RUNNING\"";
@@ -1004,7 +1125,8 @@ class TicketRegistrationControllerTest {
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
           .containsOnlyOnce("id=\"running-tickets\"")
-          .containsOnlyOnce("Running: 1 ticket</button>")
+          .contains("<h2 id=\"running-title\">Running (1)</h2>")
+          .containsOnlyOnce("Running: 1 · Queued: 0</button>")
           .containsOnlyOnce("<progress")
           .containsPattern("<progress [^>]*value=\"0\"")
           .contains("aria-label=\"" + running.id() + " Implementing progress\"",
@@ -1020,14 +1142,18 @@ class TicketRegistrationControllerTest {
       }
       assertThat(tickets.find(running.id())).contains(running);
       mvc.perform(get("/r/unchanged/"))
+          .andExpect(content().string(containsString("Running (0)</h2>")))
           .andExpect(content().string(containsString("class=\"board-running\"")));
     }
   }
 
   @Test
+  @DirtiesContext
   void separatesRunningAndWaitingTicketsAndSavesAnAnswer(
-      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
-      throws Exception {
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired RestartAdmission admission) throws Exception {
+    final RestartAdmission.Permit worker = admission.worker().orElseThrow();
+    admission.request();
     registerBoard("waiting", "Waiting", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("waiting").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
@@ -1038,6 +1164,9 @@ class TicketRegistrationControllerTest {
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     mvc.perform(get("/r/waiting/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Waiting for design")))
+        .andExpect(content().string(containsString("Running: 0 · Queued: 1")))
+        .andExpect(content().string(not(containsString("<progress"))))
         .andExpect(content().string(matchesPattern("(?s).*class=\"board-running\"[^>]*>"
             + ".*Update checkout.*</section>\\s*<div class=\"lanes\">.*")));
 
@@ -1079,6 +1208,8 @@ class TicketRegistrationControllerTest {
             .param("version", Long.toString(running.version())).param("answer", "Another answer."))
         .andReturn();
     assertThat(duplicate.getFlashMap().get("ticketActionError")).isNotNull();
+    worker.close();
+    assertThat(admission.worker()).isEmpty();
     final TicketInputDbo resumed = store.input()
         .resume(running.id(), store.metadata(running.id()).version(), request.id());
     assertThat(store.inputQuestions().list(running.id(), resumed.id()).getFirst().answer())

@@ -1,22 +1,29 @@
 package org.tubalabs.canai.app.ai;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
 public class HarnessRunManager {
@@ -24,6 +31,7 @@ public class HarnessRunManager {
   private final BoardSettingsManager settings;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
+  private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
   private int readers;
 
   public HarnessRunManager(BoardSettingsManager settings) {
@@ -38,22 +46,39 @@ public class HarnessRunManager {
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       Optional<String> revision) {
-    if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
-      return start(harness, request);
+    return admitted(request, () -> launch(harness, request,
+        access -> access.connect(board, revision)));
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout) {
+    if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
+      return launch(harness, request, access ->
+          access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));
     }
-    return admitted(request, () -> {
-      final McpConnection connection = connections.flatMap(access -> access.connect(board, revision))
-          .orElseThrow(() -> new AgentException(
-              "Canai MCP is unavailable. Check the local listener and retry the run."));
-      try {
-        final HarnessRun run = harness.start(request.withMcp(connection));
-        run.completion().whenComplete((result, failure) -> connection.close());
-        return run;
-      } catch (final RuntimeException | Error e) {
-        connection.close();
-        throw e;
-      }
-    });
+    if (exchange.type() == PromptType.DESIGN) {
+      // The ticket worker already holds a write slot. Design still has read-only access.
+      return launch(harness, request, access -> access.connect(board, exchange.contextRevision()));
+    }
+    return start(harness, request, board, exchange.contextRevision());
+  }
+
+  private HarnessRun launch(Harness harness, HarnessRequest request,
+      Function<BoardMcpAccess, Optional<McpConnection>> connect) {
+    if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
+      return harness.start(request);
+    }
+    final McpConnection connection = connections.flatMap(connect)
+        .orElseThrow(() -> new AgentException(
+            "Canai MCP is unavailable. Check the local listener and retry the run."));
+    try {
+      final HarnessRun run = harness.start(request.withMcp(connection));
+      run.completion().whenComplete((result, failure) -> connection.close());
+      return run;
+    } catch (final RuntimeException | Error e) {
+      connection.close();
+      throw e;
+    }
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request) {
@@ -74,6 +99,19 @@ public class HarnessRunManager {
       release();
       throw e;
     }
+  }
+
+  public void cancel(HarnessRun run) {
+    // A timed-out caller can finish before Codex has shut down its process tree.
+    final CompletableFuture<?> stopped = run.completion().toCompletableFuture();
+    stopping.add(stopped);
+    stopped.whenComplete((result, failure) -> stopping.remove(stopped));
+    run.cancel();
+  }
+
+  public void awaitCancellations() {
+    CompletableFuture.allOf(stopping.toArray(CompletableFuture<?>[]::new))
+        .handle((result, failure) -> null).join();
   }
 
   private void acquire() {

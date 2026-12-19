@@ -61,7 +61,7 @@ final class MemorySuggestionFiles {
       try (final InputStream input = files.input(file)) {
         final MemorySuggestionDbo suggestion = YAML.readValue(input, MemorySuggestionDbo.class);
         if (suggestion == null || !file.equals(path(suggestion))) {
-          throw new IOException("Invalid memory suggestion at " + file);
+          throw new IOException("Invalid Product knowledge suggestion at " + file);
         }
         suggestions.add(suggestion);
       }

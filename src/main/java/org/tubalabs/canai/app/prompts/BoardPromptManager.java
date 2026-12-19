@@ -62,7 +62,7 @@ public final class BoardPromptManager {
     try {
       return memories.forBoard(board);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Cannot load the memory catalog for " + board.id(), e);
+      throw new UncheckedIOException("Cannot load the knowledge catalog for " + board.id(), e);
     }
   }
 }

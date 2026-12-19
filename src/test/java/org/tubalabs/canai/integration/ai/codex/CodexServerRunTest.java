@@ -1,0 +1,162 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.tubalabs.canai.integration.ai.AIEffort;
+import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+
+class CodexServerRunTest {
+  private static final UUID THREAD = UUID.fromString(FixtureServer.THREAD);
+  private final ObjectMapper json = new ObjectMapper();
+  private final CodexCli cli = mock(CodexCli.class);
+  private final List<String> deltas = new CopyOnWriteArrayList<>();
+  private final List<String> progress = new CopyOnWriteArrayList<>();
+  @TempDir
+  Path root;
+  private HarnessRequest request;
+  private Path response;
+
+  private HarnessRun start(String mode, Optional<UUID> thread) {
+    final EngineChoice choice = new EngineChoice("codex", new AIModel("fixture"),
+        AIEffort.EXTRA_HIGH);
+    request = new HarnessRequest(choice, "Follow up\né", root, root.resolve("logs"),
+        HarnessRequest.Access.READ_ONLY, update -> progress.add(update.message()),
+        thread.map(id -> new HarnessThread(id, false)),
+        Optional.of((id, delta) -> deltas.add(id + ":" + delta)));
+    response = request.runDirectory().resolve("response.txt");
+    when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
+    when(cli.process(eq(request), eq(response), anyList()))
+        .thenReturn(FixtureCodex.command("complete", response));
+    return new CodexHarness(cli, json, mock(CodexModelCatalog.class)).start(request);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void streamsScopedMessagesAndUsesCompletedTextAndTurnUsage(boolean resume) throws Exception {
+    final HarnessRun run = start("server", resume ? Optional.of(THREAD) : Optional.empty());
+    final HarnessResult result = HarnessRun.await(run, Duration.ofSeconds(8));
+    assertThat(result.response()).isEqualTo("{\"answer\":\"final\"}");
+    assertThat(result.threadId()).contains(THREAD);
+    assertThat(result.usage()).contains(resume ? new TokenUsage(40, OptionalLong.of(12), 13)
+        : new TokenUsage(240, OptionalLong.of(92), 63));
+    assertThat(deltas).containsExactly("answer:{\"answer\":\"part", "answer:ial\"}");
+    assertThat(progress).containsExactly("Checking callers");
+    assertThat(response).hasContent(result.response());
+    assertThat(root.resolve("logs/prompt.md")).hasContent(request.prompt());
+    assertThat(root.resolve("logs/stderr.log")).hasContent("fixture server");
+    assertThat(Files.readString(root.resolve("logs/stdout.jsonl"))).contains("completed")
+        .doesNotContain("delta", "partial", "reasoning", "command");
+    final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
+    assertThat(requests).hasSize(4);
+    assertThat(requests.get(0)).contains("\"initialize\"");
+    assertThat(requests.get(1)).contains("\"initialized\"");
+    assertThat(requests.get(2)).contains(resume ? "thread/resume" : "thread/start", "read-only");
+    final JsonNode params = json.readTree(requests.get(2)).path("params");
+    assertThat(params.path("threadId").asText()).isEqualTo(resume ? THREAD.toString() : "");
+    assertThat(requests.get(3)).contains("turn/start", "readOnly", "never", "xhigh");
+    final JsonNode turn = json.readTree(requests.get(3)).path("params");
+    assertThat(turn.path("threadId").textValue()).isEqualTo(THREAD.toString());
+    assertThat(turn.path("model").textValue()).isEqualTo("fixture");
+    assertThat(turn.path("cwd").textValue()).isEqualTo(root.toString());
+    assertThat(turn.path("input").get(0).path("text").textValue()).isEqualTo(request.prompt());
+    assertThat(run.process().orElseThrow().isAlive()).isFalse();
+  }
+
+  @Test
+  void infersMissingResumedBaselineOnlyFromTheFirstModelCall() {
+    final HarnessRun run = start("server-no-baseline", Optional.of(THREAD));
+    assertThat(HarnessRun.await(run, Duration.ofSeconds(5)).usage())
+        .contains(new TokenUsage(40, OptionalLong.of(12), 13));
+  }
+
+  @Test
+  void acceptsFinalTextWithoutDeltas() {
+    final HarnessRun run = start("server-no-deltas", Optional.empty());
+    assertThat(HarnessRun.await(run, Duration.ofSeconds(5)).response()).contains("final");
+    assertThat(deltas).isEmpty();
+    verify(cli, never()).process(eq(request), eq(response), anyList());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"server-unsupported", "server-old"})
+  void fallsBackOnceBeforeSubmission(String mode) throws Exception {
+    final HarnessRun run = start(mode, Optional.empty());
+    Files.createFile(root.resolve("logs/release"));
+    assertThat(HarnessRun.await(run, Duration.ofSeconds(8)).response())
+        .isEqualTo("Reply to " + request.prompt());
+    if (!mode.equals("server-old")) {
+      assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
+    }
+    verify(cli).process(eq(request), eq(response), anyList());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"server-disconnect", "server-failed", "server-mismatch", "server-reject"})
+  void neverResubmitsAfterFailureOrWrongThread(String mode) throws Exception {
+    final boolean mismatch = mode.equals("server-mismatch");
+    final Optional<UUID> thread = mismatch ? Optional.of(UUID.randomUUID()) : Optional.empty();
+    final HarnessRun run = start(mode, thread);
+    assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
+        .isInstanceOf(AgentException.class);
+    assertThat(response).doesNotExist();
+    assertThat(Files.readAllLines(root.resolve("logs/requests")))
+        .filteredOn(line -> line.contains("turn/start")).hasSize(mismatch ? 0 : 1);
+    verify(cli, never()).process(eq(request), eq(response), anyList());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"server-cancel", "server-stuck"})
+  void timeoutInterruptsTheActiveTurnAndWaitsForShutdown(String mode) throws Exception {
+    final HarnessRun run = start(mode, Optional.empty());
+    try {
+      await().until(() -> deltas.size() == 2);
+      assertThat(response).doesNotExist();
+      assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofMillis(10)))
+          .isInstanceOf(AgentException.class).hasMessageContaining("timed out");
+    } finally {
+      run.cancel();
+      run.cancel();
+    }
+    assertThatThrownBy(() -> run.completion().toCompletableFuture().get(8, TimeUnit.SECONDS))
+        .hasRootCauseInstanceOf(CancellationException.class);
+    assertThat(run.process().orElseThrow().isAlive()).isFalse();
+    assertThat(Files.readAllLines(root.resolve("logs/requests"))).hasSize(5)
+        .last().asString().contains("turn/interrupt", THREAD.toString(), "current");
+    if (mode.equals("server-stuck")) {
+      final long child = Long.parseLong(Files.readAllLines(root.resolve("logs/pids")).get(1));
+      assertThat(ProcessHandle.of(child).map(ProcessHandle::isAlive).orElse(false)).isFalse();
+    }
+    verify(cli, never()).process(eq(request), eq(response), anyList());
+  }
+}

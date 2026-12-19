@@ -1,0 +1,46 @@
+package org.tubalabs.canai.http.knowledge;
+
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryService;
+
+@Component
+@RequiredArgsConstructor
+class EntryPage {
+  private final KnowledgePage page;
+  private final BoardMemoryManager knowledge;
+
+  ModelAndView editor(BoardBaseDbo board, HttpSession session, String entry,
+      boolean creating) {
+    final ModelAndView view = page.view(board, session, "entries").addObject("creating", creating);
+    try {
+      final MemoryService catalog = knowledge.forBoard(board);
+      final List<MemoryDbo> entries = catalog.getMemories().stream()
+          .sorted(Comparator.comparing(MemoryDbo::title, String.CASE_INSENSITIVE_ORDER)
+              .thenComparing(MemoryDbo::entryId)).toList();
+      view.addObject("entries", entries).addObject("catalog", catalog.listCategories());
+      if (creating) {
+        return view.addObject("draft", new KnowledgeForm("", "", "", ""));
+      }
+      final Optional<MemoryDbo> selected = entries.stream()
+          .filter(item -> entry.isEmpty() || item.entryId().toString().equals(entry)).findFirst();
+      selected.ifPresent(item -> view.addObject("selected", item)
+          .addObject("draft", new KnowledgeForm(item)));
+      return selected.isEmpty() && !entry.isEmpty()
+          ? KnowledgePage.error(view, HttpStatus.NOT_FOUND, "This entry is unavailable.") : view;
+    } catch (final IOException | UncheckedIOException e) {
+      return KnowledgePage.unavailable(view, e);
+    }
+  }
+}

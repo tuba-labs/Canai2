@@ -4,40 +4,44 @@ import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
-import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Kind;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 @Service
 @EnableScheduling
 @ConditionalOnProperty(name = "canai.engine.enabled", matchIfMissing = true)
 @Slf4j
-class BoardTicketEngine {
+class BoardTicketEngine implements TicketWorkerActivity {
   private final StartupChecks startup;
   private final BoardSettingsManager settings;
   private final BoardTicketQueue queue;
   private final TicketWorkers workers;
-  private final Map<Kind, String> afterBoard = new EnumMap<>(Kind.class);
+  private final AtomicBoolean polling = new AtomicBoolean();
+  private String afterBoard = "";
 
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
-      BoardTicketWorkflow workflow) {
+      BoardTicketWorkflow workflow, RestartAdmission admission) {
     this.startup = startup;
     this.settings = settings;
     this.queue = queue;
-    this.workers = new TicketWorkers(workflow);
+    this.workers = new TicketWorkers(workflow, admission);
   }
 
-  private final AtomicBoolean polling = new AtomicBoolean();
+  @Override
+  public Set<TicketId> activeTickets(String board) {
+    return workers.activeTickets(board);
+  }
 
   @Scheduled(fixedDelay = 1000)
   void poll() {
@@ -57,35 +61,26 @@ class BoardTicketEngine {
     }
     try {
       final BoardSettingsDbo app = settings.loadScheduling();
-      final long writes = app.writeParallelism().orElseThrow() - workers.activeCount(Kind.WRITE);
-      final long designs = app.readOnlyParallelism().orElseThrow()
-          - workers.activeCount(Kind.DESIGN);
-      if ((writes <= 0 && designs <= 0) || !startup.ready()) {
+      final int slots = app.writeParallelism().orElseThrow() - workers.activeCount();
+      if (slots <= 0 || !startup.ready()) {
         return;
       }
-      final List<TicketWorkCandidate> candidates =
-          queue.scan(app, Instant.now(), workers::isActive);
-      schedule(candidates, Kind.WRITE, writes);
-      schedule(candidates, Kind.DESIGN, designs);
+      schedule(queue.scan(app, Instant.now(), workers::isActive), slots);
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not schedule ticket work", e);
     }
   }
 
-  private void schedule(List<TicketWorkCandidate> candidates, Kind kind, long slots) {
-    if (slots <= 0) {
-      return;
-    }
+  private void schedule(List<TicketWorkCandidate> candidates, int slots) {
     final List<TicketWorkCandidate> waiting = new ArrayList<>(candidates);
-    waiting.removeIf(candidate -> candidate.kind() != kind);
     while (slots > 0 && !waiting.isEmpty()) {
       final TicketWorkCandidate candidate =
-          TicketWorkOrder.next(waiting, afterBoard.getOrDefault(kind, "")).orElseThrow();
+          TicketWorkOrder.next(waiting, afterBoard).orElseThrow();
       waiting.remove(candidate);
       if (workers.start(candidate)) {
         slots--;
         if (TicketWorkOrder.rotatesAcrossBoards(candidate)) {
-          afterBoard.put(kind, candidate.board().id());
+          afterBoard = candidate.board().id();
         }
       }
     }

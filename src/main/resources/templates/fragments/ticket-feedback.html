@@ -19,20 +19,19 @@
   </section>
   <section th:replace="~{fragments/ticket-feedback :: testGoals}"></section>
   <section id="memory-proposals" class="settings-group"
-           th:if="${memoryCounts != null or memoryError != null}">
-    <h2 th:if="${memoryCounts != null}"
-        th:text="|Reviewed memories ${memoryCounts.reviewed}/${memoryCounts.total}|"></h2>
-    <p class="settings-note" th:if="${memoryCounts?.total > 0}">
-      Review is optional. Only accepted memories become available to future AI runs.
-      <a th:href="@{/r/{id}/memories/history(id=${board.id})}">Review history</a>
+           th:if="${productCounts != null or knowledgeError != null}">
+    <h2 th:if="${productCounts != null}"
+        th:text="|Product knowledge reviewed ${productCounts.reviewed}/${productCounts.total}|"></h2>
+    <p class="settings-note" th:if="${productCounts?.total > 0}">
+      Review is optional. Only accepted suggestions change Product knowledge.
+      <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}">Review history</a>
     </p>
-    <p class="ticket-notice" role="status" th:if="${memoryNotice != null}" th:text="${memoryNotice}"></p>
-    <p class="board-form-error" role="alert" th:if="${memoryError != null}" th:text="${memoryError}"></p>
-    <th:block th:each="review : ${memoryReviews}"
-              th:with="token=${ticketToken}, returnTicket=${editorTicket.id.value},
-                       draft=${review.suggestion().id() == draftProposal},
-                       body=${draft ? draftBody : null}">
-      <section th:replace="~{fragments/memories :: review}"></section>
+    <p class="ticket-notice" role="status" th:if="${knowledgeNotice != null}" th:text="${knowledgeNotice}"></p>
+    <p id="knowledge-error" class="board-form-error" role="alert" th:if="${knowledgeError != null}" th:text="${knowledgeError}"></p>
+    <details th:replace="~{fragments/knowledge-review :: unsaved}"></details>
+    <th:block th:each="review : ${productReviews}"
+              th:with="token=${ticketToken}, returnTicket=${editorTicket.id.value}">
+      <section th:replace="~{fragments/knowledge-review :: review}"></section>
     </th:block>
   </section>
   <th:block th:if="${runTimes != null}">

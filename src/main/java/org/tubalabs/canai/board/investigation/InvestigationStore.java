@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -72,7 +73,7 @@ public final class InvestigationStore {
     return item;
   }
 
-  private synchronized void invalidate(UUID id) {
+  synchronized void invalidate(UUID id) {
     summaries.remove(id);
   }
 
@@ -86,27 +87,38 @@ public final class InvestigationStore {
       final Card cached = summaries.get(id);
       cards.add(cached == null ? summarize(header(id)) : cached);
     }
-    return cards.stream().sorted(Comparator.comparing(Card::activity).reversed()).toList();
+    return cards.stream().sorted(Comparator
+        .comparing((Card card) -> !card.item().archived() && card.answers().isEmpty())
+        .thenComparing(Card::activity, Comparator.reverseOrder())
+        .thenComparing(card -> card.item().id())).toList();
   }
 
   private Card summarize(InvestigationDbo item) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
     final List<UUID> answers = new ArrayList<>();
-    Instant activity = item.modified();
-    boolean running = false;
+    Instant archiveActivity = item.modified();
+    Instant lastAnswer = item.created();
+    Optional<ExchangeDbo> latest = Optional.empty();
     for (final TurnDbo turn : turns) {
       final ExchangeDbo exchange = exchanges.latest(turn);
       final Instant last = exchange.completed().orElse(exchange.started());
-      if (last.isAfter(activity)) {
-        activity = last;
+      if (last.isAfter(archiveActivity)) {
+        archiveActivity = last;
       }
-      running = exchange.status() == Status.RUNNING;
+      latest = Optional.of(exchange);
       if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
+        lastAnswer = exchange.completed().orElse(lastAnswer);
       }
     }
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers));
-    if (!running) {
+    final Instant activity = item.archived() ? archiveActivity : lastAnswer;
+    final Optional<TurnDbo> review = turns.isEmpty() ? Optional.empty()
+        : Optional.of(turns.getLast()).filter(turn -> turn.kind() != Kind.CHAT);
+    final String revision = Conversation.revision(item, latest,
+        review.isPresent() ? receipts.list(review.get()) : List.of(),
+        review.isPresent() && attempts.hasPending(review.get()));
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision);
+    if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
     return card;
@@ -177,7 +189,8 @@ public final class InvestigationStore {
     summaries.remove(id);
   }
 
-  public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers) {
+  public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
+                     String revision) {
     public String when() {
       return DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault())
           .format(activity);

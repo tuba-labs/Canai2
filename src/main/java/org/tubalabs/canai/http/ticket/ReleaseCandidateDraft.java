@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket;
 
 import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.AccessLevel;
@@ -29,15 +30,14 @@ final class ReleaseCandidateDraft {
       Instant openedAt, String sourceBranch) {
     final ReleaseCandidateDraft draft = new ReleaseCandidateDraft(UUID.randomUUID(), candidateId,
         openedAt, sourceBranch);
-    session.setAttribute(attribute(board, draft.key()), draft);
+    TicketDraftSession.get(session).release(board, draft);
     return draft;
   }
 
   static ReleaseCandidateDraft require(HttpSession session, String board, UUID key) {
-    if (session.getAttribute(attribute(board, key)) instanceof ReleaseCandidateDraft draft) {
-      return draft;
-    }
-    throw new ResponseStatusException(HttpStatus.CONFLICT, "Reopen the Release Candidate form.");
+    return TicketDraftSession.get(session).release(board, key)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+            "Reopen the Release Candidate form."));
   }
 
   String suggestedTag() {
@@ -51,7 +51,7 @@ final class ReleaseCandidateDraft {
     return registered;
   }
 
-  private static String attribute(String board, UUID key) {
-    return ReleaseCandidateDraft.class.getName() + "." + board + "." + key;
+  synchronized Optional<TicketId> registered() {
+    return Optional.ofNullable(registered);
   }
 }

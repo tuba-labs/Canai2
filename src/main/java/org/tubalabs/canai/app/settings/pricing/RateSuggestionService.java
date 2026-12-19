@@ -51,7 +51,7 @@ public class RateSuggestionService {
         .filter(Objects::nonNull).map(AIModel::modelName).distinct().toList();
     final String prompt = prompts.modelPricing(json.writeValueAsString(Map.of(
         "harness", id, "model", model, "availableModels", models, "subscription", subscription)));
-    final Path directory = runtime.path().resolve("runs/pricing")
+    final Path directory = runtime.runs().resolve("pricing")
         .resolve(UUID.randomUUID().toString());
     final Path workspace = Files.createDirectories(directory.resolve("workspace"));
     final EngineChoice choice = new EngineChoice(id, model.isEmpty() ? null : new AIModel(model),
@@ -64,7 +64,7 @@ public class RateSuggestionService {
     try {
       reply = HarnessRun.await(run, timeout).response();
     } catch (final AgentException e) {
-      run.cancel();
+      runs.cancel(run);
       throw e;
     }
     return RateSuggestion.parse(json, reply, id, model);

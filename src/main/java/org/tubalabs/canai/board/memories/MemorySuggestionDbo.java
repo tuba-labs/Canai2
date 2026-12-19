@@ -34,7 +34,7 @@ public record MemorySuggestionDbo(
       throw new IllegalArgumentException("The review must belong to the originating ticket.");
     }
     if (sequence < 1) {
-      throw new IllegalArgumentException("A memory suggestion needs an arrival sequence.");
+      throw new IllegalArgumentException("A suggestion needs an arrival sequence.");
     }
   }
 

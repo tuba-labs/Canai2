@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -19,10 +20,11 @@ import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
-import org.tubalabs.canai.board.prompts.context.InvestigationContext;
+import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -45,8 +47,12 @@ class InvestigationRunner {
   private final InvestigationLogs logs;
   private final HarnessRunManager runs;
 
+  record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
+                 Runnable discard) {
+  }
+
   UUID run(BoardBaseDbo board, InvestigationStore store, Conversation chat,
-      Consumer<String> progress) throws IOException {
+      Updates updates) throws IOException {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
     final boolean fork = turn.kind() != Kind.CHAT;
@@ -66,16 +72,19 @@ class InvestigationRunner {
     final Investigation input = new Investigation(branch, commit,
         previous.flatMap(ExchangeDbo::commit), store.references(chat, fork),
         instructions(turn.kind(), latest.text()));
-    final RenderedPrompt rendered = prompts.forBoard(board).render(fork
-        ? PromptType.INVESTIGATION_TO_TICKETS : PromptType.INVESTIGATION, input);
-    final String prompt = !fork && thread.isPresent() ? InvestigationContext.followUp(input)
-        : rendered.text();
-    store.exchanges().prepare(turn, branch, commit, choice, prompt);
-    progress.accept(fork ? "Drafting tickets…" : "Investigating " + branch + "…");
-    final HarnessRequest request = new HarnessRequest(choice, prompt, checkout,
+    final BoardPromptService service = prompts.forBoard(board);
+    final RenderedPrompt rendered = !fork && thread.isPresent()
+        ? service.investigationFollowUp(input)
+        : service.render(fork ? PromptType.INVESTIGATION_TO_TICKETS : PromptType.INVESTIGATION,
+            input);
+    store.exchanges().prepare(turn, branch, commit, choice, rendered.text());
+    updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
+        fork ? "Drafting tickets…" : "Investigating " + branch + "…"));
+    final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout,
         logs.directory(board, turn.investigationId()).resolve(latest.attempt().id().toString()),
-        HarnessRequest.Access.READ_ONLY, update -> progress.accept(update.message()), thread);
-    final HarnessResult result = invoke(board, harness, request);
+        HarnessRequest.Access.READ_ONLY, updates.progress(),
+        thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
+    final HarnessResult result = invoke(board, harness, request, updates.discard());
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {
@@ -92,7 +101,8 @@ class InvestigationRunner {
     return id;
   }
 
-  private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request) {
+  private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard) {
     if (Thread.currentThread().isInterrupted()) {
       throw new AgentException("Investigation stopped.");
     }
@@ -100,6 +110,7 @@ class InvestigationRunner {
     try {
       return HarnessRun.await(run, harness.runTimeout());
     } catch (final AgentException e) {
+      discard.run();
       run.cancel();
       run.completion().handle((value, failure) -> null).toCompletableFuture().join();
       throw e;

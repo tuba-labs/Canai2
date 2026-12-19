@@ -1,18 +1,24 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
-import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Kind;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 
@@ -20,17 +26,28 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 @Slf4j
 class TicketWorkers {
   private final BoardTicketWorkflow workflow;
+  private final RestartAdmission admission;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-  // The engine serializes polling and shutdown. Workers do not access this map.
-  private final Map<Key, Active> running = new HashMap<>();
+  // A board snapshot must not span removal of a finished worker and admission of its successor.
+  private final Map<Key, Active> running = Collections.synchronizedMap(new HashMap<>());
+
+  Set<TicketId> activeTickets(String board) {
+    final Set<TicketId> tickets = new HashSet<>();
+    running.forEach((key, active) -> {
+      if (key.boardId().equals(board) && !active.future().isDone()) {
+        tickets.add(key.ticketId());
+      }
+    });
+    return Set.copyOf(tickets);
+  }
 
   boolean draining() {
     return executor.isShutdown();
   }
 
-  long activeCount(Kind kind) {
-    return running.values().stream().filter(active -> active.kind() == kind).count();
+  int activeCount() {
+    return running.size();
   }
 
   boolean isActive(Key key) {
@@ -53,9 +70,14 @@ class TicketWorkers {
   }
 
   boolean start(TicketWorkCandidate candidate) {
+    final Optional<Permit> reservation = admission.worker();
+    if (reservation.isEmpty()) {
+      return false;
+    }
+    final Permit permit = reservation.orElseThrow();
+    boolean submitted = false;
     try {
-      final Optional<TicketLeaseDbo> lease =
-          workflow.claim(candidate, instance);
+      final Optional<TicketLeaseDbo> lease = workflow.claim(candidate, instance);
       if (lease.isEmpty()) {
         return false;
       }
@@ -66,13 +88,24 @@ class TicketWorkers {
           candidate.store().leases().release(lease.orElseThrow());
           return false;
         }
-        running.put(candidate.key(), new Active(execution, candidate.kind(),
-            executor.submit(() -> perform(execution, candidate))));
+        final FutureTask<Void> task = new FutureTask<>(() -> perform(execution, candidate), null);
+        // Cancellation can mark a Future done before run starts or while it is still unwinding.
+        executor.execute(() -> {
+          try (permit) {
+            task.run();
+          }
+        });
+        submitted = true;
+        running.put(candidate.key(), new Active(execution, task));
       }
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
       return false;
+    } finally {
+      if (!submitted) {
+        permit.close();
+      }
     }
   }
 
@@ -104,6 +137,6 @@ class TicketWorkers {
     executor.shutdownNow();
   }
 
-  private record Active(TicketExecution execution, Kind kind, Future<?> future) {
+  private record Active(TicketExecution execution, Future<?> future) {
   }
 }

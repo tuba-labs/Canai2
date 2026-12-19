@@ -9,6 +9,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,26 +28,33 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
 
 @Controller
 @RequestMapping("/r/{id}/investigations")
 @RequiredArgsConstructor
+@Slf4j
 class InvestigationController {
   private final BoardBaseService boards;
   private final StartupChecks startup;
   private final InvestigationManager investigations;
   private final InvestigationStream stream;
+  private final BoardSettingsManager settings;
 
   @ModelAttribute("board")
   BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
@@ -75,12 +83,53 @@ class InvestigationController {
             .filter(entry -> entry.item().archived()).toList());
   }
 
+  @PostMapping("/archive")
+  String archiveSelected(@ModelAttribute("board") BoardBaseDbo board,
+      @RequestParam(defaultValue = "") List<String> selected, RedirectAttributes redirect) {
+    int skipped = 0;
+    int failed = 0;
+    for (final InvestigationSelection check : InvestigationSelection.parse(selected)) {
+      try {
+        investigations.room(board, check.id()).archive(check.revision());
+      } catch (final InvestigationConflict | NoSuchElementException e) {
+        skipped++;
+      } catch (final IOException e) {
+        log.error("Could not archive investigation {} on board {}", check.id(), board.id(), e);
+        failed++;
+      }
+    }
+    if (skipped + failed > 0) {
+      final String changed = skipped == 0 ? "" : "Skipped " + skipped
+          + " changed, running or missing " + noun(skipped) + ". ";
+      final String unavailable = failed == 0 ? "" : "Could not archive " + failed
+          + " " + noun(failed) + ". Check the application log.";
+      redirect.addFlashAttribute("ticketActionError", (changed + unavailable).strip());
+    }
+    return "redirect:/r/{id}/";
+  }
+
+  private static String noun(int count) {
+    return count == 1 ? "investigation" : "investigations";
+  }
+
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       HttpSession session) throws IOException {
     return new ModelAndView("board/investigation")
         .addObject("chat", investigations.room(board, key).read().header())
+        .addObject("ticketDefaults", ticketDefaults(board))
+        .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
+        .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
         .addObject("ticketToken", FormToken.forSession(session));
+  }
+
+  private BoardSettingsDbo ticketDefaults(BoardBaseDbo board) {
+    try {
+      return settings.loadTicketDefaults(board);
+    } catch (final IOException | IllegalStateException e) {
+      log.warn("Could not load ticket defaults for board {}", board.id(), e);
+      return BoardSettingsDbo.builder().build();
+    }
   }
 
   @GetMapping(value = "/{key}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

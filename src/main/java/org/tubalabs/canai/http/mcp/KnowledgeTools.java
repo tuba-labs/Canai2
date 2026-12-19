@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
@@ -24,7 +25,8 @@ final class KnowledgeTools implements BoardToolSet {
   public void register(StatelessSyncSpecification server, BoardBaseDbo board) {
     for (final KnowledgeTool tool : KnowledgeTool.values()) {
       server.toolCall(tool.definition(), (context, request) -> call(board, tool,
-          request.arguments(), (String) context.get(BoardMcpController.REVISION)));
+          request.arguments(), BoardMcpController.scope(context).flatMap(Scope::revision)
+              .orElse("")));
     }
   }
 

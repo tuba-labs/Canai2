@@ -103,7 +103,8 @@ function Test-Port($portNumber) {
 function Start-App($jar, $portNumber, $logs, $commit) {
     if (Test-Port $portNumber) { throw "Port $portNumber is already in use." }
     $arguments = @('-jar', (Quote-Argument $jar), "--server.port=$portNumber",
-        '--spring.application.admin.enabled=true', '--spring.jmx.enabled=true')
+        '--spring.application.admin.enabled=true', '--spring.jmx.enabled=true',
+        (Quote-Argument "--canai.console-log-directory=$logs"))
     $process = Start-Process -FilePath $java -ArgumentList $arguments -WorkingDirectory $checkout `
         -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'app.log') `
         -RedirectStandardError (Join-Path $logs 'app-errors.log') -PassThru

@@ -36,6 +36,14 @@
          th:attr="aria-current=${active == 'settings' ? 'page' : null}">App settings</a>
     </nav>
   </div>
+  <div id="restart-notice" role="status" aria-live="polite" aria-atomic="true"
+       th:hidden="${restart.heading.isEmpty()}"
+       th:attr="data-phase=${restart.status.phase.name()},data-instance=${restart.status.instance},
+                data-status=@{/restart/status},data-session=@{/restart/session}">
+    <strong th:text="${restart.heading}"></strong>
+    <span th:text="${restart.detail}"></span>
+  </div>
+  <script type="module" th:src="@{/restart.js}"></script>
   <script type="module" th:unless="${#lists.isEmpty(installedHarnesses)}"
           th:src="@{/harness-quotas.js}"></script>
 </header>

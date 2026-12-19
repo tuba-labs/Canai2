@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.investigation;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -26,25 +28,34 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
-import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
 /** Each reviewed draft has an independent receipt, including across interrupted batch saves. */
 @RequiredArgsConstructor
 public final class InvestigationPromotion {
+  public static final TicketPriority PRIORITY = TicketPriority.MEDIUM;
+
   private final InvestigationStore store;
   private final TicketGitRepoStorage tickets;
 
-  public void create(Conversation chat, UUID turnId, List<Selection> selected, String user)
-      throws IOException {
-    final Turn turn = chat.latest().filter(t -> t.message().id().equals(turnId))
-        .orElseThrow(() -> new InvestigationConflict("Reopen the latest ticket suggestions."));
+  public List<TicketId> create(Conversation chat, UUID turnId, List<? extends Review> selected,
+      String user) throws IOException {
+    final Turn turn = chat.suggestions(turnId);
+    if (selected == null || selected.isEmpty()
+        || selected.stream().anyMatch(java.util.Objects::isNull)) {
+      throw new IllegalArgumentException("Select at least one valid ticket proposal.");
+    }
+    final List<Review> ordered = new ArrayList<>(selected);
+    ordered.sort(Comparator.comparingInt(Review::number));
     synchronized (tickets.dependencies()) {
-      promote(chat, turn, selected, user);
+      try {
+        return promote(chat, turn, ordered, user);
+      } finally {
+        store.invalidate(chat.header().id());
+      }
     }
   }
 
-  private void promote(Conversation chat, Turn turn, List<Selection> selected, String user)
+  private List<TicketId> promote(Conversation chat, Turn turn, List<Review> ordered, String user)
       throws IOException {
     final Map<Integer, PromotionDbo> receipts = new HashMap<>();
     for (final PromotionDbo record : turn.promotions()) {
@@ -53,128 +64,97 @@ public final class InvestigationPromotion {
       }
     }
     final Optional<PromotionAttempt> pending = store.attempts.pending(turn.message());
-    if (selected == null || selected.stream().anyMatch(java.util.Objects::isNull)) {
-      throw new IllegalArgumentException("Select valid ticket proposals.");
-    }
-    final List<Selection> ordered = selected.stream()
-        .sorted(Comparator.comparingInt(Selection::number)).toList();
-    if (pending.isPresent() && !ordered.equals(turn.pending())) {
-      throw new InvestigationConflict("Resume the previously reviewed selection first.");
-    }
-    final UUID investigation = chat.header().id();
-    final PromotionTargets targets = new PromotionTargets(tickets, investigation);
-    validate(chat, turn, ordered, receipts, targets);
+    final PromotionTargets targets = new PromotionTargets(tickets, chat.header().id());
     final PromotionAttempt attempt;
     if (pending.isPresent()) {
       attempt = pending.get();
-      if (tickets.batches().complete(attempt.id())) {
-        store.attempts.finish(turn.message(), attempt.id());
-        return;
+      if (!ordered.equals(attempt.items().stream().map(Item::selection).toList())) {
+        throw new InvestigationConflict("Resume the previously reviewed selection first.");
       }
     } else {
+      validate(chat, turn, ordered, receipts, targets);
       final List<Item> items = ordered.stream()
           .filter(edit -> !published(receipts.get(edit.number())))
-          .map(edit -> new Item(receipts.getOrDefault(edit.number(), new PromotionDbo(
-              turn.message().id(), UUID.randomUUID(), edit.number(),
-              tickets.tickets().newDraftId(), false)), edit)).toList();
-      if (items.isEmpty()) {
-        return;
-      }
+          .map(edit -> item(turn, edit, receipts.get(edit.number()))).toList();
       attempt = new PromotionAttempt(UUID.randomUUID(), items);
-      store.attempts.begin(turn.message(), attempt);
-    }
-    for (final Item item : attempt.items()) {
-      final PromotionDbo receipt = receipts.getOrDefault(item.selection().number(), item.receipt());
-      if (!receipt.id().equals(item.receipt().id())) {
-        throw new InvestigationConflict("Review changed promotion receipts.");
-      }
-      final List<TicketId> required = item.selection().dependsOn().stream()
-          .map(number -> receipts.get(number).ticketId()).toList();
-      final Optional<UUID> batch = Optional.of(attempt.id());
-      final TicketId id = targets.resolve(receipt, batch).orElseGet(() ->
-          publish(chat, turn, item.selection(), receipt, required, batch, user));
-      final PromotionDbo saved = receipt.toBuilder().ticketId(id).published(true).build();
-      store.receipts.save(turn.message(), saved);
-      receipts.put(saved.number(), saved);
-      if (!tickets.dependencies().list(id).equals(
-          required.stream().sorted(Comparator.comparing(TicketId::value)).toList())
-          || tickets.origins().find(id, receipt.id()).filter(origin ->
-          origin.investigationId().equals(investigation) && origin.batch().equals(batch)).isEmpty()
-          || tickets.metadata(id).ready()) {
-        throw new InvestigationConflict("Review incomplete ticket " + id + " before resuming.");
+      if (!items.isEmpty()) {
+        store.attempts.begin(turn.message(), attempt);
       }
     }
-    tickets.batches().publish(attempt.id());
-    store.attempts.finish(turn.message(), attempt.id());
+    if (!attempt.items().isEmpty()) {
+      new PromotionPublisher(store, tickets, targets).publish(chat, turn, attempt, receipts, user);
+    }
+    return ordered.stream().map(edit -> receipts.get(edit.number()).ticketId()).toList();
+  }
+
+  private Item item(Turn turn, Review review, PromotionDbo previous) {
+    final Optional<Registration> editor = review instanceof Registration form
+        ? Optional.of(form) : Optional.empty();
+    final PromotionDbo receipt = previous != null ? previous : new PromotionDbo(
+        turn.message().id(), UUID.randomUUID(), review.number(),
+        editor.map(form -> form.rewrite().candidate()).orElseGet(tickets.tickets()::newDraftId),
+        false);
+    return new Item(receipt, review.selection(), editor);
   }
 
   private static boolean published(PromotionDbo receipt) {
     return receipt != null && receipt.published();
   }
 
-  private void validate(Conversation chat, Turn turn, List<Selection> ordered,
+  private void validate(Conversation chat, Turn turn, List<Review> ordered,
       Map<Integer, PromotionDbo> receipts, PromotionTargets targets) {
-    if (ordered.isEmpty()) {
-      throw new IllegalArgumentException("Select at least one ticket.");
-    }
     final Set<Integer> seen = new HashSet<>();
-    for (final Selection edit : ordered) {
-      if (edit.number() < 1 || edit.number() > turn.proposals().size()
-          || !seen.add(edit.number())) {
-        throw new IllegalArgumentException("Check duplicate or invalid proposal numbers.");
+    for (final Review review : ordered) {
+      final Selection edit = review.selection();
+      turn.proposal(edit.number());
+      if (!seen.add(edit.number())) {
+        throw new IllegalArgumentException("Check duplicate proposal numbers.");
       }
-      edit.validate(chat);
-      if (published(receipts.get(edit.number()))) {
-        targets.resolve(receipts.get(edit.number()), Optional.empty());
-      }
+      final boolean registered = published(receipts.get(edit.number()));
+      final List<TicketId> links = new ArrayList<>();
       final Set<Integer> unique = new HashSet<>();
       for (final int number : edit.dependsOn()) {
         if (number <= 0 || number >= edit.number() || !unique.add(number)) {
           throw new IllegalArgumentException("Choose distinct earlier prerequisites.");
         }
-        if (!seen.contains(number)) {
-          final PromotionDbo previous = receipts.get(number);
-          if (!published(previous)) {
-            throw new IllegalArgumentException("Ticket " + edit.number() + " requires ticket "
-                + number + ". Include it or change Depends on.");
-          }
-          targets.resolve(previous, Optional.empty());
-          tickets.batches().pending(previous.ticketId()).ifPresent(reason -> {
-            throw new InvestigationConflict(reason);
-          });
+        final PromotionDbo previous = receipts.get(number);
+        if (published(previous)) {
+          links.add(targets.resolve(previous, Optional.empty()).orElseThrow());
+        } else if (!seen.contains(number)) {
+          throw new IllegalArgumentException("Ticket " + edit.number() + " requires ticket "
+              + number + ". Include it or change Depends on.");
         }
+      }
+      if (registered) {
+        targets.resolve(receipts.get(edit.number()), Optional.empty());
+        continue;
+      }
+      if (review instanceof Registration editor) {
+        if (editor.rewrite().registered().isPresent()) {
+          throw new InvestigationConflict("This draft has already been registered.");
+        }
+        links.addAll(editor.links());
+        edit.validate(chat, editor.uploads());
+      } else {
+        edit.validate(chat, List.of());
+      }
+      if (!links.isEmpty()) {
+        tickets.dependencies().validateNew(links);
       }
     }
   }
 
-  private TicketId publish(Conversation chat, Turn turn, Selection edit, PromotionDbo receipt,
-      List<TicketId> required, Optional<UUID> batch, String user) {
-    final UUID id = chat.header().id();
-    final Proposal proposal = turn.proposals().get(edit.number() - 1);
-    final List<TicketAttachmentUpload> copies = new ArrayList<>();
-    final Map<UUID, UUID> references = new HashMap<>();
-    for (final UUID fileId : edit.attachmentIds()) {
-      final InvestigationFileDbo file = chat.file(fileId);
-      final UUID copy = UUID.randomUUID();
-      references.put(fileId, copy);
-      copies.add(new TicketAttachmentUpload(copy, file.name(), file.mediaType(),
-          () -> store.open(id, file)));
+  public sealed interface Review permits Selection, Registration {
+    Selection selection();
+
+    default int number() {
+      return selection().number();
     }
-    final TicketDraft draft = new TicketDraft(edit.title(), rewrite(edit.text(), references),
-        TicketPriority.MEDIUM, false, proposal.designEngine().toChoice(),
-        proposal.implementationEngine().toChoice(), "", Optional.of(receipt.ticketId()));
-    final List<String> goals = edit.goals().stream().map(goal -> rewrite(goal, references)).toList();
-    return tickets.register(draft, edit.categories(), goals, copies, user, List.of(),
-        Optional.of(new Origin(id, receipt.id(), batch)), required).id();
   }
 
-  private static String rewrite(String text, Map<UUID, UUID> references) {
-    String result = text;
-    for (final Map.Entry<UUID, UUID> entry : references.entrySet()) {
-      result = result.replace("${attachment:" + entry.getKey() + "}",
-          "${attachment:" + entry.getValue() + "}");
-    }
-    return result;
+  public record Registration(Selection selection, TicketDraft draft, List<TicketId> links,
+                             List<TicketAttachmentUpload> uploads, TicketRewriteDraft rewrite)
+      implements Review {
   }
 
   public static final class ProposalNumber extends JsonDeserializer<Integer> {
@@ -191,8 +171,10 @@ public final class InvestigationPromotion {
   public record Selection(@JsonDeserialize(using = ProposalNumber.class) int number,
                           String title, String text, List<String> goals,
                           List<String> categories, Set<UUID> attachmentIds,
+                          @JsonProperty(required = true)
                           @JsonDeserialize(contentUsing = ProposalNumber.class)
-                          List<Integer> dependsOn) {
+                          List<Integer> dependsOn, boolean ready, boolean skipDesign)
+      implements Review {
     public Selection {
       goals = List.copyOf(goals);
       categories = List.copyOf(categories);
@@ -200,15 +182,22 @@ public final class InvestigationPromotion {
       dependsOn = List.copyOf(dependsOn);
     }
 
-    private void validate(Conversation chat) {
+    @Override
+    public Selection selection() {
+      return this;
+    }
+
+    private void validate(Conversation chat, List<TicketAttachmentUpload> uploads) {
       TicketFields.title(title);
       categories.forEach(MemoryCategoryName::require);
       if (goals.stream().anyMatch(String::isBlank)) {
         throw new IllegalArgumentException("Check the testable goals.");
       }
-      if (text.isBlank() || !attachmentIds.containsAll(TicketAttachmentReferences.in(text))
+      final Set<UUID> available = new HashSet<>(attachmentIds);
+      if (uploads.stream().anyMatch(upload -> !available.add(upload.id()))
+          || text.isBlank() || !available.containsAll(TicketAttachmentReferences.in(text))
           || goals.stream().anyMatch(goal ->
-              !attachmentIds.containsAll(TicketAttachmentReferences.in(goal)))
+              !available.containsAll(TicketAttachmentReferences.in(goal)))
           || !chat.files().map(InvestigationFileDbo::id).toList().containsAll(attachmentIds)) {
         throw new IllegalArgumentException("Check the description and selected files.");
       }

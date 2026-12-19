@@ -20,4 +20,8 @@ public final class CanaiRuntimeDirectory {
   public Path path() {
     return path;
   }
+
+  public Path runs() {
+    return path.resolve("runs");
+  }
 }

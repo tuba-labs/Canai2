@@ -1,0 +1,53 @@
+package org.tubalabs.canai.http.ticket;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Registration;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+
+/** Identifies a suggestion without putting its text or attachment data in the URL. */
+record TicketSuggestionSource(UUID investigation, UUID turn, Integer proposal, String revision,
+                              Boolean reviewed, List<Integer> prerequisites) {
+  List<Integer> selected(List<Integer> defaults) {
+    if (!Boolean.TRUE.equals(reviewed)) {
+      return defaults;
+    }
+    return prerequisites == null ? List.of() : List.copyOf(prerequisites);
+  }
+
+  boolean present() {
+    if (investigation == null && turn == null && proposal == null && revision == null) {
+      return false;
+    }
+    if (investigation == null || turn == null || proposal == null || revision == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incomplete ticket suggestion.");
+    }
+    return true;
+  }
+
+  TicketId register(InvestigationRoom room, TicketDraft draft, List<String> categories,
+      TicketRegistrationChildren children, TicketRewriteDraft pending, String user,
+      List<TicketId> links) throws IOException {
+    try {
+      final List<Integer> numbers = selected(room.read().suggestions(turn).proposal(proposal)
+          .dependsOn());
+      final Selection selection = new Selection(proposal, draft.title(), draft.text(),
+          children.goalTexts(), categories, children.retained(), numbers, draft.ready(),
+          draft.skipDesign());
+      final Registration edit = new Registration(selection, draft, links, children.uploads(),
+          pending);
+      return room.promote(revision, turn, List.of(edit), user).getFirst();
+    } catch (final NoSuchElementException e) {
+      throw new InvestigationConflict("Suggestion unavailable.", e);
+    }
+  }
+}

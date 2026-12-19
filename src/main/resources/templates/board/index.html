@@ -20,11 +20,14 @@
         <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
                th:text="${activeRelease.title}"></a></h2>
         <p th:switch="${phase}">
-          <strong th:case="'PREPARING_RELEASE'">Preparing deployment</strong>
+          <strong th:case="'PREPARING_RELEASE'"
+                  th:text="${releaseRunning ? 'Preparing deployment' : 'Waiting for deployment preparation'}"></strong>
           <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
           <strong th:case="'AWAITING_ACCEPTANCE'">Awaiting acceptance</strong>
-          <strong th:case="'ARCHIVING'">Archiving tickets</strong>
-          <strong th:case="*">Tagging release</strong>
+          <strong th:case="'ARCHIVING'"
+                  th:text="${releaseRunning ? 'Archiving tickets' : 'Waiting for archiving'}"></strong>
+          <strong th:case="'RELEASING'"
+                  th:text="${releaseRunning ? 'Tagging release' : 'Waiting for release tagging'}"></strong>
         </p>
         <p class="settings-note">
           <code th:text="${release.sourceBranch}"></code> &rarr; <code th:text="${release.targetBranch}"></code>
@@ -67,14 +70,14 @@
          th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
       <button id="running-toggle" class="secondary-action" type="button" hidden
               aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
-              th:with="running=${ticketsByStatus['RUNNING']}, count=${running == null ? 0 : #lists.size(running)}"
-              th:text="|Running: ${count} ${count == 1 ? 'ticket' : 'tickets'}|"></button>
+              th:with="queued=${#maps.size(runningTickets.queued)}"
+              th:text="|Running: ${runningTickets.activeCount()} · Queued: ${queued}|"></button>
       <button id="toggle-investigations" class="secondary-action" type="button" hidden
               aria-controls="investigations-lane" aria-expanded="true" th:unless="${ticketLoadError}">
         <span>Investigations</span>
         <b aria-live="polite" title="Unseen answers">0</b>
       </button>
-      <a class="secondary-action" th:href="@{/r/{id}/memories(id=${board.id})}">Memories</a>
+      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
       <div class="board-project-actions">
         <a class="secondary-action" th:href="${intellijUrl}"
@@ -100,7 +103,7 @@
     Could not load tickets for this board.
   </p>
   <th:block th:unless="${ticketLoadError}"
-            th:with="placement=${runningPlacement.name()}, running=${ticketsByStatus['RUNNING']}">
+            th:with="placement=${runningPlacement.name()}, running=${runningTickets.tickets}">
     <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->
     <div class="board-running" th:unless="${placement == 'SWIMLANE'}" hidden></div>
     <th:block th:if="${placement == 'SWIMLANE'}">
@@ -112,22 +115,50 @@
       </th:block>
       <section class="lane" id="investigations-lane" data-stage="INVESTIGATIONS">
         <h2>Investigations</h2>
-        <div class="lane-toolbar">
+        <div class="lane-toolbar" role="group" aria-label="Investigation actions">
           <form method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
             <input type="hidden" name="ticketToken" th:value="${ticketToken}">
             <button type="submit" class="secondary-action">+ New investigation</button>
           </form>
-          <a class="secondary-action" th:href="@{/r/{id}/investigations/archive(id=${board.id})}">Archive</a>
+          <a class="secondary-action"
+             th:href="@{/r/{id}/investigations/archive(id=${board.id})}">View archive</a>
+          <button th:replace="~{fragments/tickets :: selectAll}"></button>
+          <details id="investigations-menu" class="selection-menu" hidden>
+            <summary th:replace="~{fragments/tickets :: selectionMenu('investigations')}"></summary>
+            <form id="investigation-actions" class="ticket-options" method="post"
+                  th:action="@{/r/{id}/investigations/archive(id=${board.id})}">
+              <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+              <p aria-live="polite">0 selected</p>
+              <button type="submit" disabled>Archive</button>
+            </form>
+          </details>
         </div>
         <p th:if="${investigationError}" class="board-form-error">Could not load investigations.</p>
         <div class="ticket-list">
-          <a th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
-             class="investigation-card" th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
-            <strong th:text="${entry.item.title}"></strong>
-            <b hidden th:attr="data-chat=${entry.item.id},data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
-            <span th:text="|${entry.turns} ${entry.turns == 1 ? 'turn' : 'turns'} · ${entry.when()}|"></span>
-            <b th:if="${investigationManager.running(board, entry.item.id)}">Working…</b>
-          </a>
+          <div th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
+               class="investigation-choice"
+               th:with="activity=${investigationManager.progress(board, entry.item.id).orElse(null)},
+                        working=${activity != null}">
+            <a class="investigation-card"
+               th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
+              <strong th:text="${entry.item.title}"></strong>
+              <b hidden th:attr="data-chat=${entry.item.id},
+                                 data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
+              <span th:with="unit=${entry.turns == 1 ? 'turn' : 'turns'}"
+                    th:text="|${entry.turns} ${unit} · ${entry.when()}|"></span>
+              <div class="ticket-card-progress" th:if="${working}"
+                   th:with="percent=${activity.percent.isPresent() ? activity.percent.getAsInt() : null}">
+                <b th:text="${percent == null ? 'Working…' : 'Working… · ~' + percent + '%'}"></b>
+                <progress max="100" th:attr="value=${percent},
+                          aria-label=|${entry.item.title} investigation progress|"
+                          th:title="${percent != null ? 'Estimated ' + percent + '%' : null}"></progress>
+              </div>
+            </a>
+            <input type="checkbox" autocomplete="off" hidden th:disabled="${working}"
+                   form="investigation-actions" name="selected"
+                   th:value="|${entry.item.id}:${entry.revision}|"
+                   th:attr="aria-label=|Select investigation ${entry.item.title}|">
+          </div>
         </div>
       </section>
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>

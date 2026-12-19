@@ -1,130 +1,124 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<section class="settings-group memory-review" th:fragment="review"
+<details th:fragment="unsaved" th:if="${draftEdit != null and !draftEdit.body().isBlank()
+         and (draftEdit.mode().name() == 'MERGE' or draftEdit.mode().name() == 'NEW')}">
+  <summary>Submitted draft</summary>
+  <pre th:text="${draftEdit.body()}"></pre>
+</details>
+<section class="settings-group knowledge-review" th:attr="data-summary=${summary}" th:fragment="review"
          th:if="${review != null}"
          th:with="suggestion=${review.suggestion()}, proposal=${suggestion.proposal()},
                   publication=${suggestion.publication().orElse(null)},
                   saved=${review.saved().orElse(null)}, categoryChange=${review.categoryRequest().orElse(null)},
-                  selected=${mode != null ? mode.name() : (draft == true ? 'MERGE' : 'APPEND')},
-                  body=${body != null ? body : (saved == null ? proposal.content() : review.appendedBody())}">
-  <h2 th:text="${proposal.filename()}"></h2>
+                  edit=${draftProposal == suggestion.id() ? draftEdit : null},
+                  manual=${edit != null and (edit.mode().name() == 'MERGE' or edit.mode().name() == 'NEW')},
+                  selected=${manual ? 'MERGE' : (edit != null ? edit.mode().name() : 'APPEND')},
+                  body=${manual ? edit.body() : (saved == null or selected == 'REPLACE' ? proposal.content() : review.appendedBody())},
+                  summary=${review.resultSummary().orElse('')}">
+  <h2 th:text="${saved != null ? saved.title() : suggestion.summary().orElse(proposal.filename())}"></h2>
   <p class="settings-note" th:if="${returnTicket == null and suggestion.ticket().isPresent()}">
     From ticket
-    <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${suggestion.ticket().orElseThrow().value()})}"
-       th:text="${suggestion.ticket().orElseThrow().value()}"></a>
+    <th:block th:replace="~{fragments/knowledge :: ticket(${suggestion.ticket().orElseThrow()})}"></th:block>
   </p>
-  <p class="memory-warning" th:if="${saved != null}">
-    Replace and Merge overwrite the saved memory text. Review the result before saving.
+  <p class="knowledge-warning" th:if="${saved != null}">
+    Replace and Merge overwrite the saved entry text. Review the result before saving.
   </p>
-  <p class="memory-warning" th:if="${review.categoryMismatch()}">
+  <p class="knowledge-warning" th:if="${review.categoryMismatch()}">
     The proposal lists
     <strong th:text="${proposal.categories().isEmpty() ? 'no categories' : #strings.listJoin(proposal.categories(), ', ')}"></strong>.
-    This memory uses
+    This entry uses
     <strong th:text="${saved.category().isEmpty() ? 'no categories' : #strings.listJoin(saved.category(), ', ')}"></strong>.
     Saving the text uses the saved categories.
   </p>
-  <p class="memory-warning" th:if="${review.missingTarget() and publication == null}">
-    This proposal targets a memory that is missing from the board.
+  <p class="knowledge-warning" th:if="${review.missingTarget() and publication == null}">
+    This proposal targets an entry that is missing from the board.
   </p>
-  <div class="memory-sources" th:if="${saved != null or review.missingTarget()}">
+  <div class="knowledge-sources" th:if="${saved != null or review.missingTarget()}">
     <section th:if="${saved != null}">
       <h3>Saved text</h3>
-      <pre><span data-memory-saved th:text="${saved.memory()}"></span></pre>
+      <pre><span data-knowledge-saved th:text="${saved.memory()}"></span></pre>
     </section>
     <section>
       <h3>Proposed text</h3>
-      <pre><span data-memory-proposed th:text="${proposal.content()}"></span></pre>
+      <p class="settings-note" th:if="${suggestion.summary().isPresent()}"
+         th:text="${suggestion.summary().orElseThrow()}"></p>
+      <pre><span data-knowledge-proposed th:text="${proposal.content()}"></span></pre>
     </section>
   </div>
-  <form method="post" data-memory-editor
+  <form method="post" data-knowledge-editor
         th:if="${!review.missingTarget() or publication != null}"
-        th:action="@{/r/{id}/memories/proposals/{proposal}/accept(id=${board.id},proposal=${suggestion.id()})}">
+        th:action="@{/r/{id}/knowledge/proposals/{proposal}/accept(id=${board.id},proposal=${suggestion.id()})}">
     <input type="hidden" name="token" th:value="${token}">
     <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
     <input type="hidden" name="revision" th:value="${review.revision()}">
     <th:block th:if="${publication == null}">
       <div class="settings-row" th:if="${saved != null}">
-        <label class="settings-label" th:for="|memory-mode-${suggestion.id()}|">Apply text</label>
+        <label class="settings-label" th:for="|knowledge-mode-${suggestion.id()}|">Apply text</label>
         <div class="settings-control">
-          <select th:id="|memory-mode-${suggestion.id()}|" name="mode">
+          <select th:id="|knowledge-mode-${suggestion.id()}|" name="mode">
             <option value="APPEND" th:selected="${selected == 'APPEND'}">Append</option>
             <option value="REPLACE" th:selected="${selected == 'REPLACE'}">Replace</option>
             <option value="MERGE" th:selected="${selected == 'MERGE'}">Merge manually</option>
           </select>
         </div>
-        <span hidden data-memory-appended th:text="${review.appendedBody()}"></span>
+        <span hidden data-knowledge-appended th:text="${review.appendedBody()}"></span>
       </div>
       <div class="settings-row" th:if="${saved == null or categoryChange != null}">
         <span class="settings-label">Categories</span>
         <div class="settings-control">
           <p th:text="${review.categories(false).isEmpty() ? 'None' : #strings.listJoin(review.categories(false), ', ')}"></p>
-          <div th:if="${categoryChange != null}" class="memory-warning">
+          <div th:if="${categoryChange != null}" class="knowledge-warning">
             <p th:unless="${categoryChange.addCategories().isEmpty()}"
                th:text="|Requested additions · ${#strings.listJoin(categoryChange.addCategories(), ', ')}|"></p>
             <p th:unless="${categoryChange.removeCategories().isEmpty()}"
                th:text="|Requested removals · ${#strings.listJoin(categoryChange.removeCategories(), ', ')}|"></p>
             <label class="settings-toggle">
-              <input type="checkbox" name="applyCategories" value="true">
+              <input type="checkbox" name="applyCategories" value="true"
+                     th:checked="${edit != null and edit.applyCategories()}">
               <span>Apply these category changes</span>
             </label>
           </div>
         </div>
       </div>
-      <div th:replace="~{fragments/memories :: editor(${proposal.filename()}, 'Result')}"></div>
+      <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${manual and body.isBlank()})}"></div>
     </th:block>
-    <p class="memory-warning" th:if="${publication != null}">
+    <p class="knowledge-warning" th:if="${publication != null}">
       The decision was recorded. Finish saving the reviewed result.
+      <span th:text="${publication.result().memory()}"></span>
     </p>
-    <div class="settings-actions memory-review-actions">
+    <div class="settings-actions knowledge-review-actions">
       <button th:if="${publication == null}" class="secondary-action" type="submit"
               formnovalidate
-              th:formaction="@{/r/{id}/memories/proposals/{proposal}/reject(id=${board.id},proposal=${suggestion.id()})}">Reject</button>
+              th:formaction="@{/r/{id}/knowledge/proposals/{proposal}/reject(id=${board.id},proposal=${suggestion.id()})}">Reject</button>
       <button class="primary-action" type="submit"
-              th:text="${publication != null ? 'Finish saving' : (saved == null ? 'Accept new memory' : 'Accept changes')}">Save</button>
+              th:text="${publication != null ? 'Finish saving' : (saved == null ? 'Accept new entry' : 'Accept changes')}">Save</button>
     </div>
   </form>
   <form th:if="${review.missingTarget() and publication == null}" method="post"
-        th:action="@{/r/{id}/memories/proposals/{proposal}/reject(id=${board.id},proposal=${suggestion.id()})}"
+        th:action="@{/r/{id}/knowledge/proposals/{proposal}/reject(id=${board.id},proposal=${suggestion.id()})}"
         class="settings-actions">
     <input type="hidden" name="token" th:value="${token}">
     <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
     <button class="secondary-action" type="submit">Reject</button>
   </form>
 </section>
-<div class="memory-editor" th:fragment="editor(filename, label)"
-     th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).draft(filename, {}, body)},
-              suffix=${suggestion == null ? '' : '-' + suggestion.id()}">
-  <label class="settings-label" th:for="|memory-body${suffix}|" th:text="${label}">Memory</label>
-  <textarea th:id="|memory-body${suffix}|" name="body" rows="8" data-memory-body
-            th:attr="aria-describedby=|memory-metrics${suffix}|">
-[[${body}]]</textarea>
-  <div class="memory-metrics" th:id="|memory-metrics${suffix}|" th:attr="data-fact-limit=${factLimit}">
-    <span data-memory-count th:text="|${preview.characterCount()} characters|"></span>
-    <span class="memory-fact" data-memory-fact th:hidden="${!preview.isFact()}">✓ Fact</span>
-    <span data-memory-reference th:hidden="${preview.isFact()}">Reference</span>
-  </div>
-  <div class="memory-prompt-preview" data-memory-preview th:hidden="${preview.isFact()}">
-    <p class="settings-label">Reference shown to the AI</p>
-    <code data-memory-path th:attr="data-memory-directory=${memoryDirectory}"
-          th:hidden="${filename.isEmpty()}" th:text="|${memoryDirectory}${filename}|"></code>
-    <p data-memory-summary th:text="${preview.memorySummary()}"></p>
-  </div>
-</div>
 <section class="settings-group" th:fragment="history(item)"
          th:with="proposal=${item.proposal()}, decision=${item.decision().orElseThrow()},
                   publication=${item.publication().orElse(null)}, ticket=${item.ticket().orElse(null)}">
-  <h2 th:text="${proposal.filename()}"></h2>
+  <h2 th:text="${publication != null ? publication.result().title() : item.summary().orElse(proposal.filename())}"></h2>
   <p class="settings-note">
     <strong th:text="${decision.outcome().name() == 'ACCEPTED' ? 'Accepted' : 'Rejected'}"></strong>
     <time th:datetime="${decision.timestamp()}"
           th:text="|${#temporals.format(decision.timestamp(), 'uuuu-MM-dd HH:mm:ss', 'UTC')} UTC|"></time>
-    <a th:if="${ticket != null}" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.value})}"
-       th:text="${ticket.value}"></a>
+    <th:block th:if="${ticket != null}">
+      <th:block th:replace="~{fragments/knowledge :: ticket(${ticket})}"></th:block>
+    </th:block>
   </p>
-  <div class="memory-sources">
+  <div class="knowledge-sources">
     <section>
       <h3>Original proposal</h3>
+      <p th:if="${item.summary().isPresent()}" th:text="${item.summary().orElseThrow()}"></p>
       <p class="settings-note" th:if="${proposal instanceof T(org.tubalabs.canai.board.memories.MemoryProposal$Create)}"
          th:text="|Create · ${proposal.categories().isEmpty() ? 'No categories' : #strings.listJoin(proposal.categories(), ', ')}|"></p>
       <th:block th:if="${proposal instanceof T(org.tubalabs.canai.board.memories.MemoryProposal$Update)}">
@@ -140,6 +134,7 @@
       <h3>Accepted text</h3>
       <p class="settings-note"
          th:text="${result.category().isEmpty() ? 'No categories' : #strings.listJoin(result.category(), ', ')}"></p>
+      <p th:if="${result.memorySummary() != result.memory()}" th:text="${result.memorySummary()}"></p>
       <pre th:text="${result.memory()}"></pre>
     </section>
   </div>

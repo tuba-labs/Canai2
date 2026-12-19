@@ -3,7 +3,7 @@
 <body>
 <section class="board-running" id="running-tickets" th:fragment="running(tickets)"
          aria-labelledby="running-title" data-stage="RUNNING">
-  <h2 id="running-title">Running</h2>
+  <h2 id="running-title" th:text="|Running (${#lists.size(tickets)})|"></h2>
   <p th:if="${#lists.isEmpty(tickets)}">No tickets running</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, 'RUNNING')}"></ul>
 </section>
@@ -14,6 +14,17 @@
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
     <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
     <button th:replace="~{fragments/tickets :: selectAll}"></button>
+    <details id="todo-menu" class="selection-menu" hidden>
+      <summary th:replace="~{fragments/tickets :: selectionMenu('To do tickets')}"></summary>
+      <form id="todo-actions" class="ticket-options" method="post"
+            th:action="@{/r/{id}/tickets/todo-actions(id=${board.id})}">
+        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+        <p aria-live="polite">0 selected</p>
+        <button type="submit" name="action" value="READY" disabled>Ready</button>
+        <button type="submit" name="action" value="UNREADY" disabled>Unready</button>
+        <button type="submit" name="action" value="DELETE" disabled>Delete…</button>
+      </form>
+    </details>
   </div>
   <form class="lane-toolbar" id="approve-tests" method="post" aria-label="Manual test actions"
         th:if="${stage == 'MANUAL_TEST'}"
@@ -30,12 +41,20 @@
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
+<summary th:fragment="selectionMenu(items)" class="secondary-action"
+         th:title="|Actions for selected ${items}|"
+         th:attr="aria-label=|Actions for selected ${items}|">
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M1 4h16M1 9h16M1 14h16" stroke="currentColor" stroke-width="2"/>
+  </svg>
+</summary>
 <button th:fragment="selectAll" class="secondary-action" type="button"
         data-select-all hidden>Select all</button>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
   <li class="ticket-card" th:each="ticket : ${tickets}"
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
+               waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
       th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
@@ -49,7 +68,7 @@
     </header>
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
-      <span th:if="${step != null}" th:text="${step}"></span>
+      <span th:if="${waiting != null or step != null}" th:text="${waiting ?: step}"></span>
     </div>
     <p class="settings-note" th:if="${dependencyBlocks != null && dependencyBlocks.containsKey(ticket.id)}"
        th:text="${dependencyBlocks.get(ticket.id)}"></p>
@@ -71,9 +90,12 @@
       </div>
     </section>
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
-    <div class="ticket-card-progress" th:if="${stage == 'RUNNING'}"
+    <div class="ticket-card-progress" th:if="${stage == 'RUNNING' and waiting == null}"
          th:with="estimate=${estimates.get(ticket.id.value)}">
-      <progress max="100" th:attr="value=${estimate?.percent},
+      <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
+            th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
+      <progress th:if="${estimate?.queuePosition == null}" max="100"
+                th:attr="value=${estimate?.percent},
                 aria-label=|${ticket.id.value} ${step ?: 'Running'} progress|"
                 th:title="${estimate != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>
@@ -83,7 +105,7 @@
     <a class="ticket-card-meta" th:if="${manual and reviewCounts != null}"
        th:with="counts=${reviewCounts.get(ticket.id)}"
        th:href="@{/r/{id}/tickets/{key}#memory-proposals(id=${board.id},key=${ticket.id.value})}"
-       th:text="|Reviewed memories ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
+       th:text="|Product knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
       <div class="manual-selection" th:if="${manual}">
@@ -96,7 +118,8 @@
                th:attr="aria-label=|Select ticket ${ticket.id.value}|">
       </div>
       <input th:unless="${manual}" type="checkbox" autocomplete="off" hidden
-             th:value="${ticket.id.value}" th:attr="aria-label=|Select ticket ${ticket.id.value}|">
+             form="todo-actions" name="selected" th:value="|${ticket.id.value}:${ticket.version}|"
+             th:attr="data-selection-key=${ticket.id.value},aria-label=|Select ticket ${ticket.id.value}|">
     </footer>
     <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
           th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">
@@ -116,7 +139,7 @@
              th:title="${label}" th:attr="aria-label=|Change ${#strings.toLowerCase(label)}|">
       <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
     </summary>
-    <form class="ticket-priority-options" method="post"
+    <form class="ticket-options" method="post"
           th:action="@{/r/{id}/tickets/{key}/actions/priority(id=${board.id},key=${ticket.id.value})}">
       <th:block th:replace="~{fragments/tickets :: actionFields(${ticket}, ${from})}"></th:block>
       <button th:each="priority : ${priorities}" type="submit" name="value"
@@ -126,12 +149,15 @@
       </button>
     </form>
   </details>
-  <span class="ticket-priority-static" th:unless="${ticketActions.isEnabled('priority', ticket)}"
-        th:with="label=|${#strings.capitalize(#strings.toLowerCase(ticket.priority.name()))} priority|"
-        role="img" th:title="${label}" th:attr="aria-label=${label}">
-    <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
-  </span>
+  <th:block th:unless="${ticketActions.isEnabled('priority', ticket)}">
+    <span th:replace="~{fragments/tickets :: staticPriority(${ticket.priority})}"></span>
+  </th:block>
 </th:block>
+<span class="ticket-priority-static" th:fragment="staticPriority(priority)"
+      th:with="label=|${#strings.capitalize(#strings.toLowerCase(priority.name()))} priority|"
+      role="img" th:title="${label}" th:attr="aria-label=${label}">
+  <span th:replace="~{fragments/tickets :: priorityIcon(${priority})}"></span>
+</span>
 <span class="ticket-priority-icon" aria-hidden="true" th:fragment="priorityIcon(priority)"
       th:attr="data-priority=${priority.name()}" th:switch="${priority.name()}">
   <th:block th:case="'EMERGENCY'">★</th:block>

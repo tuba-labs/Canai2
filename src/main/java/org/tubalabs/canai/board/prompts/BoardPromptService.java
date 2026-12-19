@@ -55,6 +55,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     return new PromptInput.Draft(identified, categories, goals);
   }
 
+  public RenderedPrompt investigationFollowUp(PromptInput.Investigation input) {
+    final String text = catalog.investigationProgress() + "\n\n"
+        + InvestigationContext.followUp(input);
+    return new RenderedPrompt(PromptType.INVESTIGATION, text,
+        contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of()));
+  }
+
   @Override
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();

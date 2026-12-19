@@ -35,14 +35,14 @@ public class BoardMemoryManager {
     try {
       registered = boards.list();
     } catch (final IOException e) {
-      log.warn("Could not list boards while loading memories", e);
+      log.warn("Could not list boards while loading Product knowledge", e);
       return;
     }
     for (final BoardBaseDbo board : registered) {
       try {
         forBoard(board);
       } catch (final IOException e) {
-        log.warn("Could not load memories for board {}", board.id(), e);
+        log.warn("Could not load Product knowledge for board {}", board.id(), e);
       }
     }
   }

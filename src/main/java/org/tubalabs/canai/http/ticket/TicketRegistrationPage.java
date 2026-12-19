@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -92,8 +93,8 @@ class TicketRegistrationPage {
   private Optional<List<String>> categories(BoardBaseDbo board) {
     try {
       return Optional.of(memories.forBoard(board).listCategories());
-    } catch (final IOException e) {
-      log.warn("Could not load memory categories for board {}", board.id(), e);
+    } catch (final IOException | UncheckedIOException e) {
+      log.warn("Could not load knowledge categories for board {}", board.id(), e);
       return Optional.empty();
     }
   }

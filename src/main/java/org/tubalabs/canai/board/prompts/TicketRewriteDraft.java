@@ -28,6 +28,24 @@ public final class TicketRewriteDraft {
   private final Map<UUID, TicketPromptAttempt> attempts = new LinkedHashMap<>();
   private TicketId registered;
 
+  public static TicketRewriteDraft restore(TicketId candidate, Optional<TicketId> registered,
+      List<TicketPromptAttempt> history) {
+    final TicketRewriteDraft draft = new TicketRewriteDraft(candidate);
+    draft.registered = registered.orElse(null);
+    for (final TicketPromptAttempt attempt : history) {
+      draft.attempts.put(attempt.request().id(), attempt);
+    }
+    return draft;
+  }
+
+  public synchronized Optional<TicketId> registered() {
+    return Optional.ofNullable(registered);
+  }
+
+  public synchronized List<TicketPromptAttempt> history() {
+    return List.copyOf(attempts.values());
+  }
+
   public synchronized TicketPromptRequestDbo begin(RenderedPrompt prompt, EngineChoice engine) {
     if (registered != null) {
       throw new TicketOptimisticLockingException("This draft has already been registered.");

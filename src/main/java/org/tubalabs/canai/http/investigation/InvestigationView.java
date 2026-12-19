@@ -9,6 +9,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
@@ -17,6 +18,7 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
@@ -26,7 +28,18 @@ class InvestigationView {
   private final MarkdownRenderer markdown;
   private final ModelPricingService pricing;
 
-  Snapshot snapshot(BoardBaseDbo board, Conversation chat, String progress) {
+  PreviewView preview(Preview preview) {
+    return new PreviewView(preview.attempt().orElse(null), preview.revision(),
+        markdown.render(preview.answer()));
+  }
+
+  Progress progress(HarnessProgress report, Preview preview) {
+    return new Progress(preview.attempt().orElse(null), report.message(),
+        report.percent().isPresent() ? report.percent().getAsInt() : null);
+  }
+
+  Snapshot snapshot(BoardBaseDbo board, Conversation chat, HarnessProgress report,
+      Preview preview) {
     final List<Message> history = chat.turns().stream().map(turn -> {
       final ExchangeDbo exchange = turn.attempt();
       final ChatLinks links = new ChatLinks(board, chat, exchange.commit());
@@ -40,7 +53,7 @@ class InvestigationView {
               .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
-        chat.lastAnswer().isPresent(), history, progress);
+        chat.lastAnswer().isPresent(), history, progress(report, preview), preview(preview));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -70,8 +83,14 @@ class InvestigationView {
     return tokens;
   }
 
+  record PreviewView(UUID attempt, long revision, String html) {
+  }
+
+  record Progress(UUID attempt, String message, Integer percent) {
+  }
+
   record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
-                  List<Message> history, String progress) {
+                  List<Message> history, Progress progress, PreviewView preview) {
   }
 
   record Message(UUID id, String kind, String inputHtml, String input,

@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
 import { ticketCategories } from "./ticket-categories.js";
 import { addSuggestedGoal } from "./ticket-goals.js";
@@ -11,6 +12,14 @@ function rewriteFields(form) {
   for (const [key, value] of new FormData(form)) {
     if (typeof value === "string") fields.append(key, value);
     else if (key === "attachments" && value.name) fields.append("attachmentNames", value.name);
+  }
+  if (form.elements.namedItem("investigation")) {
+    fields.delete("retainedAttachments");
+    for (const file of form.querySelectorAll("[name=retainedAttachments]:checked")) {
+      fields.append("attachmentIds", file.value);
+      const label = file.closest("li").querySelector("[data-attachment-name]");
+      fields.append("attachmentNames", label.textContent);
+    }
   }
   return fields;
 }
@@ -138,10 +147,10 @@ if (button && dialog?.showModal) {
     button.disabled = true;
     button.textContent = "Rewriting…";
     try {
-      const response = await fetch(form.dataset.rewriteUrl, {
+      const response = await mutate(form.dataset.rewriteUrl, {
         method: "POST", headers: { Accept: "application/x-ndjson, text/plain" },
         body: rewriteFields(form), signal: attempt.signal
-      });
+      }, true);
       const reply = await readOperation(response, (progress, message) => {
         if (attempt !== active || !dialog.open) return;
         if (progress === null) bar.removeAttribute("value");

@@ -13,6 +13,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.pricing.RateSuggestionService;
@@ -27,6 +30,7 @@ class ModelPricingController {
   private final ModelPricingService pricing;
   private final RateSuggestionService suggestions;
   private final ObjectMapper json;
+  private final RestartAdmission admission;
 
   @PostMapping(value = "/settings/pricing", produces = MediaType.TEXT_PLAIN_VALUE)
   ResponseEntity<String> save(@RequestParam(defaultValue = "") String settingsToken,
@@ -49,8 +53,10 @@ class ModelPricingController {
       @RequestParam String harness, @RequestParam String model, HttpSession session,
       HttpServletResponse response) {
     FormToken.require(session, settingsToken, "Reopen App settings.");
-    new OperationStream(json, UNAVAILABLE).write(response,
-        updates -> preview(harness, model, updates));
+    try (final Permit permit = admission.interactive(Operation.PRICING)) {
+      new OperationStream(json, UNAVAILABLE).write(response,
+          updates -> preview(harness, model, updates));
+    }
   }
 
   private ResponseEntity<?> preview(String harness, String model,

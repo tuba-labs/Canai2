@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -95,6 +96,71 @@ class TicketDeletionControllerTest {
   @BeforeEach
   void ready() {
     when(startup.ready()).thenReturn(true);
+  }
+
+  @Test
+  void changesReadinessOnlyForCheckedCurrentTodoTickets() throws Exception {
+    final String board = "todo-ready";
+    final TicketGitRepoStorage store = store(board);
+    final TicketDbo first = draft(store, false, "");
+    final TicketDbo second = draft(store, true, "");
+    final TicketDbo unchecked = draft(store, false, "");
+    final TicketDbo testing = store.tickets().saveTicket(draft(store, false, "").toBuilder()
+        .status(TicketStatus.TEST).build());
+    final MvcResult page = mvc.perform(get(boardUrl(board))).andExpect(status().isOk()).andReturn();
+    mvc.perform(todo(page, board, "READY").param("selected", first.id() + ":1", second.id() + ":1",
+            testing.id() + ":" + testing.version()))
+        .andExpect(redirectedUrl(boardUrl(board)))
+        .andExpect(flash().attribute("ticketActionError", containsString(testing.id().value())));
+    assertThat(store.metadata(first.id()).ready()).isTrue();
+    assertThat(store.metadata(second.id())).isEqualTo(second.metadata());
+    assertThat(store.metadata(unchecked.id())).isEqualTo(unchecked.metadata());
+    assertThat(store.metadata(testing.id())).isEqualTo(testing.metadata());
+
+    mvc.perform(todo(page, board, "UNREADY").param("selected", first.id() + ":1"))
+        .andExpect(flash().attribute("ticketActionError", containsString(first.id().value())));
+    assertThat(store.metadata(first.id()).ready()).isTrue();
+    mvc.perform(todo(page, board, "UNREADY")
+            .param("selected", first.id() + ":2", second.id() + ":1"))
+        .andExpect(redirectedUrl(boardUrl(board)));
+    assertThat(store.metadata(first.id()).ready()).isFalse();
+    assertThat(store.metadata(second.id()).ready()).isFalse();
+    verifyNoInteractions(refs);
+  }
+
+  @Test
+  void validatesTheWholeSelectionBeforeDeletingAndReportsIndividualBlockers() throws Exception {
+    final String board = "todo-delete";
+    final TicketGitRepoStorage store = store(board);
+    final TicketDbo blocked = draft(store, false, "");
+    final TicketDbo stale = draft(store, false, "");
+    final TicketDbo first = draft(store, true, "");
+    final TicketDbo second = draft(store, false, "");
+    final TicketDbo unchecked = draft(store, false, "");
+    final MvcResult page = mvc.perform(get(boardUrl(board))).andExpect(status().isOk()).andReturn();
+    mvc.perform(post(boardUrl(board) + "tickets/todo-actions").param("action", "DELETE")
+        .param("selected", first.id() + ":1")).andExpect(status().isForbidden());
+    mvc.perform(todo(page, board, "DELETE")).andExpect(redirectedUrl(boardUrl(board)));
+    mvc.perform(todo(page, board, "DELETE").param("selected", first.id() + ":1", "bad"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(refs);
+
+    final TicketDbo edited = store.tickets().saveTicket(stale.toBuilder().title("Edited").build());
+    when(refs.find(any(), any(), any(), any(), any()))
+        .thenReturn(Optional.of(new Match("reserved", Origin.REMOTE))).thenReturn(Optional.empty());
+    mvc.perform(todo(page, board, "DELETE").param("selected", blocked.id() + ":1",
+            stale.id() + ":1", first.id() + ":1", first.id() + ":1", second.id() + ":1"))
+        .andExpect(redirectedUrl(boardUrl(board)))
+        .andExpect(flash().attribute("ticketActionError", containsString("reserved")))
+        .andExpect(flash().attribute("ticketActionError", containsString(stale.id().value())));
+    assertThat(store.tickets().listActive()).containsExactlyInAnyOrder(
+        blocked.metadata(), edited.metadata(), unchecked.metadata());
+  }
+
+  private static MockHttpServletRequestBuilder todo(MvcResult page, String board, String action) {
+    final String token = (String) page.getModelAndView().getModel().get("ticketToken");
+    return post(boardUrl(board) + "tickets/todo-actions").session(session(page))
+        .param("ticketToken", token).param("action", action);
   }
 
   @Test

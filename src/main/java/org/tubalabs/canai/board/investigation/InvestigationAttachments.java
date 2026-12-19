@@ -35,11 +35,15 @@ final class InvestigationAttachments {
   }
 
   List<InvestigationFileDbo> list(TurnDbo turn) throws IOException {
+    return list(files.turn(turn), turn.id());
+  }
+
+  List<InvestigationFileDbo> list(Path parent, UUID owner) throws IOException {
     final List<InvestigationFileDbo> result = new ArrayList<>();
-    for (final Path dir : files.children(files.turn(turn).resolve("attachments"))) {
+    for (final Path dir : files.children(parent.resolve("attachments"))) {
       final InvestigationFileDbo item = files.read(dir.resolve("metadata.yml"),
           InvestigationFileDbo.class);
-      if (!item.turnId().equals(turn.id()) || !item.id().toString().equals(
+      if (!item.turnId().equals(owner) || !item.id().toString().equals(
           dir.getFileName().toString())) {
         throw new IOException("Invalid message attachment identity.");
       }

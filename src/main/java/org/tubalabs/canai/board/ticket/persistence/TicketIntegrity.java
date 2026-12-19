@@ -84,7 +84,9 @@ final class TicketIntegrity {
   }
 
   private static Problem missing(TicketId ticket, String kind, UUID link, String target) {
+    final String label = kind.equals("memory") ? "Product knowledge entry" : "knowledge category";
     return new Problem(ticket + "/" + kind + "/" + link,
-        "Ticket " + ticket + " references a missing " + kind + ": " + target, ProblemLevel.WARN);
+        "Ticket " + ticket + " references a missing " + label + " named " + target,
+        ProblemLevel.WARN);
   }
 }

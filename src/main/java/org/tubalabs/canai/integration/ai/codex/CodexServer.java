@@ -1,0 +1,167 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+
+/** One stdio session. Only explicit capability failures before submission permit exec fallback. */
+@Slf4j
+final class CodexServer {
+  private final ObjectMapper json;
+  private final CodexStdio rpc;
+  private final HarnessRequest request;
+  private final CodexTurnUsage usage;
+  private UUID thread;
+  private String turn;
+  private volatile boolean cancelled;
+  private boolean submitted;
+
+  CodexServer(Process process, ObjectMapper json, HarnessRequest request) {
+    this.json = json;
+    rpc = new CodexStdio(process, json);
+    this.request = request;
+    usage = new CodexTurnUsage(request.thread().isPresent());
+  }
+
+  boolean submitted() {
+    return submitted;
+  }
+
+  Optional<HarnessResult> run(BufferedWriter log) throws IOException {
+    send(1, "initialize", Map.of("clientInfo", Map.of("name", "canai", "version", "1")));
+    if (reply(1).isEmpty()) {
+      return Optional.empty();
+    }
+    rpc.write(Map.of("method", "initialized", "params", Map.of()));
+    final String method = request.thread().isPresent() ? "thread/resume" : "thread/start";
+    send(2, method, threadParams());
+    final Optional<JsonNode> result = reply(2);
+    if (result.isEmpty()) {
+      return Optional.empty();
+    }
+    thread = identity(result.get());
+    log.write(json.writeValueAsString(Map.of("method", method, "threadId", thread)) + "\n");
+    log.flush();
+    // Once writing starts even a broken pipe leaves delivery uncertain.
+    submitted = true;
+    send(3, "turn/start", turnParams());
+    final String id = reply(3).orElseThrow().path("turn").path("id").textValue();
+    if (id == null || id.isBlank()) {
+      throw new AgentException("Missing Codex turn identity.");
+    }
+    started(id);
+    final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(), usage);
+    while (true) {
+      final JsonNode event = rpc.next();
+      if (current.terminal(event)) {
+        final String status = event.path("params").path("turn").path("status").asText();
+        log.write(json.writeValueAsString(Map.of("turnId", id, "status", status)) + "\n");
+        return Optional.of(current.finish(status));
+      }
+      current.accept(event);
+    }
+  }
+
+  private ObjectNode settings() {
+    final ObjectNode params = json.createObjectNode().put("approvalPolicy", "never")
+        .put("cwd", request.workspace().toAbsolutePath().toString());
+    if (request.choice().mode() != null) {
+      params.put("model", request.choice().mode().modelName());
+    }
+    return params;
+  }
+
+  private ObjectNode threadParams() {
+    final ObjectNode params = settings().put("sandbox", "read-only");
+    request.thread().ifPresent(saved -> params.put("threadId", saved.id().toString())
+        .put("excludeTurns", true));
+    return params;
+  }
+
+  private ObjectNode turnParams() {
+    final ObjectNode params = settings().put("threadId", thread.toString());
+    params.putObject("sandboxPolicy").put("type", "readOnly").put("networkAccess", false);
+    params.putArray("input").addObject().put("type", "text").put("text", request.prompt());
+    final EngineChoice choice = request.choice();
+    if (choice.effort() != null) {
+      params.put("effort", CodexCli.effort(choice.effort()));
+    }
+    return params;
+  }
+
+  private UUID identity(JsonNode result) {
+    final String id = result.path("thread").path("id").asText();
+    if (!id.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
+        || request.thread().filter(saved -> !saved.id().toString().equals(id)).isPresent()) {
+      throw new AgentException("Unexpected Codex thread identity.");
+    }
+    if (!"never".equals(result.path("approvalPolicy").textValue())
+        || !"readOnly".equals(result.path("sandbox").path("type").textValue())) {
+      throw new AgentException("Codex did not confirm read-only execution.");
+    }
+    return UUID.fromString(id);
+  }
+
+  private Optional<JsonNode> reply(int id) throws IOException {
+    while (true) {
+      final JsonNode message = rpc.next();
+      if (message.path("id").isIntegralNumber() && message.path("id").longValue() == id) {
+        if (message.path("result").isObject()) {
+          return Optional.of(message.path("result"));
+        }
+        if (id < 3 && message.path("error").path("code").asInt() == -32601) {
+          return Optional.empty();
+        }
+        throw new AgentException("Codex rejected request " + id);
+      }
+      if (id == 3 && request.thread().isPresent()
+          && "thread/tokenUsage/updated".equals(message.path("method").textValue())
+          && thread.toString().equals(message.path("params").path("threadId").textValue())) {
+        usage.resume(message.path("params").path("tokenUsage"));
+      }
+    }
+  }
+
+  private void send(int id, String method, Object params) throws IOException {
+    if (cancelled) {
+      throw new CancellationException();
+    }
+    rpc.write(Map.of("id", id, "method", method, "params", params));
+  }
+
+  private synchronized void started(String id) {
+    turn = id;
+    if (cancelled) {
+      interruptTurn();
+    }
+  }
+
+  synchronized void cancel() {
+    cancelled = true;
+    if (turn != null) {
+      interruptTurn();
+    }
+  }
+
+  private void interruptTurn() {
+    Thread.startVirtualThread(() -> {
+      try {
+        rpc.write(Map.of("id", 4, "method", "turn/interrupt",
+            "params", Map.of("threadId", thread, "turnId", turn)));
+      } catch (final IOException e) {
+        log.debug("Codex closed before interruption", e);
+      }
+    });
+  }
+}

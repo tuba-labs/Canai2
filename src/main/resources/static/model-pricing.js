@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
 
 function setupPricing(form) {
@@ -43,7 +44,7 @@ function setupPricing(form) {
     try {
       if (preview) {
         for (const field of [input, cached, output]) body.delete(field.name);
-        const response = await fetch(form.dataset.suggest, { method: "POST", body });
+        const response = await mutate(form.dataset.suggest, { method: "POST", body }, true);
         const result = await readOperation(response, update);
         showRates(result.rates);
         source.href = result.source;
@@ -51,7 +52,7 @@ function setupPricing(form) {
         source.hidden = false;
         status.textContent = "Preview only. Edit rates or save to apply them.";
       } else {
-        const response = await fetch(form.action, { method: "POST", body });
+        const response = await mutate(form.action, { method: "POST", body });
         if (!response.headers.get("Content-Type")?.startsWith("text/plain")) {
           throw new Error("Could not save rates. Reopen App settings.");
         }

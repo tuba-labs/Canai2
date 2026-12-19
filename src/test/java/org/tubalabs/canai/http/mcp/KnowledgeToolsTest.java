@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.web.context.WebServerInitializedEvent;
 import org.springframework.boot.web.server.WebServer;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -70,7 +71,7 @@ class KnowledgeToolsTest {
         new CanaiRuntimeDirectory(home.toString(), ""));
     final BoardBaseDbo board = BoardRegistrationFixture.register(boards, "one", "checkout");
     BoardRegistrationFixture.register(boards, "two", "checkout");
-    final BoardMcpAccess access = new BoardMcpAccess(boards);
+    final BoardMcpAccess access = new BoardMcpAccess(boards, mock(ResourceLeaseManager.class));
     final WebServerInitializedEvent started = mock(WebServerInitializedEvent.class);
     final WebServer listener = mock(WebServer.class);
     when(started.getWebServer()).thenReturn(listener);
