@@ -1,0 +1,20 @@
+id: "0a6512fd-b0cc-3413-b742-be4118e275ea"
+sequence: 22
+ticket: "CA-261219-HR57C6"
+proposal: !<create>
+  filename: "df46b105-5243-3fab-bf98-be033d209961.md"
+  categories:
+  - "prompts"
+  - "workflow"
+  content: "Each blocking question should independently explain the decision, relevant\
+    \ context and meaningful trade-offs. Recommend an option when supported by evidence.\
+    \ Explain preference-dependent choices without asserting unsupported recommendations.\
+    \ Include recommendations in the question text during the original workflow invocation.\
+    \ The user retains the final decision."
+origin:
+  ticketId: "CA-261219-HR57C6"
+  exchange: "ffe3733e-3287-4d4a-a01d-35c7c96ded87"
+  source: "70a3001d7342abf96dfcf139d21385d8059be86f"
+summary: "Blocking interview questions provide decision support while preserving user\
+  \ control."
+entryId: "15d6ef2a-2e1e-3615-b220-46aa5bbbcde6"

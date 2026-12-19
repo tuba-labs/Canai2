@@ -6,4 +6,5 @@ inputs:
   source: "70a3001d7342abf96dfcf139d21385d8059be86f"
   targetBranch: "test"
   target: "05040f3a2d34edbb97d9f6546abd3dcd0ebcf481"
+verified: "7dfc1034106bb6b97c483f20a4baa6ae395e4318"
 knowledgeExchange: "ffe3733e-3287-4d4a-a01d-35c7c96ded87"
