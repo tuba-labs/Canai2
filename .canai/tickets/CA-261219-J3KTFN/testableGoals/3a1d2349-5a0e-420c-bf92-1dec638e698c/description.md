@@ -1,0 +1,1 @@
+A newly encountered failure or interview question does not display the previous blocker's advice as its own.

@@ -1,0 +1,19 @@
+id: "CA-261219-J3KTFN"
+version: 1
+title: "Add Ask AI conversations directly to Needs input"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T12:14:48.0200369Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
