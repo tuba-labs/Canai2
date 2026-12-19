@@ -1,0 +1,22 @@
+id: "CA-261219-XPJ2VS"
+version: 2
+title: "move select all to the right on the toolbar, left of hamburgermenu"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-19T23:14:32.9110461Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

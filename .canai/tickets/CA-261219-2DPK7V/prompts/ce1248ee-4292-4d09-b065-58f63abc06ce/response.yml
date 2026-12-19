@@ -1,0 +1,20 @@
+ticketId: "CA-261219-2DPK7V"
+id: "ce1248ee-4292-4d09-b065-58f63abc06ce"
+successfullyCalled: true
+timestamp: "2026-12-19T23:16:38.2820455Z"
+tokenUse:
+  inputTokens: 1946161
+  cachedInputTokens: 1904856
+  outputTokens: 5967
+sessionId: "01a29092-450f-76c0-ae2b-5ac29cf67550"
+timing:
+  elapsedMs: 363764
+  testMs: 67970
+  commandMs: 72202
+  modelMs: 195394
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.33106240"

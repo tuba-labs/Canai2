@@ -1,9 +1,8 @@
 id: "CA-261219-2DPK7V"
-version: 3
+version: 5
 title: "Approve all in manual test should be approve"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -14,9 +13,9 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T23:02:59.318503Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

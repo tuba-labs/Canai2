@@ -1,9 +1,8 @@
 id: "CA-261219-JA8EAZ"
-version: 4
+version: 5
 title: "Top menu with app settings changed"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T22:58:43.6741021Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

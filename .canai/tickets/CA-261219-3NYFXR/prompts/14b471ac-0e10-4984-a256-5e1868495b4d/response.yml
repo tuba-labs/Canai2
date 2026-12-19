@@ -1,0 +1,20 @@
+ticketId: "CA-261219-3NYFXR"
+id: "14b471ac-0e10-4984-a256-5e1868495b4d"
+successfullyCalled: true
+timestamp: "2026-12-19T23:39:32.2018215Z"
+tokenUse:
+  inputTokens: 2641135
+  cachedInputTokens: 2588616
+  outputTokens: 6562
+sessionId: "01a290a3-9d3f-7b30-8ea3-adbe429f9789"
+timing:
+  elapsedMs: 600978
+  testMs: 454355
+  commandMs: 35563
+  modelMs: 95793
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.71807840"

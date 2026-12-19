@@ -1,0 +1,213 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Blocking questions
+When returning needs_input, prepare one ordered round within the current workflow invocation.
+Make each question independently understandable and answerable. In each question's Markdown
+text, explain the decision needed, why it matters and the relevant context. Where applicable,
+present meaningful alternatives with their trade-offs. Recommend an option and briefly explain
+the reasoning when the available evidence supports that choice. If the decision depends on an
+unknown user preference, explain that dependency and how it affects the alternatives without
+asserting an unsupported recommendation.
+Include recommendations in the question text and leave the final decision to the user.
+Do not populate or submit answers on the user's behalf.
+Return the questions in the existing questions array and end the invocation.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261219-3NYFXR"
+title: "Publish illustrated ticket reports as a static development blog on GitHub Pages"
+description: |-
+  ## Purpose
+
+  Give product users a chronological development log showing what was implemented, how it works and what happened during testing. Keep the reports short and useful, including unsuccessful implementations and withdrawn features.
+
+  ## Implementation agent contract
+
+  Introduce `implementation-v6` for both implementation and implementation resume, retaining compatibility with saved replies from previous versions. Extend the successful `implemented` outcome with a required `report` object while preserving existing fields and other workflow outcomes.
+
+  ```json
+  {
+    "report": {
+      "paragraphs": [
+        "Board filters are now remembered between visits.",
+        "Select your preferred categories and return to the board to restore your selection automatically."
+      ],
+      "images": [
+        {
+          "file": "filters.png",
+          "alt": "Board filter menu showing selected categories"
+        }
+      ]
+    }
+  }
+  ```
+
+  Require two to four nonblank paragraphs and zero to four images with validated filenames and nonblank alternative text. Ask the implementation agent to explain the feature and demonstrate its use in language intended for product users. Reuse screenshots captured during verification where useful. Supply a dedicated writable report directory outside the source checkout and validate referenced images before importing them. Keep report assets out of implementation commits.
+
+  Generate the report during the existing implementation invocation. Canai supplies the remaining content and handles rendering and publication without additional LLM calls.
+
+  ## Static blog
+
+  Generate a static HTML blog index and one permanent article URL per ticket, using a shared template and stylesheet. Each article contains the ticket title, publication timestamp, status, implementation paragraphs, optional screenshots and testable goals with their recorded results.
+
+  Provide a project setting named `Include ticket details and timing in blog posts`. When enabled, include a link to a separate static ticket details page with ticket information and an agent-time breakdown similar to the existing ticket view. Capture the setting when the article is first published. Subsequent setting changes affect new articles only, including when older articles receive updates.
+
+  ## Publication lifecycle
+
+  Publish automatically as soon as a verified implementation enters testing. Republish the article when testing is approved or rejected, appending dated results and conclusions. Preserve previous testing iterations and distinguish corrections, resubmission and confirmed withdrawal. Include a replacement-ticket reference when an explicit relationship is available. Do not automatically create replacement tickets.
+
+  Use recorded workflow evidence and actual goal results. A completed revert can produce the conclusion `Withdrawn`. A queued revert or generic Done status alone cannot establish that conclusion.
+
+  Each publication is a historical snapshot. Canai remains the source of truth. The published site must work independently of a running Canai instance, with no live API calls or synchronization back into Canai.
+
+  ## Publishing and extension points
+
+  Use GitHub Pages on a dedicated `gh-pages` branch as the first publishing implementation. Keep report content independent of presentation. Publish immutable snapshots through a `ReportPublisher` interface and expose a typed `ReportPublished` notification hook after successful publication or republication. Include the event type, ticket identifier, article URL and relevant update information so future Discord, Matrix and email integrations can consume it.
+
+  Keep publishing failures independent of ticket processing. Make retries safe against duplicate log entries and announcements. Limit public output to intended report content, excluding internal prompts, credentials, private feedback and unrelated attachments.
+
+  ## Scope and review decisions
+
+  Exclude messenger implementations, email delivery, separate LLM-generated summaries, additional technical articles and live reporting endpoints from this proof of concept.
+
+  Confirm during design how projects opt into public publishing, the default for publishing ticket details, and the exact approval trigger. The existing workflow distinguishes passed goals, Ready for history and release acceptance. Publication must begin at testing and must not wait for release acceptance.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261219-3NYFXR"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "prompts"
+- "workflow"
+testableGoals:
+- "Initial and resumed implementation replies accept reports containing two to four nonblank paragraphs and zero to four valid images. Invalid counts and malformed image references are rejected. Saved legacy replies remain readable."
+- "A successful implementation can supply screenshots without adding report files to its source branch. Missing, invalid or out-of-directory image references cannot cause unrelated files to be published."
+- "Entering testing publishes a static article containing the ticket title, publication timestamp, status, implementation text, supplied images and active test goals. Goals without responses display Not tested."
+- "The blog index and individual articles render correctly in a browser with Canai offline, including image assets and navigation."
+- "Approval and rejection republish the same article URL with dated test results. Passed, Failed, Blocked and Not tested outcomes reflect recorded evidence."
+- "A rejected implementation sent back for correction retains its original testing history when a new testing iteration is published."
+- "A confirmed revert appends a Withdrawn conclusion. A pending revert does not. An explicitly linked replacement ticket is identified when available."
+- "Enabling ticket details produces a working link to a static details page with recorded agent timing. Disabling it omits the details page and link for new posts. Changing the setting leaves existing posts' inclusion choices unchanged through republication."
+- "GitHub Pages publication updates the dedicated publishing branch without modifying source, testing, deployment or board-history branches or exposing private ticket records."
+- "A failed publication does not prevent ticket processing. Retrying publication preserves existing history without duplicate entries."
+- "A successful publication or republication invokes the notification extension point with the appropriate event and article URL. Failed publication does not announce success."
+- "Report rendering, test result updates and republication require no additional LLM invocation."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts:
+  - id: "81eb7df8-ccbb-360a-87c8-4ff006bab072"
+    content: "Restart blocks new ticket runs on all boards. New AI requests pause for deployment once workers finish. Writes continue until AI drains. Pages keep drafts and auto-reconnect without replaying writes."
+  - id: "72c6adfd-f4ca-31b8-993e-89d7a16b5b80"
+    content: "Canai defaults to 1 lease per instance. Agents queue heavy work FIFO. Light work overlaps. Raises admit now, cuts spare holders. Waits use slots. Boards show global rank, tickets intact."
+  references:
+  - id: "a7b4c46c-3fc3-3aed-8ed0-24918e011544"
+    summary: "MCP installation status describes repository configuration independently of client authentication."
+  - id: "39688751-9c4e-3438-b0da-6f0b36c8c784"
+    summary: "Ready tickets wait for verified prerequisites"
+  - id: "717bafe7-4627-34bb-a1cb-7add34e9dd71"
+    summary: "Distinguish worker queues from resource waits on the board"
+  - id: "78bab869-9618-31f6-b9c7-4699196ea14a"
+    summary: "Allow one automatic build-conflict recovery before first testing publication"
+lessons:
+  references:
+  - id: "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4"
+    summary: "Distinguish rejected conversation setup from uncertain model submission."
+  - id: "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f"
+    summary: "Verify local conversation ownership independently of imported ticket history."
+  - id: "cfd3ceec-f0b4-31b7-be64-c358b7cfcc86"
+    summary: "Test mixed pricing histories using the same model and identical usage."
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Separate Codex turn consumption from context occupancy and post-compaction estimates."
+  - id: "2a6363bb-325e-3c4f-99ef-c0f6ad1857c2"
+    summary: "Observe resource lease occupancy without draining the scheduling queue."
+  - id: "30851304-f727-324d-96ce-c2ec43a36bb0"
+    summary: "Initialize persistent runtime services on ownership acquisition and refresh caches on reacquisition."
+  - id: "30ffa873-b28c-3752-965e-9895eacefda1"
+    summary: "Measure MCP calls around SDK dispatch to include schema-validation failures."
+  - id: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+    summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps coincide"
+  - id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+    summary: "Read existing ticket evidence before opening the write journal"
+  - id: "4848e479-6bf7-3f7c-86df-bba2ad18abf5"
+    summary: "Test cost rounding with component amounts whose rounded sum differs from the rounded total."
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "610b612d-7618-3b88-b535-460caac384d1"
+    summary: "Evaluate configurable fact limits when rendering prompts."
+  - id: "6901cca4-8b40-336a-aff4-a851aa31c592"
+    summary: "Resolve cancellation failures before ordinary execution blockers"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+designDocument: null
+interviewRounds:
+- sequence: 1
+  status: "RUNNING"
+  ticketSubState: "IMPLEMENTING"
+  questions:
+  - question: "**How should projects opt into public GitHub Pages publishing?** I recommend a project-level setting, disabled by default, with explicit consent stored outside Git and bound to the registered repository URL. This prevents a checkout or repository change from silently enabling publication. Alternatively, require a local consent file like the existing board-history sharing mechanism. The file offers simpler administration but less discoverability. Which approach should Canai use?"
+    answer: "board settings like other board settings"
+  - question: "**Should “Include ticket details and timing in blog posts” default to enabled or disabled?** I recommend disabled. Projects can explicitly expose additional workflow information when appropriate. Enabled would provide richer articles immediately but disclose more information by default. Either choice will be captured at first publication and retained through updates."
+    answer: "default to disabled"
+  - question: "**Which action should publish the Approved conclusion?** Canai currently distinguishes passing every active goal, marking Ready for history and accepting a release. I recommend requiring both all current goals passed and Ready for history, preserving an explicit human decision. Alternatively, publish approval immediately when all current goals pass, including through Approve all. Initial publication still occurs upon entering testing, independently of release acceptance. Which approval trigger should apply?"
+    answer: "Depends on cost. If it is cheap to publish update update every time an goal is passed and when moved to history, if expensive just update when moved to history"
+comments: []
+createdAgo: "1 hour"
+lastEditedAgo: "5 seconds"
+
+operation:
+  progress: null
+  sourceRef: "dba37dc7dadeaa4d1a849618763fede883b57787"
+  targetRef: "1be78fb1b759c77aa016f460ab4c976fe9ac9f83"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+

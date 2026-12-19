@@ -1,0 +1,19 @@
+id: "87cabcca-d3da-3621-be7c-a03ec14c622b"
+sequence: 28
+ticket: "CA-261219-3NYFXR"
+proposal: !<create>
+  filename: "1c44e54f-6a37-3b06-953a-ef4d5da7a2c5.md"
+  categories:
+  - "workflow"
+  content: "Blog publishing and optional ticket details default to disabled. Each\
+    \ article retains its original details choice. Publication starts at manual testing.\
+    \ Recorded goal changes update the article, with approval when all active goals\
+    \ pass. Ready for history and archival produce separate updates. Only a confirmed\
+    \ revert establishes withdrawal. Disabling publishing preserves existing public\
+    \ history."
+origin:
+  ticketId: "CA-261219-3NYFXR"
+  exchange: "a1a63596-c295-4a11-b90f-308a27be30cb"
+  source: "dba37dc7dadeaa4d1a849618763fede883b57787"
+summary: "Development blogs publish verified testing history with explicit board consent"
+entryId: "5136c44f-87ac-310e-af6f-df2cf60c47df"

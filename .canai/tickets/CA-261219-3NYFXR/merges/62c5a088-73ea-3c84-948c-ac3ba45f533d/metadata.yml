@@ -1,0 +1,10 @@
+ticketId: "CA-261219-3NYFXR"
+id: "62c5a088-73ea-3c84-948c-ac3ba45f533d"
+source: "dba37dc7dadeaa4d1a849618763fede883b57787"
+inputs:
+  sourceBranch: "canai/CA-261219-3NYFXR"
+  source: "dba37dc7dadeaa4d1a849618763fede883b57787"
+  targetBranch: "test"
+  target: "1be78fb1b759c77aa016f460ab4c976fe9ac9f83"
+verified: "df658893c0dddcea5521a54680a25c4cf5e9b15e"
+knowledgeExchange: "a1a63596-c295-4a11-b90f-308a27be30cb"
