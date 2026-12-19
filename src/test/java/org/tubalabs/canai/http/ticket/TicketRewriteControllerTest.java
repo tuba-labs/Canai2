@@ -44,6 +44,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -57,6 +58,9 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -361,6 +365,38 @@ class TicketRewriteControllerTest {
         .andExpect(content().string(containsString("timed out")));
     stopped.cancel(false);
     verify(slow).cancel();
+  }
+
+  @Test
+  @DirtiesContext
+  void renewedSessionRegistersAndEditsDuringBothPendingStages(
+      @Autowired RestartAdmission admission) throws Exception {
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String old = (String) page.getModelAndView().getModel().get("ticketToken");
+    final MockHttpSession session = new MockHttpSession();
+    final String token = mvc.perform(get("/restart/session").session(session))
+        .andExpect(status().isOk()).andReturn().getResponse().getHeader("X-Canai-Token");
+    assertThat(token).isNotBlank().isNotEqualTo(old);
+    final Permit worker = admission.worker().orElseThrow();
+    admission.request();
+    final String key = UUID.randomUUID().toString();
+    final MvcResult saved = mvc.perform(post(url).session(session).param("ticketToken", token)
+        .param("rewriteKey", key).param("title", "Pending").param("priority", "MEDIUM")
+        .param("ready", "true")).andExpect(status().is3xxRedirection()).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    assertThat(store.metadata(id).ready()).isTrue();
+    try (final Permit ai = admission.interactive(Operation.REWRITE)) {
+      worker.close();
+      mvc.perform(post(url + "/" + id + "/edit").session(session).param("ticketToken", token)
+          .param("title", "Edited").param("priority", "MEDIUM").param("version", "1")
+          .param("childrenRevision", store.children(id).revision()).param("ready", "true"))
+          .andExpect(status().is3xxRedirection());
+      assertThat(store.metadata(id).title()).isEqualTo("Edited");
+      assertThat(store.leases().current(id)).isEmpty();
+    }
+    mvc.perform(post(url).session(session).param("ticketToken", token))
+        .andExpect(status().isServiceUnavailable());
+    assertThat(store.tickets().listActive()).hasSize(1);
   }
 
   private TicketDbo ticket() {

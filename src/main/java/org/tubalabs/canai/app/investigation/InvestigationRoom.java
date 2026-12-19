@@ -10,6 +10,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
@@ -32,6 +35,7 @@ public final class InvestigationRoom {
   private final InvestigationRunner runner;
   private final BoardTicketManager tickets;
   private final InvestigationLogs logs;
+  private final RestartAdmission admission;
   private final Runnable remove;
   private Thread worker;
   private boolean stopping;
@@ -64,6 +68,23 @@ public final class InvestigationRoom {
 
   public synchronized void send(String revision, Kind kind, String text,
       List<TicketAttachmentUpload> uploads, boolean retry) throws IOException {
+    final Operation operation = kind == Kind.CHAT ? Operation.INVESTIGATION : Operation.SUGGESTION;
+    final Permit permit = admission.interactive(retry ? Operation.RETRY : operation);
+    try {
+      final TurnDbo turn = prepare(revision, kind, text, uploads, retry);
+      worker = Thread.ofVirtual().start(() -> {
+        try (permit) {
+          execute(turn);
+        }
+      });
+    } catch (final IOException | RuntimeException | Error e) {
+      permit.close();
+      throw e;
+    }
+  }
+
+  private TurnDbo prepare(String revision, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, boolean retry) throws IOException {
     final Conversation chat = check(revision);
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
@@ -81,7 +102,7 @@ public final class InvestigationRoom {
     }
     snapshot++;
     update("Updating testing branch…");
-    worker = Thread.ofVirtual().start(() -> execute(turn));
+    return turn;
   }
 
   private void execute(TurnDbo turn) {

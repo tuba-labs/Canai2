@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
@@ -24,6 +25,7 @@ public class InvestigationManager {
   private final BoardTicketManager tickets;
   private final InvestigationRunner runner;
   private final InvestigationLogs logs;
+  private final RestartAdmission admission;
   private final Map<Path, InvestigationStore> stores = new HashMap<>();
   private final Map<Key, InvestigationRoom> rooms = new ConcurrentHashMap<>();
 
@@ -60,7 +62,7 @@ public class InvestigationManager {
     final InvestigationStore store = store(board);
     final Key key = new Key(board.id(), id);
     return rooms.computeIfAbsent(key, ignored -> new InvestigationRoom(board, id, store,
-        runner, tickets, logs, () -> rooms.remove(key)));
+        runner, tickets, logs, admission, () -> rooms.remove(key)));
   }
 
   @PreDestroy

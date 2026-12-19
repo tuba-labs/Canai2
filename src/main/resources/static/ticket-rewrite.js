@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 import { readOperation } from "./operation-stream.js";
 import { ticketCategories } from "./ticket-categories.js";
 import { addSuggestedGoal } from "./ticket-goals.js";
@@ -138,10 +139,10 @@ if (button && dialog?.showModal) {
     button.disabled = true;
     button.textContent = "Rewriting…";
     try {
-      const response = await fetch(form.dataset.rewriteUrl, {
+      const response = await mutate(form.dataset.rewriteUrl, {
         method: "POST", headers: { Accept: "application/x-ndjson, text/plain" },
         body: rewriteFields(form), signal: attempt.signal
-      });
+      }, true);
       const reply = await readOperation(response, (progress, message) => {
         if (attempt !== active || !dialog.open) return;
         if (progress === null) bar.removeAttribute("value");

@@ -12,6 +12,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Kind;
@@ -29,11 +30,11 @@ class BoardTicketEngine {
   private final Map<Kind, String> afterBoard = new EnumMap<>(Kind.class);
 
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
-      BoardTicketWorkflow workflow) {
+      BoardTicketWorkflow workflow, RestartAdmission admission) {
     this.startup = startup;
     this.settings = settings;
     this.queue = queue;
-    this.workers = new TicketWorkers(workflow);
+    this.workers = new TicketWorkers(workflow, admission);
   }
 
   @Scheduled(fixedDelay = 1000)

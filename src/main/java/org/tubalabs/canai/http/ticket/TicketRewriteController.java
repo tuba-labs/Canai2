@@ -34,6 +34,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.rewrite.BoardTicketRewriter;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
@@ -68,6 +71,7 @@ class TicketRewriteController {
   private final HarnessRegistry harnesses;
   private final StartupChecks startup;
   private final ObjectMapper json;
+  private final RestartAdmission admission;
 
   @InitBinder("form")
   void fields(WebDataBinder binder) {
@@ -84,6 +88,16 @@ class TicketRewriteController {
       @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
       @RequestHeader HttpHeaders headers, HttpServletResponse response) throws IOException {
     FormToken.require(session, ticketToken, "Reopen the ticket form.");
+    try (final Permit permit = admission.interactive(Operation.REWRITE)) {
+      return prepare(id, ticketId, form, binding, fields, version, childrenRevision, session,
+          headers, response);
+    }
+  }
+
+  private ResponseEntity<?> prepare(String id, String ticketId, TicketRegistrationForm form,
+      BindingResult binding, MultiValueMap<String, String> fields, long version,
+      String childrenRevision, HttpSession session, HttpHeaders headers,
+      HttpServletResponse response) throws IOException {
     if (!startup.ready()) {
       return error(HttpStatus.SERVICE_UNAVAILABLE, "Board setup is incomplete.");
     }

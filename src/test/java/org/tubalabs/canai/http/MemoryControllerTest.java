@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,6 +30,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -57,9 +59,11 @@ class MemoryControllerTest {
   }
 
   @Test
+  @DirtiesContext
   void warnsAboutOverwritingAndKeepsSavedCategoriesForAConflictingProposal(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
-      @Autowired BoardMemoryManager memories) throws Exception {
+      @Autowired BoardMemoryManager memories, @Autowired RestartAdmission admission)
+      throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
@@ -86,10 +90,13 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Summary visible to the AI.")))
         .andReturn();
     final MockHttpSession session = (MockHttpSession) review.getRequest().getSession(false);
-    mvc.perform(post(MEMORIES + "/proposals/" + id + "/accept").session(session)
-        .param("token", FormToken.forSession(session)).param("mode", "REPLACE")
-        .param("revision", saved.revision()))
-        .andExpect(redirectedUrl(MEMORIES + "/proposals"));
+    try (final RestartAdmission.Permit worker = admission.worker().orElseThrow()) {
+      admission.request();
+      mvc.perform(post(MEMORIES + "/proposals/" + id + "/accept").session(session)
+          .param("token", FormToken.forSession(session)).param("mode", "REPLACE")
+          .param("revision", saved.revision()))
+          .andExpect(redirectedUrl(MEMORIES + "/proposals"));
+    }
     assertThat(catalog.find("setup.md")).contains(MemoryDbo.draft("setup.md", saved.category(),
         proposed));
     mvc.perform(get(MEMORIES + "/proposals")).andExpect(status().isOk())
