@@ -1,9 +1,9 @@
 id: "CA-261218-BZBDUG"
-version: 2
+version: 4
 title: "Provide a count at the header level of the running tickets as well"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
