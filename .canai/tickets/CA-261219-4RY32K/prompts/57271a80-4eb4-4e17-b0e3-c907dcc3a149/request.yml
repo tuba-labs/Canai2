@@ -1,0 +1,10 @@
+ticketId: "CA-261219-4RY32K"
+id: "57271a80-4eb4-4e17-b0e3-c907dcc3a149"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T18:56:07.9507391Z"
+contextRevision: "0899351c2762756770de6e4e53ca0d052904daee"
