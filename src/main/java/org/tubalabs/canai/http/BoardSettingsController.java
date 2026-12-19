@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Controller
@@ -30,6 +31,7 @@ class BoardSettingsController {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
+  private final BoardTools tools;
 
   @GetMapping
   ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
@@ -83,6 +85,7 @@ class BoardSettingsController {
       throws IOException {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
+        .addObject("mcpCatalog", tools.catalog(board))
         .addObject("checkoutPath", boards.checkoutDirectory(board).toString())
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("harnesses", harnesses.all())

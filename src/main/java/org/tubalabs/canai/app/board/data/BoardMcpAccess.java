@@ -39,16 +39,17 @@ public class BoardMcpAccess {
   }
 
   public Optional<McpConnection> connect(BoardBaseDbo board, Optional<String> revision) {
-    return connect(board, revision, Optional.empty());
+    return connect(board, revision, Origin.MANAGED, Optional.empty());
   }
 
   public Optional<McpConnection> connectWrite(BoardBaseDbo board, Optional<String> revision,
       UUID exchange, Duration timeout) {
-    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout)));
+    return connect(board, revision, Origin.MANAGED,
+        Optional.of(new ManagedWrite(exchange, timeout)));
   }
 
   private Optional<McpConnection> connect(BoardBaseDbo board, Optional<String> revision,
-      Optional<ManagedWrite> write) {
+      Origin origin, Optional<ManagedWrite> write) {
     if (port == 0) {
       return Optional.empty();
     }
@@ -61,7 +62,7 @@ public class BoardMcpAccess {
     final Instant expires = now.plusSeconds(7200);
     final Optional<Run> run = write.map(attempt ->
         leases.open(board.id(), attempt.exchange(), attempt.timeout(), expires));
-    tokens.put(token, new Scope(board, revision, expires, run));
+    tokens.put(token, new Scope(board, revision, expires, origin, run));
     return Optional.of(new McpConnection(url, token, write.map(ManagedWrite::timeout), () -> {
       run.ifPresent(Run::close);
       tokens.remove(token);
@@ -70,8 +71,8 @@ public class BoardMcpAccess {
 
   @ManagedOperation(description = "Issue a short-lived local read-only board credential")
   public String issue(String boardId) throws IOException {
-    return connect(boards.find(boardId).orElseThrow(), Optional.empty())
-        .orElseThrow().token();
+    return connect(boards.find(boardId).orElseThrow(), Optional.empty(), Origin.INDEPENDENT,
+        Optional.empty()).orElseThrow().token();
   }
 
   public Optional<Scope> authorize(String id, String authorization) throws IOException {
@@ -90,7 +91,11 @@ public class BoardMcpAccess {
   private record ManagedWrite(UUID exchange, Duration timeout) {
   }
 
+  public enum Origin {
+    MANAGED, INDEPENDENT
+  }
+
   public record Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
-                      Optional<Run> run) {
+                      Origin origin, Optional<Run> run) {
   }
 }

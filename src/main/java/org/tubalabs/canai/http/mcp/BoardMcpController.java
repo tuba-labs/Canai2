@@ -1,18 +1,14 @@
 package org.tubalabs.canai.http.mcp;
 
 import io.modelcontextprotocol.common.McpTransportContext;
-import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpServer.StatelessSyncSpecification;
 import io.modelcontextprotocol.server.McpStatelessSyncServer;
 import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
-import io.modelcontextprotocol.spec.McpSchema.ServerCapabilities;
 import jakarta.annotation.PreDestroy;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -32,7 +28,7 @@ import org.tubalabs.canai.integration.ai.McpEndpoint;
 final class BoardMcpController {
   private static final String SCOPE = "boardMcpScope";
   private final BoardMcpAccess access;
-  private final List<BoardToolSet> tools;
+  private final BoardTools tools;
   private final Map<BoardBaseDbo, Endpoint> endpoints = new ConcurrentHashMap<>();
 
   @PostMapping(McpEndpoint.BOARD_PATH + "{boardId}")
@@ -74,13 +70,7 @@ final class BoardMcpController {
         .contextExtractor(request ->
             McpTransportContext.create(Map.of(SCOPE, request.getAttribute(SCOPE))))
         .build();
-    // This servlet already blocks for the result. Keep long waits off the SDK's shared pool
-    // so queued acquisitions cannot starve the release that would unblock them.
-    final StatelessSyncSpecification spec = McpServer.sync(transport)
-        .immediateExecution(true)
-        .capabilities(ServerCapabilities.builder().tools(false).build());
-    tools.forEach(tool -> tool.register(spec, board));
-    return new Endpoint(transport, spec.build());
+    return new Endpoint(transport, tools.server(transport, board));
   }
 
   @PreDestroy

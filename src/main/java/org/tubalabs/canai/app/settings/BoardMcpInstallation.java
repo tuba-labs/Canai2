@@ -9,6 +9,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.integration.McpConfigException;
 import org.tubalabs.canai.integration.ai.codex.CodexMcpConfig;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Target;
@@ -60,7 +61,7 @@ public class BoardMcpInstallation {
     } catch (final GitHubAppException e) {
       return new Status(testing, deployment, Result.attention("",
           "Check GitHub App repository access and contents permissions, then check status again."));
-    } catch (final IOException | IllegalArgumentException e) {
+    } catch (final IOException | IllegalArgumentException | GitCheckoutException e) {
       return new Status(testing, deployment, Result.attention("",
           "Check the saved branches and the source checkout, then reload Board settings."));
     }

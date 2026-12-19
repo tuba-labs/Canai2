@@ -16,8 +16,11 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
+import org.tubalabs.canai.app.settings.BoardMcpStatus;
 import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 
 @Controller
 @RequiredArgsConstructor
@@ -27,6 +30,7 @@ class BoardProblemsController {
   private final BoardTicketProblems tickets;
   private final HookProblems hooks;
   private final BoardReadiness readiness;
+  private final BoardMcpStatus mcp;
 
   @GetMapping("/r/{id}/problems")
   ModelAndView problems(@PathVariable String id, HttpSession session) throws IOException {
@@ -35,7 +39,9 @@ class BoardProblemsController {
     }
     final BoardBaseDbo board = boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    final Status status = mcp.cached(board);
     return new ModelAndView("board/problems").addObject("board", board)
+        .addObject("mcpProblem", status.result().state() == State.CURRENT ? null : status)
         .addObject("branchProblems", readiness.problems(board))
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("ticketProblems", tickets.forBoard(board))
