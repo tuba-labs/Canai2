@@ -1,7 +1,7 @@
 id: "CA-261219-Q8NW9Y"
-version: 1
+version: 2
 title: "Make ticket dependencies selectable and enforce them in the background worker"
-priority: "MEDIUM"
+priority: "HIGH"
 status: "TODO"
 suggestedDesignEngine:
   harness: "codex"

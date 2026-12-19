@@ -1,0 +1,19 @@
+id: "CA-261219-9CZ9WW"
+version: 2
+title: "Minimize Windows restart downtime with Caddy and a prewarmed Canai instance"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T13:32:52.8903962Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

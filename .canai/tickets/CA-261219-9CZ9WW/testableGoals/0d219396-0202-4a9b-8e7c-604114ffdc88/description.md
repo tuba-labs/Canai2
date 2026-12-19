@@ -1,0 +1,1 @@
+The stop action drains work and terminates launcher-managed application and proxy processes without disturbing unrelated processes. Standalone Canai startup continues to work without Caddy.
