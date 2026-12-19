@@ -1,0 +1,1 @@
+{"outcome":"merged","summary":"Resolved app.css conflict, preserving testing’s model controls and Markdown toolbar styles. Verified refs and matching source patch. Maven passed 505 tests, 1 skipped. Checkstyle and JavaScript checks passed. Git index writes restricted. Resolved files left for Canai to commit.","commits":[]}

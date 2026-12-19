@@ -1,0 +1,13 @@
+ticketId: "CA-261219-3QHHQE"
+id: "c8b8b245-4f06-424f-b0f4-eac8b5a304fb"
+successfullyCalled: true
+timestamp: "2026-12-19T16:42:22.1321279Z"
+tokenUse:
+  inputTokens: 1514968
+  cachedInputTokens: 1475674
+  outputTokens: 4422
+timing:
+  elapsedMs: 450296
+  testMs: 355635
+  commandMs: 6638
+  modelMs: 73551
