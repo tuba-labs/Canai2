@@ -1,9 +1,9 @@
 id: "CA-261219-R6GWPR"
-version: 2
+version: 4
 title: "Suggest ticket allow choosing of model and effort"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
