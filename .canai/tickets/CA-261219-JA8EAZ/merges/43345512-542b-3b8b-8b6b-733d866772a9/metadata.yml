@@ -1,0 +1,8 @@
+ticketId: "CA-261219-JA8EAZ"
+id: "43345512-542b-3b8b-8b6b-733d866772a9"
+source: "748d2fa006164453cf443eb592637994230a0827"
+inputs:
+  sourceBranch: "canai/CA-261219-JA8EAZ"
+  source: "748d2fa006164453cf443eb592637994230a0827"
+  targetBranch: "test"
+  target: "4ea296df2d61844c783395dc5aa473fe6b19aa4d"

@@ -1,0 +1,20 @@
+ticketId: "CA-261219-JA8EAZ"
+id: "bb414dec-f9e7-48a4-b3ad-cf4aaedfa83c"
+successfullyCalled: true
+timestamp: "2026-12-19T23:07:15.368497Z"
+tokenUse:
+  inputTokens: 3106972
+  cachedInputTokens: 3042759
+  outputTokens: 11401
+sessionId: "01a29087-899a-7251-873a-c6fa70298f66"
+timing:
+  elapsedMs: 504184
+  testMs: 70282
+  commandMs: 50836
+  modelMs: 342631
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "2.18684760"
