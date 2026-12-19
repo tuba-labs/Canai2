@@ -1,0 +1,14 @@
+entryId: "cfd3ceec-f0b4-31b7-be64-c358b7cfcc86"
+summary: "Test mixed pricing histories using the same model and identical usage."
+content: "Record one legacy exchange without pricing and one exchange with a saved\
+  \ snapshot for the same model and usage. Change the configured rates and verify\
+  \ that only the legacy estimate changes. Check the resulting aggregate across the\
+  \ board, ticket timing and AI history. This catches model-level rate caching that\
+  \ accidentally overrides exchange snapshots."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-XJLK5K"
+  exchange: "bab3ef8e-7e62-46c5-9dad-1448a82718f1"
+  source: "96eb34a424158ea6a61a0690f5fa343c5ea659b0"
+revision: "bab3ef8e-7e62-46c5-9dad-1448a82718f1"

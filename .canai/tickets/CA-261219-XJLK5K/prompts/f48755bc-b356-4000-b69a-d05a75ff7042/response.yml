@@ -1,0 +1,14 @@
+ticketId: "CA-261219-XJLK5K"
+id: "f48755bc-b356-4000-b69a-d05a75ff7042"
+successfullyCalled: true
+timestamp: "2026-12-19T22:05:12.9793051Z"
+tokenUse:
+  inputTokens: 1139335
+  cachedInputTokens: 1108333
+  outputTokens: 2782
+sessionId: "01a2904e-9c02-7c33-b576-c953bf420f20"
+timing:
+  elapsedMs: 512641
+  testMs: 425578
+  commandMs: 2780
+  modelMs: 70502

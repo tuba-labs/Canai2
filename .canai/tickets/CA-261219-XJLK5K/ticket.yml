@@ -1,10 +1,9 @@
 id: "CA-261219-XJLK5K"
-version: 11
+version: 12
 title: "Add an AI history tab to tickets with full prompts, replies and per-exchange\
   \ costs"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T14:10:17.2595001Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
