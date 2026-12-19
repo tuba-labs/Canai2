@@ -8,12 +8,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @RequiredArgsConstructor
@@ -38,11 +40,11 @@ final class InvestigationMessages {
     return List.copyOf(result);
   }
 
-  TurnDbo append(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads)
-      throws IOException {
+  TurnDbo append(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine) throws IOException {
     final UUID id = chat.header().id();
     final TurnDbo turn = new TurnDbo(id, UUID.randomUUID(), chat.turns().size() + 1, kind,
-        Instant.now());
+        Instant.now(), initialEngine);
     final Path parent = files.turn(turn).getParent();
     files.createDirectories(parent);
     final Path staging = Files.createTempDirectory(parent, ".message-");

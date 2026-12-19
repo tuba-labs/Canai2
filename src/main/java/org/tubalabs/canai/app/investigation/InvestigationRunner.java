@@ -59,10 +59,7 @@ class InvestigationRunner {
     final Optional<ExchangeDbo> previous = chat.lastAnswer();
     final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
         .map(id -> new HarnessThread(id, fork));
-    final Optional<EngineChoice> configured = settings.loadTicketDefaults(board)
-        .suggestedDesignEngine();
-    final EngineChoice choice = previous.flatMap(ExchangeDbo::engine).or(() -> configured)
-        .orElseThrow(() -> new AgentException("Choose a Design engine."));
+    final EngineChoice choice = engine(board, chat, previous);
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Design engine unavailable."));
     final Path checkout = boards.checkoutDirectory(board);
@@ -99,6 +96,17 @@ class InvestigationRunner {
       throw new AgentException("Unexpected session returned by the Design engine.");
     }
     return id;
+  }
+
+  private EngineChoice engine(BoardBaseDbo board, Conversation chat, Optional<ExchangeDbo> previous)
+      throws IOException {
+    final Optional<EngineChoice> selected = previous.flatMap(ExchangeDbo::engine)
+        .or(() -> chat.turns().getFirst().message().initialEngine());
+    if (selected.isPresent()) {
+      return selected.get();
+    }
+    return settings.loadTicketDefaults(board).suggestedDesignEngine()
+        .orElseThrow(() -> new AgentException("Choose a Design engine."));
   }
 
   private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request,

@@ -37,7 +37,7 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
   private final UUID investigation = UUID.randomUUID();
   private final UUID turn = UUID.randomUUID();
   private final TurnDbo message = new TurnDbo(investigation, turn, 1, TurnDbo.Kind.BREAKDOWN,
-      CLOCK.instant());
+      CLOCK.instant(), Optional.empty());
   private final TicketDraft draft = new TicketDraft("Base", "First", TicketPriority.MEDIUM,
       false, ENGINE, ENGINE);
   private final Selection first = selection(1, List.of());

@@ -35,6 +35,33 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
+    <fieldset id="investigation-engine" th:if="${engine != null}">
+      <legend class="chat-info">For this investigation</legend>
+      <label class="settings-row">
+        <span class="settings-label">Model</span>
+        <span class="settings-control">
+          <select name="model">
+            <option value="">Tool default</option>
+            <option th:each="model : ${engine.models}" th:value="${model.modelName}"
+                    th:text="${model.modelName}" th:selected="${model == engine.suggested.mode}">
+            </option>
+          </select>
+        </span>
+      </label>
+      <label class="settings-row">
+        <span class="settings-label">Effort</span>
+        <span class="settings-control">
+          <select name="effort">
+            <option value="">Tool default</option>
+            <option th:each="level : ${T(org.tubalabs.canai.integration.ai.AIEffort).values()}"
+                    th:value="${level}" th:selected="${level == engine.suggested.effort}"
+                    th:with="label=${#strings.replace(level.name(), '_', ' ')}"
+                    th:text="${#strings.capitalize(#strings.toLowerCase(label))}">
+            </option>
+          </select>
+        </span>
+      </label>
+    </fieldset>
     <div id="files"></div>
     <textarea name="text" aria-label="Message" maxlength="100000" rows="3"
               placeholder="Ask about this repository or describe an idea…"></textarea>
