@@ -1,8 +1,9 @@
 id: "CA-261219-ZB2E5R"
-version: 1
+version: 2
 title: "Tooltip on estimated cost should show breakdown of the token use"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T02:38:40.9886322Z"
 responseVersion: 0

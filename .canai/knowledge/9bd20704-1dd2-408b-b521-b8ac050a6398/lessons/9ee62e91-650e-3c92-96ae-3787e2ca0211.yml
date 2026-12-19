@@ -1,0 +1,13 @@
+entryId: "9ee62e91-650e-3c92-96ae-3787e2ca0211"
+summary: "Report redirected application logs from the launcher"
+content: "The PowerShell launcher controls stdout and stderr destinations. Pass the\
+  \ actual output directory to Canai at startup because rollback can write logs outside\
+  \ the running JAR’s directory. Reinstall existing launcher copies after changing\
+  \ startup arguments. Verify the displayed directory against both redirected files\
+  \ using the deployment fixture."
+categories: []
+origin:
+  ticketId: "CA-261219-XXZU47"
+  exchange: "9bd20704-1dd2-408b-b521-b8ac050a6398"
+  source: "8819d4f605b696547a69599adaaa8fc00990a3de"
+revision: "9bd20704-1dd2-408b-b521-b8ac050a6398"
