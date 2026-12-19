@@ -81,7 +81,7 @@
     <a class="ticket-card-meta" th:if="${manual and reviewCounts != null}"
        th:with="counts=${reviewCounts.get(ticket.id)}"
        th:href="@{/r/{id}/tickets/{key}#memory-proposals(id=${board.id},key=${ticket.id.value})}"
-       th:text="|Reviewed memories ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
+       th:text="|Product knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
       <div class="manual-selection" th:if="${manual}">

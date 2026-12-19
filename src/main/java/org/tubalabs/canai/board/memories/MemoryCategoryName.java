@@ -22,7 +22,7 @@ public final class MemoryCategoryName {
     return name;
   }
 
-  static String normalize(String input) {
+  public static String normalize(String input) {
     if (input == null || !MetadataText.singleLine(input)) {
       throw invalidName();
     }

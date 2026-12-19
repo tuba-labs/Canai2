@@ -45,7 +45,7 @@ final class RepositoryMemoryService implements MemoryService {
     try {
       publish(file, memory);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Could not save memory " + filename, e);
+      throw new UncheckedIOException("Could not save entry " + filename, e);
     }
   }
 
@@ -61,11 +61,11 @@ final class RepositoryMemoryService implements MemoryService {
         return;
       }
       if (!saved.map(MemoryDbo::revision).orElse("").equals(expectedRevision)) {
-        throw new MemoryReviewConflict("The saved memory changed. Review the current version.");
+        throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
       }
       publish(file, result);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Could not save memory " + input.memoryId(), e);
+      throw new UncheckedIOException("Could not save entry " + input.memoryId(), e);
     }
   }
 
@@ -84,7 +84,7 @@ final class RepositoryMemoryService implements MemoryService {
     try {
       return files.relativePath(memoryId);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Cannot resolve memory " + memoryId, e);
+      throw new UncheckedIOException("Cannot resolve entry " + memoryId, e);
     }
   }
 
@@ -99,7 +99,7 @@ final class RepositoryMemoryService implements MemoryService {
     try {
       files.delete(file);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Could not delete memory " + memory.memoryId(), e);
+      throw new UncheckedIOException("Could not delete entry " + memory.memoryId(), e);
     }
     cache.remove(file);
   }

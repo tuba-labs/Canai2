@@ -1,0 +1,83 @@
+package org.tubalabs.canai.http.knowledge;
+
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemorySuggestionService.Queue;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.http.FormToken;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+class KnowledgePage {
+  private final BoardBaseService boards;
+  private final BoardMemoryManager knowledge;
+  private final BoardTicketManager tickets;
+
+  BoardBaseDbo board(String id) throws IOException {
+    return boards.find(id).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+  }
+
+  ModelAndView view(BoardBaseDbo board, HttpSession session, String tab) {
+    final ModelAndView page = new ModelAndView("board/knowledge")
+        .addObject("board", board).addObject("token", FormToken.forSession(session))
+        .addObject("tab", tab).addObject("factLimit", MemoryDbo.FACT_CHARACTER_LIMIT);
+    if (!tab.equals("lessons")) {
+      try {
+        final Queue queue = knowledge.suggestionsForBoard(board).queue();
+        page.addObject("pendingCount", queue.size());
+        if (tab.equals("proposals")) {
+          page.addObject("review", queue.next().orElse(null))
+              .addObject("linkedTickets", links(board,
+                  queue.next().stream().flatMap(item -> item.suggestion().ticket().stream())));
+        }
+      } catch (final IOException | UncheckedIOException e) {
+        log.warn("Could not load Product knowledge proposals for {}", board.id(), e);
+        page.addObject("queueUnavailable", true);
+        if (tab.equals("proposals")) {
+          page.setStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        }
+      }
+    }
+    return page;
+  }
+
+  Set<TicketId> links(BoardBaseDbo board, Stream<TicketId> ids) {
+    return ids.distinct().filter(id -> {
+      try {
+        return tickets.forBoard(board).tickets().find(id).isPresent();
+      } catch (final IOException | TicketStorageException e) {
+        log.warn("Could not resolve originating ticket {}", id, e);
+        return false;
+      }
+    }).collect(Collectors.toSet());
+  }
+
+  static ModelAndView error(ModelAndView page, HttpStatus status, String message) {
+    page.setStatus(status);
+    return page.addObject("knowledgeError", message);
+  }
+
+  static ModelAndView unavailable(ModelAndView page, Exception cause) {
+    log.error("Could not open knowledge catalog", cause);
+    return error(page, HttpStatus.SERVICE_UNAVAILABLE, "This catalog is unavailable. Try again.")
+        .addObject("unavailable", true);
+  }
+}

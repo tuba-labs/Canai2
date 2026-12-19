@@ -6,7 +6,7 @@ import java.util.UUID;
 import org.tubalabs.canai.tools.PortableFilename;
 
 /** Keep identity, display name and legacy key with the entry through a storage rename. */
-record ProductHeader(UUID id, String key, String title) {
+record ProductHeader(UUID id, String key, String title, String summary) {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final String PREFIX = "canai-product-v1\t";
 
@@ -15,7 +15,8 @@ record ProductHeader(UUID id, String key, String title) {
   }
 
   static String write(MemoryDbo entry) throws IOException {
-    final ProductHeader header = new ProductHeader(entry.entryId(), entry.memoryId(), entry.title());
+    final ProductHeader header = new ProductHeader(entry.entryId(), entry.memoryId(),
+        entry.title(), entry.memorySummary());
     return PREFIX + JSON.writeValueAsString(header) + "\n" + MemoryFile.write(entry);
   }
 
@@ -29,7 +30,8 @@ record ProductHeader(UUID id, String key, String title) {
     if (header.id == null || header.key == null || !PortableFilename.valid(header.key)) {
       throw new IOException("Invalid product identity.");
     }
-    return MemoryFile.read(header.key, text.substring(end + 1)).toBuilder()
-        .entryId(header.id).title(header.title).build();
+    final MemoryDbo entry = MemoryFile.read(header.key, text.substring(end + 1));
+    return entry.toBuilder().entryId(header.id).title(header.title)
+        .memorySummary(header.summary == null ? entry.memorySummary() : header.summary).build();
   }
 }

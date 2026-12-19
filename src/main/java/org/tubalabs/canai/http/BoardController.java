@@ -120,7 +120,7 @@ class BoardController {
         try {
           model.addAttribute("reviewCounts", memories.suggestionsForBoard(board).counts());
         } catch (final IOException e) {
-          log.warn("Could not load memory review counts for {}", id, e);
+          log.warn("Could not load Product knowledge review counts for {}", id, e);
         }
       }
       model.addAttribute("estimates", progress.forBoard(id));

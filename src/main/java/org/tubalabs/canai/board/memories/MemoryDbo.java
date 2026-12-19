@@ -21,7 +21,8 @@ public record MemoryDbo(
     String title) {
   public static final int FACT_CHARACTER_LIMIT = 200;
 
-  public MemoryDbo(String key, boolean fact, List<String> categories, String summary, String body) {
+  public MemoryDbo(String key, boolean fact, List<String> categories, String summary,
+      String body) {
     this(key, fact, categories, summary, body, null, null);
   }
 
@@ -30,7 +31,7 @@ public record MemoryDbo(
     entryId = entryId == null ? entryId(memoryId) : entryId;
     title = title == null ? memoryId : title;
     if (!title.equals(memoryId) && (title.isBlank() || title.lines().count() != 1)) {
-      throw new IllegalArgumentException("Enter a single-line product title.");
+      throw new IllegalArgumentException("Enter a single-line entry title.");
     }
   }
 
@@ -49,7 +50,8 @@ public record MemoryDbo(
 
   public String revision() {
     final String text = memoryId + "\0" + MemoryFile.write(this)
-        + (title.equals(memoryId) ? "" : "\0" + title);
+        + (title.equals(memoryId) ? "" : "\0" + title)
+        + (memorySummary.equals(MemoryFile.summary(memory)) ? "" : "\0summary\0" + memorySummary);
     try {
       return HexFormat.of().formatHex(
           MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));

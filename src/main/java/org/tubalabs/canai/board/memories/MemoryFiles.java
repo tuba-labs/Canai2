@@ -64,7 +64,7 @@ final class MemoryFiles {
 
   Path path(String filename) {
     if (!PortableFilename.valid(filename)) {
-      throw new IllegalArgumentException("Invalid memory filename: " + filename);
+      throw new IllegalArgumentException("Invalid entry key " + filename);
     }
     return directory.resolve(filename);
   }
@@ -122,7 +122,7 @@ final class MemoryFiles {
       }
       return legacy;
     } catch (final IllegalArgumentException | IOException e) {
-      throw new IOException("Could not read memory from " + file, e);
+      throw new IOException("Could not read an entry from " + file, e);
     }
   }
 
@@ -133,7 +133,7 @@ final class MemoryFiles {
     }
     try {
       if (!Files.readAttributes(file, BasicFileAttributes.class, NOFOLLOW_LINKS).isRegularFile()) {
-        throw new IOException("Expected a regular memory file at " + file);
+        throw new IOException("Expected a regular entry file at " + file);
       }
       return Optional.of(read(file, file.toRealPath().getFileName().toString()));
     } catch (final NoSuchFileException e) {
@@ -150,7 +150,11 @@ final class MemoryFiles {
     if (!physical.containsKey(file) && physical.containsValue(target)) {
       throw new IOException("Another product uses this storage filename.");
     }
-    write(target, products ? ProductHeader.write(memory) : MemoryFile.write(memory));
+    final boolean metadata = products || !target.equals(file)
+        || !memory.title().equals(memory.memoryId())
+        || !memory.entryId().equals(MemoryDbo.entryId(memory.memoryId()))
+        || !memory.memorySummary().equals(MemoryFile.summary(memory.memory()));
+    write(target, metadata ? ProductHeader.write(memory) : MemoryFile.write(memory));
     physical.put(file, target);
   }
 
@@ -173,8 +177,8 @@ final class MemoryFiles {
   }
 
   List<String> lessonCategories() throws IOException {
-    return products ? new KnowledgeFiles(root).lessons().stream()
-        .flatMap(lesson -> lesson.categories().stream()).toList() : List.of();
+    return new KnowledgeFiles(root).lessons().stream()
+        .flatMap(lesson -> lesson.categories().stream()).toList();
   }
 
   void saveCategories(List<String> categories) throws IOException {
@@ -212,7 +216,7 @@ final class MemoryFiles {
   private boolean directoryExists() throws IOException {
     final Path parent = root.getParent();
     if ((parent != null && Files.isSymbolicLink(parent)) || !isDirectory(root)) {
-      throw new IOException("Memory storage requires a directory at " + root);
+      throw new IOException("Product knowledge storage requires a directory at " + root);
     }
     return isDirectory(directory.getParent()) && isDirectory(directory);
   }
@@ -231,7 +235,7 @@ final class MemoryFiles {
 
   private static void requireRegularFileIfPresent(Path file) throws IOException {
     if (Files.exists(file, NOFOLLOW_LINKS) && !Files.isRegularFile(file, NOFOLLOW_LINKS)) {
-      throw new IOException("Expected a regular memory file at " + file);
+      throw new IOException("Expected a regular entry file at " + file);
     }
   }
 }

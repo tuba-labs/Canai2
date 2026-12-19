@@ -44,7 +44,7 @@ public sealed interface MemoryProposal {
 
   private static void requireFilename(String filename) {
     if (!PortableFilename.valid(filename)) {
-      throw new IllegalArgumentException("Invalid proposed memory filename.");
+      throw new IllegalArgumentException("Invalid proposed entry key.");
     }
   }
 }
