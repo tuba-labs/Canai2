@@ -1,0 +1,9 @@
+ticketId: "CA-261219-9CZ9WW"
+id: "7b881805-28c9-3b63-a227-9af2ea360f41"
+source: "452f4f89191fe290c1d360e90bbcbbe33c4247b0"
+inputs:
+  sourceBranch: "canai/CA-261219-9CZ9WW"
+  source: "452f4f89191fe290c1d360e90bbcbbe33c4247b0"
+  targetBranch: "test"
+  target: "57b7c51f11189fb49cc319337c820035fe0bb9e0"
+knowledgeExchange: "736c47fb-0a10-40c1-83a3-63bdbcec933c"

@@ -1,0 +1,10 @@
+ticketId: "CA-261219-9CZ9WW"
+id: "be39107a-c830-4206-8ac7-996e33b06e3c"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T21:36:21.9246149Z"
+contextRevision: "e31c8e6b044a3f5b76525a1091eec104f8063d43"
