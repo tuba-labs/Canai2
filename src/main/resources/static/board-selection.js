@@ -1,5 +1,10 @@
 const checkbox = '.ticket-card-footer input[type="checkbox"]';
 
+// Keep To do selection across edits. Manual test selection belongs to one test iteration.
+function selectionKey(box) {
+  return box.dataset.selectionKey ?? box.value;
+}
+
 export function setupTicketSelection(board) {
   const key = "canai.board.selection." + board.dataset.boardId;
   let selected = new Set();
@@ -11,7 +16,7 @@ export function setupTicketSelection(board) {
   }
 
   function save(root) {
-    selected = new Set(Array.from(root.querySelectorAll(checkbox + ":checked"), box => box.value));
+    selected = new Set(Array.from(root.querySelectorAll(checkbox + ":checked"), selectionKey));
     try {
       if (selected.size) sessionStorage.setItem(key, JSON.stringify([...selected]));
       else sessionStorage.removeItem(key);
@@ -25,8 +30,7 @@ export function setupTicketSelection(board) {
     let restored = 0;
     for (const box of root.querySelectorAll(checkbox)) {
       box.hidden = false;
-      // Manual test values include the response version, To do values only the ticket ID.
-      box.checked = selected.has(box.value);
+      box.checked = selected.has(selectionKey(box));
       if (box.checked) restored++;
     }
     if (restored !== selected.size) save(root);
@@ -49,8 +53,27 @@ export function setupTicketSelection(board) {
     updateButton(event.target.closest(".lane"));
     save(board);
   });
+  board.addEventListener("submit", event => {
+    if (event.target.id !== "todo-actions") return;
+    const checked = event.target.closest(".lane").querySelectorAll(checkbox + ":checked");
+    if (!checked.length || (event.submitter?.value === "DELETE" && !confirmDeletion(checked))) {
+      event.preventDefault();
+    }
+  });
   restore(board);
   return restore;
+}
+
+function confirmDeletion(checked) {
+  const count = checked.length;
+  const tickets = count === 1 ? "ticket" : "tickets";
+  const preview = Array.from(checked).slice(0, 5).map(box => {
+    const title = box.closest(".ticket-card")?.querySelector("h3")?.textContent.trim();
+    return title ? `${selectionKey(box)} · ${title}` : selectionKey(box);
+  });
+  if (count > preview.length) preview.push(`… and ${count - preview.length} more`);
+  return confirm(`Delete ${count} selected To do ${tickets} from the board, `
+    + "including attachments and history?\n\n" + preview.join("\n"));
 }
 
 function updateButton(lane) {
@@ -59,4 +82,11 @@ function updateButton(lane) {
   button.disabled = !lane.querySelector(checkbox);
   const all = !button.disabled && !lane.querySelector(checkbox + ":not(:checked)");
   button.textContent = all ? "Select none" : "Select all";
+
+  const menu = lane.querySelector("#todo-menu");
+  if (!menu) return;
+  menu.hidden = false;
+  const checked = lane.querySelectorAll(checkbox + ":checked");
+  menu.querySelector("[aria-live]").textContent = checked.length + " selected";
+  for (const action of menu.querySelectorAll("button")) action.disabled = !checked.length;
 }

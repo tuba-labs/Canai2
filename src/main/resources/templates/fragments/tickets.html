@@ -14,6 +14,22 @@
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
     <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
     <button th:replace="~{fragments/tickets :: selectAll}"></button>
+    <details id="todo-menu" hidden>
+      <summary class="secondary-action" title="Selected ticket actions"
+               aria-label="Actions for selected To do tickets">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path d="M1 4h16M1 9h16M1 14h16" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </summary>
+      <form id="todo-actions" class="ticket-options" method="post"
+            th:action="@{/r/{id}/tickets/todo-actions(id=${board.id})}">
+        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+        <p aria-live="polite">0 selected</p>
+        <button type="submit" name="action" value="READY" disabled>Ready</button>
+        <button type="submit" name="action" value="UNREADY" disabled>Unready</button>
+        <button type="submit" name="action" value="DELETE" disabled>Delete…</button>
+      </form>
+    </details>
   </div>
   <form class="lane-toolbar" id="approve-tests" method="post" aria-label="Manual test actions"
         th:if="${stage == 'MANUAL_TEST'}"
@@ -97,7 +113,8 @@
                th:attr="aria-label=|Select ticket ${ticket.id.value}|">
       </div>
       <input th:unless="${manual}" type="checkbox" autocomplete="off" hidden
-             th:value="${ticket.id.value}" th:attr="aria-label=|Select ticket ${ticket.id.value}|">
+             form="todo-actions" name="selected" th:value="|${ticket.id.value}:${ticket.version}|"
+             th:attr="data-selection-key=${ticket.id.value},aria-label=|Select ticket ${ticket.id.value}|">
     </footer>
     <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"
           th:action="@{/r/{id}/tickets/{key}/release-candidate/start(id=${board.id},key=${ticket.id.value})}">
@@ -117,7 +134,7 @@
              th:title="${label}" th:attr="aria-label=|Change ${#strings.toLowerCase(label)}|">
       <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
     </summary>
-    <form class="ticket-priority-options" method="post"
+    <form class="ticket-options" method="post"
           th:action="@{/r/{id}/tickets/{key}/actions/priority(id=${board.id},key=${ticket.id.value})}">
       <th:block th:replace="~{fragments/tickets :: actionFields(${ticket}, ${from})}"></th:block>
       <button th:each="priority : ${priorities}" type="submit" name="value"

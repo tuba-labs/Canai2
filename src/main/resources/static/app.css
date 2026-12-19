@@ -606,7 +606,12 @@ h1 {
 .ticket-card-header h3 a { color: var(--ink); text-decoration: none; }
 .ticket-card-header h3 a:hover { text-decoration: underline; }
 .ticket-card-header h1 { overflow-wrap: anywhere; }
-.ticket-priority-menu { position: relative; flex: none; }
+#todo-menu, .ticket-priority-menu { position: relative; flex: none; }
+#todo-menu { margin-inline-start: auto; }
+#todo-menu summary::-webkit-details-marker { display: none; }
+#todo-menu[open] summary { background: var(--selected); }
+#todo-actions p { padding: .35rem; color: var(--muted); font-size: .88rem; }
+#todo-actions button[value="DELETE"]:enabled { color: #9c3228; }
 .ticket-priority-menu summary, .ticket-priority-static {
   display: grid;
   place-items: center;
@@ -623,7 +628,7 @@ h1 {
 .ticket-priority-icon { font-weight: 750; color: var(--green); white-space: nowrap; }
 .ticket-priority-icon[data-priority="HIGH"] { color: #825324; }
 .ticket-priority-icon[data-priority="EMERGENCY"] { color: #8f352b; }
-.ticket-priority-options {
+.ticket-options {
   position: absolute;
   z-index: 2;
   inset-inline-end: 0;
@@ -635,9 +640,8 @@ h1 {
   background: var(--surface);
   box-shadow: 0 4px 12px #1c302c1a;
 }
-.ticket-priority-options button {
+.ticket-options button {
   display: grid;
-  grid-template-columns: 1.8rem 1fr;
   width: 100%;
   padding: .35rem;
   border: 0;
@@ -648,8 +652,9 @@ h1 {
   text-align: left;
   cursor: pointer;
 }
-.ticket-priority-options button:hover:not(:disabled) { background: var(--selected); }
-.ticket-priority-options button:disabled { color: var(--muted); cursor: default; }
+.ticket-priority-menu button { grid-template-columns: 1.8rem 1fr; }
+.ticket-options button:hover:not(:disabled) { background: var(--selected); }
+.ticket-options button:disabled { color: var(--muted); cursor: default; }
 .ticket-category-labels {
   display: flex;
   flex-wrap: wrap;
