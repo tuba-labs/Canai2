@@ -1,8 +1,9 @@
 id: "CA-261219-EWJULH"
-version: 1
+version: 2
 title: "Provide read-only AI advice using the original ticket context"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -11,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T12:14:45.654047Z"
 responseVersion: 0

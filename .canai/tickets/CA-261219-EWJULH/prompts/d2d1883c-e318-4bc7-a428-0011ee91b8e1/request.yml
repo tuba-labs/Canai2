@@ -1,0 +1,9 @@
+ticketId: "CA-261219-EWJULH"
+id: "d2d1883c-e318-4bc7-a428-0011ee91b8e1"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-19T14:35:09.8946526Z"
+contextRevision: "b86330166f695ebf51db921d626f6dc815ee425b"

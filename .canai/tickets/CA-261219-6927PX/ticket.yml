@@ -1,0 +1,21 @@
+id: "CA-261219-6927PX"
+version: 1
+title: "Dark theme"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-19T14:36:47.8009509Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
