@@ -28,7 +28,12 @@ For all UI changes, use the ui-design skill.
 
 ## Repository ticket storage
 
-- Use `CanaiDirectory.NAME` for `.canai`. Board data lives in the source checkout.
+- Use `CanaiDirectory.NAME` for `.canai`. Tickets live in the independent `canai-board`
+  checkout. Use `BoardBaseService.boardCheckoutDirectory` for data and
+  `sourceCheckoutDirectory` for Git integration and coding. On first open copy active and
+  archived tickets and the release pointer byte-for-byte. Keep the originals for recovery.
+  Resolve conflicting copies before retrying. The registration's `.tickets-migrated`
+  receipt prevents old source records from reappearing.
   `BoardTicketManager.forBoard` supplies the repositories and locks for that board.
 - Declare each ticket child’s folder, metadata filename and separate text files
   in a typed `TicketDocument` bean in `TicketDocuments`. Put lifecycle decisions

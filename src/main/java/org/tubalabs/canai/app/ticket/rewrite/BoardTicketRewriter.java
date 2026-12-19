@@ -56,7 +56,8 @@ public class BoardTicketRewriter {
             "Reopen the ticket to rewrite the latest draft.");
       }
       final List<String> paths = store.attachments()
-          .repositoryPaths(id, input.retained()::contains);
+          .repositoryPaths(id, input.retained()::contains).stream()
+          .map(path -> store.checkout().resolve(path).toString()).toList();
       if (paths.size() != input.retained().size()) {
         throw new TicketOptimisticLockingException("Reopen the ticket to review its attachments.");
       }

@@ -82,13 +82,14 @@ import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemProvider;
 
 /**
- * Repository operations for one source checkout. The board runtime owns this instance.
+ * Repository operations for one data checkout. The board runtime owns this instance.
  */
 @Getter
 @Accessors(fluent = true)
 public final class TicketGitRepoStorage implements ProblemProvider {
   @Getter(AccessLevel.NONE)
   private final TicketBoard board;
+  private final Path checkout;
   @Getter(AccessLevel.NONE)
   private final FileTickets core;
   private final TicketHistoryService history;
@@ -124,7 +125,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents) throws IOException {
-    board = new TicketBoard(sourceCheckout, clock, defaults);
+    checkout = sourceCheckout;
+    board = new TicketBoard(checkout, clock, defaults);
     leases = new FileTicketLeases(board);
     core = new FileTickets(board, ids, new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
