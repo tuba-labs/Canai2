@@ -7,11 +7,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
-import java.util.Set;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
+import java.util.List;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -20,8 +19,8 @@ public final class ResponseContract {
   static final JsonMapper JSON = JsonMapper.builder().addModule(new Jdk8Module())
       .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
-  private static final JsonSchemaFactory FACTORY =
-      JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+  private static final SchemaRegistry FACTORY =
+      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
   private final ReplyKind kind;
   @Getter
   @Accessors(fluent = true)
@@ -29,7 +28,7 @@ public final class ResponseContract {
   @Getter
   @Accessors(fluent = true)
   private final String schema;
-  private final JsonSchema validator;
+  private final Schema validator;
 
   ResponseContract(ReplyKind kind, String version, JsonNode schema) {
     this.kind = kind;
@@ -44,10 +43,10 @@ public final class ResponseContract {
     }
     try {
       final JsonNode reply = JSON.readTree(supplied);
-      final Set<ValidationMessage> errors = validator.validate(reply);
+      final List<com.networknt.schema.Error> errors = validator.validate(reply);
       if (!errors.isEmpty()) {
         throw new InvalidPromptReplyException(version + " reply: " + errors.stream()
-            .map(ValidationMessage::getMessage).sorted().collect(Collectors.joining(", ")));
+            .map(error -> error.getMessage()).sorted().collect(Collectors.joining(", ")));
       }
       if (version.equals("implementation-v1")) {
         reply.path("proposedMemories").forEach(item -> ((ObjectNode) item).put("operation",

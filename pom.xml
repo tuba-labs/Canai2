@@ -15,6 +15,7 @@
 
   <properties>
     <java.version>21</java.version>
+    <mcp.version>2.2.1</mcp.version>
     <lombok.version>1.18.48</lombok.version>
   </properties>
 
@@ -42,9 +43,19 @@
       <artifactId>jackson-dataformat-yaml</artifactId>
     </dependency>
     <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp-core</artifactId>
+      <version>${mcp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp-json-jackson2</artifactId>
+      <version>${mcp.version}</version>
+    </dependency>
+    <dependency>
       <groupId>com.networknt</groupId>
       <artifactId>json-schema-validator</artifactId>
-      <version>1.5.6</version>
+      <version>2.0.8</version>
     </dependency>
     <dependency>
       <groupId>org.commonmark</groupId>
