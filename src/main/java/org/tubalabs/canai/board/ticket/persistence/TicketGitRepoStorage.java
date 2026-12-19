@@ -258,16 +258,22 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .map(round -> new TicketBlocker(Kind.INTERVIEW, round.id()))
         .or(() -> prompts.currentInvalidReply(id)
             .map(failure -> new TicketBlocker(Kind.INVALID_REPLY, failure.id())))
-        .or(() -> executionBlocker(id, dir)));
+        .or(() -> prompts.currentExecutionFailure(id).filter(this::inCurrentStep)
+            .map(exchange -> new TicketBlocker(Kind.EXECUTION_ERROR, exchange.request().id()))));
   }
 
-  private Optional<TicketBlocker> executionBlocker(TicketId id, Path directory) {
-    return prompts.currentExecutionFailure(id).filter(exchange -> {
-      final List<TicketTransitionDbo> changes = history.transitions(id);
-      final OffsetDateTime entered = changes.isEmpty() ? board.metadata(directory).created()
-          : changes.getLast().entered();
-      return !exchange.request().timestamp().isBefore(entered);
-    }).map(exchange -> new TicketBlocker(Kind.EXECUTION_ERROR, exchange.request().id()));
+  boolean currentReply(TicketId id, UUID exchange) {
+    return prompts.latestForStep(id).filter(item -> item.request().id().equals(exchange))
+        .filter(this::inCurrentStep).flatMap(TicketPromptExchange::response)
+        .filter(TicketPromptExchange.Response::successfullyCalled).isPresent();
+  }
+
+  private boolean inCurrentStep(TicketPromptExchange exchange) {
+    final TicketId id = exchange.request().ticketId();
+    final List<TicketTransitionDbo> changes = history.transitions(id);
+    final OffsetDateTime entered = changes.isEmpty() ? metadata(id).created()
+        : changes.getLast().entered();
+    return !exchange.request().timestamp().isBefore(entered);
   }
 
   public void addHumanComment(TicketId id, long version, String user, String text,
@@ -338,11 +344,22 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge) {
+    return beginIntegration(next, merge, Optional.empty());
+  }
+
+  TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
+      Optional<TicketWorkFailureDbo> automaticRework) {
     if (!next.id().equals(merge.ticketId())) {
       throw new IllegalArgumentException("Wrong merge ticket.");
     }
-    return core.saveWithChildren(next, (ticket, write) ->
-        merges.stage(write, merge, Optional.empty()));
+    return core.saveWithChildren(next, (ticket, write) -> {
+      merges.stage(write, merge, Optional.empty());
+      if (automaticRework.isPresent()) {
+        prompts.stageWorkFailure(write, automaticRework.orElseThrow());
+        merges.stage(write, merge.toBuilder().id(TicketMergeDbo.automaticReworkKey(ticket.id()))
+            .build(), Optional.empty());
+      }
+    });
   }
 
   public Optional<TicketMergeDbo> tested(TicketId id, int iteration) {

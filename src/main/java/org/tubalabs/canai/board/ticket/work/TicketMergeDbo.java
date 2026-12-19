@@ -29,6 +29,12 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
     }
   }
 
+  /** Retain the failed inputs even when the active checkpoint is replaced or refreshed. */
+  public static UUID automaticReworkKey(TicketId id) {
+    return UUID.nameUUIDFromBytes(("automatic-rework:" + id.value())
+        .getBytes(StandardCharsets.UTF_8));
+  }
+
   public static UUID testedKey(TicketId id, int iteration) {
     return UUID.nameUUIDFromBytes(("tested:" + id.value() + ":" + iteration)
         .getBytes(StandardCharsets.UTF_8));

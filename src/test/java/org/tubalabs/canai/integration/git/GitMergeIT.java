@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -140,6 +142,52 @@ class GitMergeIT {
     merges.publish(board, remote, retry, verified);
     assertThat(git(server, "show", "test:feature.txt")).isEqualTo("combined");
     assertThat(git(server, "rev-parse", "main")).isEqualTo(refs.target());
+  }
+
+  @Test
+  void onlyImplementationReworkCanAdaptAnUnconflictedTestFixture() throws IOException {
+    final String fixture = "test.properties";
+    Files.writeString(board.resolve(fixture), "old=enabled\n");
+    assertFeatureEnabled(board);
+    git(board, "add", fixture);
+    git(board, "commit", "-m", "Test that the configured feature is enabled");
+    git(board, "push", server.toString(), "HEAD:refs/heads/test");
+    final String target = merges.fetch(board, remote, "test");
+    final MergeRefs failed = new MergeRefs(refs.sourceBranch(), refs.source(), "test", target,
+        Optional.empty());
+    merges.open(board, workspace, failed);
+    assertThat(git(workspace, "ls-files", "-u")).isEmpty();
+    assertThatThrownBy(() -> assertFeatureEnabled(workspace)).isInstanceOf(AssertionError.class);
+
+    Files.writeString(workspace.resolve(fixture), "new=enabled\n");
+    assertFeatureEnabled(workspace);
+    assertThatThrownBy(() -> merges.verify(board, workspace, failed, List.of()))
+        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("conflict set");
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(target);
+
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Path implementation = root.resolve("ticket");
+    final Checkout source = tickets.open(board, implementation, refs.sourceBranch(), target, false);
+    final Checkout rework = tickets.rework(board, source, failed, target);
+    Files.writeString(implementation.resolve(fixture), "new=enabled\n");
+    assertFeatureEnabled(implementation);
+    final String corrected = tickets.publish(board, rework, "Adapt fixture to renamed feature");
+    final MergeRefs retry = new MergeRefs(refs.sourceBranch(), corrected, "test", target,
+        Optional.empty());
+    final Path fresh = root.resolve("retry");
+    merges.open(board, fresh, retry);
+    assertFeatureEnabled(fresh);
+    merges.publish(board, remote, retry, merges.verify(board, fresh, retry, List.of()));
+    assertThat(git(server, "show", "test:" + fixture)).isEqualTo("new=enabled");
+  }
+
+  private static void assertFeatureEnabled(Path directory) throws IOException {
+    final Properties fixture = new Properties();
+    try (final Reader reader = Files.newBufferedReader(directory.resolve("test.properties"))) {
+      fixture.load(reader);
+    }
+    final String feature = Files.readString(directory.resolve("feature.txt")).strip();
+    assertThat(fixture.getProperty(feature)).isEqualTo("enabled");
   }
 
   @Test

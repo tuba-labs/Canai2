@@ -43,7 +43,13 @@ class TicketStepHistory {
   private static Stream<TicketPromptExchange> attempts(TicketExecution execution, TicketDbo ticket,
       boolean afterAnswers) {
     final TicketSubState step = ticket.ticketSubState().orElseThrow();
-    final OffsetDateTime entered = transition(execution).entered();
+    final TicketTransitionDbo transition = transition(execution);
+    // startWork consumes readiness with the first exchange. A newly queued step has none,
+    // even if the previous implementation or merge shares its timestamp.
+    if (ticket.ready() && ticket.version() == transition.ticketVersion()) {
+      return Stream.empty();
+    }
+    final OffsetDateTime entered = transition.entered();
     final OffsetDateTime cutoff = afterAnswers ? execution.store().input().history(ticket.id())
         .stream().filter(round -> round.step().equals(ticket.ticketSubState()))
         .flatMap(round -> round.resumedAt().stream()).max(OffsetDateTime::compareTo)
