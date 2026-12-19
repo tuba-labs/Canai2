@@ -1209,9 +1209,24 @@ h1 {
 .markdown-preview[aria-busy="true"]::before { content: "Rendering preview…"; color: var(--muted); }
 .markdown-preview-error { margin-top: .55rem; color: #8f352b; font-size: .9rem; }
 .markdown-content { overflow-wrap: anywhere; }
-.markdown-content :where(h1, h2, h3, h4, h5, h6, p, ul, ol, pre, blockquote) {
+.markdown-content :where(h1, h2, h3, h4, h5, h6, p, ul, ol, pre, blockquote, table) {
   margin: 0 0 .65rem;
 }
+
+:is(.chat-content, .markdown-content) table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+:is(.chat-content, .markdown-content) :is(th, td) {
+  min-width: 5rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+:is(.chat-content, .markdown-content) th { background: var(--lane); }
+:is(.chat-content, .markdown-content) th:not([align]) { text-align: start; }
 
 .markdown-content > :last-child { margin-bottom: 0; }
 .markdown-content h1 { font-size: 1.45rem; letter-spacing: -.025em; }

@@ -319,6 +319,31 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void rendersTablesInLiveAndCompletedAnswers(@Autowired InvestigationView view) throws Exception {
+    final String table = """
+        | File | Result |
+        | --- | --- |
+        | [App](repo:src/App.java#L12) | **Pass** |
+        | <script> | ![image](https://example.org/test) |
+        """.strip();
+    final String reply = "{\"answer\":\"" + table.replace("\n", "\\n") + "\"}";
+    room.send(room.read().revision(), Kind.CHAT, "Compare files", List.of(), false);
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    run.append(reply);
+    final String preview = view.preview(room.await(-1, -1).preview()).html();
+    run.complete(reply, thread);
+    final InvestigationView.Message message = snapshot(view, finished()).history().getFirst();
+
+    for (final String html : List.of(preview, message.html())) {
+      assertThat(html).contains("<table>", "<th>File</th>", "<td><strong>Pass</strong></td>",
+          "&lt;script&gt;", "</table>").doesNotContain("<script>", "<img", "example.org");
+    }
+    assertThat(message.html())
+        .contains("github.com/owner/project/blob/" + FIRST + "/src/App.java#L12");
+    assertThat(message.answer()).isEqualTo(table);
+  }
+
+  @Test
   void stopRetryAndInvalidResponseDiscardPreviewsAndIgnoreOldCallbacks() throws Exception {
     room.send(room.read().revision(), Kind.CHAT, "original", List.of(), false);
     final Pending old = pending.poll(5, TimeUnit.SECONDS);
