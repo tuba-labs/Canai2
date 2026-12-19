@@ -61,7 +61,7 @@ class InvestigationRunner {
         .map(id -> new HarnessThread(id, fork));
     final EngineChoice choice = engine(board, chat, previous);
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
-        .orElseThrow(() -> new AgentException("Design engine unavailable."));
+        .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
     final Path checkout = boards.checkoutDirectory(board);
     final String branch = settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
@@ -93,7 +93,7 @@ class InvestigationRunner {
     }
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
-      throw new AgentException("Unexpected session returned by the Design engine.");
+      throw new AgentException("Unexpected session returned by the investigation engine.");
     }
     return id;
   }
@@ -105,8 +105,8 @@ class InvestigationRunner {
     if (selected.isPresent()) {
       return selected.get();
     }
-    return settings.loadTicketDefaults(board).suggestedDesignEngine()
-        .orElseThrow(() -> new AgentException("Choose a Design engine."));
+    return settings.loadTicketDefaults(board).suggestedInvestigationEngine()
+        .orElseThrow(() -> new AgentException("Choose an investigation engine."));
   }
 
   private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request,
