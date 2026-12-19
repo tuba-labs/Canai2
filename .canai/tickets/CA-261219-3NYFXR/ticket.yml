@@ -1,0 +1,20 @@
+id: "CA-261219-3NYFXR"
+version: 2
+title: "Publish illustrated ticket reports as a static development blog on GitHub\
+  \ Pages"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T21:45:44.3291335Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

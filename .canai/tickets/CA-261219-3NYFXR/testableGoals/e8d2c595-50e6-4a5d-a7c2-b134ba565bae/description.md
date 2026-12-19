@@ -1,0 +1,1 @@
+Enabling ticket details produces a working link to a static details page with recorded agent timing. Disabling it omits the details page and link for new posts. Changing the setting leaves existing posts' inclusion choices unchanged through republication.

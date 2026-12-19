@@ -1,0 +1,1 @@
+A successful implementation can supply screenshots without adding report files to its source branch. Missing, invalid or out-of-directory image references cannot cause unrelated files to be published.

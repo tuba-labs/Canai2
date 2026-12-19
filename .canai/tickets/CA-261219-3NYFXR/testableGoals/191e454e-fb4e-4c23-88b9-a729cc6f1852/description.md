@@ -1,0 +1,1 @@
+A successful publication or republication invokes the notification extension point with the appropriate event and article URL. Failed publication does not announce success.

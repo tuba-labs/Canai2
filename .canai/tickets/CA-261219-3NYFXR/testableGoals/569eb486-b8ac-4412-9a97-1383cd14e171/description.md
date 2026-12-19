@@ -1,0 +1,1 @@
+A confirmed revert appends a Withdrawn conclusion. A pending revert does not. An explicitly linked replacement ticket is identified when available.
