@@ -1,0 +1,9 @@
+ticketId: "CA-261219-KH2ME5"
+id: "6031e9bc-a42c-3513-8876-12a8ec27bdf1"
+source: "683dc9ba9fd321144322ad1b0906821e6dc5be06"
+inputs:
+  sourceBranch: "canai/CA-261219-KH2ME5"
+  source: "683dc9ba9fd321144322ad1b0906821e6dc5be06"
+  targetBranch: "test"
+  target: "7c9b748588a77003417eea0bb8fbf379cfae191c"
+verified: "57b7c51f11189fb49cc319337c820035fe0bb9e0"

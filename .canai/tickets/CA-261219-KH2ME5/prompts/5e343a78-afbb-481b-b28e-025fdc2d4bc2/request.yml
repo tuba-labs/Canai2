@@ -1,0 +1,10 @@
+ticketId: "CA-261219-KH2ME5"
+id: "5e343a78-afbb-481b-b28e-025fdc2d4bc2"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T20:48:00.8717622Z"
+contextRevision: "e31c8e6b044a3f5b76525a1091eec104f8063d43"

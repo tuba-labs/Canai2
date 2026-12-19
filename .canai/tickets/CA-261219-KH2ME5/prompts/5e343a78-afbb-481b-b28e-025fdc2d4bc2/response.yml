@@ -1,0 +1,14 @@
+ticketId: "CA-261219-KH2ME5"
+id: "5e343a78-afbb-481b-b28e-025fdc2d4bc2"
+successfullyCalled: true
+timestamp: "2026-12-19T20:52:07.4695614Z"
+tokenUse:
+  inputTokens: 461080
+  cachedInputTokens: 438122
+  outputTokens: 2635
+sessionId: "01a2900f-c10c-72f3-852a-c1f0f3ebef5c"
+timing:
+  elapsedMs: 246431
+  testMs: 0
+  commandMs: 15463
+  modelMs: 211028

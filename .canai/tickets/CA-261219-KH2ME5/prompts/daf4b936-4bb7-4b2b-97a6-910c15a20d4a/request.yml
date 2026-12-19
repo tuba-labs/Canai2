@@ -1,0 +1,10 @@
+ticketId: "CA-261219-KH2ME5"
+id: "daf4b936-4bb7-4b2b-97a6-910c15a20d4a"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T20:44:58.04522Z"
+contextRevision: "e31c8e6b044a3f5b76525a1091eec104f8063d43"
