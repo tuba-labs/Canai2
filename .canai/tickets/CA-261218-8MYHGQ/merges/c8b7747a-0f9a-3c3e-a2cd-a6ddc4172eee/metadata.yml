@@ -1,0 +1,9 @@
+ticketId: "CA-261218-8MYHGQ"
+id: "c8b7747a-0f9a-3c3e-a2cd-a6ddc4172eee"
+source: "3733e56667bd26634b346141198a8ef510286d21"
+inputs:
+  sourceBranch: "canai/CA-261218-8MYHGQ"
+  source: "3733e56667bd26634b346141198a8ef510286d21"
+  targetBranch: "test"
+  target: "76f1d8f08333091884d1a022fb3c2c26752ae24d"
+verified: "3b8eeb8aa9cf8dd66f625496d28d819d956750b7"
