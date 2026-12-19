@@ -25,6 +25,9 @@ public final class TicketCostEstimator {
 
   public Estimate estimate(List<TicketPromptExchange> history) {
     BigDecimal total = BigDecimal.ZERO;
+    long input = 0;
+    long cached = 0;
+    long output = 0;
     int priced = 0;
     boolean assumedUncached = false;
     for (final TicketPromptExchange exchange : history) {
@@ -39,11 +42,14 @@ public final class TicketCostEstimator {
       }
       assumedUncached |= tokens.cachedInputTokens().isEmpty();
       total = total.add(rate.orElseThrow().estimate(tokens));
+      input += tokens.inputTokens();
+      cached += tokens.cachedInputTokens().orElse(0);
+      output += tokens.outputTokens();
       priced++;
     }
     return new Estimate(priced == 0 ? Optional.empty()
         : Optional.of(total.setScale(2, RoundingMode.HALF_UP)), priced < history.size(),
-        assumedUncached);
+        assumedUncached, input, cached, output);
   }
 
   private static EngineChoice engine(TicketPromptExchange exchange) {
@@ -65,6 +71,7 @@ public final class TicketCostEstimator {
     }
   }
 
-  public record Estimate(Optional<BigDecimal> usd, boolean partial, boolean assumedUncached) {
+  public record Estimate(Optional<BigDecimal> usd, boolean partial, boolean assumedUncached,
+                         long inputTokens, long cachedInputTokens, long outputTokens) {
   }
 }
