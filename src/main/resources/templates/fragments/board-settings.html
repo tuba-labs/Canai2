@@ -182,6 +182,11 @@
           'Start with a mid-tier model when the plan and tests are clear. Step up for difficult bugs or broad refactors.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
+          'Investigation', 'Investigation harness', 'investigationEngine',
+          ${defaults?.investigationEngine}, ${boardOverrides}, 'app',
+          'New investigations suggest this model and effort. You can change both before the first message.')}">
+      </div>
+      <div th:replace="~{fragments/engine-choice :: engine(
           'Merge', 'Merge harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
           'Reviews merges and reverts and resolves conflicts.')}">
       </div>

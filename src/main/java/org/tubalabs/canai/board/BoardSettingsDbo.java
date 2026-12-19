@@ -14,6 +14,7 @@ public record BoardSettingsDbo(
     Optional<Integer> maxResourceLeases,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
+    Optional<EngineChoice> suggestedInvestigationEngine,
     Optional<EngineChoice> suggestedMergeEngine,
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
@@ -30,6 +31,8 @@ public record BoardSettingsDbo(
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =
         Objects.requireNonNullElse(suggestedImplementationEngine, Optional.empty());
+    suggestedInvestigationEngine =
+        Objects.requireNonNullElse(suggestedInvestigationEngine, Optional.empty());
     suggestedMergeEngine = Objects.requireNonNullElse(suggestedMergeEngine, Optional.empty());
     suggestedWithdrawTicketEngine =
         Objects.requireNonNullElse(suggestedWithdrawTicketEngine, Optional.empty());

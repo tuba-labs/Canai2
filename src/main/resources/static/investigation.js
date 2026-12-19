@@ -87,6 +87,14 @@ function pick(files) {
 }
 
 byId("attach").onclick = () => picker.click();
+if (byId("investigation-engine")) {
+  const dialog = byId("model-options");
+  byId("change-model").onclick = () => dialog.showModal();
+  byId("model-done").onclick = () => dialog.close();
+  composer.elements.model.onchange = event => {
+    byId("current-model").textContent = event.target.selectedOptions[0].text;
+  };
+}
 picker.onchange = () => { pick(picker.files); picker.value = ""; };
 composer.ondragover = event => { event.preventDefault(); composer.classList.add("drag"); };
 composer.ondragleave = () => composer.classList.remove("drag");
@@ -197,7 +205,7 @@ function showPreview(update) {
     preview = null;
   } else {
     if (!preview) {
-      preview = message("Design", "", "");
+      preview = message("Assistant", "", "");
       preview.classList.add("chat-preview");
     }
     preview.querySelector(".chat-content").innerHTML = update.html;
@@ -265,7 +273,7 @@ function show(next) {
         user.append(image);
       }
     }
-    if (turn.answer) message("Design", turn.html, turn.answer, metrics).dataset.answer = turn.id;
+    if (turn.answer) message("Assistant", turn.html, turn.answer, metrics).dataset.answer = turn.id;
     if (turn.proposals.length) {
       const editable = turn === latest && !chat.archived;
       const suggestions = review(turn, files, page.dataset.board, post,

@@ -461,11 +461,15 @@ h1 {
   --settings-label-width: 4rem;
   --settings-gap: .75rem;
   min-width: 0;
-  margin: 0 0 .7rem;
-  padding: 0 0 .5rem;
+  max-width: min(14rem, 38vw);
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--line);
 }
+#change-model { max-width: 100%; gap: .35rem; font-size: .86rem; min-height: 2rem; }
+#current-model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#model-options h2 { margin-bottom: .65rem; font-size: 1.2rem; }
+#model-options .chat-actions { margin-top: .65rem; justify-content: end; }
 #composer textarea {
   display: block;
   width: 100%;

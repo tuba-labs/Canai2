@@ -131,7 +131,7 @@ class InvestigationController {
   }
 
   private Optional<InvestigationEngine> engine(BoardSettingsDbo defaults) {
-    return defaults.suggestedDesignEngine().filter(choice -> choice.harness() != null)
+    return defaults.suggestedInvestigationEngine().filter(choice -> choice.harness() != null)
         .map(choice -> InvestigationEngine.from(choice, harnesses));
   }
 
@@ -164,7 +164,8 @@ class InvestigationController {
     }
     final Optional<EngineChoice> selected = model == null && effort == null ? Optional.empty()
         : Optional.of(engine(settings.loadTicketDefaults(board))
-            .orElseThrow(() -> new IllegalArgumentException("Choose a Design engine in settings."))
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Choose an investigation engine in settings."))
             .select(model, effort));
     investigations.room(board, key).send(revision, kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);

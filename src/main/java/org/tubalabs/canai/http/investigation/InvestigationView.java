@@ -64,7 +64,7 @@ class InvestigationView {
         .toSeconds();
     final Optional<EngineChoice> engine = exchange.engine();
     final String model = engine.map(EngineChoice::mode).map(mode -> mode.modelName())
-        .orElse("Design");
+        .orElse("Tool default");
     final String label = model + " · " + seconds + "s";
     if (exchange.usage().isEmpty()) {
       return label;

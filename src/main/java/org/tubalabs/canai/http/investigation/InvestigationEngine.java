@@ -8,7 +8,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
-/** Only model and effort are editable. The Design harness comes from board settings. */
+/** Only model and effort are editable. Settings determine the investigation harness. */
 record InvestigationEngine(EngineChoice suggested, List<AIModel> models) {
   static InvestigationEngine from(EngineChoice suggested, HarnessRegistry harnesses) {
     final Stream<AIModel> available = harnesses.find(suggested.harness()).stream()

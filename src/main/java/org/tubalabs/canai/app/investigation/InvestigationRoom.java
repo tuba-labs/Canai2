@@ -152,8 +152,9 @@ public final class InvestigationRoom {
       }
       error = e instanceof GitCheckoutException
           ? "Could not update testing. Check remote access, branch and local changes."
-          : e instanceof InvalidPromptReplyException ? "The Design engine returned an invalid reply."
-          : "Could not complete this message. Check Design settings and the run log.";
+          : e instanceof InvalidPromptReplyException
+              ? "The investigation engine returned an invalid reply."
+              : "Could not complete this message. Check investigation settings and the run log.";
     } finally {
       finish(latest.message(), thread, error);
     }

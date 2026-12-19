@@ -229,18 +229,38 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void suggestsDesignSettingsAndKeepsTheChosenEngineForThisInvestigation(
+  void usesInvestigationSettingsWhenTheFirstMessageOmitsModelAndEffort(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final EngineChoice suggested = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedDesignEngine(Optional.of(
+            new EngineChoice("fixture", new AIModel("planner"), AIEffort.MAX)))
+        .suggestedInvestigationEngine(Optional.of(suggested)).build());
+
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("text", "Question"))
+        .andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    run.complete(ANSWER, thread);
+    assertThat(finished().lastAnswer().orElseThrow().engine()).contains(suggested);
+    assertThat(run.request().choice()).isEqualTo(suggested);
+  }
+
+  @Test
+  void suggestsInvestigationSettingsAndKeepsTheChosenEngineForThisInvestigation(
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final EngineChoice suggested = new EngineChoice("fixture", new AIModel("saved"), AIEffort.HIGH);
     final EngineChoice selected = new EngineChoice("fixture", new AIModel("fast"), AIEffort.LOW);
     when(harness.supportedChoices()).thenReturn(List.of(selected));
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
-        .suggestedDesignEngine(Optional.of(suggested)).build());
+        .suggestedInvestigationEngine(Optional.of(suggested)).build());
     final String html = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
     assertThat(html.replaceAll("\\s+", " ")).containsSubsequence(
-        "id=\"composer\"", "id=\"investigation-engine\"",
+        "id=\"composer\"", "name=\"text\"", "id=\"investigation-engine\"",
+        "id=\"change-model\" type=\"button\"", "id=\"current-model\">saved</span>",
+        "<dialog id=\"model-options\"",
         "name=\"model\"", "value=\"fast\"", "value=\"saved\" selected", "name=\"effort\"",
-        "value=\"HIGH\" selected", "name=\"text\"");
+        "value=\"HIGH\" selected", "</dialog>", "</fieldset>", "id=\"send\"");
 
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", room.read().revision()).param("text", "Question")
@@ -267,7 +287,7 @@ class InvestigationControllerTest {
     next.complete(ANSWER, thread);
     assertThat(finished().turns()).hasSize(2);
     assertThat(next.request().choice()).isEqualTo(selected);
-    assertThat(settings.loadTicketDefaults(board).suggestedDesignEngine()).contains(suggested);
+    assertThat(settings.loadTicketDefaults(board).suggestedInvestigationEngine()).contains(suggested);
   }
 
   @Test
@@ -275,7 +295,7 @@ class InvestigationControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final EngineChoice suggested = new EngineChoice("fixture", new AIModel("saved"), AIEffort.HIGH);
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
-        .suggestedDesignEngine(Optional.of(suggested)).build());
+        .suggestedInvestigationEngine(Optional.of(suggested)).build());
     final String revision = room.read().revision();
     for (final String field : List.of("model", "effort")) {
       mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
