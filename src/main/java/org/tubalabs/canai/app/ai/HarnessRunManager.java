@@ -23,6 +23,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
 public class HarnessRunManager {
@@ -45,36 +46,39 @@ public class HarnessRunManager {
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       Optional<String> revision) {
-    return start(harness, request, access -> access.connect(board, revision));
+    return admitted(request, () -> launch(harness, request,
+        access -> access.connect(board, revision)));
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout) {
     if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
-      return start(harness, request, access ->
+      return launch(harness, request, access ->
           access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));
+    }
+    if (exchange.type() == PromptType.DESIGN) {
+      // The ticket worker already holds a write slot. Design still has read-only access.
+      return launch(harness, request, access -> access.connect(board, exchange.contextRevision()));
     }
     return start(harness, request, board, exchange.contextRevision());
   }
 
-  private HarnessRun start(Harness harness, HarnessRequest request,
+  private HarnessRun launch(Harness harness, HarnessRequest request,
       Function<BoardMcpAccess, Optional<McpConnection>> connect) {
     if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
-      return start(harness, request);
+      return harness.start(request);
     }
-    return admitted(request, () -> {
-      final McpConnection connection = connections.flatMap(connect)
-          .orElseThrow(() -> new AgentException(
-              "Canai MCP is unavailable. Check the local listener and retry the run."));
-      try {
-        final HarnessRun run = harness.start(request.withMcp(connection));
-        run.completion().whenComplete((result, failure) -> connection.close());
-        return run;
-      } catch (final RuntimeException | Error e) {
-        connection.close();
-        throw e;
-      }
-    });
+    final McpConnection connection = connections.flatMap(connect)
+        .orElseThrow(() -> new AgentException(
+            "Canai MCP is unavailable. Check the local listener and retry the run."));
+    try {
+      final HarnessRun run = harness.start(request.withMcp(connection));
+      run.completion().whenComplete((result, failure) -> connection.close());
+      return run;
+    } catch (final RuntimeException | Error e) {
+      connection.close();
+      throw e;
+    }
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request) {

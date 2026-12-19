@@ -472,7 +472,8 @@ class BoardTicketEngineTest {
     final TicketWorkCandidate implementation = queue.scan(settings.loadScheduling(), Instant.now(),
         key -> false).stream().filter(item -> item.ticket().id().equals(running.id()))
         .findFirst().orElseThrow();
-    assertThat(implementation.kind()).isEqualTo(TicketWorkCandidate.Kind.WRITE);
+    assertThat(implementation.ticket().ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     run(implementation);
 
     assertThat(store.metadata(running.id()).status()).isSameAs(TicketStatus.TEST);
@@ -752,29 +753,22 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void limitsActiveWorkAcrossBoardsAndAppliesChangesToTheAppLimit() throws Exception {
+  void sharesWriteSlotsAcrossDesignAndImplementationAsTheLimitChanges() throws Exception {
     final TicketDraft draft = new TicketDraft("Write", "", TicketPriority.HIGH, true,
         ENGINE, ENGINE).toBuilder().skipDesign(true).build();
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
-        .readOnlyParallelism(Optional.of(1)).build());
+        .writeParallelism(Optional.of(1)).readOnlyParallelism(Optional.of(5)).build());
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo design = create(store, TicketPriority.EMERGENCY);
     final TicketDbo waiting = create(store, TicketPriority.LOW);
     final TicketDbo first = store.tickets().createTicket(draft);
-    final TicketDbo second = tickets.forBoard(secondBoard()).tickets().createTicket(draft);
+    final TicketGitRepoStorage other = tickets.forBoard(secondBoard());
+    final TicketDbo second = other.tickets().createTicket(draft);
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
     final BoardTicketWorkflow hold = mock(BoardTicketWorkflow.class);
-    final CountDownLatch one = new CountDownLatch(1);
-    final CountDownLatch two = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     doAnswer(call -> {
-      final TicketExecution execution = call.getArgument(0);
-      if (execution.id().equals(first.id())) {
-        one.countDown();
-      } else if (execution.id().equals(second.id())) {
-        two.countDown();
-      }
       release.await(5, TimeUnit.SECONDS);
       return null;
     }).when(hold).run(any(), any());
@@ -782,15 +776,20 @@ class BoardTicketEngineTest {
         hold, admission);
     try {
       engine.poll();
-      assertThat(one.await(3, TimeUnit.SECONDS)).isTrue();
       assertThat(store.leases().current(design.id())).isPresent();
       assertThat(store.leases().current(waiting.id())).isEmpty();
       engine.poll();
-      assertThat(two.getCount()).isOne();
+      assertThat(store.leases().current(first.id())).isEmpty();
+      assertThat(other.leases().current(second.id())).isEmpty();
       settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
           .writeParallelism(Optional.of(2)).build());
       engine.poll();
-      assertThat(two.await(3, TimeUnit.SECONDS)).isTrue();
+      assertThat(store.leases().current(first.id())).isPresent();
+      assertThat(other.leases().current(second.id())).isEmpty();
+      settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+          .writeParallelism(Optional.of(3)).build());
+      engine.poll();
+      assertThat(other.leases().current(second.id())).isPresent();
       assertThat(store.leases().current(waiting.id())).isEmpty();
     } finally {
       release.countDown();
@@ -801,7 +800,7 @@ class BoardTicketEngineTest {
   @Test
   void drainKeepsLeasesAliveUntilHarnessRepliesAreSavedAcrossBoards() throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
-        .readOnlyParallelism(Optional.of(3)).build());
+        .writeParallelism(Optional.of(2)).readOnlyParallelism(Optional.of(1)).build());
     final TicketGitRepoStorage first = tickets.forBoard(board);
     final TicketGitRepoStorage second = tickets.forBoard(secondBoard());
     final TicketId one = create(first, TicketPriority.MEDIUM).id();

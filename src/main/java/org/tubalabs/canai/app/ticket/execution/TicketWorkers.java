@@ -15,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
-import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Kind;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 
@@ -33,8 +32,8 @@ class TicketWorkers {
     return executor.isShutdown();
   }
 
-  long activeCount(Kind kind) {
-    return running.values().stream().filter(active -> active.kind() == kind).count();
+  int activeCount() {
+    return running.size();
   }
 
   boolean isActive(Key key) {
@@ -79,7 +78,7 @@ class TicketWorkers {
         }
       });
       submitted = true;
-      running.put(candidate.key(), new Active(execution, candidate.kind(), task));
+      running.put(candidate.key(), new Active(execution, task));
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
@@ -119,6 +118,6 @@ class TicketWorkers {
     executor.shutdownNow();
   }
 
-  private record Active(TicketExecution execution, Kind kind, Future<?> future) {
+  private record Active(TicketExecution execution, Future<?> future) {
   }
 }
