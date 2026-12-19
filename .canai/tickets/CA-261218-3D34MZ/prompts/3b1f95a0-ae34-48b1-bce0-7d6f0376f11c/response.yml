@@ -1,0 +1,13 @@
+ticketId: "CA-261218-3D34MZ"
+id: "3b1f95a0-ae34-48b1-bce0-7d6f0376f11c"
+successfullyCalled: true
+timestamp: "2026-12-19T05:43:14.2052829Z"
+tokenUse:
+  inputTokens: 728192
+  cachedInputTokens: 697817
+  outputTokens: 1859
+timing:
+  elapsedMs: 318172
+  testMs: 258607
+  commandMs: 3009
+  modelMs: 46072

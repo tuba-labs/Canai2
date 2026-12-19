@@ -1,0 +1,14 @@
+entryId: "7133f9cb-afda-37d6-98c3-befbb6220876"
+summary: "Preserve investigation draft edits across promotion updates"
+content: "Publishing an investigation suggestion changes promotion receipts without\
+  \ advancing Conversation.revision(). Process receipt updates even when the revision\
+  \ is unchanged. Update registered cards and dependency availability in place so\
+  \ other suggestions retain their edits and checkbox selections. Test with a sibling\
+  \ editor open while another suggestion registers."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261218-3D34MZ"
+  exchange: "2c9df720-5c49-4858-afa5-4857ad1f15b2"
+  source: "2573b844c9d069766da536b8fc87cf7d0987fc9d"
+revision: "2c9df720-5c49-4858-afa5-4857ad1f15b2"

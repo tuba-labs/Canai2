@@ -1,0 +1,10 @@
+ticketId: "CA-261218-3D34MZ"
+id: "d3e7a049-553a-3b4b-8b6f-39073474274e"
+source: "2573b844c9d069766da536b8fc87cf7d0987fc9d"
+inputs:
+  sourceBranch: "canai/CA-261218-3D34MZ"
+  source: "2573b844c9d069766da536b8fc87cf7d0987fc9d"
+  targetBranch: "test"
+  target: "3b8eeb8aa9cf8dd66f625496d28d819d956750b7"
+verified: "eef282415c0d7ac60c9f47541c697411c9c93687"
+knowledgeExchange: "2c9df720-5c49-4858-afa5-4857ad1f15b2"
