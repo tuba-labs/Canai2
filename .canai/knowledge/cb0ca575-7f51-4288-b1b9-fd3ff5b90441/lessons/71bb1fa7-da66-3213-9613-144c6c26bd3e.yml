@@ -1,0 +1,17 @@
+entryId: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+content: "MCP tool timeouts and Code Mode yields control separate waits. Prefer direct\
+  \ invocation for blocking tools when available. For nested invocation, request a\
+  \ long initial yield and continue waiting on the same cell. Compare immediate and\
+  \ controlled delayed grants using HTTP request timestamps, OTLP codex.sampling spans\
+  \ and turn.completed token counters. Codex CLI 0.178.0 completed 180-second direct\
+  \ and nested waits without additional model sampling or acquisition retries. Verify\
+  \ effective behavior again after CLI upgrades."
+categories:
+- "workflow"
+- "prompts"
+origin:
+  ticketId: "CA-261219-6NP2Z3"
+  exchange: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"
+  source: "b5078eaf3b02679d8b8a8c347c9a68bf8e5fe786"
+revision: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"

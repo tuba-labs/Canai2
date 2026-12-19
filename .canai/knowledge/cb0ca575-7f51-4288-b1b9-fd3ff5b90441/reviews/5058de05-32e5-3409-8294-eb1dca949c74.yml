@@ -1,0 +1,21 @@
+id: "5058de05-32e5-3409-8294-eb1dca949c74"
+sequence: 4
+ticket: "CA-261219-6NP2Z3"
+proposal: !<create>
+  filename: "68506a25-21f2-39b4-abeb-9ff557403b87.md"
+  categories:
+  - "workflow"
+  - "Board layout"
+  content: "Maximum resource leases applies across all boards in one Canai instance\
+    \ and defaults to 1. Agents choose which operations need capacity. Lightweight\
+    \ development can continue concurrently. Intensive operations receive capacity\
+    \ in FIFO order. Increasing the limit admits waiting workers immediately. Decreasing\
+    \ it preserves existing holders. Waiting retains the worker slot and counts toward\
+    \ the harness timeout. The board displays the global queue position without changing\
+    \ ticket stage or history."
+origin:
+  ticketId: "CA-261219-6NP2Z3"
+  exchange: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"
+  source: "b5078eaf3b02679d8b8a8c347c9a68bf8e5fe786"
+summary: "Resource leases limit intensive operations independently of worker parallelism."
+entryId: "72c6adfd-f4ca-31b8-993e-89d7a16b5b80"
