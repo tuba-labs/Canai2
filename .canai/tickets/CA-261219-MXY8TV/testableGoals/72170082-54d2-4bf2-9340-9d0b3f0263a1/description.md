@@ -1,0 +1,1 @@
+A long investigation conversation scrolls independently while its composer remains accessible. Archiving or deleting an investigation still returns to the board.

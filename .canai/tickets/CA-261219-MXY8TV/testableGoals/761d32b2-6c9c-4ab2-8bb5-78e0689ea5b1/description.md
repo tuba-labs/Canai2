@@ -1,0 +1,1 @@
+The global navigation remains full width, and excluded pages retain their previous layout and alignment.

@@ -1,0 +1,1 @@
+New, editable and read-only tickets, Release Candidates, and new, existing and archived investigation conversations consistently use their respective centered layouts.

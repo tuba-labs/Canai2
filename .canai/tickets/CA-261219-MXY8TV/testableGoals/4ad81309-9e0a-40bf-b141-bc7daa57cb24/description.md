@@ -1,0 +1,1 @@
+The ui-design skill documents the new centering convention and the placement of Back to board within the centered column.
