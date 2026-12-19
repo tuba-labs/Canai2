@@ -44,6 +44,14 @@ final class MemoryFiles {
 
   private final Path root;
   private final Path directory;
+  private final Map<Path, Path> physical = new LinkedHashMap<>();
+  private boolean products;
+
+  static MemoryFiles products(Path board) {
+    final MemoryFiles files = new MemoryFiles(board);
+    files.products = true;
+    return files;
+  }
 
   MemoryFiles(Path checkout) {
     this(checkout, CanaiDirectory.NAME + "/memories");
@@ -56,14 +64,16 @@ final class MemoryFiles {
 
   Path path(String filename) {
     if (!PortableFilename.valid(filename)) {
-      throw new IllegalArgumentException("Invalid memory filename: " + filename);
+      throw new IllegalArgumentException("Invalid entry key " + filename);
     }
     return directory.resolve(filename);
   }
 
   Optional<String> relativePath(String filename) throws IOException {
     try {
-      return Optional.of(new RepositoryFiles(root).checkoutRelative(path(filename)));
+      final Path key = path(filename);
+      final Path file = physical.getOrDefault(key, key);
+      return Optional.of(new RepositoryFiles(root).checkoutRelative(file));
     } catch (final NoSuchFileException missing) {
       return Optional.empty();
     }
@@ -71,6 +81,7 @@ final class MemoryFiles {
 
   Map<Path, MemoryDbo> load() throws IOException {
     final Map<Path, MemoryDbo> memories = new LinkedHashMap<>();
+    physical.clear();
     if (!directoryExists()) {
       return memories;
     }
@@ -78,32 +89,51 @@ final class MemoryFiles {
       for (final Path file : entries.sorted().toList()) {
         final String filename = file.getFileName().toString();
         if (!filename.startsWith(".") && Files.isRegularFile(file, NOFOLLOW_LINKS)) {
-          memories.put(file, read(file, filename));
+          final MemoryDbo entry = read(file, filename);
+          final Path key = path(entry.memoryId());
+          if (memories.putIfAbsent(key, entry) != null) {
+            throw new IOException("Duplicate product key " + entry.memoryId());
+          }
+          physical.put(key, file);
         }
       }
     } catch (final UncheckedIOException e) {
       throw e.getCause();
     }
+    if (memories.values().stream().map(MemoryDbo::entryId).distinct().count() != memories.size()) {
+      throw new IOException("Duplicate Product knowledge ID.");
+    }
     return memories;
   }
 
   private MemoryDbo read(Path file, String filename) throws IOException {
-    try (final InputStream input = Files.newInputStream(file, NOFOLLOW_LINKS)) {
+    try {
       path(filename);
-      final ByteBuffer bytes = ByteBuffer.wrap(input.readAllBytes());
-      return MemoryFile.read(filename, UTF_8.newDecoder().decode(bytes).toString());
+      final String text;
+      try (final InputStream input = Files.newInputStream(file, NOFOLLOW_LINKS)) {
+        text = UTF_8.newDecoder().decode(ByteBuffer.wrap(input.readAllBytes())).toString();
+      }
+      if (ProductHeader.present(text)) {
+        return ProductHeader.read(text);
+      }
+      final MemoryDbo legacy = MemoryFile.read(filename, text);
+      if (products) {
+        write(file, ProductHeader.write(legacy));
+      }
+      return legacy;
     } catch (final IllegalArgumentException | IOException e) {
-      throw new IOException("Could not read memory from " + file, e);
+      throw new IOException("Could not read an entry from " + file, e);
     }
   }
 
-  Optional<MemoryDbo> find(Path file) throws IOException {
+  Optional<MemoryDbo> find(Path key) throws IOException {
+    final Path file = physical.getOrDefault(key, key);
     if (!directoryExists()) {
       return Optional.empty();
     }
     try {
       if (!Files.readAttributes(file, BasicFileAttributes.class, NOFOLLOW_LINKS).isRegularFile()) {
-        throw new IOException("Expected a regular memory file at " + file);
+        throw new IOException("Expected a regular entry file at " + file);
       }
       return Optional.of(read(file, file.toRealPath().getFileName().toString()));
     } catch (final NoSuchFileException e) {
@@ -116,7 +146,16 @@ final class MemoryFiles {
   }
 
   void save(Path file, MemoryDbo memory) throws IOException {
-    write(file, MemoryFile.write(memory));
+    final Path target = physical.getOrDefault(file, file);
+    if (!physical.containsKey(file) && physical.containsValue(target)) {
+      throw new IOException("Another product uses this storage filename.");
+    }
+    final boolean metadata = products || !target.equals(file)
+        || !memory.title().equals(memory.memoryId())
+        || !memory.entryId().equals(MemoryDbo.entryId(memory.memoryId()))
+        || !memory.memorySummary().equals(MemoryFile.summary(memory.memory()));
+    write(target, metadata ? ProductHeader.write(memory) : MemoryFile.write(memory));
+    physical.put(file, target);
   }
 
   List<String> loadCategories() throws IOException {
@@ -135,6 +174,11 @@ final class MemoryFiles {
     } catch (final IOException e) {
       throw new IOException("Could not read categories from " + file, e);
     }
+  }
+
+  List<String> lessonCategories() throws IOException {
+    return new KnowledgeFiles(root).lessons().stream()
+        .flatMap(lesson -> lesson.categories().stream()).toList();
   }
 
   void saveCategories(List<String> categories) throws IOException {
@@ -160,17 +204,19 @@ final class MemoryFiles {
     }
   }
 
-  void delete(Path file) throws IOException {
+  void delete(Path key) throws IOException {
+    final Path file = physical.getOrDefault(key, key);
     if (directoryExists()) {
       requireRegularFileIfPresent(file);
       Files.deleteIfExists(file);
+      physical.remove(key);
     }
   }
 
   private boolean directoryExists() throws IOException {
     final Path parent = root.getParent();
     if ((parent != null && Files.isSymbolicLink(parent)) || !isDirectory(root)) {
-      throw new IOException("Memory storage requires a directory at " + root);
+      throw new IOException("Product knowledge storage requires a directory at " + root);
     }
     return isDirectory(directory.getParent()) && isDirectory(directory);
   }
@@ -189,7 +235,7 @@ final class MemoryFiles {
 
   private static void requireRegularFileIfPresent(Path file) throws IOException {
     if (Files.exists(file, NOFOLLOW_LINKS) && !Files.isRegularFile(file, NOFOLLOW_LINKS)) {
-      throw new IOException("Expected a regular memory file at " + file);
+      throw new IOException("Expected a regular entry file at " + file);
     }
   }
 }

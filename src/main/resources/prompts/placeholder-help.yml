@@ -4,7 +4,7 @@ descriptions:
   message: New user message, without earlier chat messages.
   conversionInstructions: Requested ticket breakdown and additional constraints.
   ticket: The ticket as YAML, including its fields, selected categories, goals and attachments.
-  fullTicket: The ticket plus its comments, linked memories, design document and interview rounds.
+  fullTicket: The ticket plus its comments, linked Product knowledge, design document and interview rounds.
   ticket.id: The full ticket ID. A new draft uses its proposed ID.
   ticket.title: The ticket title.
   ticket.description: The ticket description, including its Markdown and line breaks.
@@ -37,8 +37,8 @@ descriptions:
   categoryText: The proposed category name to check against the board’s catalog.
   comments: The ticket’s comments with each author, age and ticket state when posted.
   memories: Facts and file references linked directly to the ticket or through its categories.
-  memories.facts: The text of each linked memory classified as a fact.
-  memories.references: The repository path and summary of each linked reference memory.
+  memories.facts: The text of each linked entry classified as a fact.
+  memories.references: The repository path and summary of each linked reference entry.
   designDocument: The current design document as Markdown. A ticket without a design yields null.
   interview: The interview rounds in order, with each question and its answer when available.
   testResults: Recorded goal checks, including the wording that was tested, result and feedback.

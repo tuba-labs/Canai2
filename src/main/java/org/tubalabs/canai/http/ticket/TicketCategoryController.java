@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -41,8 +42,8 @@ class TicketCategoryController {
       return ResponseEntity.ok(memories.forBoard(board).createCategory(name));
     } catch (final IllegalArgumentException e) {
       return ResponseEntity.badRequest().body(e.getMessage());
-    } catch (final IOException e) {
-      log.error("Could not create a memory category on board {}", board.id(), e);
+    } catch (final IOException | UncheckedIOException e) {
+      log.error("Could not create a knowledge category on board {}", board.id(), e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
           .body("Could not save the category to this board.");
     }

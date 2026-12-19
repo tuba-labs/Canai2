@@ -6,19 +6,41 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
-/** The memory catalog and cache for one source board checkout. */
+/** Product knowledge and compatibility access for existing memory links. */
 public interface MemoryService {
 
-  /** Loads the checkout's memory files into a local cache. */
+  static MemoryService products(Path board) throws IOException {
+    return new RepositoryMemoryService(MemoryFiles.products(board));
+  }
+
+  default Optional<MemoryDbo> find(UUID id) {
+    return getMemories().stream().filter(product -> product.entryId().equals(id)).findFirst();
+  }
+
+  default MemoryDbo createProduct(String title, List<String> categories, String body) {
+    final UUID id = UUID.randomUUID();
+    final MemoryDbo product = MemoryDbo.draft(id + ".md", categories, body)
+        .toBuilder().title(title).entryId(id).build();
+    saveMemory(product);
+    return product;
+  }
+
+  default void rename(UUID id, String title) {
+    final MemoryDbo current = find(id).orElseThrow();
+    saveReviewed(current.toBuilder().title(title).build(), current.revision());
+  }
+
+  /** Loads the approved catalog with support for legacy files. */
   static MemoryService open(Path sourceCheckout) throws IOException {
     return new RepositoryMemoryService(new MemoryFiles(sourceCheckout));
   }
 
   /**
-   * Saves a memory by filename, deriving its type and summary from its content.
+   * Saves an entry and derives its type and any missing summary from its content.
    *
-   * @throws UncheckedIOException if the memory could not be written
+   * @throws UncheckedIOException if the entry could not be written
    */
   void saveMemory(MemoryDbo memoryDbo);
 
@@ -34,9 +56,9 @@ public interface MemoryService {
   Set<MemoryDbo> getMemoriesByCategory(List<String> memoryCategory);
 
   /**
-   * Removes the memory with this filename.
+   * Removes the entry with this filename.
    *
-   * @throws UncheckedIOException if the memory could not be deleted
+   * @throws UncheckedIOException if the entry could not be deleted
    */
   void deleteMemory(MemoryDbo memory);
 

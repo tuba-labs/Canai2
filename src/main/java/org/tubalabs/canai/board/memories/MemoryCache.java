@@ -1,7 +1,6 @@
 package org.tubalabs.canai.board.memories;
 
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,9 +30,11 @@ final class MemoryCache {
   }
 
   Set<MemoryDbo> byCategory(List<String> categories) {
-    final Set<String> selected = Set.copyOf(categories);
+    final Set<String> selected = categories.stream().map(MemoryCategoryName::key)
+        .collect(Collectors.toSet());
     return memories.values().stream()
-        .filter(memory -> !Collections.disjoint(selected, memory.category()))
+        .filter(memory -> memory.category().stream().map(MemoryCategoryName::key)
+            .anyMatch(selected::contains))
         .collect(Collectors.toUnmodifiableSet());
   }
 

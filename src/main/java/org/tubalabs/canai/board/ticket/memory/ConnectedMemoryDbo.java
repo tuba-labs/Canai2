@@ -18,7 +18,7 @@ public record ConnectedMemoryDbo(
 
   public ConnectedMemoryDbo {
     if (!id.equals(TicketMemoryIds.memory(ticketId, memoryId))) {
-      throw new IllegalArgumentException("Memory association ID differs from its target.");
+      throw new IllegalArgumentException("Product knowledge link ID differs from its target.");
     }
     TicketFields.user(userId);
   }

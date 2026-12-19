@@ -37,7 +37,7 @@
       </div>
     </section>
     <section class="settings-group" aria-labelledby="board-issues">
-      <h2 id="board-issues">Tickets and memories</h2>
+      <h2 id="board-issues">Tickets and knowledge</h2>
       <p class="settings-note" th:if="${#lists.isEmpty(ticketProblems)}">No current problems.</p>
       <div class="settings-row" th:each="issue : ${ticketProblems}">
         <span class="settings-label" th:text="${issue.level}"></span>

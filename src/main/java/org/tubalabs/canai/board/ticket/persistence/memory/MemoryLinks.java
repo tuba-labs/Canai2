@@ -37,7 +37,7 @@ final class MemoryLinks<T extends TicketChild> {
   T add(T link) {
     return records.board().at(link.ticketId(), dir -> {
       if (find(dir, link.id(), target.apply(link)).isPresent()) {
-        throw new IllegalStateException("Ticket already has this memory association.");
+        throw new IllegalStateException("Ticket already has this knowledge link.");
       }
       return records.create(dir, link);
     });
@@ -52,7 +52,7 @@ final class MemoryLinks<T extends TicketChild> {
     return records.board().read(records.directory(dir, id), () -> {
       final Optional<T> link = records.find(dir, id);
       if (link.isPresent() && !target.apply(link.get()).equals(key)) {
-        throw new IOException("Conflicting memory association targets.");
+        throw new IOException("Conflicting knowledge link targets.");
       }
       return link;
     });

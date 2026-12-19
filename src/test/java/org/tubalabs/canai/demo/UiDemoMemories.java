@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -39,10 +41,12 @@ final class UiDemoMemories {
       memories.createCategory(category);
     }
     memories.saveMemory(MemoryDbo.draft("board-filters.md", List.of(UiDemoTickets.CATEGORY),
-        "Board filters belong to the current board and persist across reloads."));
+        "Board filters belong to the current board and persist across reloads.")
+        .toBuilder().title("Saved board filters").build());
     memories.saveMemory(MemoryDbo.draft("keyboard-focus.md",
         List.of(UiDemoTickets.CATEGORY, "Accessibility"),
-        "When a dialog closes, return focus to the control that opened it."));
+        "When a dialog closes, return focus to the control that opened it.")
+        .toBuilder().title("Focus after closing dialogs").build());
     memories.saveMemory(MemoryDbo.draft("filter-checklist.md", List.of("Testing"), """
         How to verify saved board filters.
 
@@ -50,7 +54,18 @@ final class UiDemoMemories {
         2. Switch to a second board and check that its selection is independent.
         3. Return to the first board and clear the filter. Reload to check that all tickets
            are still visible.
-        """));
+        """).toBuilder().title("Filter checklist").build());
+  }
+
+  static void lessons(LessonService lessons, TicketId archived) throws IOException {
+    final KnowledgeOrigin origin = new KnowledgeOrigin(archived, UUID.randomUUID(),
+        "a5b462c0123456789abcdef0123456789abcdef0");
+    lessons.create("Check filter changes during a refresh",
+        "Delay the first response until the second filter has loaded. Verify the newer selection.",
+        List.of("Testing", "Concurrency"), Optional.of(origin));
+    lessons.create("Verify keyboard focus after closing a dialog",
+        "Use Escape to close the dialog, then press Tab to check the next control.",
+        List.of("Accessibility"), Optional.empty());
   }
 
   static void review(MemorySuggestionService suggestions, BoardPromptService prompts, TicketId id)

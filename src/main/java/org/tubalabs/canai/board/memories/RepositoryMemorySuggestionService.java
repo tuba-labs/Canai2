@@ -101,7 +101,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
     } else {
       final MemoryReview review = review(suggestion);
       if (!review.revision().equals(revision)) {
-        throw new MemoryReviewConflict("The saved memory changed. Review the current version.");
+        throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
       }
       publication = new Publication(revision, review.result(edit));
       files.save(suggestion.toBuilder().publication(Optional.of(publication)).build());

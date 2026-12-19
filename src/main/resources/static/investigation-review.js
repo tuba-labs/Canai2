@@ -58,7 +58,7 @@ export function review(turn, files, board, post, editable) {
     const title = field(block, "Title", draft.title);
     const text = field(block, "Description", draft.text, 5);
     const goals = field(block, "Testable goals · one per line", draft.proposedTestableGoals.join("\n"), 3);
-    const categories = field(block, "Memory categories · comma separated", draft.categories.join(", "));
+    const categories = field(block, "Knowledge categories · comma separated", draft.categories.join(", "));
     const copies = files.map(file => [file.id, check(block, file.name, draft.attachmentIds.includes(file.id))]);
     const model = engine => engine.model || engine.harness;
     block.append(element("span", "Design · " + model(draft.designEngine) + " / Implementation · "

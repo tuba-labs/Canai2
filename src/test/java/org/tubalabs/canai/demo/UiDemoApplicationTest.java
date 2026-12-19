@@ -80,7 +80,7 @@ class UiDemoApplicationTest {
   }
 
   @Test
-  void exposesOnlyAcceptedMemoryTextToLaterImplementations(@Autowired BoardBaseService boards,
+  void exposesOnlyAcceptedEntryTextToLaterImplementations(@Autowired BoardBaseService boards,
       @Autowired BoardTicketManager tickets, @Autowired BoardPromptManager prompts)
       throws IOException {
     final BoardBaseDbo board = boards.find("ui-demo").orElseThrow();
@@ -103,8 +103,8 @@ class UiDemoApplicationTest {
         .filter(item -> item.title().equals("Manual test · Awaiting results")).findFirst()
         .orElseThrow();
     mvc.perform(get(path + sample.id())).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Reviewed memories 2/4")))
-        .andExpect(content().string(containsString("board-filters.md")))
+        .andExpect(content().string(containsString("Product knowledge reviewed 2/4")))
+        .andExpect(content().string(containsString("Saved board filters")))
         .andExpect(content().string(containsString("filter-focus.md")))
         .andExpect(content().string(containsString("3m 0s")))
         .andExpect(content().string(containsString("Breakdown by run (2)")));

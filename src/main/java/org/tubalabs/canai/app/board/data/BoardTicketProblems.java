@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.board.data;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +42,12 @@ public class BoardTicketProblems implements ProblemProvider {
   public List<Problem> forBoard(BoardBaseDbo board) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final List<Problem> problems = new ArrayList<>(store.problems());
-    problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
+    try {
+      problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
+    } catch (final UncheckedIOException e) {
+      problems.add(new Problem("knowledge/categories", "Knowledge categories are unavailable.",
+          ProblemLevel.WARN));
+    }
     return List.copyOf(problems);
   }
 

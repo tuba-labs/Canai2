@@ -20,9 +20,9 @@ public final class TicketMemoryIds {
   }
 
   public static UUID memory(TicketId ticket, String memoryId) {
-    TicketFields.line(memoryId, "memory ID", 255);
+    TicketFields.line(memoryId, "entry ID", 255);
     if (!PortableFilename.valid(memoryId)) {
-      throw new IllegalArgumentException("Expected a memory catalog filename.");
+      throw new IllegalArgumentException("Expected an entry ID or a legacy filename.");
     }
     return id(ticket, "memory", memoryId);
   }

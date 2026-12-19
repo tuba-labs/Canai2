@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="library">
+  <form class="knowledge-filter" method="get" th:action="@{/r/{id}/knowledge/lessons(id=${board.id})}">
+    <label class="settings-label" for="lesson-filter">Category</label>
+    <div class="settings-control">
+      <select id="lesson-filter" name="category">
+        <option value="">All categories</option>
+        <option th:if="${!category.isEmpty() and !catalog.contains(category)}"
+                th:value="${category}" th:text="${category}" selected></option>
+        <option th:each="name : ${catalog}" th:value="${name}" th:selected="${name == category}"
+                th:text="${name}"></option>
+      </select>
+    </div>
+    <button class="secondary-action" type="submit">Filter</button>
+  </form>
+  <p class="settings-note" role="status" th:if="${lessons.isEmpty() and knowledgeError == null}"
+     th:text="${empty ? 'No lessons recorded yet.' : 'No lessons match this category.'}"></p>
+  <div class="knowledge-library" th:unless="${lessons.isEmpty()}">
+    <nav class="knowledge-list" aria-label="Lessons">
+      <a th:each="item : ${lessons}"
+         th:href="@{/r/{id}/knowledge/lessons(id=${board.id},category=${category},lesson=${item.entryId()})}"
+         th:attr="aria-current=${item == selected ? 'page' : null}" th:text="${item.summary()}"></a>
+    </nav>
+    <div th:if="${selected != null}">
+      <form th:replace="~{fragments/knowledge :: editor}"></form>
+      <section class="settings-group" th:with="origin=${selected.origin()}">
+        <h2>Origin</h2>
+        <p class="settings-note" th:if="${origin == null}">Origin unavailable.</p>
+        <th:block th:if="${origin != null}">
+          <div class="settings-row">
+            <span class="settings-label">Ticket</span>
+            <div class="knowledge-value">
+              <th:block th:replace="~{fragments/knowledge :: ticket(${origin.ticketId()})}"></th:block>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Implementation exchange</span>
+            <code class="knowledge-value" th:text="${origin.exchange()}"></code>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Source revision</span>
+            <code class="knowledge-value" th:text="${origin.source()}"></code>
+          </div>
+        </th:block>
+      </section>
+      <details class="settings-group lesson-delete" th:open="${field == 'confirm'}">
+        <summary>Delete lesson</summary>
+        <form method="post"
+              th:action="@{/r/{id}/knowledge/lessons/{key}/delete(id=${board.id},key=${selected.entryId()})}">
+          <input type="hidden" name="token" th:value="${token}">
+          <input type="hidden" name="category" th:value="${category}">
+          <input type="hidden" name="revision" th:value="${selected.revision()}">
+          <label class="settings-toggle">
+            <input type="checkbox" name="confirm" value="true" required
+                   th:attr="aria-invalid=${field == 'confirm'},aria-describedby=${field == 'confirm' ? 'knowledge-error' : null}">
+            <span>Delete “<span th:text="${selected.summary()}"></span>” permanently</span>
+          </label>
+          <button class="secondary-action" type="submit">Confirm deletion</button>
+        </form>
+      </details>
+    </div>
+  </div>
+</section>
+</body>
+</html>

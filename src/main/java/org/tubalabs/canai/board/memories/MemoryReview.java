@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved) {
   public String revision() {
@@ -40,7 +39,7 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
 
   MemoryDbo result(Edit edit) {
     if (missingTarget() || (edit.mode() == Mode.NEW) != saved.isEmpty()) {
-      throw new IllegalArgumentException("Choose a review action for this memory.");
+      throw new IllegalArgumentException("Choose a review action for this entry.");
     }
     final MemoryProposal proposal = suggestion.proposal();
     final String body = switch (edit.mode()) {
@@ -49,11 +48,22 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
       case REPLACE -> proposal.content();
     };
     if (body.isBlank()) {
-      throw new IllegalArgumentException("Enter some memory text.");
+      throw new IllegalArgumentException("Enter the resulting entry text.");
     }
     final List<String> categories = categories(edit.applyCategories());
     final String filename = saved.map(MemoryDbo::memoryId).orElse(proposal.filename());
-    return MemoryDbo.draft(filename, categories, body);
+    final MemoryDbo result = MemoryDbo.draft(filename, categories, body);
+    return result.toBuilder().memorySummary(resultSummary().orElse(result.memorySummary()))
+        .entryId(saved.map(MemoryDbo::entryId).orElse(suggestion.entryId()))
+        .title(saved.map(MemoryDbo::title).orElseGet(() ->
+            suggestion.summary().map(MemoryFile::summary).filter(title -> !title.isBlank())
+                .orElse(filename))).build();
+  }
+
+  public Optional<String> resultSummary() {
+    return suggestion.summary().or(() -> saved
+        .filter(item -> !item.memorySummary().equals(MemoryFile.summary(item.memory())))
+        .map(MemoryDbo::memorySummary));
   }
 
   public List<String> categories(boolean applyChanges) {
@@ -62,18 +72,8 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
           ? create.categories() : List.of();
     }
     final List<String> current = saved.orElseThrow().category();
-    return applyChanges ? categoryRequest().map(change -> withChanges(current, change))
-        .orElse(current) : current;
-  }
-
-  private static List<String> withChanges(List<String> current, MemoryProposal.Update change) {
-    final Set<String> removed = keys(change.removeCategories());
-    final Set<String> existing = keys(current);
-    final Stream<String> retained = current.stream()
-        .filter(category -> !removed.contains(MemoryCategoryName.key(category)));
-    final Stream<String> added = change.addCategories().stream()
-        .filter(category -> !existing.contains(MemoryCategoryName.key(category)));
-    return Stream.concat(retained, added).toList();
+    return applyChanges ? categoryRequest().map(change -> MemoryCategoryName.apply(current,
+        change.addCategories(), change.removeCategories())).orElse(current) : current;
   }
 
   private static Set<String> keys(List<String> categories) {

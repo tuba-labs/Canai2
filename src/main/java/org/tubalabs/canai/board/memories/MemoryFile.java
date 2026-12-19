@@ -27,7 +27,8 @@ final class MemoryFile {
         .memoryId(filename)
         .isFact(isFact(content))
         .category(categories(memory.category()))
-        .memorySummary(summary(content))
+        .memorySummary(memory.memorySummary().isBlank()
+            ? summary(content) : memory.memorySummary())
         .memory(content)
         .build();
   }
@@ -43,7 +44,7 @@ final class MemoryFile {
   private static String category(String category) {
     final String name = category.strip();
     if (name.isEmpty() || CATEGORY_SEPARATORS.matcher(category).find()) {
-      throw new IllegalArgumentException("Memory categories must be nonempty single-line names "
+      throw new IllegalArgumentException("Categories must be nonempty single-line names "
           + "without commas.");
     }
     return name;
@@ -53,8 +54,9 @@ final class MemoryFile {
     return content.codePointCount(0, content.length()) < MemoryDbo.FACT_CHARACTER_LIMIT;
   }
 
-  private static String summary(String content) {
-    return content.lines().findFirst().orElse("");
+  static String summary(String content) {
+    final String first = content.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
+    return isFact(first) ? first : first.substring(0, first.offsetByCodePoints(0, 160)) + "…";
   }
 
   private static String normalizeLineEndings(String text) {

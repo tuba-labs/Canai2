@@ -34,15 +34,15 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.http.MemoryPage;
 import org.tubalabs.canai.http.TicketAttentionView;
+import org.tubalabs.canai.http.knowledge.ReviewPage;
 
 @Component
 @RequiredArgsConstructor
 class TicketDetailPage {
   private final TicketRegistrationPage page;
   private final TicketWorkReports reports;
-  private final MemoryPage memories;
+  private final ReviewPage reviews;
   private final InvestigationManager investigations;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
@@ -62,7 +62,7 @@ class TicketDetailPage {
         .filter(origin -> investigations.exists(board, origin.investigationId()))
         .ifPresent(origin -> view.addObject("sourceInvestigation", origin.investigationId()));
     if (ticket.status() == TicketStatus.TEST) {
-      memories.ticketReviews(view, board, key);
+      reviews.ticketReviews(view, board, key);
       view.addObject("failedTest", snapshot.feedback() != null
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
       store.merges().find(key, TicketMergeDbo.key(key))

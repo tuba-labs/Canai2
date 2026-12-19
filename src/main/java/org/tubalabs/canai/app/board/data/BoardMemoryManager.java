@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
@@ -29,14 +30,14 @@ public class BoardMemoryManager {
     try {
       registered = boards.list();
     } catch (final IOException e) {
-      log.warn("Could not list boards while loading memories", e);
+      log.warn("Could not list boards while loading Product knowledge", e);
       return;
     }
     for (final BoardBaseDbo board : registered) {
       try {
         forBoard(board);
       } catch (final IOException e) {
-        log.warn("Could not load memories for board {}", board.id(), e);
+        log.warn("Could not load Product knowledge for board {}", board.id(), e);
       }
     }
   }
@@ -44,6 +45,10 @@ public class BoardMemoryManager {
   public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
     final Path checkout = boards.checkoutDirectory(board);
     return memories(checkout);
+  }
+
+  public LessonService lessonsForBoard(BoardBaseDbo board) throws IOException {
+    return new LessonService(boards.checkoutDirectory(board), forBoard(board));
   }
 
   public synchronized MemorySuggestionService suggestionsForBoard(BoardBaseDbo board)
