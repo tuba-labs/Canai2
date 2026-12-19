@@ -67,12 +67,18 @@ class CodexServerRunTest {
   @ValueSource(booleans = {false, true})
   void streamsScopedMessagesAndUsesCompletedTextAndTurnUsage(boolean resume) throws Exception {
     final HarnessRun run = start("server", resume ? Optional.of(THREAD) : Optional.empty());
+    final List<TokenUsage> reports = new CopyOnWriteArrayList<>();
+    run.onUsage(reports::add);
     final HarnessResult result = HarnessRun.await(run, Duration.ofSeconds(8));
     assertThat(result.response()).isEqualTo("{\"answer\":\"final\"}");
     assertThat(result.threadId()).contains(THREAD);
     assertThat(result.context()).contains(new ContextUsage(12, 95000, true));
     assertThat(result.usage()).contains(resume ? new TokenUsage(40, OptionalLong.of(12), 13)
         : new TokenUsage(240, OptionalLong.of(92), 63));
+    assertThat(reports).last().isEqualTo(result.usage().orElseThrow());
+    assertThat(reports).isSubsetOf(result.usage().orElseThrow(),
+        resume ? new TokenUsage(31, OptionalLong.of(10), 10)
+            : new TokenUsage(231, OptionalLong.of(90), 60));
     assertThat(deltas).containsExactly("answer:{\"answer\":\"part", "answer:ial\"}");
     assertThat(progress).containsExactly("Checking callers");
     assertThat(response).hasContent(result.response());

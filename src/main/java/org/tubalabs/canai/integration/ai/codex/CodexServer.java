@@ -28,11 +28,11 @@ final class CodexServer {
   private volatile boolean cancelled;
   private boolean submitted;
 
-  CodexServer(Process process, ObjectMapper json, HarnessRequest request) {
+  CodexServer(Process process, ObjectMapper json, HarnessRequest request, CodexTurnUsage usage) {
     this.json = json;
     rpc = new CodexStdio(process, json);
     this.request = request;
-    usage = new CodexTurnUsage(request.thread().isPresent());
+    this.usage = usage;
   }
 
   boolean submitted() {

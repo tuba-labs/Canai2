@@ -29,6 +29,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 public class HarnessRunManager {
   private final Optional<BoardMcpAccess> connections;
   private final BoardSettingsManager settings;
+  private final HarnessActivity activity;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
@@ -38,10 +39,16 @@ public class HarnessRunManager {
     this(settings, Optional.empty());
   }
 
-  @Autowired
   public HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections) {
+    this(settings, connections, new HarnessActivity());
+  }
+
+  @Autowired
+  HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
+      HarnessActivity activity) {
     this.settings = settings;
     this.connections = connections;
+    this.activity = activity;
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
@@ -72,13 +79,13 @@ public class HarnessRunManager {
       return harness.start(request);
     }
     if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
-      return harness.start(request);
+      return startRun(harness, request);
     }
     final McpConnection connection = connections.flatMap(connect)
         .orElseThrow(() -> new AgentException(
             "Canai MCP is unavailable. Check the local listener and retry the run."));
     try {
-      final HarnessRun run = harness.start(request.withMcp(connection));
+      final HarnessRun run = startRun(harness, request.withMcp(connection));
       run.completion().whenComplete((result, failure) -> connection.close());
       return run;
     } catch (final RuntimeException | Error e) {
@@ -88,7 +95,13 @@ public class HarnessRunManager {
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request) {
-    return admitted(request, () -> harness.start(request));
+    return admitted(request, () -> startRun(harness, request));
+  }
+
+  private HarnessRun startRun(Harness harness, HarnessRequest request) {
+    final HarnessRun run = harness.start(request);
+    activity.observe(run);
+    return run;
   }
 
   private HarnessRun admitted(HarnessRequest request, Supplier<HarnessRun> launch) {
