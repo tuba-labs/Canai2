@@ -219,7 +219,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Allow guest sign-in")))
         .andExpect(content().string(containsString(id.value())))
         .andExpect(content().string(matchesPattern("(?s).*data-stage=\"TODO\".*"
-            + "<input type=\"checkbox\"[^>]*value=\"" + id + "\"[^>]*"
+            + "<input type=\"checkbox\"[^>]*form=\"todo-actions\"[^>]*name=\"selected\""
+            + "[^>]*value=\"" + id + ":1\"[^>]*data-selection-key=\"" + id + "\"[^>]*"
             + "aria-label=\"Select ticket " + id + "\"[^>]*>.*")))
         .andExpect(content().string(not(containsString("<progress"))))
         .andExpect(content().string(containsString(">Ready</span>")));
@@ -286,7 +287,10 @@ class TicketRegistrationControllerTest {
             "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
             "data-stage=\"INVESTIGATIONS\"", "data-stage=\"TODO\"",
             "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
-            "data-select-all", "Select all</button>", "data-stage=\"NEEDS_INPUT\"",
+            "data-select-all", "Select all</button>", "id=\"todo-menu\"",
+            "id=\"todo-actions\"", "action=\"/r/layout-menu/tickets/todo-actions\"",
+            "name=\"ticketToken\"", "value=\"READY\"", "value=\"UNREADY\"", "value=\"DELETE\"",
+            "data-stage=\"NEEDS_INPUT\"",
             "data-stage=\"MANUAL_TEST\"", "id=\"approve-tests\"", "data-select-all",
             "Select all</button>")
         .containsPattern("class=\"lane-toolbar\"[^>]*>\\s*<a class=\"primary-action\"")
