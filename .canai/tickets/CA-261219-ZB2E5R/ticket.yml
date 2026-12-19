@@ -1,9 +1,9 @@
 id: "CA-261219-ZB2E5R"
-version: 2
+version: 4
 title: "Tooltip on estimated cost should show breakdown of the token use"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

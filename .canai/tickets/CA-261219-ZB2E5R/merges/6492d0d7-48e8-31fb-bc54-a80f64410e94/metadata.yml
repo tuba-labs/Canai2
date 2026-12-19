@@ -1,0 +1,8 @@
+ticketId: "CA-261219-ZB2E5R"
+id: "6492d0d7-48e8-31fb-bc54-a80f64410e94"
+source: "3c387b86cf44214fdfdfd6b5f32fca47cee6db6e"
+inputs:
+  sourceBranch: "canai/CA-261219-ZB2E5R"
+  source: "3c387b86cf44214fdfdfd6b5f32fca47cee6db6e"
+  targetBranch: "test"
+  target: "a95c3dcbf6c53d1c536a44777d2785f267451e44"
