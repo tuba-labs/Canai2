@@ -175,16 +175,16 @@ class CanaiApplicationTest {
   }
 
   @Test
-  void showsInstalledHarnessQuotaToTheLeftOfAppSettings(@Autowired MockMvc mvc) throws Exception {
+  void showsInstalledHarnessQuotaInUsageTooltip(@Autowired MockMvc mvc) throws Exception {
     doReturn(true).when(harness).enabled();
     doReturn(List.of(new HarnessQuota.Percent("5h", new BigDecimal("42.5")),
         new HarnessQuota.Tokens("", 12345))).when(harness).remainingQuota();
     final String html = mvc.perform(get("/markdown")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     final String quota = "data-quota-url=\"/harnesses/codex/quota?details=true\"";
-    assertThat(html).contains(quota, "aria-label=\"OpenAI Codex\"", "role=\"tooltip\"",
-        "aria-describedby=\"quota-codex\"").doesNotContain("<strong>OpenAI Codex</strong>");
-    assertThat(html.indexOf(quota)).isLessThan(html.indexOf("App settings</a>"));
+    assertThat(html).containsSubsequence("aria-label=\"Usage\"",
+        "aria-describedby=\"usage-details\"", "id=\"usage-details\" role=\"tooltip\"",
+        quota, "OpenAI Codex", "data-remaining", "aria-label=\"App settings\"");
     mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isOk())
         .andExpect(content().string("5h 42.5% left · 12,345 tokens left"));
     mvc.perform(get("/harnesses/codex/quota?details=true")).andExpect(status().isOk())
