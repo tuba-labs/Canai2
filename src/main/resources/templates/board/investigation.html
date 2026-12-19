@@ -63,8 +63,11 @@
       </label>
     </fieldset>
     <div id="files"></div>
-    <textarea name="text" aria-label="Message" maxlength="100000" rows="3"
-              placeholder="Ask about this repository or describe an idea…"></textarea>
+    <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
+      <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
+                maxlength="100000" rows="3"
+                placeholder="Ask about this repository or describe an idea…"></textarea>
+    </th:block>
     <div class="chat-actions">
       <input type="file" multiple hidden id="picker">
       <button id="attach" type="button" class="secondary-action">Attach files</button>

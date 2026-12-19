@@ -74,10 +74,14 @@ function pick(files) {
     const row = element("div", "", "chat-actions");
     row.append(button(file.name, () => {
       text.setRangeText(token, text.selectionStart, text.selectionEnd, "end");
+      text.dispatchEvent(new Event("input", { bubbles: true }));
       text.focus();
     }), button("Remove", () => {
       pending.delete(id);
-      text.value = text.value.replaceAll(token, "");
+      if (text.value.includes(token)) {
+        text.value = text.value.replaceAll(token, "");
+        text.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       row.remove();
     }));
     row.firstChild.title = "Insert file reference";
@@ -122,6 +126,7 @@ composer.onsubmit = async event => {
   if (await post("messages", form)) {
     engine?.remove();
     text.value = "";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
     pending.clear();
     byId("files").replaceChildren();
     pinned = true;

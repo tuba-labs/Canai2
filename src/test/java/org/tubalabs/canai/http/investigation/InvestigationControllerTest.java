@@ -293,6 +293,17 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void composerOffersMarkdownToolsOnTheMessageField(@Autowired MockMvc mvc) throws Exception {
+    final String html = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
+    assertThat(html).containsSubsequence("id=\"composer\"", "data-markdown-editor",
+        "data-preview-url=\"/markdown/preview\"", "data-markdown-toolbar", "aria-label=\"Bold\"",
+        "aria-label=\"Italic\"", "aria-label=\"Inline code\"",
+        "aria-controls=\"chat-message-preview\"", "id=\"chat-message\"", "name=\"text\"",
+        "aria-label=\"Message\"", "maxlength=\"100000\"", "rows=\"3\"",
+        "id=\"chat-message-preview\"", "/markdown-editor.js", "id=\"send\"");
+  }
+
+  @Test
   void showsSuggestionCardsWithBoardRegistrationDefaults(@Autowired MockMvc mvc) throws Exception {
     final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -328,6 +339,7 @@ class InvestigationControllerTest {
         .param("ready", "false").param("skipDesign", "true")).andExpect(status().isOk())
         .andReturn());
     assertThat(html).contains("id=\"ticket-editor\"", "value=\"Draft\"", "Apply", "First", "Second",
+        "data-markdown-toolbar", "aria-controls=\"ticket-description-preview\"",
         "name=\"branchSuffix\"", "name=\"retainedAttachments\"", "note.txt", "open=\"open\"",
         "name=\"proposal\" value=\"1\"", "name=\"skipDesign\" value=\"true\" checked")
         .containsSubsequence("designEngine.model", "value=\"suggested\"", "designEngine.effort",

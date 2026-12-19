@@ -1067,7 +1067,7 @@ class TicketRegistrationControllerTest {
     registerBoard("editor", "Editor", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("editor").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
-    final TicketDbo original = store.tickets().createTicket(new TicketDraft("Original", "Original",
+    final TicketDbo original = store.tickets().createTicket(new TicketDraft("Original", "**Draft**",
         TicketPriority.LOW, false, engine, engine));
     final TicketId id = original.id();
     final TicketTestableGoalDbo goal = store.goals().add(id, 0, "System", "Original goal");
@@ -1083,6 +1083,10 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Save changes")))
         .andExpect(content().string(containsString("canai/" + id.value() + "_")))
         .andExpect(content().string(containsString("Original goal"))).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+        "data-markdown-toolbar", "aria-controls=\"ticket-description-preview\"",
+        "id=\"ticket-description\"", "name=\"description\"", "**Draft**</textarea>",
+        "id=\"ticket-description-preview\"", "<strong>Draft</strong>", "/markdown-editor.js");
     final MockHttpServletRequestBuilder save = multipart(path + "/edit")
         .file(new MockMultipartFile("attachments", "new.txt", null, new byte[]{3}));
     mvc.perform(edit(save, page, original.version())
@@ -1124,6 +1128,7 @@ class TicketRegistrationControllerTest {
     final MvcResult protectedPage = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Read-only")))
         .andExpect(content().string(containsString("ticket-editor-readonly")))
+        .andExpect(content().string(not(containsString("data-markdown-toolbar"))))
         .andExpect(content().string(containsString("value=\"" + updated.branchName() + "\"")))
         .andExpect(content().string(containsString("ticket-editor-fields\" disabled")))
         .andExpect(content().string(not(containsString("Save changes")))).andReturn();
