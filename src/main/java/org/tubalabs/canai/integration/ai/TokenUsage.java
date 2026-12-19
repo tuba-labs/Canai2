@@ -21,4 +21,8 @@ public record TokenUsage(
     return Optional.of(new TokenUsage(input,
         cached >= 0 && cached <= input ? OptionalLong.of(cached) : OptionalLong.empty(), output));
   }
+
+  public long uncachedInputTokens() {
+    return inputTokens - cachedInputTokens.orElse(0);
+  }
 }
