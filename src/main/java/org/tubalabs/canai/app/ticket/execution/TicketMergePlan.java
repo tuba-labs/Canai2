@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
@@ -19,7 +20,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
                        GitMerges git) {
   TicketMergeDbo checkpoint() {
     return execution.store().merges().find(execution.id(), TicketMergeDbo.key(execution.id()))
-        .orElseThrow(() -> new GitCheckoutException("Missing merge checkpoint."));
+        .orElseThrow(() -> GitFailure.CHECKPOINT_MISSING.failure());
   }
 
   MergeRefs prepare(BoardBranches branches, TicketDbo ticket, Optional<String> validatedTip) {
@@ -53,7 +54,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     return IntStream.rangeClosed(1, ticket.responseVersion())
         .mapToObj(iteration -> execution.store().tested(ticket.id(), iteration)
             .flatMap(TicketMergeDbo::verified).orElseThrow(() ->
-                new GitCheckoutException("Missing the tested ticket merge.")))
+                GitFailure.TESTED_MERGE_MISSING.failure()))
         .toList().reversed();
   }
 
@@ -65,7 +66,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
       execution.owned(() -> execution.store().merges().edit(execution.id(), merge.id(),
           saved -> saved.toBuilder().verified(Optional.of(head)).build()));
     } else if (!merge.verified().orElseThrow().equals(head)) {
-      throw new GitCheckoutException("The verified merge changed before publication.");
+      throw GitFailure.VERIFIED_HEAD_CHANGED.mismatch(merge.verified().orElseThrow(), head);
     }
     return head;
   }
@@ -75,7 +76,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     final TicketMergeDbo saved = checkpoint();
     if (saved.inputs().filter(refs::equals).isEmpty()
         || saved.verified().filter(head::equals).isEmpty()) {
-      throw new GitCheckoutException("The saved merge changed before publication.");
+      throw GitFailure.CHECKPOINT_CHANGED.failure();
     }
     if (ticket.releaseCandidate().isPresent()) {
       approved(branches, ticket.releaseCandidate().orElseThrow(), saved);
@@ -92,14 +93,14 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
   private static String testingBranch(BoardBranches branches, TicketDbo ticket) {
     return branches.testingBranch()
         .filter(name -> !name.equals(TicketBranchName.forTicket(ticket.metadata())))
-        .orElseThrow(() -> new GitCheckoutException("Set a distinct testing branch."));
+        .orElseThrow(GitFailure.TEST_BRANCH_INVALID::failure);
   }
 
   private static void checkBranches(BoardBranches branches, TicketDbo ticket, MergeRefs refs) {
     if (!refs.targetBranch().equals(testingBranch(branches, ticket))
         || !refs.sourceBranch().equals(TicketBranchName.forTicket(ticket.metadata()))
         || refs.tag().isPresent()) {
-      throw new GitCheckoutException("The merge branches changed.");
+      throw GitFailure.BRANCHES_CHANGED.failure();
     }
   }
 

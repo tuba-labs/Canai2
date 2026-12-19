@@ -1,7 +1,9 @@
 package org.tubalabs.canai.app.ticket.execution;
 
+import java.util.Optional;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -17,26 +19,28 @@ final class TicketStepOutcome {
       case PromptReply.Failure failure -> {
         final String explanation = failure.reason()
             + (failure.progress().isBlank() ? "" : "\n\n" + failure.progress());
+        final TicketDiagnosticDbo diagnostic = result.diagnostics().agent(failure);
         if (failure.outcome().equals("build_conflict")) {
           new MergeRework(execution.store()).recordConflict(execution.lease(),
-              result.request().id(), explanation);
+              result.request().id(), explanation, Optional.of(diagnostic));
         } else {
-          record(execution, result, explanation, Kind.AGENT);
+          record(execution, diagnostic, explanation, Kind.AGENT);
         }
       }
       default -> throw new IllegalStateException("Unexpected reply for the ticket work step.");
     }
   }
 
-  static void fail(TicketExecution execution, Result result, String explanation) {
-    record(execution, result, explanation, Kind.VERIFICATION);
+  static void fail(TicketExecution execution, TicketDiagnosticDbo diagnostic) {
+    record(execution, diagnostic, diagnostic.observed() + " " + diagnostic.uncertainty(),
+        Kind.VERIFICATION);
   }
 
-  private static void record(TicketExecution execution, Result result, String explanation,
+  static void record(TicketExecution execution, TicketDiagnosticDbo diagnostic, String explanation,
       Kind kind) {
     execution.owned(() -> {
       execution.store().recordWorkFailure(new TicketWorkFailureDbo(execution.id(),
-          result.request().id(), explanation, kind));
+          diagnostic.id(), explanation, kind), Optional.of(diagnostic));
       return null;
     });
   }

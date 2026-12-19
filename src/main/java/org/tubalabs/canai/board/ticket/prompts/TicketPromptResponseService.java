@@ -8,7 +8,12 @@ public interface TicketPromptResponseService {
   /**
    * Appends the one response to an existing request.
    */
-  void record(TicketPromptResponseDbo response);
+  default void record(TicketPromptResponseDbo response) {
+    record(response, Optional.empty());
+  }
+
+  void record(TicketPromptResponseDbo response,
+      Optional<TicketDiagnosticDbo> diagnostic);
 
   Optional<TicketPromptResponseDbo> find(TicketId ticket, UUID exchange);
 }

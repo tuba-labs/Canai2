@@ -6,7 +6,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
-import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import lombok.AccessLevel;
@@ -42,35 +41,44 @@ public class TicketHarnessRunner {
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
       throws IOException {
-    return run(board, prompt, request, access, boards.checkoutDirectory(board), record,
-        (process, timeout) -> {}, updates);
+    return run(board, prompt, request, access, boards.checkoutDirectory(board),
+        (response, failure) -> record.accept(response), (process, timeout) -> {}, updates);
   }
 
-  PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
-      Access access, Path workspace, Consumer<TicketPromptResponseDbo> record,
-      BiConsumer<ProcessHandle, Duration> track) {
-    return run(board, prompt, request, access, workspace, record, track, update -> {});
+  PromptReply run(TicketExecution execution, RenderedPrompt prompt, TicketPromptRequestDbo request,
+      Access access, Path workspace, AttemptDiagnostics attempt) {
+    return run(execution.board(), prompt, request, access, workspace, (response, failure) ->
+        execution.record(response, failure.map(reason -> reason.diagnostic(attempt))),
+        execution::track, update -> {});
   }
 
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
-      Access access, Path workspace, Consumer<TicketPromptResponseDbo> record,
+      Access access, Path workspace,
+      BiConsumer<TicketPromptResponseDbo, Optional<HarnessFailure>> record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
     final Path directory = runtime.runs().resolve(board.id())
         .resolve(request.ticketId().value()).resolve(request.id().toString());
     final HarnessResult result;
     Optional<RunTiming> timing = Optional.empty();
+    HarnessFailure phase = HarnessFailure.UNAVAILABLE;
+    Duration timeout = Duration.ZERO;
     try {
       final Harness harness = harnesses.find(request.requestedEngine().harness())
           .filter(Harness::enabled)
           .filter(candidate -> access != Access.REPOSITORY_CLEANUP
               || candidate.supportsRepositoryCleanup())
           .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
-      final Duration timeout = harness.runTimeout();
+      phase = HarnessFailure.START;
+      timeout = harness.runTimeout();
       final HarnessRun run = runs.start(harness, new HarnessRequest(request.requestedEngine(),
           request.message(), workspace, directory, access, updates), board, request, timeout);
+      phase = HarnessFailure.RUN;
       try {
         progress.start(board.id(), request, run);
-        run.process().ifPresent(process -> track.accept(process, timeout));
+        final Optional<ProcessHandle> process = run.process();
+        if (process.isPresent()) {
+          track.accept(process.orElseThrow(), timeout);
+        }
         result = HarnessRun.await(run, timeout);
       } catch (final RuntimeException e) {
         runs.cancel(run);
@@ -81,15 +89,16 @@ public class TicketHarnessRunner {
       }
     } catch (final AgentException e) {
       if (!Thread.currentThread().isInterrupted()) {
-        record.accept(failed(request, e.getCause() instanceof TimeoutException
-            ? e.getMessage() : "Ticket execution failed. See the harness run log.")
-            .toBuilder().timing(timing).build());
+        final HarnessFailure failure = phase.details(e, timeout);
+        final TicketPromptResponseDbo response = failed(request, failure.observed())
+            .toBuilder().timing(timing).build();
+        record.accept(response, Optional.of(failure));
       }
       throw e;
     }
     record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
-        Optional.empty(), timing));
+        Optional.empty(), timing), Optional.empty());
     return prompt.validateReply(result.response());
   }
 

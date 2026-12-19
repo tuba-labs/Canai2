@@ -15,7 +15,14 @@ public interface TicketPromptService {
 
   List<TicketPromptExchange> history(TicketId ticket);
 
-  void recordInvalidReply(TicketInvalidReplyDbo failure);
+  default void recordInvalidReply(TicketInvalidReplyDbo failure) {
+    recordInvalidReply(failure, Optional.empty());
+  }
+
+  void recordInvalidReply(TicketInvalidReplyDbo failure,
+      Optional<TicketDiagnosticDbo> diagnostic);
+
+  Optional<TicketDiagnosticDbo> diagnostic(TicketId ticket, UUID exchange);
 
   Optional<TicketInvalidReplyDbo> currentInvalidReply(TicketId ticket);
 

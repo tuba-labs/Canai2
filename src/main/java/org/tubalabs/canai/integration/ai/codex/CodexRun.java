@@ -11,6 +11,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
@@ -88,7 +89,8 @@ final class CodexRun implements HarnessRun {
       throw new CancellationException("Codex run cancelled");
     }
     if (exitCode != 0) {
-      throw new AgentException("Codex exited with code " + exitCode + ". See " + files.stderr());
+      throw new AgentExitException(exitCode,
+          "Codex exited with code " + exitCode + ". See " + files.stderr());
     }
     try {
       final HarnessResult answer = files.readResult(json);

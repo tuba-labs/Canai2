@@ -29,24 +29,29 @@ public final class ResponseContract {
   @Accessors(fluent = true)
   private final String schema;
   private final Schema validator;
+  private final JsonNode requirements;
 
   ResponseContract(ReplyKind kind, String version, JsonNode schema) {
     this.kind = kind;
     this.version = version;
     this.schema = schema.toString();
+    requirements = schema;
     validator = FACTORY.getSchema(schema);
   }
 
   public PromptReply validate(String supplied) {
     if (supplied == null || supplied.isBlank()) {
-      throw new InvalidPromptReplyException("Missing reply for " + version);
+      throw new InvalidPromptReplyException("Missing reply for " + version,
+          ReplyViolation.missing(version), null);
     }
+    JsonNode reply = null;
     try {
-      final JsonNode reply = JSON.readTree(supplied);
+      reply = JSON.readTree(supplied);
       final List<com.networknt.schema.Error> errors = validator.validate(reply);
       if (!errors.isEmpty()) {
         throw new InvalidPromptReplyException(version + " reply: " + errors.stream()
-            .map(error -> error.getMessage()).sorted().collect(Collectors.joining(", ")));
+            .map(error -> error.getMessage()).sorted().collect(Collectors.joining(", ")),
+            ReplyViolation.schema(version, requirements, reply, errors), null);
       }
       if (version.equals("implementation-v1")) {
         reply.path("proposedMemories").forEach(item -> ((ObjectNode) item).put("operation",
@@ -55,7 +60,9 @@ public final class ResponseContract {
       return JSON.treeToValue(reply, resultType(reply.path("outcome").asText()));
     } catch (final JsonProcessingException e) {
       throw new InvalidPromptReplyException("Invalid " + version + " reply: "
-          + e.getOriginalMessage(), e);
+          + e.getOriginalMessage(), reply == null
+              ? ReplyViolation.malformed(version, e.getLocation())
+              : ReplyViolation.binding(version), e);
     }
   }
 

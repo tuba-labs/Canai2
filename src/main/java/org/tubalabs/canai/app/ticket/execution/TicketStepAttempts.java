@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.ticket.execution.TicketStepHistory.SavedReply;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
@@ -31,25 +33,32 @@ class TicketStepAttempts {
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
       throws IOException {
     final Optional<SavedReply> previous = TicketStepHistory.reusableReply(execution, ticket);
+    final TicketSubState stage = ticket.ticketSubState().orElseThrow();
     if (previous.isPresent()) {
       final SavedReply saved = previous.orElseThrow();
       return validated(execution, saved.request(),
+          AttemptDiagnostics.forRequest(saved.request(), stage, invocation.work()),
           () -> prompts.validateSaved(saved.request(), saved.message()));
     }
     final RenderedPrompt prompt = render(execution, invocation);
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
-    return validated(execution, request, () -> runner.run(execution.board(), prompt, request,
-        invocation.access(), invocation.workspace(), execution::record,
-        execution::track));
+    final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,
+        invocation.work());
+    return validated(execution, request, attempt, () -> runner.run(execution, prompt, request,
+        invocation.access(), invocation.workspace(), attempt));
   }
 
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
-      String reason) throws IOException {
+      RepositoryStep step, RuntimeException cause) throws IOException {
     final RenderedPrompt prompt = render(execution, invocation);
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
-    execution.record(TicketHarnessRunner.failed(request, reason));
+    final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request,
+        ticket.ticketSubState().orElseThrow(), invocation.work());
+    final TicketDiagnosticDbo diagnostic = step.diagnostic(attempt, cause, Optional.empty());
+    execution.record(TicketHarnessRunner.failed(request, diagnostic.observed()),
+        Optional.of(diagnostic));
   }
 
   private RenderedPrompt render(TicketExecution execution, Invocation invocation)
@@ -59,11 +68,14 @@ class TicketStepAttempts {
   }
 
   private static Optional<Result> validated(TicketExecution execution,
-      TicketPromptRequestDbo request, ReplyCall run) throws IOException {
+      TicketPromptRequestDbo request, AttemptDiagnostics attempt, ReplyCall run)
+      throws IOException {
     try {
-      return Optional.of(new Result(request, run.get()));
+      return Optional.of(new Result(request, run.get(), attempt));
     } catch (final InvalidPromptReplyException e) {
-      invalid(execution, request, e.getMessage());
+      final TicketDiagnosticDbo diagnostic = attempt.invalid(e.violation());
+      invalid(execution, diagnostic, diagnostic.contract().orElseThrow() + " reply. "
+          + diagnostic.observed() + " Expected " + diagnostic.expected());
     } catch (final AgentException e) {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
@@ -73,10 +85,11 @@ class TicketStepAttempts {
     return Optional.empty();
   }
 
-  static void invalid(TicketExecution execution, TicketPromptRequestDbo request, String message) {
+  static void invalid(TicketExecution execution, TicketDiagnosticDbo diagnostic, String message) {
     execution.owned(() -> {
       execution.store().prompts().recordInvalidReply(new TicketInvalidReplyDbo(execution.id(),
-          request.id(), execution.store().metadata(execution.id()).version(), message));
+          diagnostic.id(), execution.store().metadata(execution.id()).version(), message),
+          Optional.of(diagnostic));
       return null;
     });
   }
@@ -85,7 +98,7 @@ class TicketStepAttempts {
                     Access access) {
   }
 
-  record Result(TicketPromptRequestDbo request, PromptReply reply) {
+  record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics) {
   }
 
   @FunctionalInterface

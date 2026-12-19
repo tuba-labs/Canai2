@@ -12,6 +12,8 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
@@ -53,7 +55,7 @@ class BoardTicketCancellation {
         finish(execution, board, entry, request,
             prompts.validateSaved(request, response.message()));
       } catch (final InvalidPromptReplyException e) {
-        fail(execution, request, State.INVALID_REPLY, e.getMessage());
+        invalid(execution, request, e);
       }
       return;
     }
@@ -78,8 +80,13 @@ class BoardTicketCancellation {
     final TicketPromptRequestDbo request = claimed.orElseThrow();
     if (unsafe.isPresent()) {
       final String explanation = unsafe.orElseThrow();
-      execution.record(TicketHarnessRunner.failed(request, explanation));
-      fail(execution, request, State.FAILED, explanation);
+      final TicketDiagnosticDbo diagnostic = AttemptDiagnostics.cleanup(request)
+          .failure(Origin.CLEANUP, "CLEANUP_SCOPE_UNSAFE", "Check cleanup scope")
+          .expected("Configured board branches distinct from the ticket branch.")
+          .observed(explanation).completed("Request saved. Cleanup not started.")
+          .uncertainty("No cleanup attempted.").build();
+      execution.record(TicketHarnessRunner.failed(request, explanation), Optional.of(diagnostic));
+      fail(execution, request, State.FAILED, explanation, Optional.empty());
       return;
     }
     hooks.run(execution, TicketHook.BEGIN_CANCELLATION, entry, board, work);
@@ -91,14 +98,15 @@ class BoardTicketCancellation {
       TicketPromptRequestDbo request) {
     final PromptReply reply;
     try {
-      reply = runner.run(execution.board(), prompt, request, Access.REPOSITORY_CLEANUP, board,
-          execution::record, execution::track);
+      reply = runner.run(execution, prompt, request, Access.REPOSITORY_CLEANUP, board,
+          AttemptDiagnostics.cleanup(request));
     } catch (final InvalidPromptReplyException e) {
-      fail(execution, request, State.INVALID_REPLY, e.getMessage());
+      invalid(execution, request, e);
       return;
     } catch (final AgentException e) {
       TicketExecution.checkInterrupted();
-      fail(execution, request, State.FAILED, "The cleanup harness could not finish.");
+      fail(execution, request, State.FAILED, "The cleanup harness could not finish.",
+          Optional.empty());
       log.warn("Ticket cleanup failed for {}", request.ticketId(), e);
       return;
     }
@@ -117,14 +125,23 @@ class BoardTicketCancellation {
     } else if (reply instanceof PromptReply.Failure failure) {
       final String explanation = failure.progress().isBlank() ? failure.reason()
           : failure.reason() + "\n\n" + failure.progress();
-      fail(execution, request, State.FAILED, explanation);
+      fail(execution, request, State.FAILED, explanation,
+          Optional.of(AttemptDiagnostics.cleanup(request).agent(failure)));
     }
   }
 
+  private static void invalid(TicketExecution execution, TicketPromptRequestDbo request,
+      InvalidPromptReplyException error) {
+    final TicketDiagnosticDbo diagnostic = AttemptDiagnostics.cleanup(request)
+        .invalid(error.violation());
+    fail(execution, request, State.INVALID_REPLY, diagnostic.observed() + " Expected "
+        + diagnostic.expected(), Optional.of(diagnostic));
+  }
+
   private static void fail(TicketExecution execution, TicketPromptRequestDbo request, State state,
-      String explanation) {
+      String explanation, Optional<TicketDiagnosticDbo> diagnostic) {
     execution.owned(() -> {
-      execution.store().cancellations().fail(request, state, explanation);
+      execution.store().cancellations().fail(request, state, explanation, diagnostic);
       return null;
     });
   }

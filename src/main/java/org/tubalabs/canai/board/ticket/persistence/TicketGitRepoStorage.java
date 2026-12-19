@@ -54,6 +54,7 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.input.FileTicketInput;
 import org.tubalabs.canai.board.ticket.persistence.memory.FileConnectedMemories;
 import org.tubalabs.canai.board.ticket.persistence.memory.FileMemoryCategories;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptDiagnostics;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptResponses;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRetries;
@@ -61,6 +62,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileGoals;
 import org.tubalabs.canai.board.ticket.persistence.testablegoal.FileTestResponses;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
@@ -144,9 +146,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     design = new FileTicketDesign(board);
     final ChildRecords<TicketPromptRequestDbo> requests = new ChildRecords<>(board,
         documents.promptRequests());
+    final FilePromptDiagnostics diagnostics = new FilePromptDiagnostics(
+        new ChildRecords<>(board, documents.diagnostics()));
     final FilePromptResponses responses = new FilePromptResponses(board, requests,
-        documents.promptResponses());
-    prompts = new FilePromptRequests(board, requests, responses,
+        documents.promptResponses(), diagnostics);
+    prompts = new FilePromptRequests(board, requests, responses, diagnostics,
         new ChildRecords<>(board, documents.invalidReplies()),
         new ChildRecords<>(board, documents.workFailures()));
     retries = new FilePromptRetries(board, prompts,
@@ -165,7 +169,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.releaseMembers()));
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
-        new ChildRecords<>(board, documents.cancellations()), prompts, responses, this::blocker);
+        new ChildRecords<>(board, documents.cancellations()), prompts, diagnostics, responses,
+        this::blocker);
   }
 
   public TicketService tickets() {
@@ -319,7 +324,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public void recordWorkFailure(TicketWorkFailureDbo failure) {
-    prompts.recordWorkFailure(failure);
+    recordWorkFailure(failure, Optional.empty());
+  }
+
+  public void recordWorkFailure(TicketWorkFailureDbo failure,
+      Optional<TicketDiagnosticDbo> diagnostic) {
+    prompts.recordWorkFailure(failure, diagnostic);
   }
 
   public void restartAttempt(TicketId id, long version) {
@@ -344,18 +354,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge) {
-    return beginIntegration(next, merge, Optional.empty());
+    return beginIntegration(next, merge, Optional.empty(), Optional.empty());
   }
 
   TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
-      Optional<TicketWorkFailureDbo> automaticRework) {
+      Optional<TicketWorkFailureDbo> automaticRework, Optional<TicketDiagnosticDbo> diagnostic) {
     if (!next.id().equals(merge.ticketId())) {
       throw new IllegalArgumentException("Wrong merge ticket.");
     }
     return core.saveWithChildren(next, (ticket, write) -> {
       merges.stage(write, merge, Optional.empty());
       if (automaticRework.isPresent()) {
-        prompts.stageWorkFailure(write, automaticRework.orElseThrow());
+        prompts.stageWorkFailure(write, automaticRework.orElseThrow(), diagnostic);
         merges.stage(write, merge.toBuilder().id(TicketMergeDbo.automaticReworkKey(ticket.id()))
             .build(), Optional.empty());
       }

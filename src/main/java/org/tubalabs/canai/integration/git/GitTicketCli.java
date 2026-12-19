@@ -26,7 +26,7 @@ final class GitTicketCli implements GitTicketWorkspace {
     final boolean exists = Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS);
     if (starting && (exists || pinned.isPresent()
         || ref(board, "refs/heads/" + branch).isPresent())) {
-      throw new GitCheckoutException("A checkout or branch already exists for this new ticket.");
+      throw GitFailure.CHECKOUT_EXISTS.failure();
     }
     if (!exists) {
       final String initial = pinned.or(() -> ref(board, "refs/heads/" + branch))
@@ -39,9 +39,9 @@ final class GitTicketCli implements GitTicketWorkspace {
       create(board, directory, branch, initial, head);
     }
     final String baseline = ref(directory, BASE)
-        .orElseThrow(() -> new GitCheckoutException("The ticket checkout has no starting commit."));
+        .orElseThrow(() -> GitFailure.BASE_MISSING.failure());
     if (pinned.isPresent() && !pinned.orElseThrow().equals(baseline)) {
-      throw new GitCheckoutException("The ticket's starting commit changed.");
+      throw GitFailure.BASE_CHANGED.mismatch(pinned.orElseThrow(), baseline);
     }
     return new Checkout(directory, branch, verifyBranch(directory, branch), baseline);
   }
@@ -69,7 +69,7 @@ final class GitTicketCli implements GitTicketWorkspace {
           .require("Open the ticket branch");
       Files.move(staging, directory);
     } catch (final IOException e) {
-      throw new GitCheckoutException("Could not create the ticket checkout.", e);
+      throw GitFailure.CHECKOUT_CREATE_FAILED.causedBy(e);
     }
   }
 
@@ -112,7 +112,7 @@ final class GitTicketCli implements GitTicketWorkspace {
         .require("Inspect the committed ticket changes").isEmpty()
         || !LocalGitCommand.run(directory, "status", "--porcelain", "--", reserved)
         .require("Inspect board files in the ticket checkout").isEmpty()) {
-      throw new GitCheckoutException("The implementation changed Canai board data.");
+      throw GitFailure.PROTECTED_DATA_CHANGED.failure();
     }
     if (!LocalGitCommand.run(directory, "status", "--porcelain")
         .require("Inspect the implementation checkout").isEmpty()) {
@@ -133,16 +133,26 @@ final class GitTicketCli implements GitTicketWorkspace {
       checkResolution(directory, target, saved);
     });
     if (saved.equals(checkout.base())) {
-      throw new GitCheckoutException("The implementation produced no ticket commit.");
+      throw GitFailure.NO_TICKET_COMMIT.failure();
     }
     final String branchRef = "refs/heads/" + checkout.branch();
     LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.head(), branchRef)
         .require("Verify the ticket checkout retained its saved checkpoint");
-    LocalGitCommand.run(board, "fetch", "--no-tags", "--no-recurse-submodules",
-        "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef)
-        .require("Publish the ticket branch");
-    if (ref(board, branchRef).filter(saved::equals).isEmpty()) {
-      throw new GitCheckoutException("The published ticket branch changed.");
+    try {
+      LocalGitCommand.run(board, "fetch", "--no-tags", "--no-recurse-submodules",
+          "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef)
+          .require("Publish the ticket branch");
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TICKET_PUBLICATION_FAILED.causedBy(e, saved, null);
+    }
+    final Optional<String> published;
+    try {
+      published = ref(board, branchRef);
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TICKET_PUBLICATION_UNCONFIRMED.causedBy(e, saved, null);
+    }
+    if (published.filter(saved::equals).isEmpty()) {
+      throw GitFailure.TICKET_PUBLICATION_UNCONFIRMED.mismatch(saved, published.orElse(null));
     }
     return saved;
   }
@@ -156,7 +166,7 @@ final class GitTicketCli implements GitTicketWorkspace {
     final String actual = LocalGitCommand.run(directory, "symbolic-ref", "--short", "HEAD")
         .require("Read the ticket checkout branch");
     if (!actual.equals(branch)) {
-      throw new GitCheckoutException("The implementation checkout is on a different branch.");
+      throw GitFailure.WRONG_BRANCH.failure();
     }
     return LocalGitCommand.run(directory, "rev-parse", "--verify", "HEAD")
         .require("Read the ticket checkout revision");

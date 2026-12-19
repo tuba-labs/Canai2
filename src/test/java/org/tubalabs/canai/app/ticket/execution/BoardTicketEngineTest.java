@@ -88,12 +88,15 @@ import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -114,6 +117,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.SavedImplementation;
 import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
@@ -317,6 +321,8 @@ class BoardTicketEngineTest {
       assertThat(job.state()).isEqualTo(State.FAILED);
       assertThat(job.exchange()).isPresent();
       assertThat(job.explanation()).contains("The ticket branch matches a board branch");
+      assertThat(store.prompts().diagnostic(ticket.id(), job.exchange().orElseThrow())
+          .orElseThrow().code()).isEqualTo("CLEANUP_SCOPE_UNSAFE");
     });
     assertThat(store.metadata(ticket.id()).status()).isEqualTo(TicketStatus.RUNNING);
   }
@@ -1001,6 +1007,23 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void recordsOnlyTheExitStatusFromWrappedHarnessFailures() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final HarnessRun failed = mock(HarnessRun.class);
+    when(failed.completion()).thenReturn(CompletableFuture.failedFuture(
+        new AgentExitException(17, "RAW_LOG /home/private password=secret")));
+    when(harness.start(any())).thenReturn(failed);
+    run(next(""));
+    final TicketDiagnosticDbo diagnostic = diagnostic(store, id);
+    assertThat(diagnostic.code()).isEqualTo("HARNESS_EXIT_FAILED");
+    assertThat(diagnostic.observed()).contains("17");
+    assertThat(diagnostic.toString()).doesNotContain("RAW_LOG", "/home", "password", "secret");
+    assertThat(store.promptResponses().find(id, diagnostic.id()).orElseThrow().message())
+        .isEqualTo(diagnostic.observed());
+  }
+
+  @Test
   void drainWaitsForTimedOutHarnessToFinishStoppingAfterTheWorkerReturns() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId ticket = create(store, TicketPriority.HIGH).id();
@@ -1013,6 +1036,7 @@ class BoardTicketEngineTest {
     when(harness.runTimeout()).thenReturn(Duration.ofMillis(10));
     run(next(""));
     verify(run).cancel();
+    assertThat(diagnostic(store, ticket).code()).isEqualTo("HARNESS_TIMEOUT");
     assertThat(store.prompts().history(ticket).getFirst().response().orElseThrow().timing())
         .contains(timing);
     assertThat(store.leases().current(ticket)).isEmpty();
@@ -1051,6 +1075,8 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).responseVersion()).isZero();
     final TicketMergeDbo original = store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow();
     assertThat(original.reworkExchange()).contains(failed);
+    assertThat(store.prompts().diagnostic(id, failed).orElseThrow().code())
+        .isEqualTo("BUILD_CONFLICT");
     assertThat(original.source()).isEqualTo(SOURCE);
     assertThat(original.inputs().orElseThrow().target()).isEqualTo(BASE);
     assertThat(store.executionExplanation(id, failed))
@@ -1301,7 +1327,7 @@ class BoardTicketEngineTest {
         completed(MERGED), completed(MERGED));
     when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, competing);
     when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD, updated);
-    doThrow(new GitCheckoutException("Target changed")).when(merges)
+    doThrow(GitFailure.TARGET_CHANGED.mismatch(BASE, competing)).when(merges)
         .publish(any(), any(), any(), eq(HEAD));
     run(next(""));
     run(next(""));
@@ -1309,10 +1335,145 @@ class BoardTicketEngineTest {
         store.blocker(id).orElseThrow().reference());
     run(next(""));
     final TicketMergeDbo merge = store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow();
+    final UUID exchange = store.prompts().history(id).get(2).request().id();
+    final TicketDiagnosticDbo failure = reopened().prompts().diagnostic(id, exchange).orElseThrow();
+    assertThat(failure.stage()).isEqualTo(TicketStatus.RUNNING.substate().MERGING);
+    assertThat(failure.code()).isEqualTo("TARGET_CHANGED");
+    assertThat(failure.sourceRevision()).contains(SOURCE);
+    assertThat(failure.targetRevision()).contains(BASE);
+    assertThat(failure.expectedRevision()).contains(BASE);
+    assertThat(failure.observedRevision()).contains(competing);
+    assertThat(failure.resultRevision()).contains(HEAD);
+    assertThat(failure.uncertainty()).contains("No push");
     assertThat(merge.inputs().orElseThrow().target()).isEqualTo(competing);
     assertThat(merge.source()).isEqualTo(SOURCE);
     verify(merges).publish(any(), any(), eq(merge.inputs().orElseThrow()), eq(updated));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void retainsVerificationPushAndConfirmationFailuresAcrossRetries() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    when(merges.verify(any(), any(), any(), any()))
+        .thenThrow(new GitCheckoutException("stderr /home/private")).thenReturn(HEAD);
+    doThrow(GitFailure.PUSH_FAILED.mismatch(HEAD, BASE))
+        .doThrow(GitFailure.PUBLICATION_UNCONFIRMED.mismatch(HEAD, SOURCE))
+        .when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    final TicketDiagnosticDbo verification = diagnostic(store, id);
+    store.retryExecution(id, store.metadata(id).version(), verification.id());
+    run(next(""));
+    final TicketDiagnosticDbo push = diagnostic(store, id);
+    store.retryExecution(id, store.metadata(id).version(), push.id());
+    run(next(""));
+    final TicketGitRepoStorage opened = reopened();
+    final TicketDiagnosticDbo confirmation = diagnostic(opened, id);
+    assertThat(opened.prompts().diagnostic(id, verification.id())).contains(verification);
+    assertThat(opened.prompts().diagnostic(id, push.id())).contains(push);
+    assertThat(verification.code()).isEqualTo("VERIFICATION_FAILED");
+    assertThat(verification.resultRevision()).isEmpty();
+    assertThat(verification.toString()).doesNotContain("stderr", "/home/private");
+    assertThat(push.code()).isEqualTo("PUSH_FAILED");
+    assertThat(push.completed()).contains("Push attempted");
+    assertThat(confirmation.code()).isEqualTo("PUBLICATION_UNCONFIRMED");
+    assertThat(confirmation.completed()).contains("Push reported success");
+    assertThat(confirmation.uncertainty()).contains("unconfirmed");
+    assertThat(confirmation.expectedRevision()).contains(HEAD);
+    assertThat(confirmation.observedRevision()).contains(SOURCE);
+    assertThat(opened.blocker(id).orElseThrow().kind())
+        .isEqualTo(TicketBlocker.Kind.EXECUTION_ERROR);
+    assertThat(new MergeRework(opened).available(opened.metadata(id), confirmation.id())).isFalse();
+  }
+
+  @Test
+  void recordsCheckoutStartupAndReplyFailuresWithoutCopyingUntrustedText() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String secret = "Authorization: Bearer privateKey /home/private RAW_LOG ENV=fixture";
+    doThrow(new GitCheckoutException(secret + " C:\\Users\\Private"))
+        .doReturn(new Checkout(home, "ticket", BASE, BASE))
+        .when(git).open(any(), any(), anyString(), anyString(), anyBoolean());
+    when(harness.start(any())).thenThrow(new AgentException(secret))
+        .thenReturn(completed("""
+            {"outcome":"implemented","summary":5,"lessons":[],"%s":true}
+            """.formatted(secret)), completed("""
+            {"outcome":"failed","reason":"%s","progress":"%s"}
+            """.formatted(secret, secret)));
+    run(next(""));
+    verify(harness, never()).start(any());
+    final TicketDiagnosticDbo checkout = diagnostic(store, id);
+    assertThat(checkout.code()).isEqualTo("CHECKOUT_FAILED");
+    assertThat(checkout.targetRevision()).contains(BASE);
+    assertThat(checkout.completed()).contains("Harness not started");
+    store.retryExecution(id, store.metadata(id).version(), checkout.id());
+    run(next(""));
+    final TicketDiagnosticDbo launch = diagnostic(store, id);
+    assertThat(launch.code()).isEqualTo("HARNESS_START_FAILED");
+    store.retryExecution(id, store.metadata(id).version(), launch.id());
+    run(next(""));
+    final TicketDiagnosticDbo invalid = diagnostic(store, id);
+    assertThat(invalid.contract()).contains("implementation-v5");
+    assertThat(invalid.observed()).contains("Missing proposedProductKnowledge", "Unexpected field",
+        "summary failed type");
+    assertThat(invalid.expected()).contains("implemented", "lessons", "summary (string)");
+    store.retryInvalidReply(id, store.metadata(id).version(), invalid.id());
+    run(next(""));
+    final TicketDiagnosticDbo agent = diagnostic(store, id);
+    assertThat(agent.code()).isEqualTo("AGENT_FAILED");
+    final TicketGitRepoStorage opened = reopened();
+    for (final TicketDiagnosticDbo item : List.of(checkout, launch, invalid, agent)) {
+      assertThat(opened.prompts().diagnostic(id, item.id())).contains(item);
+      final Path directory = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
+          .resolve(id.value()).resolve("prompts").resolve(item.id().toString());
+      assertThat(Files.readString(directory.resolve("diagnostic.yml"))).doesNotContain(
+          "Authorization", "Bearer", "privateKey", "/home", "Users", "RAW_LOG", "ENV=", "fixture");
+    }
+  }
+
+  private TicketGitRepoStorage reopened() throws IOException {
+    return new BoardTicketManager(boards, memories, new IdGenerator(), settings,
+        new TicketDocuments()).forBoard(board);
+  }
+
+  private static TicketDiagnosticDbo diagnostic(TicketGitRepoStorage store, TicketId id) {
+    final UUID exchange = store.blocker(id).orElseThrow().reference();
+    return store.prompts().diagnostic(id, exchange).orElseThrow();
+  }
+
+  @Test
+  void retainsFailedCleanupDiagnosticsAcrossRetryAndArchive() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    when(harness.supportsRepositoryCleanup()).thenReturn(true);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
+        .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(QUESTION), completed("raw trace /home/private"),
+        completed("""
+            {"outcome":"failed","reason":"Branch still present","progress":""}
+            """), completed("""
+            {"outcome":"canceled","summary":"Removed","revertedCommits":[],
+             "localBranch":"deleted","remoteBranch":"absent"}
+            """));
+    run(next(""));
+    store.cancellations().request(id, store.metadata(id).version(),
+        store.input().current(id).orElseThrow().id(), "Reviewer");
+    run(next(""));
+    final UUID invalid = store.cancellations().current(id).orElseThrow().exchange().orElseThrow();
+    store.cancellations().retry(id, store.metadata(id).version(), invalid);
+    run(next(""));
+    final UUID failed = store.cancellations().current(id).orElseThrow().exchange().orElseThrow();
+    store.cancellations().retry(id, store.metadata(id).version(), failed);
+    run(next(""));
+    final TicketGitRepoStorage opened = reopened();
+    assertThat(opened.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    final TicketDiagnosticDbo first = opened.prompts().diagnostic(id, invalid).orElseThrow();
+    assertThat(first.contract()).contains("cancel-v1");
+    assertThat(first.code()).isEqualTo("REPLY_JSON_INVALID");
+    assertThat(first.toString()).doesNotContain("raw trace", "/home/private");
+    assertThat(opened.prompts().diagnostic(id, failed).orElseThrow().code())
+        .isEqualTo("CLEANUP_FAILED");
   }
 
   @Test
