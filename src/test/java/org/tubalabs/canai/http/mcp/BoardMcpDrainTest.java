@@ -1,5 +1,9 @@
 package org.tubalabs.canai.http.mcp;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,9 +11,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +36,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -31,6 +47,10 @@ import org.tubalabs.canai.integration.ai.McpConnection;
 @AutoConfigureMockMvc
 class BoardMcpDrainTest {
   private static final String PATH = "/mcp/boards/team-1";
+  private static final String ACQUIRE = "acquire_resource_lease";
+  private static final String RELEASE = "release_resource_lease";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private BoardBaseDbo board;
 
   @TempDir
   static Path runtime;
@@ -40,9 +60,8 @@ class BoardMcpDrainTest {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
   }
 
-  @Test
-  void servesAuthenticatedMcpThroughShutdownButRejectsWrites(@Autowired MockMvc mvc,
-      @Autowired WorkDrain drain, @Autowired BoardMcpAccess access,
+  @BeforeEach
+  void listenDuringDrain(@Autowired WorkDrain drain, @Autowired BoardMcpAccess access,
       @Autowired BoardBaseService boards) throws Exception {
     final Path registration = Files.createDirectories(runtime.resolve("boards/team-1"));
     Files.writeString(registration.resolve("settings.yml"), """
@@ -50,14 +69,18 @@ class BoardMcpDrainTest {
         name: Team
         gitPath: fixture
         """);
-    final BoardBaseDbo board = boards.find("team-1").orElseThrow();
+    board = boards.find("team-1").orElseThrow();
     final WebServerInitializedEvent started = mock(WebServerInitializedEvent.class);
     final WebServer listener = mock(WebServer.class);
     when(started.getWebServer()).thenReturn(listener);
     when(listener.getPort()).thenReturn(8081);
     access.listening(started);
     drain.drain();
+  }
 
+  @Test
+  void servesAuthenticatedMcpThroughShutdownButRejectsWrites(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access) throws Exception {
     try (final McpConnection connection = access.connect(board, Optional.empty()).orElseThrow()) {
       final String header = "Bearer " + connection.token();
       mvc.perform(request("initialize", """
@@ -72,6 +95,92 @@ class BoardMcpDrainTest {
     mvc.perform(post("/r/team-1/tickets")).andExpect(status().isServiceUnavailable());
     mvc.perform(post(PATH + "/edit")).andExpect(status().isServiceUnavailable());
     mvc.perform(put(PATH)).andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void servesReleaseDuringBlockedCallsAndTimesOutWithoutGranting(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access, @Autowired ResourceLeaseManager leases) throws Exception {
+    final UUID exchange = UUID.randomUUID();
+    final Map<String, String> reason = Map.of("reason", "test");
+    try (final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
+         final McpConnection holder = write(access);
+         final McpConnection waiting = access.connectWrite(board, Optional.empty(), exchange,
+             Duration.ofSeconds(10)).orElseThrow()) {
+      final String held = call(mvc, holder.token(), ACQUIRE, reason)
+          .at("/structuredContent/leaseId").asText();
+      final Future<JsonNode> queued = calls.submit(() ->
+          call(mvc, waiting.token(), ACQUIRE, reason));
+      await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+          assertThat(leases.positions(board.id())).containsEntry(exchange, 1));
+      try (final McpConnection brief = access.connectWrite(board, Optional.empty(),
+          UUID.randomUUID(), Duration.ofMillis(150)).orElseThrow()) {
+        assertThat(call(mvc, brief.token(), ACQUIRE, reason).toString())
+            .contains("RESOURCE_LEASE_TIMEOUT").doesNotContain("leaseId");
+      }
+      assertThat(queued.isDone()).isFalse();
+      assertThat(call(mvc, holder.token(), RELEASE, Map.of("leaseId", held))
+          .at("/structuredContent/released").asBoolean()).isTrue();
+      assertThat(queued.get(2, TimeUnit.SECONDS).at("/structuredContent/granted").asBoolean())
+          .isTrue();
+      assertThat(leases.positions(board.id())).isEmpty();
+    }
+  }
+
+  @Test
+  void authorizesEachListAndCallOnTheCachedEndpoint(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access) throws Exception {
+    final String external = access.issue(board.id());
+    final String revoked;
+    try (final McpConnection writer = write(access);
+         final McpConnection other = write(access);
+         final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
+      revoked = writer.token();
+      mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + revoked))
+          .andExpect(jsonPath("$.result.tools", hasSize(12)))
+          .andExpect(jsonPath("$.result.tools[*].name", hasItems(ACQUIRE, RELEASE)));
+      final Map<String, String> input = Map.of("reason", "compile");
+      final JsonNode granted = call(mvc, revoked, ACQUIRE, input).path("structuredContent");
+      assertThat(granted.path("granted").asBoolean()).isTrue();
+      final String lease = granted.path("leaseId").asText();
+      assertThat(UUID.fromString(lease)).isNotNull();
+      final Map<String, String> release = Map.of("leaseId", lease);
+      for (final String token : List.of(reader.token(), external)) {
+        mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + token))
+            .andExpect(jsonPath("$.result.tools", hasSize(10)));
+        assertThat(call(mvc, token, ACQUIRE, input).toString()).contains("NOT_AUTHORIZED");
+        assertThat(call(mvc, token, RELEASE, release).toString()).contains("NOT_AUTHORIZED");
+      }
+      assertThat(call(mvc, other.token(), RELEASE, release).path("isError").asBoolean()).isTrue();
+      assertThat(call(mvc, revoked, ACQUIRE, input).path("structuredContent")).isEqualTo(granted);
+      for (final String reason : List.of("   ", "x".repeat(257))) {
+        assertThat(call(mvc, revoked, ACQUIRE, Map.of("reason", reason)).path("isError")
+            .asBoolean()).isTrue();
+      }
+      assertThat(call(mvc, revoked, ACQUIRE, Map.of("reason", "ok", "run", "other"))
+          .path("isError").asBoolean()).isTrue();
+      assertThat(call(mvc, revoked, RELEASE, Map.of("leaseId", "1-2-3-4-5"))
+          .path("isError").asBoolean()).isTrue();
+      assertThat(call(mvc, revoked, RELEASE, release).at("/structuredContent/released")
+          .asBoolean()).isTrue();
+      assertThat(call(mvc, revoked, RELEASE, release).at("/structuredContent/released")
+          .asBoolean()).isTrue();
+    }
+    mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + revoked))
+        .andExpect(status().isUnauthorized());
+  }
+
+  private McpConnection write(BoardMcpAccess access) {
+    return access.connectWrite(board, Optional.empty(), UUID.randomUUID(), Duration.ofMinutes(1))
+        .orElseThrow();
+  }
+
+  private static JsonNode call(MockMvc mvc, String token, String name, Map<String, String> args)
+      throws Exception {
+    final String params = JSON.writeValueAsString(Map.of("name", name, "arguments", args));
+    final byte[] response = mvc.perform(request("tools/call", params)
+            .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsByteArray();
+    return JSON.readTree(response).path("result");
   }
 
   private static MockHttpServletRequestBuilder request(String method, String params) {

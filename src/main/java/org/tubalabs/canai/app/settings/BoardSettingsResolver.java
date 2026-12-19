@@ -13,17 +13,18 @@ class BoardSettingsResolver {
   static final int MAX_PARALLELISM = 10;
   static final int DEFAULT_WRITE_PARALLELISM = 1;
   static final int DEFAULT_READ_ONLY_PARALLELISM = 5;
+  static final int DEFAULT_MAX_RESOURCE_LEASES = 1;
   static final int DEFAULT_RECOVERY_TIMEOUT_SECONDS = 300;
   static final int DEFAULT_HOOK_TIMEOUT_SECONDS = 30;
 
   private final BoardEngineSettings engines;
 
   BoardSettingsDbo appDefaults(BoardSettingsDbo settings) {
-    return engines.completeDefaults(withDefaultParallelism(settings));
+    return engines.completeDefaults(withSchedulingDefaults(settings));
   }
 
   static BoardSettingsDbo scheduling(BoardSettingsDbo settings) {
-    final BoardSettingsDbo defaults = withDefaultParallelism(settings);
+    final BoardSettingsDbo defaults = withSchedulingDefaults(settings);
     validateScheduling(defaults);
     return defaults;
   }
@@ -49,6 +50,8 @@ class BoardSettingsResolver {
     settings.writeParallelism().ifPresent(value -> requireParallelism(value, "Write parallelism"));
     settings.readOnlyParallelism().ifPresent(value ->
         requireParallelism(value, "Read-only parallelism"));
+    settings.maxResourceLeases().ifPresent(value ->
+        requireParallelism(value, "Maximum resource leases"));
     settings.recoveryTimeoutSeconds().ifPresent(value -> requirePositive(value, "Recovery timeout"));
     settings.hookTimeoutSeconds().ifPresent(value -> requirePositive(value, "Hook timeout"));
   }
@@ -68,16 +71,19 @@ class BoardSettingsResolver {
 
   static BoardSettingsDbo boardFields(BoardSettingsDbo settings) {
     return settings.toBuilder().writeParallelism(Optional.empty())
-        .readOnlyParallelism(Optional.empty()).hookTimeoutSeconds(Optional.empty())
+        .readOnlyParallelism(Optional.empty()).maxResourceLeases(Optional.empty())
+        .hookTimeoutSeconds(Optional.empty())
         .build();
   }
 
-  static BoardSettingsDbo withDefaultParallelism(BoardSettingsDbo settings) {
+  static BoardSettingsDbo withSchedulingDefaults(BoardSettingsDbo settings) {
     return settings.toBuilder()
         .writeParallelism(settings.writeParallelism()
             .or(() -> Optional.of(DEFAULT_WRITE_PARALLELISM)))
         .readOnlyParallelism(settings.readOnlyParallelism()
             .or(() -> Optional.of(DEFAULT_READ_ONLY_PARALLELISM)))
+        .maxResourceLeases(settings.maxResourceLeases()
+            .or(() -> Optional.of(DEFAULT_MAX_RESOURCE_LEASES)))
         .build();
   }
 

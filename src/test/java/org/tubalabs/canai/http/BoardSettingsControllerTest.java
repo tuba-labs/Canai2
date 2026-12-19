@@ -25,9 +25,11 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,6 +50,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -116,6 +120,34 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void appliesOnlySuccessfullySavedLeaseLimitsToQueuedRequests(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired ResourceLeaseManager leases)
+      throws Exception {
+    final BoardSettingsDbo defaults = settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(3)).maxResourceLeases(Optional.of(1)).build();
+    settings.saveAppSettings(defaults);
+    final Instant expires = Instant.now().plusSeconds(60);
+    final UUID exchange = UUID.randomUUID();
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
+         final Run a = leases.open("a", UUID.randomUUID(), Duration.ofMinutes(1), expires);
+         final Run b = leases.open("b", exchange, Duration.ofMinutes(1), expires)) {
+      a.acquire().orElseThrow();
+      final Future<Optional<UUID>> waiting = pool.submit(b::acquire);
+      await().until(() -> leases.positions("b").containsKey(exchange));
+      final MvcResult page = mvc.perform(get("/settings")).andReturn();
+      mvc.perform(submit(page, APP_SAVE).param("maxResourceLeases", "3")
+              .param("designEngine.harness", "missing"))
+          .andExpect(status().isBadRequest());
+      assertThat(waiting.isDone()).isFalse();
+      settings.saveAppSettings(defaults.toBuilder().maxResourceLeases(Optional.of(2)).build());
+      assertThat(waiting.get(2, TimeUnit.SECONDS)).isPresent();
+      assertThat(settings.loadScheduling().writeParallelism()).contains(3);
+    } finally {
+      settings.saveAppSettings(defaults);
+    }
+  }
+
+  @Test
   void savesAppDefaultsAndBoardOverridesThroughTheSameEditor(
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     when(startup.ready()).thenReturn(true);
@@ -126,6 +158,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("action=\"/settings/board-defaults\"")))
         .andExpect(content().string(containsString("Write parallelism")))
         .andExpect(content().string(containsString("Read-only parallelism")))
+        .andExpect(content().string(containsString("Maximum resource leases")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
@@ -139,6 +172,7 @@ class BoardSettingsControllerTest {
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
             .param("writeParallelism", "6")
             .param("readOnlyParallelism", "4")
+            .param("maxResourceLeases", "2")
             .param("recoveryTimeoutSeconds", "200")
             .param("hookTimeoutSeconds", "40")
             .param("designEngine.harness", "codex")
@@ -156,6 +190,7 @@ class BoardSettingsControllerTest {
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
         .writeParallelism(Optional.of(6))
         .readOnlyParallelism(Optional.of(4))
+        .maxResourceLeases(Optional.of(2))
         .recoveryTimeoutSeconds(Optional.of(200))
         .hookTimeoutSeconds(Optional.of(40))
         .suggestedDesignEngine(Optional.of(
@@ -172,6 +207,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("<output for=\"writeParallelism\">6</output>")))
         .andExpect(content().string(
             containsString("<output for=\"readOnlyParallelism\">4</output>")))
+        .andExpect(content().string(containsString("<output for=\"maxResourceLeases\">2</output>")))
         .andExpect(content().string(containsString("value=\"app-design\"")));
 
     final String toolbar = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
@@ -196,6 +232,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Skip design")))
         .andExpect(content().string(not(containsString("name=\"writeParallelism\""))))
         .andExpect(content().string(not(containsString("name=\"readOnlyParallelism\""))))
+        .andExpect(content().string(not(containsString("name=\"maxResourceLeases\""))))
         .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
         .andExpect(content().string(containsString("placeholder=\"200\"")))
         .andExpect(content().string(
@@ -218,6 +255,7 @@ class BoardSettingsControllerTest {
             .param("skipDesignByDefault", "true")
             .param("writeParallelism", "3")
             .param("readOnlyParallelism", "8")
+            .param("maxResourceLeases", "7")
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
             .param("designEngine.effort", "EXTRA_HIGH")
@@ -256,6 +294,7 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
         .writeParallelism(defaults.writeParallelism())
         .readOnlyParallelism(defaults.readOnlyParallelism())
+        .maxResourceLeases(defaults.maxResourceLeases())
         .hookTimeoutSeconds(defaults.hookTimeoutSeconds())
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
         .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
@@ -329,11 +368,13 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get("/settings"))
         .andExpect(content().string(
             containsString("<output for=\"readOnlyParallelism\">5</output>")))
+        .andExpect(content().string(containsString("<output for=\"maxResourceLeases\">1</output>")))
         .andReturn();
 
     mvc.perform(submit(page, APP_SAVE)
             .param("writeParallelism", "2.5")
             .param("readOnlyParallelism", "2.5")
+            .param("maxResourceLeases", "2.5")
             .param("designEngine.harness", "codex")
             .param("designEngine.model", "entered-model")
             .param("designEngine.effort", "invalid"))

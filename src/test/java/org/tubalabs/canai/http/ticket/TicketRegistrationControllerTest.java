@@ -374,6 +374,17 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, null, 2)));
+    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Waiting for resources · Position 2")))
+        .andExpect(content().string(containsString("<span>Implementing</span>")))
+        .andExpect(content().string(not(containsString("<progress"))));
+    mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
+        .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").value(2))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].percent").doesNotExist());
+    assertThat(store.tickets().find(ticket.id())).contains(running);
+    assertThat(store.prompts().history(ticket.id())).isEmpty();
+    when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
     final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
@@ -384,6 +395,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].step").value("IMPLEMENTATION"));
     mvc.perform(get("/r/no-such-progress-board/progress")).andExpect(status().isNotFound());
     final TicketPromptRequestDbo work = store.prompts().create(ticket.id(),

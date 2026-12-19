@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ai;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -8,12 +9,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -42,11 +45,25 @@ public class HarnessRunManager {
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       Optional<String> revision) {
+    return start(harness, request, access -> access.connect(board, revision));
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout) {
+    if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
+      return start(harness, request, access ->
+          access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));
+    }
+    return start(harness, request, board, exchange.contextRevision());
+  }
+
+  private HarnessRun start(Harness harness, HarnessRequest request,
+      Function<BoardMcpAccess, Optional<McpConnection>> connect) {
     if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
       return start(harness, request);
     }
     return admitted(request, () -> {
-      final McpConnection connection = connections.flatMap(access -> access.connect(board, revision))
+      final McpConnection connection = connections.flatMap(connect)
           .orElseThrow(() -> new AgentException(
               "Canai MCP is unavailable. Check the local listener and retry the run."));
       try {

@@ -11,6 +11,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 public record BoardSettingsDbo(
     @JsonAlias("maxParallelism") Optional<Integer> writeParallelism,
     Optional<Integer> readOnlyParallelism,
+    Optional<Integer> maxResourceLeases,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
     Optional<EngineChoice> suggestedMergeEngine,
@@ -25,6 +26,7 @@ public record BoardSettingsDbo(
   public BoardSettingsDbo {
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
     readOnlyParallelism = Objects.requireNonNullElse(readOnlyParallelism, Optional.empty());
+    maxResourceLeases = Objects.requireNonNullElse(maxResourceLeases, Optional.empty());
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =
         Objects.requireNonNullElse(suggestedImplementationEngine, Optional.empty());
