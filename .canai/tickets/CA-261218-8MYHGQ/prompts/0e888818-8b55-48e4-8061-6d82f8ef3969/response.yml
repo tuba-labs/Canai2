@@ -1,0 +1,13 @@
+ticketId: "CA-261218-8MYHGQ"
+id: "0e888818-8b55-48e4-8061-6d82f8ef3969"
+successfullyCalled: true
+timestamp: "2026-12-19T05:20:25.5048664Z"
+tokenUse:
+  inputTokens: 2996426
+  cachedInputTokens: 2931163
+  outputTokens: 11185
+timing:
+  elapsedMs: 575379
+  testMs: 315236
+  commandMs: 10028
+  modelMs: 224592
