@@ -1,0 +1,1 @@
+{"outcome":"merged","summary":"Verified refs and conflict-free staged merge. Design runs share write parallelism while retaining read-only access. 409 tests passed, 1 skipped due to Windows symlink permissions. Zero Checkstyle violations. Git denied index.lock creation. Merge staged for Canai to commit.","commits":[]}

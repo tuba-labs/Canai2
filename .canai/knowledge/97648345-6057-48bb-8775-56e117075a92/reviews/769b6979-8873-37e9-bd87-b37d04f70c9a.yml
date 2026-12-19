@@ -1,0 +1,18 @@
+id: "769b6979-8873-37e9-bd87-b37d04f70c9a"
+sequence: 5
+ticket: "CA-261218-6AEG88"
+proposal: !<create>
+  filename: "2b2f17fb-c0ef-3e9c-94c7-e74faf3817d0.md"
+  categories:
+  - "Scheduling"
+  content: "Scheduled ticket work, including design, shares the Write parallelism\
+    \ limit across boards. Design retains read-only repository access. Read-only parallelism\
+    \ independently limits on-demand operations such as AI rewrites, investigations\
+    \ and pricing suggestions, keeping capacity available when ticket workers are\
+    \ busy."
+origin:
+  ticketId: "CA-261218-6AEG88"
+  exchange: "97648345-6057-48bb-8775-56e117075a92"
+  source: "1b0f44e323ba7c70bf9279b11e2f0be7ba59ecad"
+summary: "Reserve read-only capacity for on-demand operations"
+entryId: "9699cbe6-b52c-3bac-9a53-efd2d6466f8d"
