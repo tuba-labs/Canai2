@@ -45,7 +45,7 @@ final class MemoryLinks<T extends TicketChild> {
 
   Optional<T> find(TicketId ticket, String key) {
     final UUID id = idFor.apply(ticket, key);
-    return records.board().at(ticket, dir -> find(dir, id, key));
+    return records.board().readAt(ticket, dir -> find(dir, id, key));
   }
 
   private Optional<T> find(Path dir, UUID id, String key) {

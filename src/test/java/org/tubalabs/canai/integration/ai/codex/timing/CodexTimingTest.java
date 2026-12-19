@@ -4,14 +4,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.integration.ai.McpConnection.ResourceWait;
 import org.tubalabs.canai.integration.ai.RunTiming;
 
 class CodexTimingTest {
   private final ObjectMapper json = new ObjectMapper();
   private final CodexTiming timing = new CodexTiming();
+
+  @Test
+  void limitsResourceWaitsToTheAttemptAndDoesNotAccumulateLiveSnapshots() {
+    final ResourceWait wait = new ResourceWait(Instant.EPOCH, Instant.now().plusSeconds(3600));
+    final CodexTiming managed = new CodexTiming(Optional.of(() -> List.of(wait)));
+    managed.command(event("started", "1", "./mvnw test"), 10);
+    managed.command(event("completed", "1", "./mvnw test"), 20);
+    assertThat(managed.snapshot(30).resourceWaitMs()).hasValue(20);
+    assertThat(managed.snapshot(50).resourceWaitMs()).hasValue(40);
+    assertThat(managed.completed(50)).isEqualTo(managed.snapshot(50));
+  }
 
   @Test
   void countsOpenCommandsUntilTimeoutAndRetainsTheFirstStart() {

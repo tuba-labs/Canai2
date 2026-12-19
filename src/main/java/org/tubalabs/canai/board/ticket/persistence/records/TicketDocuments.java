@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -120,6 +121,11 @@ public class TicketDocuments {
   public TicketDocument<TicketWorkFailureDbo> workFailures() {
     return new TicketDocument<>(TicketWorkFailureDbo.class, "prompts", "work_failure.yml",
         Map.of("explanation", "work_failure.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketTimeDbo> ticketTimes() {
+    return new TicketDocument<>(TicketTimeDbo.class, "timing");
   }
 
   @Bean

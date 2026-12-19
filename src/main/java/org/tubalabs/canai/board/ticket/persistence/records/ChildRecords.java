@@ -26,7 +26,7 @@ public record ChildRecords<T extends TicketChild>(TicketRecordStore board,
   }
 
   public Optional<T> find(TicketId ticket, UUID id) {
-    return board.at(ticket, dir -> find(dir, id));
+    return board.readAt(ticket, dir -> find(dir, id));
   }
 
   public Optional<T> find(Path ticket, UUID id) {
@@ -42,7 +42,7 @@ public record ChildRecords<T extends TicketChild>(TicketRecordStore board,
 
   /** Scheduling and recovery must fail closed if even one record cannot be read. */
   public List<T> requireAll(TicketId ticket) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final Path parent = dir.resolve(document.folder());
       return board.read(parent, () -> {
         final List<T> records = new ArrayList<>();
@@ -55,7 +55,7 @@ public record ChildRecords<T extends TicketChild>(TicketRecordStore board,
   }
 
   public List<T> list(TicketId ticket) {
-    return board.at(ticket, dir ->
+    return board.readAt(ticket, dir ->
         board.rows(dir.resolve(document.folder()), child -> read(ticket, child)));
   }
 

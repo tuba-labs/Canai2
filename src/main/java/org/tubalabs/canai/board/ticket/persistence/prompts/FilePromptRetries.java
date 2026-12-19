@@ -46,7 +46,7 @@ public final class FilePromptRetries {
   }
 
   public Optional<TicketRetryDbo> current(TicketId ticket) {
-    return board.at(ticket, dir -> prompts.currentInvalidReply(ticket)
+    return board.readAt(ticket, dir -> prompts.currentInvalidReply(ticket)
         .map(failure -> failure.id()).or(() -> prompts.currentExecutionFailure(ticket)
             .map(failure -> failure.request().id()))
         .flatMap(exchange -> find(ticket, dir, exchange))

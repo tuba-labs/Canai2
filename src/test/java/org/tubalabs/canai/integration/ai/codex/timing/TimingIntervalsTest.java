@@ -39,6 +39,20 @@ class TimingIntervalsTest {
   }
 
   @Test
+  void resourceWaitsAreExclusiveAndClippedToTheAttempt() {
+    final TimingIntervals intervals = new TimingIntervals();
+    intervals.add(Activity.MODEL, 0, 50);
+    intervals.add(Activity.TEST, 30, 40);
+    intervals.add(Activity.RESOURCE, 20, 50);
+    intervals.add(Activity.RESOURCE, 45, 110);
+    final RunTiming timing = intervals.measure(100, OptionalLong.empty(), true);
+    assertThat(timing.resourceWaitMs()).hasValue(70);
+    assertThat(timing.testMs()).isEqualTo(10);
+    assertThat(timing.modelMs()).hasValue(20);
+    assertThat(timing.otherMs()).isZero();
+  }
+
+  @Test
   void rejectsOvercountingAndNegativeDurations() {
     assertThatThrownBy(() -> new RunTiming(10, 8, 1, OptionalLong.of(2), OptionalLong.empty()))
         .isInstanceOf(IllegalArgumentException.class);

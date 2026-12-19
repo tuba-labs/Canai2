@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,18 +25,19 @@ import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
-import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
-import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
+import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
@@ -43,10 +45,10 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.actions.TicketActionManager;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
-import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 
 @Controller
 @RequiredArgsConstructor
@@ -62,7 +64,7 @@ class BoardController {
   private final TicketProgress progress;
   private final DependencyGate dependencies;
   private final Optional<TicketWorkerActivity> activity;
-  private final ModelPricingService pricing;
+  private final BoardCardCache cache;
   private final InvestigationManager investigations;
 
   @GetMapping("/")
@@ -88,8 +90,14 @@ class BoardController {
     model.addAttribute("board", board);
     model.addAttribute("branchProblems", readiness.problems(board));
     try {
-      model.addAttribute("investigations", investigations.list(board));
-      model.addAttribute("investigationManager", investigations);
+      final List<Card> chats = investigations.list(board);
+      final Map<UUID, HarnessProgress> activity = new HashMap<>();
+      for (final Card chat : chats) {
+        final UUID key = chat.item().id();
+        investigations.progress(board, key).ifPresent(value -> activity.put(key, value));
+      }
+      model.addAttribute("investigations", chats);
+      model.addAttribute("investigationProgress", activity);
     } catch (final IOException | IllegalArgumentException e) {
       log.warn("Could not list investigations for {}", id, e);
       model.addAttribute("investigationError", true);
@@ -102,70 +110,7 @@ class BoardController {
     model.addAttribute("intellijUrl", "jetbrains://open/project?git_url="
         + URLEncoder.encode(board.gitPath(), StandardCharsets.UTF_8));
     try {
-      final TicketGitRepoStorage repository = tickets.forBoard(board);
-      final List<TicketMetadata> active = repository.tickets().listActive();
-      model.addAttribute("ticketCategories", repository.categories()
-          .listForTickets(active.stream().map(TicketMetadata::id).toList()));
-      final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, repository);
-      final Map<TicketId, DependencyGate.Decision> waiting = new HashMap<>();
-      final Map<TicketId, String> titles = new HashMap<>();
-      active.forEach(ticket -> titles.put(ticket.id(), ticket.title()));
-      final List<TicketId> promoting = new ArrayList<>();
-      final Map<TicketId, TicketAttentionView> attention = new HashMap<>();
-      for (final TicketMetadata ticket : active) {
-        final DependencyGate.Decision decision = snapshot.forCard(ticket);
-        if (!decision.allowed()) {
-          waiting.put(ticket.id(), decision);
-          for (final DependencyGate.Blocker blocker : decision.blockers()) {
-            try {
-              titles.computeIfAbsent(blocker.id(), key -> repository.metadata(key).title());
-            } catch (final TicketStorageException | NoSuchElementException unavailable) {
-              // Keep the ID and reason visible without a broken link.
-            }
-          }
-          if (ticket.status() == TicketStatus.TODO
-              && repository.batches().pending(ticket.id()).isPresent()) {
-            promoting.add(ticket.id());
-          }
-        }
-        if (ticket.status() == TicketStatus.RUNNING) {
-          try {
-            repository.readConsistently(ticket.id(), () -> TicketAttentionView.onBoard(repository,
-                repository.metadata(ticket.id())))
-                .ifPresent(item -> attention.put(ticket.id(), item));
-          } catch (final TicketDataException e) {
-            attention.put(ticket.id(), TicketAttentionView.unreadable(ticket));
-          } catch (final NoSuchElementException e) {
-            // The ticket was deleted after it was listed.
-          }
-        }
-      }
-      model.addAttribute("ticketAttention", attention);
-      model.addAttribute("dependencyBlocks", waiting);
-      model.addAttribute("prerequisiteTitles", titles);
-      model.addAttribute("promoting", promoting);
-      model.addAttribute("manualTests", manualTests(repository, active));
-      if (active.stream().anyMatch(ticket -> ticket.status() == TicketStatus.TEST)) {
-        try {
-          model.addAttribute("reviewCounts", memories.suggestionsForBoard(board).counts());
-        } catch (final IOException e) {
-          log.warn("Could not load Product knowledge review counts for {}", id, e);
-        }
-      }
-      model.addAttribute("estimates", progress.forBoard(id));
-      final TicketMetadata release = showRelease(repository, active, model);
-      final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
-          .orElseGet(Set::of);
-      model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
-      final Map<String, List<TicketMetadata>> lanes = active.stream()
-          .filter(ticket -> release == null || !ticket.id().equals(release.id()))
-          .sorted(Comparator.comparing((TicketMetadata ticket) -> ticket.created().toInstant())
-              .reversed().thenComparing(ticket -> ticket.id().value()))
-          .collect(Collectors.groupingBy(ticket ->
-              attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name()));
-      model.addAttribute("runningTickets", RunningTickets.forLane(
-          lanes.getOrDefault("RUNNING", List.of()), workers));
-      model.addAttribute("ticketsByStatus", lanes);
+      showTickets(board, tickets.forBoard(board), model);
       model.addAttribute("ticketActions", actions);
       model.addAttribute("ticketToken", FormToken.forSession(session));
       model.addAttribute("priorities", TicketPriority.values());
@@ -176,26 +121,81 @@ class BoardController {
     return "board/index";
   }
 
-  private Map<TicketId, ManualTestCard> manualTests(TicketGitRepoStorage store,
-      List<TicketMetadata> active) {
-    final Map<TicketId, ManualTestCard> cards = new HashMap<>();
-    final TicketCostEstimator estimator = new TicketCostEstimator(pricing);
-    for (final TicketMetadata ticket : active) {
-      if (ticket.status() != TicketStatus.TEST) {
+  private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model) {
+    final String id = board.id();
+    final List<BoardCard> cards = cache.active(repository);
+    final List<TicketMetadata> active = cards.stream().map(BoardCard::ticket).toList();
+    model.addAttribute("ticketCategories", cards.stream().collect(Collectors.toMap(
+        card -> card.ticket().id(), BoardCard::categories)));
+    final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, repository);
+    final Map<TicketId, DependencyGate.Decision> waiting = new HashMap<>();
+    final Map<TicketId, String> titles = new HashMap<>();
+    active.forEach(ticket -> titles.put(ticket.id(), ticket.title()));
+    final List<TicketId> promoting = new ArrayList<>();
+    final Map<TicketId, TicketAttentionView> attention = new HashMap<>();
+    final Map<TicketId, ManualTestCard> manual = new HashMap<>();
+    for (final BoardCard card : cards) {
+      final TicketMetadata ticket = card.ticket();
+      card.attention().ifPresent(view -> attention.put(ticket.id(), view));
+      card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
+      if (!card.checkDependencies()) {
         continue;
       }
-      try {
-        store.readConsistently(ticket.id(), () -> {
-          if (store.metadata(ticket.id()).version() == ticket.version()) {
-            cards.put(ticket.id(), ManualTestCard.read(store, ticket, estimator));
+      final DependencyGate.Decision decision = snapshot.forCard(ticket);
+      if (!decision.allowed()) {
+        waiting.put(ticket.id(), decision);
+        for (final DependencyGate.Blocker blocker : decision.blockers()) {
+          try {
+            titles.computeIfAbsent(blocker.id(), key -> repository.metadata(key).title());
+          } catch (final TicketStorageException | NoSuchElementException unavailable) {
+            // Keep the ID and reason visible without a broken link.
           }
-          return true;
-        });
-      } catch (final TicketDataException | NoSuchElementException e) {
-        log.debug("Manual test summary unavailable for {}", ticket.id(), e);
+        }
+        if (ticket.status() == TicketStatus.TODO
+            && repository.batches().pending(ticket.id()).isPresent()) {
+          promoting.add(ticket.id());
+        }
       }
     }
-    return cards;
+    model.addAttribute("ticketAttention", attention);
+    model.addAttribute("dependencyBlocks", waiting);
+    model.addAttribute("prerequisiteTitles", titles);
+    model.addAttribute("promoting", promoting);
+    model.addAttribute("manualTests", manual);
+    final Map<TicketId, Counts> reviews = reviewCounts(board, active, model);
+    final Map<String, Estimate> estimates = progress.forBoard(id);
+    model.addAttribute("estimates", estimates);
+    final TicketMetadata release = showRelease(repository, active, model);
+    final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
+        .orElseGet(Set::of);
+    model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
+    final Map<String, List<TicketMetadata>> lanes = active.stream()
+        .filter(ticket -> release == null || !ticket.id().equals(release.id()))
+        .sorted(Comparator.comparing((TicketMetadata ticket) -> ticket.created().toInstant())
+            .reversed().thenComparing(ticket -> ticket.id().value()))
+        .collect(Collectors.groupingBy(ticket ->
+            attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name()));
+    final RunningTickets running = RunningTickets.forLane(
+        lanes.getOrDefault("RUNNING", List.of()), workers);
+    model.addAttribute("runningTickets", running);
+    model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
+        waiting, titles, promoting));
+    model.addAttribute("ticketsByStatus", lanes);
+  }
+
+  private Map<TicketId, Counts> reviewCounts(BoardBaseDbo board, List<TicketMetadata> active,
+      Model model) {
+    if (active.stream().noneMatch(ticket -> ticket.status() == TicketStatus.TEST)) {
+      return Map.of();
+    }
+    try {
+      final Map<TicketId, Counts> counts = memories.suggestionsForBoard(board).counts();
+      model.addAttribute("reviewCounts", counts);
+      return counts;
+    } catch (final IOException e) {
+      log.warn("Could not load Product knowledge review counts for {}", board.id(), e);
+      return Map.of();
+    }
   }
 
   private Optional<BoardSettingsDbo> boardSettings(BoardBaseDbo board) {

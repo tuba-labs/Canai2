@@ -1,0 +1,55 @@
+package org.tubalabs.canai.http;
+
+import java.util.List;
+import java.util.Optional;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+
+/** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
+record BoardCard(TicketMetadata ticket, List<TicketMemoryCategoryDbo> categories,
+                 Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
+                 boolean checkDependencies) {
+  static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
+      TicketCostEstimator estimator) {
+    return new BoardCard(ticket, store.categories().list(ticket.id()), attention(store, ticket),
+        manual(store, ticket, estimator), needsCheck(store, ticket));
+  }
+
+  private static boolean needsCheck(TicketGitRepoStorage store, TicketMetadata ticket) {
+    try {
+      return store.batches().pending(ticket.id()).isPresent()
+          || !store.dependencies().list(ticket.id()).isEmpty();
+    } catch (final TicketDataException e) {
+      // Let DependencyGate report invalid links on the card.
+      return true;
+    }
+  }
+
+  private static Optional<TicketAttentionView> attention(TicketGitRepoStorage store,
+      TicketMetadata ticket) {
+    if (ticket.status() != TicketStatus.RUNNING) {
+      return Optional.empty();
+    }
+    try {
+      return TicketAttentionView.onBoard(store, ticket);
+    } catch (final TicketDataException e) {
+      return Optional.of(TicketAttentionView.unreadable(ticket));
+    }
+  }
+
+  private static Optional<ManualTestCard> manual(TicketGitRepoStorage store, TicketMetadata ticket,
+      TicketCostEstimator estimator) {
+    if (ticket.status() != TicketStatus.TEST) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(ManualTestCard.read(store, ticket, estimator));
+    } catch (final TicketDataException e) {
+      return Optional.empty();
+    }
+  }
+}

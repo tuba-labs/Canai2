@@ -2,9 +2,13 @@ package org.tubalabs.canai.integration.ai.codex.timing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import org.tubalabs.canai.integration.ai.McpConnection.ResourceWait;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.codex.timing.TimingIntervals.Activity;
 
@@ -12,9 +16,18 @@ import org.tubalabs.canai.integration.ai.codex.timing.TimingIntervals.Activity;
 public final class CodexTiming {
   private final TimingIntervals intervals = new TimingIntervals();
   private final Map<String, Command> running = new HashMap<>();
+  private final Optional<Supplier<List<ResourceWait>>> waits;
   private final long epochMs = System.currentTimeMillis();
   private final long origin = System.nanoTime();
   private OptionalLong inference = OptionalLong.empty();
+
+  public CodexTiming() {
+    this(Optional.empty());
+  }
+
+  public CodexTiming(Optional<Supplier<List<ResourceWait>>> waits) {
+    this.waits = waits;
+  }
 
   public long elapsedMs() {
     return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin);
@@ -58,7 +71,7 @@ public final class CodexTiming {
 
   /** A clean exit with a missing completion event leaves that command's duration unknown. */
   public synchronized RunTiming completed(long elapsed) {
-    return intervals.measure(elapsed, inference);
+    return measure(new TimingIntervals(intervals), elapsed);
   }
 
   public synchronized RunTiming snapshot(long elapsed) {
@@ -67,7 +80,15 @@ public final class CodexTiming {
     for (final Command command : running.values()) {
       snapshot.add(command.activity(), command.time(), elapsed);
     }
-    return snapshot.measure(elapsed, inference);
+    return measure(snapshot, elapsed);
+  }
+
+  private RunTiming measure(TimingIntervals snapshot, long elapsed) {
+    for (final ResourceWait wait : waits.map(Supplier::get).orElseGet(List::of)) {
+      snapshot.add(Activity.RESOURCE, wait.start().toEpochMilli() - epochMs,
+          wait.end().toEpochMilli() - epochMs);
+    }
+    return snapshot.measure(elapsed, inference, waits.isPresent());
   }
 
   private record Command(long time, Activity activity) {

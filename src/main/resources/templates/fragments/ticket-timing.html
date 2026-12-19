@@ -1,9 +1,36 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
+<section th:fragment="elapsed" class="settings-group ticket-timing" aria-labelledby="elapsed-title">
+  <h2 id="elapsed-title">Ticket time</h2>
+  <div th:replace="~{fragments/ticket-timing :: timingRows('Total', ${ticketTime.total})}"></div>
+  <p class="settings-note">
+    Counts from Ready until Needs input or Manual test. Time resumes when work is queued again.
+    Agent work excludes resource waits. Workflow and other includes setup and unmeasured time.
+  </p>
+  <p class="settings-note" th:if="${ticketTime.partial}">Tracking started partway through this ticket.</p>
+  <p class="settings-note" th:if="${ticketTime.asOf != null}"
+     th:text="|In progress as of ${ticketTime.asOf}. Refresh for updated times.|"></p>
+  <details>
+    <summary>Timing log</summary>
+    <div class="settings-row" th:each="entry : ${ticketTime.log}">
+      <span class="settings-label" th:text="${entry.label}"></span>
+      <div class="timing-entry">
+        <span th:text="${entry.time}"></span>
+        <strong th:text="${entry.counted}"></strong>
+        <small th:if="${entry.resourceWait != null}"
+               th:text="|Includes ${entry.resourceWait} waiting for resources|"></small>
+      </div>
+    </div>
+  </details>
+</section>
+
 <section th:fragment="timing" class="settings-group ticket-timing" aria-labelledby="timing-title"
          th:with="count=${#lists.size(runTimes.runs)}">
   <h2 id="timing-title">Agent time</h2>
+  <p class="settings-note" th:if="${ticketTime != null}">
+    Completed attempts include resource waits. These times overlap with ticket time.
+  </p>
   <div th:replace="~{fragments/ticket-timing :: timingRows(${runTimes.total.label}, ${runTimes.total.timing})}"></div>
   <p class="settings-note" th:if="${runTimes.timed > 0}">
     Model response includes network time. Test commands include build and setup time.

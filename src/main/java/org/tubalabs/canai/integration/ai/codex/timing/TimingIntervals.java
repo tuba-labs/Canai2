@@ -9,7 +9,7 @@ import org.tubalabs.canai.integration.ai.RunTiming;
 /** Sweep interval boundaries once, even when Codex sends overlapping or repeated spans. */
 final class TimingIntervals {
   enum Activity {
-    TEST, COMMAND, MODEL
+    TEST, COMMAND, RESOURCE, MODEL
   }
 
   private final List<Boundary> changes = new ArrayList<>();
@@ -29,6 +29,10 @@ final class TimingIntervals {
   }
 
   RunTiming measure(long elapsed, OptionalLong inference) {
+    return measure(elapsed, inference, false);
+  }
+
+  RunTiming measure(long elapsed, OptionalLong inference, boolean trackResources) {
     changes.sort(Comparator.comparingLong(Boundary::time));
     final int[] active = new int[Activity.values().length];
     final long[] totals = new long[active.length];
@@ -36,7 +40,7 @@ final class TimingIntervals {
     boolean sampled = false;
     for (final Boundary boundary : changes) {
       final long time = Math.min(boundary.time(), elapsed);
-      // Attribute simultaneous work to tests first, then other commands, then sampling.
+      // Attribute simultaneous work to tests, other commands, resource waits, then sampling.
       for (int i = 0; i < active.length; i++) {
         if (active[i] > 0) {
           totals[i] += time - previous;
@@ -53,7 +57,8 @@ final class TimingIntervals {
     return new RunTiming(elapsed, totals[Activity.TEST.ordinal()],
         totals[Activity.COMMAND.ordinal()],
         sampled ? OptionalLong.of(totals[Activity.MODEL.ordinal()]) : OptionalLong.empty(),
-        inference);
+        inference, trackResources ? OptionalLong.of(totals[Activity.RESOURCE.ordinal()])
+            : OptionalLong.empty());
   }
 
   private record Boundary(long time, Activity activity, int delta) {

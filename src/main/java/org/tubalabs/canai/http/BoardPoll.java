@@ -1,0 +1,55 @@
+package org.tubalabs.canai.http;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.annotation.SessionScope;
+import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+
+/** Keep a bounded set of recent views per session so tabs can poll independently. */
+@Component
+@SessionScope
+class BoardPoll {
+  private static final List<String> OVERVIEW = List.of("branchProblems", "runningPlacement",
+      "testingBranch", "intellijUrl", "activeRelease", "releaseRunning", "releaseIssues",
+      "releaseMessage", "includedTickets", "investigations", "investigationProgress",
+      "investigationError", "appPromptUpdate", "boardPromptUpdate");
+  private final Map<String, View> recent = new LinkedHashMap<>();
+
+  synchronized void prepare(HttpServletRequest request, HttpServletResponse response,
+      ModelAndView page) {
+    response.setHeader("Cache-Control", "private, no-store");
+    final Map<String, Object> model = page.getModel();
+    if (!(model.get("boardRows") instanceof BoardRows rows)) {
+      return;
+    }
+    final BoardBaseDbo board = (BoardBaseDbo) model.get("board");
+    final View next = new View(board.id(), rows, model.containsKey("reviewCounts"),
+        OVERVIEW.stream().map(model::get).toList());
+    final View previous = recent.get(request.getHeader("X-Canai-Board-Revision"));
+    if (next.equals(previous)) {
+      page.clear();
+      response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+      return;
+    }
+    final boolean reuse = previous != null && previous.board().equals(next.board())
+        && previous.reviewsAvailable() == next.reviewsAvailable();
+    page.addObject("reuseCards", reuse ? rows.reusable(previous.rows()) : Set.of());
+    final String revision = UUID.randomUUID().toString();
+    page.addObject("boardRevision", revision);
+    recent.put(revision, next);
+    if (recent.size() > 8) {
+      recent.remove(recent.keySet().iterator().next());
+    }
+  }
+
+  private record View(String board, BoardRows rows, boolean reviewsAvailable,
+                      List<Object> overview) {
+  }
+}

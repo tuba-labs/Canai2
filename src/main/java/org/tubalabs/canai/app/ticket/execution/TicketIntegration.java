@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -49,7 +50,12 @@ class TicketIntegration {
     // Only merges on the same board compete for the testing ref. Never hold a ticket lock here.
     synchronized (execution.store().merges()) {
       TicketExecution.checkInterrupted();
-      integrate(execution, board, execution.ticket());
+      final TicketDbo ticket = execution.owned(() -> {
+        final TicketDbo current = execution.ticket();
+        execution.store().timeLog().record(current, Phase.WORKING);
+        return current;
+      });
+      integrate(execution, board, ticket);
     }
   }
 

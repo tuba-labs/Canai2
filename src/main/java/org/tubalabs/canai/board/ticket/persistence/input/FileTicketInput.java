@@ -50,7 +50,7 @@ public final class FileTicketInput implements TicketInputService {
 
   @Override
   public Optional<TicketInputDbo> current(TicketId ticket) {
-    return board.at(ticket, path -> {
+    return board.readAt(ticket, path -> {
       final TicketMetadata metadata = board.metadata(path);
       return metadata.status() == TicketStatus.RUNNING
           ? latest(path).filter(stored -> pending(metadata, stored.round())).map(Stored::round)
@@ -60,17 +60,17 @@ public final class FileTicketInput implements TicketInputService {
 
   @Override
   public Optional<TicketInputDbo> find(TicketId ticket, UUID round) {
-    return board.at(ticket, path -> rounds.find(path, round).map(Stored::round));
+    return board.readAt(ticket, path -> rounds.find(path, round).map(Stored::round));
   }
 
   @Override
   public List<TicketInputDbo> history(TicketId ticket) {
-    return board.at(ticket, path -> rounds.history(path).stream().map(Stored::round).toList());
+    return board.readAt(ticket, path -> rounds.history(path).stream().map(Stored::round).toList());
   }
 
   @Override
   public List<Round> transcript(TicketId ticket) {
-    return board.at(ticket, path -> rounds.history(path).stream()
+    return board.readAt(ticket, path -> rounds.history(path).stream()
         .map(stored -> new Round(stored.round(), questions.list(path, stored))).toList());
   }
 

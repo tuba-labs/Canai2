@@ -34,6 +34,9 @@
       <section th:replace="~{fragments/knowledge-review :: review}"></section>
     </th:block>
   </section>
+  <th:block th:if="${ticketTime != null}">
+    <section th:replace="~{fragments/ticket-timing :: elapsed}"></section>
+  </th:block>
   <th:block th:if="${runTimes != null}">
     <section th:replace="~{fragments/ticket-timing :: timing}"></section>
   </th:block>

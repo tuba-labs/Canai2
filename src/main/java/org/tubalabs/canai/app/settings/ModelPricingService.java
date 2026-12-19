@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
@@ -20,6 +21,11 @@ public class ModelPricingService {
   private final CanaiRuntimeDirectory runtime;
   private final YamlSettingsStore store;
   private final HarnessRegistry harnesses;
+  private final AtomicLong revision = new AtomicLong();
+
+  public long revision() {
+    return revision.get();
+  }
 
   public Harness requireChoice(String id, String model) {
     return harnesses.find(id).filter(harness -> model.isEmpty()
@@ -31,6 +37,7 @@ public class ModelPricingService {
   public void save(ModelPricingDbo pricing) throws IOException {
     requireChoice(pricing.harness(), pricing.model());
     store.save(file(pricing.harness(), pricing.model()), pricing);
+    revision.incrementAndGet();
   }
 
   public Optional<TokenCost> cost(String id, String model) throws IOException {

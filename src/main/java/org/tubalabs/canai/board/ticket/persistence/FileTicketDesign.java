@@ -15,7 +15,7 @@ final class FileTicketDesign implements TicketRunningDesignService {
 
   @Override
   public Optional<String> getDesignDocument(TicketId ticket) {
-    return board.at(ticket, directory -> {
+    return board.readAt(ticket, directory -> {
       final Path file = directory.resolve(NAME);
       return board.read(file, () -> board.files().regular(file)
           ? Optional.of(board.files().text(file)) : Optional.empty());

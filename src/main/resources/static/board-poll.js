@@ -36,6 +36,27 @@ function updateWarning() {
   if (warning.textContent !== message) warning.textContent = message;
 }
 
+function successfulRead() {
+  lastRead = Date.now();
+  warning.hidden = true;
+}
+
+function restoreCards(next) {
+  const cards = new Map(Array.from(board.querySelectorAll("[data-board-card]"),
+    card => [card.dataset.boardCard, card]));
+  for (const slot of next.querySelectorAll("[data-reuse-card]")) {
+    const id = slot.dataset.reuseCard;
+    const card = cards.get(id);
+    if (!card) {
+      // A partial response is unusable without its base. Ask for a full view on the next tick.
+      delete board.dataset.boardRevision;
+      throw new Error("Missing ticket in board revision");
+    }
+    slot.replaceWith(card.cloneNode(true));
+    cards.delete(id);
+  }
+}
+
 function updateBoard(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
   if (frozen() || page.getElementById("restart-notice")?.dataset.instance !==
@@ -49,6 +70,7 @@ function updateBoard(html) {
     throw new Error("Incomplete board response");
   }
 
+  restoreCards(next);
   applyRunningVisibility(next);
   applyTicketSelection(next);
   const focused = document.activeElement.id;
@@ -68,8 +90,8 @@ function updateBoard(html) {
   if (focused === "running-toggle" || focused === "toggle-investigations") {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }
-  lastRead = Date.now();
-  warning.hidden = true;
+  board.dataset.boardRevision = next.dataset.boardRevision || "";
+  successfulRead();
 }
 
 async function refresh() {
@@ -79,13 +101,19 @@ async function refresh() {
   }
   pending = true;
   try {
+    const revision = board.dataset.boardRevision;
     const response = await fetch(window.location.pathname, {
       cache: "no-store",
+      headers: revision ? { "X-Canai-Board-Revision": revision } : {},
       redirect: "error",
       signal: AbortSignal.timeout(interval - 500)
     });
     if (!response.ok) throw new Error("Board refresh failed");
-    updateBoard(await response.text());
+    if (response.status === 204) {
+      if (!frozen()) successfulRead();
+    } else {
+      updateBoard(await response.text());
+    }
   } catch {
     warning.hidden = false;
   } finally {

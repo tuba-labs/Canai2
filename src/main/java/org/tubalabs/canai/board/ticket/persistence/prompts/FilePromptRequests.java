@@ -49,7 +49,7 @@ public final class FilePromptRequests implements TicketPromptService {
 
   @Override
   public Optional<TicketPromptExchange> exchange(TicketId ticket, UUID exchange) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final Path path = records.directory(dir, exchange);
       return board.read(path, () -> board.files().directory(path)
           ? Optional.of(exchange(ticket, path)) : Optional.empty());
@@ -79,7 +79,7 @@ public final class FilePromptRequests implements TicketPromptService {
 
   @Override
   public List<TicketPromptExchange> history(TicketId ticket) {
-    return board.at(ticket, dir -> history(ticket, dir));
+    return board.readAt(ticket, dir -> history(ticket, dir));
   }
 
   @Override
@@ -103,13 +103,14 @@ public final class FilePromptRequests implements TicketPromptService {
       if (previous.isPresent() && !previous.orElseThrow().equals(failure)) {
         throw new IllegalStateException("This reply already has a recorded validation failure.");
       }
-      return diagnostics.update(dir, invalidReplies, failure, previous, failure.id(), diagnostic);
+      return diagnostics.update(dir, invalidReplies, failure, previous, failure.id(), diagnostic,
+          previous.isEmpty());
     });
   }
 
   @Override
   public Optional<TicketInvalidReplyDbo> currentInvalidReply(TicketId ticket) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final TicketMetadata metadata = board.metadata(dir);
       return latestForStep(metadata, dir)
           .flatMap(exchange -> invalidReply(ticket,
@@ -121,19 +122,19 @@ public final class FilePromptRequests implements TicketPromptService {
 
   @Override
   public Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, UUID exchange) {
-    return board.at(ticket, dir -> invalidReply(ticket, records.directory(dir, exchange)));
+    return board.readAt(ticket, dir -> invalidReply(ticket, records.directory(dir, exchange)));
   }
 
   @Override
   public Optional<TicketPromptExchange> currentExecutionFailure(TicketId ticket) {
-    return board.at(ticket, dir -> latestForStep(board.metadata(dir), dir)
+    return board.readAt(ticket, dir -> latestForStep(board.metadata(dir), dir)
         .filter(exchange -> exchange.response().filter(reply -> !reply.successfullyCalled())
             .isPresent() || workFailure(ticket, exchange.request().id()).isPresent()));
   }
 
   @Override
   public Optional<TicketWorkFailureDbo> workFailure(TicketId ticket, UUID exchange) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final Path path = workFailures.directory(dir, exchange);
       return board.read(path, () -> board.files().regular(path.resolve(
           workFailures.document().metadata())) ? Optional.of(workFailures.read(ticket, path))
@@ -147,8 +148,9 @@ public final class FilePromptRequests implements TicketPromptService {
       final Path exchange = records.directory(dir, failure.id());
       board.read(exchange, () -> records.metadata(failure.ticketId(), exchange,
           TicketPromptExchange.Request.class));
-      return diagnostics.update(dir, workFailures, failure,
-          workFailure(failure.ticketId(), failure.id()), failure.id(), diagnostic);
+      final Optional<TicketWorkFailureDbo> previous = workFailure(failure.ticketId(), failure.id());
+      return diagnostics.update(dir, workFailures, failure, previous, failure.id(), diagnostic,
+          previous.isEmpty());
     });
   }
 
@@ -166,7 +168,7 @@ public final class FilePromptRequests implements TicketPromptService {
   }
 
   public Optional<TicketPromptExchange> latestForStep(TicketId ticket) {
-    return board.at(ticket, dir -> latestForStep(board.metadata(dir), dir));
+    return board.readAt(ticket, dir -> latestForStep(board.metadata(dir), dir));
   }
 
   private Optional<TicketPromptExchange> latestForStep(TicketMetadata metadata, Path dir) {

@@ -7,7 +7,7 @@
   <p th:replace="~{layout :: promptUpdates}"></p>
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
-<main th:if="${board != null}" th:attr="data-board-id=${board.id}">
+<main th:if="${board != null}" th:attr="data-board-id=${board.id},data-board-revision=${boardRevision}">
   <dialog id="test-approval" aria-labelledby="approval-title" aria-describedby="approval-status">
     <h2 id="approval-title">Approve all goals?</h2>
     <p id="approval-status" role="status"></p>
@@ -151,7 +151,7 @@
         <div class="ticket-list">
           <div th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
                class="investigation-choice"
-               th:with="activity=${investigationManager.progress(board, entry.item.id).orElse(null)},
+               th:with="activity=${investigationProgress.get(entry.item.id)},
                         working=${activity != null}">
             <a class="investigation-card"
                th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">

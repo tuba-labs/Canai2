@@ -80,6 +80,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
               attachments/** -text
               """);
           stageTransition(write, ticket, now, Optional.empty());
+          board.timeLog().changed(write, ticket, now);
           children.stage(ticket, write);
           write.create();
         }
@@ -100,7 +101,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   @Override
   public Optional<TicketDbo> find(TicketId id) {
-    return board.locked(id, () -> {
+    return board.reading(id, () -> {
       board.checkPending(id);
       return board.locations.find(id)
           .map(dir -> board.headers.read(dir).withDescription(description(dir)));
@@ -138,7 +139,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
   private List<TicketMetadata> list(List<TicketId> ids, Predicate<TicketMetadata> include) {
     return ids.stream().flatMap(id -> {
       try {
-        return board.at(id, dir -> Optional.of(board.headers.forListing(dir)).filter(include))
+        return board.readAt(id, dir -> Optional.of(board.headers.forListing(dir)).filter(include))
             .stream();
       } catch (final TicketDataException | NoSuchElementException e) {
         return java.util.stream.Stream.empty();
@@ -244,9 +245,14 @@ final class FileTickets implements TicketService, TicketHistoryService {
       if (!description(directory).equals(updated.text())) {
         write.text("description.md", updated.text());
       }
-      if (current.status() != updated.status()
-          || !current.ticketSubState().equals(updated.ticketSubState())) {
+      final boolean moved = current.status() != updated.status()
+          || !current.ticketSubState().equals(updated.ticketSubState());
+      if (moved) {
         stageTransition(write, updated, now, failedRun);
+      }
+      if (moved || (current.ready() != updated.ready() && updated.status() != TicketStatus.TEST
+          && updated.status() != TicketStatus.DONE)) {
+        board.timeLog().changed(write, updated, now);
       }
       children.stage(updated, write);
       write.update(destination);

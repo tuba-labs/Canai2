@@ -144,7 +144,7 @@ public final class FileTestResponses implements TicketTestResponseService {
 
   @Override
   public Optional<TicketTestableGoalTestDbo> find(TicketId ticket, UUID goal, int version) {
-    return board.at(ticket, dir -> find(dir, goal, version));
+    return board.readAt(ticket, dir -> find(dir, goal, version));
   }
 
   private Optional<TicketTestableGoalTestDbo> find(Path dir, UUID goal, int version) {
@@ -157,14 +157,14 @@ public final class FileTestResponses implements TicketTestResponseService {
   public List<TicketTestableGoalTestDbo> forIteration(TicketId ticket, Collection<UUID> goalIds,
       int version) {
     requireVersion(version);
-    return board.at(ticket, dir -> goalIds.stream().distinct().sorted()
+    return board.readAt(ticket, dir -> goalIds.stream().distinct().sorted()
         .flatMap(goal -> board.inspect(path(dir, goal, version),
             () -> find(dir, goal, version)).flatMap(value -> value).stream()).toList());
   }
 
   @Override
   public List<TicketTestableGoalTestDbo> history(TicketId ticket, Collection<UUID> goalIds) {
-    return board.at(ticket, dir -> goalIds.stream().distinct()
+    return board.readAt(ticket, dir -> goalIds.stream().distinct()
         .flatMap(
             goal -> board.rows(goals.responses(dir, goal), path -> read(dir, goal, path)).stream())
         .sorted(Comparator.comparingInt(TicketTestableGoalTestDbo::responseVersion)

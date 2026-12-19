@@ -51,13 +51,16 @@
 <button th:fragment="selectAll" class="secondary-action" type="button"
         data-select-all hidden>Select all</button>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
-  <li class="ticket-card" th:each="ticket : ${tickets}"
+  <th:block th:each="ticket : ${tickets}" th:with="reuse=${reuseCards.contains(ticket.id)}">
+  <li th:if="${reuse}" th:attr="data-reuse-card=${ticket.id.value}"></li>
+  <li class="ticket-card" th:unless="${reuse}"
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
-      th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)},
+      th:attr="data-board-card=${ticket.id.value},
+               data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)},
                data-ticket-id=${manual || attention != null ? ticket.id.value : null},
                data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},
                data-response-version=${manual ? ticket.responseVersion : null}">
@@ -152,6 +155,7 @@
     </form>
     <a th:replace="~{fragments/tickets :: deleteLink(${ticket}, 'board')}"></a>
   </li>
+  </th:block>
 </ul>
 <th:block th:fragment="priority(ticket, from)">
   <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}"

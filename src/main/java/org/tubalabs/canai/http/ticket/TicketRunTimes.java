@@ -26,6 +26,7 @@ record TicketRunTimes(Summary total, List<Summary> runs, int timed, int sampled)
     long model = 0;
     int timed = 0;
     int sampled = 0;
+    OptionalLong waiting = OptionalLong.empty();
     for (final TicketRunEstimate attempt : history) {
       final TicketPromptExchange exchange = attempt.exchange();
       final Optional<RunTiming> timing = exchange.response().flatMap(Response::timing);
@@ -39,6 +40,9 @@ record TicketRunTimes(Summary total, List<Summary> runs, int timed, int sampled)
       elapsed += run.elapsedMs();
       tests += run.testMs();
       commands += run.commandMs();
+      if (run.resourceWaitMs().isPresent()) {
+        waiting = OptionalLong.of(waiting.orElse(0) + run.resourceWaitMs().getAsLong());
+      }
       if (run.modelMs().isPresent()) {
         model += run.modelMs().getAsLong();
         sampled++;
@@ -46,7 +50,7 @@ record TicketRunTimes(Summary total, List<Summary> runs, int timed, int sampled)
     }
     final TimingBreakdown timing = timed == 0 ? null : TimingBreakdown.of(new RunTiming(
         elapsed, tests, commands, sampled == 0 ? OptionalLong.empty() : OptionalLong.of(model),
-        OptionalLong.empty()));
+        OptionalLong.empty(), waiting));
     final Summary total = runs.size() == 1 ? runs.getFirst()
         : new Summary("Total", timing, TokenBreakdown.from(TicketUsage.summarize(history)));
     return Optional.of(new TicketRunTimes(total, List.copyOf(runs), timed, sampled));

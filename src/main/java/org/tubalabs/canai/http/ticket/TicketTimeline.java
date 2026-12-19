@@ -75,9 +75,13 @@ final class TicketTimeline {
     };
   }
 
+  static String format(OffsetDateTime time) {
+    return TIME.format(time);
+  }
+
   record Entry(long version, OffsetDateTime time, String label) {
     public String formattedTime() {
-      return TIME.format(time);
+      return format(time);
     }
   }
 }

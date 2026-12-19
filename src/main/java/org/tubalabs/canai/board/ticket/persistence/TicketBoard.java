@@ -5,17 +5,25 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
+import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 
 @Accessors(fluent = true)
@@ -24,18 +32,22 @@ final class TicketBoard implements TicketRecordStore {
   private final TicketFiles files;
   @Getter
   private final TicketTransactions writes;
+  @Getter
+  private final TicketTimeLog timeLog;
   final TicketProblems problems;
   final TicketLocations locations;
   final TicketHeaders headers;
   private final Clock clock;
   private final TicketLocks locks = new TicketLocks();
+  private final Map<TicketId, UUID> revisions = new ConcurrentHashMap<>();
   private final ReentrantReadWriteLock indexLock = new ReentrantReadWriteLock();
 
-  TicketBoard(Path checkout, Clock clock, IoSupplier<BoardSettingsDbo> defaults)
-      throws IOException {
+  TicketBoard(Path checkout, Clock clock, IoSupplier<BoardSettingsDbo> defaults,
+      TicketDocument<TicketTimeDbo> timing) throws IOException {
     this.clock = clock;
+    timeLog = new TicketTimeLog(new ChildRecords<>(this, timing));
     files = new TicketFiles(checkout);
-    writes = new TicketTransactions(files, clock);
+    writes = new TicketTransactions(files, clock, revisions::remove);
     problems = new TicketProblems(files.root());
     locations = new TicketLocations(files, problems);
     headers = new TicketHeaders(files, locations, problems, defaults);
@@ -58,6 +70,7 @@ final class TicketBoard implements TicketRecordStore {
     try {
       locations.refresh(writes);
       headers.clear();
+      revisions.clear();
     } finally {
       indexLock.writeLock().unlock();
     }
@@ -120,6 +133,20 @@ final class TicketBoard implements TicketRecordStore {
   @Override
   public <T> T at(TicketId id, DirectoryOperation<T> operation) {
     return locked(id, () -> operation.apply(require(id)));
+  }
+
+  @Override
+  public <T> T readAt(TicketId id, DirectoryOperation<T> operation) {
+    return reading(id, () -> operation.apply(require(id)));
+  }
+
+  <T> T reading(TicketId id, IoSupplier<T> operation) {
+    return indexed(() -> locks.read(id, operation));
+  }
+
+  Map<TicketId, UUID> activeRevisions() {
+    return indexed(() -> locations.activeIds().stream().collect(Collectors.toUnmodifiableMap(
+        Function.identity(), id -> revisions.computeIfAbsent(id, key -> UUID.randomUUID()))));
   }
 
   @Override

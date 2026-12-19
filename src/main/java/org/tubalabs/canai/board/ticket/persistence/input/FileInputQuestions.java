@@ -25,7 +25,7 @@ final class FileInputQuestions implements TicketInputQuestionService {
 
   @Override
   public Optional<TicketInputQuestionDbo> find(TicketId ticket, UUID round, UUID question) {
-    return board.at(ticket, path -> {
+    return board.readAt(ticket, path -> {
       final Path dir = rounds.directory(path, round);
       final Path child = records.directory(dir, question);
       if (board.read(child, () -> board.files().directory(child))) {
@@ -38,7 +38,7 @@ final class FileInputQuestions implements TicketInputQuestionService {
 
   @Override
   public List<TicketInputQuestionDbo> list(TicketId ticket, UUID round) {
-    return board.at(ticket, path -> rounds.find(path, round)
+    return board.readAt(ticket, path -> rounds.find(path, round)
         .map(stored -> list(path, stored)).orElse(List.of()));
   }
 

@@ -5,6 +5,7 @@ import static java.util.stream.Collectors.toMap;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -20,6 +21,7 @@ import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -30,6 +32,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
+import org.tubalabs.canai.board.ticket.history.TicketElapsed;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
@@ -51,12 +54,14 @@ class TicketDetailPage {
   private final ReviewPage reviews;
   private final InvestigationManager investigations;
   private final ModelPricingService pricing;
+  private final TicketProgress progress;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
     final Snapshot snapshot;
     try {
-      snapshot = store.readConsistently(key, () -> Snapshot.read(store, key, reports));
+      snapshot = store.readSnapshot(key, () ->
+          Snapshot.read(store, key, reports, progress, board.id()));
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket", e);
     }
@@ -94,22 +99,28 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
+        .addObject("ticketTime", snapshot.time())
         .addObject("runTimes", TicketRunTimes.from(new TicketCostEstimator(pricing)
             .estimateRuns(snapshot.history())).orElse(null));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
                           List<TicketWorkReports.Report> reports,
-                          List<TicketPromptExchange> history) {
-    static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
+                          List<TicketPromptExchange> history, TicketTimeView time) {
+    static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports,
+        TicketProgress progress, String board) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
       final List<TicketPromptExchange> history = store.prompts().history(key);
       try {
+        final OffsetDateTime now = store.timeLog().now();
+        final TicketTimeView time = TicketElapsed.measure(store.timeLog().history(key), now,
+            history, exchange -> progress.timing(board, key, exchange))
+            .map(value -> TicketTimeView.from(value, now)).orElse(null);
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket, history), history);
+            reports.read(store, ticket, history), history, time);
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), history);
+        return new Snapshot(ticket, children, null, List.of(), history, null);
       }
     }
   }

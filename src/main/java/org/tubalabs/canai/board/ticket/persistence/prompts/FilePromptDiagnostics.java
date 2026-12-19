@@ -6,6 +6,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketChild;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
@@ -13,7 +15,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 /** Optional write-once evidence, journaled with the failure under the owning ticket lock. */
 public record FilePromptDiagnostics(ChildRecords<TicketDiagnosticDbo> records) {
   Optional<TicketDiagnosticDbo> find(TicketId ticket, UUID exchange) {
-    return records.board().at(ticket, dir -> {
+    return records.board().readAt(ticket, dir -> {
       final Path path = records.directory(dir, exchange);
       return records.board().read(path, () -> records.board().files().regular(
           path.resolve(records.document().metadata()))
@@ -22,20 +24,25 @@ public record FilePromptDiagnostics(ChildRecords<TicketDiagnosticDbo> records) {
   }
 
   public <T extends TicketChild> T update(Path dir, ChildRecords<T> children, T value,
-      Optional<T> previous, UUID exchange, Optional<TicketDiagnosticDbo> diagnostic)
+      Optional<T> previous, UUID exchange, Optional<TicketDiagnosticDbo> diagnostic,
+      boolean blocked)
       throws IOException {
-    if (diagnostic.isEmpty()) {
+    if (diagnostic.isEmpty() && !blocked) {
       return children.update(dir, value, previous);
     }
-    final TicketDiagnosticDbo evidence = diagnostic.orElseThrow();
     final Optional<TicketDiagnosticDbo> existing = find(value.ticketId(), exchange);
-    if (existing.isPresent() && !existing.orElseThrow().equals(evidence)) {
+    if (existing.isPresent() && diagnostic.isPresent() && !existing.equals(diagnostic)) {
       throw new IllegalStateException("This exchange already has a diagnostic.");
     }
     try (final TicketWrite write = records.board().writes().begin(value.ticketId(), dir)) {
       children.stage(write, value, previous);
-      if (existing.isEmpty()) {
-        stage(write, value.ticketId(), exchange, evidence);
+      if (blocked) {
+        final TicketMetadata ticket = records.board().metadata(dir);
+        records.board().timeLog().stage(write, ticket.id(), ticket.version(), records.board().now(),
+            Phase.PAUSED);
+      }
+      if (existing.isEmpty() && diagnostic.isPresent()) {
+        stage(write, value.ticketId(), exchange, diagnostic.orElseThrow());
       }
       write.update();
     }

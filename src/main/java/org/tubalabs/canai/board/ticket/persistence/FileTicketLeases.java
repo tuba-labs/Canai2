@@ -23,7 +23,7 @@ public final class FileTicketLeases {
   private final TicketBoard board;
 
   public Optional<TicketLeaseDbo> current(TicketId id) {
-    return board.at(id, dir -> read(id));
+    return board.readAt(id, dir -> read(id));
   }
 
   /** Clear an abandoned lease only when no live process is using the checkout. */
@@ -79,7 +79,7 @@ public final class FileTicketLeases {
   }
 
   public void check(TicketLeaseDbo lease) {
-    board.at(lease.ticketId(), dir -> requireCurrent(lease));
+    board.readAt(lease.ticketId(), dir -> requireCurrent(lease));
   }
 
   public void release(TicketLeaseDbo lease) {

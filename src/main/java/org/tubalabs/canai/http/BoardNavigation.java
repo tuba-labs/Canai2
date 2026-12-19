@@ -23,6 +23,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final PromptUpdateNotices promptUpdates;
   private final HarnessRegistry harnesses;
   private final RestartAdmission admission;
+  private final BoardPoll poll;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -46,6 +47,12 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     }
     if (view.equals("board/index") || view.equals("settings") || view.equals("board/settings")) {
       promptUpdates.addTo(page);
+    }
+    if (view.equals("board/index") && page.getModel().containsKey("board")) {
+      poll.prepare(request, response, page);
+      if (page.wasCleared()) {
+        return;
+      }
     }
     if (page.getModel().containsKey("boards")) {
       return;

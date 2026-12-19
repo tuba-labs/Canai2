@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -141,7 +142,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       TicketPromptResponseService.Pricing pricing) throws IOException {
     checkout = sourceCheckout;
     this.defaults = defaults;
-    board = new TicketBoard(checkout, clock, defaults);
+    board = new TicketBoard(checkout, clock, defaults, documents.ticketTimes());
     leases = new FileTicketLeases(board);
     origins = new ChildRecords<>(board, documents.origins());
     blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
@@ -189,26 +190,36 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return core;
   }
 
-  /** Holds the ticket lock while the caller composes independent repository reads. */
   /** Skip a busy board instead of inverting the ticket and knowledge lock order. */
   public boolean checkpoint(IoSupplier<Boolean> operation) throws IOException {
     return board.checkpoint(operation);
   }
 
+  /** Existing read-modify-write operations keep exclusive ownership. */
   public <T> T readConsistently(TicketId id, IoSupplier<T> operation) {
     return board.at(id, directory -> operation.get());
   }
 
+  /** Includes child writes that leave the core version unchanged. Only for display caches. */
+  public Map<TicketId, UUID> activeRevisions() {
+    return board.activeRevisions();
+  }
+
+  /** Compose a consistent read using the shared lock. Mutations require exclusive ownership. */
+  public <T> T readSnapshot(TicketId id, IoSupplier<T> read) {
+    return board.readAt(id, dir -> read.get());
+  }
+
   public TicketMetadata metadata(TicketId id) {
-    return board.at(id, board::metadata);
+    return board.readAt(id, board::metadata);
   }
 
   public String description(TicketId id) {
-    return board.at(id, core::description);
+    return board.readAt(id, core::description);
   }
 
   public OffsetDateTime lastActivity(TicketId id) {
-    return board.at(id, directory -> board.read(directory.resolve(TicketActivityFile.NAME),
+    return board.readAt(id, directory -> board.read(directory.resolve(TicketActivityFile.NAME),
         () -> TicketActivityFile.read(board.files(), directory))
         .orElseGet(() -> board.metadata(directory).created()));
   }
@@ -223,6 +234,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketGoalService goals() {
     return goals;
+  }
+
+  public TicketTimeLog timeLog() {
+    return board.timeLog();
   }
 
   public TicketPromptService prompts() {
@@ -261,13 +276,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public boolean humanCommentsAllowed(TicketId id) {
-    return board.at(id, dir -> board.metadata(dir).status() != TicketStatus.RUNNING
+    return board.readAt(id, dir -> board.metadata(dir).status() != TicketStatus.RUNNING
         || blocker(id).isPresent() || cancellations.current(id)
             .filter(job -> job.state() != State.RUNNING).isPresent());
   }
 
   public Optional<TicketBlocker> blocker(TicketId id) {
-    return board.at(id, dir -> input.current(id)
+    return board.readAt(id, dir -> input.current(id)
         .map(round -> new TicketBlocker(Kind.INTERVIEW, round.id()))
         .or(() -> prompts.currentInvalidReply(id)
             .map(failure -> new TicketBlocker(Kind.INVALID_REPLY, failure.id())))
@@ -487,7 +502,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public Children children(TicketId id) {
-    return board.at(id, directory -> new Children(
+    return board.readAt(id, directory -> new Children(
         categories.list(id).stream().sorted(Comparator.comparing(TicketMemoryCategoryDbo::id))
             .toList(),
         goals.list(id, false),

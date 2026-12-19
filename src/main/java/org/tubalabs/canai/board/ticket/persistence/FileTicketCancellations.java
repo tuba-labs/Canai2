@@ -52,7 +52,7 @@ final class FileTicketCancellations implements TicketCancellationService {
 
   @Override
   public Optional<TicketCancellationDbo> current(TicketId id) {
-    return board.at(id, dir -> {
+    return board.readAt(id, dir -> {
       final TicketMetadata ticket = board.metadata(dir);
       if (ticket.status() != TicketStatus.DONE && ticket.ticketSubState()
           .filter(step -> step == TicketStatus.RUNNING.substate().CANCELING).isEmpty()) {
@@ -159,7 +159,7 @@ final class FileTicketCancellations implements TicketCancellationService {
       final TicketCancellationDbo running = requireClaim(request);
       return diagnostics.update(dir, records,
           running.toBuilder().state(state).explanation(explanation).build(), Optional.of(running),
-          request.id(), diagnostic);
+          request.id(), diagnostic, true);
     });
   }
 

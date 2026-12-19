@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,6 +27,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Timeout(10)
@@ -39,6 +41,20 @@ class TicketProgressTest {
   private final TicketPromptRequestDbo request = new TicketPromptRequestDbo(new TicketId(TICKET),
       UUID.randomUUID(), STEP, "fixture", new EngineChoice("fixture", null, null),
       OffsetDateTime.now(), Optional.empty());
+
+  @Test
+  void liveTimingIsScopedToTheActiveBoardTicketAndExchange() {
+    final HarnessRun process = mock(HarnessRun.class);
+    final RunTiming timing = new RunTiming(200, 0, 0, OptionalLong.empty(),
+        OptionalLong.empty(), OptionalLong.of(170));
+    when(process.timing()).thenReturn(Optional.of(timing));
+    progress.start(BOARD, request, process);
+    assertThat(progress.timing(BOARD, request.ticketId(), request.id())).contains(timing);
+    assertThat(progress.timing("other", request.ticketId(), request.id())).isEmpty();
+    assertThat(progress.timing(BOARD, request.ticketId(), UUID.randomUUID())).isEmpty();
+    progress.stop(BOARD, request, process);
+    assertThat(progress.timing(BOARD, request.ticketId(), request.id())).isEmpty();
+  }
 
   @Test
   void showsGlobalPositionBeforeAnyEstimateAndRestoresTheMatchingAttempt() throws Exception {

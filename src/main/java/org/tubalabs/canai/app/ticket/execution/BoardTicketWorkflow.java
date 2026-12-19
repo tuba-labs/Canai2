@@ -12,6 +12,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
@@ -96,9 +97,17 @@ class BoardTicketWorkflow {
           .ticketSubState(Optional.of(TicketWorkEligibility.initialStep(expected)))
           .ready(false).build()));
     }
-    execution.store().input().current(ticket.id()).filter(TicketInputDbo::readyToResume)
-        .ifPresent(round -> execution.store().input().resume(ticket.id(), ticket.version(),
-            round.id()));
+    final Optional<TicketInputDbo> input = execution.store().input().current(ticket.id())
+        .filter(TicketInputDbo::readyToResume);
+    if (input.isPresent()) {
+      execution.store().input().resume(ticket.id(), ticket.version(), input.orElseThrow().id());
+    }
+    final boolean integration = ticket.ticketSubState()
+        .filter(step -> step == STEPS.MERGING || step == STEPS.REVERTING).isPresent();
+    if (integration || (input.isEmpty() && ticket.ready())) {
+      execution.store().timeLog().record(execution.ticket(),
+          integration ? Phase.MERGE_QUEUE : Phase.WORKING);
+    }
     return Optional.of(execution.ticket());
   }
 }

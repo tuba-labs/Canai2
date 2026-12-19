@@ -167,7 +167,7 @@ public final class FileAttachments implements TicketAttachmentService {
 
   @Override
   public Optional<TicketAttachmentDbo> find(TicketId ticket, UUID id) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final Path attachment = records.directory(dir, id);
       return board.read(attachment, () -> board.files().directory(attachment)
           ? Optional.of(read(ticket, attachment)) : Optional.empty());
@@ -205,7 +205,7 @@ public final class FileAttachments implements TicketAttachmentService {
 
   @Override
   public List<TicketAttachmentDbo> list(TicketId ticket) {
-    return board.at(ticket, dir -> list(ticket, dir));
+    return board.readAt(ticket, dir -> list(ticket, dir));
   }
 
   private List<TicketAttachmentDbo> list(TicketId ticket, Path directory) {
@@ -214,7 +214,7 @@ public final class FileAttachments implements TicketAttachmentService {
 
   @Override
   public List<String> repositoryPaths(TicketId ticket, Predicate<UUID> include) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final List<String> paths = new ArrayList<>();
       for (final TicketAttachmentDbo attachment : list(ticket)) {
         if (include.test(attachment.id())) {
@@ -229,7 +229,7 @@ public final class FileAttachments implements TicketAttachmentService {
 
   @Override
   public void copyContent(TicketId ticket, UUID id, OutputStream destination) {
-    board.at(ticket, dir -> {
+    board.readAt(ticket, dir -> {
       final TicketAttachmentDbo data = require(dir, id);
       try (final InputStream input = board.files().input(
           records.directory(dir, id).resolve(data.storedFilename()))) {

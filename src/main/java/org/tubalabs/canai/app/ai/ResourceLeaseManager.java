@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ResourceLimitChanged;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.McpConnection.ResourceWait;
 
 /** One FIFO across all boards. The manager monitor guards the queue and every run's state. */
 @Component
@@ -103,6 +106,7 @@ public final class ResourceLeaseManager {
         holders++;
       }
       entries.remove();
+      run.finishWait();
       entry.getValue().ready().countDown();
     }
   }
@@ -120,6 +124,8 @@ public final class ResourceLeaseManager {
     private final UUID exchange;
     private final Instant deadline;
     private final Instant expires;
+    private final List<ResourceWait> waits = new ArrayList<>();
+    private Instant waitingSince;
     private boolean closed;
     private UUID lease;
     private UUID released;
@@ -141,15 +147,43 @@ public final class ResourceLeaseManager {
         }
         pending = queue.computeIfAbsent(this, ignored -> new Pending());
         drain();
+        if (queue.containsKey(this) && waitingSince == null) {
+          waitingSince = clock.instant();
+        }
       }
       // A transport interruption detaches only this caller. A retry joins the same entry.
       final Duration budget = Duration.between(clock.instant(), deadline);
       final boolean signalled = pending.ready().await(budget.toNanos(), TimeUnit.NANOSECONDS);
       synchronized (ResourceLeaseManager.this) {
         if (!signalled && queue.remove(this, pending)) {
+          finishWait();
           pending.ready().countDown();
         }
         return pending.id().equals(lease) && available() ? Optional.of(lease) : Optional.empty();
+      }
+    }
+
+    /** A retry joins the same wait. Reading a live snapshot never ends it. */
+    public List<ResourceWait> waits() {
+      synchronized (ResourceLeaseManager.this) {
+        if (waitingSince == null) {
+          return List.copyOf(waits);
+        }
+        final List<ResourceWait> snapshot = new ArrayList<>(waits);
+        snapshot.add(currentWait());
+        return List.copyOf(snapshot);
+      }
+    }
+
+    private ResourceWait currentWait() {
+      final Instant now = clock.instant();
+      return new ResourceWait(waitingSince, now.isAfter(deadline) ? deadline : now);
+    }
+
+    private void finishWait() {
+      if (waitingSince != null) {
+        waits.add(currentWait());
+        waitingSince = null;
       }
     }
 
@@ -175,6 +209,7 @@ public final class ResourceLeaseManager {
         closed = true;
         final Pending pending = queue.remove(this);
         if (pending != null) {
+          finishWait();
           pending.ready().countDown();
         }
         if (lease != null) {

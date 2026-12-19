@@ -17,6 +17,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
@@ -134,7 +135,9 @@ public class CodexHarness implements Harness {
   }
 
   private CodexRun launch(HarnessRequest request, CodexRunFiles files) throws IOException {
-    final CodexTiming timing = new CodexTiming();
+    final CodexTiming timing = new CodexTiming(request.mcp()
+        .filter(connection -> connection.leaseTimeout().isPresent())
+        .map(McpConnection::resourceWaits));
     final Optional<CodexTelemetry> telemetry = CodexTelemetry.open(json, timing);
     try {
       final List<String> options = telemetry.map(CodexTelemetry::options).orElseGet(List::of);

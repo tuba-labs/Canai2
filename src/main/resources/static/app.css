@@ -1745,6 +1745,15 @@ h1 {
 .ticket-timing { font-size: .93rem; font-variant-numeric: tabular-nums; }
 .ticket-timing .settings-row { align-items: center; }
 .ticket-timing .settings-label { padding-block: 0; }
+.timing-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: min(100%, 32rem);
+  gap: .25rem 1rem;
+}
+.timing-entry span { color: var(--muted); }
+.timing-entry small { flex-basis: 100%; color: var(--muted); }
 .timing-share {
   display: grid;
   grid-template-columns: minmax(3rem, 1fr) 7rem 3.3rem;

@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ResourceLimitChanged;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.integration.ai.McpConnection.ResourceWait;
 
 @Timeout(10)
 class ResourceLeaseManagerTest {
@@ -96,6 +97,25 @@ class ResourceLeaseManagerTest {
       assertThat(b.release(next)).isTrue();
       assertThat(last.get(2, TimeUnit.SECONDS)).isPresent();
       assertThat(leases.positions("a")).isEmpty();
+    }
+  }
+
+  @Test
+  void countsOnlyTimeInTheQueueIncludingAnOpenWait() throws Exception {
+    try (final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
+         final Run a = open("a", first);
+         final Run b = open("b", second)) {
+      final UUID held = a.acquire().orElseThrow();
+      final Future<Optional<UUID>> waiting = workers.submit(b::acquire);
+      queued("b", second, 1);
+      when(clock.instant()).thenReturn(NOW.plusSeconds(10));
+      assertThat(b.waits()).containsExactly(new ResourceWait(NOW, NOW.plusSeconds(10)));
+      when(clock.instant()).thenReturn(NOW.plusSeconds(25));
+      a.release(held);
+      assertThat(waiting.get(2, TimeUnit.SECONDS)).isPresent();
+      when(clock.instant()).thenReturn(NOW.plusSeconds(30));
+      assertThat(a.waits()).isEmpty();
+      assertThat(b.waits()).containsExactly(new ResourceWait(NOW, NOW.plusSeconds(25)));
     }
   }
 

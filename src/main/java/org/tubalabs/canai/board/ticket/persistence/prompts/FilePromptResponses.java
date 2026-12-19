@@ -16,6 +16,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 public final class FilePromptResponses implements TicketPromptResponseService {
   private final TicketRecordStore board;
@@ -58,14 +59,18 @@ public final class FilePromptResponses implements TicketPromptResponseService {
       if (board.read(path, () -> present(path))) {
         throw new IllegalStateException("This exchange already has a response.");
       }
+      final boolean blocked = !response.successfullyCalled() && request.type() != PromptType.CANCEL
+          && board.metadata(dir)
+          .ticketSubState().filter(step -> FilePromptRequests.matchesStep(request.type(), step))
+          .isPresent();
       return diagnostics.update(dir, records, priced(request.requestedEngine(), response),
-          Optional.empty(), response.id(), diagnostic);
+          Optional.empty(), response.id(), diagnostic, blocked);
     });
   }
 
   @Override
   public Optional<TicketPromptResponseDbo> find(TicketId ticket, UUID exchange) {
-    return board.at(ticket, dir -> {
+    return board.readAt(ticket, dir -> {
       final Path path = records.directory(dir, exchange);
       return board.read(path, () -> {
         if (!board.files().directory(path)) {

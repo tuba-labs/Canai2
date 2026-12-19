@@ -63,8 +63,12 @@ For all UI changes, use the ui-design skill.
   leave it alone. All operations on a ticket share its lock with archive and reopen.
   Journal the last activity time in `activity.yml` with core and child mutations, including
   interview answers and execution exchanges. Use creation time for older tickets without it.
-  Journal stage and substage transitions with the core update. When archiving an invalid reply,
-  keep the failed step and exchange in the transition. Queue retries against the failed exchange.
+  Journal stage and substage transitions with the core update. Save timing events in
+  `timing/{id}/metadata.yml` with the readiness, worker, merge or handoff change.
+  Count active intervals from Ready or requeue until the next pause or handoff.
+  A measured `timing.resourceWaitMs` in a prompt response is part of that run's elapsed time.
+  When archiving an invalid reply, keep the failed step and exchange in the transition.
+  Queue retries against the failed exchange.
   Cancellation replaces the parked step with a versioned cleanup request. Claim it with its
   prompt exchange before invoking a cleanup-capable harness. Archive only after the validated
   result confirms cleanup, and save the explanation in the archive transaction.
@@ -96,6 +100,11 @@ For all UI changes, use the ui-design skill.
   only supplied telemetry. A context Git revision can identify referenced memory
   files. Keep raw events, environment and authentication data out of ticket history.
   The harness run directory owns verbose execution logs.
+- Use `readSnapshot` to compose read-only ticket data under a shared lock.
+  Keep read-modify-write operations under exclusive ownership. Board cards cache
+  display data by checkout and ticket revision. Invalidate on child and core
+  writes, and validate commands against the current records. A poll with a known
+  session revision reuses unchanged cards and returns 204 for an unchanged view.
 - Listings cache core headers by file identity, size and modification time. After
   an external checkout, merge or manual repair, call `BoardTicketManager.refresh(board)`
   to rebuild the locations, invalidate headers, reload the memory catalog and clear

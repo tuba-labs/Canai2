@@ -99,7 +99,7 @@ public final class FileGoals implements TicketGoalService {
   }
 
   public Set<UUID> withHistory(TicketId ticket, List<TicketTestableGoalDbo> previous) {
-    return board.at(ticket, directory -> {
+    return board.readAt(ticket, directory -> {
       final Set<UUID> result = new HashSet<>();
       for (final TicketTestableGoalDbo goal : previous) {
         if (!board.files().entries(responses(directory, goal.id())).isEmpty()) {

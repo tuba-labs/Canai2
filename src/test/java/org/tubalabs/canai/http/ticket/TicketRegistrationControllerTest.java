@@ -501,16 +501,23 @@ class TicketRegistrationControllerTest {
     final TicketGitRepoStorage store = all.forBoard(boards.find("progress").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Restore", "",
-        TicketPriority.MEDIUM, false, engine, engine));
+        TicketPriority.MEDIUM, true, engine, engine));
+    final String detail = "/r/progress/tickets/" + ticket.id();
+    mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Ticket time")))
+        .andExpect(content().string(containsString("Worker queue")))
+        .andExpect(content().string(containsString("In progress as of")))
+        .andExpect(content().string(not(containsString("Agent time"))));
     final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
-        .status(TicketStatus.RUNNING)
+        .status(TicketStatus.RUNNING).ready(false)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     store.categories().add(ticket.id(), "Build", "System");
     when(workers.activeTickets("progress")).thenReturn(Set.of(ticket.id()));
-    final String detail = "/r/progress/tickets/" + ticket.id();
     final String marker = "data-progress-ticket=\"" + ticket.id() + "\"";
-    final String board = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
+    final MockHttpSession pollSession = new MockHttpSession();
+    final MvcResult initialBoard = mvc.perform(get("/r/progress/").session(pollSession))
+        .andExpect(status().isOk()).andReturn();
+    final String board = initialBoard.getResponse().getContentAsString();
     final Matcher runningLane = Pattern.compile(
         "(?s)<section[^>]*data-stage=\"RUNNING\"[^>]*>(.*?)</section>").matcher(board);
     assertThat(runningLane.find()).isTrue();
@@ -530,7 +537,9 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, null, 2)));
-    mvc.perform(get("/r/progress/")).andExpect(status().isOk())
+    mvc.perform(get("/r/progress/").session(pollSession).header("X-Canai-Board-Revision",
+            initialBoard.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(status().isOk())
         .andExpect(content().string(containsString("Waiting for resources · Position 2")))
         .andExpect(content().string(containsString("<span>Implementing</span>")))
         .andExpect(content().string(not(containsString("<progress"))));
@@ -562,7 +571,7 @@ class TicketRegistrationControllerTest {
          "proposedProductKnowledge":[],"lessons":[]}
         """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
         Optional.of(new RunTiming(90000, 30000, 5000, OptionalLong.of(50000),
-            OptionalLong.of(42000)))));
+            OptionalLong.of(42000), OptionalLong.of(4000)))));
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), merge.id(), true, """
         {"outcome":"merged","summary":"Resolved style conflict.","commits":[]}
         """, merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
@@ -576,6 +585,10 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
         .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
         .andExpect(content().string(containsString("Resolved style conflict.")))
+        .andExpect(content().string(containsString("Timing log")))
+        .andExpect(content().string(containsString("Merge queue")))
+        .andExpect(content().string(containsString("Resource wait")))
+        .andExpect(content().string(not(containsString("In progress as of"))))
         .andExpect(content().string(containsString("Agent time")))
         .andExpect(content().string(containsString("1m 40s")))
         .andExpect(content().string(containsString("Model response")))
@@ -589,6 +602,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Unavailable")))
         .andExpect(content().string(containsString("42s of inference time")))
         .andExpect(content().string(not(containsString("Private prompt"))));
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Resource wait", "4s", "4%");
   }
 
   @Test
@@ -694,6 +708,41 @@ class TicketRegistrationControllerTest {
         .containsExactly("Order arrives");
     mvc.perform(get(path)).andExpect(content().string(containsString("/verdict")))
         .andExpect(content().string(not(containsString("/goals/first"))));
+  }
+
+  @Test
+  void pollsOnlyChangedCardsIncludingGoalResponsesAndRemovals(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("changes", "Changes", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("changes").orElseThrow());
+    final TicketDbo first = manualTicket(store, "Changed title");
+    final TicketDbo second = manualTicket(store, "Unchanged title");
+    final String path = "/r/changes/";
+    final String header = "X-Canai-Board-Revision";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-board-revision="))).andReturn();
+    final Object base = initial.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get(path).session(session).header(header, base)).andExpect(status().isNoContent())
+        .andExpect(content().string(""));
+    final UUID goal = store.goals().list(first.id(), false).getFirst().id();
+    store.testResponses().record(first.id(), goal, 1, "Tester", TestResult.PASSED, "");
+    final MvcResult changed = mvc.perform(get(path).session(session).header(header, base))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Changed title")))
+        .andExpect(content().string(containsString("[1/2]")))
+        .andExpect(content().string(containsString("data-reuse-card=\"" + second.id() + "\"")))
+        .andExpect(content().string(not(containsString("Unchanged title")))).andReturn();
+    final Object current = changed.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get(path).session(session).header(header, current))
+        .andExpect(status().isNoContent());
+    mvc.perform(get(path).header(header, current)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Unchanged title")))
+        .andExpect(content().string(not(containsString("data-reuse-card="))));
+    store.tickets().saveTicket(first.toBuilder().status(TicketStatus.DONE).build());
+    mvc.perform(get(path).session(session).header(header, current)).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString(first.id().value()))))
+        .andExpect(content().string(containsString("data-reuse-card=\"" + second.id() + "\"")));
   }
 
   @Test

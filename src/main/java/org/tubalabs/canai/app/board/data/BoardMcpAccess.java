@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -63,10 +64,11 @@ public class BoardMcpAccess {
     final Optional<Run> run = write.map(attempt ->
         leases.open(board.id(), attempt.exchange(), attempt.timeout(), expires));
     tokens.put(token, new Scope(board, revision, expires, origin, run));
-    return Optional.of(new McpConnection(url, token, write.map(ManagedWrite::timeout), () -> {
-      run.ifPresent(Run::close);
-      tokens.remove(token);
-    }));
+    return Optional.of(new McpConnection(url, token, write.map(ManagedWrite::timeout),
+        () -> run.map(Run::waits).orElseGet(List::of), () -> {
+          run.ifPresent(Run::close);
+          tokens.remove(token);
+        }));
   }
 
   @ManagedOperation(description = "Issue a short-lived local read-only board credential")
