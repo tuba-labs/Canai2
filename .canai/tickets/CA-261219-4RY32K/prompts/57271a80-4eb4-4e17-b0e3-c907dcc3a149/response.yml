@@ -1,0 +1,14 @@
+ticketId: "CA-261219-4RY32K"
+id: "57271a80-4eb4-4e17-b0e3-c907dcc3a149"
+successfullyCalled: true
+timestamp: "2026-12-19T19:04:35.3870489Z"
+tokenUse:
+  inputTokens: 1474665
+  cachedInputTokens: 1432398
+  outputTokens: 3243
+sessionId: "01a28fa9-52a4-7e61-bc43-791404f5d1df"
+timing:
+  elapsedMs: 507290
+  testMs: 394705
+  commandMs: 3632
+  modelMs: 91143
