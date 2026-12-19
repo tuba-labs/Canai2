@@ -1,9 +1,9 @@
 id: "CA-261218-RF6C2H"
-version: 2
+version: 3
 title: " Sort investigations in board by last message received"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-18T23:48:56.3893568Z"
 responseVersion: 0
