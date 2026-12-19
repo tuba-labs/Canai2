@@ -1,0 +1,9 @@
+ticketId: "CA-261219-J3KTFN"
+id: "00dcd0b2-002e-382d-bde3-febaffec3637"
+source: "b6b777288c00fc58d813dc54e7e272395fadce12"
+inputs:
+  sourceBranch: "canai/CA-261219-J3KTFN"
+  source: "b6b777288c00fc58d813dc54e7e272395fadce12"
+  targetBranch: "test"
+  target: "3a863eb4c907047572c8d2754c3ef519180fbdc9"
+knowledgeExchange: "3807de74-0c69-432d-b6a0-94ea044224b9"
