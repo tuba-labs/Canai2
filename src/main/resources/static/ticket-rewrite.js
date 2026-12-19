@@ -13,6 +13,14 @@ function rewriteFields(form) {
     if (typeof value === "string") fields.append(key, value);
     else if (key === "attachments" && value.name) fields.append("attachmentNames", value.name);
   }
+  if (form.elements.namedItem("investigation")) {
+    fields.delete("retainedAttachments");
+    for (const file of form.querySelectorAll("[name=retainedAttachments]:checked")) {
+      fields.append("attachmentIds", file.value);
+      const label = file.closest("li").querySelector("[data-attachment-name]");
+      fields.append("attachmentNames", label.textContent);
+    }
+  }
   return fields;
 }
 

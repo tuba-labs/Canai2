@@ -10,7 +10,7 @@ if (engines) {
     // The choices remain usable if browser storage is unavailable.
   }
 
-  engines.open = open || !!engines.querySelector("[aria-invalid=true]")
+  engines.open = engines.open || open || !!engines.querySelector("[aria-invalid=true]")
     || Array.from(engines.querySelectorAll("select[required]")).some(select => !select.value);
   let current = engines.open;
 

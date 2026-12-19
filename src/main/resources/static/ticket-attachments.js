@@ -173,6 +173,8 @@ if (dropArea && window.FormDataEvent) {
     const ids = id ? (entry?.file || entry?.saved ? [id] : [])
       : addFiles(event.dataTransfer.files, form);
     if (offset !== null && ids.length) {
+      const include = entry?.row.querySelector('input[type=checkbox][name=retainedAttachments]');
+      if (include) include.checked = true;
       field.setRangeText(ids.map(reference).join(" "), offset, offset, "end");
       field.focus();
       field.dispatchEvent(new Event("input", { bubbles: true }));

@@ -258,7 +258,8 @@ function show(next) {
     if (turn.answer) message("Design", turn.html, turn.answer, metrics).dataset.answer = turn.id;
     if (turn.proposals.length) {
       const editable = turn === latest && !chat.archived;
-      const suggestions = review(turn, files, page.dataset.board, post, editable);
+      const suggestions = review(turn, files, page.dataset.board, post,
+        editable ? { investigation: chatId, turn: turn.id, revision: chat.revision } : null);
       history.append(suggestions.area);
       if (editable) latestReview = suggestions;
     }

@@ -14,6 +14,14 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
     return turns.isEmpty() ? Optional.empty() : Optional.of(turns.getLast());
   }
 
+  public Turn suggestions(UUID turnId) {
+    if (header.archived()) {
+      throw new InvestigationConflict("Reopen the investigation before creating tickets.");
+    }
+    return latest().filter(turn -> turn.message().id().equals(turnId))
+        .orElseThrow(() -> new InvestigationConflict("Reopen the latest ticket suggestions."));
+  }
+
   public Optional<ExchangeDbo> lastAnswer() {
     return turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
         .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED).findFirst();
@@ -39,5 +47,11 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   public record Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
                      List<PromotionDbo> promotions) {
+    public Proposal proposal(int number) {
+      if (number < 1 || number > proposals.size()) {
+        throw new IllegalArgumentException("Unknown ticket suggestion.");
+      }
+      return proposals.get(number - 1);
+    }
   }
 }

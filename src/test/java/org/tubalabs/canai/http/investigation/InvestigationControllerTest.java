@@ -47,6 +47,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -54,6 +55,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -73,9 +76,12 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.ai.AIEffort;
+import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -230,8 +236,86 @@ class InvestigationControllerTest {
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
         "class=\"ticket-category-labels\"", "class=\"ticket-card-footer\"",
         "name=\"ready\" checked=\"checked\"", "Mark ready", "name=\"skipDesign\"",
-        "Skip design", "Register ticket", "<dialog class=\"proposal-details\"")
+        "Skip design", "Edit ticket", "Register ticket", "<dialog class=\"proposal-details\"")
         .doesNotContain("name=\"skipDesign\" checked");
+  }
+
+  @Test
+  void editsSuggestionThroughRegistrationWithIndependentEngines(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    when(harness.supportedChoices()).thenReturn(List.of(
+        new EngineChoice("fixture", new AIModel("suggested"), AIEffort.HIGH)));
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("note.txt", "text/plain",
+        () -> new ByteArrayInputStream("note".getBytes(StandardCharsets.UTF_8)));
+    final String suggested = proposals(file.id(), true)
+        .replace("\"model\":null,\"effort\":null", "\"model\":\"suggested\",\"effort\":\"HIGH\"")
+        .replace("\"proposedTestableGoals\":[]", "\"proposedTestableGoals\":[\"First\",\"Second\"]");
+    doReturn(reply(ANSWER, thread), reply(suggested, UUID.randomUUID())).when(harness).start(any());
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), false);
+    room.send(finished().revision(), Kind.SINGLE, "", List.of(), false);
+    final Conversation chat = finished();
+    final String tickets = "/r/" + board.id() + "/tickets";
+    final MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+    params.set("investigation", chat.header().id().toString());
+    params.set("turn", chat.latest().orElseThrow().message().id().toString());
+    params.set("revision", chat.revision());
+    params.set("proposal", "1");
+    final String html = body(mvc.perform(get(tickets + "/new").session(session).params(params)
+        .param("ready", "false").param("skipDesign", "true")).andExpect(status().isOk())
+        .andReturn());
+    assertThat(html).contains("id=\"ticket-editor\"", "value=\"Draft\"", "Apply", "First", "Second",
+        "name=\"branchSuffix\"", "name=\"retainedAttachments\"", "note.txt", "open=\"open\"",
+        "name=\"proposal\" value=\"1\"", "name=\"skipDesign\" value=\"true\" checked")
+        .containsSubsequence("designEngine.model", "value=\"suggested\"", "designEngine.effort",
+            "value=\"HIGH\" selected", "implementationEngine.model", "value=\"suggested\"")
+        .doesNotContain("name=\"ready\" value=\"true\" checked");
+
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    final String reference = "${attachment:" + file.id() + "}";
+    params.set("ticketToken", token);
+    params.set("title", "Revised");
+    params.set("description", "Apply " + reference);
+    params.set("goals", "Check " + reference);
+    params.set("priority", "HIGH");
+    params.set("skipDesign", "true");
+    params.set("branchSuffix", "custom");
+    params.set("retainedAttachments", file.id().toString());
+    params.set("designEngine.harness", "fixture");
+    params.set("designEngine.model", "planner");
+    params.set("designEngine.effort", "LOW");
+    params.set("implementationEngine.harness", "fixture");
+    params.set("implementationEngine.model", "coder");
+    params.set("implementationEngine.effort", "invalid");
+    mvc.perform(post(tickets).session(session).params(params)).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("implementationEngine-effort-error")))
+        .andExpect(content().string(containsString("note.txt")));
+    assertThat(store.tickets().listActive()).isEmpty();
+    params.set("implementationEngine.effort", "MAX");
+    final MvcResult saved = mvc.perform(multipart(tickets)
+        .file(new MockMultipartFile("attachments", "added.txt", "text/plain", new byte[] {1}))
+        .session(session).params(params)).andExpect(status().is3xxRedirection()).andReturn();
+    final TicketId id = room.read().latest().orElseThrow().promotions().getFirst().ticketId();
+    assertThat(saved.getResponse().getRedirectedUrl()).isEqualTo(tickets + "/" + id);
+    final TicketDbo created = store.tickets().find(id).orElseThrow();
+    assertThat(created.title()).isEqualTo("Revised");
+    assertThat(created.priority()).isEqualTo(TicketPriority.HIGH);
+    assertThat(created.branchName()).isEqualTo("canai/" + id + "_custom");
+    assertThat(created.ready()).isFalse();
+    assertThat(created.skipDesign()).isTrue();
+    assertThat(created.suggestedDesignEngine())
+        .isEqualTo(new EngineChoice("fixture", new AIModel("planner"), AIEffort.LOW));
+    assertThat(created.suggestedImplementationEngine())
+        .isEqualTo(new EngineChoice("fixture", new AIModel("coder"), AIEffort.MAX));
+    assertThat(store.origins().list(id).getFirst().investigationId()).isEqualTo(chat.header().id());
+    assertThat(store.attachments().list(id)).hasSize(2);
+    assertThat(store.description(id)).doesNotContain(reference);
+    assertThat(store.children(id).goals().getFirst().text())
+        .isEqualTo(store.description(id).replace("Apply", "Check"));
+    mvc.perform(post(tickets).session(session).params(params))
+        .andExpect(redirectedUrl(tickets + "/" + id));
+    assertThat(store.tickets().listActive()).hasSize(1);
+    room.archive(chat.revision());
+    mvc.perform(post(tickets).session(session).params(params)).andExpect(status().isConflict());
   }
 
   @Test
