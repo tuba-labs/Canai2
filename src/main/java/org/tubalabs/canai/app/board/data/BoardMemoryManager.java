@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
@@ -43,6 +44,10 @@ public class BoardMemoryManager {
 
   public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
     return memories(board, boards.boardCheckoutDirectory(board));
+  }
+
+  public LessonService lessonsForBoard(BoardBaseDbo board) throws IOException {
+    return new LessonService(boards.boardCheckoutDirectory(board), forBoard(board));
   }
 
   public synchronized MemorySuggestionService suggestionsForBoard(BoardBaseDbo board)

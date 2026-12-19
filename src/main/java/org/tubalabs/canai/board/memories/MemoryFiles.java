@@ -172,6 +172,11 @@ final class MemoryFiles {
     }
   }
 
+  List<String> lessonCategories() throws IOException {
+    return products ? new KnowledgeFiles(root).lessons().stream()
+        .flatMap(lesson -> lesson.categories().stream()).toList() : List.of();
+  }
+
   void saveCategories(List<String> categories) throws IOException {
     write(directory.resolve(CATEGORIES),
         CATEGORY_YAML.writeValueAsString(new MemoryCategoriesDbo(categories)));
