@@ -1,0 +1,9 @@
+ticketId: "CA-261219-EWJULH"
+id: "be83065b-da0e-35a1-9f75-f3f7375df86c"
+source: "0d999492a5278e14dbe8ec654e7cffc84fb4ff2f"
+inputs:
+  sourceBranch: "canai/CA-261219-EWJULH"
+  source: "0d999492a5278e14dbe8ec654e7cffc84fb4ff2f"
+  targetBranch: "test"
+  target: "05040f3a2d34edbb97d9f6546abd3dcd0ebcf481"
+knowledgeExchange: "d9436adc-572d-468d-9780-7a03c261cd4c"

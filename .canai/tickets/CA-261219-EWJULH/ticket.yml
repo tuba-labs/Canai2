@@ -1,9 +1,9 @@
 id: "CA-261219-EWJULH"
-version: 2
+version: 4
 title: "Provide read-only AI advice using the original ticket context"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
