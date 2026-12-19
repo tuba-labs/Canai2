@@ -1,0 +1,13 @@
+ticketId: "CA-261219-9BTZPL"
+id: "b37191b1-f940-4226-974a-011b2333da11"
+successfullyCalled: true
+timestamp: "2026-12-19T12:39:28.5039135Z"
+tokenUse:
+  inputTokens: 919983
+  cachedInputTokens: 892024
+  outputTokens: 2089
+timing:
+  elapsedMs: 332585
+  testMs: 259498
+  commandMs: 2784
+  modelMs: 60605
