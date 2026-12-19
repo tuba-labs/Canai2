@@ -105,7 +105,7 @@ nav { display: flex; gap: .3rem; }
 }
 .harness-quota:is(:hover, :focus):not(.dismissed) [role="tooltip"] { display: block; }
 
-nav a {
+nav a, #sound-settings {
   padding: .35rem .65rem;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -114,12 +114,52 @@ nav a {
   text-decoration: none;
 }
 
-nav a:hover { background: var(--lane); }
+nav a:hover, #sound-settings:hover { background: var(--lane); }
 nav a[aria-current] {
   border-color: var(--line);
   color: var(--green);
   background: var(--selected);
 }
+
+#sound-settings {
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+}
+#sound-settings[data-enabled] { color: var(--green); background: var(--selected); }
+#sound-settings[data-warning] { color: #8f352b; }
+#sounds {
+  inline-size: min(26rem, 94vw);
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+#sounds::backdrop { background: #132c2366; }
+#sounds h2 { font-size: 1.15rem; }
+#sounds fieldset { min-inline-size: 0; margin: 0; padding: .6rem 0; border: none; }
+#sounds fieldset + fieldset { border-top: 1px solid var(--line); }
+#sounds .settings-row {
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  gap: .65rem;
+  align-items: center;
+}
+#sounds .sound-controls { display: flex; align-items: center; justify-content: space-between; }
+#sounds input { margin: 0; inline-size: 1.1rem; block-size: 1.1rem; accent-color: var(--green); }
+#sounds [data-preview] {
+  border: none;
+  background: transparent;
+  padding: .35rem 0;
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+  color: var(--green);
+}
+#sounds [data-preview]:enabled:hover { text-decoration: underline; }
+#sounds :is(button, input):disabled { opacity: .65; cursor: default; }
+#sounds form { margin-top: .55rem; text-align: end; }
 
 .board-tabs {
   align-items: center;

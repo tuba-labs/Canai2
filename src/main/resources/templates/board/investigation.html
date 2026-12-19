@@ -2,8 +2,10 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${chat.title})}"></head>
 <body>
-<header th:replace="~{layout :: nav('board')}"></header>
-<main class="investigation" th:attr="data-token=${ticketToken},data-board=${board.id}">
+<header th:replace="~{layout :: nav('live')}"></header>
+<main class="investigation"
+      th:attr="data-token=${ticketToken},data-board=${board.id},
+               data-investigation=${chat.id},data-answer-count=${answerCount}">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <header class="chat-heading">
     <div>

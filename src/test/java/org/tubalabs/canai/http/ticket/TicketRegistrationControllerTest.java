@@ -435,6 +435,8 @@ class TicketRegistrationControllerTest {
         .completed("private work").uncertainty("private detail").build();
     store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(id, request.id(),
         ticket.version(), "private validation failure"), Optional.of(evidence));
+    mvc.perform(get("/r/explain/"))
+        .andExpect(content().string(containsString("data-blocker=\"" + request.id() + "\"")));
     final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(html).containsSubsequence("lessons", "was missing", "summary", "nonblank text",
@@ -455,6 +457,10 @@ class TicketRegistrationControllerTest {
         "private error", cleanup.timestamp(), Optional.empty(), Optional.empty(),
         Optional.empty()), Optional.of(unavailable));
     store.cancellations().fail(cleanup, State.FAILED, "private cleanup failure");
+    mvc.perform(get("/r/explain/"))
+        .andExpect(content().string(containsString("data-ticket-id=\"" + id + "\"")))
+        .andExpect(content().string(containsString("data-blocker=\"" + cleanup.id() + "\"")))
+        .andExpect(content().string(not(containsString("Cancel ticket"))));
     final String failed = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(failed).containsOnlyOnce("Copy diagnostic").contains("private cleanup failure")
@@ -691,6 +697,7 @@ class TicketRegistrationControllerTest {
     final String path = "/r/results/";
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("data-ticket-id=\"" + id + "\"", "data-response-version=\"1\"");
     assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost",
         "No token usage with known rates.", "—",
         "ticket-priority", "actions/ready", "Ready for history", "</form>", "[0/0]",
@@ -708,7 +715,8 @@ class TicketRegistrationControllerTest {
         .status(TicketStatus.RUNNING).build());
     mvc.perform(get(path)).andExpect(content().string(not(containsString("manual-selection"))));
     store.tickets().saveTicket(returned.toBuilder().status(TicketStatus.TEST).build());
-    mvc.perform(get(path)).andExpect(content().string(containsString("[0/1]")));
+    mvc.perform(get(path)).andExpect(content().string(containsString("[0/1]")))
+        .andExpect(content().string(containsString("data-response-version=\"2\"")));
   }
 
   @Test
@@ -1463,6 +1471,7 @@ class TicketRegistrationControllerTest {
         .andReturn().getResponse().getContentAsString();
     final String ticketLink = "href=\"" + ticketPath + "\"";
     assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("<progress")
+        .contains("data-blocker=\"" + request.id() + "\"")
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<h2[^>]*>Needs input \\(1\\)</h2>\\s*<ul class=\"ticket-list\">\\s*"
             + "<li class=\"ticket-card\"[^>]*data-tone=\"waiting\"[^>]*>\\s*"
@@ -1475,6 +1484,7 @@ class TicketRegistrationControllerTest {
         .andExpect(redirectedUrl(ticketPath + "#ticket-input"));
     mvc.perform(get("/r/waiting/"))
         .andExpect(content().string(containsString("Design - Questions (1/1)")))
+        .andExpect(content().string(not(containsString("data-blocker="))))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")))
         .andExpect(content().string(not(containsString("READY_TO_RESUME"))));
     final MvcResult duplicate = mvc.perform(
@@ -1520,8 +1530,10 @@ class TicketRegistrationControllerTest {
     final String version = Long.toString(round.ticketVersion());
     final UUID evidence = UUID.randomUUID();
     final String evidenceAnswer = "CSV ${attachment:" + evidence + "}";
-    mvc.perform(get("/r/interview/")).andExpect(content().string(
-        containsString("Interview - Questions (0/3)")));
+    final String blocker = "data-blocker=\"" + round.id() + "\"";
+    mvc.perform(get("/r/interview/"))
+        .andExpect(content().string(containsString("Interview - Questions (0/3)")))
+        .andExpect(content().string(containsString(blocker)));
     final MvcResult form = mvc.perform(get(ticket)).andExpect(status().isOk())
         .andExpect(content().string(containsString("3 questions are blocking this ticket.")))
         .andExpect(content().string(containsString("Skip question")))
@@ -1559,6 +1571,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("2 questions are blocking this ticket.")));
     mvc.perform(get("/r/interview/"))
         .andExpect(content().string(containsString("Interview - Questions (1/3)")))
+        .andExpect(content().string(containsString(blocker)))
         .andExpect(content().string(not(containsString("ticket-ready-label"))));
     mvc.perform(withToken(post(second), form).param("version", version)
             .param("skip", "true").param("answer", "An unsaved draft"))
@@ -1585,11 +1598,16 @@ class TicketRegistrationControllerTest {
     });
     mvc.perform(get("/r/interview/"))
         .andExpect(content().string(containsString("Interview - Questions (3/3)")))
+        .andExpect(content().string(not(containsString("data-blocker="))))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")));
 
     final TicketInputDbo resumed = store.input().resume(running.id(), Long.parseLong(readyVersion),
         round.id());
-    store.input().request(running.id(), resumed.ticketVersion(), "How often?");
+    final TicketInputDbo followUp = store.input().request(running.id(), resumed.ticketVersion(),
+        "How often?");
+    mvc.perform(get("/r/interview/"))
+        .andExpect(content().string(not(containsString(blocker))))
+        .andExpect(content().string(containsString("data-blocker=\"" + followUp.id() + "\"")));
     final MvcResult stale = mvc.perform(withToken(post(first), form).param("version", version)
         .param("answer", "Old round edit")).andReturn();
     assertThat(stale.getFlashMap().get("ticketActionError")).isNotNull();

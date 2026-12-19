@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dialog id="sounds" th:fragment="settings" aria-labelledby="sounds-heading">
+  <h2 id="sounds-heading">Notification sounds</h2>
+  <fieldset>
+    <label class="settings-row">
+      <span class="settings-label">Enable sounds</span>
+      <input type="checkbox" name="enabled" aria-describedby="sounds-note">
+    </label>
+    <p class="settings-note" id="sounds-note">
+      Applies to all boards in this browser. Enabling sounds plays a preview in this tab.
+      Keep a board open for ticket alerts, or an investigation open for its answers.
+    </p>
+  </fieldset>
+  <fieldset aria-label="Events">
+    <div th:replace="~{fragments/sounds :: event('investigation_answer', 'Investigation answer')}"></div>
+    <div th:replace="~{fragments/sounds :: event('ticket_goes_need_input', 'Needs input')}"></div>
+    <div th:replace="~{fragments/sounds :: event('ticket_goes_manual_test', 'Manual test')}"></div>
+  </fieldset>
+  <p class="settings-note field-error" role="status"></p>
+  <form method="dialog">
+    <button class="secondary-action">Done</button>
+  </form>
+</dialog>
+<div th:fragment="event(type, label)" class="settings-row">
+  <label class="settings-label" th:for="${type}" th:text="${label}"></label>
+  <span class="sound-controls">
+    <input type="checkbox" th:id="${type}" th:name="${type}">
+    <button type="button" th:attr="data-preview=${type},aria-label=|Preview ${label}|">Preview</button>
+  </span>
+</div>
+</body>
+</html>

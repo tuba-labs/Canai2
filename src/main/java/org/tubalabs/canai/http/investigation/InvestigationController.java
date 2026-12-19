@@ -123,6 +123,8 @@ class InvestigationController {
     final BoardSettingsDbo defaults = ticketDefaults(board);
     return new ModelAndView("board/investigation")
         .addObject("chat", chat.header())
+        .addObject("answerCount", chat.turns().stream()
+            .filter(turn -> !turn.answer().isEmpty()).count())
         .addObject("ticketDefaults", defaults)
         .addObject("engine", chat.turns().isEmpty() ? engine(defaults).orElse(null) : null)
         .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
