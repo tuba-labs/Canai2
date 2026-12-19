@@ -1,0 +1,9 @@
+ticketId: "CA-261216-BWU5JK"
+id: "5226cf12-c919-36b5-baee-278e48f39d22"
+source: "e72997802bf99c96322049ffd5ac10c907b1dd88"
+inputs:
+  sourceBranch: "canai/CA-261216-BWU5JK"
+  source: "e72997802bf99c96322049ffd5ac10c907b1dd88"
+  targetBranch: "test"
+  target: "d31a2815e8c2635e4dd2759020d91e4dea383034"
+verified: "3dd74ef992f59825c41aa84a647b2260c7e3e30a"

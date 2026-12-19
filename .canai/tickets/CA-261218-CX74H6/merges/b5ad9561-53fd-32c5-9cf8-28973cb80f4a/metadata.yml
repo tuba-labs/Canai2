@@ -1,0 +1,9 @@
+ticketId: "CA-261218-CX74H6"
+id: "b5ad9561-53fd-32c5-9cf8-28973cb80f4a"
+source: "c323235636b83d3bc15bc81fa715ea052462cfb1"
+inputs:
+  sourceBranch: "canai/CA-261218-CX74H6"
+  source: "c323235636b83d3bc15bc81fa715ea052462cfb1"
+  targetBranch: "test"
+  target: "6b6aefbf8a732e2c97855a014952f672d89778e5"
+verified: "8820ac964e017c14ad05b98bf08b246562c70906"

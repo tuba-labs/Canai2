@@ -1,0 +1,1 @@
+Concurrent remote changes are preserved or reported as conflicts without an unconditional overwrite.

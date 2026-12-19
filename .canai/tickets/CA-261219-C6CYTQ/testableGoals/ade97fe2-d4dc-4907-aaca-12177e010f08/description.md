@@ -1,0 +1,1 @@
+Offline tests cover the prompts, response validation, persisted links, registration and scheduling without calling a live model.

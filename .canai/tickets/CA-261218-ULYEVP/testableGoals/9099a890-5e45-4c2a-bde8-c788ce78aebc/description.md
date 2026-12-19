@@ -1,0 +1,1 @@
+An entry selected through multiple categories and a direct ticket association appears exactly once.

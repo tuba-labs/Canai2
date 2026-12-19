@@ -1,0 +1,9 @@
+ticketId: "CA-261218-7DK5TZ"
+id: "d493342d-f7b3-3ad3-934e-022ba0f6bce8"
+source: "c0cddac2a89ddc66d825ca1e48e8b7648e0db17c"
+inputs:
+  sourceBranch: "canai/CA-261218-7DK5TZ"
+  source: "c0cddac2a89ddc66d825ca1e48e8b7648e0db17c"
+  targetBranch: "test"
+  target: "16ebf60ccfd2feee88840caac5191c54ee9b0ec7"
+verified: "b546c12ec032f3fd161a34ebb240f46e5df06d54"

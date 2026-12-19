@@ -1,0 +1,9 @@
+ticketId: "CA-261218-EZYU3R"
+id: "4dd09b26-7f83-3b42-9b72-bfa170aca7fd"
+source: "d44e105fd26b1799525e4b9703ff92d6ef5b21de"
+inputs:
+  sourceBranch: "canai/CA-261218-EZYU3R"
+  source: "d44e105fd26b1799525e4b9703ff92d6ef5b21de"
+  targetBranch: "test"
+  target: "3c65f1176c36610f3bb98ae175a627e80c96a8fb"
+verified: "d2505a84534e932e9107e9c0c8808f05512a5b20"

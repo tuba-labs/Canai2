@@ -1,0 +1,1 @@
+While technically it is read only the idea of the other paralellism setting is to make sure we have free slots for on demand ops, but not unlimited

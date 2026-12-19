@@ -1,0 +1,1 @@
+Product knowledge remains excluded from agent context until human acceptance.

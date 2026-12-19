@@ -1,0 +1,13 @@
+ticketId: "CA-261217-GWVKNH"
+id: "258207ad-47b0-48ce-b544-d40416348fcb"
+successfullyCalled: true
+timestamp: "2026-12-17T22:01:12.2370267Z"
+tokenUse:
+  inputTokens: 3157250
+  cachedInputTokens: 3084342
+  outputTokens: 9945
+timing:
+  elapsedMs: 748282
+  testMs: 567763
+  commandMs: 17103
+  modelMs: 118651

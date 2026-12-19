@@ -1,0 +1,13 @@
+ticketId: "CA-261216-BWU5JK"
+id: "de26d3e1-534b-4d4d-9bef-9a61623bd8cb"
+successfullyCalled: true
+timestamp: "2026-12-16T19:07:08.4405253Z"
+tokenUse:
+  inputTokens: 1561698
+  cachedInputTokens: 1528873
+  outputTokens: 5684
+timing:
+  elapsedMs: 275398
+  testMs: 477
+  commandMs: 97898
+  modelMs: 160417

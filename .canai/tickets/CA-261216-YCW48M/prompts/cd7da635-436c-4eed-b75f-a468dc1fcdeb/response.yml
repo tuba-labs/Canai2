@@ -1,0 +1,13 @@
+ticketId: "CA-261216-YCW48M"
+id: "cd7da635-436c-4eed-b75f-a468dc1fcdeb"
+successfullyCalled: true
+timestamp: "2026-12-16T20:46:30.4559642Z"
+tokenUse:
+  inputTokens: 358352
+  cachedInputTokens: 338473
+  outputTokens: 1223
+timing:
+  elapsedMs: 126136
+  testMs: 84241
+  commandMs: 1246
+  modelMs: 33828

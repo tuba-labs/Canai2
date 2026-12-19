@@ -1,0 +1,9 @@
+ticketId: "CA-261216-22CTHE"
+id: "d2e7de52-babc-47b9-84c0-9a5ce43f1646"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+  effort: "MEDIUM"
+timestamp: "2026-12-16T18:09:43.6266279Z"

@@ -1,0 +1,56 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+Implement the ticket and active goals. Follow the supplied design when present. When `designDocument` is null, determine the implementation approach from the ticket context, active goals and repository code. Check the prepared ticket branch against branchName and HEAD against operation.sourceRef before editing. New branches start from deploymentBranch. On mismatch, stop and report failure.
+Resolve attachment paths from operation.boardCheckout. Keep all changes on the ticket branch. If Git writes are restricted, leave reviewed files for Canai to commit. No integration, push or deployment.
+Run relevant checks. Summarize changes, results and open issues for the tester. Human acceptance stays separate.
+
+## Final reply (implementation-v3)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","summary"],"properties":{"outcome":{"const":"implemented"},"summary":{"type":"string","pattern":"\\S"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+deploymentBranch: `deploy`
+id: "CA-261216-MG9WN3"
+title: "Running placement"
+description: "Allow an option to place running column before needs input"
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261216-MG9WN3"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MAX"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "HIGH"
+categories: []
+testableGoals: []
+attachments: []
+status: "RUNNING"
+ticketSubState: "IMPLEMENTING"
+memories:
+  facts: []
+  references: []
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "23 minutes"
+lastEditedAgo: "1 second"
+
+operation:
+  progress: null
+  sourceRef: "53139d2f036d83bd507d516c90938c90505d5ef0"
+  targetRef: null
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: "C:\\Users\\pette\\.canai\\boards\\canai\\checkout"
+

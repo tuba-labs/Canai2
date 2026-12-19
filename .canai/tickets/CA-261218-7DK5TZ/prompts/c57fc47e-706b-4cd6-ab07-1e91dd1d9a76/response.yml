@@ -1,0 +1,13 @@
+ticketId: "CA-261218-7DK5TZ"
+id: "c57fc47e-706b-4cd6-ab07-1e91dd1d9a76"
+successfullyCalled: true
+timestamp: "2026-12-18T17:29:19.1324775Z"
+tokenUse:
+  inputTokens: 836283
+  cachedInputTokens: 808711
+  outputTokens: 3053
+timing:
+  elapsedMs: 348545
+  testMs: 289231
+  commandMs: 4674
+  modelMs: 39597

@@ -1,0 +1,1 @@
+The advertised MCP tools cannot create, edit or delete knowledge or execute arbitrary filesystem operations.

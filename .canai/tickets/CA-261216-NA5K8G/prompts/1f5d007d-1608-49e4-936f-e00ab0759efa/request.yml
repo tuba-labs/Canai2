@@ -1,0 +1,9 @@
+ticketId: "CA-261216-NA5K8G"
+id: "1f5d007d-1608-49e4-936f-e00ab0759efa"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-16T23:11:27.7867221Z"

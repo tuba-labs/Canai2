@@ -1,0 +1,1 @@
+The current ticket and its selected context remain available directly in design and implementation prompts.

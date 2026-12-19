@@ -1,0 +1,1 @@
+The board needs to poll, and not stop even if it looses connection, keep trying once every 5 seconds or so. Show an warning somewhere if the polling fails.

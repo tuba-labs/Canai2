@@ -1,0 +1,1 @@
+Which pricing source should drive estimated ticket cost? Codex records token usage but supplies no prices. Should this ticket add configurable per-model USD rates for uncached input, cached input and output tokens, or display a placeholder until harness pricing exists?

@@ -1,0 +1,1 @@
+Refreshing the page, opening the same investigation in another window or reconnecting during generation restores the current partial answer and continues streaming without duplication.

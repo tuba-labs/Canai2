@@ -1,0 +1,9 @@
+ticketId: "CA-261216-BWU5JK"
+id: "de26d3e1-534b-4d4d-9bef-9a61623bd8cb"
+type: "MERGE_RESUME"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+  effort: "MEDIUM"
+timestamp: "2026-12-16T19:02:32.9570021Z"

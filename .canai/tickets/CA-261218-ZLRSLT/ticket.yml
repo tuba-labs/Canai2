@@ -1,0 +1,21 @@
+id: "CA-261218-ZLRSLT"
+version: 1
+title: " Distinguish queued tickets from actively running tickets"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-18T23:47:01.3887212Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

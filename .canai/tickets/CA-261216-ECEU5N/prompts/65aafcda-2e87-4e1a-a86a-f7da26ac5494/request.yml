@@ -1,0 +1,9 @@
+ticketId: "CA-261216-ECEU5N"
+id: "65aafcda-2e87-4e1a-a86a-f7da26ac5494"
+type: "TICKET_REWRITE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-astra"
+  effort: "MAX"
+timestamp: "2026-12-16T17:22:07.9815654Z"

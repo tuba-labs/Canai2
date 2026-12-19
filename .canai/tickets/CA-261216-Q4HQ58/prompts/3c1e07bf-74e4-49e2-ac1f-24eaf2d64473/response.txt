@@ -1,0 +1,1 @@
+{"outcome":"merged","summary":"Verified refs and conflict-free merge. Running card progress bars staged. 291 tests passed, 1 skipped for symlink permissions. Checkstyle clean. Browser fixture verified polling, removal and narrow-card fit. Git index write denied. Merge ready for Canai to commit.","commits":[]}

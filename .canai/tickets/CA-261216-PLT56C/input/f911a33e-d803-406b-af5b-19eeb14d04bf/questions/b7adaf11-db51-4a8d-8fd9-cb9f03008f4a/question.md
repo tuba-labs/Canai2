@@ -1,0 +1,1 @@
+What should “Reviewed memories” count? Current implementation replies produce no memory proposals, and completed review decisions are discarded. Should this ticket introduce persistent tracking of accepted and rejected proposals, use another source, or display a placeholder until review tracking exists?

@@ -1,0 +1,78 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+Resume on the existing ticket branch. Check branchName and HEAD against operation.sourceRef before editing. On mismatch, stop and report failure.
+Use saved progress, design, goals, interview answers and human test feedback. Resolve attachments from operation.boardCheckout. Preserve existing work. If Git writes are restricted, leave reviewed files for Canai to commit. No integration, push or deployment.
+Verify the correction. Summarize changes, results and open issues for the tester. Human acceptance stays separate.
+
+## Final reply (implementation-v3)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","summary"],"properties":{"outcome":{"const":"implemented"},"summary":{"type":"string","pattern":"\\S"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+id: "CA-261216-BWU5JK"
+title: "Delete tickets in todo"
+description: "We should be able to delete tickets with no active git branch in TODO"
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261216-BWU5JK"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.2-astra"
+  effort: "MAX"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.2-sol"
+  effort: "MAX"
+categories: []
+testableGoals: []
+attachments: []
+status: "RUNNING"
+ticketSubState: "IMPLEMENTING"
+memories:
+  facts: []
+  references: []
+designDocument: |-
+  ## Delete a To do ticket
+
+  Offer **Delete ticket…** on saved `TODO` cards and ticket pages, including release-candidate drafts. Open a confirmation naming the ticket and explaining that deletion removes its attachments and history from the board. Check Git when confirmation opens, keeping board loads independent of per-card Git calls. **Keep ticket** dismisses the confirmation. **Delete ticket** posts the session `FormToken` and displayed version to `/r/{id}/tickets/{ticketId}/delete`. Success returns to the board.
+
+  ## Eligibility and storage
+
+  - Resolve the branch with `TicketBranchName.forTicket`. A blank stored name maps to `canai/{full-id}`. A configured suffix alone permits deletion. Use a read-only Git probe for ticket-owned heads in the board checkout, the ticket workspace and the authenticated board remote. Include earlier valid suffixes for the same full ID so renaming a draft cannot bypass the check. Treat an unfinished workspace reservation under `refs/canai/bases/` as work in progress. Release source and target branches are shared board refs.
+  - On POST, reload the ticket under its existing lock. Require `TODO`, the exact submitted version, a free worker lease and a fresh branch check. Either Ready value qualifies. Serialize release-draft deletion with release start using the existing release lock order. A conflict or inconclusive Git lookup keeps the ticket intact and gives the user the reason.
+  - Add a whole-ticket operation to `TicketTransactions` using the existing `TicketWrite.delete()` journal. Move the validated `.canai/tickets/{id}` directory with all children in one operation. On commit, evict its `TicketLocations` entry and cached header. Board and worker scans must tolerate an ID disappearing between listing and lookup.
+
+  ## Integration and verification
+
+  `CA-261216-22CTHE` also affects board-card rendering. Gate the delete link on the ticket’s persisted `TODO` status inside the shared fragment so either change can merge first. Design baseline `53139d2`.
+
+  Verify that deletion lowers the To do count, leaves the archive empty for that ID and makes ticket and attachment URLs return 404 after reload. Cover cancel, invalid token, stale version, worker and release-start races, local-only and remote-only branches, and Git lookup failure. Use MockMvc and repository fixtures for the unit suite, plus targeted `GitTicketWorkspaceIT` and `TicketFilesystemIT` methods for real refs and interrupted deletion. Tests unrun. Design only.
+interviewRounds: []
+comments: []
+createdAgo: "1 hour"
+lastEditedAgo: "4 seconds"
+
+testResults: []
+
+operation:
+  progress: "Implemented To do deletion for cards and ticket pages, including release\
+    \ drafts. Added a confirmation page, fresh read-only Git checks, version and lease\
+    \ guards, release locking, and journaled removal. Reviewed files remain on canai/CA-261216-BWU5JK\
+    \ for Canai to commit. Checkstyle, ArchitectureTest, two Git workspace tests,\
+    \ and Thymeleaf rendering passed. Unit run recorded 270 tests, 6 failures, and\
+    \ 140 errors. The new MockMvc and concurrency checks and the interrupted-deletion\
+    \ test were blocked in fixture setup. Human acceptance remains pending."
+  sourceRef: "53139d2f036d83bd507d516c90938c90505d5ef0"
+  targetRef: null
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: "C:\\Users\\pette\\.canai\\boards\\canai\\checkout"
+

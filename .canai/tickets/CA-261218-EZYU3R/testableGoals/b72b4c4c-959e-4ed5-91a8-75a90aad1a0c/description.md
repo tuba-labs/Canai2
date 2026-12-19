@@ -1,0 +1,1 @@
+A design and a separately scheduled implementation can read the same ticket attachments while working in the pinned source workspace.

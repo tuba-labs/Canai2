@@ -1,0 +1,1 @@
+MCP ticket tools cannot change ticket state or access another board's records.

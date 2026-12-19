@@ -1,0 +1,9 @@
+ticketId: "CA-261218-3CK7MC"
+id: "f3255877-d635-3a87-93af-d0cebae2e86a"
+source: "2756637a6597644abede800d5cf24a001197b766"
+inputs:
+  sourceBranch: "canai/CA-261218-3CK7MC"
+  source: "2756637a6597644abede800d5cf24a001197b766"
+  targetBranch: "test"
+  target: "aa77e9272a00f76e486f369c3f74508ede1b5c4f"
+verified: "cb7d70bfe787e08cbea103cf6a44353ce3d5106b"

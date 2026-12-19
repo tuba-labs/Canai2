@@ -1,0 +1,9 @@
+ticketId: "CA-261217-GSA6ME"
+id: "62ef7f72-5e6b-4235-bbe3-34fd4631b394"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-17T21:35:19.1201141Z"

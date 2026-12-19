@@ -1,0 +1,20 @@
+id: "CA-261216-22CTHE"
+version: 6
+title: "Tickets in running lane should render the same was as the ones in the board"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+  effort: "MAX"
+ready: false
+created: "2026-12-16T17:19:36.8478416Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

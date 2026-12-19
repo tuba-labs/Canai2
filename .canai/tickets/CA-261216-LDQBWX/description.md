@@ -1,0 +1,1 @@
+Allow setting default value of mark ready and skip design from boar settings

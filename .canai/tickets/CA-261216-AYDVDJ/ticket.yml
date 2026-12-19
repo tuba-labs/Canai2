@@ -1,0 +1,20 @@
+id: "CA-261216-AYDVDJ"
+version: 6
+title: "Skip designstep"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+ready: false
+created: "2026-12-16T20:28:23.7120389Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

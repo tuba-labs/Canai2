@@ -1,0 +1,1 @@
+Missing MCP availability produces an actionable diagnostic without leaking credentials or silently claiming references were loaded.

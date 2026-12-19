@@ -1,0 +1,1 @@
+Requesting a restart while tickets are executing prevents additional ticket workers from starting across all boards. Existing workers continue renewing their leases and persist their results normally.

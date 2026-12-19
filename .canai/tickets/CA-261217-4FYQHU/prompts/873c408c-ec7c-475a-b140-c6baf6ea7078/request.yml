@@ -1,0 +1,9 @@
+ticketId: "CA-261217-4FYQHU"
+id: "873c408c-ec7c-475a-b140-c6baf6ea7078"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-17T06:42:42.969981Z"

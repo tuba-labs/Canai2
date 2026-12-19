@@ -1,0 +1,9 @@
+ticketId: "CA-261217-GWVKNH"
+id: "42eaf57b-33e3-4b83-ac3c-ac4c0757f699"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-17T22:01:21.3670291Z"

@@ -1,0 +1,9 @@
+ticketId: "CA-261216-ECEU5N"
+id: "ae7c10ba-cde1-4f31-abab-da8f6c194aae"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-16T20:30:31.336544Z"

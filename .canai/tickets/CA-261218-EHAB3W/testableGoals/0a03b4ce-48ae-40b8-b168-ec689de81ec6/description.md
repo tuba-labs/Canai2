@@ -1,0 +1,1 @@
+Replaying a saved reply or retrying an exchange does not duplicate entries or bypass previous review decisions.

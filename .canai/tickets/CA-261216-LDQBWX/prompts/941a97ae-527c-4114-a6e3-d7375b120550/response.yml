@@ -1,0 +1,13 @@
+ticketId: "CA-261216-LDQBWX"
+id: "941a97ae-527c-4114-a6e3-d7375b120550"
+successfullyCalled: true
+timestamp: "2026-12-16T22:52:59.5465357Z"
+tokenUse:
+  inputTokens: 3615732
+  cachedInputTokens: 3525682
+  outputTokens: 9850
+timing:
+  elapsedMs: 430974
+  testMs: 206466
+  commandMs: 7034
+  modelMs: 185235

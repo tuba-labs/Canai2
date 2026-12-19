@@ -1,0 +1,9 @@
+ticketId: "CA-261216-AYDVDJ"
+id: "2dcdd62d-249d-44be-8d47-1af82b33b56c"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-16T20:49:22.8431993Z"

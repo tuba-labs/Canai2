@@ -1,0 +1,13 @@
+ticketId: "CA-261218-CX74H6"
+id: "b9d6002d-52e9-48f5-8786-a5077da647ae"
+successfullyCalled: true
+timestamp: "2026-12-18T23:41:35.128158Z"
+tokenUse:
+  inputTokens: 543328
+  cachedInputTokens: 489508
+  outputTokens: 3321
+timing:
+  elapsedMs: 95575
+  testMs: 0
+  commandMs: 4682
+  modelMs: 80564

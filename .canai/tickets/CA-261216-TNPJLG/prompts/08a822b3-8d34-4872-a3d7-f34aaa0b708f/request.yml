@@ -1,0 +1,9 @@
+ticketId: "CA-261216-TNPJLG"
+id: "08a822b3-8d34-4872-a3d7-f34aaa0b708f"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-16T22:40:37.2495492Z"

@@ -1,0 +1,1 @@
+Human approval, rejection and stale-review protection continue to work after migration.

@@ -1,0 +1,21 @@
+id: "CA-261218-8MYHGQ"
+version: 1
+title: "Add the checkbox we have in todo and manual test to investigations"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-18T23:51:13.5215221Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

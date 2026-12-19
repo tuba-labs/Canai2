@@ -1,0 +1,80 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+Design only. Read ticket, goals, comments, memories, relevant referenced files and prior answers. Design against the pinned checkout in operation.sourceRef. New tickets start from testingBranch. Resolve attachment and memory paths from operation.boardCheckout. Identify ticket dependencies affecting integration.
+For blocking decisions, ask independently answerable questions in one ordered round. Otherwise return a concise Markdown design covering approach, affected components and verification of observable behavior.
+
+## Final reply (design-v1)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","designDocument"],"properties":{"outcome":{"const":"designed"},"designDocument":{"type":"string","pattern":"\\S"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingBranch: `test`
+id: "CA-261218-B36BPE"
+title: "Provide a read-only MCP server for Product knowledge and Lessons"
+description: |-
+  Expose one logically isolated MCP service per connected board. Allow agents to retrieve complete Product knowledge entries and Lessons using stable IDs, list the shared categories and search knowledge by text, category and kind. Agents must be able to discover categories outside those assigned to their current ticket.
+
+  Provide tools equivalent to get_product_knowledge, get_lesson, list_categories and search_knowledge. Search results should be bounded and include enough information to choose which entries to load, including ID, kind, summary, categories and available provenance.
+
+  Reuse the board catalog services and support reading a specific board knowledge revision so that an agent can retrieve the content referenced by its supplied context. Exclude pending, rejected and unmerged material. Preserve the distinction between approved Product knowledge and advisory Lessons.
+
+  Select a supported transport and authentication arrangement during design that works for Canai-managed Codex runs and repository-configured clients. Keep board selection isolated, connection details portable and credentials outside repository content. Expose no mutation tools or arbitrary filesystem access.
+
+  Depends on CA-261218-H2YSXB.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261218-B36BPE"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "prompts"
+- "workflow"
+testableGoals:
+- "An MCP client can discover and invoke the knowledge lookup, category listing and\
+  \ search tools."
+- "Looking up a valid ID returns the complete entry with its correct kind, categories\
+  \ and available provenance."
+- "Searching another category discovers relevant entries outside the current ticket's\
+  \ assigned categories."
+- "A request pinned to an earlier knowledge revision retrieves the matching historical\
+  \ content after a later edit."
+- "Pending and rejected Product knowledge proposals and unpublished Lessons are absent\
+  \ from MCP results."
+- "An unknown ID or unauthorized board request produces a controlled response without\
+  \ disclosing another board's data."
+- "The advertised MCP tools cannot create, edit or delete knowledge or execute arbitrary\
+  \ filesystem operations."
+attachments: []
+status: "RUNNING"
+ticketSubState: "DESIGNING"
+memories:
+  facts: []
+  references: []
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "5 minutes"
+lastEditedAgo: "2 seconds"
+
+operation:
+  progress: null
+  sourceRef: "8d5ff1075c5255213101568bc5cbfe06d4a4a3a2"
+  targetRef: null
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: "C:\\Users\\pette\\.canai\\boards\\canai\\checkout"
+

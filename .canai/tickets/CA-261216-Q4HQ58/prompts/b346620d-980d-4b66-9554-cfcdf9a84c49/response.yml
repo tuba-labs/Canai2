@@ -1,0 +1,13 @@
+ticketId: "CA-261216-Q4HQ58"
+id: "b346620d-980d-4b66-9554-cfcdf9a84c49"
+successfullyCalled: true
+timestamp: "2026-12-17T00:16:35.271Z"
+tokenUse:
+  inputTokens: 1786502
+  cachedInputTokens: 1733540
+  outputTokens: 7042
+timing:
+  elapsedMs: 293027
+  testMs: 148923
+  commandMs: 2554
+  modelMs: 127214

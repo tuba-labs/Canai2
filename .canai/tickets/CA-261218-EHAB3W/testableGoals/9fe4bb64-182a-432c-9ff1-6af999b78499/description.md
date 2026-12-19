@@ -1,0 +1,1 @@
+Invalid operations, conflicting category assignments and invalid update targets are rejected without partial catalog mutations.

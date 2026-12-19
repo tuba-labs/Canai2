@@ -1,0 +1,9 @@
+ticketId: "CA-261216-NA5K8G"
+id: "b26a6b52-ada2-4cca-b147-20b4016a2f02"
+type: "DESIGN"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+timestamp: "2026-12-16T23:08:23.0540846Z"

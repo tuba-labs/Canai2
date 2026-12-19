@@ -1,0 +1,13 @@
+{
+  "title": "Show Running as a swimlane or as the first or last board column",
+  "text": "Add a dropdown for Running placement with three options named Swimlane, Firstcolumn, and Lastcolumn. Default to the existing Running swimlane. Firstcolumn places Running before all other board columns. Lastcolumn places it after them. Switching placement keeps the same tickets in a single Running group and preserves their statuses.",
+  "designEngine": {"harness": "codex", "model": "gpt-6.2-astra", "effort": "MAX"},
+  "implementationEngine": {"harness": "codex", "model": "gpt-6.2-sol", "effort": "MAX"},
+  "proposedTestableGoals": [
+    "By default, the dropdown shows Swimlane and the board displays the existing Running swimlane.",
+    "Selecting Firstcolumn replaces the Running swimlane with a column before all other board columns.",
+    "Selecting Lastcolumn replaces the Running swimlane with a column after all other board columns.",
+    "From either column placement, selecting Swimlane restores the Running swimlane with each original ticket shown once and its status preserved."
+  ],
+  "categories": ["Board layout"]
+}

@@ -1,0 +1,1 @@
+And add a mass action "Archive" in the columns hamburger menu

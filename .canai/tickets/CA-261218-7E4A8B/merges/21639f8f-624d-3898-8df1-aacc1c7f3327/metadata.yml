@@ -1,0 +1,9 @@
+ticketId: "CA-261218-7E4A8B"
+id: "21639f8f-624d-3898-8df1-aacc1c7f3327"
+source: "77f455fbd428206f2e8a8c1ec07952fa1e16f953"
+inputs:
+  sourceBranch: "canai/CA-261218-7E4A8B"
+  source: "77f455fbd428206f2e8a8c1ec07952fa1e16f953"
+  targetBranch: "test"
+  target: "cb7d70bfe787e08cbea103cf6a44353ce3d5106b"
+verified: "bcd9b3a3dd826c0787ae82cb1cf15bd1b1fabe0e"

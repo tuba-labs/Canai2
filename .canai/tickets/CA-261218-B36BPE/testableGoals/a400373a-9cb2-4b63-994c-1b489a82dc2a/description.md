@@ -1,0 +1,1 @@
+An MCP client can discover and invoke the knowledge lookup, category listing and search tools.

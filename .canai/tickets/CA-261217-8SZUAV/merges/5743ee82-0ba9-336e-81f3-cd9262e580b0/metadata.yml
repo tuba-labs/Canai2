@@ -1,0 +1,9 @@
+ticketId: "CA-261217-8SZUAV"
+id: "5743ee82-0ba9-336e-81f3-cd9262e580b0"
+source: "7d98e9d82f1e3d954419b435b091e9f66a4da093"
+inputs:
+  sourceBranch: "canai/CA-261217-8SZUAV"
+  source: "7d98e9d82f1e3d954419b435b091e9f66a4da093"
+  targetBranch: "test"
+  target: "bca987876f751278b3fdcad2a75eb8cf203c5f4a"
+verified: "ddd6bd4cbbd528fa4afbeae1559bb1876bf25749"

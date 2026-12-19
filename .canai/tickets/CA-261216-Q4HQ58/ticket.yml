@@ -1,0 +1,21 @@
+id: "CA-261216-Q4HQ58"
+version: 7
+title: "Add progress to ticketview in running"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: false
+created: "2026-12-16T23:56:38.128708Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

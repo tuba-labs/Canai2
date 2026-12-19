@@ -1,0 +1,1 @@
+When the harness sends us a table it is rendered as raw text in the chat window

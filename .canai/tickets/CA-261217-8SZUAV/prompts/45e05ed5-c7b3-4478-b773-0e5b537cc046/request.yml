@@ -1,0 +1,9 @@
+ticketId: "CA-261217-8SZUAV"
+id: "45e05ed5-c7b3-4478-b773-0e5b537cc046"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-17T22:21:20.234508Z"

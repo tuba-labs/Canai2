@@ -1,0 +1,9 @@
+ticketId: "CA-261216-JAKWBG"
+id: "9cd086e3-e484-4726-97e8-f776521031ca"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-16T21:57:22.7926823Z"

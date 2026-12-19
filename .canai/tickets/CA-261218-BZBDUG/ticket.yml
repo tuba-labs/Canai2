@@ -1,0 +1,21 @@
+id: "CA-261218-BZBDUG"
+version: 1
+title: "Provide a count at the header level of the running tickets as well"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-18T23:50:00.1821574Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

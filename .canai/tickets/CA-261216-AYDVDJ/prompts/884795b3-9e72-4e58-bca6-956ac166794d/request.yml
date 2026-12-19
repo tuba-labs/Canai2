@@ -1,0 +1,9 @@
+ticketId: "CA-261216-AYDVDJ"
+id: "884795b3-9e72-4e58-bca6-956ac166794d"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-16T20:54:10.9572201Z"

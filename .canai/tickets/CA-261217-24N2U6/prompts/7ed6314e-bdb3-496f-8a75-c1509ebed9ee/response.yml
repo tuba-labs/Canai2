@@ -1,0 +1,13 @@
+ticketId: "CA-261217-24N2U6"
+id: "7ed6314e-bdb3-496f-8a75-c1509ebed9ee"
+successfullyCalled: true
+timestamp: "2026-12-17T00:39:35.2730988Z"
+tokenUse:
+  inputTokens: 646721
+  cachedInputTokens: 621198
+  outputTokens: 2485
+timing:
+  elapsedMs: 155780
+  testMs: 104486
+  commandMs: 1817
+  modelMs: 41096

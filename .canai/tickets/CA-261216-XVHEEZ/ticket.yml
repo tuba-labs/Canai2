@@ -1,0 +1,21 @@
+id: "CA-261216-XVHEEZ"
+version: 6
+title: "Codex quota at the top"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-16T21:51:58.1279418Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

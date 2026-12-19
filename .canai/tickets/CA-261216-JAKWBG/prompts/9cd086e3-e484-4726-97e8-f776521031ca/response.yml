@@ -1,0 +1,13 @@
+ticketId: "CA-261216-JAKWBG"
+id: "9cd086e3-e484-4726-97e8-f776521031ca"
+successfullyCalled: true
+timestamp: "2026-12-16T22:02:27.9917555Z"
+tokenUse:
+  inputTokens: 1682270
+  cachedInputTokens: 1630840
+  outputTokens: 5909
+timing:
+  elapsedMs: 305145
+  testMs: 185277
+  commandMs: 6450
+  modelMs: 103894

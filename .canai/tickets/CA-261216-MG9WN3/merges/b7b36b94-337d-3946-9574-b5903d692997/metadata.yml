@@ -1,0 +1,10 @@
+ticketId: "CA-261216-MG9WN3"
+id: "b7b36b94-337d-3946-9574-b5903d692997"
+source: "11c9771387b8f2dff35346c7c21cdad4a6e40bd9"
+inputs:
+  sourceBranch: "canai/CA-261216-MG9WN3"
+  source: "11c9771387b8f2dff35346c7c21cdad4a6e40bd9"
+  targetBranch: "test"
+  target: "75d70a818a62e2e2e8348d75e6cc092f474facb5"
+verified: "c5679114d10a6b4a20ea1be6cb99bba4281e557f"
+reworkExchange: "855de013-975a-486e-b7ca-84ad99db1e5c"

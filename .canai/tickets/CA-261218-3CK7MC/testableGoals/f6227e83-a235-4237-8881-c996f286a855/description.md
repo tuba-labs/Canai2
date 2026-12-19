@@ -1,0 +1,1 @@
+MCP responses exclude private conversations, raw prompt history and execution logs.

@@ -1,0 +1,13 @@
+ticketId: "CA-261218-3CK7MC"
+id: "6643d15e-6a77-4dd6-8874-212aa15f12b9"
+successfullyCalled: true
+timestamp: "2026-12-18T23:38:53.2254059Z"
+tokenUse:
+  inputTokens: 618089
+  cachedInputTokens: 553689
+  outputTokens: 4366
+timing:
+  elapsedMs: 127478
+  testMs: 0
+  commandMs: 6692
+  modelMs: 108022

@@ -1,0 +1,1 @@
+Render them the same as in todo board for created tickets, just with a blank ticket id. Have user have to click it to read details. From chat users have a button bar below each ticket with mark ready and skip design checbkoxes and Register ticket button. They can also click into the ticket and create it from there

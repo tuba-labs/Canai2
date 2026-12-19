@@ -1,0 +1,1 @@
+Read-only and write-capable harness runs retain their existing access and scheduling behaviour.

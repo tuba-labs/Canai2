@@ -1,0 +1,20 @@
+id: "CA-261218-2J2QLC"
+version: 4
+title: "Stream AI responses live in investigation chat"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: false
+created: "2026-12-18T23:54:12.3915108Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,78 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+Design only. Read ticket, goals, comments, memories, relevant referenced files and prior answers. Design against the pinned checkout in operation.sourceRef. New tickets start from testingBranch. Resolve attachment and memory paths from operation.boardCheckout. Identify ticket dependencies affecting integration.
+For blocking decisions, ask independently answerable questions in one ordered round. Otherwise return a concise Markdown design covering approach, affected components and verification of observable behavior.
+
+## Final reply (design-v1)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","designDocument"],"properties":{"outcome":{"const":"designed"},"designDocument":{"type":"string","pattern":"\\S"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingBranch: `test`
+id: "CA-261218-H2YSXB"
+title: "Commit and synchronize board data independently of source development"
+description: |-
+  Add background Git synchronization for the canai-board checkout. Keep local ticket and knowledge transactions authoritative for immediate application operations. Create consistent local Git checkpoints and synchronize completed changes with the connected repository independently of application merges and releases.
+
+  Include tickets, archived tickets, Product knowledge, Lessons, categories and durable review records. Coordinate synchronization with existing ticket locks and transaction boundaries so that partial edits and interrupted transactions cannot enter a published snapshot. Serialize publication for each board, preserve pending work across restart and use the existing remote authentication contracts.
+
+  Keep execution leases, transaction journals, verbose harness logs, private investigation conversations, credentials and machine-specific configuration out of board history. Resolve the sharing and retention policy for ticket attachments and exact prompt exchanges during design, including repository size, reader access and recoverability. Preserve complete local ticket data and avoid publishing broken references or silently discarding records.
+
+  Handle remote outages and divergent histories without overwriting concurrent changes. Report synchronization failures and conflicts in Problems. Refresh the affected ticket and knowledge caches after applying external changes.
+
+  Depends on CA-261218-8YWVQV.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261218-H2YSXB"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "workflow"
+testableGoals:
+- "Completed ticket and knowledge edits produce recoverable board branch history without\
+  \ advancing testing or deployment branches."
+- "A temporary remote outage allows local ticket edits, interview answers and knowledge\
+  \ changes to continue."
+- "Pending synchronization survives a restart and eventually publishes successfully\
+  \ without duplicate changes."
+- "Interrupted ticket transactions, execution leases, private conversations and verbose\
+  \ logs are absent from published board snapshots."
+- "Concurrent remote changes are preserved or reported as conflicts without an unconditional\
+  \ overwrite."
+- "A fresh board checkout restores synchronized tickets and knowledge with consistent\
+  \ associations and the agreed attachment and exchange policy."
+- "An external board update refreshes listings, knowledge results and storage Problems."
+attachments: []
+status: "RUNNING"
+ticketSubState: "DESIGNING"
+memories:
+  facts: []
+  references: []
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "5 minutes"
+lastEditedAgo: "1 second"
+
+operation:
+  progress: null
+  sourceRef: "8d5ff1075c5255213101568bc5cbfe06d4a4a3a2"
+  targetRef: null
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: "C:\\Users\\pette\\.canai\\boards\\canai\\checkout"
+

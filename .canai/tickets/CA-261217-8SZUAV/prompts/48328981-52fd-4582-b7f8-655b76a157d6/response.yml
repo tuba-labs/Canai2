@@ -1,0 +1,13 @@
+ticketId: "CA-261217-8SZUAV"
+id: "48328981-52fd-4582-b7f8-655b76a157d6"
+successfullyCalled: true
+timestamp: "2026-12-17T22:21:14.62852Z"
+tokenUse:
+  inputTokens: 1487866
+  cachedInputTokens: 1443484
+  outputTokens: 6339
+timing:
+  elapsedMs: 281062
+  testMs: 175803
+  commandMs: 3221
+  modelMs: 85345

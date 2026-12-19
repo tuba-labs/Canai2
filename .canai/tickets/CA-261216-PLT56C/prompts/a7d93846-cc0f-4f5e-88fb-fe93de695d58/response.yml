@@ -1,0 +1,13 @@
+ticketId: "CA-261216-PLT56C"
+id: "a7d93846-cc0f-4f5e-88fb-fe93de695d58"
+successfullyCalled: true
+timestamp: "2026-12-17T00:33:31.1742648Z"
+tokenUse:
+  inputTokens: 4777497
+  cachedInputTokens: 4662358
+  outputTokens: 20207
+timing:
+  elapsedMs: 587677
+  testMs: 171525
+  commandMs: 11384
+  modelMs: 368984

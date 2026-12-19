@@ -1,0 +1,22 @@
+id: "CA-261216-NA5K8G"
+version: 6
+title: "Show a progress bar and live Codex updates during synchronous actions such\
+  \ as AI rewrite"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: false
+created: "2026-12-16T22:36:31.1599943Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

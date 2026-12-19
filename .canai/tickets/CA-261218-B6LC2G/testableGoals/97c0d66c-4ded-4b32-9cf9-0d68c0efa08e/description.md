@@ -1,0 +1,1 @@
+The Knowledge pages retain consistent board navigation, alignment and accessible empty and error states.

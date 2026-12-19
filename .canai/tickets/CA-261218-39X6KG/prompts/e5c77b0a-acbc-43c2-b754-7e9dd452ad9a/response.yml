@@ -1,0 +1,13 @@
+ticketId: "CA-261218-39X6KG"
+id: "e5c77b0a-acbc-43c2-b754-7e9dd452ad9a"
+successfullyCalled: true
+timestamp: "2026-12-18T23:20:48.3978046Z"
+tokenUse:
+  inputTokens: 871083
+  cachedInputTokens: 835979
+  outputTokens: 2436
+timing:
+  elapsedMs: 294922
+  testMs: 239839
+  commandMs: 3517
+  modelMs: 41337

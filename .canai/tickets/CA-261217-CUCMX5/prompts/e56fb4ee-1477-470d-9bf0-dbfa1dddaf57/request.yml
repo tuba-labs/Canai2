@@ -1,0 +1,9 @@
+ticketId: "CA-261217-CUCMX5"
+id: "e56fb4ee-1477-470d-9bf0-dbfa1dddaf57"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-17T22:32:24.0523306Z"

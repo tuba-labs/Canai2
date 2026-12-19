@@ -1,0 +1,1 @@
+Selecting Lastcolumn replaces the Running swimlane with a column after all other board columns.

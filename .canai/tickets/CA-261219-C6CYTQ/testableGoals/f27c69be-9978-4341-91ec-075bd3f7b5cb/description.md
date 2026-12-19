@@ -1,0 +1,1 @@
+To do tickets support viewing and editing dependencies. Invalid links are rejected and old tickets still open.

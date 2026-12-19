@@ -1,0 +1,13 @@
+ticketId: "CA-261217-GSA6ME"
+id: "95365402-7fb1-446e-aaf0-362d78887939"
+successfullyCalled: true
+timestamp: "2026-12-17T21:42:59.8176677Z"
+tokenUse:
+  inputTokens: 491428
+  cachedInputTokens: 466415
+  outputTokens: 2099
+timing:
+  elapsedMs: 173004
+  testMs: 119356
+  commandMs: 1551
+  modelMs: 44499

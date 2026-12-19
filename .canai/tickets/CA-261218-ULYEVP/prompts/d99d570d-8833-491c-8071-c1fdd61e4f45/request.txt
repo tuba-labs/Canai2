@@ -1,0 +1,81 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+Design only. Read ticket, goals, comments, memories, relevant referenced files and prior answers. Design against the pinned checkout in operation.sourceRef. New tickets start from testingBranch. Resolve attachment and memory paths from operation.boardCheckout. Identify ticket dependencies affecting integration.
+For blocking decisions, ask independently answerable questions in one ordered round. Otherwise return a concise Markdown design covering approach, affected components and verification of observable behavior.
+
+## Final reply (design-v1)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","designDocument"],"properties":{"outcome":{"const":"designed"},"designDocument":{"type":"string","pattern":"\\S"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingBranch: `test`
+id: "CA-261218-ULYEVP"
+title: "Render Product knowledge facts and ID-based knowledge references in agent\
+  \ context"
+description: |-
+  Update ticket prompt generation to supply the current ticket directly, including its existing comments, goals, design and interview context. Automatically select relevant Product knowledge through ticket categories and direct associations, and select relevant Lessons through the same categories.
+
+  Keep Product knowledge facts inline as complete text. Preserve the existing fact classification threshold of fewer than 200 Unicode code points. Represent longer Product knowledge entries and Lessons with stable IDs and summaries that the agent can resolve through MCP. Do not expose knowledge storage paths. Deduplicate overlapping category and direct selections and use deterministic ordering.
+
+  Provide clearly separated Product knowledge and Lessons sections, including corresponding template variables, field selections, placeholder help and examples. Retain compatibility for existing board and application prompt overrides through the established template upgrade mechanism.
+
+  Record the knowledge revision used for each rendered invocation using the existing optional contextRevision field. Ensure MCP retrieval resolves that revision. A resumed invocation may use newly available knowledge while retaining its existing source checkout. Keep ordinary prompt previews free of ticket history mutations.
+
+  Depends on CA-261218-7E4A8B.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261218-ULYEVP"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "prompts"
+- "workflow"
+testableGoals:
+- "The current ticket and its selected context remain available directly in design\
+  \ and implementation prompts."
+- "A 199-code-point Product knowledge entry appears in full, while a 200-code-point\
+  \ entry appears as an ID and summary."
+- "Relevant Lessons appear separately as IDs and summaries without embedding their\
+  \ full bodies."
+- "An entry selected through multiple categories and a direct ticket association appears\
+  \ exactly once."
+- "No knowledge reference contains a local or repository file path."
+- "A saved execution exchange records the knowledge revision and its MCP lookups return\
+  \ the content represented by that invocation."
+- "Existing custom prompt templates can be upgraded without discarding their reviewed\
+  \ overrides."
+- "Prompt rendering and preview tests leave ticket history unchanged."
+attachments: []
+status: "RUNNING"
+ticketSubState: "DESIGNING"
+memories:
+  facts: []
+  references: []
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "51 seconds"
+lastEditedAgo: "2 seconds"
+
+operation:
+  progress: null
+  sourceRef: "8d5ff1075c5255213101568bc5cbfe06d4a4a3a2"
+  targetRef: null
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: "C:\\Users\\pette\\.canai\\boards\\canai\\checkout"
+

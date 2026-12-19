@@ -1,0 +1,1 @@
+Conflicting copies or unfinished ticket transactions are reported without silently overwriting either generation.

@@ -1,0 +1,1 @@
+Selecting Firstcolumn replaces the Running swimlane with a column before all other board columns.

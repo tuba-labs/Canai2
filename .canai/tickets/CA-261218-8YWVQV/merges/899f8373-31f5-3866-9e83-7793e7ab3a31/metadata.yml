@@ -1,0 +1,9 @@
+ticketId: "CA-261218-8YWVQV"
+id: "899f8373-31f5-3866-9e83-7793e7ab3a31"
+source: "93cfefeb324e5ae556140fae85a3806281a48c7a"
+inputs:
+  sourceBranch: "canai/CA-261218-8YWVQV"
+  source: "93cfefeb324e5ae556140fae85a3806281a48c7a"
+  targetBranch: "test"
+  target: "8820ac964e017c14ad05b98bf08b246562c70906"
+verified: "720e3adb3b300516c44cfb3b07dbe4fa52c247f0"

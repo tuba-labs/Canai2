@@ -1,0 +1,13 @@
+ticketId: "CA-261216-AYDVDJ"
+id: "2dcdd62d-249d-44be-8d47-1af82b33b56c"
+successfullyCalled: true
+timestamp: "2026-12-16T20:54:06.5109305Z"
+tokenUse:
+  inputTokens: 1065480
+  cachedInputTokens: 1022916
+  outputTokens: 5735
+timing:
+  elapsedMs: 283597
+  testMs: 185006
+  commandMs: 2618
+  modelMs: 86798

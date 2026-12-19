@@ -1,0 +1,8 @@
+ticketId: "CA-261218-EHAB3W"
+id: "ce6e2847-9353-43c8-8f62-dd1a22d8f0e6"
+type: "DESIGN"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-18T23:36:39.4934138Z"

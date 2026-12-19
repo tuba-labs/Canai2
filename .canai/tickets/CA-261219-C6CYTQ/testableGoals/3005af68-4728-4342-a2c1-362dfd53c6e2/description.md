@@ -1,0 +1,1 @@
+For A → B → C, B and C cannot start or pin source early. Each first checkout contains all its verified prerequisites.

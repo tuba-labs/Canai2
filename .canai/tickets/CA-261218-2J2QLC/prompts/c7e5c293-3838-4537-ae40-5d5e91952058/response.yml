@@ -1,0 +1,13 @@
+ticketId: "CA-261218-2J2QLC"
+id: "c7e5c293-3838-4537-ae40-5d5e91952058"
+successfullyCalled: true
+timestamp: "2026-12-18T23:59:12.1544699Z"
+tokenUse:
+  inputTokens: 1167466
+  cachedInputTokens: 1101528
+  outputTokens: 6095
+timing:
+  elapsedMs: 187807
+  testMs: 0
+  commandMs: 9418
+  modelMs: 156018

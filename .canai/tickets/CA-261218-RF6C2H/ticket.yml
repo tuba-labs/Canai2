@@ -1,0 +1,21 @@
+id: "CA-261218-RF6C2H"
+version: 1
+title: " Sort investigations in board by last message received"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-18T23:48:56.3893568Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

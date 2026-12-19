@@ -1,0 +1,19 @@
+id: "CA-261218-CX74H6"
+version: 6
+title: "Introduce Lessons with a shared knowledge category catalog"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: false
+created: "2026-12-18T23:35:47.0615082Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

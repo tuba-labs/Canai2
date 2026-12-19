@@ -1,0 +1,1 @@
+Repeating the action when configuration is current creates no additional commit.

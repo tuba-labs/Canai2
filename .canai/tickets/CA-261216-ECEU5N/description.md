@@ -1,0 +1,1 @@
+Add a dropdown for Running placement with three options named Swimlane, Firstcolumn, and Lastcolumn. Default to the existing Running swimlane. Firstcolumn places Running before all other board columns. Lastcolumn places it after them. Switching placement keeps the same tickets in a single Running group and preserves their statuses.

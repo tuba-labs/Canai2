@@ -1,0 +1,9 @@
+ticketId: "CA-261216-YCW48M"
+id: "350911e9-e693-427c-98c7-411cceac6f9e"
+type: "DESIGN"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-astra"
+  effort: "MAX"
+timestamp: "2026-12-16T20:33:30.6187823Z"

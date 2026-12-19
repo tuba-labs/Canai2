@@ -1,0 +1,5 @@
+Give each connected repository two permanent checkouts. Keep the source checkout on the configured testing branch, currently test, and introduce a separate checkout for an independent branch named canai-board. This branch owns persistent Canai board data and must never participate in application merges or releases.
+
+Extend BoardBaseService, BoardBaseStore and the existing Git integration contracts to resolve the two locations explicitly. Support new connections, existing registrations and repositories that already have a canai-board branch. Initialize an independent history when the branch is absent.
+
+Preserve existing source checkout locations where practical. Keep ticket workspaces independent, retain their pinned starting commits and preserve existing Git authentication boundaries. Prevent testing and deployment branch settings from selecting canai-board. Keep unrelated settings, prompt overrides and investigation storage unchanged unless relocation is necessary for the separation.

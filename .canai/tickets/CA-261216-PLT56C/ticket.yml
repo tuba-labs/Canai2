@@ -1,0 +1,21 @@
+id: "CA-261216-PLT56C"
+version: 9
+title: "Change ticket view in manual test column"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: false
+created: "2026-12-16T23:55:03.8574923Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

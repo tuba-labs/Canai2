@@ -1,0 +1,1 @@
+Unchecked tickets retain their existing test results after bulk approval.

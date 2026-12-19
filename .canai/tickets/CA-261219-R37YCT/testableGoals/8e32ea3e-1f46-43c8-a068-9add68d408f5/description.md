@@ -1,0 +1,1 @@
+Tickets registered or made ready during a pending restart remain persisted without starting execution until the restarted instance resumes scheduling.

@@ -1,0 +1,9 @@
+ticketId: "CA-261218-39X6KG"
+id: "b4a37d03-f98c-36ab-bc61-5480ddc33fd4"
+source: "a8e44e481feb8cca795e9b525b746ccf156324c2"
+inputs:
+  sourceBranch: "canai/CA-261218-39X6KG"
+  source: "a8e44e481feb8cca795e9b525b746ccf156324c2"
+  targetBranch: "test"
+  target: "51b0adfa5d3e08ae5b3cc101bd1ffc6d54123b9c"
+verified: "8d5ff1075c5255213101568bc5cbfe06d4a4a3a2"

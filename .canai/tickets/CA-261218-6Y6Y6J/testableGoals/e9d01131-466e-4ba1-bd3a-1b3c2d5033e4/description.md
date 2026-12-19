@@ -1,0 +1,1 @@
+Local Git fixture tests verify successful publication, stale-head protection and recovery following an interrupted publication.

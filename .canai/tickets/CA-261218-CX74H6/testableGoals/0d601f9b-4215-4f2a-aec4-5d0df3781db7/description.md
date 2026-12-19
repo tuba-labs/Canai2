@@ -1,0 +1,1 @@
+Deleting a lesson leaves unrelated categories, entries and tickets intact.

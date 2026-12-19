@@ -1,0 +1,1 @@
+Changing a lesson leaves Product knowledge and its review history untouched.

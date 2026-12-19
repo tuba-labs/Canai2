@@ -1,0 +1,9 @@
+ticketId: "CA-261216-NA5K8G"
+id: "8d596ba8-9490-456b-952f-984ff50c8092"
+type: "TICKET_REWRITE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+timestamp: "2026-12-16T22:35:59.7703389Z"

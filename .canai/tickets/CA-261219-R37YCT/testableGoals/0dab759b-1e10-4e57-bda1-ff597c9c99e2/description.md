@@ -1,0 +1,1 @@
+Already-open pages display an application-wide pending notice with accurate information about remaining work, followed by a prominent restarting notice when mutations are disabled.

@@ -1,0 +1,1 @@
+{"outcome":"merged","summary":"Resolved app.css conflict. Preserved shared Running cards, mobile stacking and To do deletion guard. Verified refs. Maven passed 272 tests, skipped one due to symlink permissions. Checkstyle clean. All 77 browser fixture checks passed. Git index writes restricted. Resolved files left for Canai to commit.","commits":[]}

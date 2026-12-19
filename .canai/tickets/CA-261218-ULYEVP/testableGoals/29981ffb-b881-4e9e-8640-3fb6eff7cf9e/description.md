@@ -1,0 +1,1 @@
+A saved execution exchange records the knowledge revision and its MCP lookups return the content represented by that invocation.

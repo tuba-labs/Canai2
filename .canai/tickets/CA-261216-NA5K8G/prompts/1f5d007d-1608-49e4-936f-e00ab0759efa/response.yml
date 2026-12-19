@@ -1,0 +1,13 @@
+ticketId: "CA-261216-NA5K8G"
+id: "1f5d007d-1608-49e4-936f-e00ab0759efa"
+successfullyCalled: true
+timestamp: "2026-12-16T23:31:48.5604721Z"
+tokenUse:
+  inputTokens: 7902924
+  cachedInputTokens: 7785853
+  outputTokens: 21981
+timing:
+  elapsedMs: 1220184
+  testMs: 781940
+  commandMs: 174317
+  modelMs: 215909

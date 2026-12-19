@@ -1,0 +1,9 @@
+ticketId: "CA-261216-Q4HQ58"
+id: "88eb221c-0d6f-390c-a8f9-d02f632deab0"
+source: "6e6195d0e56f4411a1fd1c5439321bcb6d03d2bb"
+inputs:
+  sourceBranch: "canai/CA-261216-Q4HQ58"
+  source: "6e6195d0e56f4411a1fd1c5439321bcb6d03d2bb"
+  targetBranch: "test"
+  target: "c5679114d10a6b4a20ea1be6cb99bba4281e557f"
+verified: "c518bd4e5fd358905d269227bcad7db05749bd63"

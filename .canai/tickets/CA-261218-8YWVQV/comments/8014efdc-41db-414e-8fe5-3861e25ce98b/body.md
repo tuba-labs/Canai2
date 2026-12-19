@@ -1,0 +1,1 @@
+Codex completed this ticket in dependency order while Canai was stopped. Source 93cfefeb324e5ae556140fae85a3806281a48c7a was merged into test as 720e3adb3b300516c44cfb3b07dbe4fa52c247f0. Verified together with the chain ending in CA-261218-ULYEVP. Unit, style and targeted integration checks passed. Ready for manual testing. Earlier execution attempts are preserved in history.

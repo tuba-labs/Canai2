@@ -1,0 +1,1 @@
+A restart with no active work, or with the ticket engine disabled, proceeds without waiting unnecessarily.

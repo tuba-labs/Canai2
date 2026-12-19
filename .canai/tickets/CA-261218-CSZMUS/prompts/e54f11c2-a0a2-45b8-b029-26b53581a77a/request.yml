@@ -1,0 +1,8 @@
+ticketId: "CA-261218-CSZMUS"
+id: "e54f11c2-a0a2-45b8-b029-26b53581a77a"
+type: "DESIGN"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-18T23:38:58.3716843Z"

@@ -1,0 +1,1 @@
+Empty collections complete normally without producing suggestions or lessons.

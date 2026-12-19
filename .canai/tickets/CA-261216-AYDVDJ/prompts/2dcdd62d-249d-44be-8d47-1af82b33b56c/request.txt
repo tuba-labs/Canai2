@@ -1,0 +1,92 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+Implement the design and active goals. Check the prepared ticket branch against branchName and HEAD against operation.sourceRef before editing. New branches start from deploymentBranch. On mismatch, stop and report failure.
+Resolve attachment paths from operation.boardCheckout. Keep all changes on the ticket branch. If Git writes are restricted, leave reviewed files for Canai to commit. No integration, push or deployment.
+Run relevant checks. Summarize changes, results and open issues for the tester. Human acceptance stays separate.
+
+## Final reply (implementation-v3)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","summary"],"properties":{"outcome":{"const":"implemented"},"summary":{"type":"string","pattern":"\\S"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+deploymentBranch: `deploy`
+id: "CA-261216-AYDVDJ"
+title: "Skip designstep"
+description: "Add a **Skip design** checkbox to the ticket registration form, to the\
+  \ right of **Mark ready**. Unchecked by default.\r\n\r\nWhen enabled:\r\n\r\n- Persist\
+  \ the choice on the ticket.\r\n- Skip the design step entirely, including design\
+  \ hooks and the design engine availability check.\r\n- Proceed directly to implementation\
+  \ when the ticket is ready.\r\n\r\nUpdate the existing implementation prompt to\
+  \ instruct Codex to determine the implementation approach from the ticket context\
+  \ when `designDocument` is null.\r\n\r\nKeep the existing workflow unchanged for\
+  \ tickets without this option enabled. Existing tickets default to design enabled."
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261216-AYDVDJ"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MAX"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MEDIUM"
+categories:
+- "prompt"
+- "workflow"
+testableGoals: []
+attachments: []
+status: "RUNNING"
+ticketSubState: "IMPLEMENTING"
+memories:
+  facts: []
+  references: []
+designDocument: |-
+  ## Registration and persistence
+
+  Add **Skip design** immediately right of **Mark ready** in `register.html`. Group both controls in a wrapping row using existing toggle styles. Default unchecked, independently of readiness. Preserve the selection on validation errors and editable To do tickets. Reset on fresh registration.
+
+  Carry `skipDesign` through `TicketRegistrationForm`, `TicketDraft`, `TicketDbo`, `TicketMetadata` and `FileTickets.edit`. Persist it in `ticket.yml` through existing versioned transactions. In `TicketHeaders.load`, supply `false` for missing legacy fields before strict YAML binding. Preserve both engine selections and explicit AI Rewrite behavior.
+
+  ## Workflow
+
+  Share initial-step selection between `BoardTicketQueue` and `BoardTicketWorkflow.begin` through `TicketWorkEligibility`.
+
+  - Ready tickets with `skipDesign` require only the implementation harness. Claim directly into `RUNNING/IMPLEMENTING`, consuming readiness in the same save.
+  - Other tickets retain the existing design availability check and `RUNNING/DESIGNING` transition.
+  - Preserve deployment checkout initialization, leases and version checks. Existing substate dispatch bypasses `TicketDesign`, both design hooks, design exchanges and `design.md` creation. Implementation hooks, interviews, retries, integration and testing continue normally.
+
+  ## Prompts
+
+  Update bundled `implementation.md` and `implementation-resume.md`. Follow the supplied design when present. When `designDocument` is null, determine the implementation approach from ticket context, active goals and repository code, respecting saved progress and feedback. Existing `${fullTicket}` already supplies nullable design content. Preserve contracts and override inheritance.
+
+  ## Integration and verification
+
+  Baseline `53139d2`. No blocking ticket dependencies identified. Coordinate shared stylesheet and controller-test changes with `CA-261216-22CTHE` and `CA-261216-ECEU5N`, and To do editor changes with `CA-261216-BWU5JK`.
+
+  - Verify checkbox placement, defaults, validation redisplay, editing, persistence and legacy reads.
+  - With design unavailable and implementation available, verify a skipped ticket waits until ready, starts implementation directly, runs implementation hooks only and reaches Test without design history or a design file. Verify unavailable implementation blocks startup.
+  - Verify ordinary and legacy tickets retain design-first behavior. Test rendered prompts with and without a design, including resume after an interview.
+
+  Run `.\mvnw.cmd test` and `.\mvnw.cmd checkstyle:check` after implementation. Tests unrun for this design-only step.
+interviewRounds: []
+comments: []
+createdAgo: "20 minutes"
+lastEditedAgo: "0 seconds"
+
+operation:
+  progress: null
+  sourceRef: "53139d2f036d83bd507d516c90938c90505d5ef0"
+  targetRef: null
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: "C:\\Users\\pette\\.canai\\boards\\canai\\checkout"
+

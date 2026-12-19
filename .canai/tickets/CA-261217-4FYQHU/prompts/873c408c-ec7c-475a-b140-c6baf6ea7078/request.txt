@@ -1,0 +1,85 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261217-4FYQHU"
+title: "Restore AI memory proposals and inline human approval"
+description: "Have Codex propose reusable memories as part of its normal implementation\
+  \ response. No separate AI review step or additional AI invocation.\r\n\r\n### Implementation\r\
+  \n\r\n- Update both implementation and implementation-resume prompts and their structured\
+  \ response contracts.\r\n- Support proposed new memories and updates to existing\
+  \ memories.\r\n- Encourage useful architectural knowledge, conventions, recurring\
+  \ pitfalls and discoveries that benefit future tickets.\r\n- Avoid duplicates and\
+  \ ticket-specific information with no lasting value.\r\n- Return an empty proposal\
+  \ list when nothing useful was discovered.\r\n\r\n### Human approval\r\n\r\n- Display\
+  \ proposals directly on the ticket during Manual test.\r\n- Allow humans to accept,\
+  \ edit before accepting, or reject individual proposals.\r\n- Only accepted proposals\
+  \ become available to future AI runs.\r\n- Reuse the existing memory proposal infrastructure\
+  \ and review interface where practical.\r\n- Unreviewed proposals must never block\
+  \ ticket processing or releases.\r\n\r\n### History and tracking\r\n\r\n- Permanently\
+  \ retain accepted and rejected proposals.\r\n- Record the originating ticket, original\
+  \ proposal, final accepted content, decision and timestamp.\r\n- Add a History tab\
+  \ to Memories.\r\n- Display **Reviewed memories** on Manual test tickets, showing\
+  \ reviewed versus total proposals.\r\n- Reviewed means accepted plus rejected.\r\
+  \n- Prevent duplicate proposals following retries or interrupted execution.\r\n\
+  - Preserve history when tickets are archived.\r\n\r\n### Verification\r\n\r\n- Maintain\
+  \ compatibility with previously recorded implementation responses.\r\n- Add automated\
+  \ tests covering the complete proposal lifecycle.\r\n- Add representative pending,\
+  \ accepted and rejected proposals to the demo board.\r\n\r\n\r\n\r\nmemories are\
+  \ supposed to be things that a future impl care about that might not be discovered\
+  \ just by reading code. IE a rule that says \"All tikets shoudl have an owner\"\
+  \ is pretty useless as that can be learned by just looking at db schema, but a memory\
+  \ that says \"All characters need to have a spawn, death, and happy asset pack sound\"\
+  \ is not"
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261217-4FYQHU"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MAX"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "HIGH"
+categories: []
+testableGoals: []
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+memories:
+  facts: []
+  references: []
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "13 minutes"
+lastEditedAgo: "2 seconds"
+
+operation:
+  progress: null
+  sourceRef: "ebc5a406789669211796d20813f89e3ce9352152"
+  targetRef: "35f4ed22295d4ee9e3e605cec77f51e9e25b536d"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+

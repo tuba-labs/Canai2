@@ -1,0 +1,20 @@
+id: "CA-261219-R37YCT"
+version: 4
+title: "Keep Canai usable while a pending restart waits for active work"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: false
+created: "2026-12-19T00:02:49.8241343Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

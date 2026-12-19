@@ -1,0 +1,13 @@
+ticketId: "CA-261216-22CTHE"
+id: "d2e7de52-babc-47b9-84c0-9a5ce43f1646"
+successfullyCalled: true
+timestamp: "2026-12-16T18:12:03.5921707Z"
+tokenUse:
+  inputTokens: 523283
+  cachedInputTokens: 495346
+  outputTokens: 3082
+timing:
+  elapsedMs: 139868
+  testMs: 47296
+  commandMs: 2366
+  modelMs: 77716

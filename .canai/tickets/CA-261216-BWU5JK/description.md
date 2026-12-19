@@ -1,0 +1,1 @@
+We should be able to delete tickets with no active git branch in TODO

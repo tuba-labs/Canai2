@@ -1,0 +1,21 @@
+id: "CA-261217-CUCMX5"
+version: 6
+title: "Categories in detailed ticket view is bugged"
+priority: "MEDIUM"
+status: "TEST"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-17T21:53:37.6929208Z"
+responseVersion: 1
+branchName: ""
+type: "IMPLEMENTATION"

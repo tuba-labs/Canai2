@@ -1,0 +1,13 @@
+ticketId: "CA-261218-NNRK65"
+id: "fdf14906-7d2f-4219-8a97-049a3aebaf1d"
+successfullyCalled: true
+timestamp: "2026-12-18T23:40:50.0652646Z"
+tokenUse:
+  inputTokens: 821037
+  cachedInputTokens: 746729
+  outputTokens: 4934
+timing:
+  elapsedMs: 137144
+  testMs: 0
+  commandMs: 6363
+  modelMs: 118102

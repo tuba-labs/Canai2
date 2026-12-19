@@ -1,0 +1,9 @@
+ticketId: "CA-261216-MG9WN3"
+id: "d45d04f3-7967-4a5d-a99c-d08aa4ba3c20"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-16T22:57:35.5051015Z"

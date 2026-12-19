@@ -1,0 +1,1 @@
+A managed design or implementation run can use the correct board's MCP tools without committed MCP configuration.
