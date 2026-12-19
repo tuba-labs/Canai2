@@ -3,7 +3,7 @@
 <body>
 <section class="board-running" id="running-tickets" th:fragment="running(tickets)"
          aria-labelledby="running-title" data-stage="RUNNING">
-  <h2 id="running-title">Running</h2>
+  <h2 id="running-title" th:text="|Running (${#lists.size(tickets)})|"></h2>
   <p th:if="${#lists.isEmpty(tickets)}">No tickets running</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, 'RUNNING')}"></ul>
 </section>
