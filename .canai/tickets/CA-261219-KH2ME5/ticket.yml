@@ -1,0 +1,21 @@
+id: "CA-261219-KH2ME5"
+version: 1
+title: "Add last read to error."
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-19T15:06:38.9496108Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

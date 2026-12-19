@@ -1,9 +1,9 @@
 id: "CA-261219-3QHHQE"
-version: 5
+version: 7
 title: "markdown controls"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

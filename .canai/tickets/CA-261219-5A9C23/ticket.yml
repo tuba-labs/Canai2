@@ -1,8 +1,9 @@
 id: "CA-261219-5A9C23"
-version: 1
+version: 2
 title: "In Proposed product knowledge have a rewrite to fact button"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T14:02:40.0005533Z"
 responseVersion: 0

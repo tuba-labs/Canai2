@@ -1,0 +1,9 @@
+ticketId: "CA-261219-XMG2XW"
+id: "7ae42bf0-d6dd-4624-b1de-c8855e021a59"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-19T14:58:43.4705724Z"
+contextRevision: "b86330166f695ebf51db921d626f6dc815ee425b"
