@@ -1,0 +1,9 @@
+ticketId: "CA-261219-GP9LQR"
+id: "0fe80e0f-b619-387d-832b-f91ed514bff0"
+source: "2ba969adbe7ec232292781d3364ecbcc9668dcdf"
+inputs:
+  sourceBranch: "canai/CA-261219-GP9LQR"
+  source: "2ba969adbe7ec232292781d3364ecbcc9668dcdf"
+  targetBranch: "test"
+  target: "fb9d22d1b38e64dd5f5b558d1582452be80dd140"
+knowledgeExchange: "658b59b8-f032-42a1-8fec-31d436160c62"
