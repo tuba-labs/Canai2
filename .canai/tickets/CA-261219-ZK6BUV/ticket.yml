@@ -1,5 +1,5 @@
 id: "CA-261219-ZK6BUV"
-version: 3
+version: 4
 title: "In running add estimated completion time for operations based on percent and\
   \ start time to progressbar tooltip"
 priority: "MEDIUM"
@@ -15,7 +15,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T23:12:54.9132195Z"
 responseVersion: 0

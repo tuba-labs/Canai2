@@ -1,0 +1,10 @@
+ticketId: "CA-261219-XPJ2VS"
+id: "8871fcd6-d6f9-3e3b-9777-4f7329e46b4a"
+source: "91bb7f0b42ad3bf2fbafc20387e0942c6cd553c7"
+inputs:
+  sourceBranch: "canai/CA-261219-XPJ2VS"
+  source: "91bb7f0b42ad3bf2fbafc20387e0942c6cd553c7"
+  targetBranch: "test"
+  target: "df658893c0dddcea5521a54680a25c4cf5e9b15e"
+verified: "4c76b859833607dd01ceba91034d6bc9c10f4b0f"
+reportExchange: "91c920b2-baa0-4867-aadc-21edad6df90f"

@@ -1,9 +1,8 @@
 id: "CA-261219-XPJ2VS"
-version: 4
+version: 5
 title: "move select all to the right on the toolbar, left of hamburgermenu"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T23:14:32.9110461Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

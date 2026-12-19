@@ -1,0 +1,20 @@
+ticketId: "CA-261219-XPJ2VS"
+id: "2266d69a-9937-445b-9e45-1f0e6f838a77"
+successfullyCalled: true
+timestamp: "2026-12-19T23:53:00.8508616Z"
+tokenUse:
+  inputTokens: 1360237
+  cachedInputTokens: 1323267
+  outputTokens: 5286
+sessionId: "01a290b4-2c99-7a50-9c36-322902cfe20c"
+timing:
+  elapsedMs: 324378
+  testMs: 141872
+  commandMs: 24038
+  modelMs: 139621
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.03650680"
