@@ -14,13 +14,8 @@
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
     <a class="primary-action" th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
     <button th:replace="~{fragments/tickets :: selectAll}"></button>
-    <details id="todo-menu" hidden>
-      <summary class="secondary-action" title="Selected ticket actions"
-               aria-label="Actions for selected To do tickets">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M1 4h16M1 9h16M1 14h16" stroke="currentColor" stroke-width="2"/>
-        </svg>
-      </summary>
+    <details id="todo-menu" class="selection-menu" hidden>
+      <summary th:replace="~{fragments/tickets :: selectionMenu('To do tickets')}"></summary>
       <form id="todo-actions" class="ticket-options" method="post"
             th:action="@{/r/{id}/tickets/todo-actions(id=${board.id})}">
         <input type="hidden" name="ticketToken" th:value="${ticketToken}">
@@ -46,6 +41,13 @@
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
+<summary th:fragment="selectionMenu(items)" class="secondary-action"
+         th:title="|Actions for selected ${items}|"
+         th:attr="aria-label=|Actions for selected ${items}|">
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M1 4h16M1 9h16M1 14h16" stroke="currentColor" stroke-width="2"/>
+  </svg>
+</summary>
 <button th:fragment="selectAll" class="secondary-action" type="button"
         data-select-all hidden>Select all</button>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">

@@ -335,6 +335,13 @@ h1 {
 }
 
 [data-stage="INVESTIGATIONS"] h2::before { background: #288779; }
+.investigation-choice { position: relative; }
+.investigation-choice .investigation-card { padding-inline-end: 2.5rem; }
+.investigation-choice input {
+  position: absolute;
+  inset-inline-end: .75rem;
+  bottom: .75rem;
+}
 .investigation-card {
   display: grid;
   padding: .75rem;
@@ -610,11 +617,11 @@ h1 {
 .ticket-card-header h3 a { color: var(--ink); text-decoration: none; }
 .ticket-card-header h3 a:hover { text-decoration: underline; }
 .ticket-card-header h1 { overflow-wrap: anywhere; }
-#todo-menu, .ticket-priority-menu { position: relative; flex: none; }
-#todo-menu { margin-inline-start: auto; }
-#todo-menu summary::-webkit-details-marker { display: none; }
-#todo-menu[open] summary { background: var(--selected); }
-#todo-actions p { padding: .35rem; color: var(--muted); font-size: .88rem; }
+.selection-menu, .ticket-priority-menu { position: relative; flex: none; }
+.selection-menu { margin-inline-start: auto; }
+.selection-menu summary::-webkit-details-marker { display: none; }
+.selection-menu[open] summary { background: var(--selected); }
+.selection-menu p { padding: .35rem; color: var(--muted); font-size: .88rem; }
 #todo-actions button[value="DELETE"]:enabled { color: #9c3228; }
 .ticket-priority-menu summary, .ticket-priority-static {
   display: grid;
@@ -715,7 +722,7 @@ h1 {
 }
 .ticket-card-footer .ticket-card-toolbar { margin: 0; padding: 0; border: 0; min-width: 0; }
 .ticket-card-footer .ticket-ready { max-width: 100%; overflow-wrap: anywhere; }
-.ticket-card-footer input[type="checkbox"] {
+.ticket-card-footer input[type="checkbox"], .investigation-choice input {
   margin: 0;
   width: 1rem;
   height: 1rem;

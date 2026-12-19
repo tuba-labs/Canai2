@@ -115,22 +115,43 @@
       </th:block>
       <section class="lane" id="investigations-lane" data-stage="INVESTIGATIONS">
         <h2>Investigations</h2>
-        <div class="lane-toolbar">
+        <div class="lane-toolbar" role="group" aria-label="Investigation actions">
           <form method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
             <input type="hidden" name="ticketToken" th:value="${ticketToken}">
             <button type="submit" class="secondary-action">+ New investigation</button>
           </form>
-          <a class="secondary-action" th:href="@{/r/{id}/investigations/archive(id=${board.id})}">Archive</a>
+          <a class="secondary-action"
+             th:href="@{/r/{id}/investigations/archive(id=${board.id})}">View archive</a>
+          <button th:replace="~{fragments/tickets :: selectAll}"></button>
+          <details id="investigations-menu" class="selection-menu" hidden>
+            <summary th:replace="~{fragments/tickets :: selectionMenu('investigations')}"></summary>
+            <form id="investigation-actions" class="ticket-options" method="post"
+                  th:action="@{/r/{id}/investigations/archive(id=${board.id})}">
+              <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+              <p aria-live="polite">0 selected</p>
+              <button type="submit" disabled>Archive</button>
+            </form>
+          </details>
         </div>
         <p th:if="${investigationError}" class="board-form-error">Could not load investigations.</p>
         <div class="ticket-list">
-          <a th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
-             class="investigation-card" th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
-            <strong th:text="${entry.item.title}"></strong>
-            <b hidden th:attr="data-chat=${entry.item.id},data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
-            <span th:text="|${entry.turns} ${entry.turns == 1 ? 'turn' : 'turns'} · ${entry.when()}|"></span>
-            <b th:if="${investigationManager.running(board, entry.item.id)}">Working…</b>
-          </a>
+          <div th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
+               class="investigation-choice"
+               th:with="working=${investigationManager.running(board, entry.item.id)}">
+            <a class="investigation-card"
+               th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
+              <strong th:text="${entry.item.title}"></strong>
+              <b hidden th:attr="data-chat=${entry.item.id},
+                                 data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
+              <span th:with="unit=${entry.turns == 1 ? 'turn' : 'turns'}"
+                    th:text="|${entry.turns} ${unit} · ${entry.when()}|"></span>
+              <b th:if="${working}">Working…</b>
+            </a>
+            <input type="checkbox" autocomplete="off" hidden th:disabled="${working}"
+                   form="investigation-actions" name="selected"
+                   th:value="|${entry.item.id}:${entry.revision}|"
+                   th:attr="aria-label=|Select investigation ${entry.item.title}|">
+          </div>
         </div>
       </section>
       <section th:replace="~{fragments/tickets :: lane('TODO', 'To do', ${ticketsByStatus['TODO']})}"></section>

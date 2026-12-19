@@ -282,7 +282,7 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void putsCreateTicketFirstInToDoAndSelectionOnlyInToDoAndManualTest(@Autowired MockMvc mvc)
+  void putsCreateTicketFirstAndSelectionInInvestigationsToDoAndManualTest(@Autowired MockMvc mvc)
       throws Exception {
     registerBoard("layout-menu", "Layout menu", true);
     final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
@@ -291,7 +291,10 @@ class TicketRegistrationControllerTest {
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
         .containsSubsequence("id=\"running-toggle\"", "Running: 0 · Queued: 0",
             "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
-            "data-stage=\"INVESTIGATIONS\"", "data-stage=\"TODO\"",
+            "data-stage=\"INVESTIGATIONS\"", "View archive", "data-select-all",
+            "id=\"investigations-menu\"", "id=\"investigation-actions\"",
+            "action=\"/r/layout-menu/investigations/archive\"", "name=\"ticketToken\"",
+            "disabled>Archive</button>", "data-stage=\"TODO\"",
             "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
             "data-select-all", "Select all</button>", "id=\"todo-menu\"",
             "id=\"todo-actions\"", "action=\"/r/layout-menu/tickets/todo-actions\"",
@@ -304,7 +307,7 @@ class TicketRegistrationControllerTest {
         .containsOnlyOnce("id=\"running-tickets\"")
         .containsOnlyOnce("data-stage=\"RUNNING\"");
     assertThat(Pattern.compile("<button[^>]*type=\"button\"[^>]*data-select-all")
-        .matcher(page).results()).hasSize(2);
+        .matcher(page).results()).hasSize(3);
 
     registerBoard("layout-unavailable", "Unavailable layout", false);
     mvc.perform(get("/r/layout-unavailable/")).andExpect(status().isOk())

@@ -1,4 +1,4 @@
-const openMenu = ".ticket-priority-menu[open], #todo-menu[open]";
+const openMenu = ".ticket-priority-menu[open], .selection-menu[open]";
 
 document.addEventListener("click", event => {
   for (const menu of document.querySelectorAll(openMenu)) {
