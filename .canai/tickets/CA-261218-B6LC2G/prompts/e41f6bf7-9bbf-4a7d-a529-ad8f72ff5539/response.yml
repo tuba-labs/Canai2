@@ -1,0 +1,8 @@
+ticketId: "CA-261218-B6LC2G"
+id: "e41f6bf7-9bbf-4a7d-a529-ad8f72ff5539"
+successfullyCalled: false
+timestamp: "2026-12-19T01:56:07.1152399Z"
+timing:
+  elapsedMs: 1595
+  testMs: 0
+  commandMs: 0
