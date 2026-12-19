@@ -17,6 +17,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -33,15 +35,38 @@ class BoardSynchronization {
   private final BoardTicketManager tickets;
   private final BoardMemoryManager knowledge;
   private final BoardHistory history;
+  private final RestartAdmission admission;
   private final Set<String> running = ConcurrentHashMap.newKeySet();
   private final Map<String, Problem> failures = new ConcurrentHashMap<>();
 
   @Scheduled(fixedDelay = 30000, initialDelay = 10000)
   void poll() throws IOException {
-    for (final BoardBaseDbo board : boards.list()) {
-      if (running.add(board.id())) {
-        Thread.startVirtualThread(() -> synchronize(board));
+    final Optional<Permit> scan = admission.background();
+    if (scan.isEmpty()) {
+      return;
+    }
+    try (final Permit permit = scan.orElseThrow()) {
+      for (final BoardBaseDbo board : boards.list()) {
+        admission.background().ifPresent(task -> start(board, task));
       }
+    }
+  }
+
+  private void start(BoardBaseDbo board, Permit task) {
+    if (!running.add(board.id())) {
+      task.close();
+      return;
+    }
+    try {
+      Thread.startVirtualThread(() -> {
+        try (task) {
+          synchronize(board);
+        }
+      });
+    } catch (final RuntimeException | Error failure) {
+      running.remove(board.id());
+      task.close();
+      throw failure;
     }
   }
 

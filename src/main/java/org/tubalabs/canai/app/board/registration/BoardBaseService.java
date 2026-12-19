@@ -11,7 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitRemote;
 
@@ -21,6 +23,11 @@ public class BoardBaseService {
   private final BoardBaseStore store;
   private final BoardGitAccess git;
   private final Map<Path, String> checked = new HashMap<>();
+
+  @EventListener(OwnershipAcquired.class)
+  synchronized void discardChecks() {
+    checked.clear();
+  }
 
   public Path boardsDirectory() {
     return store.directory();

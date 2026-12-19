@@ -36,6 +36,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.HtmlUtils;
+import org.tubalabs.canai.app.restart.StandaloneShutdown;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.path.PathTool;
@@ -62,6 +63,7 @@ class CanaiApplicationTest {
 
   @Test
   void startsJettyOnAnEphemeralPort(@Autowired ServletWebServerApplicationContext context) {
+    assertThat(context.getBeansOfType(StandaloneShutdown.class)).hasSize(1);
     final WebServer server = context.getWebServer();
     assertThat(server).isInstanceOf(JettyWebServer.class);
     assertThat(server.getPort()).isPositive();

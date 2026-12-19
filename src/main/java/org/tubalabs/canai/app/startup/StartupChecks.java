@@ -1,6 +1,5 @@
 package org.tubalabs.canai.app.startup;
 
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,8 +8,10 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -26,9 +27,12 @@ public class StartupChecks {
   private final PathToolManager pathTools;
   private final HarnessRegistry harnesses;
 
-  @PostConstruct
-  void initializeStorage() {
+  @EventListener
+  void initializeStorage(OwnershipAcquired event) {
     if (!storageAvailable()) {
+      if (!event.standalone()) {
+        throw new IllegalStateException("Cannot activate with unavailable runtime storage.");
+      }
       log.warn("Canai runtime storage is unavailable at {}", runtimeDirectory.path());
     }
   }

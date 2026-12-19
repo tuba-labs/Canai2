@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.server.ResponseStatusException;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -42,6 +43,7 @@ class DraftSessionsTest {
   @Test
   void transfersOnlyTheOwnersDraftsAndReceiptsOnceWithoutSessionCredentials() throws Exception {
     final DraftSessions original = instance();
+    final DraftSessions fresh = instance();
     final HttpSession old = open(original);
     final String token = FormToken.forSession(old);
     final Cookie proof = response.getCookie("CanaiDrafts");
@@ -59,7 +61,7 @@ class DraftSessionsTest {
         assertThat(Files.readString(path)).doesNotContain(token, proof.getValue());
       }
     }
-    final DraftSessions fresh = instance();
+    assertMissing(open(original, proof), release);
     assertMissing(open(fresh), release);
     final HttpSession restored = open(fresh, proof);
     assertThat(FormToken.forSession(restored)).isNotEqualTo(token);
@@ -98,7 +100,7 @@ class DraftSessionsTest {
 
   private DraftSessions instance() {
     final DraftHandoff handoff = new DraftHandoff(new CanaiRuntimeDirectory("", runtime.toString()),
-        new RestartDraftStore(new ObjectMapper().findAndRegisterModules()));
+        new RestartDraftStore(new ObjectMapper().findAndRegisterModules()), new RestartAdmission());
     handoff.expire();
     return new DraftSessions(handoff);
   }

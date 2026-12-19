@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -27,6 +29,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
   private final BoardSettingsManager settings;
   private final BoardTicketQueue queue;
   private final TicketWorkers workers;
+  private final RestartAdmission admission;
   private final AtomicBoolean polling = new AtomicBoolean();
   private String afterBoard = "";
 
@@ -35,6 +38,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
     this.startup = startup;
     this.settings = settings;
     this.queue = queue;
+    this.admission = admission;
     this.workers = new TicketWorkers(workflow, admission);
   }
 
@@ -55,11 +59,21 @@ class BoardTicketEngine implements TicketWorkerActivity {
   }
 
   private void scheduleAvailable() {
-    workers.renewLeases();
-    if (workers.draining()) {
+    final Optional<Permit> reservation = admission.background();
+    if (reservation.isEmpty()) {
+      // Continue heartbeats while the last workers finish, including cancelled futures.
+      admission.read().ifPresent(permit -> {
+        try (permit) {
+          workers.renewLeases();
+        }
+      });
       return;
     }
-    try {
+    try (final Permit permit = reservation.orElseThrow()) {
+      workers.renewLeases();
+      if (workers.draining()) {
+        return;
+      }
       final BoardSettingsDbo app = settings.loadScheduling();
       final int slots = app.writeParallelism().orElseThrow() - workers.activeCount();
       if (slots <= 0 || !startup.ready()) {

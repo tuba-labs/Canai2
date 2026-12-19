@@ -1,6 +1,5 @@
 package org.tubalabs.canai.app.board.data;
 
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -9,9 +8,11 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -29,8 +30,13 @@ public class BoardMemoryManager {
   private final Map<Path, MemoryService> services = new HashMap<>();
   private final Map<Path, MemorySuggestionService> suggestions = new HashMap<>();
 
-  @PostConstruct
-  void loadRegisteredBoards() {
+  @EventListener
+  synchronized void loadRegisteredBoards(OwnershipAcquired event) {
+    if (!event.standalone()) {
+      services.clear();
+      suggestions.clear();
+      return;
+    }
     final List<BoardBaseDbo> registered;
     try {
       registered = boards.list();

@@ -5,8 +5,6 @@ import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jmx.export.annotation.ManagedOperation;
-import org.springframework.jmx.export.annotation.ManagedResource;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -14,7 +12,6 @@ import org.tubalabs.canai.app.restart.RestartCheckpoint;
 
 /** Coordinates a launcher-requested restart across board workers and HTTP writes. */
 @Component
-@ManagedResource(objectName = "org.tubalabs.canai:type=WorkDrain")
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 @Slf4j
 public class WorkDrain {
@@ -23,7 +20,20 @@ public class WorkDrain {
   private final HarnessRunManager harnesses;
   private final List<RestartCheckpoint> checkpoints;
 
-  @ManagedOperation(description = "Suspend workers and wait for AI operations and writes")
+  public void prepare() throws InterruptedException {
+    admission.prepare();
+    harnesses.awaitCancellations();
+  }
+
+  /** Managed handover keeps the executor alive until the public route is verified. */
+  public void checkpoint() throws InterruptedException {
+    admission.request();
+    admission.awaitIdle();
+    harnesses.awaitCancellations();
+    admission.seal();
+    checkpoints.forEach(RestartCheckpoint::save);
+  }
+
   public void drain() throws InterruptedException {
     admission.request();
     engine.ifPresent(BoardTicketEngine::beginDrain);

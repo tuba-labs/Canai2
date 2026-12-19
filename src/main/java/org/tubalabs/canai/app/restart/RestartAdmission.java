@@ -1,9 +1,13 @@
 package org.tubalabs.canai.app.restart;
 
+import jakarta.annotation.PostConstruct;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 
 /** The last release and the next admission always observe the same cutoff. */
@@ -11,17 +15,78 @@ import org.springframework.stereotype.Component;
 public final class RestartAdmission {
   private final UUID instance = UUID.randomUUID();
   private final Map<Operation, Integer> operations = new EnumMap<>(Operation.class);
-  private boolean requested;
+  private final Set<Permit> writes = new HashSet<>();
+  private Gate gate = Gate.OPEN;
   private int workers;
-  private int writes;
+  private int background;
+  private int readers;
+
+  @PostConstruct
+  synchronized void starting() {
+    // Even standalone scheduling can start before Spring publishes application readiness.
+    gate = Gate.SEALED;
+  }
+
+  /** Wait for work already underway without making later form submissions wait for Git. */
+  public synchronized void prepare() throws InterruptedException {
+    if (gate != Gate.OPEN) {
+      throw new IllegalStateException("Only an active instance can prepare for handover.");
+    }
+    gate = Gate.PREPARING;
+    final Set<Permit> pending = Set.copyOf(writes);
+    while (workers > 0 || background > 0 || !operations.isEmpty()
+        || pending.stream().anyMatch(writes::contains)) {
+      wait();
+    }
+  }
 
   public synchronized void request() {
-    requested = true;
-    signalIdle();
+    if (gate == Gate.OPEN || gate == Gate.PREPARING) {
+      gate = Gate.REQUESTED;
+    }
+    notifyAll();
+  }
+
+  synchronized void open() {
+    gate = Gate.OPEN;
+    notifyAll();
+  }
+
+  synchronized void retire() {
+    gate = Gate.RETIRED;
+    notifyAll();
+  }
+
+  synchronized void switching() {
+    gate = Gate.SWITCHING;
+  }
+
+  public synchronized boolean awaitRoute() throws InterruptedException {
+    final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    while (gate == Gate.SWITCHING && System.nanoTime() < deadline) {
+      wait(100);
+    }
+    return gate == Gate.RETIRED;
+  }
+
+  public synchronized Optional<Permit> background() {
+    if (gate != Gate.OPEN) {
+      return Optional.empty();
+    }
+    background++;
+    return Optional.of(new Permit(() -> background--));
+  }
+
+  public synchronized Optional<Permit> read() {
+    if (gate == Gate.SEALED || gate == Gate.SWITCHING || gate == Gate.RETIRED) {
+      return Optional.empty();
+    }
+    readers++;
+    return Optional.of(new Permit(() -> readers--));
   }
 
   public synchronized Optional<Permit> worker() {
-    if (requested) {
+    if (gate != Gate.OPEN) {
       return Optional.empty();
     }
     workers++;
@@ -29,7 +94,7 @@ public final class RestartAdmission {
   }
 
   public synchronized Permit interactive(Operation operation) {
-    if (requested && workers == 0) {
+    if (phase() == Phase.AI || phase() == Phase.RESTARTING) {
       throw new RestartPendingException();
     }
     operations.merge(operation, 1, Integer::sum);
@@ -41,8 +106,9 @@ public final class RestartAdmission {
     if (phase() == Phase.RESTARTING) {
       return Optional.empty();
     }
-    writes++;
-    return Optional.of(new Permit(() -> writes--));
+    final Permit permit = new Permit(() -> { });
+    writes.add(permit);
+    return Optional.of(permit);
   }
 
   public synchronized Status status() {
@@ -50,7 +116,7 @@ public final class RestartAdmission {
   }
 
   private Phase phase() {
-    if (!requested) {
+    if (gate == Gate.OPEN || gate == Gate.PREPARING && workers == 0 && operations.isEmpty()) {
       return Phase.NORMAL;
     }
     if (workers > 0) {
@@ -60,15 +126,22 @@ public final class RestartAdmission {
   }
 
   public synchronized void awaitIdle() throws InterruptedException {
-    while (phase() != Phase.RESTARTING || writes > 0) {
+    while (phase() != Phase.RESTARTING || !writes.isEmpty() || background > 0) {
       wait();
     }
   }
 
-  private void signalIdle() {
-    if (phase() == Phase.RESTARTING && writes == 0) {
-      notifyAll();
+  /** GET handlers may import boards or consume draft cookies. Fence them too. */
+  public synchronized void seal() throws InterruptedException {
+    awaitIdle();
+    switching();
+    while (readers > 0) {
+      wait();
     }
+  }
+
+  private enum Gate {
+    SEALED, OPEN, PREPARING, REQUESTED, SWITCHING, RETIRED
   }
 
   public final class Permit implements AutoCloseable {
@@ -84,7 +157,8 @@ public final class RestartAdmission {
         if (release != null) {
           release.run();
           release = null;
-          signalIdle();
+          writes.remove(this);
+          RestartAdmission.this.notifyAll();
         }
       }
     }

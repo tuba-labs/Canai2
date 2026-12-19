@@ -20,6 +20,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
 
@@ -29,6 +30,8 @@ import org.tubalabs.canai.integration.ai.McpEndpoint;
 public class BoardMcpAccess {
   private final BoardBaseService boards;
   private final ResourceLeaseManager leases;
+  private final RestartAdmission admission;
+  private final ExternalMcpCredentials external = new ExternalMcpCredentials();
   private final Map<String, Scope> tokens = new ConcurrentHashMap<>();
   private final SecureRandom random = new SecureRandom();
   private volatile int port;
@@ -55,9 +58,7 @@ public class BoardMcpAccess {
     final URI url = URI.create("http://127.0.0.1:" + port + McpEndpoint.BOARD_PATH + board.id());
     final Instant now = Instant.now();
     tokens.values().removeIf(scope -> !scope.expires().isAfter(now));
-    final byte[] bytes = new byte[32];
-    random.nextBytes(bytes);
-    final String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    final String token = newToken();
     final Instant expires = now.plusSeconds(7200);
     final Optional<Run> run = write.map(attempt ->
         leases.open(board.id(), attempt.exchange(), attempt.timeout(), expires));
@@ -68,23 +69,46 @@ public class BoardMcpAccess {
     }));
   }
 
+  private String newToken() {
+    final byte[] bytes = new byte[32];
+    random.nextBytes(bytes);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+  }
+
   @ManagedOperation(description = "Issue a short-lived local read-only board credential")
   public String issue(String boardId) throws IOException {
-    return connect(boards.find(boardId).orElseThrow(), Optional.empty())
-        .orElseThrow().token();
+    try (final RestartAdmission.Permit permit = admission.read().orElseThrow()) {
+      final String token = newToken();
+      external.register(token, boards.find(boardId).orElseThrow(), Instant.now().plusSeconds(7200));
+      return token;
+    }
   }
 
   public Optional<Scope> authorize(String id, String authorization) throws IOException {
     if (authorization == null || !authorization.startsWith("Bearer ")) {
       return Optional.empty();
     }
-    final Scope scope = tokens.get(authorization.substring(7));
-    if (scope == null || !scope.board().id().equals(id)
+    final String token = authorization.substring(7);
+    final Scope scope = tokens.get(token);
+    if (scope == null) {
+      return external.authorize(token, id, boards);
+    }
+    if (!scope.board().id().equals(id)
         || !scope.expires().isAfter(Instant.now())
         || boards.find(id).filter(scope.board()::equals).isEmpty()) {
       return Optional.empty();
     }
     return Optional.of(scope);
+  }
+
+  @ManagedOperation
+  public String exportCredentials() throws IOException {
+    return external.exportGrants();
+  }
+
+  @ManagedOperation
+  public void importCredentials(String encoded) throws IOException {
+    external.importGrants(encoded);
   }
 
   private record ManagedWrite(UUID exchange, Duration timeout) {

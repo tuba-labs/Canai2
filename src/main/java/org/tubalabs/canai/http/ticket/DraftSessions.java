@@ -15,7 +15,6 @@ import java.util.WeakHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.util.WebUtils;
@@ -27,7 +26,6 @@ final class DraftSessions implements WebMvcConfigurer, HandlerInterceptor, Resta
   private static final String COOKIE = "CanaiDrafts";
   private final DraftHandoff handoff;
   private final Map<TicketDraftSession, String> sessions = new WeakHashMap<>();
-  private boolean saved;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -57,21 +55,8 @@ final class DraftSessions implements WebMvcConfigurer, HandlerInterceptor, Resta
   }
 
   @Override
-  public synchronized void postHandle(HttpServletRequest request, HttpServletResponse response,
-      Object handler, ModelAndView page) {
-    // A read-only GET can still open a release form after the drain checkpoint.
-    if (saved && request.getRequestURI().endsWith("/release-candidate/new")) {
-      final TicketDraftSession drafts = TicketDraftSession.get(request.getSession());
-      handoff.save(drafts, sessions.get(drafts));
-    }
-  }
-
-  @Override
   public synchronized void save() {
-    if (!saved) {
-      sessions.forEach(handoff::save);
-      saved = true;
-    }
+    sessions.forEach(handoff::save);
   }
 
   private static String digest(String value) {

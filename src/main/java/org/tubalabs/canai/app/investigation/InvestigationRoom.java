@@ -289,10 +289,13 @@ public final class InvestigationRoom {
     if (seen == change) {
       wait(15000);
     }
-    final Optional<Conversation> chat = previousSnapshot == snapshot ? Optional.empty()
-        : Optional.of(read());
-    return new Signal(change, snapshot, progress, chat, new Preview(Optional.ofNullable(attempt),
-        previewRevision, preview == null ? "" : preview.answer()));
+    // The streaming thread outlives its servlet request. read() can repair interrupted turns.
+    try (final Permit permit = admission.read().orElseThrow()) {
+      final Optional<Conversation> chat = previousSnapshot == snapshot ? Optional.empty()
+          : Optional.of(read());
+      return new Signal(change, snapshot, progress, chat, new Preview(Optional.ofNullable(attempt),
+          previewRevision, preview == null ? "" : preview.answer()));
+    }
   }
 
   public record Signal(long version, long snapshot, HarnessProgress progress,
