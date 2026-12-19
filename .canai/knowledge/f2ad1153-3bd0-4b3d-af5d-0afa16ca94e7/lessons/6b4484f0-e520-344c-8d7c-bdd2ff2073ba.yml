@@ -1,0 +1,14 @@
+entryId: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+summary: "Track actual worker completion independently of Future cancellation."
+content: "Future cancellation can report completion before execution starts or while\
+  \ interrupted work is still unwinding. Reserve admission before claiming a lease\
+  \ and wrap FutureTask.run() in an executor task that releases the permit on exit.\
+  \ Release failed reservations separately. Coordinate admission and phase transitions\
+  \ under one monitor so shutdown cannot overlook accepted work."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-R37YCT"
+  exchange: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"
+  source: "7f386b688a761fbc383de7d1d133c89091a63709"
+revision: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"

@@ -1,0 +1,20 @@
+id: "9a65aba4-5705-375f-b6f0-56826140e115"
+sequence: 3
+ticket: "CA-261219-R37YCT"
+proposal: !<create>
+  filename: "3a4e2f77-a7ab-35fd-8215-15a56e203cd7.md"
+  categories:
+  - "workflow"
+  - "Board layout"
+  content: "A restart suspends new ticket execution across all boards immediately.\
+    \ Existing workers finish while users continue editing, registering tickets, approving\
+    \ memories and submitting answers. Interactive AI remains available until the\
+    \ last worker finishes, then new AI requests pause so deployment can proceed.\
+    \ Ordinary changes remain available until accepted AI operations finish. Open\
+    \ pages preserve unsaved input and reconnect automatically without replaying mutations."
+origin:
+  ticketId: "CA-261219-R37YCT"
+  exchange: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"
+  source: "7f386b688a761fbc383de7d1d133c89091a63709"
+summary: "Keep ordinary editing available during pending restarts."
+entryId: "81eb7df8-ccbb-360a-87c8-4ff006bab072"
