@@ -245,6 +245,8 @@ class BoardSettingsControllerTest {
             "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
         .andExpect(content().string(containsString("Ticket defaults")))
+        .andExpect(content().string(containsString("name=\"maxFactCharacters\"")))
+        .andExpect(content().string(containsString("placeholder=\"199\"")))
         .andExpect(content().string(containsString("Mark ready")))
         .andExpect(content().string(containsString("Skip design")))
         .andExpect(content().string(not(containsString("name=\"writeParallelism\""))))
@@ -270,6 +272,7 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
             .param("writeParallelism", "3")
@@ -294,6 +297,7 @@ class BoardSettingsControllerTest {
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
         .recoveryTimeoutSeconds(Optional.of(100))
@@ -330,6 +334,12 @@ class BoardSettingsControllerTest {
             withdrawal.toBuilder().harness("codex").build()))
         .build());
 
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Maximum fact length must be at least one")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "1.5"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a positive whole number.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a Running placement from the list.")));

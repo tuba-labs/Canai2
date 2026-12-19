@@ -22,6 +22,9 @@ public sealed interface PromptReply {
     }
   }
 
+  record Fact(String fact) implements PromptReply {
+  }
+
   record Answer(String answer) implements PromptReply {
   }
 

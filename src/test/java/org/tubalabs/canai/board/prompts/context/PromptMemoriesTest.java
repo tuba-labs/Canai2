@@ -30,7 +30,8 @@ class PromptMemoriesTest {
         reference.entryId(), reference, direct.entryId(), direct), Map.of(lesson.entryId(), lesson));
 
     final ObjectNode result = PromptMemories.resolve(snapshot, List.of("board", "Editing"),
-        Set.of(fact.memoryId(), reference.entryId().toString(), direct.entryId().toString()));
+        Set.of(fact.memoryId(), reference.entryId().toString(), direct.entryId().toString()),
+        MemoryDbo.DEFAULT_MAX_FACT_CHARACTERS);
 
     assertThat(result.at("/productKnowledge/facts")).hasSize(2);
     assertThat(result.at("/productKnowledge/facts").toString()).contains(fact.memory(), "Direct");

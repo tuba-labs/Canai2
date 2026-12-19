@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
@@ -44,7 +45,7 @@ public final class BoardPromptService implements PromptGeneratorService {
   private final HarnessRegistry harnesses;
   private final IoSupplier<TicketGitRepoStorage> tickets;
   private final Supplier<MemoryService> memories;
-  private final IoSupplier<BoardBranches> branches;
+  private final IoSupplier<BoardSettingsDbo> settings;
   private final Clock clock;
   private final IoSupplier<KnowledgeVersion> knowledge;
 
@@ -66,6 +67,14 @@ public final class BoardPromptService implements PromptGeneratorService {
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
+      return assemble(template, Map.of("entryText", fact.entryText(),
+          "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),
+          contracts.forFact(fact.maxFactCharacters()));
+    }
+    if (kind == ReplyKind.FACT || input instanceof PromptInput.Fact) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
     final boolean proposals = kind == ReplyKind.INVESTIGATION_TO_TICKETS;
     if (kind == ReplyKind.INVESTIGATION || proposals) {
       if (!(input instanceof PromptInput.Investigation conversation)) {
@@ -90,8 +99,7 @@ public final class BoardPromptService implements PromptGeneratorService {
         || (input instanceof PromptInput.Draft && kind != ReplyKind.REWRITE)) {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
-    final BoardBranches boardBranches = template.variables().stream()
-        .anyMatch(PromptVariables.BRANCH_VARIABLES::contains) ? branches.get() : BoardBranches.unset();
+    final BoardSettingsDbo board = settings.get();
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -101,9 +109,9 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (stored.isPresent()) {
       final TicketGitRepoStorage store = tickets.get();
       values = store.readConsistently(stored.orElseThrow(),
-          () -> collect(template, kind, input, store, boardBranches));
+          () -> collect(template, kind, input, store, board));
     } else {
-      values = collect(template, kind, input, null, boardBranches);
+      values = collect(template, kind, input, null, board);
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
@@ -115,11 +123,15 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
-      TicketGitRepoStorage store, BoardBranches boardBranches) throws IOException {
+      TicketGitRepoStorage store, BoardSettingsDbo board) throws IOException {
     final List<String> variables = template.variables();
+    final BoardBranches boardBranches = variables.stream()
+        .anyMatch(PromptVariables.BRANCH_VARIABLES::contains)
+        ? board.branches() : BoardBranches.unset();
     final KnowledgeVersion version = knowledge.get();
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
-        clock.instant(), variables, boardBranches, Optional.of(version.snapshot()));
+        clock.instant(), variables, boardBranches, Optional.of(version.snapshot()),
+        board.factLimit());
     if (kind == ReplyKind.RELEASE_CANDIDATE && context.type() != TicketType.RELEASE_CANDIDATE) {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }

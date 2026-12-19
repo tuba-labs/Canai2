@@ -9,6 +9,7 @@ record BoardSettingsForm(
     Integer writeParallelism,
     Integer readOnlyParallelism,
     Integer maxResourceLeases,
+    Integer maxFactCharacters,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
     EngineChoiceForm designEngine,
@@ -36,6 +37,7 @@ record BoardSettingsForm(
         values.writeParallelism().orElse(null),
         values.readOnlyParallelism().orElse(null),
         values.maxResourceLeases().orElse(null),
+        values.maxFactCharacters().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
@@ -58,6 +60,8 @@ record BoardSettingsForm(
             readOnlyParallelism))
         .maxResourceLeases(boardOverrides ? Optional.empty() : Optional.ofNullable(
             maxResourceLeases))
+        .maxFactCharacters(boardOverrides ? Optional.ofNullable(maxFactCharacters)
+            : Optional.empty())
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
             hookTimeoutSeconds))

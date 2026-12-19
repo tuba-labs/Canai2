@@ -12,6 +12,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition factRewritePrompt() {
+    return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
+  }
+
+  @Bean
   PromptDefinition investigationPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION);
   }

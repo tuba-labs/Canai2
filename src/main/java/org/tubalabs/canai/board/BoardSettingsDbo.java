@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.Builder;
+import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 @Builder(toBuilder = true)
@@ -12,6 +13,7 @@ public record BoardSettingsDbo(
     @JsonAlias("maxParallelism") Optional<Integer> writeParallelism,
     Optional<Integer> readOnlyParallelism,
     Optional<Integer> maxResourceLeases,
+    Optional<Integer> maxFactCharacters,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
     Optional<EngineChoice> suggestedInvestigationEngine,
@@ -28,6 +30,10 @@ public record BoardSettingsDbo(
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
     readOnlyParallelism = Objects.requireNonNullElse(readOnlyParallelism, Optional.empty());
     maxResourceLeases = Objects.requireNonNullElse(maxResourceLeases, Optional.empty());
+    maxFactCharacters = Objects.requireNonNullElse(maxFactCharacters, Optional.empty());
+    if (maxFactCharacters.orElse(1) < 1) {
+      throw new IllegalArgumentException("Maximum fact length must be at least one character.");
+    }
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =
         Objects.requireNonNullElse(suggestedImplementationEngine, Optional.empty());
@@ -45,5 +51,9 @@ public record BoardSettingsDbo(
 
   public BoardBranches branches() {
     return new BoardBranches(testingBranch, deploymentBranch);
+  }
+
+  public int factLimit() {
+    return maxFactCharacters.orElse(MemoryDbo.DEFAULT_MAX_FACT_CHARACTERS);
   }
 }

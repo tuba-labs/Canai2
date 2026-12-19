@@ -19,7 +19,7 @@ public record MemoryDbo(
     @NonNull String memory,
     UUID entryId,
     String title) {
-  public static final int FACT_CHARACTER_LIMIT = 200;
+  public static final int DEFAULT_MAX_FACT_CHARACTERS = 199;
 
   public MemoryDbo(String key, boolean fact, List<String> categories, String summary,
       String body) {
@@ -41,6 +41,11 @@ public record MemoryDbo(
 
   public int characterCount() {
     return memory.codePointCount(0, memory.length());
+  }
+
+  /** Board policy can change independently of cached entries and saved review records. */
+  public boolean fitsFact(int maximum) {
+    return characterCount() <= maximum;
   }
 
   /** Allocate legacy IDs deterministically so saved proposals and reviews keep their targets. */

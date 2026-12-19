@@ -2,6 +2,10 @@ package org.tubalabs.canai.http.knowledge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,8 +18,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,13 +29,17 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -45,6 +55,11 @@ import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
 
 @SpringBootTest
@@ -59,9 +74,66 @@ class MemoryControllerTest {
   @MockitoBean
   StartupChecks startup;
 
+  @MockitoSpyBean
+  CodexHarness harness;
+
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void rewritesOnlyPendingResultsWithoutPublishingOrReplacingEdits(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "facts");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxFactCharacters(Optional.of(4))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    prompts.forBoard(board).templates().save(PromptType.FACT_REWRITE,
+        "Shorten to ${maxFactCharacters}\n${entryText}");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final UUID id = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
+        "Original proposal"), Optional.empty());
+    final String path = "/r/facts/knowledge";
+    final String url = path + "/proposals/" + id + "/rewrite";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    doReturn(true).when(harness).enabled();
+    doReturn(completed("Keep"), completed("Too long")).when(harness).start(any());
+    mvc.perform(get(path + "/proposals")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-rewrite-url=\"" + url + "\"")))
+        .andExpect(content().string(containsString("data-fact-limit=\"4\"")))
+        .andExpect(content().string(containsString("17 characters")));
+    mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-fact-limit=\"4\"")));
+    mvc.perform(post(url).session(session).param("token", "wrong").param("body", "Draft"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(url).session(session).param("token", token).param("body", "Draft")
+        .param("revision", "stale")).andExpect(status().isConflict());
+    mvc.perform(post(url).session(session).param("token", token).param("body", "My edits"))
+        .andExpect(status().isOk()).andExpect(content().json("{\"fact\":\"Keep\"}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.getValue().prompt()).endsWith("Shorten to 4\nMy edits");
+    mvc.perform(post(url).session(session).param("token", token).param("body", "My edits"))
+        .andExpect(status().isBadGateway());
+    assertThat(reviews.queue().next().orElseThrow().suggestion().proposal().content())
+        .isEqualTo("Original proposal");
+    assertThat(knowledge.forBoard(board).getMemories()).isEmpty();
+    assertThat(reviews.history()).isEmpty();
+    reviews.reject(id);
+    mvc.perform(post(url).session(session).param("token", token).param("body", "Draft"))
+        .andExpect(status().isConflict());
+  }
+
+  private static HarnessRun completed(String text) {
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(CompletableFuture.completedFuture(
+        new HarnessResult("{\"fact\":\"" + text + "\"}", Optional.empty(), Optional.empty())));
+    return run;
   }
 
   @Test
@@ -140,7 +212,19 @@ class MemoryControllerTest {
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Product knowledge reviewed 0/2", "One-off note.", "Existing text.",
         "Proposed &lt;filter&gt; rule.", "knowledge-body-" + reject, "knowledge-body-" + accept,
-        "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"");
+        "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"",
+        "data-rewrite-url=\"" + actions + accept + "/rewrite\"", "Rewrite to fact");
+    doReturn(true).when(harness).enabled();
+    doReturn(completed("Keep filters.")).when(harness).start(any());
+    mvc.perform(post(actions + accept + "/rewrite").session(session)
+        .param("token", token).param("ticket", test.id().value()).param("mode", "APPEND")
+        .param("revision", saved.revision()).param("body", "Ignored for append"))
+        .andExpect(status().isOk()).andExpect(content().json("{\"fact\":\"Keep filters.\"}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().prompt()).contains("Existing text.\n\nProposed <filter> rule.")
+        .doesNotContain("Ignored for append");
+    assertThat(suggestions.pending(test.id())).hasSize(2);
     mvc.perform(post(actions + accept + "/accept").session(session)
         .param("token", token).param("ticket", test.id().value()).param("mode", "MERGE")
         .param("revision", saved.revision()).param("body", "Edited rule."))

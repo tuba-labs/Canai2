@@ -51,6 +51,9 @@ public interface MemorySuggestionService {
 
   void reject(UUID id, Optional<TicketId> ticket) throws IOException;
 
+  MemoryDbo preview(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
+      throws IOException;
+
   default void accept(UUID id, String revision, MemoryReview.Edit edit) throws IOException {
     accept(id, Optional.empty(), revision, edit);
   }
