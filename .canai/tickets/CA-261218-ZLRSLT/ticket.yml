@@ -1,9 +1,9 @@
 id: "CA-261218-ZLRSLT"
-version: 2
+version: 4
 title: " Distinguish queued tickets from actively running tickets"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
