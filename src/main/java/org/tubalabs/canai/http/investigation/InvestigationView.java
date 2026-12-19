@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -49,7 +50,7 @@ class InvestigationView {
           exchange.error().orElse(""), markdown.render(links.labelFiles(turn.answer()),
               links::resolve),
           turn.answer(), turn.proposals(), turn.promotions().stream()
-              .filter(PromotionDbo::published).toList(), metrics(exchange));
+              .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.lastAnswer().isPresent(), history, progress(report, preview), preview(preview));
@@ -95,6 +96,6 @@ class InvestigationView {
   record Message(UUID id, String kind, String inputHtml, String input,
                  List<InvestigationFileDbo> attachments, String status, String branch,
                  String commit, String error, String html, String answer, List<Proposal> proposals,
-                 List<PromotionDbo> promotions, String metrics) {
+                 List<PromotionDbo> promotions, List<Selection> pending, String metrics) {
   }
 }

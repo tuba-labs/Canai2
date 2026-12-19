@@ -115,6 +115,7 @@ import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
+import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -159,6 +160,7 @@ class BoardTicketEngineTest {
   private BoardPromptManager prompts;
   private BoardTicketQueue queue;
   private BoardTicketWorkflow workflow;
+  private DependencyGate dependencies;
   private final RestartAdmission admission = new RestartAdmission();
   private HarnessRunManager runs;
   private TicketHarnessRunner runner;
@@ -222,13 +224,71 @@ class BoardTicketEngineTest {
     when(merges.fetch(any(), any(), eq("main"))).thenReturn(SOURCE);
     when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD);
     final TicketKnowledge knowledge = new TicketKnowledge(memories, prompts);
+    dependencies = new DependencyGate(boards, readiness, merges, git, runtime, settings);
     workflow = new BoardTicketWorkflow(boards, new TicketDesign(attempts, history, hooks),
-        new TicketImplementation(attempts, history, hooks, git, knowledge), cancellation,
+        new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies), cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history, hooks, runtime,
-            knowledge),
-        new ReleasePreparation(boards, settings, merges, hooks, runtime), readiness,
-        new TicketWorkspace(runtime, git, attempts));
-    queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness);
+            knowledge, dependencies),
+        new ReleasePreparation(boards, settings, merges, hooks, runtime),
+        new TicketWorkspace(runtime, git, attempts), dependencies);
+    queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
+        dependencies);
+  }
+
+  @Test
+  void failedThenCanceledPrerequisiteNeverReleasesItsDependents() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    when(harness.supportsRepositoryCleanup()).thenReturn(true);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
+        .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
+    final TicketId a = dependent(store, "Foundation", false);
+    final TicketId b = dependent(store, "Dependent", true, a);
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"failed","reason":"Check build","progress":""}
+        """), completed(QUESTION), completed("""
+        {"outcome":"canceled","summary":"Clean","revertedCommits":[],
+         "localBranch":"absent","remoteBranch":"absent"}
+        """));
+    run(next(""));
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).reason())
+        .contains(a.value(), "failed");
+    store.retryExecution(a, store.metadata(a).version(), store.blocker(a).orElseThrow().reference());
+    assertThat(eligible()).containsExactly(a);
+    run(next(""));
+    store.cancellations().request(a, store.metadata(a).version(),
+        store.input().current(a).orElseThrow().id(), "Reviewer");
+    assertThat(eligible()).containsExactly(a);
+    run(next(""));
+    assertThat(store.metadata(a).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).reason())
+        .contains("canceled");
+    assertThat(store.prompts().history(b)).isEmpty();
+    assertThat(store.metadata(b).ready()).isTrue();
+  }
+
+  @Test
+  void queuedRetrySurvivesRollbackBetweenScanAndStart() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId a = dependent(store, "Base", true);
+    final TicketId b = dependent(store, "Feature", true, a);
+    verified(store, a, HEAD);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(harness.start(any())).thenReturn(completed("invalid"), completed(QUESTION));
+    run(next(""));
+    final UUID failed = store.blocker(b).orElseThrow().reference();
+    store.retryInvalidReply(b, store.metadata(b).version(), failed);
+    final TicketWorkCandidate retry = next("");
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(false);
+    run(retry);
+    assertThat(store.currentRetry(b).orElseThrow().id()).isEqualTo(failed);
+    assertThat(store.leases().current(b)).isEmpty();
+    verify(harness, times(1)).start(any());
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    run(next(""));
+    assertThat(store.input().current(b)).isPresent();
+    verify(harness, times(2)).start(any());
   }
 
   @Test
@@ -766,7 +826,7 @@ class BoardTicketEngineTest {
     }
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
-    final BoardTicketWorkflow hold = mock(BoardTicketWorkflow.class);
+    final BoardTicketWorkflow hold = spy(workflow);
     final CountDownLatch finishFirst = new CountDownLatch(1);
     final CountDownLatch finishOthers = new CountDownLatch(1);
     final TicketId first = next("").ticket().id();
@@ -823,7 +883,7 @@ class BoardTicketEngineTest {
     final TicketDbo second = other.tickets().createTicket(draft);
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
-    final BoardTicketWorkflow hold = mock(BoardTicketWorkflow.class);
+    final BoardTicketWorkflow hold = spy(workflow);
     final CountDownLatch release = new CountDownLatch(1);
     doAnswer(call -> {
       release.await(5, TimeUnit.SECONDS);
@@ -916,7 +976,8 @@ class BoardTicketEngineTest {
         assertThat(second.leases().current(two)).isEmpty();
         verify(run, never()).cancel();
         assertThat(admission.write()).isEmpty();
-        final BoardTicketWorkflow resumed = mock(BoardTicketWorkflow.class);
+        final BoardTicketWorkflow resumed = spy(workflow);
+        doAnswer(call -> null).when(resumed).run(any(), any());
         final BoardTicketEngine restarted = new BoardTicketEngine(startup, settings, queue,
             resumed, new RestartAdmission());
         try {
@@ -1214,6 +1275,119 @@ class BoardTicketEngineTest {
     verify(merges).deploy(any(), any(), any());
     store.releases().decide(release.id(), store.metadata(release.id()).version(), false, "");
     assertThat(store.releases().active()).isEmpty();
+  }
+
+  @Test
+  void ordersAChainParallelSiblingsAndTheirJoinByVerifiedChanges() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId a = dependent(store, "CA-261218-7E4A8B", false);
+    final TicketId b = dependent(store, "CA-261218-ULYEVP", true, a);
+    final TicketId sibling = dependent(store, "Sibling", false, a);
+    final TicketId join = dependent(store, "Join", false, b, sibling);
+    final TicketId unrelated = dependent(store, "Independent", true);
+    assertThat(eligible()).containsExactlyInAnyOrder(a, unrelated);
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(harness, never()).start(any());
+
+    final String foundation = "1".repeat(40);
+    final String left = "2".repeat(40);
+    final String right = "3".repeat(40);
+    final TicketDbo tested = verified(store, a, foundation);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(foundation))).thenReturn(true);
+    assertThat(eligible()).containsExactlyInAnyOrder(b, sibling, unrelated);
+    verify(merges, times(1)).retains(any(), eq(BASE), eq(SOURCE), eq(foundation));
+    store.tickets().saveTicket(tested.toBuilder().status(TicketStatus.DONE).build());
+    tickets.refresh(board);
+    final TicketWorkCandidate candidate = queue.scan(settings.loadScheduling(), Instant.now(),
+        key -> false).stream().filter(row -> row.ticket().id().equals(b)).findFirst().orElseThrow();
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    run(candidate);
+    verify(git).open(any(), any(), eq(TicketBranchName.forTicket(candidate.ticket())), eq(BASE),
+        eq(true));
+    assertThat(store.input().current(b)).isPresent();
+    assertThat(eligible()).containsExactlyInAnyOrder(sibling, unrelated);
+    verified(store, sibling, right);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(right))).thenReturn(true);
+    assertThat(eligible()).containsExactly(unrelated);
+    verified(store, b, left);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(left))).thenReturn(true);
+    assertThat(eligible()).containsExactlyInAnyOrder(join, unrelated);
+
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(foundation))).thenReturn(false);
+    assertThat(eligible()).containsExactly(unrelated);
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(join)).reason())
+        .contains(a.value(), "reverted");
+    verify(harness, times(1)).start(any());
+  }
+
+  @Test
+  void rechecksBeforeLeaseAndResumeAndPreservesAnswersOnStalePins() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId a = dependent(store, "Foundation", false);
+    final TicketId b = dependent(store, "Design", false, a);
+    final TicketDbo tested = verified(store, a, HEAD);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    final TicketWorkCandidate scanned = next("");
+    final UUID goal = store.goals().add(a, 0, "human", "Works").id();
+    store.testResponses().record(a, goal, 1, "human", TestResult.FAILED, "Broken");
+    assertThat(workflow.claim(scanned, UUID.randomUUID())).isEmpty();
+    assertThat(store.leases().current(b)).isEmpty();
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).reason())
+        .contains("manual test failed");
+    store.testResponses().record(a, goal, 1, "human", TestResult.PASSED, "OK");
+    final TicketDbo running = store.tickets().saveTicket(store.tickets().find(b).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketInputDbo round = store.input().request(b, running.version(), "Which?");
+    store.input().answer(b, running.version(), round.id(), "This one.");
+    final TicketWorkCandidate ready = next("");
+    when(git.pins(any(), any(), any(), any())).thenReturn(
+        List.of(new GitTicketWorkspace.Pin(home, DEPLOYMENT)));
+    run(ready);
+    assertThat(store.input().current(b).orElseThrow().readyToResume()).isTrue();
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).stale()).isTrue();
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(harness, never()).start(any());
+    doAnswer(call -> {
+      call.<Runnable>getArgument(5).run();
+      return null;
+    }).when(git).refresh(any(), any(), any(), eq(BASE), eq(true), any());
+    dependencies.refresh(board, store, b, ready.ticket().version());
+    assertThat(store.input().transcript(b)).hasSize(1);
+    assertThat(store.metadata(b).version()).isGreaterThan(running.version());
+    when(git.pins(any(), any(), any(), any())).thenReturn(List.of());
+    assertThat(eligible()).containsExactly(b);
+    store.testResponses().record(a, goal, 1, "human", TestResult.FAILED, "Broken");
+    TestResolution.REVERT.queue(store, a, tested.version(), 1);
+    assertThat(eligible()).containsExactly(a);
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).reason())
+        .contains("revert in progress");
+  }
+
+  private List<TicketId> eligible() throws IOException {
+    return queue.scan(settings.loadScheduling(), Instant.now(), key -> false).stream()
+        .map(item -> item.ticket().id()).toList();
+  }
+
+  private static TicketId dependent(TicketGitRepoStorage store, String title, boolean skip,
+      TicketId... links) {
+    final TicketDraft draft = new TicketDraft(title, "Work", TicketPriority.MEDIUM, true,
+        ENGINE, ENGINE).toBuilder().skipDesign(skip).build();
+    return store.register(draft, List.of(), List.of(), List.of(), "Tester", List.of(),
+        Optional.empty(), List.of(links)).id();
+  }
+
+  private static TicketDbo verified(TicketGitRepoStorage store, TicketId id, String revision) {
+    final TicketDbo current = store.tickets().find(id).orElseThrow();
+    final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(current.metadata()), HEAD,
+        "test", SOURCE, Optional.empty());
+    final TicketDbo merging = store.beginIntegration(current.toBuilder().ready(false)
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), HEAD, Optional.of(refs),
+            Optional.of(revision)));
+    return store.beginManualTest(merging);
   }
 
   private void start(TicketGitRepoStorage store, TicketDbo release) throws IOException {

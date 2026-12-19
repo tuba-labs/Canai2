@@ -115,6 +115,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileTicketLeases leases;
   private final FileReleases releases;
   private final FileTicketDeletion deletion;
+  private final PromotionBatches batches;
+  private final TicketDependencies dependencies;
   private final ChildRecords<TicketMergeDbo> merges;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
@@ -128,9 +130,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     checkout = sourceCheckout;
     board = new TicketBoard(checkout, clock, defaults);
     leases = new FileTicketLeases(board);
-    core = new FileTickets(board, ids, new ChildRecords<>(board, documents.ticketTransitions()));
-    history = core;
     origins = new ChildRecords<>(board, documents.origins());
+    batches = new PromotionBatches(board, origins);
+    dependencies = new TicketDependencies(board,
+        new ChildRecords<>(board, documents.dependencies()), batches);
+    core = new FileTickets(board, ids, batches,
+        new ChildRecords<>(board, documents.ticketTransitions()));
+    history = core;
     merges = new ChildRecords<>(board, documents.merges());
     knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());
     attachments = new FileAttachments(board, documents.ticketAttachments());
@@ -149,14 +155,15 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     categories = new FileMemoryCategories(board, documents.ticketCategories());
     memories = new FileConnectedMemories(board, documents.ticketMemories());
     goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder());
-    testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments);
+    testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
+        dependencies);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
         new ChildRecords<>(board, documents.interviewQuestions()), attachments);
     input = interviews;
     inputQuestions = interviews.questions();
     releases = new FileReleases(board, core, this,
         new ChildRecords<>(board, documents.releaseMembers()));
-    deletion = new FileTicketDeletion(board, leases, releases);
+    deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, responses, this::blocker);
   }
@@ -309,6 +316,27 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     prompts.recordWorkFailure(failure);
   }
 
+  public void restartAttempt(TicketId id, long version) {
+    board.at(id, dir -> {
+      final TicketDbo ticket = core.find(id).orElseThrow();
+      if (ticket.version() != version || ticket.status() != TicketStatus.RUNNING
+          || leases.current(id).isPresent() || ticket.ticketSubState().filter(step ->
+          step == TicketStatus.RUNNING.substate().DESIGNING
+              || step == TicketStatus.RUNNING.substate().IMPLEMENTING
+              || step == TicketStatus.RUNNING.substate().MERGING).isEmpty()) {
+        throw new TicketOptimisticLockingException("Check the current ticket before refreshing.");
+      }
+      final Optional<TicketMergeDbo> previous = merges.find(id, TicketMergeDbo.key(id));
+      core.restart(ticket, (saved, write) -> {
+        if (previous.flatMap(TicketMergeDbo::reworkExchange).isPresent()) {
+          merges.stage(write, previous.get().toBuilder().reworkExchange(Optional.empty()).build(),
+              previous);
+        }
+      });
+      return null;
+    });
+  }
+
   public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge) {
     if (!next.id().equals(merge.ticketId())) {
       throw new IllegalArgumentException("Wrong merge ticket.");
@@ -380,20 +408,39 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
       List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
       Optional<Origin> origin) {
-    return core.createTicket(draft, (ticket, write) -> {
-      if (origin.isPresent()) {
-        final Origin source = origin.orElseThrow();
-        origins.stage(write, new TicketOriginDbo(ticket.id(), source.proposal(),
-            source.investigation()), Optional.empty());
-      }
-      categories.stageInitial(write, ticket.id(), categoryIds, userId, ticket.created());
-      goals.stageInitial(write, ticket.id(), goalTexts, userId, ticket.created());
-      attachments.stageInitial(write, ticket.id(), uploads, userId, ticket.created());
-      prompts.stageInitial(write, ticket.id(), attempts);
-    });
+    return register(draft, categoryIds, goalTexts, uploads, userId, attempts, origin, List.of());
   }
 
-  public record Origin(UUID investigation, UUID proposal) {
+  public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
+      List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
+      Optional<Origin> origin, List<TicketId> dependsOn) {
+    if (draft.ready() && origin.flatMap(Origin::batch).isPresent()) {
+      throw new IllegalArgumentException("Promoted tickets must start unready.");
+    }
+    if (draft.releaseCandidate().isPresent() && !dependsOn.isEmpty()) {
+      throw new IllegalArgumentException("Only implementation tickets support Depends on.");
+    }
+    synchronized (dependencies) {
+      return core.createTicket(draft, (ticket, write) -> {
+        dependencies.validate(ticket.id(), dependsOn, origin.flatMap(Origin::batch));
+        dependencies.stage(write, ticket.id(), List.of(), dependsOn);
+        if (origin.isPresent()) {
+          final Origin source = origin.orElseThrow();
+          origins.stage(write, new TicketOriginDbo(ticket.id(), source.proposal(),
+              source.investigation(), source.batch()), Optional.empty());
+        }
+        categories.stageInitial(write, ticket.id(), categoryIds, userId, ticket.created());
+        goals.stageInitial(write, ticket.id(), goalTexts, userId, ticket.created());
+        attachments.stageInitial(write, ticket.id(), uploads, userId, ticket.created());
+        prompts.stageInitial(write, ticket.id(), attempts);
+      });
+    }
+  }
+
+  public record Origin(UUID investigation, UUID proposal, Optional<UUID> batch) {
+    public Origin(UUID investigation, UUID proposal) {
+      this(investigation, proposal, Optional.empty());
+    }
   }
 
   public Children children(TicketId id) {
@@ -402,10 +449,17 @@ public final class TicketGitRepoStorage implements ProblemProvider {
             .toList(),
         goals.list(id, false),
         attachments.list(id).stream().filter(file -> file.target().isEmpty())
-            .sorted(Comparator.comparing(TicketAttachmentDbo::id)).toList()));
+            .sorted(Comparator.comparing(TicketAttachmentDbo::id)).toList(), dependencies.list(id)));
   }
 
   public TicketDbo edit(TicketId id, Edit edit) {
+    synchronized (dependencies) {
+      dependencies.validate(id, edit.dependsOn());
+      return saveEdit(id, edit);
+    }
+  }
+
+  private TicketDbo saveEdit(TicketId id, Edit edit) {
     return core.edit(id, edit.version(), edit.draft(), () -> {
       final Children previous = children(id);
       if (!previous.revision().equals(edit.childrenRevision())) {
@@ -415,6 +469,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       final List<TicketAttachmentDbo> existingFiles = attachments.list(id);
       return (ticket, write) -> {
         final OffsetDateTime now = board.now();
+        dependencies.stage(write, id, previous.dependsOn(), edit.dependsOn());
         categories.stageEdits(write, id, edit.categories(), previous.categories(),
             edit.user(), now);
         goals.stageEdits(write, id, edit.goals(), previous.goals(), withHistory, edit.user(), now);
@@ -427,12 +482,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public record Edit(long version, String childrenRevision, TicketDraft draft,
                      List<String> categories, List<TicketGoalEdit> goals,
                      List<TicketAttachmentUpload> uploads, Set<UUID> retainedAttachments,
-                     String user) {
+                     String user, List<TicketId> dependsOn) {
   }
 
   public record Children(List<TicketMemoryCategoryDbo> categories,
                          List<TicketTestableGoalDbo> goals,
-                         List<TicketAttachmentDbo> attachments) {
+                         List<TicketAttachmentDbo> attachments, List<TicketId> dependsOn) {
     public String revision() throws IOException {
       try {
         return HexFormat.of().formatHex(
@@ -447,7 +502,9 @@ public final class TicketGitRepoStorage implements ProblemProvider {
    * Rebuilds the location index after an external checkout, merge or manual recovery.
    */
   public void refresh() {
-    board.refresh();
+    synchronized (dependencies) {
+      board.refresh();
+    }
   }
 
   @Override

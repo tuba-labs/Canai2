@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.investigation;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,12 +30,29 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public String revision() {
-    return revision(header, latest().map(Turn::attempt));
+    return revision(header, latest().map(Turn::attempt),
+        latest().map(Turn::promotions).orElse(List.of()),
+        latest().map(turn -> !turn.pending().isEmpty()).orElse(false));
   }
 
-  static String revision(InvestigationDbo header, Optional<ExchangeDbo> latest) {
-    return header.modified() + latest.map(attempt -> "/" + attempt.id()
+  static String revision(InvestigationDbo header, Optional<ExchangeDbo> latest,
+      List<PromotionDbo> receipts, boolean pending) {
+    final String base = header.modified() + latest.map(attempt -> "/" + attempt.id()
         + "/" + attempt.status()).orElse("");
+    if (receipts.isEmpty() && !pending) {
+      return base;
+    }
+    final String state = receipts.stream().sorted(Comparator.comparing(PromotionDbo::id))
+        .toList() + "/" + pending;
+    return base + "/review/" + UUID.nameUUIDFromBytes(state.getBytes(StandardCharsets.UTF_8));
+  }
+
+  public boolean alreadyPublished(String revision, UUID turn, int number) {
+    final Turn current = suggestions(turn);
+    final String base = revision(header, Optional.of(current.attempt()), List.of(), false);
+    return revision != null && revision.split("/review/", 2)[0].equals(base)
+        && current.pending().isEmpty() && current.promotions().stream()
+            .anyMatch(receipt -> receipt.number() == number && receipt.published());
   }
 
   public Stream<InvestigationFileDbo> files() {
@@ -46,7 +65,8 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
 
   public record Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
-                     List<PromotionDbo> promotions) {
+                     List<PromotionDbo> promotions,
+                     List<InvestigationPromotion.Selection> pending) {
     public Proposal proposal(int number) {
       if (number < 1 || number > proposals.size()) {
         throw new IllegalArgumentException("Unknown ticket suggestion.");

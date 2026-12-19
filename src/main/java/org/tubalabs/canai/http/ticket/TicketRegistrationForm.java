@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -26,6 +27,7 @@ record TicketRegistrationForm(
     TicketEngineSelection designEngine,
     TicketEngineSelection implementationEngine,
     List<String> categoryIds,
+    List<String> dependsOn,
     UUID rewriteKey) {
 
   TicketRegistrationForm {
@@ -37,6 +39,7 @@ record TicketRegistrationForm(
         TicketEngineSelection.EMPTY);
     categoryIds = categoryIds == null ? List.of() : categoryIds.stream()
         .filter(Objects::nonNull).distinct().toList();
+    dependsOn = dependsOn == null ? List.of() : List.copyOf(dependsOn);
     rewriteKey = rewriteKey == null ? UUID.randomUUID() : rewriteKey;
   }
 
@@ -54,15 +57,17 @@ record TicketRegistrationForm(
         choices.design().map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         choices.implementation().map(TicketEngineSelection::from)
             .orElse(TicketEngineSelection.EMPTY),
-        List.of(), null);
+        List.of(), List.of(), null);
   }
 
-  static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds) {
+  static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds,
+      List<TicketId> dependencies) {
     return new TicketRegistrationForm(ticket.title(), ticket.text(),
         TicketBranchName.suffix(ticket), ticket.priority().name(), Boolean.toString(ticket.ready()),
         Boolean.toString(ticket.skipDesign()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
-        TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds, null);
+        TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds,
+        dependencies.stream().map(TicketId::value).toList(), null);
   }
 
   static TicketRegistrationForm mergeCleanup(TicketDbo ticket, Choices choices) {

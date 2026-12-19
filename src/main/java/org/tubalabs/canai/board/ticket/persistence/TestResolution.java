@@ -22,6 +22,12 @@ public enum TestResolution {
   }
 
   public void queue(TicketGitRepoStorage store, TicketId id, long version, int iteration) {
+    synchronized (store.dependencies()) {
+      resolve(store, id, version, iteration);
+    }
+  }
+
+  private void resolve(TicketGitRepoStorage store, TicketId id, long version, int iteration) {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = store.tickets().find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() != iteration

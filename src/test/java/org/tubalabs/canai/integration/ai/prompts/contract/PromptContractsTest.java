@@ -45,6 +45,30 @@ class PromptContractsTest {
   }
 
   @Test
+  void requiresExplicitDistinctEarlierNumbersForEveryProposal() throws IOException {
+    final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
+    final ResponseContract contract = contracts.forRequest(kind,
+        List.of(new PromptEngineChoice("codex", null, null)), List.of());
+    final List<String> examples = contracts.preview(kind).examples();
+    assertThat(examples).hasSize(2);
+    final PromptReply.Proposals single = (PromptReply.Proposals) contract.validate(examples.get(0));
+    assertThat(single.tickets()).singleElement()
+        .satisfies(proposal -> assertThat(proposal.dependsOn()).isEmpty());
+    final PromptReply.Proposals graph = (PromptReply.Proposals) contract.validate(examples.get(1));
+    assertThat(graph.tickets()).extracting(PromptReply.Proposal::dependsOn)
+        .containsExactly(List.of(), List.of(1), List.of(1), List.of(2, 3));
+    final ObjectNode json = (ObjectNode) ResponseContract.JSON.readTree(examples.get(1));
+    final ObjectNode second = (ObjectNode) json.at("/tickets/1");
+    second.remove("dependsOn");
+    rejects(contract, json.toString());
+    for (final String invalid : List.of("[0]", "[2]", "[3]", "[1,1]", "null", "[1.5]",
+        "[\"1\"]", "1")) {
+      second.set("dependsOn", ResponseContract.JSON.readTree(invalid));
+      rejects(contract, json.toString());
+    }
+  }
+
+  @Test
   void rewriteAcceptsNewCategoriesAndOnlyEngineTuplesInTheRequest() {
     final ResponseContract contract = contract(ReplyKind.REWRITE);
     final String reply = """

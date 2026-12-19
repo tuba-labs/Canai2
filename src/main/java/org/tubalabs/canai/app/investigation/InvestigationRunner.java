@@ -120,8 +120,10 @@ class InvestigationRunner {
   private static String instructions(Kind kind, String text) {
     return switch (kind) {
       case CHAT -> text;
-      case SINGLE -> "Create exactly one ticket.\n" + text;
-      case BREAKDOWN -> "Suggest a breakdown into tickets.\n" + text;
+      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + text;
+      case BREAKDOWN -> "Suggest a breakdown into tickets. List prerequisites first. "
+          + "Use dependsOn for direct, earlier one-based proposal numbers only. "
+          + "Use [] for independent work. Never encode links in prose.\n" + text;
     };
   }
 }

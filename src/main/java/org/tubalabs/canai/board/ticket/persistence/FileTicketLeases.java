@@ -26,6 +26,22 @@ public final class FileTicketLeases {
     return board.at(id, dir -> read(id));
   }
 
+  /** Clear an abandoned lease only when no live process is using the checkout. */
+  public boolean idle(TicketId id, Instant cutoff) {
+    return board.at(id, dir -> {
+      final Optional<TicketLeaseDbo> lease = read(id);
+      if (lease.isEmpty()) {
+        return true;
+      }
+      if (lease.get().heartbeat().isAfter(cutoff)
+          || lease.get().child().filter(ChildProcess::alive).isPresent()) {
+        return false;
+      }
+      Files.delete(file(id));
+      return true;
+    });
+  }
+
   public Optional<TicketLeaseDbo> claim(TicketMetadata expected, UUID instance, Instant cutoff) {
     final TicketId id = expected.id();
     try {

@@ -32,13 +32,15 @@ public final class InvestigationStore {
   private final InvestigationMessages messages;
   private final InvestigationExchanges exchanges;
   final PromotionReceipts receipts;
+  final PromotionAttempts attempts;
 
   public InvestigationStore(Path checkout) throws IOException {
     files = new InvestigationFiles(checkout);
     attachments = new InvestigationAttachments(files);
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
-    messages = new InvestigationMessages(files, attachments, exchanges, receipts);
+    attempts = new PromotionAttempts(files);
+    messages = new InvestigationMessages(files, attachments, exchanges, receipts, attempts);
   }
 
   public InvestigationExchanges exchanges() {
@@ -71,7 +73,7 @@ public final class InvestigationStore {
     return item;
   }
 
-  private synchronized void invalidate(UUID id) {
+  synchronized void invalidate(UUID id) {
     summaries.remove(id);
   }
 
@@ -110,8 +112,12 @@ public final class InvestigationStore {
       }
     }
     final Instant activity = item.archived() ? archiveActivity : lastAnswer;
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers),
-        Conversation.revision(item, latest));
+    final Optional<TurnDbo> review = turns.isEmpty() ? Optional.empty()
+        : Optional.of(turns.getLast()).filter(turn -> turn.kind() != Kind.CHAT);
+    final String revision = Conversation.revision(item, latest,
+        review.isPresent() ? receipts.list(review.get()) : List.of(),
+        review.isPresent() && attempts.hasPending(review.get()));
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision);
     if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -133,6 +139,7 @@ public final class InvestigationStore {
 
   public TurnDbo begin(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads)
       throws IOException {
+    attempts.requireIdle(chat);
     if (kind == Kind.CHAT && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
     }
@@ -172,8 +179,12 @@ public final class InvestigationStore {
     return files.input(attachments.content(id, file));
   }
 
+  public void requireIdle(Conversation chat) throws IOException {
+    attempts.requireIdle(chat);
+  }
+
   public synchronized void delete(UUID id) throws IOException {
-    header(id);
+    attempts.requireIdle(read(id));
     files.discard(files.home(id));
     summaries.remove(id);
   }

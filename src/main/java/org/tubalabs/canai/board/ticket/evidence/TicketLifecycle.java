@@ -15,12 +15,12 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Classifies the final transition in the current lifecycle. Never serialize this record. */
-record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> transitions,
+public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> transitions,
                        List<TicketCancellationDbo> cancellations, Optional<TicketMergeDbo> merge,
                        Optional<String> tested) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
-  static TicketLifecycle read(TicketGitRepoStorage store, TicketMetadata ticket) {
+  public static TicketLifecycle read(TicketGitRepoStorage store, TicketMetadata ticket) {
     return new TicketLifecycle(ticket, store.history().transitions(ticket.id()),
         store.cancellations().history(ticket.id()),
         store.merges().find(ticket.id(), TicketMergeDbo.key(ticket.id())),
@@ -29,7 +29,7 @@ record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> transiti
             .flatMap(TicketMergeDbo::verified));
   }
 
-  Closure closure() {
+  public Closure closure() {
     if (ticket.status() != TicketStatus.DONE) {
       return Closure.ACTIVE;
     }

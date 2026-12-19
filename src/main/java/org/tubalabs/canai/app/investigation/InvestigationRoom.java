@@ -181,11 +181,15 @@ public final class InvestigationRoom {
 
   public synchronized void change(String revision, String title, boolean archived)
       throws IOException {
-    save(check(revision).header().toBuilder().title(title.strip()).archived(archived).build());
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    save(chat.header().toBuilder().title(title.strip()).archived(archived).build());
   }
 
   public synchronized void archive(String revision) throws IOException {
-    final InvestigationDbo item = check(revision).header();
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    final InvestigationDbo item = chat.header();
     if (!item.archived()) {
       save(item.toBuilder().archived(true).build());
     }
@@ -197,7 +201,7 @@ public final class InvestigationRoom {
   }
 
   public synchronized void trash(String revision) throws IOException {
-    check(revision);
+    store.requireIdle(check(revision));
     logs.delete(board, id);
     store.delete(id);
     remove.run();
@@ -206,13 +210,17 @@ public final class InvestigationRoom {
 
   public synchronized List<TicketId> promote(String revision, UUID turn,
       List<? extends Review> selected, String user) throws IOException {
-    final Conversation chat = check(revision);
+    final Conversation chat = read();
+    final boolean replay = selected != null && selected.size() == 1 && selected.getFirst() != null
+        && chat.alreadyPublished(revision, turn, selected.getFirst().number());
+    if (running() || !chat.revision().equals(revision) && !replay) {
+      throw new InvestigationConflict("This investigation changed. Check the latest message.");
+    }
     try {
       return new InvestigationPromotion(store, tickets.forBoard(board))
           .create(chat, turn, selected, user);
     } finally {
-      if (!chat.latest().map(Conversation.Turn::promotions)
-          .equals(store.read(id).latest().map(Conversation.Turn::promotions))) {
+      if (!chat.revision().equals(store.read(id).revision())) {
         publish("");
       }
     }

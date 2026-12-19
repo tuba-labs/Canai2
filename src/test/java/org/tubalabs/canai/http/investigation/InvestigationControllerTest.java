@@ -314,8 +314,52 @@ class InvestigationControllerTest {
     mvc.perform(post(tickets).session(session).params(params))
         .andExpect(redirectedUrl(tickets + "/" + id));
     assertThat(store.tickets().listActive()).hasSize(1);
-    room.archive(chat.revision());
+    room.archive(room.read().revision());
     mvc.perform(post(tickets).session(session).params(params)).andExpect(status().isConflict());
+  }
+
+  @Test
+  void keepsReviewedProposalNumbersInTheFullEditor(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("note.txt", "text/plain",
+        () -> new ByteArrayInputStream(new byte[0]));
+    doReturn(reply(ANSWER, thread), reply(proposals(file.id(), false), UUID.randomUUID()))
+        .when(harness).start(any());
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), false);
+    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), false);
+    final Conversation drafts = finished();
+    final UUID turn = drafts.latest().orElseThrow().message().id();
+    final String tickets = "/r/" + board.id() + "/tickets";
+    final MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+    params.set("investigation", drafts.header().id().toString());
+    params.set("turn", turn.toString());
+    params.set("revision", drafts.revision());
+    params.set("proposal", "2");
+    params.set("reviewed", "true");
+    params.set("prerequisites", "1");
+    mvc.perform(get(tickets + "/new").session(session).params(params)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Register first")))
+        .andExpect(content().string(containsString("name=\"prerequisites\" value=\"1\" checked")));
+    params.set("ticketToken", token);
+    params.set("title", "Second");
+    params.set("description", "Implement");
+    params.set("priority", "MEDIUM");
+    params.set("designEngine.harness", "fixture");
+    params.set("implementationEngine.harness", "fixture");
+    mvc.perform(post(tickets).session(session).params(params)).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Ticket 2 requires ticket 1")));
+    final TicketId first = room.promote(drafts.revision(), turn, List.of(new Selection(1,
+        "First", "Build", List.of(), List.of(), Set.of(), List.of(), false, false)), "user")
+        .getFirst();
+    params.set("revision", room.read().revision());
+    mvc.perform(get(tickets + "/new").session(session).params(params)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(tickets + "/" + first)));
+    mvc.perform(post(tickets).session(session).params(params))
+        .andExpect(status().is3xxRedirection());
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    final TicketId second = store.history().allIds().stream().filter(id -> !id.equals(first))
+        .findFirst().orElseThrow();
+    assertThat(store.dependencies().list(second)).containsExactly(first);
   }
 
   @Test
@@ -332,12 +376,14 @@ class InvestigationControllerTest {
     final String request = """
         {"revision":"%s","turn":"%s","selected":[{"number":%d,"title":"Ticket %d",
          "text":"Edited","goals":[],"categories":[],"attachmentIds":[],
-         "ready":%s,"skipDesign":%s}]}
+         "ready":%s,"skipDesign":%s,"dependsOn":%s}]}
         """;
-    final String first = request.formatted(drafts.revision(), turn, 1, 1, false, true);
-    final String second = request.formatted(drafts.revision(), turn, 2, 2, true, false);
+    final String first = request.formatted(drafts.revision(), turn, 1, 1, false, true, "[]");
+    final String second = request.formatted(drafts.revision(), turn, 2, 2, true, false, "[1]");
     final TicketGitRepoStorage tickets = boards.forBoard(board);
     promote(mvc, second).andExpect(status().isBadRequest());
+    promote(mvc, first.replace(",\"dependsOn\":[]", "")).andExpect(status().isBadRequest());
+    promote(mvc, second.replace("[1]", "[1.5]")).andExpect(status().isBadRequest());
     assertThat(tickets.tickets().listActive()).isEmpty();
     promote(mvc, first).andExpect(status().isNoContent());
     promote(mvc, first).andExpect(status().isNoContent());
@@ -346,14 +392,17 @@ class InvestigationControllerTest {
     final TicketDbo created = tickets.tickets().find(id).orElseThrow();
     assertThat(created.ready()).isFalse();
     assertThat(created.skipDesign()).isTrue();
-    promote(mvc, second).andExpect(status().isNoContent());
+    promote(mvc, second).andExpect(status().isConflict());
+    promote(mvc, request.formatted(room.read().revision(), turn, 2, 2, true, false, "[1]"))
+        .andExpect(status().isNoContent());
     assertThat(tickets.tickets().listActive()).hasSize(2);
     final TicketId next = tickets.tickets().listActive().stream()
         .filter(ticket -> !ticket.id().equals(id)).findFirst().orElseThrow().id();
     final TicketDbo dependent = tickets.tickets().find(next).orElseThrow();
     assertThat(dependent.ready()).isTrue();
     assertThat(dependent.skipDesign()).isFalse();
-    assertThat(tickets.description(next)).isEqualTo("Edited\n\nDepends on " + id + ".");
+    assertThat(tickets.description(next)).isEqualTo("Edited");
+    assertThat(tickets.dependencies().list(next)).containsExactly(id);
   }
 
   private ResultActions promote(MockMvc mvc, String body) throws Exception {
@@ -372,7 +421,8 @@ class InvestigationControllerTest {
       calls.add(request);
       final boolean fork = request.thread().filter(HarnessThread::fork).isPresent();
       request.responseText().ifPresent(listener -> listener.append("reply", ANSWER));
-      final boolean single = request.prompt().contains("Create exactly one ticket.");
+      final boolean single = request.prompt()
+          .contains("Create exactly one ticket with dependsOn set to [].");
       final String tickets = proposals(file, single);
       final String answer = request.thread().isEmpty() ? ANSWER
           : "{\"answer\":\"[evidence](attachment:" + file + ")\"}";
@@ -417,19 +467,28 @@ class InvestigationControllerTest {
     assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
     final List<Selection> edits = List.of(
         new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(),
-            Set.of(file), false, false),
-        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), false, false));
+            Set.of(file), List.of(), false, false),
+        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), List.of(1),
+            false, false));
     final UUID turn = drafts.turns().getLast().message().id();
     mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("data-answers=\""
             + first.turns().getFirst().message().id() + ","
             + second.turns().getLast().message().id() + "\"")));
+    assertThatThrownBy(() -> room.promote(drafts.revision(), turn, List.of(edits.getLast()),
+        "human")).isInstanceOf(IllegalArgumentException.class);
     room.promote(drafts.revision(), turn, edits, "human");
-    room.promote(drafts.revision(), turn, edits, "human");
+    assertThatThrownBy(() -> room.promote(drafts.revision(), turn, edits, "human"))
+        .isInstanceOf(InvestigationConflict.class);
+    room.promote(room.read().revision(), turn, edits, "human");
     final TicketGitRepoStorage tickets = boards.forBoard(board);
     assertThat(tickets.tickets().listActive()).hasSize(2);
     final TicketId ticket = tickets.tickets().listActive().stream()
         .filter(item -> item.title().equals("Revised")).findFirst().orElseThrow().id();
+    final TicketId secondId = tickets.tickets().listActive().stream()
+        .filter(item -> item.title().equals("Second")).findFirst().orElseThrow().id();
+    assertThat(tickets.dependencies().list(secondId)).containsExactly(ticket);
+    assertThat(tickets.description(secondId)).isEqualTo("Deliver it");
     final String detail = "/r/" + board.id() + "/tickets/" + ticket.value();
     mvc.perform(get(detail)).andExpect(content().string(
         org.hamcrest.Matchers.containsString("Source investigation")));

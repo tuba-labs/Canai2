@@ -22,7 +22,7 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
         .orElseThrow(() -> new GitCheckoutException("Missing merge checkpoint."));
   }
 
-  MergeRefs prepare(BoardBranches branches, TicketDbo ticket) {
+  MergeRefs prepare(BoardBranches branches, TicketDbo ticket, Optional<String> validatedTip) {
     final TicketMergeDbo merge = checkpoint();
     if (ticket.releaseCandidate().isPresent()) {
       return approved(branches, ticket.releaseCandidate().orElseThrow(), merge);
@@ -36,7 +36,8 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
         return pinned;
       }
     }
-    final String target = git.fetch(board, boards.remote(execution.board()), test);
+    final String target = validatedTip.orElseGet(() ->
+        git.fetch(board, boards.remote(execution.board()), test));
     if (merge.verified().filter(commit -> git.includes(board, target, commit)).isPresent()
         || merge.inputs().filter(refs -> refs.target().equals(target)).isPresent()) {
       return merge.inputs().orElseThrow();

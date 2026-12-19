@@ -8,6 +8,9 @@ public interface GitMerges {
 
   boolean includes(Path board, String tip, String commit);
 
+  /** Verify ancestry and that replaying the tested delta would leave the tip unchanged. */
+  boolean retains(Path repository, String tip, String before, String verified);
+
   void open(Path board, Path workspace, MergeRefs refs);
 
   void deploy(Path board, GitRemote remote, MergeRefs refs);

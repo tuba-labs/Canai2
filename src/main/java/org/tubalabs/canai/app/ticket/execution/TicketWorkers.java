@@ -77,22 +77,27 @@ class TicketWorkers {
     final Permit permit = reservation.orElseThrow();
     boolean submitted = false;
     try {
-      final Optional<TicketLeaseDbo> lease =
-          candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
+      final Optional<TicketLeaseDbo> lease = workflow.claim(candidate, instance);
       if (lease.isEmpty()) {
         return false;
       }
       final TicketExecution execution =
           new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow());
-      final FutureTask<Void> task = new FutureTask<>(() -> perform(execution, candidate), null);
-      // Cancellation can mark a Future done before run starts or while it is still unwinding.
-      executor.execute(() -> {
-        try (permit) {
-          task.run();
+      synchronized (this) {
+        if (draining()) {
+          candidate.store().leases().release(lease.orElseThrow());
+          return false;
         }
-      });
-      submitted = true;
-      running.put(candidate.key(), new Active(execution, task));
+        final FutureTask<Void> task = new FutureTask<>(() -> perform(execution, candidate), null);
+        // Cancellation can mark a Future done before run starts or while it is still unwinding.
+        executor.execute(() -> {
+          try (permit) {
+            task.run();
+          }
+        });
+        submitted = true;
+        running.put(candidate.key(), new Active(execution, task));
+      }
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
@@ -117,7 +122,7 @@ class TicketWorkers {
     }
   }
 
-  void beginDrain() {
+  synchronized void beginDrain() {
     executor.shutdown();
   }
 
@@ -128,7 +133,7 @@ class TicketWorkers {
     }
   }
 
-  void stop() {
+  synchronized void stop() {
     executor.shutdownNow();
   }
 

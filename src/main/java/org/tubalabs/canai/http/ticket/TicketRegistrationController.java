@@ -31,6 +31,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
@@ -48,6 +49,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 
 @Controller
 @RequestMapping("/r/{id}/tickets")
@@ -60,6 +62,26 @@ class TicketRegistrationController {
   private final TicketRegistrationPage page;
   private final HarnessRegistry harnesses;
   private final TicketSuggestionPage suggestions;
+  private final DependencyGate dependencies;
+
+  @PostMapping("/{ticketId}/refresh")
+  String refresh(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @RequestParam("version") long version, @RequestParam("ticketToken") String token,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reopen the ticket.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      dependencies.refresh(board, tickets.forBoard(board), TicketController.parseTicketId(ticketId),
+          version);
+    } catch (final TicketOptimisticLockingException e) {
+      redirect.addFlashAttribute("ticketActionError", e.getMessage());
+    } catch (final GitCheckoutException e) {
+      log.warn("Could not refresh ticket {}", ticketId, e);
+      redirect.addFlashAttribute("ticketActionError",
+          "Check the preserved workspace for uncommitted changes, conflicts or moved refs.");
+    }
+    return "redirect:/r/{id}/tickets/{ticketId}";
+  }
 
   @InitBinder({"form", "source"})
   void registrationBinding(WebDataBinder binder) {
@@ -127,6 +149,10 @@ class TicketRegistrationController {
       final TicketDbo current = editing.tickets().find(key)
           .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION)
           .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket"));
+      if (editing.batches().pending(key).isPresent()) {
+        redirect.addFlashAttribute("ticketActionError", editing.batches().pending(key).get());
+        return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
+      }
       if (current.status() != TicketStatus.TODO) {
         redirect.addFlashAttribute("ticketActionError", "Only To do tickets can be edited.");
         return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
@@ -184,11 +210,12 @@ class TicketRegistrationController {
       return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST);
     }
     try {
+      final List<TicketId> links = form.dependsOn().stream().map(TicketId::new).toList();
       final String userId = user == null ? "System" : user.getName();
       if (editing != null) {
         editing.edit(key, new TicketGitRepoStorage.Edit(version, childrenRevision,
             draft.orElseThrow(), form.categoryIds(), children.goals(), children.uploads(),
-            children.retained(), userId));
+            children.retained(), userId, links));
         redirect.addFlashAttribute("ticketSaved", true);
         return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
       }
@@ -197,27 +224,29 @@ class TicketRegistrationController {
           store.tickets()::newDraftId);
       final TicketId registered;
       if (suggestion.isPresent()) {
-        try {
-          registered = source.register(suggestion.get(), draft.orElseThrow(), form.categoryIds(),
-              children, pending, userId);
-        } catch (final IllegalArgumentException e) {
-          return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
-              .addObject("ticketError", e.getMessage());
-        }
+        registered = source.register(suggestion.get(), draft.orElseThrow(), form.categoryIds(),
+            children, pending, userId, links);
         if (!registerAnother) {
           return new ModelAndView("redirect:/r/{id}/tickets/" + registered.value());
         }
       } else {
         final TicketDraft fields = draft.orElseThrow().toBuilder()
             .candidateId(Optional.of(pending.candidate())).build();
-        registered = pending.register(attempts -> store.register(fields, form.categoryIds(),
-            children.goalTexts(), children.uploads(), userId, attempts).id());
+        // Keep the same lock order as promotion through the suggestion editor.
+        synchronized (store.dependencies()) {
+          registered = pending.register(attempts -> store.register(fields, form.categoryIds(),
+              children.goalTexts(), children.uploads(), userId, attempts, Optional.empty(), links)
+              .id());
+        }
       }
       redirect.addFlashAttribute("registeredTicketId", registered.value());
       final String next = registerAnother ? "/tickets/new" : "/";
       return new ModelAndView("redirect:/r/{id}" + next);
     } catch (final TicketOptimisticLockingException e) {
       return conflict(redirect);
+    } catch (final IllegalArgumentException e) {
+      return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
+          .addObject("ticketError", e.getMessage());
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not register ticket on board {}", board.id(), e);
       return page.render(board, session, form, choices, HttpStatus.INTERNAL_SERVER_ERROR)

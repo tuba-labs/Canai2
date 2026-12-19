@@ -36,11 +36,21 @@ function historyDetails(card, draft, files) {
   return dialog;
 }
 
-function suggestion(card, draft, files, url, register) {
+function check(parent, text, checked) {
+  const label = element("label");
+  const input = element("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  label.append(input, " " + text);
+  parent.append(label);
+  return input;
+}
+
+function suggestion(card, draft, files, url, register, number, titles) {
   const open = card.querySelector("h3 button");
   const labels = card.querySelector(".ticket-category-labels");
   const actions = card.querySelector("footer");
-  open.textContent = draft.title;
+  open.textContent = titles[number - 1];
   labels.replaceChildren(...draft.categories.map(name => element("li", name)));
   labels.hidden = !draft.categories.length;
   if (!url) {
@@ -50,88 +60,162 @@ function suggestion(card, draft, files, url, register) {
       dialog ??= historyDetails(card, draft, files);
       dialog.showModal();
     };
-    return () => {};
+    if (draft.dependsOn.length) {
+      card.append(element("p", "Depends on " + draft.dependsOn.map(n => titles[n - 1]).join(", ")));
+    }
+    return;
   }
 
   card.querySelector("dialog").remove();
   const ready = actions.querySelector("[name=ready]");
   const skipDesign = actions.querySelector("[name=skipDesign]");
   const edit = actions.querySelector("[data-review]");
-  const title = element("a", draft.title);
+  const title = element("a", open.textContent);
   title.target = edit.target;
   title.rel = edit.rel;
   open.replaceWith(title);
-  function options() {
-    card.dataset.tone = ready.checked ? "ready" : "";
-    url.searchParams.set("ready", ready.checked);
-    url.searchParams.set("skipDesign", skipDesign.checked);
-    title.href = edit.href = url.href;
-  }
-  ready.onchange = skipDesign.onchange = options;
-  options();
-
+  const group = element("fieldset", "", "proposal-files");
+  actions.before(group);
+  const box = check(group, "Include in selected tickets", true);
+  box.setAttribute("aria-label", "Include " + title.textContent);
+  box.parentElement.hidden = titles.length === 1;
+  const links = element("div", "", "settings-row");
+  const choices = element("div", "", "settings-control");
+  links.append(element("span", "Depends on", "settings-label"), choices);
+  group.append(links);
+  if (number === 1) choices.append(element("span", "None · first proposal", "chat-info"));
+  const edges = titles.slice(0, number - 1).map((label, index) => {
+    const target = index + 1;
+    const row = element("div");
+    choices.append(row);
+    const input = check(row, label, draft.dependsOn.includes(target));
+    return { target, input, row };
+  });
+  const warning = element("div", "", "field-error");
+  warning.setAttribute("role", "status");
+  choices.append(warning);
+  const selected = () => edges.filter(edge => edge.input.checked).map(edge => edge.target);
+  const read = () => ({
+    number, title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
+    categories: draft.categories, attachmentIds: draft.attachmentIds,
+    ready: ready.checked, skipDesign: skipDesign.checked, dependsOn: selected()
+  });
   const submit = actions.querySelector("[data-register]");
   const hint = actions.querySelector(".chat-info");
   const error = actions.querySelector("[role=alert]");
-  submit.onclick = async () => {
-    actions.inert = true;
-    const success = await register({
-      title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
-      categories: draft.categories, attachmentIds: draft.attachmentIds,
-      ready: ready.checked, skipDesign: skipDesign.checked
-    }, message => {
-      error.textContent = message;
-      error.hidden = !message;
-    });
-    if (!success) actions.inert = false;
-  };
-  return missing => {
+  submit.onclick = () => register([read()], message => {
+    error.textContent = message;
+    error.hidden = !message;
+  });
+  function update(missing, revision) {
+    card.dataset.tone = ready.checked ? "ready" : "";
+    url.searchParams.set("revision", revision);
+    url.searchParams.set("ready", ready.checked);
+    url.searchParams.set("skipDesign", skipDesign.checked);
+    url.searchParams.set("reviewed", true);
+    url.searchParams.delete("prerequisites");
+    for (const n of selected()) url.searchParams.append("prerequisites", n);
+    title.href = edit.href = url.href;
     hint.hidden = !missing.length;
-    hint.textContent = "Register first · " + missing.join(", ");
+    hint.textContent = "Register first · " + missing.map(n => titles[n - 1]).join(", ");
     submit.disabled = missing.length > 0;
-  };
+  }
+  return { box, edges, warning, read, update };
 }
 
-function registered(card, board, id) {
-  const link = element("a", id + " · Open ticket");
+function ticketLink(board, id, text = id) {
+  const link = element("a", text);
   link.href = "/r/" + board + "/tickets/" + id;
-  const focused = card.contains(document.activeElement);
-  card.querySelector("dialog")?.close();
-  card.replaceChildren(link);
-  card.removeAttribute("data-tone");
-  if (focused) link.focus({ preventScroll: true });
+  return link;
+}
+
+function resume(area, turn, post, source) {
+  area.append(element("p", "Creation interrupted. Resume the saved review to unlock all tickets."));
+  for (const item of turn.pending) {
+    area.append(element("span", item.number + ". " + item.title + " · Depends on "
+      + (item.dependsOn.join(", ") || "none")));
+  }
+  if (source) {
+    const submit = button("Resume Create tickets", async () => {
+      submit.disabled = true;
+      if (!await post("promote", { turn: turn.id, selected: turn.pending })) submit.disabled = false;
+    });
+    area.append(submit);
+  }
 }
 
 export function review(turn, files, board, post, source) {
   const area = element("section", "", "ticket-proposals");
+  area.append(element("strong", "Ticket suggestions"));
+  if (turn.pending?.length) {
+    resume(area, turn, post, source);
+    return { area, update() {} };
+  }
   const list = element("ul", "", "ticket-list");
-  area.append(element("strong", "Ticket suggestions"), list);
+  area.append(list);
   const template = document.getElementById("ticket-proposal");
-  const remaining = new Map();
-  function dependencies() {
-    for (const [number, show] of remaining) {
-      const missing = turn.proposals[number - 1].dependsOn.filter(n => remaining.has(n));
-      show(missing.map(n => list.children[n - 1].querySelector("h3").textContent));
-    }
+  const titles = turn.proposals.map((draft, index) => (index + 1) + ". " + draft.title);
+  const rows = new Map();
+  let revision = source?.revision;
+  async function register(selected, report) {
+    area.inert = true;
+    if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
   }
   turn.proposals.forEach((draft, index) => {
     const number = index + 1;
     const card = document.importNode(template.content.firstElementChild, true);
     list.append(card);
-    const register = (edit, report) => post("promote", {
-      turn: turn.id, selected: [{ number, ...edit }]
-    }, report);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });
-    remaining.set(number, suggestion(card, draft, files, url, register));
+    rows.set(number, suggestion(card, draft, files, url, register, number, titles));
   });
-  // Promotion receipts change independently of the conversation revision.
-  function update(promotions) {
-    for (const { number, ticketId } of promotions) {
-      if (remaining.delete(number)) registered(list.children[number - 1], board, ticketId);
+  const selected = () => [...rows.values()].filter(row => row.box.checked);
+  const submit = button("Create selected in To do", () => register(selected().map(row => row.read())));
+  submit.className = "primary-action";
+  if (source && titles.length > 1) area.append(submit);
+  function validate() {
+    if (!source) return;
+    let valid = selected().length > 0;
+    for (const [number, row] of rows) {
+      const missing = row.read().dependsOn.filter(n => rows.has(n));
+      row.update(missing, revision);
+      row.warning.replaceChildren();
+      if (!row.box.checked) continue;
+      for (const n of missing) {
+        const prerequisite = rows.get(n);
+        if (prerequisite.box.checked) continue;
+        valid = false;
+        row.warning.append(element("p", titles[number - 1] + " requires " + titles[n - 1]
+          + ". Include it or clear this link."), button("Include prerequisite", () => {
+          prerequisite.box.checked = true;
+          validate();
+        }));
+      }
     }
-    dependencies();
+    submit.disabled = !valid;
+    submit.hidden = rows.size === 0;
   }
+  function update(promotions, current = revision) {
+    revision = current;
+    for (const { number, ticketId } of promotions) {
+      if (!rows.delete(number)) continue;
+      const card = list.children[number - 1];
+      const focused = card.contains(document.activeElement);
+      card.querySelector("dialog")?.close();
+      const link = ticketLink(board, ticketId, titles[number - 1] + " · " + ticketId);
+      card.replaceChildren(link);
+      card.removeAttribute("data-tone");
+      if (focused) link.focus({ preventScroll: true });
+      if (source) {
+        for (const other of rows.values()) {
+          other.edges.find(edge => edge.target === number)?.row.append(ticketLink(board, ticketId));
+        }
+      }
+    }
+    area.inert = false;
+    validate();
+  }
+  area.addEventListener("input", validate);
   update(turn.promotions);
   return { area, update };
 }

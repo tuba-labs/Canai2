@@ -44,6 +44,7 @@ class BoardTicketQueue {
   private final TicketCleanupPolicy cleanup;
   private final HarnessRegistry harnesses;
   private final BoardReadiness readiness;
+  private final DependencyGate dependencies;
 
   List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active)
       throws IOException {
@@ -65,9 +66,11 @@ class BoardTicketQueue {
           .toList();
       final boolean checkBranches = waiting.stream().anyMatch(TicketWorkEligibility::needsWorkspace);
       final boolean availableBranches = !checkBranches || readiness.canAttempt(board, now);
+      final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, store);
       return waiting.stream()
           .filter(ticket -> availableBranches || !TicketWorkEligibility.needsWorkspace(ticket))
           .flatMap(ticket -> inspect(board, store, ticket, now, cutoff, available).stream())
+          .filter(candidate -> snapshot.check(candidate.ticket()).allowed())
           .toList();
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not scan board {} for ticket work", board.id(), e);

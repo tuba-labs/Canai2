@@ -25,6 +25,105 @@
           "dependsOn": []
         }
       ]
+    },
+    {
+      "tickets": [
+        {
+          "title": "Store board filters",
+          "text": "Save the filter selection for each board.",
+          "designEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "implementationEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "categories": [
+            "Interface"
+          ],
+          "proposedTestableGoals": [
+            "Each board remembers its selection."
+          ],
+          "attachmentIds": [],
+          "dependsOn": []
+        },
+        {
+          "title": "Restore filters",
+          "text": "Restore the saved selection on reopening.",
+          "designEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "implementationEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "categories": [
+            "Interface"
+          ],
+          "proposedTestableGoals": [
+            "Reopening restores the selected filter."
+          ],
+          "attachmentIds": [],
+          "dependsOn": [
+            1
+          ]
+        },
+        {
+          "title": "Clear filters",
+          "text": "Remove saved selections with a Clear action.",
+          "designEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "implementationEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "categories": [
+            "Interface"
+          ],
+          "proposedTestableGoals": [
+            "Clearing deletes the saved filters."
+          ],
+          "attachmentIds": [],
+          "dependsOn": [
+            1
+          ]
+        },
+        {
+          "title": "Verify filter reset",
+          "text": "Cover clearing and reopening in an end-to-end test.",
+          "designEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "implementationEngine": {
+            "harness": "codex",
+            "model": null,
+            "effort": null
+          },
+          "categories": [
+            "Interface"
+          ],
+          "proposedTestableGoals": [
+            "After clearing, reopening shows all tickets."
+          ],
+          "attachmentIds": [],
+          "dependsOn": [
+            2,
+            3
+          ]
+        }
+      ]
     }
   ],
   "type": "object",
@@ -96,10 +195,12 @@
             "items": {
               "type": "integer",
               "minimum": 1
-            }
+            },
+            "description": "Only direct prerequisites, as distinct earlier one-based proposal numbers. Use [] for independent work. Never encode ordering in prose, titles or priority."
           }
         }
-      }
+      },
+      "description": "One independent ticket in single mode. For breakdowns list prerequisites first."
     }
   },
   "$defs": {

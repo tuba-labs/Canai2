@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -26,6 +27,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
   private final BoardSettingsManager settings;
   private final BoardTicketQueue queue;
   private final TicketWorkers workers;
+  private final AtomicBoolean polling = new AtomicBoolean();
   private String afterBoard = "";
 
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
@@ -42,7 +44,17 @@ class BoardTicketEngine implements TicketWorkerActivity {
   }
 
   @Scheduled(fixedDelay = 1000)
-  synchronized void poll() {
+  void poll() {
+    if (polling.compareAndSet(false, true)) {
+      try {
+        scheduleAvailable();
+      } finally {
+        polling.set(false);
+      }
+    }
+  }
+
+  private void scheduleAvailable() {
     workers.renewLeases();
     if (workers.draining()) {
       return;

@@ -70,6 +70,8 @@
       <code th:text="${ticket.id.value}"></code>
       <span th:if="${waiting != null or step != null}" th:text="${waiting ?: step}"></span>
     </div>
+    <p class="settings-note" th:if="${dependencyBlocks != null && dependencyBlocks.containsKey(ticket.id)}"
+       th:text="${dependencyBlocks.get(ticket.id)}"></p>
     <section class="ticket-input-preview" th:if="${attention != null}">
       <div class="ticket-halt">
         <h4 th:text="${attention.heading()}"></h4>
@@ -169,7 +171,7 @@
   </ul>
 </th:block>
 <form class="ticket-card-toolbar" method="post" th:fragment="toolbar(ticket, from)"
-      th:if="${ticketActions.isEnabled('ready', ticket)}"
+      th:if="${ticketActions.isEnabled('ready', ticket) && (promoting == null || !promoting.contains(ticket.id))}"
       th:action="@{/r/{id}/tickets/{key}/actions/ready(id=${board.id},key=${ticket.id.value})}">
   <th:block th:replace="~{fragments/tickets :: actionFields(${ticket}, ${from})}"></th:block>
   <button class="secondary-action ticket-ready" type="submit" name="value"

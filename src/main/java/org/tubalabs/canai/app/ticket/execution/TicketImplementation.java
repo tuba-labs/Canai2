@@ -31,6 +31,7 @@ class TicketImplementation {
   private final TicketStageHooks hooks;
   private final GitTicketWorkspace git;
   private final TicketKnowledge knowledge;
+  private final DependencyGate dependencies;
 
   void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
     final TicketDbo ticket = execution.ticket();
@@ -72,8 +73,13 @@ class TicketImplementation {
     }
     final String source;
     try {
-      execution.owned(() -> null);
-      source = git.publish(board, checkout, "Implement ticket " + execution.id().value());
+      synchronized (execution.store().dependencies()) {
+        if (!dependencies.allows(execution)) {
+          return;
+        }
+        execution.owned(() -> null);
+        source = git.publish(board, checkout, "Implement ticket " + execution.id().value());
+      }
       if (execution.store().tested(execution.id(), execution.ticket().responseVersion())
           .map(TicketMergeDbo::source).filter(source::equals).isPresent()) {
         throw new GitCheckoutException("The correction did not change the ticket branch.");

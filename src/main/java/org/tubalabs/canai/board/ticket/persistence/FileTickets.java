@@ -32,11 +32,26 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 final class FileTickets implements TicketService, TicketHistoryService {
   private final TicketBoard board;
   private final TicketIdGenerator ids;
+  private final PromotionBatches batches;
   private final ChildRecords<TicketTransitionDbo> transitions;
 
   @Override
   public TicketId newDraftId() {
     return ids.generateTicketId(board.now().toInstant());
+  }
+
+  void restart(TicketDbo ticket, InitialChildren children) {
+    final boolean merging = ticket.ticketSubState()
+        .filter(TicketStatus.RUNNING.substate().MERGING::equals).isPresent();
+    final TicketDbo next = ticket.toBuilder().ready(true).ticketSubState(merging
+        ? Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)
+        : ticket.ticketSubState()).build();
+    saveWithChildren(next, (saved, write) -> {
+      if (!merging) {
+        stageTransition(write, saved, board.now(), Optional.empty());
+      }
+      children.stage(saved, write);
+    });
   }
 
   @Override
@@ -189,6 +204,9 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   private TicketDbo save(Path directory, TicketDbo input, TicketMetadata current,
       InitialChildren children, Optional<FailedRun> failedRun) throws IOException {
+    if (current.status() == TicketStatus.TODO) {
+      batches.requireComplete(input.id());
+    }
     if (input.version() != current.version()) {
       throw new TicketOptimisticLockingException("Stale ticket version for " + input.id());
     }

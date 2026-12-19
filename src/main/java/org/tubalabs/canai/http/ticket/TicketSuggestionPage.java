@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
@@ -58,7 +60,7 @@ class TicketSuggestionPage {
         skipDesign.orElse(defaults.skipDesignByDefault()).toString(),
         TicketEngineSelection.from(draft.designEngine().toChoice()),
         TicketEngineSelection.from(draft.implementationEngine().toChoice()), draft.categories(),
-        null);
+        List.of(), null);
     return page.render(board, session, form, choices, HttpStatus.OK);
   }
 
@@ -76,18 +78,30 @@ class TicketSuggestionPage {
   private Turn load(InvestigationRoom room, TicketSuggestionSource source, Model model)
       throws IOException {
     final Conversation chat = room.read();
-    if (!source.revision().equals(chat.revision())) {
+    if (!source.revision().equals(chat.revision())
+        && !chat.alreadyPublished(source.revision(), source.turn(), source.proposal())) {
       throw new InvestigationConflict("This investigation changed. Check the latest message.");
     }
     final Turn latest = chat.suggestions(source.turn());
     final Proposal draft = latest.proposal(source.proposal());
-    final List<Integer> registered = latest.promotions().stream().filter(PromotionDbo::published)
-        .map(PromotionDbo::number).toList();
+    if (!latest.pending().isEmpty()) {
+      throw new InvestigationConflict("Resume Create tickets in the investigation first.");
+    }
+    final List<Integer> numbers = source.selected(draft.dependsOn());
+    final List<Prerequisite> earlier = IntStream.range(1, source.proposal())
+        .mapToObj(number -> new Prerequisite(number, latest.proposal(number).title(),
+            numbers.contains(number), latest.promotions().stream()
+                .filter(item -> item.published() && item.number() == number)
+                .map(PromotionDbo::ticketId).findFirst().orElse(null))).toList();
+    model.addAttribute("earlierProposals", earlier);
     model.addAttribute("suggestion", source);
     model.addAttribute("investigationFiles", chat.files().toList());
-    model.addAttribute("requiredTickets", draft.dependsOn().stream()
-        .filter(number -> !registered.contains(number))
-        .map(number -> latest.proposal(number).title()).toList());
+    model.addAttribute("requiredTickets", earlier.stream()
+        .filter(item -> item.selected() && item.ticket() == null)
+        .map(Prerequisite::title).toList());
     return latest;
+  }
+
+  record Prerequisite(int number, String title, boolean selected, TicketId ticket) {
   }
 }

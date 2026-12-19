@@ -217,8 +217,11 @@ function showProgress({ message, percent, attempt }) {
 
 function show(next) {
   showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
-  if (chat && chat.revision === next.revision) {
-    if (latestReview) latestReview.update(next.history.at(-1).promotions);
+  const sameReview = latestReview && !chat.history.at(-1).pending.length
+    && !next.history.at(-1)?.pending.length
+    && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0];
+  if (chat && (chat.revision === next.revision || sameReview)) {
+    if (latestReview) latestReview.update(next.history.at(-1).promotions, next.revision);
     chat = next;
     showPreview(chat.preview);
     return;
@@ -226,15 +229,16 @@ function show(next) {
   chat = next;
   const latest = chat.history.at(-1);
   const busy = latest?.status === "RUNNING";
+  const resuming = Boolean(latest?.pending?.length);
   byId("chat-title").textContent = chat.title;
   const revision = chat.history.findLast(turn => turn.commit);
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
-  byId("suggest").disabled = !chat.canSuggest || busy || chat.archived;
+  byId("suggest").disabled = !chat.canSuggest || busy || resuming || chat.archived;
   byId("stop").hidden = !busy;
   byId("send").hidden = busy;
-  for (const control of byId("chat-menu").querySelectorAll("button")) control.disabled = busy;
+  for (const control of byId("chat-menu").querySelectorAll("button")) control.disabled = busy || resuming;
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
-  composer.hidden = chat.archived;
+  composer.hidden = chat.archived || resuming;
   preview = null;
   latestReview = null;
   history.replaceChildren();

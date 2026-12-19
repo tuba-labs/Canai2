@@ -1,0 +1,94 @@
+package org.tubalabs.canai.board.investigation;
+
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
+
+@RequiredArgsConstructor
+final class PromotionAttempts {
+  private static final JsonMapper JSON = new JsonMapper();
+  private final InvestigationFiles files;
+
+  private Path root(TurnDbo turn) {
+    return files.turn(turn).resolve("reviews");
+  }
+
+  void begin(TurnDbo turn, PromotionAttempt attempt) throws IOException {
+    files.createDirectories(root(turn));
+    final Path stage = Files.createTempDirectory(root(turn), ".review-");
+    try {
+      for (final Item item : attempt.items()) {
+        final Path dir = stage.resolve(item.receipt().id().toString());
+        files.save(dir.resolve("metadata.yml"), item.receipt());
+        files.writeText(dir.resolve("selection.json"), JSON.writeValueAsString(item.selection()));
+        if (item.editor().isPresent()) {
+          new PromotionEditor(files, dir).save(item.receipt().id(), item.editor().get());
+        }
+      }
+      files.writeText(stage.resolve(".count"), Integer.toString(attempt.items().size()));
+      Files.move(stage, root(turn).resolve(attempt.id().toString()));
+    } finally {
+      if (files.directory(stage)) {
+        files.discard(stage);
+      }
+    }
+  }
+
+  boolean hasPending(TurnDbo turn) throws IOException {
+    for (final Path dir : files.children(root(turn))) {
+      if (!files.regular(dir.resolve(".completed"))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Optional<PromotionAttempt> pending(TurnDbo turn) throws IOException {
+    Optional<PromotionAttempt> pending = Optional.empty();
+    for (final Path dir : files.children(root(turn))) {
+      if (files.regular(dir.resolve(".completed"))) {
+        continue;
+      }
+      if (pending.isPresent()) {
+        throw new IOException("Multiple incomplete ticket reviews.");
+      }
+      final List<Item> items = new ArrayList<>();
+      for (final Path child : files.children(dir)) {
+        final PromotionDbo receipt = files.read(child.resolve("metadata.yml"), PromotionDbo.class);
+        final Selection edit = JSON.readValue(files.text(child.resolve("selection.json")),
+            Selection.class);
+        if (!receipt.turnId().equals(turn.id()) || receipt.number() != edit.number()
+            || !receipt.id().toString().equals(child.getFileName().toString())) {
+          throw new IOException("Invalid reviewed ticket identity.");
+        }
+        items.add(new Item(receipt, edit, new PromotionEditor(files, child).read(receipt, edit)));
+      }
+      if (items.isEmpty() || !files.text(dir.resolve(".count")).equals("" + items.size())) {
+        throw new IOException("Incomplete ticket review records.");
+      }
+      items.sort(Comparator.comparingInt(item -> item.receipt().number()));
+      pending = Optional.of(new PromotionAttempt(UUID.fromString(dir.getFileName().toString()),
+          List.copyOf(items)));
+    }
+    return pending;
+  }
+
+  void finish(TurnDbo turn, UUID batch) throws IOException {
+    files.writeText(root(turn).resolve(batch.toString()).resolve(".completed"), batch.toString());
+  }
+
+  void requireIdle(Conversation chat) throws IOException {
+    if (chat.latest().isPresent() && pending(chat.latest().get().message()).isPresent()) {
+      throw new InvestigationConflict("Resume Create tickets before changing the investigation.");
+    }
+  }
+}
