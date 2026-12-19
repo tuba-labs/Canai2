@@ -116,7 +116,18 @@ class BoardSettingsControllerTest {
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+    properties.add("canai.console-log-directory", () -> runtime.resolve("app & logs").toString());
     properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void showsLauncherAndHarnessLogsInSeparateLocations(@Autowired MockMvc mvc) throws Exception {
+    final String html = mvc.perform(get("/settings")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("id=\"runtime\"", "Canai logs",
+        HtmlUtils.htmlEscape(runtime.resolve("app & logs").toString()), "app.log", "app-errors.log",
+        "Harness run logs", HtmlUtils.htmlEscape(runtime.resolve("runs").toString()),
+        "stdout.jsonl", "stderr.log").doesNotContain(">Console</span>");
   }
 
   @Test

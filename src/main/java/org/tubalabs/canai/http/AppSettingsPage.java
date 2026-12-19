@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.runtime.CanaiLogs;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -31,6 +32,7 @@ import org.tubalabs.canai.integration.path.PathToolManager;
 @Slf4j
 class AppSettingsPage {
   private final CanaiRuntimeDirectory runtimeDirectory;
+  private final CanaiLogs logs;
   private final PathToolManager pathTools;
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
@@ -43,6 +45,9 @@ class AppSettingsPage {
         .addObject("activeSettingsTab", tab)
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("runtimeDirectory", runtimeDirectory.path())
+        .addObject("consoleLogDirectory", logs.consoleDirectory().orElse(null))
+        .addObject("applicationLogFile", logs.logFile().orElse(null))
+        .addObject("harnessRunDirectory", runtimeDirectory.runs())
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", models);
     if (!model.containsAttribute("settingsForm")) {

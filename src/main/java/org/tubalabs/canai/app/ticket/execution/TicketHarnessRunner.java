@@ -55,7 +55,7 @@ public class TicketHarnessRunner {
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, Consumer<TicketPromptResponseDbo> record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
-    final Path directory = runtime.path().resolve("runs").resolve(board.id())
+    final Path directory = runtime.runs().resolve(board.id())
         .resolve(request.ticketId().value()).resolve(request.id().toString());
     final HarnessResult result;
     Optional<RunTiming> timing = Optional.empty();

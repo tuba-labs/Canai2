@@ -110,6 +110,11 @@ class CanaiApplicationTest {
     mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString(displayedPath)))
+        .andExpect(content().string(containsString("Canai logs")))
+        .andExpect(content().string(containsString(">Console</span>")))
+        .andExpect(content().string(containsString("Harness run logs")))
+        .andExpect(content().string(containsString(
+            HtmlUtils.htmlEscape(runtimeDirectory.resolve("runs").toString()))))
         .andExpect(content().string(containsString("CANAI_RUNTIME_DIR")))
         .andExpect(content().string(containsString("Development tools")))
         .andExpect(content().string(containsString("<code>mvn</code>")))

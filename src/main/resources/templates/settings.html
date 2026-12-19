@@ -126,6 +126,38 @@
           <a class="settings-note" th:href="@{/setup}">Startup checks</a>
         </dd>
       </dl>
+      <section class="settings-group" aria-labelledby="log-locations-title">
+        <h2 id="log-locations-title">Log locations</h2>
+        <dl class="settings-row">
+          <dt class="settings-label">Canai logs</dt>
+          <dd class="runtime-value">
+            <code class="runtime-path" th:if="${consoleLogDirectory != null}"
+                  th:text="${consoleLogDirectory}"></code>
+            <p class="settings-note" th:if="${consoleLogDirectory != null}">
+              The launcher saves console output in <code>app.log</code> and errors in
+              <code>app-errors.log</code>.
+            </p>
+            <code class="runtime-path" th:if="${applicationLogFile != null}"
+                  th:text="${applicationLogFile}"></code>
+            <th:block th:if="${consoleLogDirectory == null and applicationLogFile == null}">
+              <span class="runtime-path">Console</span>
+              <p class="settings-note">
+                Check the terminal or launcher that started Canai for redirected output.
+              </p>
+            </th:block>
+          </dd>
+        </dl>
+        <dl class="settings-row">
+          <dt class="settings-label">Harness run logs</dt>
+          <dd class="runtime-value">
+            <code class="runtime-path" th:text="${harnessRunDirectory}"></code>
+            <p class="settings-note">
+              For ticket runs, open the board ID, ticket ID and run ID folders in order.
+              Codex writes <code>stdout.jsonl</code> and <code>stderr.log</code> there.
+            </p>
+          </dd>
+        </dl>
+      </section>
     </section>
     <section th:replace="~{fragments/development-tools :: inventory}"></section>
   </div>
