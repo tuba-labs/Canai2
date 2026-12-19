@@ -1,0 +1,1 @@
+Changing configured model prices does not alter estimates for exchanges with saved pricing snapshots.

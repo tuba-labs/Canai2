@@ -1,0 +1,1 @@
+Users can copy and download individual request and response texts, and full message bodies are loaded only when requested.
