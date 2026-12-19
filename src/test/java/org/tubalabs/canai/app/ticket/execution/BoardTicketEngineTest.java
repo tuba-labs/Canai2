@@ -83,6 +83,8 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
@@ -110,6 +112,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptDefinition;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
@@ -376,7 +379,7 @@ class BoardTicketEngineTest {
   void skipsDesignAndResumesImplementationAfterInput() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final EngineChoice missing = new EngineChoice("missing", null, null);
-    final TicketDraft draft = new TicketDraft("Region", "", TicketPriority.MEDIUM, false,
+    final TicketDraft draft = new TicketDraft("Export", "", TicketPriority.MEDIUM, false,
         missing, ENGINE).toBuilder().skipDesign(true).build();
     final TicketDbo ticket = store.tickets().createTicket(draft);
     final TicketId id = ticket.id();
@@ -386,7 +389,7 @@ class BoardTicketEngineTest {
     when(harness.start(any())).thenAnswer(call -> {
       sent.add(call.getArgument(0));
       return completed(switch (sent.size()) {
-        case 1 -> QUESTION;
+        case 1 -> InterviewReplyFixture.REPLY;
         case 2 -> IMPLEMENT;
         case 3 -> MERGED;
         default -> throw new AssertionError("Unexpected harness attempt");
@@ -399,13 +402,29 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     final TicketInputDbo round = store.input().current(id).orElseThrow();
-    store.input().answer(id, round.ticketVersion(), round.id(), "Europe");
+    final List<TicketInputQuestionDbo> questions = store.inputQuestions().list(id, round.id());
+    assertThat(questions).hasSize(3).allMatch(question -> question.answer().isEmpty());
+    assertThat(questions.getFirst().question()).contains("**Recommendation** CSV");
+    assertThat(questions.get(1).question()).contains("**Recommendation** Finance");
+    assertThat(questions.getLast().question()).contains("preferred reading density")
+        .doesNotContain("Recommendation");
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    store.input().saveAnswer(id, round.ticketVersion(), round.id(),
+        new Answer(questions.getFirst().id(), "JSON", "Reviewer", List.of()));
+    assertThat(store.metadata(id).ready()).isFalse();
+    store.input().saveAnswer(id, round.ticketVersion(), round.id(),
+        new Answer(questions.get(1).id(), "Finance only", "Reviewer", List.of()));
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    assertThat(sent).hasSize(1);
+    store.input().saveAnswer(id, round.ticketVersion(), round.id(),
+        new Answer(questions.getLast().id(), "Compact", "Reviewer", List.of()));
+    assertThat(store.metadata(id).ready()).isTrue();
     run(next(""));
 
     assertThat(sent.getFirst().prompt()).contains("designDocument: null", "ticket context",
         "testingBranch: `test`", BASE).doesNotContain(DEPLOYMENT);
     assertThat(sent.get(1).prompt()).contains("designDocument: null", "ticket context",
-        "Europe", "Found the settings.");
+        "JSON", "Finance only", "Compact", "Found the settings.");
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
         .extracting(TicketPromptExchange.Request::type)
         .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,

@@ -26,6 +26,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
@@ -127,9 +128,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
           && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.CANCEL) {
-        assertThat(rendered.validateReply("""
-            {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}
-            """)).isInstanceOf(PromptReply.Questions.class);
+        assertBlockingQuestions(type, input, rendered);
+      } else {
+        assertThat(text).doesNotContain("## Blocking questions");
+        assertThatThrownBy(() -> rendered.validateReply(InterviewReplyFixture.REPLY))
+            .isInstanceOf(InvalidPromptReplyException.class);
       }
     }
     assertThatThrownBy(() -> prompts.render(PromptType.RELEASE_CANDIDATE, saved))
@@ -138,6 +141,36 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
     verify(harness, never()).start(any());
+  }
+
+  private void assertBlockingQuestions(PromptType type, PromptInput input,
+      RenderedPrompt bundled) throws IOException {
+    appTemplates.save(type, "App override");
+    final RenderedPrompt app = prompts.render(type, input);
+    prompts.templates().save(type, "Board override");
+    final RenderedPrompt board = prompts.render(type, input);
+    assertThat(app.text()).contains("App override");
+    assertThat(board.text()).contains("Board override").doesNotContain("App override");
+    assertThat(List.of(bundled, app, board)).allSatisfy(rendered -> {
+      assertThat(rendered.text()).containsOnlyOnce("## Blocking questions")
+          .contains("independently understandable and answerable", "why it matters",
+              "meaningful alternatives with their trade-offs", "Recommend an option",
+              "unknown user preference", "unsupported recommendation",
+              "current workflow invocation", "leave the final decision to the user",
+              "Do not populate or submit answers");
+      final PromptReply.Questions reply =
+          (PromptReply.Questions) rendered.validateReply(InterviewReplyFixture.REPLY);
+      assertThat(reply.questions()).hasSize(3);
+      assertThat(reply.questions().get(0)).contains("Which format?", "**Recommendation** CSV");
+      assertThat(reply.questions().get(1)).contains("Who receives", "**Recommendation** Finance");
+      assertThat(reply.questions().get(2)).contains("preferred reading density")
+          .doesNotContain("Recommendation");
+      assertThat(rendered.contract().schema()).isEqualTo(bundled.contract().schema());
+    });
+    prompts.templates().reset(type);
+    assertThat(prompts.render(type, input).text()).isEqualTo(app.text());
+    appTemplates.reset(type);
+    assertThat(prompts.render(type, input).text()).isEqualTo(bundled.text());
   }
 
   @Test
