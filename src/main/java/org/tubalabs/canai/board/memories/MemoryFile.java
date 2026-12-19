@@ -54,7 +54,11 @@ final class MemoryFile {
   }
 
   private static String summary(String content) {
-    return content.lines().findFirst().orElse("");
+    final String first = content.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
+    if (isFact(first)) {
+      return first;
+    }
+    return first.substring(0, first.offsetByCodePoints(0, 160)) + "…";
   }
 
   private static String normalizeLineEndings(String text) {

@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
@@ -54,7 +55,8 @@ final class TicketIntegrity {
     final Set<String> memoryIds = catalog.getMemories().stream()
         .flatMap(item -> Stream.of(item.memoryId(), item.entryId().toString()))
         .collect(Collectors.toSet());
-    final Set<String> categoryIds = Set.copyOf(catalog.listCategories());
+    final Set<String> categoryIds = catalog.listCategories().stream()
+        .map(MemoryCategoryName::key).collect(Collectors.toSet());
     final List<Problem> result = new ArrayList<>();
     for (final TicketId id : board.indexed(board.locations::allIds)) {
       try {
@@ -64,7 +66,7 @@ final class TicketIntegrity {
           }
         }
         for (final TicketMemoryCategoryDbo link : store.categories().list(id)) {
-          if (!categoryIds.contains(link.categoryId())) {
+          if (!categoryIds.contains(MemoryCategoryName.key(link.categoryId()))) {
             result.add(missing(id, "category", link.id(), link.categoryId()));
           }
         }

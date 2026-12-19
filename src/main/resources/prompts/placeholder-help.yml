@@ -4,7 +4,7 @@ descriptions:
   message: New user message, without earlier chat messages.
   conversionInstructions: Requested ticket breakdown and additional constraints.
   ticket: The ticket as YAML, including its fields, selected categories, goals and attachments.
-  fullTicket: The ticket plus its comments, linked memories, design document and interview rounds.
+  fullTicket: The ticket plus its comments, design, interview rounds, Product knowledge and Lessons.
   ticket.id: The full ticket ID. A new draft uses its proposed ID.
   ticket.title: The ticket title.
   ticket.description: The ticket description, including its Markdown and line breaks.
@@ -33,12 +33,17 @@ descriptions:
   ticket.categories: The names of the categories selected on the ticket.
   ticket.testableGoals: The text of each active testable goal, in ticket order.
   ticket.attachments: Attachment references. Saved files use paths relative to the checkout.
-  allCategories: All category names in the board’s memory catalog.
+  allCategories: All board categories shared by Product knowledge and Lessons.
   categoryText: The proposed category name to check against the board’s catalog.
   comments: The ticket’s comments with each author, age and ticket state when posted.
-  memories: Facts and file references linked directly to the ticket or through its categories.
-  memories.facts: The text of each linked memory classified as a fact.
-  memories.references: The repository path and summary of each linked reference memory.
+  productKnowledge: Approved Product knowledge linked directly or through ticket categories.
+  productKnowledge.facts: IDs and complete text of selected entries shorter than 200 Unicode code points.
+  productKnowledge.references: IDs and summaries of longer entries. Use get_product_knowledge over MCP for full text.
+  lessons: Advisory Lessons selected through ticket categories.
+  lessons.references: IDs and summaries of selected Lessons. Use get_lesson over MCP for full text.
+  memories: Compatibility alias for Product knowledge, including inline facts and references by ID.
+  memories.facts: Compatibility alias for Product knowledge facts.
+  memories.references: Compatibility alias for Product knowledge IDs and summaries.
   designDocument: The current design document as Markdown. A ticket without a design yields null.
   interview: The interview rounds in order, with each question and its answer when available.
   testResults: Recorded goal checks, including the wording that was tested, result and feedback.
@@ -83,11 +88,17 @@ example:
       status: TODO
       ticketSubState: null
       content: I use different filters on my two boards.
-  memories:
-    facts: [Filters belong to individual boards.]
+  productKnowledge:
+    facts:
+      - id: 12d909cb-05a4-460f-a6ed-7551943019df
+        content: Filters belong to individual boards.
     references:
-      - path: .canai/memories/board-settings.md
-        summary: Where board preferences are stored.
+      - id: 98488a35-3482-461a-9696-31e01a775684
+        summary: How the board restores saved preferences.
+  lessons:
+    references:
+      - id: b239a097-d284-4215-9080-fe33fbc24d67
+        summary: Test filter changes during a delayed board refresh.
   designDocument: Store the last selected category with the board preferences.
   interview:
     - sequence: 1

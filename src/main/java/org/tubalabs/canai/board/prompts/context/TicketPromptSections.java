@@ -4,6 +4,7 @@ import static org.tubalabs.canai.board.prompts.context.PromptYaml.NODES;
 import static org.tubalabs.canai.board.prompts.context.PromptYaml.YAML;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +29,7 @@ final class TicketPromptSections {
   private final TicketId id;
   private final TicketPromptHistory history;
   private final boolean includeTestHistory;
+  private ObjectNode knowledge;
   private List<String> selected;
   private List<TicketTestableGoalDbo> goals;
 
@@ -57,12 +59,19 @@ final class TicketPromptSections {
       case "designDocument" -> store != null
           ? YAML.valueToTree(store.design().getDesignDocument(id)) : NODES.nullNode();
       case "testResults" -> history == null ? NODES.arrayNode() : history.testResults(goals());
-      case "memories" -> snapshot.map(entries -> PromptMemories.resolve(entries, categories(),
-          connected())).orElseGet(() -> PromptMemories.resolve(memories.get(), categories(),
-              connected()));
+      case "productKnowledge", "lessons" -> knowledge().get(name);
       case "allCategories" -> YAML.valueToTree(memories.get().listCategories());
       default -> throw new IllegalArgumentException("Unknown ticket prompt section " + name);
     };
+  }
+
+  private ObjectNode knowledge() {
+    if (knowledge == null) {
+      final KnowledgeSnapshot source = snapshot.orElseGet(() ->
+          KnowledgeSnapshot.of(memories.get(), List.of()));
+      knowledge = PromptMemories.resolve(source, categories(), connected());
+    }
+    return knowledge;
   }
 
   private List<String> categories() {

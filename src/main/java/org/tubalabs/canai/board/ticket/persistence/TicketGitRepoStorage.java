@@ -215,7 +215,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         throw new TicketOptimisticLockingException("The active work step changed.");
       }
       final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
-          prompt.type(), prompt.text(), engine, nextWorkTime(id), Optional.empty());
+          prompt.type(), prompt.text(), engine, nextWorkTime(id), prompt.contextRevision());
       try (final TicketWrite write = board.writes().begin(id, dir)) {
         board.stageReadiness(write, dir, false);
         prompts.stageInitial(write, id, List.of(new TicketPromptAttempt(request, Optional.empty())));
