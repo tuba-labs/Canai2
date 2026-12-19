@@ -67,6 +67,9 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @SpringBootTest
 @AutoConfigureMockMvc
 class BoardSettingsControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout git;
+
   private static final String APP_SAVE = "/settings/board-defaults";
   private static final String CODEX_SAVE = "/settings/codex";
   private static final String PRICING = "/settings/pricing";
@@ -277,6 +280,7 @@ class BoardSettingsControllerTest {
   void showsCustomCheckoutPathEvenWhenSettingsCannotBeRead(@Autowired MockMvc mvc)
       throws Exception {
     final Path checkout = Files.createDirectories(runtime.resolve("boards/custom/source"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: custom
         name: Custom board
@@ -515,6 +519,7 @@ class BoardSettingsControllerTest {
     final BoardBaseDbo board = new BoardBaseDbo("team", "Team board",
         "git@example.test:team/board.git", null);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: team
         name: Team board

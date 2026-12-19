@@ -607,7 +607,7 @@ class BoardTicketEngineTest {
     run(next(""));
     final TicketMergeDbo tested = store.tested(id, 1).orElseThrow();
     final UUID exchange = tested.knowledgeExchange().orElseThrow();
-    final Path marker = boards.checkoutDirectory(board).getParent().resolve(CanaiDirectory.NAME)
+    final Path marker = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
         .resolve("knowledge").resolve(exchange.toString()).resolve("published");
     // Simulate losing the worker after the tested checkpoint and before publication.
     Files.delete(marker);

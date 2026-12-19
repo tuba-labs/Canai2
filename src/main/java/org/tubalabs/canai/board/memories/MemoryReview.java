@@ -52,7 +52,10 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
     }
     final List<String> categories = categories(edit.applyCategories());
     final String filename = saved.map(MemoryDbo::memoryId).orElse(proposal.filename());
-    return MemoryDbo.draft(filename, categories, body);
+    final MemoryDbo result = MemoryDbo.draft(filename, categories, body);
+    return saved.map(current -> result.toBuilder()
+        .entryId(current.entryId()).title(current.title()).build())
+        .orElseGet(() -> result.toBuilder().entryId(suggestion.entryId()).build());
   }
 
   public List<String> categories(boolean applyChanges) {

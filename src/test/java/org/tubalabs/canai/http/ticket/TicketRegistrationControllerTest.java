@@ -461,7 +461,7 @@ class TicketRegistrationControllerTest {
         .andExpect(redirectedUrl("/r/snapshot/")).andReturn();
     final TicketId id = new TicketId((String) started.getFlashMap().get("registeredTicketId"));
     final TicketGitRepoStorage store = all.forBoard(board);
-    final TicketGitRepoStorage reopened = new TicketGitRepoStorage(boards.checkoutDirectory(board),
+    final TicketGitRepoStorage reopened = new TicketGitRepoStorage(boards.boardCheckoutDirectory(board),
         date -> store.tickets().newDraftId(), Clock.systemUTC(),
         () -> settings.loadTicketDefaults(board));
     assertThat(reopened.releases().active().orElseThrow().id()).isEqualTo(id);
@@ -939,7 +939,7 @@ class TicketRegistrationControllerTest {
     final String suffix = "x".repeat(51);
     final TicketDbo original = initial.toBuilder()
         .branchName("canai/" + initial.id() + "_" + suffix).build();
-    final Path metadata = runtime.resolve("boards/branches/checkout/.canai/tickets")
+    final Path metadata = runtime.resolve("boards/branches/board/.canai/tickets")
         .resolve(original.id().value()).resolve("ticket.yml");
     Files.write(metadata, TicketYaml.bytes(original.metadata()));
     final String path = "/r/branches/tickets/" + original.id();
@@ -1319,6 +1319,7 @@ class TicketRegistrationControllerTest {
         """.formatted(id, name, id));
     if (checkout) {
       Files.createDirectory(board.resolve("checkout"));
+      Files.createDirectory(board.resolve("board"));
     }
   }
 }

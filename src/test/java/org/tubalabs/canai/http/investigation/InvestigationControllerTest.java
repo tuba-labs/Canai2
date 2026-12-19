@@ -64,6 +64,9 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @SpringBootTest
 @AutoConfigureMockMvc
 class InvestigationControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout checkoutGit;
+
   private static final String FIRST = "a".repeat(40);
   private static final String NEXT = "b".repeat(40);
   private static final String ANSWER = """
@@ -106,6 +109,7 @@ class InvestigationControllerTest {
     final String id = "board-" + UUID.randomUUID();
     final Path root = Files.createDirectories(runtime.resolve("boards").resolve(id));
     Files.createDirectory(root.resolve("checkout"));
+    Files.createDirectory(root.resolve("board"));
     Files.writeString(root.resolve("settings.yml"), """
         id: %s
         name: Investigation test

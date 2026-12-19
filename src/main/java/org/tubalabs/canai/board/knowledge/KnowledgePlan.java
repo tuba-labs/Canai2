@@ -31,7 +31,8 @@ public final class KnowledgePlan {
       return batch.legacy().stream().map(item -> new Product(item, Optional.empty())).toList();
     }
     return batch.products().stream().map(change ->
-        new Product(proposal(change), Optional.of(change.summary()))).toList();
+        new Product(proposal(change), Optional.of(change.summary()),
+            change instanceof Update update ? update.entryId() : null)).toList();
   }
 
   private MemoryProposal proposal(KnowledgeChange change) {
@@ -83,9 +84,15 @@ public final class KnowledgePlan {
     return UUID.nameUUIDFromBytes(key.getBytes(UTF_8));
   }
 
-  public record Product(MemoryProposal proposal, Optional<String> summary) {
-    public UUID entryId() {
-      return MemoryDbo.entryId(proposal.filename());
+  public record Product(MemoryProposal proposal, Optional<String> summary, UUID entryId) {
+    public Product(MemoryProposal proposal, Optional<String> summary) {
+      this(proposal, summary, null);
+    }
+
+    public Product {
+      if (entryId == null) {
+        entryId = MemoryDbo.entryId(proposal.filename());
+      }
     }
   }
 }

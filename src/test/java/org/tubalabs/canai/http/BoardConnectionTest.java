@@ -73,6 +73,8 @@ class BoardConnectionTest {
       Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
       return null;
     }).when(git).cloneRepository(eq(repository), eq(access), any(Path.class));
+    doAnswer(call -> Files.createDirectory(call.getArgument(1, Path.class)))
+        .when(git).createBoard(any(), any(), any());
     mvc.perform(get("/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"/boards/new\">Setup first board")))

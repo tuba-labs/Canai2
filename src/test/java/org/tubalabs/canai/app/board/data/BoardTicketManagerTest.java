@@ -50,7 +50,7 @@ class BoardTicketManagerTest {
       assertThat(problem.problemId()).startsWith("one/");
       assertThat(problem.name()).contains("deleted.md");
     });
-    final Path catalog = Files.createDirectories(boards.checkoutDirectory(one)
+    final Path catalog = Files.createDirectories(boards.boardCheckoutDirectory(one)
         .resolve(".canai/memories"));
     Files.writeString(catalog.resolve("deleted.md"), "Build\nRestored from Git");
     manager.refresh(one);

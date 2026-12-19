@@ -64,6 +64,24 @@ class BoardMemoryManagerTest {
     }
   }
 
+  @Test
+  void preservesProductIdentityAfterTitleAndStorageChanges() throws IOException {
+    final BoardBaseService boards =
+        registrations(new CanaiRuntimeDirectory(directory.toString(), ""));
+    final BoardBaseDbo board = register(boards, "policy", "Legacy agreement");
+    final BoardMemoryManager manager = new BoardMemoryManager(boards);
+    final MemoryDbo original = manager.forBoard(board).find("setup.md").orElseThrow();
+    manager.forBoard(board).rename(original.entryId(), "Approved policy");
+    final Path catalog = boards.boardCheckoutDirectory(board).resolve(".canai/memories");
+    Files.move(catalog.resolve("setup.md"), catalog.resolve("another.md"));
+    final BoardMemoryManager restarted = new BoardMemoryManager(boards);
+    final MemoryDbo product = restarted.forBoard(board).find(original.entryId()).orElseThrow();
+    assertThat(product.title()).isEqualTo("Approved policy");
+    assertThat(restarted.forBoard(board).find("setup.md")).contains(product);
+    assertThat(boards.checkoutDirectory(board).resolve(".canai/memories/setup.md"))
+        .hasContent("Setup\nLegacy agreement");
+  }
+
   private static BoardBaseDbo register(BoardBaseService boards, String id, String memory)
       throws IOException {
     final BoardBaseDbo board = BoardRegistrationFixture.register(boards, id, "source");
