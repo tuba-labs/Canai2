@@ -311,12 +311,12 @@ class TicketRegistrationControllerTest {
             "action=\"/r/layout-menu/investigations/archive\"", "name=\"ticketToken\"",
             "disabled>Archive</button>", "data-stage=\"TODO\"",
             "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
-            "data-select-all", "Select all</button>", "id=\"todo-menu\"",
+            "data-select-all", "id=\"todo-menu\"",
             "id=\"todo-actions\"", "action=\"/r/layout-menu/tickets/todo-actions\"",
             "name=\"ticketToken\"", "value=\"READY\"", "value=\"UNREADY\"", "value=\"DELETE\"",
             "data-stage=\"NEEDS_INPUT\"",
             "data-stage=\"MANUAL_TEST\"", "Release Candidate", "data-select-all",
-            "Select all</button>", "<details id=\"manual-test-menu\" class=\"selection-menu\"",
+            "<details id=\"manual-test-menu\" class=\"selection-menu\"",
             "aria-label=\"Actions for selected Manual test tickets\"",
             "<form id=\"approve-tests\" class=\"ticket-options\"", "0 selected",
             "disabled>Approve</button>", "</form>", "</details>")
@@ -325,7 +325,9 @@ class TicketRegistrationControllerTest {
         .contains("aria-controls=\"running-tickets\"", "aria-expanded=\"true\"")
         .containsOnlyOnce("id=\"running-tickets\"")
         .containsOnlyOnce("data-stage=\"RUNNING\"");
-    assertThat(Pattern.compile("<button[^>]*type=\"button\"[^>]*data-select-all")
+    assertThat(Pattern.compile("class=\"lane-selection\">\\s*<button[^>]*type=\"button\""
+        + "[^>]*data-select-all[^>]*aria-label=\"Select all\"[^>]*title=\"Select all\"[^>]*>"
+        + "\\s*<svg[^>]*aria-hidden=\"true\"")
         .matcher(page).results()).hasSize(3);
 
     registerBoard("layout-unavailable", "Unavailable layout", false);

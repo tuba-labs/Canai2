@@ -133,16 +133,18 @@
           </form>
           <a class="secondary-action"
              th:href="@{/r/{id}/investigations/archive(id=${board.id})}">View archive</a>
-          <button th:replace="~{fragments/tickets :: selectAll}"></button>
-          <details id="investigations-menu" class="selection-menu" hidden>
-            <summary th:replace="~{fragments/tickets :: selectionMenu('investigations')}"></summary>
-            <form id="investigation-actions" class="ticket-options" method="post"
-                  th:action="@{/r/{id}/investigations/archive(id=${board.id})}">
-              <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-              <p aria-live="polite">0 selected</p>
-              <button type="submit" disabled>Archive</button>
-            </form>
-          </details>
+          <div class="lane-selection">
+            <button th:replace="~{fragments/tickets :: selectAll}"></button>
+            <details id="investigations-menu" class="selection-menu" hidden>
+              <summary th:replace="~{fragments/tickets :: selectionMenu('investigations')}"></summary>
+              <form id="investigation-actions" class="ticket-options" method="post"
+                    th:action="@{/r/{id}/investigations/archive(id=${board.id})}">
+                <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+                <p aria-live="polite">0 selected</p>
+                <button type="submit" disabled>Archive</button>
+              </form>
+            </details>
+          </div>
         </div>
         <p th:if="${investigationError}" id="investigation-load-error" class="board-form-error">Could not load investigations.</p>
         <span hidden th:each="entry : ${investigations}"
