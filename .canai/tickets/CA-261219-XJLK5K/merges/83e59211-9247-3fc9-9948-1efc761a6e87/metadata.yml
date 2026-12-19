@@ -1,0 +1,10 @@
+ticketId: "CA-261219-XJLK5K"
+id: "83e59211-9247-3fc9-9948-1efc761a6e87"
+source: "6302dd7190194e61643aa458f880110448a2a411"
+inputs:
+  sourceBranch: "canai/CA-261219-XJLK5K"
+  source: "6302dd7190194e61643aa458f880110448a2a411"
+  targetBranch: "test"
+  target: "57b7c51f11189fb49cc319337c820035fe0bb9e0"
+reworkExchange: "9d94c2b5-8c59-4b45-8edd-e8261a429168"
+knowledgeExchange: "10cbc3f9-d087-4eae-9caf-6bd3660ba479"
