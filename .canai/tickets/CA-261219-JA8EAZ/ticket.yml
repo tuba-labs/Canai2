@@ -1,0 +1,22 @@
+id: "CA-261219-JA8EAZ"
+version: 2
+title: "Top menu with app settings changed"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-19T22:58:43.6741021Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
