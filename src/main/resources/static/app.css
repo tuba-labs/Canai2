@@ -74,7 +74,8 @@ body:has(> .investigation) {
 .top-inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
+  align-content: center;
   gap: .35rem .75rem;
   min-height: 3.5rem;
   padding: .35rem var(--gutter);
@@ -95,7 +96,9 @@ body:has(> .investigation) {
 nav { display: flex; gap: .3rem; }
 
 .main-nav, .board-tabs { align-items: center; flex-wrap: wrap; min-inline-size: 0; }
-.app-controls { display: flex; gap: inherit; align-items: center; white-space: nowrap; }
+.board-tabs { flex: 1 1 0; }
+.main-nav { margin-inline-start: auto; justify-content: flex-end; }
+.app-controls { display: flex; gap: inherit; align-items: center; position: relative; }
 .nav-icon:not([hidden]) {
   display: grid;
   place-items: center;
@@ -105,30 +108,27 @@ nav { display: flex; gap: .3rem; }
 }
 #theme-toggle[aria-pressed="true"] .moon,
 #theme-toggle[aria-pressed="false"] .sun { display: none; }
-.harness-quota {
-  position: relative;
-  margin-inline-end: .45rem;
-  cursor: help;
-  color: var(--muted);
-  font-size: .83rem;
-  font-variant-numeric: tabular-nums;
-}
-.harness-quota [role="tooltip"] {
+#usage-details {
   display: none;
   position: absolute;
   z-index: 3;
   inset-block-start: 100%;
-  inset-inline-start: 0;
+  inset-inline-end: 0;
   inline-size: max-content;
   max-inline-size: min(24rem, 90vw);
+  max-block-size: 65dvh;
+  overflow: auto;
   padding: .45rem .7rem;
   border-radius: 6px;
   color: var(--surface);
   background: var(--ink);
-  white-space: pre-line;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.harness-quota:is(:hover, :focus):not(.dismissed) [role="tooltip"] { display: block; }
+.usage:is(:hover, :focus-within):not(.dismissed) #usage-details { display: grid; gap: .4rem; }
+.harness-quota [data-remaining] { display: block; white-space: pre-line; }
+.harness-quota ~ .usage-empty { display: none; }
 
 nav a, #sound-settings, button.nav-icon {
   padding: .35rem .65rem;
@@ -139,14 +139,14 @@ nav a, #sound-settings, button.nav-icon {
   text-decoration: none;
 }
 
-nav a:hover, #sound-settings:hover, #theme-toggle:hover { background: var(--lane); }
+nav a:hover, #sound-settings:hover, button.nav-icon:hover { background: var(--lane); }
 nav a[aria-current] {
   border-color: var(--line);
   color: var(--green);
   background: var(--selected);
 }
 
-#sound-settings, #theme-toggle {
+#sound-settings, button.nav-icon {
   background: transparent;
   cursor: pointer;
   font-family: inherit;
@@ -208,6 +208,11 @@ nav a[aria-current] {
 }
 
 .board-tabs .board-add:hover { border-color: var(--green); }
+
+@media (max-width: 760px) {
+  .board-tabs { order: 1; flex-basis: 100%; }
+  .main-nav { flex: 1; min-inline-size: min-content; flex-wrap: wrap-reverse; }
+}
 
 main {
   padding: .85rem var(--gutter);

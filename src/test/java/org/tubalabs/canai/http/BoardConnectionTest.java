@@ -85,8 +85,11 @@ class BoardConnectionTest {
         .andExpect(content().string(not(containsString("class=\"board-tabs\""))))
         .andReturn().getResponse().getContentAsString();
     assertThat(home).containsSubsequence("src=\"/theme.js\"", "href=\"/app.css\"",
-        "href=\"/metrics\"", "aria-label=\"Metrics\"", "href=\"/settings\"",
-        "id=\"theme-toggle\"", "aria-label=\"Dark theme\"");
+        "href=\"/metrics\"", "aria-label=\"Metrics\"", "<svg", "</a>",
+        "id=\"theme-toggle\"", "aria-label=\"Dark theme\"", "<svg", "</button>",
+        "aria-label=\"Usage\"", "<svg", "</button>",
+        "href=\"/settings\"", "aria-label=\"App settings\"", "<svg", "</a>")
+        .doesNotContain(">App settings</a>", ">Usage</button>");
     final String metrics = mvc.perform(get("/metrics")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(metrics).contains("Machine-wide CPU", "data-url=\"/metrics/samples\"",

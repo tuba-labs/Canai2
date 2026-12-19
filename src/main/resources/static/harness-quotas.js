@@ -1,11 +1,18 @@
-const harnesses = document.querySelectorAll("[data-quota-url]");
+const usage = document.querySelector(".usage");
+const button = usage.querySelector("button");
+const harnesses = usage.querySelectorAll("[data-quota-url]");
 const pending = new Set();
+
+function quotaDetails(name, {label, tooltip}) {
+  if (tooltip === name) return label;
+  return tooltip.startsWith(name + "\n") ? tooltip.slice(name.length + 1) : tooltip;
+}
 
 async function refresh(harness) {
   if (document.hidden || !harness.isConnected || pending.has(harness)) return;
   pending.add(harness);
   const remaining = harness.querySelector("[data-remaining]");
-  const tooltip = harness.querySelector('[role="tooltip"]');
+  const name = harness.querySelector("b").textContent;
   try {
     const response = await fetch(harness.dataset.quotaUrl, {cache: "no-store"});
     if (response.status === 404) {
@@ -13,12 +20,10 @@ async function refresh(harness) {
       return;
     }
     if (!response.ok) throw new Error();
-    const {label, tooltip: details} = await response.json();
-    if (remaining.textContent !== label) remaining.textContent = label;
-    if (tooltip.textContent !== details) tooltip.textContent = details;
+    const text = quotaDetails(name, await response.json());
+    if (remaining.textContent !== text) remaining.textContent = text;
   } catch {
     remaining.textContent = "Quota unavailable";
-    tooltip.textContent = harness.getAttribute("aria-label");
   } finally {
     pending.delete(harness);
   }
@@ -28,15 +33,19 @@ function refreshAll() {
   harnesses.forEach(refresh);
 }
 
-for (const harness of harnesses) {
-  const show = () => harness.classList.remove("dismissed");
-  harness.addEventListener("focus", show);
-  harness.addEventListener("mouseenter", show);
-}
+const show = () => usage.classList.remove("dismissed");
+button.addEventListener("focus", show);
+button.addEventListener("click", () => {
+  show();
+  button.focus();
+});
+usage.addEventListener("mouseenter", show);
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") harnesses.forEach(harness => harness.classList.add("dismissed"));
+  if (event.key === "Escape") usage.classList.add("dismissed");
 });
 
-refreshAll();
-window.setInterval(refreshAll, 60_000);
-document.addEventListener("visibilitychange", refreshAll);
+if (harnesses.length) {
+  refreshAll();
+  window.setInterval(refreshAll, 60_000);
+  document.addEventListener("visibilitychange", refreshAll);
+}
