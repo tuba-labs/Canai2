@@ -1,0 +1,10 @@
+ticketId: "CA-261218-A7R6X5"
+id: "1c98489e-9a10-4cbf-b7e6-f91e981c3539"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T04:40:16.0314421Z"
+contextRevision: "3ec78540c9e5132dcc8892db2e3bffc2691ee9e8"

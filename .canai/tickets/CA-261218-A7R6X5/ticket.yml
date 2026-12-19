@@ -1,9 +1,9 @@
 id: "CA-261218-A7R6X5"
-version: 2
+version: 4
 title: "Mark investigations with new answers in a special color"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
