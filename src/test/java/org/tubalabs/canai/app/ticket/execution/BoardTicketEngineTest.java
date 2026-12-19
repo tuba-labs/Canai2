@@ -1113,7 +1113,9 @@ class BoardTicketEngineTest {
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
             assertThat(progress.forBoard(board.id())).containsOnlyKeys(one.value()));
         assertThat(progress.forBoard(board.id()).get(one.value()))
-            .isEqualTo(new TicketProgress.Estimate(PromptType.DESIGN, 55));
+            .isEqualTo(new TicketProgress.Estimate(PromptType.DESIGN, 55, null,
+                first.prompts().history(one).getFirst().request().timestamp().toInstant()
+                    .toEpochMilli()));
         final Instant heartbeat = first.leases().current(one).orElseThrow().heartbeat();
         final Future<?> stopped = waiter.submit(() -> {
           if (managed) {

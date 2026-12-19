@@ -1,12 +1,14 @@
 import { frozen, mutate } from "./restart.js";
 import { setupTestApproval } from "./test-approval.js";
 import { setupRunningToggle } from "./board-layout.js";
+import { updateProgressTitles } from "./board-progress.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { investigationColumn } from "./investigation-visibility.js";
 import { boardNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
 
 const board = document.querySelector("main[data-board-id]");
+updateProgressTitles(board);
 const applyRunningVisibility = setupRunningToggle(board);
 const applyTicketSelection = setupTicketSelection(board);
 setupTestApproval(board, mutate);
@@ -38,6 +40,8 @@ function updateWarning() {
 
 function successfulRead() {
   lastRead = Date.now();
+  // Elapsed time changes even when the server returns an unchanged board.
+  updateProgressTitles(board, lastRead);
   warning.hidden = true;
 }
 

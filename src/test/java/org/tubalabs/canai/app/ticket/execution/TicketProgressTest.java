@@ -58,6 +58,7 @@ class TicketProgressTest {
 
   @Test
   void showsGlobalPositionBeforeAnyEstimateAndRestoresTheMatchingAttempt() throws Exception {
+    final long start = request.timestamp().toInstant().toEpochMilli();
     when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder()
         .maxResourceLeases(Optional.of(1)).build());
     final HarnessRun process = mock(HarnessRun.class);
@@ -73,14 +74,16 @@ class TicketProgressTest {
       assertThat(progress.forBoard(BOARD)).isEmpty();
       final Future<Optional<UUID>> queued = pool.submit(current::acquire);
       await().untilAsserted(() -> assertThat(progress.forBoard(BOARD))
-          .containsEntry(TICKET, new Estimate(STEP, null, 2)));
+          .containsEntry(TICKET, new Estimate(STEP, null, 2, start)));
       when(process.progress()).thenReturn(OptionalInt.of(42));
       preceding.close();
       assertThat(ahead.get(2, TimeUnit.SECONDS)).isEmpty();
-      assertThat(progress.forBoard(BOARD)).containsEntry(TICKET, new Estimate(STEP, null, 1));
+      assertThat(progress.forBoard(BOARD))
+          .containsEntry(TICKET, new Estimate(STEP, null, 1, start));
       holder.close();
       assertThat(queued.get(2, TimeUnit.SECONDS)).isPresent();
-      assertThat(progress.forBoard(BOARD)).containsEntry(TICKET, new Estimate(STEP, 42));
+      assertThat(progress.forBoard(BOARD))
+          .containsEntry(TICKET, new Estimate(STEP, 42, null, start));
       progress.stop(BOARD, request, process);
       assertThat(progress.forBoard(BOARD)).isEmpty();
       assertThat(current.acquire()).isEqualTo(queued.get());
@@ -101,9 +104,12 @@ class TicketProgressTest {
       holder.acquire().orElseThrow();
       pool.submit(previous::acquire);
       await().until(() -> leases.positions(BOARD).containsKey(request.id()));
-      progress.start(BOARD, request.toBuilder().id(UUID.randomUUID()).build(), second);
+      final OffsetDateTime restart = request.timestamp().plusMinutes(5);
+      progress.start(BOARD, request.toBuilder().id(UUID.randomUUID()).timestamp(restart).build(),
+          second);
       progress.stop(BOARD, request, first);
-      assertThat(progress.forBoard(BOARD)).containsEntry(TICKET, new Estimate(STEP, 0));
+      assertThat(progress.forBoard(BOARD)).containsEntry(TICKET,
+          new Estimate(STEP, 0, null, restart.toInstant().toEpochMilli()));
     }
   }
 

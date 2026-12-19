@@ -113,6 +113,7 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 @SpringBootTest
 @AutoConfigureMockMvc
 class TicketRegistrationControllerTest {
+  private static final long STEP_START_MS = 1797768000000L;
   private static final String DEFAULT_PRIORITY = priorityOption("Medium", "↑↑", true);
 
   @TempDir
@@ -535,12 +536,12 @@ class TicketRegistrationControllerTest {
         .containsSubsequence("<li>Build</li>", "</ul>", "<div class=\"ticket-card-progress\">",
             "<progress max=\"100\"", "aria-label=\"" + ticket.id() + " Implementing progress\"",
             "</progress>", "</div>", "</li>")
-        .doesNotContainPattern("<progress [^>]*(value|title)=")
+        .doesNotContainPattern("<progress [^>]*(value|title|data-step-start-ms)=")
         .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "%");
     mvc.perform(get(detail)).andExpect(content().string(containsString(marker)))
         .andExpect(content().string(not(containsString("Agent time"))));
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, null, 2)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, null, 2, STEP_START_MS)));
     mvc.perform(get("/r/progress/").session(pollSession).header("X-Canai-Board-Revision",
             initialBoard.getModelAndView().getModel().get("boardRevision")))
         .andExpect(status().isOk())
@@ -553,16 +554,18 @@ class TicketRegistrationControllerTest {
     assertThat(store.tickets().find(ticket.id())).contains(running);
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55, null, STEP_START_MS)));
     final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(estimated).contains("<span>Implementing</span>", "title=\"Estimated 55%\"")
         .containsPattern("<progress [^>]*value=\"55\"")
+        .containsPattern("<progress [^>]*data-step-start-ms=\"" + STEP_START_MS + "\"")
         .containsOnlyOnce("55%")
         .doesNotContain("ticket-progress.js");
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
+        .andExpect(jsonPath("$['" + ticket.id() + "'].startedAtMs").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].step").value("IMPLEMENTATION"));
     mvc.perform(get("/r/no-such-progress-board/progress")).andExpect(status().isNotFound());
@@ -1512,7 +1515,7 @@ class TicketRegistrationControllerTest {
     final TicketDbo second = tickets.get(1);
     when(workers.activeTickets("queue")).thenReturn(Set.of(first.id()));
     when(progress.forBoard("queue")).thenReturn(Map.of(second.id().value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 45)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 45, null, STEP_START_MS)));
     for (int refresh = 0; refresh < 2; refresh++) {
       final String html = mvc.perform(get("/r/queue/")).andExpect(status().isOk())
           .andReturn().getResponse().getContentAsString();
@@ -1589,7 +1592,7 @@ class TicketRegistrationControllerTest {
     store.input().request(designing.id(), designing.version(), "Which regions?");
     when(workers.activeTickets("layout")).thenReturn(Set.of(running.id()));
     when(progress.forBoard("layout")).thenReturn(Map.of(running.id().value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0, null, STEP_START_MS)));
     final String stage = "data-stage=\"RUNNING\"";
     final String lanes = "class=\"lanes";
     final String todo = "data-stage=\"TODO\"";
