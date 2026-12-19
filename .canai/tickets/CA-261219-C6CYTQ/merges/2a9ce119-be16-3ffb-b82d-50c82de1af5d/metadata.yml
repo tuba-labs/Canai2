@@ -1,10 +1,5 @@
 ticketId: "CA-261219-C6CYTQ"
 id: "2a9ce119-be16-3ffb-b82d-50c82de1af5d"
-source: "1c8ffc807e03d842ebbb38dc08faaadc08488dd4"
-inputs:
-  sourceBranch: "canai/CA-261219-C6CYTQ"
-  source: "1c8ffc807e03d842ebbb38dc08faaadc08488dd4"
-  targetBranch: "test"
-  target: "39595fe79134f69285914813ae0f4729d8e62e8b"
+source: "1c82ce20889524a9b3ddcab80ba0bee53c0d08b5"
 reworkExchange: "eeddf680-8870-45c6-970d-ef66b47ee1c4"
-knowledgeExchange: "a1eee299-a4cb-4b18-b11a-1e1fb43d168c"
+knowledgeExchange: "de63f684-2944-400d-b546-1144995b66c4"

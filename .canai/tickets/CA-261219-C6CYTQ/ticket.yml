@@ -1,9 +1,9 @@
 id: "CA-261219-C6CYTQ"
-version: 9
+version: 10
 title: "Enforce ticket dependencies when scheduling work from investigations"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: false
 created: "2026-12-19T01:15:00.2491913Z"
 responseVersion: 0
