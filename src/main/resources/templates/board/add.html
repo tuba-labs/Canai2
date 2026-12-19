@@ -3,7 +3,7 @@
 <head th:replace="~{layout :: head('Add board')}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
-<main class="settings-page">
+<main class="settings-page add-board">
   <h1>Add board</h1>
   <form class="board-form settings-shell settings-pane settings-editor" method="post" th:action="@{/boards}">
     <input type="hidden" name="connectionToken" th:value="${connectionToken}">

@@ -153,6 +153,15 @@ main {
   padding: .85rem var(--gutter);
 }
 
+.ticket-registration, .investigation, .knowledge-page, .add-board, .ticket-delete {
+  margin-inline: auto;
+}
+
+/* These limits apply to the content inside the page gutters. */
+.knowledge-page, .add-board, .ticket-delete {
+  box-sizing: content-box;
+}
+
 .first-board-page {
   display: flex;
   flex-direction: column;
@@ -275,7 +284,7 @@ h1 {
 .secondary-action { border-color: var(--control-line); background: var(--surface); }
 .secondary-action:hover { background: var(--selected); }
 
-.board-form { max-inline-size: 48rem; }
+.add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
 
 .settings-control > input, .settings-control > select {
@@ -362,7 +371,9 @@ h1 {
 .investigation {
   display: flex;
   flex-direction: column;
-  max-width: 64rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 64rem;
   min-height: 30rem;
   gap: .65rem;
 }
@@ -611,8 +622,8 @@ h1 {
 .ticket-input-preview .ticket-feedback-actions { margin-top: .4rem; }
 .ticket-cancel-link { font-size: .85rem; }
 .ticket-delete-link { display: inline-block; margin-block-start: .45rem; font-size: .85rem; }
+.ticket-delete { max-inline-size: 38rem; }
 .ticket-delete h1 { overflow-wrap: anywhere; }
-.ticket-delete > p, .ticket-delete .ticket-feedback-actions { max-inline-size: 38rem; }
 .ticket-delete .board-form-error, .ticket-delete .ticket-feedback-actions { margin-top: .75rem; }
 .ticket-delete-submit { border-color: #9c3228; background: #9c3228; }
 .ticket-delete-submit:hover { background: #79251e; }
@@ -907,8 +918,10 @@ h1 {
 .pricing-preview { grid-column: -2 / -1; }
 .pricing-preview progress { width: 100%; accent-color: var(--green); }
 
-.knowledge-page { --settings-label-width: clamp(7rem, 13vw, 11rem); }
-.knowledge-page .settings-shell { max-width: 78rem; }
+.knowledge-page {
+  --settings-label-width: clamp(7rem, 13vw, 11rem);
+  max-inline-size: 78rem;
+}
 .knowledge-page .settings-pane { padding-block: .8rem 1rem; }
 .knowledge-tabs a { padding-inline: .65rem; }
 .knowledge-tabs a[aria-current="page"] { border-bottom-color: var(--green); }
