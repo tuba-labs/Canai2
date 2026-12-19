@@ -1,0 +1,9 @@
+ticketId: "CA-261219-385B6L"
+id: "7dbd9f22-ae93-36ac-8cbd-41efc71ad422"
+source: "b456467e85db77edb1085c55b429d92bace33f41"
+inputs:
+  sourceBranch: "canai/CA-261219-385B6L"
+  source: "b456467e85db77edb1085c55b429d92bace33f41"
+  targetBranch: "test"
+  target: "77c0dfc64432eb22e02d6b93fcc1b345a8202921"
+knowledgeExchange: "7903f27b-bd38-49d3-89df-fa11cf484eb1"

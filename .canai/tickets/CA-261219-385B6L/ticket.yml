@@ -1,9 +1,9 @@
 id: "CA-261219-385B6L"
-version: 2
+version: 4
 title: "Retain the originating Codex conversation for ticket questions and failures"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

@@ -1,0 +1,13 @@
+ticketId: "CA-261219-385B6L"
+id: "7903f27b-bd38-49d3-89df-fa11cf484eb1"
+successfullyCalled: true
+timestamp: "2026-12-19T17:20:59.7047165Z"
+tokenUse:
+  inputTokens: 8599929
+  cachedInputTokens: 8478456
+  outputTokens: 17657
+timing:
+  elapsedMs: 1075755
+  testMs: 590125
+  commandMs: 25718
+  modelMs: 420956
