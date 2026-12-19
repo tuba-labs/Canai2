@@ -12,7 +12,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 
 record TicketInvalidReplyView(TicketInvalidReplyDbo failure, TicketSubState step, String prompt,
-                              String reply, boolean archived, boolean retryQueued) {
+                              String reply, boolean archived) {
   static Optional<TicketInvalidReplyView> find(TicketGitRepoStorage store, TicketDbo ticket,
       List<TicketTransitionDbo> changes) {
     if (ticket.status() == TicketStatus.DONE && !changes.isEmpty()) {
@@ -30,8 +30,7 @@ record TicketInvalidReplyView(TicketInvalidReplyDbo failure, TicketSubState step
         .map(TicketPromptRequestDbo::message).orElse("");
     final String reply = store.promptResponses().find(failure.ticketId(), failure.id())
         .map(TicketPromptResponseDbo::message).orElse("");
-    return new TicketInvalidReplyView(failure, step, prompt, reply, archived,
-        !archived && store.currentRetry(failure.ticketId()).isPresent());
+    return new TicketInvalidReplyView(failure, step, prompt, reply, archived);
   }
 
   public String stage() {

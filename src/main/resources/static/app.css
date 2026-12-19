@@ -1435,6 +1435,11 @@ h1 {
 }
 .ticket-attention-heading h2 { font-size: 1.2rem; }
 .ticket-attention-heading a { font-size: .9rem; }
+.ticket-diagnostic { margin: 0 0 .4rem; overflow-wrap: anywhere; }
+.ticket-diagnostic .settings-label { padding-block: 0; }
+.ticket-diagnostic dd { margin: 0; }
+.ticket-feedback-actions [data-diagnostic-text] { width: 100%; resize: vertical; }
+.ticket-attention-panel details { overflow-wrap: anywhere; }
 .ticket-cancel, .ticket-attention-panel > form { margin-block-start: .65rem; }
 .ticket-cancel summary, .ticket-attention-panel details summary { cursor: pointer; }
 .ticket-cancel form { display: grid; justify-items: start; gap: .45rem; padding-block: .35rem; }

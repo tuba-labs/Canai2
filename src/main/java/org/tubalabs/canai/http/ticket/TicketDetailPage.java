@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +26,10 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
+import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
-import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
@@ -107,7 +109,7 @@ class TicketDetailPage {
 
   record Feedback(Round current, List<Round> previous, TicketInvalidReplyView invalidReply,
                   TicketAttentionView attention, TicketCancellationView cancellation,
-                  String executionError, boolean canRework,
+                  String executionError, TicketExplanation diagnostic,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
@@ -123,16 +125,19 @@ class TicketDetailPage {
           .orElse(null);
       final TicketCancellationView cancellation = TicketCancellationView.find(store, key)
           .orElse(null);
-      final String executionError = store.blocker(key)
-          .filter(blocker -> blocker.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
-          .flatMap(blocker -> store.executionExplanation(key, blocker.reference())).orElse(null);
-      final boolean canRework = executionError != null && attention != null
-          && attention.cancelReference().filter(exchange ->
-              new MergeRework(store).available(ticket.metadata(), exchange)).isPresent();
+      final Optional<TicketBlocker> blocker = cancellation == null
+          ? store.blocker(key) : Optional.empty();
+      final String executionError = blocker
+          .filter(item -> item.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
+          .flatMap(item -> store.executionExplanation(key, item.reference())).orElse(null);
+      final TicketDiagnostics diagnostics = new TicketDiagnostics(store);
+      final TicketExplanation diagnostic = cancellation == null
+          ? blocker.flatMap(item -> diagnostics.explain(ticket.metadata(), item)).orElse(null)
+          : diagnostics.cleanup(cancellation.job()).orElse(null);
       final boolean canceled = cancellation != null && cancellation.canceled();
       final String stage = displayStage(ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError, canRework,
+          invalid, attention, cancellation, executionError, diagnostic,
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage,

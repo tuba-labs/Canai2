@@ -73,11 +73,16 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
+import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
@@ -91,6 +96,9 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
@@ -346,11 +354,115 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString(reason)))
         .andExpect(content().string(containsString("formaction=\"" + action + "\"")))
         .andReturn();
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("Choose Rework on latest testing branch",
+        "Retry repeats the merge", "Inspect error", reason, "Copy diagnostic");
+    assertThat(diagnosticText(html)).contains("Canai verifies", "Rework", "Retry", "Cancel ticket")
+        .doesNotContain(reason, "Private merge", "Move to history");
     mvc.perform(withToken(post(action), page).param("version", Long.toString(running.version())))
         .andExpect(status().is3xxRedirection());
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @Test
+  void showsTheChangedTestingBranchAndRetryEffectBeforeTechnicalDetails(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("competing", "Competing push", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("competing").orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("Game controls", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build());
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.MERGE, engine,
+        "private prompt", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        "private reply", request.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.empty()));
+    final TicketDiagnosticDbo failure = TicketDiagnosticDbo.builder().id(request.id()).ticketId(id)
+        .stage(ticket.ticketSubState().orElseThrow()).code("TARGET_CHANGED").origin(Origin.GIT)
+        .operation("Check target before push").expected("Pinned target revision before push.")
+        .observed("The target branch changed.").completed("Result verified and checkpointed.")
+        .uncertainty("No push attempted.").observedRevision(Optional.of("c".repeat(40))).build();
+    store.recordWorkFailure(new TicketWorkFailureDbo(id, request.id(), "private error",
+        TicketWorkFailureDbo.Kind.VERIFICATION), Optional.of(failure));
+    final String path = "/r/competing/tickets/" + id;
+    final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("testing branch changed", "implementation is preserved",
+        "Choose Retry", "another merge against the latest testing branch", "<details>",
+        "Inspect error", "TARGET_CHANGED", "private error", "Copy diagnostic");
+    assertThat(diagnosticText(html)).contains("Canai verifies", "c".repeat(40), "Choose Retry")
+        .doesNotContain("private", "Rework");
+    store.retryExecution(id, ticket.version(), request.id());
+    final String queued = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(queued).contains("Retry queued").doesNotContain("Choose Retry");
+    assertThat(diagnosticText(queued)).contains("already queued");
+  }
+
+  @Test
+  void explainsInvalidRepliesAndFailedCleanupUsingOnlyTheCurrentExchange(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired PromptContracts contracts) throws Exception {
+    registerBoard("explain", "Game", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("explain").orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("Private game", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketId id = ticket.id();
+    final String path = "/r/explain/tickets/" + id;
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        engine, "private prompt", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        "private reply", request.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.of("private session")));
+    final TicketDiagnosticDbo evidence = TicketDiagnosticDbo.builder().id(request.id())
+        .ticketId(id).stage(ticket.ticketSubState().orElseThrow()).code("REPLY_SCHEMA_INVALID")
+        .origin(Origin.VALIDATION).operation("Validate reply")
+        .contract(Optional.of("implementation-v5")).expected("private requirement")
+        .observed("Missing lessons, summary failed type, private log")
+        .completed("private work").uncertainty("private detail").build();
+    store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(id, request.id(),
+        ticket.version(), "private validation failure"), Optional.of(evidence));
+    final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("lessons", "was missing", "summary", "nonblank text",
+        "<summary>Inspect reply", "private validation failure", "private reply", "private prompt",
+        ">Retry</button>", "Move to history", "Copy diagnostic", "ticket-diagnostic.js");
+    assertThat(diagnosticText(html)).contains("lessons", "nonblank text", "implementation-v5",
+        "Move to history", "Cancel ticket").doesNotContain("private", "Rework", "Private game");
+    store.cancellations().request(id, ticket.version(), request.id(), "Tester");
+    final TicketCancellationDbo job = store.cancellations().current(id).orElseThrow();
+    final TicketPromptRequestDbo cleanup = store.cancellations().claim(job, engine,
+        new RenderedPrompt(PromptType.CANCEL, "private cleanup",
+            contracts.forRequest(ReplyKind.CANCEL, List.of(), List.of()))).orElseThrow();
+    final TicketDiagnosticDbo unavailable = evidence.toBuilder().id(cleanup.id())
+        .stage(TicketStatus.RUNNING.substate().CANCELING).contract(Optional.empty())
+        .origin(Origin.HARNESS).code("HARNESS_UNAVAILABLE").build();
+    store.promptResponses().record(new TicketPromptResponseDbo(id, cleanup.id(), false,
+        "private error", cleanup.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.empty()), Optional.of(unavailable));
+    store.cancellations().fail(cleanup, State.FAILED, "private cleanup failure");
+    final String failed = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(failed).containsOnlyOnce("Copy diagnostic").contains("private cleanup failure")
+        .doesNotContain("id=\"execution-error\"");
+    assertThat(diagnosticText(failed)).contains("AI did not start", "Retry cleanup")
+        .doesNotContain("private", "Cancel ticket", "Move to history", "lessons");
+    assertThat(store.prompts().history(id)).hasSize(2);
+  }
+
+  private static String diagnosticText(String html) {
+    final Matcher text = Pattern.compile(
+        "(?s)<textarea[^>]*data-diagnostic-text[^>]*>(.*?)</textarea>").matcher(html);
+    assertThat(text.find()).isTrue();
+    return text.group(1);
   }
 
   @Test

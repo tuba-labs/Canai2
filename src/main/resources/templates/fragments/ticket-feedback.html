@@ -41,6 +41,34 @@
   <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
 </div>
 
+<dl th:fragment="diagnostic" class="ticket-diagnostic" th:if="${feedback.diagnostic != null}">
+  <div class="settings-row">
+    <dt class="settings-label">What happened</dt>
+    <dd th:text="${feedback.diagnostic.problem}"></dd>
+  </div>
+  <div class="settings-row">
+    <dt class="settings-label">Current state</dt>
+    <dd th:text="${feedback.diagnostic.state}"></dd>
+  </div>
+  <div class="settings-row">
+    <dt class="settings-label">Next step</dt>
+    <dd th:text="${feedback.diagnostic.next}"></dd>
+  </div>
+</dl>
+
+<div th:fragment="evidence" class="settings-note"
+     th:if="${feedback.diagnostic != null && !#lists.isEmpty(feedback.diagnostic.evidence)}">
+  <p th:each="line : ${feedback.diagnostic.evidence}" th:text="${line}"></p>
+</div>
+
+<th:block th:fragment="copyDiagnostic">
+  <button type="button" class="secondary-action" data-copy-diagnostic>Copy diagnostic</button>
+  <span class="settings-note" role="status" data-copy-status></span>
+  <textarea hidden readonly rows="8" aria-label="Diagnostic to share" data-diagnostic-text
+            th:text="${feedback.diagnostic.shareText()}"></textarea>
+  <script type="module" th:src="@{/ticket-diagnostic.js}"></script>
+</th:block>
+
 <section th:fragment="invalidReply(invalid)" th:if="${invalid != null}"
          id="invalid-reply" class="ticket-feedback-section ticket-invalid-reply"
          th:classappend="${invalid.archived ? null : 'settings-shell settings-pane ticket-attention-panel'}"
@@ -53,8 +81,10 @@
   </div>
   <p class="settings-note" th:if="${invalid.archived}"
      th:text="|Moved to history after a failed reply in ${invalid.stage()}.|"></p>
+  <dl th:replace="~{fragments/ticket-feedback :: diagnostic}"></dl>
   <details>
     <summary>Inspect reply</summary>
+    <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
     <h3>Validation error</h3>
     <pre th:text="${invalid.failure.reason}"></pre>
     <h3>AI reply</h3>
@@ -62,22 +92,24 @@
     <h3>Prompt sent to the AI</h3>
     <pre th:text="${invalid.prompt}"></pre>
   </details>
-  <div class="ticket-feedback-actions" th:unless="${invalid.archived}">
+  <div class="ticket-feedback-actions" th:unless="${invalid.archived}"
+       th:with="actions=${feedback.diagnostic.actions}">
     <form method="post"
           th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/retry(id=${board.id},
             key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
-      <button type="submit" class="primary-action" th:disabled="${invalid.retryQueued}"
-              th:text="${invalid.retryQueued ? 'Retry queued' : 'Retry'}"></button>
+      <button type="submit" class="primary-action" th:disabled="${actions.retryQueued}"
+              th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     </form>
-    <form method="post" th:if="${editorTicket.responseVersion == 0 && editorTicket.releaseCandidate.isEmpty()}"
+    <form method="post" th:if="${actions.archive}"
           th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/archive(id=${board.id},
             key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
       <button type="submit" class="secondary-action">Move to history</button>
     </form>
+    <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </div>
   <th:block th:unless="${invalid.archived}">
     <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
@@ -143,27 +175,27 @@
     <h2 id="execution-error-title" th:text="${feedback.attention.heading()}"></h2>
     <a href="#ticket-editor">Ticket details</a>
   </div>
+  <dl th:replace="~{fragments/ticket-feedback :: diagnostic}"></dl>
   <details>
     <summary>Inspect error</summary>
+    <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
     <p th:text="${feedback.executionError}"></p>
   </details>
-  <p class="settings-note" th:if="${feedback.canRework}">
-    The combined code failed to build outside the files Git flagged. Rework keeps the ticket
-    changes and lets Codex fix the combined code on the ticket branch. Retry repeats the merge.
-  </p>
   <form method="post" class="ticket-feedback-actions"
+        th:with="actions=${feedback.diagnostic.actions}"
         th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/retry(id=${board.id},
           key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
-    <button type="submit" class="primary-action" th:if="${feedback.canRework}"
+    <button type="submit" class="primary-action" th:if="${actions.rework}"
             th:formaction="@{/r/{id}/tickets/{key}/execution-error/{exchange}/rework(id=${board.id},
               key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
       Rework on latest testing branch
     </button>
-    <button type="submit" th:class="${feedback.canRework ? 'secondary-action' : 'primary-action'}"
-            th:disabled="${editorTicket.ready}"
-            th:text="${editorTicket.ready ? 'Retry queued' : 'Retry'}"></button>
+    <button type="submit" th:class="${actions.rework ? 'secondary-action' : 'primary-action'}"
+            th:disabled="${actions.retryQueued}"
+            th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
+    <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </form>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
 </section>
@@ -186,8 +218,10 @@
     <div th:replace="~{fragments/markdown :: viewer(${job.explanation})}"></div>
   </th:block>
   <th:block th:if="${job.failed()}">
+    <dl th:replace="~{fragments/ticket-feedback :: diagnostic}"></dl>
     <details class="ticket-invalid-reply">
       <summary th:text="${job.state.name() == 'INVALID_REPLY' ? 'Inspect reply' : 'Inspect error'}"></summary>
+      <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
       <p th:text="${job.explanation}"></p>
       <h3 th:unless="${#strings.isEmpty(cancellation.reply)}">AI reply</h3>
       <pre th:unless="${#strings.isEmpty(cancellation.reply)}" th:text="${cancellation.reply}"></pre>
@@ -200,6 +234,7 @@
       <input type="hidden" name="version" th:value="${editorVersion}">
       <input type="hidden" name="exchange" th:value="${job.exchange.orElseThrow()}">
       <button type="submit" class="primary-action">Retry cleanup</button>
+      <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
     </form>
   </th:block>
 </section>
