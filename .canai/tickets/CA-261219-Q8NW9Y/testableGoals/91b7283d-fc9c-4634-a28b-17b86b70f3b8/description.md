@@ -1,0 +1,1 @@
+A ticket with multiple dependencies becomes eligible only when every prerequisite is satisfied. Successfully completed prerequisites remain satisfied.

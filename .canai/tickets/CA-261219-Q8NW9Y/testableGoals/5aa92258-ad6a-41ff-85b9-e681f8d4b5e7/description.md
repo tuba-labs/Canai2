@@ -1,0 +1,1 @@
+Investigation suggestions display editable, preselected dependencies without adding generated dependency text to ticket descriptions.

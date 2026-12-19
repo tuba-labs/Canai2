@@ -1,0 +1,1 @@
+A automatically becomes eligible as soon as B enters Manual test following successful publication, without requiring manual approval or release.

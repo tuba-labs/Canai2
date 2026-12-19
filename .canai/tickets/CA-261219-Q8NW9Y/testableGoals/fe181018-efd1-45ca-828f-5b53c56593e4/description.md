@@ -1,0 +1,1 @@
+Registering A when A depends on B and B depends on C previews and creates C, B and A in dependency order. Existing registrations are reused without duplicates.
