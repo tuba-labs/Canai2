@@ -1,3 +1,8 @@
 ticketId: "CA-261218-RF6C2H"
 id: "83f6f108-d92e-31f9-abfc-cdd8538e1739"
 source: "786eb753fe148c5e351853b66ced114c702f5e7f"
+inputs:
+  sourceBranch: "canai/CA-261218-RF6C2H"
+  source: "786eb753fe148c5e351853b66ced114c702f5e7f"
+  targetBranch: "test"
+  target: "8609f6450a75bd5c535ef825f00c8b5a24e86bcb"
