@@ -23,6 +23,10 @@ public final class BoardRegistrationFixture {
       Files.createDirectory(call.getArgument(2, Path.class));
       return null;
     }).when(git).cloneRepository(anyString(), any(), any(Path.class));
+    doAnswer(call -> {
+      Files.createDirectory(call.getArgument(1, Path.class));
+      return null;
+    }).when(git).createBoard(any(Path.class), any(Path.class), any());
     return new BoardBaseService(new BoardBaseStore(runtime, RepositoryYaml.builder().build()),
         new BoardGitAccess(git, mock(GitHubApp.class)));
   }

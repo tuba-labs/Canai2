@@ -100,6 +100,17 @@ class UiDemoConfiguration {
 
   private static final class FixtureCheckout implements GitCheckout {
     @Override
+    public void createBoard(Path source, Path destination,
+        org.tubalabs.canai.integration.git.GitRemote remote) {
+      cloneRepository(remote.url(), Optional.empty(), destination);
+    }
+
+    @Override
+    public void verifyBoard(Path directory, String url) {
+      // The demo uses local fixture directories.
+    }
+
+    @Override
     public void cloneRepository(String url, Optional<Path> sshKey, Path destination) {
       try {
         Files.createDirectory(destination);

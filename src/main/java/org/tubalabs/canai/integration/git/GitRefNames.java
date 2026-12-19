@@ -2,13 +2,14 @@ package org.tubalabs.canai.integration.git;
 
 /** Validates short names that will be used under refs/heads or refs/tags. */
 public final class GitRefNames {
+  public static final String BOARD = "canai-board";
   static final String TICKET_BASES = "refs/canai/bases/";
 
   private GitRefNames() {
   }
 
   public static boolean validBranch(String name) {
-    return !name.equals("HEAD") && validTag(name);
+    return !name.equals("HEAD") && !BOARD.equalsIgnoreCase(name) && validTag(name);
   }
 
   public static boolean validTag(String name) {
