@@ -137,7 +137,8 @@
         <div class="ticket-list">
           <div th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
                class="investigation-choice"
-               th:with="working=${investigationManager.running(board, entry.item.id)}">
+               th:with="activity=${investigationManager.progress(board, entry.item.id).orElse(null)},
+                        working=${activity != null}">
             <a class="investigation-card"
                th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
               <strong th:text="${entry.item.title}"></strong>
@@ -145,7 +146,13 @@
                                  data-answers=${#strings.listJoin(entry.answers, ',')}"></b>
               <span th:with="unit=${entry.turns == 1 ? 'turn' : 'turns'}"
                     th:text="|${entry.turns} ${unit} · ${entry.when()}|"></span>
-              <b th:if="${working}">Working…</b>
+              <div class="ticket-card-progress" th:if="${working}"
+                   th:with="percent=${activity.percent.isPresent() ? activity.percent.getAsInt() : null}">
+                <b th:text="${percent == null ? 'Working…' : 'Working… · ~' + percent + '%'}"></b>
+                <progress max="100" th:attr="value=${percent},
+                          aria-label=|${entry.item.title} investigation progress|"
+                          th:title="${percent != null ? 'Estimated ' + percent + '%' : null}"></progress>
+              </div>
             </a>
             <input type="checkbox" autocomplete="off" hidden th:disabled="${working}"
                    form="investigation-actions" name="selected"

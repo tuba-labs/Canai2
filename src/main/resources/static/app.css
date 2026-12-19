@@ -427,7 +427,7 @@ h1 {
   .chat-preview .chat-content > :last-child::after { animation: typing 1.1s ease-in-out infinite; }
 }
 @keyframes typing { 50% { opacity: .15; } }
-#typing { padding-block: .6rem; }
+#typing { overflow-wrap: anywhere; }
 #chat-error { margin: 0; }
 #history { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); }
 #history article { overflow-wrap: anywhere; }
@@ -721,7 +721,7 @@ h1 {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.ticket-card-progress progress {
+.ticket-card-progress progress, #chat-progress:not([hidden]) {
   display: block;
   width: 100%;
   height: .8rem;

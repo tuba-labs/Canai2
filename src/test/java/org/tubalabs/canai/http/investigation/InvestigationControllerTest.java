@@ -326,8 +326,10 @@ class InvestigationControllerTest {
     room.send(second.revision(), Kind.BREAKDOWN, "split", List.of(), false);
     final Conversation drafts = finished();
     assertThat(calls.getLast().thread()).contains(new HarnessThread(thread, true));
-    assertThat(calls).allSatisfy(call ->
-        assertThat(call.access()).isEqualTo(HarnessRequest.Access.READ_ONLY));
+    assertThat(calls).allSatisfy(call -> {
+      assertThat(call.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+      assertThat(call.prompt()).contains("{\"progress\":35,\"message\":\"Checking callers\"}");
+    });
     assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
     final List<Selection> edits = List.of(
         new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(),
@@ -399,6 +401,34 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void boardShowsOnlyTheActiveAttemptEstimate(@Autowired MockMvc mvc) throws Exception {
+    final String home = "/r/" + board.id() + "/";
+    final String bar = "aria-label=\"Questions investigation progress\"";
+    mvc.perform(get(path)).andExpect(content().string(containsString("id=\"chat-progress\"")));
+    room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), false);
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    try {
+      final String revision = room.read().revision();
+      assertThat(body(mvc.perform(get(home)).andReturn())).contains(bar)
+          .doesNotContainPattern("<progress[^>]*value=");
+      for (final int percent : List.of(0, 99)) {
+        run.request().progress().accept(new HarnessProgress(OptionalInt.of(percent), "Reading"));
+        assertThat(body(mvc.perform(get(home)).andReturn())).contains(bar, "~" + percent + "%",
+            "title=\"Estimated " + percent + "%\"")
+            .containsPattern("<progress[^>]*value=\"" + percent + "\"");
+      }
+      run.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "Reading"));
+      assertThat(body(mvc.perform(get(home)).andReturn())).contains(bar)
+          .doesNotContainPattern("<progress[^>]*value=");
+      assertThat(room.read().revision()).isEqualTo(revision);
+    } finally {
+      run.complete(ANSWER, thread);
+    }
+    finished();
+    assertThat(body(mvc.perform(get(home)).andReturn())).doesNotContain(bar, "Working…");
+  }
+
+  @Test
   void streamsFullPrefixesToTwoWindowsAndReconnectsWithoutRecordingThem(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
       @Autowired InvestigationManager manager) throws Exception {
@@ -408,14 +438,17 @@ class InvestigationControllerTest {
     final MvcResult second = mvc.perform(get(path + "/events")).andReturn();
     events(first, "event:conversation", "\"status\":\"RUNNING\"");
     events(second, "event:conversation", "\"status\":\"RUNNING\"");
-    run.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "Checking callers"));
+    run.request().progress().accept(new HarnessProgress(OptionalInt.of(0), "Checking callers"));
+    events(first, "event:progress", "\"percent\":0");
+    run.request().progress().accept(new HarnessProgress(OptionalInt.of(65), "Checking callers"));
     run.append("{\"answer\":\"**First** ");
     events(first, "event:progress", "Checking callers", "event:preview", "<strong>First</strong>");
-    events(second, "event:preview", "<strong>First</strong>");
+    events(second, "\"percent\":65", "event:preview", "<strong>First</strong>");
     final InvestigationRoom.Signal slow = room.await(-1, -1);
     final MvcResult reconnect = mvc.perform(get(path + "/events")).andReturn();
     final UUID attempt = room.read().turns().getLast().attempt().id();
-    events(reconnect, "event:conversation", "<strong>First</strong>", attempt.toString());
+    events(reconnect, "event:conversation", "<strong>First</strong>", attempt.toString(),
+        "\"percent\":65", "Checking callers");
     for (int i = 0; i < 500; i++) {
       run.append("x");
     }
@@ -442,7 +475,7 @@ class InvestigationControllerTest {
     for (final MvcResult window : List.of(first, second, reconnect)) {
       events(window, "\"status\":\"COMPLETED\"", "<strong>Read</strong>");
       assertThat(body(window).substring(body(window).lastIndexOf("event:conversation")))
-          .doesNotContain("First");
+          .doesNotContain("First", "Checking callers", "\"percent\":65");
       window.getRequest().getAsyncContext().complete();
     }
   }
@@ -476,6 +509,7 @@ class InvestigationControllerTest {
   void stopRetryAndInvalidResponseDiscardPreviewsAndIgnoreOldCallbacks() throws Exception {
     room.send(room.read().revision(), Kind.CHAT, "original", List.of(), false);
     final Pending old = pending.poll(5, TimeUnit.SECONDS);
+    old.request().progress().accept(new HarnessProgress(OptionalInt.of(55), "Reading"));
     old.append("{\"answer\":\"stale");
     final InvestigationRoom.Preview previous = room.await(-1, -1).preview();
     assertThat(previous.answer()).isEqualTo("stale");
@@ -488,10 +522,11 @@ class InvestigationControllerTest {
     retry.request().responseText().orElseThrow().append("earlier", "{\"answer\":\"other");
     retry.append("{\"answer\":\"new");
     old.append(" leak");
-    old.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "too late"));
+    old.request().progress().accept(new HarnessProgress(OptionalInt.of(80), "too late"));
     final InvestigationRoom.Signal signal = room.await(-1, -1);
     assertThat(signal.preview().attempt()).isNotEqualTo(previous.attempt());
-    assertThat(signal.progress()).doesNotContain("too late");
+    assertThat(signal.progress().message()).doesNotContain("too late");
+    assertThat(signal.progress().percent()).isEmpty();
     assertThat(signal.preview().answer()).isEqualTo("new");
     retry.complete("{\"answer\":\"new\", \"extra\":true}", thread);
     final Conversation invalid = finished();
@@ -541,7 +576,8 @@ class InvestigationControllerTest {
 
   private InvestigationView.Snapshot snapshot(InvestigationView view, Conversation chat)
       throws Exception {
-    return view.snapshot(board, chat, "", room.await(-1, -1).preview());
+    final InvestigationRoom.Signal signal = room.await(-1, -1);
+    return view.snapshot(board, chat, signal.progress(), signal.preview());
   }
 
   @Test

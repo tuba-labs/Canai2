@@ -200,11 +200,26 @@ function showPreview(update) {
   follow();
 }
 
+function showProgress({ message, percent, attempt }) {
+  const bar = byId("chat-progress");
+  const estimated = attempt && Number.isInteger(percent) && percent >= 0 && percent < 100;
+  bar.hidden = !attempt;
+  if (estimated) {
+    bar.value = percent;
+    bar.title = "Estimated " + percent + "%";
+  } else {
+    bar.removeAttribute("value");
+    bar.removeAttribute("title");
+  }
+  byId("typing").hidden = !message && !attempt;
+  byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
+}
+
 function show(next) {
+  showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
   if (chat && chat.revision === next.revision) {
     if (latestReview) latestReview.update(next.history.at(-1).promotions);
     chat = next;
-    byId("typing").textContent = chat.archived ? "Archived · Reopen to continue." : next.progress;
     showPreview(chat.preview);
     return;
   }
@@ -257,7 +272,6 @@ function show(next) {
       history.append(warning);
     }
   }
-  byId("typing").textContent = chat.archived ? "Archived · Reopen to continue." : chat.progress;
   observeReplies();
   diagrams(history);
   showPreview(chat.preview);
@@ -275,8 +289,11 @@ function connect() {
     chat.preview = update;
     showPreview(update);
   });
-  events.addEventListener("progress", event => { byId("typing").textContent = event.data; });
-  events.onerror = () => { byId("typing").textContent = "Connection lost. Reconnecting…"; };
+  events.addEventListener("progress", event => {
+    const update = JSON.parse(event.data);
+    if (update.attempt && update.attempt === chat?.preview.attempt) showProgress(update);
+  });
+  events.onerror = () => showProgress({ message: "Connection lost. Reconnecting…" });
 }
 
 connect();
