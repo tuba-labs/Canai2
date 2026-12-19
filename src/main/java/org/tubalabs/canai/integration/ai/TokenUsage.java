@@ -7,4 +7,8 @@ public record TokenUsage(
     long inputTokens,
     @NonNull OptionalLong cachedInputTokens,
     long outputTokens) {
+
+  public long uncachedInputTokens() {
+    return inputTokens - cachedInputTokens.orElse(0);
+  }
 }

@@ -1410,6 +1410,19 @@ h1 {
 .ticket-timing summary { cursor: pointer; font-weight: 600; color: var(--green); }
 .timing-attempt { padding-block: .5rem; }
 .timing-attempt + .timing-attempt { border-top: 1px solid var(--line); }
+.timing-tokens {
+  width: min(100%, calc(var(--settings-label-width) + var(--settings-gap) + 32rem));
+  margin-top: .65rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: right;
+}
+.timing-tokens :is(th, td) { padding: .2rem 0; overflow-wrap: anywhere; }
+.timing-tokens th:first-child { text-align: left; }
+.timing-tokens th { font-weight: 600; }
+.timing-tokens thead { color: var(--muted); font-size: .86rem; }
+.timing-tokens thead, .timing-tokens tbody { border-bottom: 1px solid var(--line); }
+.timing-tokens tfoot { font-weight: 600; }
 .ticket-feedback-section { padding-block: .8rem; scroll-margin-block-start: 1rem; }
 .ticket-feedback-section + .ticket-feedback-section { border-top: 1px solid var(--line); }
 .ticket-feedback-section h2 { margin-bottom: .4rem; font-size: 1.05rem; }
