@@ -1,0 +1,13 @@
+ticketId: "CA-261218-7NJSCC"
+id: "ac6cad14-2d4a-48d6-8ca5-05e1d0ee349c"
+successfullyCalled: true
+timestamp: "2026-12-19T04:07:53.8593983Z"
+tokenUse:
+  inputTokens: 1619747
+  cachedInputTokens: 1572911
+  outputTokens: 4576
+timing:
+  elapsedMs: 319635
+  testMs: 158369
+  commandMs: 20573
+  modelMs: 122129
