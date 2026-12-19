@@ -11,10 +11,12 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -27,7 +29,10 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 
 @Accessors(fluent = true)
+@Slf4j
 final class TicketBoard implements TicketRecordStore {
+  Consumer<TicketId> testingListener = ignored -> {};
+  volatile UUID testingRevision = UUID.randomUUID();
   @Getter
   private final TicketFiles files;
   @Getter
@@ -73,6 +78,16 @@ final class TicketBoard implements TicketRecordStore {
       revisions.clear();
     } finally {
       indexLock.writeLock().unlock();
+    }
+  }
+
+  @Override
+  public void testingChanged(TicketId ticket) {
+    try {
+      testingListener.accept(ticket);
+      testingRevision = UUID.randomUUID();
+    } catch (final RuntimeException e) {
+      log.warn("Could not record a blog update for {}", ticket, e);
     }
   }
 

@@ -48,6 +48,12 @@ record AttemptDiagnostics(TicketId ticket, UUID exchange, TicketSubState stage,
         .build();
   }
 
+  TicketDiagnosticDbo reportImage() {
+    return failure(Origin.VALIDATION, "REPORT_IMAGE_INVALID", "Validate report images")
+        .expected("A readable PNG or JPEG in this implementation's report directory.")
+        .observed("A referenced screenshot is missing, unsafe or invalid.").build();
+  }
+
   TicketDiagnosticDbo agent(PromptReply.Failure failure) {
     final boolean conflict = failure.outcome().equals("build_conflict");
     final boolean cleanup = stage == TicketStatus.RUNNING.substate().CANCELING;

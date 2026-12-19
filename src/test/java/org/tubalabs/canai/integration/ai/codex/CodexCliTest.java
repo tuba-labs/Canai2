@@ -113,6 +113,26 @@ class CodexCliTest {
   }
 
   @Test
+  void grantsOnlyTheImplementationReportDirectoryOutsideTheWorkspace(@TempDir Path directory) {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final HarnessRequest base = new HarnessRequest(new EngineChoice(null, null), "fixture",
+        directory.resolve("workspace"), directory.resolve("run"),
+        HarnessRequest.Access.WORKSPACE_WRITE);
+    final HarnessRequest implementation = base.toBuilder()
+        .operation(HarnessRequest.Operation.IMPLEMENTATION).build();
+    final Path reply = directory.resolve("reply");
+    final ProcessBuilder process = cli.process(implementation, reply, List.of());
+    final String report = directory.resolve("run/report").toString();
+    assertThat(process.command()).containsSequence("--add-dir", report);
+    assertThat(process.environment()).containsEntry("CANAI_REPORT_DIR", report);
+    assertThat(cli.process(base, reply, List.of()).command()).doesNotContain("--add-dir");
+    assertThatThrownBy(() -> implementation.toBuilder()
+        .runDirectory(base.workspace().resolve("run")).build())
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void routesWorkspaceWriteApprovalsToAutomaticReview(@TempDir Path directory) {
     final HarnessRequest request = new HarnessRequest(new EngineChoice(null, null),
         "prompt", directory, directory, HarnessRequest.Access.WORKSPACE_WRITE);

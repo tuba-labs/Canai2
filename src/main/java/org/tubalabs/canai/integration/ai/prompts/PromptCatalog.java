@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 
@@ -22,6 +23,7 @@ public final class PromptCatalog {
   private final String blockingQuestions;
   private final String progress;
   private final String resourceLease;
+  private final String implementationReport;
   private final String rewriteProgress;
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
@@ -32,6 +34,7 @@ public final class PromptCatalog {
     blockingQuestions = shared("blocking-questions");
     progress = shared("progress");
     resourceLease = shared("resource-lease");
+    implementationReport = shared("implementation-report");
     rewriteProgress = shared("rewrite-progress");
     for (final PromptDefinition definition : operations) {
       final PromptType type = definition.type();
@@ -69,7 +72,10 @@ public final class PromptCatalog {
       return instructions;
     }
     final String common = instructions + "\n\n" + progress;
-    return type.usesResourceLeases() ? common + "\n\n" + resourceLease : common;
+    final String instructionsForRun = type.usesResourceLeases()
+        ? common + "\n\n" + resourceLease : common;
+    return definition(type).reply() == ReplyKind.IMPLEMENTATION
+        ? instructionsForRun + "\n\n" + implementationReport : instructionsForRun;
   }
 
   public List<PromptType> types() {

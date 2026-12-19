@@ -150,6 +150,7 @@ final class UiDemoTickets {
   private TicketDbo manualTest(String title) {
     return manualTest(title, """
         {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
+         "report":{"paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}
         """);
   }

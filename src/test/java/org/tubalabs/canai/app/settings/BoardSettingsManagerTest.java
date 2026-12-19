@@ -44,6 +44,29 @@ class BoardSettingsManagerTest {
   }
 
   @Test
+  void blogRequiresLocalBoardConsentAndAnIndependentPublishingBranch() throws IOException {
+    final BoardBaseDbo board = board("blog").toBuilder()
+        .gitPath("https://github.com/team/project.git").build();
+    final Path file = boards.checkoutDirectory(board).resolve(".canai/board-settings.yml");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, "publishBlog: true\nincludeBlogDetails: true\n");
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+    assertThat(settings.boardOverrides(board).includeBlogDetails()).isFalse();
+    final BoardSettingsDbo enabled = BoardSettingsDbo.builder().publishBlog(true)
+        .includeBlogDetails(true).build();
+    assertThatThrownBy(() -> settings.saveBoardSettings(board, enabled.toBuilder()
+        .deploymentBranch(Optional.of("gh-pages")).build()))
+        .isInstanceOf(IllegalArgumentException.class);
+    settings.saveBoardSettings(board, enabled);
+    assertThat(settings.boardOverrides(board)).isEqualTo(enabled);
+    assertThat(Files.readString(file)).doesNotContain("publishBlog", "includeBlogDetails");
+    assertThat(settings.boardOverrides(board.toBuilder()
+        .gitPath("https://github.com/team/other.git").build()).publishBlog()).isFalse();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+  }
+
+  @Test
   void readsMissingSettingsWithoutCreatingFiles() throws IOException {
     final BoardBaseDbo board = board("first");
     final EngineChoice codex = new EngineChoice("codex", null, null);

@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -74,6 +75,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
@@ -124,6 +126,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
   private final ChildRecords<TicketMergeDbo> merges;
+  private final ReportImages reportImages;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
@@ -153,6 +156,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
     merges = new ChildRecords<>(board, documents.merges());
+    reportImages = new ReportImages(new ChildRecords<>(board, documents.reportImages()));
     knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());
     attachments = new FileAttachments(board, documents.ticketAttachments());
     comments = new FileComments(board, documents.ticketComments(), attachments);
@@ -188,6 +192,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketService tickets() {
     return core;
+  }
+
+  public void onTestingChange(Consumer<TicketId> listener) {
+    board.testingListener = listener;
+  }
+
+  public UUID testingRevision() {
+    return board.testingRevision;
   }
 
   /** Skip a busy board instead of inverting the ticket and knowledge lock order. */
@@ -381,16 +393,25 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge) {
-    return beginIntegration(next, merge, Optional.empty(), Optional.empty());
+    return beginIntegration(next, merge, List.of());
+  }
+
+  public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
+      List<ReportScreenshot> images) {
+    return beginIntegration(next, merge, images, Optional.empty(), Optional.empty());
   }
 
   TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
+      List<ReportScreenshot> images,
       Optional<TicketWorkFailureDbo> automaticRework, Optional<TicketDiagnosticDbo> diagnostic) {
     if (!next.id().equals(merge.ticketId())) {
       throw new IllegalArgumentException("Wrong merge ticket.");
     }
     return core.saveWithChildren(next, (ticket, write) -> {
       merges.stage(write, merge, Optional.empty());
+      for (final ReportScreenshot image : images) {
+        reportImages.stage(write, ticket.id(), merge.reportExchange().orElseThrow(), image);
+      }
       if (automaticRework.isPresent()) {
         prompts.stageWorkFailure(write, automaticRework.orElseThrow(), diagnostic);
         merges.stage(write, merge.toBuilder().id(TicketMergeDbo.automaticReworkKey(ticket.id()))

@@ -10,6 +10,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.report.ReportCapture;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -43,6 +44,7 @@ public class BoardTicketManager {
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
         () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
             new TicketCostEstimator(pricing).estimate(requested, actual, usage));
+    opened.onTestingChange(new ReportCapture(board, settings, opened));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
     return opened;

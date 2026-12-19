@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
@@ -90,6 +91,6 @@ public record MergeRework(TicketGitRepoStorage store) {
     final TicketDbo next = current.toBuilder().ready(true)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build();
     return store.beginIntegration(next, saved.toBuilder().reworkExchange(Optional.of(exchange))
-        .build(), automaticRework, diagnostic);
+        .build(), List.of(), automaticRework, diagnostic);
   }
 }

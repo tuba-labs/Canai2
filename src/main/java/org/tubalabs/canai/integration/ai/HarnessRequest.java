@@ -21,6 +21,12 @@ public record HarnessRequest(
     @NonNull Optional<McpConnection> mcp,
     @NonNull Operation operation) {
   public HarnessRequest {
+    if (operation == Operation.IMPLEMENTATION && (access != Access.WORKSPACE_WRITE
+        || runDirectory.toAbsolutePath().normalize().startsWith(workspace.toAbsolutePath()
+            .normalize()))) {
+      throw new IllegalArgumentException(
+          "Implementation outputs require a separate run directory.");
+    }
     if (operation == Operation.COMPACT && (access != Access.READ_ONLY || !prompt.isEmpty()
         || responseText.isPresent() || thread.filter(saved -> !saved.fork()).isEmpty())) {
       throw new IllegalArgumentException("Compaction requires a read-only, resumed thread.");
@@ -71,8 +77,17 @@ public record HarnessRequest(
     this(choice, prompt, workspace, runDirectory, Access.READ_ONLY);
   }
 
+  public Optional<Path> reportDirectory() {
+    return operation == Operation.IMPLEMENTATION
+        ? Optional.of(reportDirectory(runDirectory)) : Optional.empty();
+  }
+
+  public static Path reportDirectory(Path runDirectory) {
+    return runDirectory.resolve("report");
+  }
+
   public enum Operation {
-    PROMPT, COMPACT
+    PROMPT, IMPLEMENTATION, COMPACT
   }
 
   public enum Access {

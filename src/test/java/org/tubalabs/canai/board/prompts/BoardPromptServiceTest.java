@@ -238,7 +238,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
-        .contains("implementation-v5", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v6", "proposedProductKnowledge", "lessons", "human review",
+            "CANAI_REPORT_DIR", "report", "product users",
             "board filters across refreshes", "controllable clock", "Lessons are advisory",
             "explicit human instructions", "rejected product proposal", "search MCP",
             "entryId", "complete replacement", "empty arrays", "edit catalogs directly")

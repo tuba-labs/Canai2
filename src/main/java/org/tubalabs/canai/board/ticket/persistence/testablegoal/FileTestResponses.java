@@ -55,6 +55,7 @@ public final class FileTestResponses implements TicketTestResponseService {
               TicketAttachmentTarget.testResponse(goal, version), comment);
           write.update();
         }
+        board.testingChanged(ticket);
         return response;
       });
     }
@@ -101,6 +102,7 @@ public final class FileTestResponses implements TicketTestResponseService {
       }
       write.update();
     }
+    board.testingChanged(ticket);
     return replace || results.replacements() == 0;
   }
 
@@ -131,6 +133,7 @@ public final class FileTestResponses implements TicketTestResponseService {
       find(dir, goal, version).orElseThrow(
           () -> new NoSuchElementException("Unknown test response."));
       board.writes().delete(ticket, path(dir, goal, version), document.filenames());
+      board.testingChanged(ticket);
       return null;
     });
   }

@@ -302,6 +302,9 @@
         <input type="hidden" name="ticketToken" th:value="${ticketToken}">
         <input type="hidden" name="version" th:value="${editorVersion}">
         <input type="hidden" name="responseVersion" th:value="${iteration}">
+        <label th:if="${decision == 'revert'}">Replacement ticket (optional, public ID)
+          <input name="replacement" placeholder="CA-260101-ABC234" size="18" maxlength="16">
+        </label>
         <button type="submit" th:class="${decision == 'fix' ? 'primary-action' : 'secondary-action'}"
                 th:text="${decision == 'fix' ? 'Send back to Codex' : 'Revert changes'}"></button>
       </form>

@@ -137,11 +137,12 @@ class PromptContractsTest {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
         {"outcome":"implemented","summary":"Verified layout",
+         "report":{"paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v5");
+    assertThat(current.version()).isEqualTo("implementation-v6");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -164,6 +165,35 @@ class PromptContractsTest {
   }
 
   @Test
+  void validatesPublicContentAndPortableImageNames() {
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    final String template = """
+        {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
+         "report":{"paragraphs":[%s],"images":[%s]}}""";
+    final String image = """
+        {"file":"filters.png","alt":"Selected board categories"}""";
+    final String pair = "\"Filters persist.\",\"Refresh the board.\"";
+    final String valid = template.formatted(pair, image);
+    final String four = String.join(",", image, image.replace("filters.png", "test.jpeg"),
+        image.replace("filters", "one-2"), image.replace("filters.png", "other_3.jpg"));
+    final PromptReply.Implementation parsed = (PromptReply.Implementation)
+        current.validate(template.formatted(pair + "," + pair, four));
+    assertThat(parsed.report().orElseThrow().images()).hasSize(4);
+    assertThat(parsed.report().orElseThrow().paragraphs()).hasSize(4);
+    rejects(current, template.formatted("", ""), template.formatted("\"x\"", ""),
+        template.formatted(pair + "," + pair + ",\"x\"", ""),
+        template.formatted(pair, four + "," + image.replace("filters", "another")),
+        template.formatted(pair, image + "," + image.replace("filters", "Filters")),
+        valid.replace("Filters persist.", " "), valid.replace("Selected board categories", " "),
+        valid.replace("report", "article"), valid.replace("images", "pictures"),
+        valid.replace("alt", "comment"));
+    for (final String file : List.of("../file.png", "/path.png", "D:\\\\file.png", "a/b.png",
+        ".png", "x.png:alt", "filters.svg", "file.png.exe", "NUL.png", "CON.jpg", "")) {
+      rejects(current, valid.replace("filters.png", file));
+    }
+  }
+
+  @Test
   void rejectsInvalidProposalFieldsAndDuplicateItems() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String create = """
@@ -175,6 +205,7 @@ class PromptContractsTest {
          "addCategories":["UI"],"removeCategories":[]}""";
     final String reply = """
         {"outcome":"implemented","summary":"Verified",
+         "report":{"paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[%s],"lessons":[%s]}""";
     final String valid = reply.formatted(create, proposal);
     final PromptReply.Implementation parsed = (PromptReply.Implementation) current.validate(valid);
@@ -196,7 +227,7 @@ class PromptContractsTest {
   @Test
   void recoversSavedImplementationsBeforeAndAfterProposalsWereRemoved() throws IOException {
     for (final String version : List.of("implementation-v1", "implementation-v2",
-        "implementation-v3", "implementation-v4")) {
+        "implementation-v3", "implementation-v4", "implementation-v5")) {
       final ReplySchema schema = ReplySchema.read(version)
           .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
       final String prompt = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
@@ -209,13 +240,15 @@ class PromptContractsTest {
           .isEqualTo(reply);
       assertThat(reply.proposedMemories()).hasSize(switch (version) {
         case "implementation-v1" -> 1;
-        case "implementation-v3" -> 0;
+        case "implementation-v3", "implementation-v5" -> 0;
         default -> 2;
       });
       assertThat(reply.proposedTestableGoals()).hasSize(
           version.endsWith("v1") || version.endsWith("v2") ? 1 : 0);
-      assertThat(reply.proposedProductKnowledge()).isEmpty();
-      assertThat(reply.lessons()).isEmpty();
+      assertThat(reply.report()).isEmpty();
+      final int changes = version.equals("implementation-v5") ? 1 : 0;
+      assertThat(reply.proposedProductKnowledge()).hasSize(changes);
+      assertThat(reply.lessons()).hasSize(changes);
       assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);
       rejects(contract(ReplyKind.IMPLEMENTATION), example);
     }

@@ -23,6 +23,8 @@ import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createHookSet
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.hookProblems;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +34,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -44,6 +47,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -146,6 +150,7 @@ class BoardTicketEngineTest {
       """;
   private static final String IMPLEMENT = """
       {"outcome":"implemented","summary":"Saved the region. Unit tests passed.",
+       "report":{"paragraphs":["Your region is saved.","Choose a region to use it."],"images":[]},
        "proposedProductKnowledge":[{"operation":"create","summary":"Tenant region",
          "categories":["Regions"],
          "content":"Infer the region from the tenant because operators work across borders."}],
@@ -160,7 +165,8 @@ class BoardTicketEngineTest {
       {"outcome":"build_conflict","reason":"Duplicate field.","progress":"Checked build."}
       """;
   private static final String EMPTY = """
-      {"outcome":"implemented","summary":"Checked.","proposedProductKnowledge":[],"lessons":[]}
+      {"outcome":"implemented","summary":"Checked.","proposedProductKnowledge":[],"lessons":[],
+       "report":{"paragraphs":["Your region is saved.","Choose a region."],"images":[]}}
       """;
   private static final String UPDATE = """
       {"operation":"update","entryId":"%s","summary":"%s",
@@ -221,7 +227,8 @@ class BoardTicketEngineTest {
     prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, new PromptContracts(), harnesses);
     runs = new HarnessRunManager(settings);
-    runner = new TicketHarnessRunner(harnesses, runtime, boards, progress, runs,
+    final TicketRunFiles files = new TicketRunFiles(runtime);
+    runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts, runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
@@ -247,7 +254,8 @@ class BoardTicketEngineTest {
     final TicketKnowledge knowledge = new TicketKnowledge(memories, prompts);
     dependencies = new DependencyGate(boards, readiness, merges, git, runtime, settings);
     workflow = new BoardTicketWorkflow(boards, new TicketDesign(attempts, history, hooks),
-        new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies), cancellation,
+        new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
+        cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history, hooks, runtime,
             knowledge, dependencies),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
@@ -689,6 +697,7 @@ class BoardTicketEngineTest {
     store.categories().add(nextId, "Regions", "Tester");
     final String update = """
         {"outcome":"implemented","summary":"Updated region handling",
+         "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "proposedProductKnowledge":[%s],"lessons":[%s]}
         """.formatted(UPDATE.formatted(productId, "Region", "Keep the selected region."),
         UPDATE.formatted(lesson.entryId(), "Fixtures", "Use two isolated tenant fixtures."));
@@ -730,6 +739,7 @@ class BoardTicketEngineTest {
     memories.forBoard(board).saveMemory(product);
     final String wrongKind = """
         {"outcome":"implemented","summary":"Done",
+         "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "proposedProductKnowledge":[{"operation":"create","summary":"New",
          "categories":[],"content":"New rule."}],"lessons":[%s]}
         """.formatted(UPDATE.formatted(product.entryId(), "Lesson", "Technique"));
@@ -757,6 +767,7 @@ class BoardTicketEngineTest {
     memories.forBoard(board).saveMemory(product);
     final String changes = """
         {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[%s],
+         "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "lessons":[{"operation":"create","summary":"Time","content":"Use a fixed clock.",
          "categories":[]}]}
         """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."));
@@ -870,6 +881,46 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void importsOnlyReferencedScreenshotsWithTheVerifiedImplementation() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String report = EMPTY.replace("\"images\":[]", """
+        "images":[{"file":"region.png","alt":"Selected region"}]""");
+    final List<Path> outputs = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      if (request.reportDirectory().isEmpty()) {
+        return completed(MERGED);
+      }
+      final Path directory = request.reportDirectory().orElseThrow();
+      assertThat(directory).isDirectory();
+      assertThat(directory.startsWith(request.workspace())).isFalse();
+      outputs.add(directory);
+      Files.writeString(directory.resolve("private.txt"), "unrelated feedback");
+      if (outputs.size() > 1) {
+        final BufferedImage image = new BufferedImage(5, 4, BufferedImage.TYPE_INT_RGB);
+        ImageIO.write(image, "png", directory.resolve("region.png").toFile());
+      }
+      return completed(report);
+    });
+    run(next(""));
+    final TicketDiagnosticDbo invalid = diagnostic(store, id);
+    assertThat(invalid.code()).isEqualTo("REPORT_IMAGE_INVALID");
+    verify(git, never()).publish(any(), any(), any());
+    store.retryInvalidReply(id, store.metadata(id).version(), invalid.id());
+    run(next(""));
+    final TicketMergeDbo merge = store.tested(id, 1).orElseThrow();
+    final UUID exchange = merge.reportExchange().orElseThrow();
+    assertThat(outputs).hasSize(2).doesNotHaveDuplicates();
+    assertThat(merge.knowledgeExchange()).isEmpty();
+    Files.writeString(outputs.getLast().resolve("region.png"), "modified after import");
+    final byte[] png = store.reportImages().png(id, exchange, "region.png");
+    assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(5);
+    assertThatThrownBy(() -> store.reportImages().png(id, exchange, "private.txt"))
+        .isInstanceOf(NoSuchElementException.class);
+  }
+
+  @Test
   void recoversAnInterruptedImplementationResumeWithTheRecordedProgress() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketDbo ticket = create(store, TicketPriority.HIGH);
@@ -901,7 +952,11 @@ class BoardTicketEngineTest {
 
     assertThat(sent.get(2).workspace()).isEqualTo(sent.get(1).workspace());
     assertThat(sent.get(2).prompt()).contains("Found the settings.", "Europe",
-        "implementation-v5");
+        "implementation-v6");
+    assertThat(sent.get(1).reportDirectory().orElseThrow())
+        .isNotEqualTo(sent.get(2).reportDirectory().orElseThrow());
+    assertThat(sent.getFirst().reportDirectory()).isEmpty();
+    assertThat(sent.getLast().reportDirectory()).isEmpty();
     assertThat(store.prompts().history(ticket.id()).get(3).request().type())
         .isEqualTo(PromptType.IMPLEMENTATION_RESUME);
     assertThat(store.metadata(ticket.id()).status()).isSameAs(TicketStatus.TEST);
@@ -1513,7 +1568,7 @@ class BoardTicketEngineTest {
     final UUID agentThread = UUID.randomUUID();
     final String secret = "Authorization: Bearer privateKey /home/private RAW_LOG ENV=fixture";
     doThrow(new GitCheckoutException(secret + " C:\\Users\\Private"))
-        .doReturn(new Checkout(home, "ticket", BASE, BASE))
+        .doReturn(new Checkout(home.resolve("source"), "ticket", BASE, BASE))
         .when(git).open(any(), any(), anyString(), anyString(), anyBoolean());
     when(harness.start(any())).thenThrow(new AgentException(secret))
         .thenReturn(completed("""
@@ -1534,7 +1589,7 @@ class BoardTicketEngineTest {
     store.retryExecution(id, store.metadata(id).version(), launch.id());
     run(next(""));
     final TicketDiagnosticDbo invalid = diagnostic(store, id);
-    assertThat(invalid.contract()).contains("implementation-v5");
+    assertThat(invalid.contract()).contains("implementation-v6");
     assertThat(invalid.observed()).contains("Missing proposedProductKnowledge", "Unexpected field",
         "summary failed type");
     assertThat(invalid.expected()).contains("implemented", "lessons", "summary (string)");

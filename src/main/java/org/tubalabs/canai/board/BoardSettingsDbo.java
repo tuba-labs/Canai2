@@ -24,6 +24,8 @@ public record BoardSettingsDbo(
     Optional<RunningPlacement> runningPlacement,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean publishBlog,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeBlogDetails,
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {

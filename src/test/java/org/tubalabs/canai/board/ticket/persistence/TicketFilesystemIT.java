@@ -5,6 +5,7 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -28,6 +30,8 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -48,6 +52,24 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
           .isInstanceOf(TicketStorageException.class);
       assertThat(store.problems()).anyMatch(problem -> problem.problemId().endsWith("comments"));
       assertThat(outside).isEmptyDirectory();
+    } finally {
+      Files.delete(junction);
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void rejectsReportDirectoryJunctions() throws Exception {
+    final Path outside = Files.createDirectory(checkout.resolve("outside"));
+    final Path junction = checkout.resolve("report");
+    final ImplementationReport.Image image = new ImplementationReport.Image("one.png", "One");
+    final Path file = outside.resolve(image.file());
+    ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", file.toFile());
+    assertThat(ReportScreenshot.read(outside, image).filename()).isEqualTo(image.file());
+    run(checkout, "cmd.exe", "/d", "/c", "mklink", "/J", "report", "outside");
+    try {
+      assertThatThrownBy(() -> ReportScreenshot.read(junction, image))
+          .isInstanceOf(IOException.class);
     } finally {
       Files.delete(junction);
     }

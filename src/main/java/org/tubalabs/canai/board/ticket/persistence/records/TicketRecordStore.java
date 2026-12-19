@@ -52,6 +52,9 @@ public interface TicketRecordStore {
 
   OffsetDateTime now();
 
+  /** Called under the ticket lock after a testing change has committed. */
+  void testingChanged(TicketId ticket);
+
   @FunctionalInterface
   interface DirectoryOperation<T> {
     T apply(Path directory) throws IOException;

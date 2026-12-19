@@ -1,0 +1,67 @@
+package org.tubalabs.canai.app.report;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+/** Public projection only. No prompt, attachment, feedback, identity or repository objects. */
+public record ReportSnapshot(int revision, Article article, List<Article> index,
+                             List<Iteration> iterations,
+                             Optional<Details> details) {
+  public ReportSnapshot {
+    index = List.copyOf(index);
+    iterations = List.copyOf(iterations);
+  }
+
+  public record Article(TicketId ticket, String title, OffsetDateTime published, Status status) {
+  }
+
+  public enum Status {
+    TESTING, RESUBMITTED, APPROVED, READY, ARCHIVED, REJECTED, CORRECTION, REVERT_PENDING,
+    WITHDRAWN
+  }
+
+  public record Iteration(int number, List<String> paragraphs, List<Image> images,
+                          List<Update> updates) {
+    public Iteration {
+      paragraphs = List.copyOf(paragraphs);
+      images = List.copyOf(images);
+      updates = List.copyOf(updates);
+    }
+  }
+
+  public record Image(String alt, byte[] png) {
+    public Image {
+      png = png.clone();
+    }
+
+    @Override
+    public byte[] png() {
+      return png.clone();
+    }
+  }
+
+  public record Update(OffsetDateTime at, Status status, List<Goal> goals,
+                       Optional<TicketId> replacement) {
+    public Update {
+      goals = List.copyOf(goals);
+    }
+  }
+
+  public record Goal(String text, TestResult result, Optional<OffsetDateTime> tested) {
+  }
+
+  public record Details(OffsetDateTime created, TicketPriority priority, List<Attempt> runs) {
+    public Details {
+      runs = List.copyOf(runs);
+    }
+  }
+
+  public record Attempt(PromptType step, RunTiming timing) {
+  }
+}

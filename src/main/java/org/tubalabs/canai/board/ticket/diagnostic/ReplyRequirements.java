@@ -25,6 +25,8 @@ final class ReplyRequirements {
       case "REPLY_JSON_INVALID" -> "The reply must be one valid JSON object with no duplicate"
           + " keys or surrounding text.";
       case "REPLY_VALUE_INVALID" -> "A value in the reply was invalid for the selected outcome.";
+      case "REPORT_IMAGE_INVALID" -> "A screenshot was missing, unsafe or invalid. Use a PNG"
+          + " or JPEG from this run's report directory.";
       case "KNOWLEDGE_CONFLICT" -> "The proposed knowledge changes conflict with current entries"
           + " or earlier review decisions.";
       case "REPLY_SCHEMA_INVALID" -> schema(diagnostic);
@@ -55,13 +57,15 @@ final class ReplyRequirements {
     }
     final boolean missing = issue.startsWith("Missing ");
     final String field = missing ? issue.substring(8) : issue.split(" failed ", 2)[0];
-    if (!TEXT.contains(field) && !LIST.contains(field) && !CHOICE.contains(field)) {
+    if (!TEXT.contains(field) && !LIST.contains(field) && !CHOICE.contains(field)
+        && !field.equals("report")) {
       return Optional.empty();
     }
     if (missing) {
       return Optional.of("The required field “" + field + "” was missing.");
     }
     final String requirement = switch (field) {
+      case "report" -> "must include 2 to 4 paragraphs and up to 4 images with alt text";
       case "localBranch", "remoteBranch" -> "must be deleted or absent";
       case "sourceCommit", "targetCommit" -> "must be a full commit ID";
       case "questions" -> "must list at least one question without blanks or duplicates";
