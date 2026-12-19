@@ -17,6 +17,8 @@ class BoardEngineSettings {
         .suggestedDesignEngine(withDefault(settings.suggestedDesignEngine(), harness))
         .suggestedImplementationEngine(withDefault(settings.suggestedImplementationEngine(),
             harness))
+        .suggestedInvestigationEngine(withDefault(settings.suggestedInvestigationEngine(),
+            harness))
         .suggestedMergeEngine(withDefault(settings.suggestedMergeEngine(), harness))
         .suggestedWithdrawTicketEngine(withDefault(settings.suggestedWithdrawTicketEngine(),
             harness))
@@ -26,6 +28,7 @@ class BoardEngineSettings {
   void validate(BoardSettingsDbo settings, boolean required) {
     validate("design", settings.suggestedDesignEngine(), required);
     validate("implementation", settings.suggestedImplementationEngine(), required);
+    validate("investigation", settings.suggestedInvestigationEngine(), required);
     validate("merge", settings.suggestedMergeEngine(), required);
     validate("ticket withdrawal", settings.suggestedWithdrawTicketEngine(), required);
   }

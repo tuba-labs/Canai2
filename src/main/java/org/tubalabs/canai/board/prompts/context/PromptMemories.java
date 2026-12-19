@@ -18,7 +18,7 @@ final class PromptMemories {
   }
 
   static ObjectNode resolve(KnowledgeSnapshot snapshot, Collection<String> selected,
-      Set<String> connected) {
+      Set<String> connected, int factLimit) {
     final ObjectNode knowledge = NODES.objectNode();
     final ObjectNode product = knowledge.putObject("productKnowledge");
     final ArrayNode facts = product.putArray("facts");
@@ -31,7 +31,7 @@ final class PromptMemories {
             || connected.contains(memory.entryId().toString()) || memory.category().stream()
             .map(MemoryCategoryName::key).anyMatch(categories::contains))
         .sorted(Comparator.comparing(MemoryDbo::entryId)).forEach(memory -> {
-          if (memory.isFact()) {
+          if (memory.fitsFact(factLimit)) {
             facts.addObject().put("id", memory.entryId().toString())
                 .put("content", memory.memory());
           } else {

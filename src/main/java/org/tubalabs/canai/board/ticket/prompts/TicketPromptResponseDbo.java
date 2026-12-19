@@ -22,7 +22,15 @@ public record TicketPromptResponseDbo(
     @NonNull Optional<EngineChoice> usedEngine,
     @NonNull Optional<TokenUsage> tokenUse,
     @NonNull Optional<String> sessionId,
-    @NonNull Optional<RunTiming> timing) implements TicketChild {
+    @NonNull Optional<RunTiming> timing,
+    @NonNull Optional<PromptPricing> pricing) implements TicketChild {
+
+  public TicketPromptResponseDbo(TicketId ticketId, UUID id, boolean successfullyCalled,
+      String message, OffsetDateTime timestamp, Optional<EngineChoice> usedEngine,
+      Optional<TokenUsage> tokenUse, Optional<String> sessionId, Optional<RunTiming> timing) {
+    this(ticketId, id, successfullyCalled, message, timestamp, usedEngine, tokenUse, sessionId,
+        timing, Optional.empty());
+  }
 
   public TicketPromptResponseDbo(TicketId ticketId, UUID id, boolean successfullyCalled,
       String message, OffsetDateTime timestamp, Optional<EngineChoice> usedEngine,

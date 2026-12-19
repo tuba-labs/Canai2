@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -36,7 +37,7 @@ final class ExternalMcpCredentials {
       return Optional.empty();
     }
     return Optional.of(new Scope(board.get(), Optional.empty(),
-        Instant.ofEpochMilli(grant.expiry()), Optional.empty()));
+        Instant.ofEpochMilli(grant.expiry()), Origin.INDEPENDENT, Optional.empty()));
   }
 
   String exportGrants() throws IOException {

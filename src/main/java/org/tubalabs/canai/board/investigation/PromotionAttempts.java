@@ -87,7 +87,8 @@ final class PromotionAttempts {
   }
 
   void requireIdle(Conversation chat) throws IOException {
-    if (chat.latest().isPresent() && pending(chat.latest().get().message()).isPresent()) {
+    final Optional<Conversation.Turn> message = chat.latestMessage();
+    if (message.isPresent() && pending(message.get().message()).isPresent()) {
       throw new InvestigationConflict("Resume Create tickets before changing the investigation.");
     }
   }

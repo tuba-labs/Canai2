@@ -23,6 +23,9 @@
     Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>
     at <code th:text="${testMerge.verified.orElseThrow()}"></code>
   </p>
+  <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
+  <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
+       th:remove="${editorTicket == null ? 'tag' : 'none'}">
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
@@ -438,6 +441,7 @@
       <button type="button" class="primary-action" data-rewrite-apply hidden>Apply selected</button>
     </div>
   </dialog>
+  </div>
 </main>
 <script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/knowledge-editor.js}" th:if="${productReviews != null}"></script>
@@ -447,6 +451,7 @@
 <script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-attachments.js}"></script>
 <script type="module" th:src="@{/ticket-progress.js}" th:if="${editorTicket != null}"></script>
+<script type="module" th:src="@{/ticket-advice.js}" th:if="${feedback?.attention != null}"></script>
 <script type="module" th:src="@{/ticket-engines.js}"></script>
 <script type="module" th:src="@{/ticket-rewrite.js}" th:unless="${writeProtected}"></script>
 </body>

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 
@@ -20,6 +21,7 @@ final class CodexServerTurn {
   private String active;
   private String commentary;
   private String response;
+  private Optional<ContextUsage> context = Optional.empty();
 
   CodexServerTurn(UUID thread, String turn, HarnessRequest request, ObjectReader reader,
       CodexTurnUsage usage) {
@@ -42,7 +44,8 @@ final class CodexServerTurn {
     if (!"completed".equals(status) || response == null || active != null) {
       throw new AgentException("Codex turn did not supply a completed answer.");
     }
-    return new HarnessResult(response, Optional.empty(), usage.usage(), Optional.of(thread));
+    return new HarnessResult(response, Optional.empty(), usage.usage(), Optional.of(thread),
+        context);
   }
 
   void accept(JsonNode event) {
@@ -50,7 +53,11 @@ final class CodexServerTurn {
     if (thread.toString().equals(params.path("threadId").textValue())
         && turn.equals(params.path("turnId").textValue())) {
       switch (event.path("method").asText()) {
-        case "thread/tokenUsage/updated" -> usage.update(params.path("tokenUsage"));
+        case "thread/tokenUsage/updated" -> {
+          final JsonNode counters = params.path("tokenUsage");
+          usage.update(counters);
+          context = CodexContext.read(counters);
+        }
         case "item/started" -> start(params.path("item"));
         case "item/agentMessage/delta" -> delta(params);
         case "item/completed" -> complete(params.path("item"));

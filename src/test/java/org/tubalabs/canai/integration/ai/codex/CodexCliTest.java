@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai.codex;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessThread;
@@ -48,6 +50,11 @@ class CodexCliTest {
       assertThat(Files.readString(config)).isEqualTo(original);
     }
     assertThat(cli.appServer().environment()).doesNotContainKey(McpConnection.TOKEN_ENV);
+    final ProcessBuilder chat = cli.appServer(grant);
+    assertThat(chat.command().stream().filter(arg -> arg.startsWith("mcp_servers.canai=")))
+        .singleElement().asString().contains(endpoint.toString()).doesNotContain("tool_timeout_sec");
+    assertThat(chat.command().toString()).doesNotContain(grant.token());
+    assertThat(chat.environment()).containsEntry(McpConnection.TOKEN_ENV, grant.token());
   }
 
   @Test
@@ -65,6 +72,7 @@ class CodexCliTest {
             "omit_tools_from=['code_mode','deferred']", "required=true")
         .doesNotContain(connection.token());
     assertThat(process.environment()).containsEntry(McpConnection.TOKEN_ENV, connection.token());
+    assertThatThrownBy(() -> cli.appServer(connection)).isInstanceOf(AgentException.class);
   }
 
   @Test

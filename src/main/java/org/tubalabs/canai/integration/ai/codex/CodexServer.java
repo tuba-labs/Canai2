@@ -12,7 +12,9 @@ import java.util.concurrent.CancellationException;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 
 /** One stdio session. Only explicit capability failures before submission permit exec fallback. */
@@ -27,11 +29,11 @@ final class CodexServer {
   private volatile boolean cancelled;
   private boolean submitted;
 
-  CodexServer(Process process, ObjectMapper json, HarnessRequest request) {
+  CodexServer(Process process, ObjectMapper json, HarnessRequest request, CodexTurnUsage usage) {
     this.json = json;
     rpc = new CodexStdio(process, json);
     this.request = request;
-    usage = new CodexTurnUsage(request.thread().isPresent());
+    this.usage = usage;
   }
 
   boolean submitted() {
@@ -44,7 +46,8 @@ final class CodexServer {
       return Optional.empty();
     }
     rpc.write(Map.of("method", "initialized", "params", Map.of()));
-    final String method = request.thread().isPresent() ? "thread/resume" : "thread/start";
+    final String method = request.thread().map(saved ->
+        saved.fork() ? "thread/fork" : "thread/resume").orElse("thread/start");
     send(2, method, threadParams());
     final Optional<JsonNode> result = reply(2);
     if (result.isEmpty()) {
@@ -55,6 +58,9 @@ final class CodexServer {
     log.flush();
     // Once writing starts even a broken pipe leaves delivery uncertain.
     submitted = true;
+    if (request.operation() == Operation.COMPACT) {
+      return compact(log);
+    }
     send(3, "turn/start", turnParams());
     final String id = reply(3).orElseThrow().path("turn").path("id").textValue();
     if (id == null || id.isBlank()) {
@@ -71,6 +77,20 @@ final class CodexServer {
       }
       current.accept(event);
     }
+  }
+
+  private Optional<HarnessResult> compact(BufferedWriter log) throws IOException {
+    final CodexCompaction current = new CodexCompaction(thread, this::started, request.progress());
+    send(3, "thread/compact/start", Map.of("threadId", thread));
+    while (!current.finished()) {
+      final JsonNode event = rpc.next();
+      if (event.path("id").asInt() == 3 && event.path("error").path("code").asInt() == -32601) {
+        return Optional.empty();
+      }
+      current.accept(event);
+    }
+    log.write(json.writeValueAsString(Map.of("turnId", turn, "status", "completed")) + "\n");
+    return Optional.of(current.result());
   }
 
   private ObjectNode settings() {
@@ -103,11 +123,14 @@ final class CodexServer {
   private UUID identity(JsonNode result) {
     final String id = result.path("thread").path("id").asText();
     if (!id.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
-        || request.thread().filter(saved -> !saved.id().toString().equals(id)).isPresent()) {
+        || id.equals("00000000-0000-0000-0000-000000000000")
+        || request.thread().filter(saved ->
+            saved.id().toString().equals(id) == saved.fork()).isPresent()) {
       throw new AgentException("Unexpected Codex thread identity.");
     }
     if (!"never".equals(result.path("approvalPolicy").textValue())
-        || !"readOnly".equals(result.path("sandbox").path("type").textValue())) {
+        || !"readOnly".equals(result.path("sandbox").path("type").textValue())
+        || result.path("sandbox").path("networkAccess").asBoolean(false)) {
       throw new AgentException("Codex did not confirm read-only execution.");
     }
     return UUID.fromString(id);
@@ -119,6 +142,10 @@ final class CodexServer {
       if (message.path("id").isIntegralNumber() && message.path("id").longValue() == id) {
         if (message.path("result").isObject()) {
           return Optional.of(message.path("result"));
+        }
+        if (id == 2 && request.thread().filter(saved -> saved.fork()).isPresent()
+            && message.path("error").path("code").isIntegralNumber()) {
+          throw new ForkUnavailableException();
         }
         if (id < 3 && message.path("error").path("code").asInt() == -32601) {
           return Optional.empty();

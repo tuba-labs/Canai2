@@ -31,6 +31,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Advice(@NonNull String blocker, @NonNull String message) implements PromptInput {
+  }
+
   record Investigation(String branch, String commit, Optional<String> previous,
                        List<File> files, String message) implements PromptInput {
     public Investigation {
@@ -39,6 +42,9 @@ public sealed interface PromptInput {
 
     public record File(String id, String name, String path) {
     }
+  }
+
+  record Fact(String entryText, int maxFactCharacters) implements PromptInput {
   }
 
   record Category(String categoryText) implements PromptInput {

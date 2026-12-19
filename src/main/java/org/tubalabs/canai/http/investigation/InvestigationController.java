@@ -123,6 +123,8 @@ class InvestigationController {
     final BoardSettingsDbo defaults = ticketDefaults(board);
     return new ModelAndView("board/investigation")
         .addObject("chat", chat.header())
+        .addObject("answerCount", chat.turns().stream()
+            .filter(turn -> !turn.answer().isEmpty()).count())
         .addObject("ticketDefaults", defaults)
         .addObject("engine", chat.turns().isEmpty() ? engine(defaults).orElse(null) : null)
         .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
@@ -131,7 +133,7 @@ class InvestigationController {
   }
 
   private Optional<InvestigationEngine> engine(BoardSettingsDbo defaults) {
-    return defaults.suggestedDesignEngine().filter(choice -> choice.harness() != null)
+    return defaults.suggestedInvestigationEngine().filter(choice -> choice.harness() != null)
         .map(choice -> InvestigationEngine.from(choice, harnesses));
   }
 
@@ -164,10 +166,18 @@ class InvestigationController {
     }
     final Optional<EngineChoice> selected = model == null && effort == null ? Optional.empty()
         : Optional.of(engine(settings.loadTicketDefaults(board))
-            .orElseThrow(() -> new IllegalArgumentException("Choose a Design engine in settings."))
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Choose an investigation engine in settings."))
             .select(model, effort));
     investigations.room(board, key).send(revision, kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);
+  }
+
+  @PostMapping("/{key}/compact")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void compact(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    investigations.room(board, key).compact(revision);
   }
 
   @PostMapping("/{key}/retry")

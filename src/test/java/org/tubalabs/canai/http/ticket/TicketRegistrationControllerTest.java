@@ -34,6 +34,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,10 +87,12 @@ import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -97,13 +100,16 @@ import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class TicketRegistrationControllerTest {
@@ -286,6 +292,7 @@ class TicketRegistrationControllerTest {
     assertThat(form.tagName()).endsWith("-" + id.shortId());
     mvc.perform(get("/r/delivery/tickets/" + id))
         .andExpect(status().isOk())
+        .andExpect(content().string(containsString("AI history (0)")))
         .andExpect(content().string(containsString("value=\"" + head + "\"")));
   }
 
@@ -355,6 +362,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("formaction=\"" + action + "\"")))
         .andReturn();
     final String html = page.getResponse().getContentAsString();
+    assertThat(html).containsOnlyOnce("Ask AI").contains(path + "/advice/" + merge.id());
     assertThat(html).containsSubsequence("Choose Rework on latest testing branch",
         "Retry repeats the merge", "Inspect error", reason, "Copy diagnostic");
     assertThat(diagnosticText(html)).contains("Canai verifies", "Rework", "Retry", "Cancel ticket")
@@ -430,11 +438,19 @@ class TicketRegistrationControllerTest {
         .completed("private work").uncertainty("private detail").build();
     store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(id, request.id(),
         ticket.version(), "private validation failure"), Optional.of(evidence));
+    mvc.perform(get("/r/explain/"))
+        .andExpect(content().string(containsString("data-blocker=\"" + request.id() + "\"")));
     final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(html).containsSubsequence("lessons", "was missing", "summary", "nonblank text",
-        "<summary>Inspect reply", "private validation failure", "private reply", "private prompt",
-        ">Retry</button>", "Move to history", "Copy diagnostic", "ticket-diagnostic.js");
+        "<summary>Inspect reply", "private validation failure", "data-exchange=\"" + request.id(),
+        ">Retry</button>", "Move to history", "Copy diagnostic", "ticket-diagnostic.js")
+        .doesNotContain("private reply", "private prompt", "private session");
+    mvc.perform(get(path + "/ai-history/" + request.id())).andExpect(status().isOk())
+        .andExpect(jsonPath("$.request").value("private prompt"))
+        .andExpect(jsonPath("$.response").value("private reply"))
+        .andExpect(content().string(not(containsString("private session"))));
+    assertThat(html).containsOnlyOnce("Ask AI").contains(path + "/advice/" + request.id());
     assertThat(diagnosticText(html)).contains("lessons", "nonblank text", "implementation-v5",
         "Move to history", "Cancel ticket").doesNotContain("private", "Rework", "Private game");
     store.cancellations().request(id, ticket.version(), request.id(), "Tester");
@@ -449,13 +465,26 @@ class TicketRegistrationControllerTest {
         "private error", cleanup.timestamp(), Optional.empty(), Optional.empty(),
         Optional.empty()), Optional.of(unavailable));
     store.cancellations().fail(cleanup, State.FAILED, "private cleanup failure");
+    mvc.perform(get("/r/explain/"))
+        .andExpect(content().string(containsString("data-ticket-id=\"" + id + "\"")))
+        .andExpect(content().string(containsString("data-blocker=\"" + cleanup.id() + "\"")))
+        .andExpect(content().string(not(containsString("Cancel ticket"))));
     final String failed = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(failed).containsOnlyOnce("Copy diagnostic").contains("private cleanup failure")
         .doesNotContain("id=\"execution-error\"");
+    assertThat(failed).containsOnlyOnce("Ask AI").contains(path + "/advice/" + cleanup.id())
+        .doesNotContain("/advice/" + request.id());
+    mvc.perform(get(path + "/advice/" + request.id())).andExpect(status().isGone());
+    mvc.perform(get(path + "/advice/" + cleanup.id())).andExpect(status().isOk());
     assertThat(diagnosticText(failed)).contains("AI did not start", "Retry cleanup")
         .doesNotContain("private", "Cancel ticket", "Move to history", "lessons");
     assertThat(store.prompts().history(id)).hasSize(2);
+    final String rows = mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(rows).containsSubsequence("Invalid reply", "REPLY_SCHEMA_INVALID", "private work",
+        "Cancel", "Failed", "private cleanup failure", "HARNESS_UNAVAILABLE")
+        .doesNotContain("private reply", "private prompt", "private cleanup<", "private session");
   }
 
   private static String diagnosticText(String html) {
@@ -555,6 +584,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString(">30%</span>")))
         .andExpect(content().string(containsString("Breakdown by run (2)")))
         .andExpect(content().string(containsString("Model timing available for 1 of 2 runs")))
+        .andExpect(content().string(containsString("Token usage and cost unavailable.")))
+        .andExpect(content().string(not(containsString("timing-tokens"))))
         .andExpect(content().string(containsString("Unavailable")))
         .andExpect(content().string(containsString("42s of inference time")))
         .andExpect(content().string(not(containsString("Private prompt"))));
@@ -679,6 +710,7 @@ class TicketRegistrationControllerTest {
     final String path = "/r/results/";
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("data-ticket-id=\"" + id + "\"", "data-response-version=\"1\"");
     assertThat(html).containsSubsequence(id + " · Review changes</a>", "manual-cost",
         "No token usage with known rates.", "—",
         "ticket-priority", "actions/ready", "Ready for history", "</form>", "[0/0]",
@@ -696,7 +728,8 @@ class TicketRegistrationControllerTest {
         .status(TicketStatus.RUNNING).build());
     mvc.perform(get(path)).andExpect(content().string(not(containsString("manual-selection"))));
     store.tickets().saveTicket(returned.toBuilder().status(TicketStatus.TEST).build());
-    mvc.perform(get(path)).andExpect(content().string(containsString("[0/1]")));
+    mvc.perform(get(path)).andExpect(content().string(containsString("[0/1]")))
+        .andExpect(content().string(containsString("data-response-version=\"2\"")));
   }
 
   @Test
@@ -741,6 +774,50 @@ class TicketRegistrationControllerTest {
         .containsExactly(before);
   }
 
+  @Test
+  void streamsApprovalAndSkipsResultsChangedAfterConfirmation(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("approval-stream", "Approval stream", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("approval-stream").orElseThrow());
+    final TicketDbo stale = manualTicket(store, "Changed");
+    final TicketDbo current = manualTicket(store, "Current");
+    final List<TicketTestableGoalDbo> goals = store.goals().list(current.id(), false);
+    store.testResponses().record(current.id(), goals.getFirst().id(), 1, "First tester",
+        TestResult.FAILED, "Missing export");
+    store.testResponses().record(current.id(), goals.getLast().id(), 1, "First tester",
+        TestResult.BLOCKED, "No access");
+    final String path = "/r/approval-stream/";
+    final String action = path + "tickets/approve-all";
+    final String changed = stale.id() + ":1:"
+        + ManualTestResults.read(store, stale.metadata()).revision();
+    final UUID revision = ManualTestResults.read(store, current.metadata()).revision();
+    final String valid = current.id() + ":1:" + revision;
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("id=\"test-approval\"",
+        "data-revision=\"" + revision + "\"", "data-replacements=\"2\"", "data-unapproved=\"2\"");
+    final UUID other = store.goals().list(stale.id(), false).getFirst().id();
+    final TicketTestableGoalTestDbo late = store.testResponses().record(stale.id(), other, 1,
+        "Second tester", TestResult.FAILED, "New issue");
+    mvc.perform(withToken(post(action), page).param("approveAllGoals", "true")
+        .param("selected", valid, stale.id() + ":1")).andExpect(status().isBadRequest());
+    final String stream = mvc.perform(withToken(post(action), page).principal(() -> "Reviewer")
+        .param("approveAllGoals", "true").param("selected", changed, valid, valid)
+        .accept("application/x-ndjson")).andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith("application/x-ndjson"))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(stream).containsSubsequence("\"progress\":0", "0 of 2 processed",
+        "\"progress\":50", "1 of 2 processed", "\"type\":\"result\"", "\"total\":2",
+        stale.id() + " changed and was skipped.");
+    assertThat(store.testResponses().find(stale.id(), other, 1)).contains(late);
+    assertThat(ManualTestResults.read(store, stale.metadata()).passed()).isZero();
+    assertThat(store.testResponses().forIteration(current.id(),
+        goals.stream().map(TicketTestableGoalDbo::id).toList(), 1))
+        .allMatch(answer -> answer.result() == TestResult.PASSED
+            && answer.testedByUserId().equals("Reviewer"))
+        .extracting(TicketTestableGoalTestDbo::comment)
+        .containsExactlyInAnyOrder("Missing export", "No access");
+  }
+
   private static TicketDbo manualTicket(TicketGitRepoStorage store, String title) {
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDbo ticket = store.tickets().createTicket(new TicketDraft(title, "",
@@ -751,7 +828,7 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void estimatesAllAttemptsWithCurrentRatesAndRoundsOnce(@Autowired MockMvc mvc,
+  void savesPricesAcrossRateChangesAndRoundsOnce(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired ModelPricingService pricing) throws Exception {
     registerBoard("usage", "Usage", true);
@@ -763,6 +840,7 @@ class TicketRegistrationControllerTest {
         TicketPriority.MEDIUM, false, astra, astra));
     final TicketId id = draft.id();
     final String path = "/r/usage/";
+    final String detail = path + "tickets/" + id;
     final TicketPromptRequestDbo rewrite = store.prompts().create(id, PromptType.TICKET_REWRITE,
         sol, "Private draft", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(id, rewrite.id(), true, "Reply",
@@ -773,18 +851,33 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("title=\"Tokens in estimate: 1,100,000\n"
             + "Uncached input: 200,000\nCached input: 800,000\nOutput: 100,000")))
         .andExpect(content().string(not(containsString("Private draft"))));
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Ticket rewrite", "Timing unavailable",
+        "Token type Tokens Estimated cost (USD)", "Uncached input 200,000 $1.60",
+        "Cached input 800,000 $0.32", "Output 100,000 $4.00", "Total 1,100,000 $5.92",
+        "Estimates use saved rates when available.")
+        .doesNotContain("Breakdown by run", "Private draft", "retrospective");
     for (int attempt = 0; attempt < 2; attempt++) {
       final TicketPromptRequestDbo run = store.prompts().create(id, PromptType.DESIGN, sol,
           "Try again", Optional.empty());
       store.promptResponses().record(new TicketPromptResponseDbo(id, run.id(), attempt == 1,
           "Reply", run.timestamp(), Optional.empty(), Optional.of(
-              new TokenUsage(2000, OptionalLong.empty(), 0)), Optional.empty()));
+              new TokenUsage(2000, OptionalLong.empty(), 0)), Optional.empty(),
+          attempt == 0 ? Optional.of(new RunTiming(7000, 3500, 0, OptionalLong.of(3500),
+              OptionalLong.empty())) : Optional.empty()));
     }
     mvc.perform(get(path)).andExpect(content().string(containsString(">$5.93</span>")))
-        .andExpect(content().string(containsString("treated as uncached")));
+        .andExpect(content().string(containsString("all input is priced as uncached")));
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Total 7s", "Test commands",
+        "50%", "Elapsed time includes 1 of 3 runs", "Total 1,104,000 $5.93",
+        "Breakdown by run (3)", "Ticket rewrite", "Total 1,100,000 $5.92",
+        "Design · Failed 7s", "Test commands", "Uncached input 2,000 $0.004",
+        "Cached input Not reported", "all input is priced as uncached.",
+        "Design Timing unavailable", "Uncached input 2,000", "Cached input Not reported");
     final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, astra,
         "Merge", Optional.empty());
     mvc.perform(get(path)).andExpect(content().string(containsString("$5.93 partial")));
+    assertThat(agentTime(mvc, detail)).contains("Total 1,104,000 $5.93 partial",
+        "Token usage reported for 3 of 4 runs.", "Token usage and cost unavailable.");
     final EngineChoice unknown = new EngineChoice("codex", new AIModel("unlisted"), null);
     store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), true, "Reply",
         merge.timestamp(), Optional.of(unknown), Optional.of(new TokenUsage(900,
@@ -792,11 +885,182 @@ class TicketRegistrationControllerTest {
     pricing.save(new ModelPricingDbo("codex", "gpt-6.3-astra", "1", "0", "0"));
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence("title=\"Tokens in estimate: 1,104,000",
-        "Uncached input: 204,000", "Cached input: 800,000", "Output: 100,000",
-        "Estimated USD at current rates.", "Some attempts lack usage or rates.",
-        "Missing cache counts treated as uncached input.", "$0.21 partial");
+    assertThat(html).containsSubsequence("title=\"Reported tokens: 1,104,950",
+        "Uncached input: 204,800", "Cached input: 800,100", "Output: 100,050",
+        "Estimated USD.", "Partial estimate covers 3 of 4 runs.",
+        "Model pricing unavailable for some runs.",
+        "all input is priced as uncached.", "$5.93 partial");
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Uncached input 204,800 $1.61",
+        "Cached input 800,100 $0.32", "Output 100,050 $4.00", "Total 1,104,950 $5.93 partial",
+        "Partial estimate covers 3 of 4 runs.", "Breakdown by run (4)",
+        "Total 1,100,000 $5.92", "Merge Timing unavailable", "Total 950 Unavailable",
+        "Model pricing unavailable.");
     assertThat(store.prompts().history(id)).hasSize(4);
+    final String rows = mvc.perform(get(path + "tickets/" + id + "/ai-history"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(rows).contains("4 exchanges", "$5.93", "(incomplete)", "1,104,950 tokens",
+        "Saved pricing", "$5.92", "Reasoning effort HIGH", "gpt-6.2-sol", "gpt-6.3-astra",
+        "All input treated as uncached", "Pricing unknown.", "Failed", "unlisted")
+        .doesNotContain("Private draft", "Retrospective");
+  }
+
+  @Test
+  void readsUnpricedLegacyUsageWithoutRewritingIt(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("legacy-price", "Legacy", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("legacy-price").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", new AIModel("gpt-6.2-sol"), null);
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Legacy pricing", "",
+        TicketPriority.MEDIUM, false, engine, engine)).id();
+    final TicketGitRepoStorage legacy = new TicketGitRepoStorage(store.checkout(),
+        date -> id, Clock.systemUTC(), store::ticketDefaults);
+    final TicketPromptRequestDbo request = legacy.prompts().create(id, PromptType.DESIGN, engine,
+        "old prompt", Optional.empty());
+    legacy.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "reply",
+        request.timestamp(), Optional.empty(),
+        Optional.of(new TokenUsage(1, OptionalLong.empty(), 0)), Optional.empty()));
+    final String rows = mvc.perform(get("/r/legacy-price/tickets/" + id + "/ai-history"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(rows).contains("Retrospective estimate at current rates", "1 input",
+        "All input treated as uncached", "$0.000002").doesNotContain("Saved pricing");
+    assertThat(agentTime(mvc, "/r/legacy-price/tickets/" + id))
+        .contains("Total 1 $0.000002", "Includes retrospective estimates at current rates.");
+    assertThat(store.promptResponses().find(id, request.id()).orElseThrow().pricing()).isEmpty();
+  }
+
+  @Test
+  void repricesOnlyLegacyRunsOfTheSameModel(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired ModelPricingService pricing) throws Exception {
+    registerBoard("mixed-rates", "Mixed rates", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("mixed-rates").orElseThrow());
+    final TicketId id = manualTicket(store, "Mixed pricing").id();
+    final TicketGitRepoStorage legacy = new TicketGitRepoStorage(store.checkout(),
+        date -> id, Clock.systemUTC(), store::ticketDefaults);
+    final EngineChoice engine = new EngineChoice("codex", new AIModel("gpt-6.2-astra"), null);
+    final TokenUsage usage = new TokenUsage(1_000_000, OptionalLong.of(800_000), 100_000);
+    for (final TicketGitRepoStorage source : List.of(legacy, store)) {
+      final TicketPromptRequestDbo request = source.prompts().create(id, PromptType.DESIGN,
+          engine, "Design", Optional.empty());
+      source.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "Reply",
+          request.timestamp(), Optional.empty(), Optional.of(usage), Optional.empty()));
+    }
+    final String detail = "/r/mixed-rates/tickets/" + id;
+    assertThat(agentTime(mvc, detail)).contains("Total 2,200,000 $11.84");
+    pricing.save(new ModelPricingDbo("codex", "gpt-6.2-astra", "1", "0", "0"));
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Total 2,200,000 $6.12",
+        "Breakdown by run (2)", "Total 1,100,000 $0.20", "retrospective estimates",
+        "Total 1,100,000 $5.92");
+    final String rows = mvc.perform(get(detail + "/ai-history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(rows).containsSubsequence("$6.12", "$0.20",
+        "Retrospective estimate at current rates", "$5.92", "Saved pricing");
+    mvc.perform(get("/r/mixed-rates/"))
+        .andExpect(content().string(containsString(">$6.12</span>")))
+        .andExpect(content().string(containsString("Includes retrospective estimates")));
+  }
+
+  @Test
+  void loadsOnlyExpandedMessagesAcrossRetriesAndArchive(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("exchanges", "History", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("exchanges").orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDraft draft = new TicketDraft("Details", "", TicketPriority.MEDIUM, false,
+        engine, engine);
+    final TicketDbo ticket = store.tickets().createTicket(draft);
+    final TicketId id = ticket.id();
+    final String root = "/r/exchanges/tickets/";
+    final String path = root + id;
+    final String history = path + "/ai-history";
+    mvc.perform(get(root + "new")).andExpect(content().string(not(containsString("AI history"))));
+    final String page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(page).containsSubsequence("ticket-editor-id", "role=\"tablist\"",
+        "aria-selected=\"true\">Ticket", "AI history (0)", "id=\"ai-history\"", "hidden",
+        "ticket-history.js", "id=\"ticket-panel\"", "id=\"ticket-editor\"");
+    mvc.perform(get(history)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No AI exchanges recorded")));
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final String request = "\n  Rendered context\r\n<script>alert(1)</script>\n";
+    final String reply = "{malformed\r\n</pre><img src=x onerror=alert(2)>\t ";
+    final TicketPromptRequestDbo first = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        engine, request, Optional.of("a".repeat(40)));
+    store.promptResponses().record(new TicketPromptResponseDbo(id, first.id(), true, reply,
+        first.timestamp(), Optional.empty(), Optional.empty(), Optional.of("hidden session"),
+        Optional.of(new RunTiming(155, 25, 10, OptionalLong.of(100), OptionalLong.of(40)))));
+    store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(id, first.id(),
+        running.version(), "Invalid <script>markup</script>"));
+    store.retryInvalidReply(id, running.version(), first.id());
+    final TicketPromptRequestDbo next = store.startWork(id, store.metadata(id).version(), engine,
+        new RenderedPrompt(PromptType.IMPLEMENTATION_RESUME, "retry request", null));
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.DONE).ticketSubState(Optional.empty()).build());
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("AI history (2)")))
+        .andExpect(content().string(not(containsString("Rendered context"))));
+    final String rows = mvc.perform(get(history)).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", containsString("no-store")))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(rows).containsSubsequence("2 exchanges", "Token usage unknown", "1. Implementation",
+        "155ms", "Invalid reply", "Retry queued", "a".repeat(40), "&lt;script&gt;markup",
+        "40ms of inference", "2. Implementation resume", "No response", "Retry of",
+        first.id().toString(), next.id().toString())
+        .doesNotContain("Rendered context", "malformed", "<script>", "hidden session",
+            "retry request", "$0.00");
+    mvc.perform(get(history + "/" + first.id())).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", containsString("no-store")))
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(jsonPath("$.request").value(request))
+        .andExpect(jsonPath("$.response").value(reply))
+        .andExpect(content().string(not(containsString("hidden session"))));
+    mvc.perform(get(history + "/" + next.id())).andExpect(status().isOk())
+        .andExpect(jsonPath("$.request").value("retry request"))
+        .andExpect(jsonPath("$.response").doesNotExist());
+    mvc.perform(get(history + "/bad")).andExpect(status().isNotFound());
+    final TicketId other = store.tickets().createTicket(draft).id();
+    mvc.perform(get(root + other + "/ai-history/" + first.id())).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void showsUnpricedUsageAndDistinguishesReportedZerosFromMissingCounts(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("unpriced", "Unpriced", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("unpriced").orElseThrow());
+    final TicketId id = manualTicket(store, "Historical usage").id();
+    final EngineChoice unknown = new EngineChoice("codex", new AIModel("old"), null);
+    final TicketPromptRequestDbo design = store.prompts().create(id, PromptType.DESIGN, unknown,
+        "Design", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, design.id(), true, "Reply",
+        design.timestamp(), Optional.empty(), Optional.of(new TokenUsage(1000,
+            OptionalLong.of(800), 100)), Optional.empty()));
+    final String detail = "/r/unpriced/tickets/" + id;
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Uncached input 200 Unavailable",
+        "Cached input 800 Unavailable", "Output 100 Unavailable", "Total 1,100 Unavailable",
+        "Model pricing unavailable.").doesNotContain("$0.00", "partial");
+    mvc.perform(get("/r/unpriced/"))
+        .andExpect(content().string(containsString("Reported tokens: 1,100")))
+        .andExpect(content().string(containsString("Model pricing unavailable.")));
+    final EngineChoice sol = new EngineChoice("codex", new AIModel("gpt-6.2-sol"), null);
+    final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        sol, "Work", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, "Reply",
+        work.timestamp(), Optional.empty(), Optional.of(new TokenUsage(0, OptionalLong.of(0), 0)),
+        Optional.empty()));
+    assertThat(agentTime(mvc, detail)).containsSubsequence("Total 1,100 $0.00 partial",
+        "Breakdown by run (2)", "Implementation", "Uncached input 0 $0.00",
+        "Cached input 0 $0.00", "Output 0 $0.00", "Total 0 $0.00")
+        .doesNotContain("Missing cache counts");
+  }
+
+  private static String agentTime(MockMvc mvc, String detail) throws Exception {
+    final String html = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final Matcher section = Pattern.compile("(?s)id=\"timing-title\"(.*?)</section>").matcher(html);
+    assertThat(section.find()).isTrue();
+    return section.group(1).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").strip();
   }
 
   @Test
@@ -1067,7 +1331,7 @@ class TicketRegistrationControllerTest {
     registerBoard("editor", "Editor", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("editor").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
-    final TicketDbo original = store.tickets().createTicket(new TicketDraft("Original", "Original",
+    final TicketDbo original = store.tickets().createTicket(new TicketDraft("Original", "**Draft**",
         TicketPriority.LOW, false, engine, engine));
     final TicketId id = original.id();
     final TicketTestableGoalDbo goal = store.goals().add(id, 0, "System", "Original goal");
@@ -1083,6 +1347,10 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Save changes")))
         .andExpect(content().string(containsString("canai/" + id.value() + "_")))
         .andExpect(content().string(containsString("Original goal"))).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+        "data-markdown-toolbar", "aria-controls=\"ticket-description-preview\"",
+        "id=\"ticket-description\"", "name=\"description\"", "**Draft**</textarea>",
+        "id=\"ticket-description-preview\"", "<strong>Draft</strong>", "/markdown-editor.js");
     final MockHttpServletRequestBuilder save = multipart(path + "/edit")
         .file(new MockMultipartFile("attachments", "new.txt", null, new byte[]{3}));
     mvc.perform(edit(save, page, original.version())
@@ -1124,6 +1392,7 @@ class TicketRegistrationControllerTest {
     final MvcResult protectedPage = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Read-only")))
         .andExpect(content().string(containsString("ticket-editor-readonly")))
+        .andExpect(content().string(not(containsString("data-markdown-toolbar"))))
         .andExpect(content().string(containsString("value=\"" + updated.branchName() + "\"")))
         .andExpect(content().string(containsString("ticket-editor-fields\" disabled")))
         .andExpect(content().string(not(containsString("Save changes")))).andReturn();
@@ -1343,6 +1612,7 @@ class TicketRegistrationControllerTest {
         .andReturn().getResponse().getContentAsString();
     final String ticketLink = "href=\"" + ticketPath + "\"";
     assertThat(parkedBoard).containsOnlyOnce(ticketLink).doesNotContain("<progress")
+        .contains("data-blocker=\"" + request.id() + "\"")
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<h2[^>]*>Needs input \\(1\\)</h2>\\s*<ul class=\"ticket-list\">\\s*"
             + "<li class=\"ticket-card\"[^>]*data-tone=\"waiting\"[^>]*>\\s*"
@@ -1355,6 +1625,7 @@ class TicketRegistrationControllerTest {
         .andExpect(redirectedUrl(ticketPath + "#ticket-input"));
     mvc.perform(get("/r/waiting/"))
         .andExpect(content().string(containsString("Design - Questions (1/1)")))
+        .andExpect(content().string(not(containsString("data-blocker="))))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")))
         .andExpect(content().string(not(containsString("READY_TO_RESUME"))));
     final MvcResult duplicate = mvc.perform(
@@ -1383,29 +1654,50 @@ class TicketRegistrationControllerTest {
         TicketPriority.MEDIUM, true, engine, engine));
     final TicketDbo running = store.tickets().saveTicket(initial.toBuilder()
         .status(TicketStatus.RUNNING).build());
+    final PromptReply.Questions reply = (PromptReply.Questions) new PromptContracts()
+        .forRequest(ReplyKind.DESIGN, List.of(), List.of()).validate(InterviewReplyFixture.REPLY);
     final TicketInputDbo round = store.input().request(running.id(), running.version(),
-        List.of("Which format?", "Who receives the export?"));
+        reply.questions());
     final List<TicketInputQuestionDbo> questions = store.inputQuestions().list(running.id(),
         round.id());
+    assertThat(questions).extracting(TicketInputQuestionDbo::question)
+        .containsExactlyElementsOf(reply.questions());
+    assertThat(questions).allMatch(question -> question.answer().isEmpty());
     final String ticket = "/r/interview/tickets/" + running.id();
     final String questionPath = ticket + "/input/" + round.id() + "/questions/";
     final String first = questionPath + questions.getFirst().id();
-    final String second = questionPath + questions.getLast().id();
+    final String second = questionPath + questions.get(1).id();
+    final String third = questionPath + questions.getLast().id();
     final String version = Long.toString(round.ticketVersion());
     final UUID evidence = UUID.randomUUID();
     final String evidenceAnswer = "CSV ${attachment:" + evidence + "}";
-    mvc.perform(get("/r/interview/")).andExpect(content().string(
-        containsString("Interview - Questions (0/2)")));
+    final String blocker = "data-blocker=\"" + round.id() + "\"";
+    mvc.perform(get("/r/interview/"))
+        .andExpect(content().string(containsString("Interview - Questions (0/3)")))
+        .andExpect(content().string(containsString(blocker)));
     final MvcResult form = mvc.perform(get(ticket)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Which format?")))
-        .andExpect(content().string(containsString("Who receives the export?")))
-        .andExpect(content().string(containsString("2 questions are blocking this ticket.")))
+        .andExpect(content().string(containsString("3 questions are blocking this ticket.")))
         .andExpect(content().string(containsString("Skip question")))
         .andExpect(content().string(matchesPattern(
             "(?s).*id=\"ticket-input\".*id=\"ticket-editor\".*")))
         .andExpect(content().string(not(containsString("Mark ready"))))
         .andExpect(content().string(containsString("action=\"" + first + "\"")))
-        .andExpect(content().string(containsString("action=\"" + second + "\""))).andReturn();
+        .andExpect(content().string(containsString("action=\"" + second + "\"")))
+        .andExpect(content().string(containsString("action=\"" + third + "\""))).andReturn();
+    final String html = form.getResponse().getContentAsString();
+    final String advice = ticket + "/advice/" + round.id() + "?question=";
+    final MarkdownRenderer markdown = new MarkdownRenderer();
+    int offset = 0;
+    for (final TicketInputQuestionDbo question : questions) {
+      final int start = html.indexOf("id=\"question-text-" + question.id() + "\"", offset);
+      assertThat(start).isNotNegative();
+      offset = html.indexOf("</form>", start);
+      assertThat(html.substring(start, offset)).containsSubsequence(
+          markdown.render(question.question()), advice + question.id(), "Ask AI", "</details>",
+          "action=\"" + questionPath + question.id() + "\"")
+          .containsPattern("<textarea[^>]*id=\"answer-" + question.id()
+              + "\"[^>]*>\\s*</textarea>");
+    }
     mvc.perform(withToken(multipart(first).file(new MockMultipartFile("attachments",
             "example.csv", "text/csv", new byte[]{1, 2})), form)
             .param("version", version).param("answer", evidenceAnswer)
@@ -1417,16 +1709,22 @@ class TicketRegistrationControllerTest {
         .contains(evidenceAnswer);
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer()).isEmpty();
     mvc.perform(get(ticket)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("One question is blocking this ticket.")));
+        .andExpect(content().string(containsString("2 questions are blocking this ticket.")));
     mvc.perform(get("/r/interview/"))
-        .andExpect(content().string(containsString("Interview - Questions (1/2)")))
+        .andExpect(content().string(containsString("Interview - Questions (1/3)")))
+        .andExpect(content().string(containsString(blocker)))
         .andExpect(content().string(not(containsString("ticket-ready-label"))));
     mvc.perform(withToken(post(second), form).param("version", version)
             .param("skip", "true").param("answer", "An unsaved draft"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
+    assertThat(store.input().current(running.id()).orElseThrow().readyToResume()).isFalse();
+    assertThat(store.inputQuestions().list(running.id(), round.id()).get(1).answer())
+        .contains("Use your best judgement.");
+    mvc.perform(withToken(post(third), form).param("version", version).param("answer", "Compact"))
+        .andExpect(redirectedUrl(ticket + "#ticket-input"));
     assertThat(store.input().current(running.id()).orElseThrow().readyToResume()).isTrue();
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer())
-        .contains("Use your best judgement.");
+        .contains("Compact");
     final String readyVersion = Long.toString(store.metadata(running.id()).version());
     mvc.perform(withToken(post(first), form).param("version", readyVersion).param("answer", "JSON"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
@@ -1440,12 +1738,17 @@ class TicketRegistrationControllerTest {
       assertThat(file.target()).contains(TicketAttachmentTarget.answer(questions.getFirst().id()));
     });
     mvc.perform(get("/r/interview/"))
-        .andExpect(content().string(containsString("Interview - Questions (2/2)")))
+        .andExpect(content().string(containsString("Interview - Questions (3/3)")))
+        .andExpect(content().string(not(containsString("data-blocker="))))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")));
 
     final TicketInputDbo resumed = store.input().resume(running.id(), Long.parseLong(readyVersion),
         round.id());
-    store.input().request(running.id(), resumed.ticketVersion(), "How often?");
+    final TicketInputDbo followUp = store.input().request(running.id(), resumed.ticketVersion(),
+        "How often?");
+    mvc.perform(get("/r/interview/"))
+        .andExpect(content().string(not(containsString(blocker))))
+        .andExpect(content().string(containsString("data-blocker=\"" + followUp.id() + "\"")));
     final MvcResult stale = mvc.perform(withToken(post(first), form).param("version", version)
         .param("answer", "Old round edit")).andReturn();
     assertThat(stale.getFlashMap().get("ticketActionError")).isNotNull();

@@ -53,7 +53,11 @@ public record TicketDiagnostics(TicketGitRepoStorage store) {
     return Optional.of(explain(step, RecoveryActions.cleanup(), diagnosis, evidence));
   }
 
-  private Optional<TicketDiagnosticDbo> read(TicketId id, UUID exchange, TicketSubState stage) {
+  public static String workflow(TicketMetadata ticket) {
+    return DiagnosticStep.from(ticket).workflow();
+  }
+
+  public Optional<TicketDiagnosticDbo> read(TicketId id, UUID exchange, TicketSubState stage) {
     try {
       return store.prompts().diagnostic(id, exchange).filter(data -> data.stage() == stage);
     } catch (final TicketDataException e) {

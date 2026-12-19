@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.prompts;
 
 public enum PromptType {
   TICKET_REWRITE,
+  FACT_REWRITE,
   INVESTIGATION,
   INVESTIGATION_TO_TICKETS,
   DESIGN,
@@ -16,6 +17,14 @@ public enum PromptType {
   REVERT_RESUME,
   CANCEL,
   RELEASE_CANDIDATE;
+
+  boolean supportsBlockingQuestions() {
+    return switch (this) {
+      case DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+          REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
+      default -> false;
+    };
+  }
 
   public boolean reportsProgress() {
     return this == DESIGN || usesResourceLeases();

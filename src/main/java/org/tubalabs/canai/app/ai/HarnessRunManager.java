@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -29,6 +31,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 public class HarnessRunManager {
   private final Optional<BoardMcpAccess> connections;
   private final BoardSettingsManager settings;
+  private final HarnessActivity activity;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
@@ -38,16 +41,44 @@ public class HarnessRunManager {
     this(settings, Optional.empty());
   }
 
-  @Autowired
   public HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections) {
+    this(settings, connections, new HarnessActivity());
+  }
+
+  @Autowired
+  HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
+      HarnessActivity activity) {
     this.settings = settings;
     this.connections = connections;
+    this.activity = activity;
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       Optional<String> revision) {
     return admitted(request, () -> launch(harness, request,
         access -> access.connect(board, revision)));
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard) {
+    return converse(board, harness, request, discard, run -> {});
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard, Consumer<HarnessRun> started) {
+    if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Cannot start a read-only conversation.");
+    }
+    final HarnessRun run = start(harness, request, board, Optional.empty());
+    try {
+      started.accept(run);
+      return HarnessRun.await(run, harness.runTimeout());
+    } catch (final RuntimeException e) {
+      discard.run();
+      run.cancel();
+      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
+      throw e;
+    }
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
@@ -65,14 +96,20 @@ public class HarnessRunManager {
 
   private HarnessRun launch(Harness harness, HarnessRequest request,
       Function<BoardMcpAccess, Optional<McpConnection>> connect) {
-    if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
+    if (request.operation() == HarnessRequest.Operation.COMPACT) {
+      if (!harness.supportsCompaction()) {
+        throw new AgentException("The selected engine cannot compact context.");
+      }
       return harness.start(request);
+    }
+    if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
+      return startRun(harness, request);
     }
     final McpConnection connection = connections.flatMap(connect)
         .orElseThrow(() -> new AgentException(
             "Canai MCP is unavailable. Check the local listener and retry the run."));
     try {
-      final HarnessRun run = harness.start(request.withMcp(connection));
+      final HarnessRun run = startRun(harness, request.withMcp(connection));
       run.completion().whenComplete((result, failure) -> connection.close());
       return run;
     } catch (final RuntimeException | Error e) {
@@ -82,7 +119,13 @@ public class HarnessRunManager {
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request) {
-    return admitted(request, () -> harness.start(request));
+    return admitted(request, () -> startRun(harness, request));
+  }
+
+  private HarnessRun startRun(Harness harness, HarnessRequest request) {
+    final HarnessRun run = harness.start(request);
+    activity.observe(run);
+    return run;
   }
 
   private HarnessRun admitted(HarnessRequest request, Supplier<HarnessRun> launch) {

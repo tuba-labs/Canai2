@@ -40,6 +40,12 @@ public final class PromptContracts {
     }
   }
 
+  public ResponseContract forFact(int maximum) {
+    final ObjectNode schema = schemas.get(ReplyKind.FACT).json().deepCopy();
+    schema.withObject("/properties/fact").put("maxLength", maximum);
+    return contract(ReplyKind.FACT, schema);
+  }
+
   public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
       List<String> categories) {
     if (fixed.containsKey(kind)) {

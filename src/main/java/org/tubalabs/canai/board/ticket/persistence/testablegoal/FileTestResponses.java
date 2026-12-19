@@ -5,9 +5,12 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -21,6 +24,7 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
@@ -57,30 +61,56 @@ public final class FileTestResponses implements TicketTestResponseService {
   }
 
   @Override
-  public boolean approveUnanswered(TicketId ticket, int version, String userId) {
-    return board.at(ticket, dir -> {
-      requireCurrent(dir, version);
-      final List<TicketTestableGoalDbo> active = goals.list(ticket, false);
-      if (active.isEmpty()) {
-        return false;
-      }
-      boolean passed = true;
-      try (final TicketWrite write = board.writes().begin(ticket, dir)) {
-        for (final TicketTestableGoalDbo goal : active) {
-          final Optional<TicketTestableGoalTestDbo> previous = find(dir, goal.id(), version);
-          if (previous.isPresent() && previous.get().result() != TestResult.NOT_TESTED) {
-            passed &= previous.get().result() == TestResult.PASSED
-                && previous.get().testedGoalText().equals(goal.text());
-            continue;
-          }
-          final String comment = previous.map(TicketTestableGoalTestDbo::comment).orElse("");
-          document.stage(write.at(path(dir, goal.id(), version)),
-              response(goal, version, userId, TestResult.PASSED, comment, previous), previous);
+  public boolean approve(TicketId ticket, int version, String userId,
+      Optional<Confirmation> confirmation) {
+    synchronized (dependencies) {
+      return board.at(ticket, dir -> approve(dir, ticket, version, userId, confirmation));
+    }
+  }
+
+  private boolean approve(Path dir, TicketId ticket, int version, String userId,
+      Optional<Confirmation> confirmation) throws IOException {
+    requireCurrent(dir, version);
+    final List<TicketTestableGoalDbo> active = goals.list(ticket, false);
+    final List<TicketTestableGoalTestDbo> responses = active.stream()
+        .map(TicketTestableGoalDbo::id).sorted()
+        .flatMap(id -> find(dir, id, version).stream()).toList();
+    final ManualTestResults results = ManualTestResults.from(active, responses);
+    if (confirmation.isPresent() && !confirmation.get().revision().equals(results.revision())) {
+      throw new TicketOptimisticLockingException("The goals or test results changed.");
+    }
+    final boolean replace = confirmation.map(Confirmation::replaceResults).orElse(false);
+    if (results.unapproved() == 0) {
+      return !active.isEmpty();
+    }
+    if (!replace && results.unapproved() == results.replacements()) {
+      return false;
+    }
+    final Map<UUID, TicketTestableGoalTestDbo> answers = responses.stream()
+        .collect(Collectors.toMap(TicketTestableGoalTestDbo::goalId, Function.identity()));
+    try (final TicketWrite write = board.writes().begin(ticket, dir)) {
+      for (final TicketTestableGoalDbo goal : active) {
+        final Optional<TicketTestableGoalTestDbo> previous = Optional.ofNullable(
+            answers.get(goal.id()));
+        if (previous.isPresent() && keep(previous.get(), goal, replace)) {
+          continue;
         }
-        write.update();
+        final String comment = previous.map(TicketTestableGoalTestDbo::comment).orElse("");
+        document.stage(write.at(path(dir, goal.id(), version)),
+            response(goal, version, userId, TestResult.PASSED, comment, previous), previous);
       }
-      return passed;
-    });
+      write.update();
+    }
+    return replace || results.replacements() == 0;
+  }
+
+  private static boolean keep(TicketTestableGoalTestDbo previous, TicketTestableGoalDbo goal,
+      boolean replace) {
+    return switch (previous.result()) {
+      case NOT_TESTED -> false;
+      case FAILED, BLOCKED -> !replace;
+      case PASSED -> !replace || previous.testedGoalText().equals(goal.text());
+    };
   }
 
   private TicketTestableGoalTestDbo response(TicketTestableGoalDbo goal, int version,

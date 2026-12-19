@@ -28,7 +28,7 @@ final class InMemoryMcp implements McpClientTransport, McpStatelessServerTranspo
   McpStatelessSyncServer start(BoardToolSet tools, BoardBaseDbo board) {
     final StatelessSyncSpecification spec = McpServer.sync(this)
         .capabilities(ServerCapabilities.builder().tools(false).build());
-    tools.register(spec, board);
+    tools.tools(board).forEach(tool -> tool.register(spec));
     return spec.build();
   }
 

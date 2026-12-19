@@ -70,18 +70,21 @@
 </form>
 
 <div class="settings-row knowledge-editor" th:fragment="text(label, body, summary, suffix, invalid)"
-     th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).draft('preview', {}, body)}">
+     th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).draft('preview', {}, body)},
+              fact=${preview.fitsFact(factLimit)}">
   <label class="settings-label" th:for="|knowledge-body${suffix}|" th:text="${label}"></label>
   <div class="settings-control">
     <textarea th:id="|knowledge-body${suffix}|" name="body" rows="8" required data-knowledge-body
               th:attr="aria-invalid=${invalid},aria-describedby=${invalid ? 'knowledge-error' : 'knowledge-metrics' + suffix}">
 [[${body}]]</textarea>
     <div class="knowledge-metrics" th:id="|knowledge-metrics${suffix}|" th:attr="data-fact-limit=${factLimit}">
-      <span data-knowledge-count th:text="|${preview.characterCount()} characters|"></span>
-      <span class="knowledge-fact" data-knowledge-fact th:hidden="${!preview.isFact()}">✓ Fact</span>
-      <span data-knowledge-reference th:hidden="${preview.isFact()}">Reference</span>
+      <span data-knowledge-count
+            th:text="|${preview.characterCount()} ${preview.characterCount() == 1 ? 'character' : 'characters'}|"></span>
+      <span class="knowledge-fact" data-knowledge-fact th:hidden="${!fact}">✓ Fact</span>
+      <span data-knowledge-reference th:hidden="${fact}">Reference</span>
+      <span th:text="|Fact limit · ${factLimit}|"></span>
     </div>
-    <div class="knowledge-prompt-preview" data-knowledge-preview th:hidden="${preview.isFact()}">
+    <div class="knowledge-prompt-preview" data-knowledge-preview th:hidden="${fact}">
       <p class="settings-label">Reference shown to the AI</p>
       <p data-knowledge-summary th:text="${summary.isBlank() ? preview.memorySummary() : summary}"></p>
     </div>

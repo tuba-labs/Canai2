@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence.prompts;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -46,15 +47,34 @@ public final class FilePromptRequests implements TicketPromptService {
     return records.find(ticket, exchange);
   }
 
+  @Override
+  public Optional<TicketPromptExchange> exchange(TicketId ticket, UUID exchange) {
+    return board.at(ticket, dir -> {
+      final Path path = records.directory(dir, exchange);
+      return board.read(path, () -> board.files().directory(path)
+          ? Optional.of(exchange(ticket, path)) : Optional.empty());
+    });
+  }
+
   public void stageInitial(TicketWrite write, TicketId id, List<TicketPromptAttempt> attempts)
       throws IOException {
     for (final TicketPromptAttempt attempt : attempts) {
       records.stage(write, attempt.request().toBuilder().ticketId(id).build(), Optional.empty());
       if (attempt.response().isPresent()) {
-        responses.stageInitial(write, attempt.response().orElseThrow().toBuilder()
-            .ticketId(id).build());
+        responses.stageInitial(write, attempt.request().requestedEngine(),
+            attempt.response().orElseThrow().toBuilder().ticketId(id).build());
       }
     }
+  }
+
+  public OffsetDateTime nextTime(TicketId ticket) {
+    final OffsetDateTime now = board.now();
+    final List<TicketPromptExchange> history = history(ticket);
+    if (history.isEmpty()) {
+      return now;
+    }
+    final OffsetDateTime previous = history.getLast().request().timestamp();
+    return now.isAfter(previous) ? now : previous.plusNanos(1);
   }
 
   @Override

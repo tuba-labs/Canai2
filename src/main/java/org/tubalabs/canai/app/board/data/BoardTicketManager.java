@@ -12,6 +12,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.ticket.TicketIdGenerator;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
@@ -24,6 +25,7 @@ public class BoardTicketManager {
   private final TicketIdGenerator ids;
   private final BoardSettingsManager settings;
   private final TicketDocuments documents;
+  private final ModelPricingService pricing;
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
 
   @EventListener(OwnershipAcquired.class)
@@ -39,7 +41,8 @@ public class BoardTicketManager {
     }
     new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).tickets();
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
-        () -> settings.loadTicketDefaults(board), documents);
+        () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
+            new TicketCostEstimator(pricing).estimate(requested, actual, usage));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
     return opened;

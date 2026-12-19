@@ -130,6 +130,25 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
+  public synchronized MemoryDbo preview(UUID id, Optional<TicketId> ticket, String revision,
+      MemoryReview.Edit edit) throws IOException {
+    final MemorySuggestionDbo suggestion = requirePending(id, ticket);
+    if (suggestion.publication().isPresent()) {
+      throw new MemoryReviewConflict("Finish the saved decision for this suggestion.");
+    }
+    return result(suggestion, revision, edit);
+  }
+
+  private MemoryDbo result(MemorySuggestionDbo suggestion, String revision,
+      MemoryReview.Edit edit) {
+    final MemoryReview review = review(suggestion);
+    if (!review.revision().equals(revision)) {
+      throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
+    }
+    return review.result(edit);
+  }
+
+  @Override
   public synchronized void accept(UUID id, Optional<TicketId> ticket, String revision,
       MemoryReview.Edit edit) throws IOException {
     final MemorySuggestionDbo suggestion = requirePending(id, ticket);
@@ -137,11 +156,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
     if (suggestion.publication().isPresent()) {
       publication = suggestion.publication().orElseThrow();
     } else {
-      final MemoryReview review = review(suggestion);
-      if (!review.revision().equals(revision)) {
-        throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
-      }
-      publication = new Publication(revision, review.result(edit));
+      publication = new Publication(revision, result(suggestion, revision, edit));
       files.save(suggestion.toBuilder().publication(Optional.of(publication)).build());
     }
     try {

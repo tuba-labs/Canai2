@@ -15,16 +15,21 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.advice.AdviceSubject;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -132,15 +137,24 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
         ENGINE, "a\nb\r\n", Optional.empty());
     final RunTiming timing = new RunTiming(150, 50, 20, OptionalLong.of(70), OptionalLong.empty());
     final TicketPromptResponseDbo response = new TicketPromptResponseDbo(ticket.id(), request.id(),
-        true, "Reply", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
-        Optional.of(timing));
+        true, "Reply\r\n  exact\n", request.timestamp(), Optional.empty(),
+        Optional.of(new TokenUsage(1, OptionalLong.empty(), 0)), Optional.empty(),
+        Optional.of(timing), Optional.of(new PromptPricing("1", "0", "0", "0.000001")));
     store.promptResponses().record(response);
+    final AdviceSubject subject = new AdviceSubject(ticket.id(), UUID.randomUUID(),
+        Optional.empty());
+    final BlockerMessageDbo advice = store.blockerMessages().begin(subject, 1,
+        "Explain this", ENGINE, "First line\r\nSecond line\n");
     run(checkout, "git", "init", "--quiet");
     run(checkout, "git", "-c", "core.autocrlf=true", "add", ".canai");
     run(checkout, "git", "check-ignore", "--quiet", ".canai/.ticket-work/example");
     final Path dir = active(ticket.id());
     Files.delete(dir.resolve("attachments").resolve(upload.id().toString()).resolve("notes.txt"));
     Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("request.txt"));
+    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.txt"));
+    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.yml"));
+    Files.delete(dir.resolve("adviceMessages").resolve(advice.id().toString())
+        .resolve("prompt.txt"));
     run(checkout, "git", "-c", "core.autocrlf=true", "checkout-index", "--all", "--force");
     store.refresh();
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -148,6 +162,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(bytes.toByteArray()).isEqualTo(content);
     assertThat(store.prompts().find(ticket.id(), request.id())).contains(request);
     assertThat(store.promptResponses().find(ticket.id(), request.id())).contains(response);
+    assertThat(store.blockerMessages().history(subject)).containsExactly(advice);
   }
 
   private static void run(Path dir, String... args) throws Exception {

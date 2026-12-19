@@ -2,13 +2,15 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${chat.title})}"></head>
 <body>
-<header th:replace="~{layout :: nav('board')}"></header>
-<main class="investigation" th:attr="data-token=${ticketToken},data-board=${board.id}">
+<header th:replace="~{layout :: nav('live')}"></header>
+<main class="investigation"
+      th:attr="data-token=${ticketToken},data-board=${board.id},
+               data-investigation=${chat.id},data-answer-count=${answerCount}">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <header class="chat-heading">
     <div>
       <h1 id="chat-title" th:text="${chat.title}"></h1>
-      <div class="chat-info">Read-only · Design <span id="revision"></span></div>
+      <div class="chat-info">Read-only <span id="revision"></span></div>
     </div>
     <div class="chat-actions">
       <button id="suggest" class="primary-action" disabled>Create tickets</button>
@@ -35,41 +37,56 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
-    <fieldset id="investigation-engine" th:if="${engine != null}">
-      <legend class="chat-info">For this investigation</legend>
-      <label class="settings-row">
-        <span class="settings-label">Model</span>
-        <span class="settings-control">
-          <select name="model">
-            <option value="">Tool default</option>
-            <option th:each="model : ${engine.models}" th:value="${model.modelName}"
-                    th:text="${model.modelName}" th:selected="${model == engine.suggested.mode}">
-            </option>
-          </select>
-        </span>
-      </label>
-      <label class="settings-row">
-        <span class="settings-label">Effort</span>
-        <span class="settings-control">
-          <select name="effort">
-            <option value="">Tool default</option>
-            <option th:each="level : ${T(org.tubalabs.canai.integration.ai.AIEffort).values()}"
-                    th:value="${level}" th:selected="${level == engine.suggested.effort}"
-                    th:with="label=${#strings.replace(level.name(), '_', ' ')}"
-                    th:text="${#strings.capitalize(#strings.toLowerCase(label))}">
-            </option>
-          </select>
-        </span>
-      </label>
-    </fieldset>
     <div id="files"></div>
-    <textarea name="text" aria-label="Message" maxlength="100000" rows="3"
-              placeholder="Ask about this repository or describe an idea…"></textarea>
+    <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
+      <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
+                maxlength="100000" rows="3"
+                placeholder="Ask about this repository or describe an idea…"></textarea>
+    </th:block>
     <div class="chat-actions">
       <input type="file" multiple hidden id="picker">
       <button id="attach" type="button" class="secondary-action">Attach files</button>
       <span class="chat-info">Markdown · Shift+Enter for a new line</span>
       <button type="button" id="stop" class="secondary-action" hidden>Stop</button>
+      <fieldset id="investigation-engine" th:if="${engine != null}">
+        <button id="change-model" type="button" class="secondary-action" aria-haspopup="dialog"
+                aria-controls="model-options" aria-labelledby="change-model-label current-model"
+                title="Change model and effort">
+          <span id="change-model-label" hidden>Change model and effort, current model</span>
+          <span id="current-model" th:text="${engine.suggested.mode?.modelName ?: 'Tool default'}"></span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <dialog id="model-options" aria-labelledby="model-options-title">
+          <h2 id="model-options-title">Investigation model</h2>
+          <label class="settings-row">
+            <span class="settings-label">Model</span>
+            <span class="settings-control">
+              <select name="model">
+                <option value="">Tool default</option>
+                <option th:each="model : ${engine.models}" th:value="${model.modelName}"
+                        th:text="${model.modelName}" th:selected="${model == engine.suggested.mode}">
+                </option>
+              </select>
+            </span>
+          </label>
+          <label class="settings-row">
+            <span class="settings-label">Effort</span>
+            <span class="settings-control">
+              <select name="effort">
+                <option value="">Tool default</option>
+                <option th:each="level : ${T(org.tubalabs.canai.integration.ai.AIEffort).values()}"
+                        th:value="${level}" th:selected="${level == engine.suggested.effort}"
+                        th:with="label=${#strings.replace(level.name(), '_', ' ')}"
+                        th:text="${#strings.capitalize(#strings.toLowerCase(label))}">
+                </option>
+              </select>
+            </span>
+          </label>
+          <div class="chat-actions">
+            <button id="model-done" type="button" class="primary-action">Done</button>
+          </div>
+        </dialog>
+      </fieldset>
       <button id="send" class="primary-action">Send</button>
     </div>
   </form>

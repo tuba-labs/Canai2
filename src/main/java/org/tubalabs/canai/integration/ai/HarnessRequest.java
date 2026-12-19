@@ -2,10 +2,13 @@ package org.tubalabs.canai.integration.ai;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
+import lombok.Builder;
 import lombok.NonNull;
 
 /** The caller supplies an existing workspace and a unique run directory for each attempt. */
+@Builder(toBuilder = true)
 public record HarnessRequest(
     @NonNull EngineChoice choice,
     @NonNull String prompt,
@@ -15,7 +18,29 @@ public record HarnessRequest(
     @NonNull Consumer<HarnessProgress> progress,
     @NonNull Optional<HarnessThread> thread,
     @NonNull Optional<ResponseText> responseText,
-    @NonNull Optional<McpConnection> mcp) {
+    @NonNull Optional<McpConnection> mcp,
+    @NonNull Operation operation) {
+  public HarnessRequest {
+    if (operation == Operation.COMPACT && (access != Access.READ_ONLY || !prompt.isEmpty()
+        || responseText.isPresent() || thread.filter(saved -> !saved.fork()).isEmpty())) {
+      throw new IllegalArgumentException("Compaction requires a read-only, resumed thread.");
+    }
+  }
+
+  public static HarnessRequest compact(EngineChoice choice, Path workspace, Path runDirectory,
+      Consumer<HarnessProgress> progress, UUID thread) {
+    return new HarnessRequest(choice, "", workspace, runDirectory, Access.READ_ONLY, progress,
+        Optional.of(new HarnessThread(thread, false)), Optional.empty(), Optional.empty(),
+        Operation.COMPACT);
+  }
+
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
+      Optional<ResponseText> responseText, Optional<McpConnection> mcp) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
+        Operation.PROMPT);
+  }
+
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
       Optional<ResponseText> responseText) {
@@ -29,8 +54,7 @@ public record HarnessRequest(
   }
 
   public HarnessRequest withMcp(McpConnection connection) {
-    return new HarnessRequest(choice, prompt, workspace, runDirectory, access, progress, thread,
-        responseText, Optional.of(connection));
+    return toBuilder().mcp(Optional.of(connection)).build();
   }
 
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
@@ -45,6 +69,10 @@ public record HarnessRequest(
 
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory) {
     this(choice, prompt, workspace, runDirectory, Access.READ_ONLY);
+  }
+
+  public enum Operation {
+    PROMPT, COMPACT
   }
 
   public enum Access {

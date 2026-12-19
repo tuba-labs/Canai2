@@ -56,9 +56,7 @@ class CodexCli {
     }
     arguments.addAll(telemetry);
     // Override the canonical server table for this invocation, including resume and fork.
-    request.mcp().ifPresent(connection -> arguments.addAll(List.of(
-        "-c", server(connection),
-        "-c", "shell_environment_policy.filters." + McpConnection.TOKEN_ENV + "='exclude'")));
+    request.mcp().ifPresent(connection -> arguments.addAll(boardOptions(connection)));
     request.thread().ifPresent(thread -> {
       arguments.add(thread.fork() ? "fork" : "resume");
       arguments.add(thread.id().toString());
@@ -73,6 +71,22 @@ class CodexCli {
 
   ProcessBuilder appServer() {
     return command(List.of("app-server", "--listen", "stdio://"));
+  }
+
+  ProcessBuilder appServer(McpConnection connection) {
+    if (connection.leaseTimeout().isPresent()) {
+      throw new AgentException("Read-only conversations cannot use a write connection.");
+    }
+    final List<String> options = new ArrayList<>(boardOptions(connection));
+    options.addAll(List.of("app-server", "--listen", "stdio://"));
+    final ProcessBuilder server = command(options);
+    server.environment().put(McpConnection.TOKEN_ENV, connection.token());
+    return server;
+  }
+
+  private static List<String> boardOptions(McpConnection connection) {
+    return List.of("-c", server(connection), "-c",
+        "shell_environment_policy.filters." + McpConnection.TOKEN_ENV + "='exclude'");
   }
 
   private static String server(McpConnection connection) {

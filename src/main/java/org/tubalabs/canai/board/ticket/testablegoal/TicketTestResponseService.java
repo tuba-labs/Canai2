@@ -21,7 +21,16 @@ public interface TicketTestResponseService {
       String userId, TestResult result, String comment, List<TicketAttachmentUpload> uploads);
 
   /** Pass unanswered active goals. Returns true only if there are goals and all now pass. */
-  boolean approveUnanswered(TicketId ticket, int responseVersion, String userId);
+  default boolean approveUnanswered(TicketId ticket, int responseVersion, String userId) {
+    return approve(ticket, responseVersion, userId, Optional.empty());
+  }
+
+  /** Without a confirmation only unanswered goals can be passed. */
+  boolean approve(TicketId ticket, int responseVersion, String userId,
+      Optional<Confirmation> confirmation);
+
+  record Confirmation(UUID revision, boolean replaceResults) {
+  }
 
   Optional<TicketTestableGoalTestDbo> find(TicketId ticket, UUID goal, int responseVersion);
 

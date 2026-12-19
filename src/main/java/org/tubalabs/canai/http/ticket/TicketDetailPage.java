@@ -16,8 +16,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -34,6 +36,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -47,6 +50,7 @@ class TicketDetailPage {
   private final TicketWorkReports reports;
   private final ReviewPage reviews;
   private final InvestigationManager investigations;
+  private final ModelPricingService pricing;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
@@ -61,6 +65,7 @@ class TicketDetailPage {
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children());
+    view.addObject("exchangeCount", snapshot.history().size());
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))
         .ifPresent(origin -> {
@@ -89,27 +94,29 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
-        .addObject("runTimes", snapshot.runTimes());
+        .addObject("runTimes", TicketRunTimes.from(new TicketCostEstimator(pricing)
+            .estimateRuns(snapshot.history())).orElse(null));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
-                          List<TicketWorkReports.Report> reports, TicketRunTimes runTimes) {
+                          List<TicketWorkReports.Report> reports,
+                          List<TicketPromptExchange> history) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
+      final List<TicketPromptExchange> history = store.prompts().history(key);
       try {
-        final List<TicketPromptExchange> history = store.prompts().history(key);
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket, history), TicketRunTimes.from(history).orElse(null));
+            reports.read(store, ticket, history), history);
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), null);
+        return new Snapshot(ticket, children, null, List.of(), history);
       }
     }
   }
 
   record Feedback(Round current, List<Round> previous, TicketInvalidReplyView invalidReply,
                   TicketAttentionView attention, TicketCancellationView cancellation,
-                  String executionError, TicketExplanation diagnostic,
+                  UUID executionError, String workFailure, TicketExplanation diagnostic,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
@@ -127,9 +134,11 @@ class TicketDetailPage {
           .orElse(null);
       final Optional<TicketBlocker> blocker = cancellation == null
           ? store.blocker(key) : Optional.empty();
-      final String executionError = blocker
+      final Optional<UUID> executionError = blocker
           .filter(item -> item.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
-          .flatMap(item -> store.executionExplanation(key, item.reference())).orElse(null);
+          .map(TicketBlocker::reference);
+      final String workFailure = executionError.flatMap(id -> store.prompts().workFailure(key, id))
+          .map(TicketWorkFailureDbo::explanation).orElse(null);
       final TicketDiagnostics diagnostics = new TicketDiagnostics(store);
       final TicketExplanation diagnostic = cancellation == null
           ? blocker.flatMap(item -> diagnostics.explain(ticket.metadata(), item)).orElse(null)
@@ -137,7 +146,7 @@ class TicketDetailPage {
       final boolean canceled = cancellation != null && cancellation.canceled();
       final String stage = displayStage(ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError, diagnostic,
+          invalid, attention, cancellation, executionError.orElse(null), workFailure, diagnostic,
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage,

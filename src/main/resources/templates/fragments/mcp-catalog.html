@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="timestamp(value)">
+  <time th:if="${value.isPresent()}" th:datetime="${value.orElseThrow()}"
+        th:text="|${#temporals.format(value.orElseThrow(), 'uuuu-MM-dd HH:mm:ss', 'UTC')} UTC|"></time>
+  <span th:unless="${value.isPresent()}">Never</span>
+</span>
+<div class="settings-row" id="mcp-catalog" th:fragment="catalog(catalog)">
+  <span class="settings-label" id="mcp-tools-label">Tool catalog</span>
+  <details aria-labelledby="mcp-tools-label">
+    <summary>
+      <strong th:text="|${catalog.totalTools} registered tools|"></strong>
+      <span th:if="${catalog.totalCalls != null}"
+            th:text="| · ${catalog.usedTools} used · ${catalog.totalCalls} calls|"></span>
+      <span th:unless="${catalog.totalCalls != null}"> · Usage totals unavailable</span>
+    </summary>
+    <p class="settings-note">
+      Server capabilities for this board. Each client needs its own authenticated connection.
+      <a th:href="@{/r/{id}/settings/mcp/tools(id=${board.id})}">View as JSON</a>
+    </p>
+    <p class="settings-note" th:if="${catalog.trackingStarted.isPresent()}">
+      Tracking started
+      <time th:datetime="${catalog.trackingStarted.orElseThrow()}"
+            th:text="|${#temporals.format(catalog.trackingStarted.orElseThrow(), 'uuuu-MM-dd HH:mm:ss', 'UTC')} UTC|"></time>.
+      Day counts include today in UTC.
+    </p>
+    <details class="mcp-tool" th:each="tool : ${catalog.tools}"
+             th:with="usage=${tool.usage.orElse(null)}">
+      <summary>
+        <code th:text="${tool.name}"></code>
+        <span class="mcp-access" th:if="${tool.eligibleManagedOnly}">Eligible managed runs only</span>
+        <span class="mcp-counts" th:if="${usage != null}">
+          <span th:text="|${usage.calls} ${usage.calls == 1 ? 'call' : 'calls'}|"></span>
+          <span th:text="|${usage.successes} succeeded|"></span>
+          <span th:text="|${usage.failures} failed|"></span>
+          <span th:if="${usage.calls == 0}">Unused</span>
+          <span th:if="${usage.calls > 0}">Last
+            <span th:replace="~{:: timestamp(${usage.lastInvocation})}"></span>
+          </span>
+        </span>
+        <span class="mcp-counts" th:unless="${usage != null}">Usage unavailable</span>
+      </summary>
+      <p th:text="${tool.description}"></p>
+      <dl>
+        <dt>Availability</dt>
+        <dd th:text="${tool.eligibleManagedOnly ? 'Managed runs with resource lease access'
+                                                : 'All authenticated board clients'}"></dd>
+        <dt>Parameters</dt>
+        <dd>
+          <span th:if="${#maps.isEmpty(tool.inputSchema['properties'])}">None</span>
+          <div th:each="parameter : ${tool.inputSchema['properties']}"
+               th:with="field=${parameter.value},
+                        required=${tool.inputSchema['required']?.contains(parameter.key) == true}">
+            <code th:text="${parameter.key}"></code>
+            <span th:text="${field['type']}"></span>
+            <strong th:if="${required}">required</strong>
+            <span th:unless="${required}">optional</span>
+            <span th:if="${field['description']}" th:text="| · ${field['description']}|"></span>
+            <span th:each="rule : ${field}" th:unless="${rule.key == 'type' || rule.key == 'description'}"
+                  th:text="| · ${rule.key} ${rule.value}|"></span>
+          </div>
+        </dd>
+        <th:block th:if="${usage != null}">
+          <dt>First invocation</dt>
+          <dd><span th:replace="~{:: timestamp(${usage.firstInvocation})}"></span></dd>
+          <dt>Last success</dt>
+          <dd><span th:replace="~{:: timestamp(${usage.lastSuccess})}"></span></dd>
+          <dt>Recent calls</dt>
+          <dd class="mcp-pair">
+            <span th:text="|Last 7 days · ${usage.lastSevenDays}|"></span>
+            <span th:text="|Last 30 days · ${usage.lastThirtyDays}|"></span>
+          </dd>
+          <dt>Client usage</dt>
+          <dd class="mcp-pair">
+            <span th:text="|Managed agents · ${usage.managed}|"></span>
+            <span th:text="|Independent clients · ${usage.independent}|"></span>
+          </dd>
+        </th:block>
+      </dl>
+    </details>
+  </details>
+</div>
+</body>
+</html>

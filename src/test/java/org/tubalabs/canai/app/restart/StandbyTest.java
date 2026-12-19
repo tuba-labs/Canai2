@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +20,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.mcp.McpUsage;
 
+@Tag("automated-integration")
 @SpringBootTest(properties = {"canai.standby=true", "canai.engine.enabled=true"})
 @AutoConfigureMockMvc
 @DirtiesContext
@@ -35,7 +38,8 @@ class StandbyTest {
   @Test
   void onlyACommittedInstanceCanOpenTheLatestRegistration(@Autowired MockMvc mvc,
       @Autowired RestartAdmission admission, @Autowired DeploymentLifecycle lifecycle,
-      @Autowired BoardBaseService boards, @Autowired Optional<StandaloneShutdown> shutdown)
+      @Autowired BoardBaseService boards, @Autowired McpUsage usage,
+      @Autowired Optional<StandaloneShutdown> shutdown)
       throws Exception {
     assertThat(shutdown).isEmpty();
     assertThat(lifecycle.status()).startsWith("STANDBY ");
@@ -47,12 +51,15 @@ class StandbyTest {
     assertThat(admission.worker()).isEmpty();
     assertThatThrownBy(() -> admission.interactive(RestartAdmission.Operation.REWRITE))
         .isInstanceOf(RestartPendingException.class);
+    assertThat(usage.trackingStarted()).isEmpty();
     assertThat(home.resolve("runtime")).doesNotExist();
 
     final Path registration = Files.createDirectories(home.resolve("runtime/boards/new"));
     Files.writeString(registration.resolve("settings.yml"),
         "id: new\nname: New board\ngitPath: fixture\n");
     lifecycle.activate();
+    assertThat(usage.trackingStarted()).isPresent();
+    assertThat(home.resolve("runtime/mcp-usage/tracking.yml")).isRegularFile();
     assertThat(admission.write()).isEmpty();
     lifecycle.commit();
     assertThat(boards.find("new").orElseThrow().name()).isEqualTo("New board");

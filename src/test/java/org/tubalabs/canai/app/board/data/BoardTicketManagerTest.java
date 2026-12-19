@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -35,7 +36,8 @@ class BoardTicketManagerTest {
     final TicketId id = new TicketId("CA-261128-ABC234");
     final BoardMemoryManager memories = new BoardMemoryManager(boards);
     final BoardTicketManager manager = new BoardTicketManager(boards, memories,
-        instant -> id, mock(BoardSettingsManager.class), new TicketDocuments());
+        instant -> id, mock(BoardSettingsManager.class), new TicketDocuments(),
+        mock(ModelPricingService.class));
     final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager,
         Optional.empty());
     final TicketGitRepoStorage first = manager.forBoard(one);

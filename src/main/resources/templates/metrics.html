@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Metrics')}"></head>
+<body>
+<header th:replace="~{layout :: nav('metrics')}"></header>
+<main class="settings-page metrics" th:data-url="@{/metrics/samples}">
+  <div class="board-heading">
+    <h1>Metrics</h1>
+    <div class="metrics-controls">
+      <span id="sample-time">Waiting for samples…</span>
+      <label class="settings-control">Time window
+        <select id="metrics-window">
+          <option value="5">5 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="60" selected>1 hour</option>
+          <option value="360">6 hours</option>
+        </select>
+      </label>
+    </div>
+  </div>
+  <p id="metrics-warning" class="settings-note field-error" role="status" hidden>
+    Metrics refresh failed. Showing the last available readings. Retrying automatically.
+  </p>
+  <noscript>Enable JavaScript to view live metrics.</noscript>
+  <div class="settings-shell settings-pane">
+    <section class="settings-group" aria-label="Current and peak measurements">
+      <p class="metrics-scope">Activity across all boards. Machine-wide CPU and physical memory
+        include other applications.</p>
+      <div class="metrics-summary">
+        <table aria-label="Machine and agent activity">
+          <thead>
+          <tr><th scope="col">Machine &amp; agents</th><th scope="col">Current</th><th scope="col">Peak</th></tr>
+          </thead>
+          <tbody>
+          <tr data-metric="cpu"><th scope="row">CPU <span id="cpu-total"></span></th><td>—</td><td>—</td></tr>
+          <tr data-metric="memory"><th scope="row">Memory <span id="memory-total"></span></th><td>—</td><td>—</td></tr>
+          <tr data-metric="running"><th scope="row">Running agents</th><td>—</td><td>—</td></tr>
+          <tr data-metric="leases"><th scope="row">Resource leases</th><td>—</td><td>—</td></tr>
+          <tr data-metric="waiting"><th scope="row">Waiting for resources</th><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+        <table aria-label="Reported tokens per minute">
+          <thead>
+          <tr><th scope="col">Reported tokens/min</th><th scope="col">Current</th><th scope="col">At peak</th></tr>
+          </thead>
+          <tbody>
+          <tr data-metric="tokens"><th scope="row">Total</th><td>—</td><td>—</td></tr>
+          <tr data-metric="uncached"><th scope="row">Uncached input</th><td>—</td><td>—</td></tr>
+          <tr data-metric="cached"><th scope="row">Cached input</th><td>—</td><td>—</td></tr>
+          <tr data-metric="output"><th scope="row">Output</th><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="settings-note">Each token reading covers the preceding 60 seconds. Some agents
+        report only at completion, so throughput can lag actual use and show spikes.
+        A dash means unavailable data or no report.</p>
+    </section>
+    <section class="settings-group" aria-labelledby="history-heading">
+      <div class="metrics-heading">
+        <h2 id="history-heading">History</h2>
+        <span id="inspection"></span>
+      </div>
+      <div id="metrics-charts" role="slider" tabindex="0" aria-label="Inspect all graphs by time"
+           aria-describedby="metrics-hint" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+        <div class="metrics-chart" th:each="name : ${ {'CPU','Memory','Reported tokens/min'} }">
+          <div class="metrics-heading">
+            <h3 th:text="${name}"></h3>
+            <span class="reading"></span>
+          </div>
+          <div class="metrics-axis">
+            <span class="ceiling"></span><span class="baseline">0</span>
+            <div class="metrics-plot">
+              <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                <path class="area"/>
+                <path class="trace" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <span class="no-data"></span>
+              <span class="cursor" hidden></span>
+            </div>
+          </div>
+        </div>
+        <div class="metrics-ticks" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <p id="metrics-hint" class="settings-note">Point, tap or use the arrow keys to inspect a sample.
+        Press End to follow the latest reading. Samples update every 5 seconds and clear on restart.</p>
+    </section>
+  </div>
+</main>
+<script type="module" th:src="@{/metrics.js}"></script>
+</body>
+</html>

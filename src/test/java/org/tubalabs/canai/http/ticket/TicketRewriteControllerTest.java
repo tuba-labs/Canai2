@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
@@ -62,6 +63,8 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.ModelPricingDbo;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -82,6 +85,7 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class TicketRewriteControllerTest {
@@ -177,6 +181,27 @@ class TicketRewriteControllerTest {
     assertThat(exchange.response().orElseThrow().tokenUse()).contains(USAGE);
     assertThat(store.promptResponses().find(ticket, exchange.request().id()).orElseThrow()
         .message()).isEqualTo(REPLY);
+  }
+
+  @Test
+  void freezesDraftRatesBeforeRegistrationEvenForZeroCost(@Autowired ModelPricingService prices)
+      throws Exception {
+    final MvcResult page = mvc.perform(get(url + "/new")).andReturn();
+    final String key = ((TicketRegistrationForm) page.getModelAndView().getModel().get("form"))
+        .rewriteKey().toString();
+    prices.save(new ModelPricingDbo("codex", "", "0", "0", "0"));
+    doReturn(completed(REPLY)).when(harness).start(any());
+    mvc.perform(request(url + "/rewrite", page).param("rewriteKey", key)
+        .param("title", "Draft").param("designEngine.harness", "codex"))
+        .andExpect(status().isOk());
+    prices.save(new ModelPricingDbo("codex", "", "12", "3", "40"));
+    final MvcResult saved = mvc.perform(request(url, page).param("rewriteKey", key)
+        .param("title", "Final title")).andExpect(status().is3xxRedirection()).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final String history = mvc.perform(get(url + "/" + id + "/ai-history"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(history).contains("Saved pricing", "$0.00", "26 tokens", "Cached input unknown")
+        .doesNotContain("Retrospective", "Pricing unknown", "(incomplete)");
   }
 
   @Test

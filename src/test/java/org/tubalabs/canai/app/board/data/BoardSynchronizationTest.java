@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.git.BoardHistory;
@@ -35,7 +36,7 @@ class BoardSynchronizationTest {
     final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
     final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge,
         instant -> new TicketId("CA-261128-ABC234"), mock(BoardSettingsManager.class),
-        new TicketDocuments());
+        new TicketDocuments(), mock(ModelPricingService.class));
     final BoardHistory history = mock(BoardHistory.class);
     final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
         new RestartAdmission());

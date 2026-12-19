@@ -18,6 +18,8 @@
     <commonmark.version>0.24.0</commonmark.version>
     <mcp.version>2.2.1</mcp.version>
     <lombok.version>1.18.48</lombok.version>
+    <canai.test.groups>!automated-integration</canai.test.groups>
+    <canai.integration.phase>integration-test</canai.integration.phase>
   </properties>
 
   <dependencies>
@@ -144,11 +146,24 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
+          <groups>${canai.test.groups}</groups>
           <excludedGroups>manual-integration</excludedGroups>
           <systemPropertyVariables>
             <canai.engine.enabled>false</canai.engine.enabled>
           </systemPropertyVariables>
         </configuration>
+        <executions>
+          <execution>
+            <id>automated-integration</id>
+            <phase>${canai.integration.phase}</phase>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <groups>automated-integration</groups>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -181,8 +196,19 @@
   </build>
 
   <profiles>
+    <!-- A selected suite runs once, in the test phase, even during verify. -->
+    <profile>
+      <id>automated-integration</id>
+      <properties>
+        <canai.test.groups>automated-integration</canai.test.groups>
+        <canai.integration.phase>none</canai.integration.phase>
+      </properties>
+    </profile>
     <profile>
       <id>manual-integration</id>
+      <properties>
+        <canai.integration.phase>none</canai.integration.phase>
+      </properties>
       <build>
         <plugins>
           <plugin>

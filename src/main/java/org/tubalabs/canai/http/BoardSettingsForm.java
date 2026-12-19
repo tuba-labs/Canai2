@@ -9,10 +9,12 @@ record BoardSettingsForm(
     Integer writeParallelism,
     Integer readOnlyParallelism,
     Integer maxResourceLeases,
+    Integer maxFactCharacters,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
     EngineChoiceForm designEngine,
     EngineChoiceForm implementationEngine,
+    EngineChoiceForm investigationEngine,
     EngineChoiceForm mergeEngine,
     EngineChoiceForm withdrawTicketEngine,
     Boolean markReadyByDefault,
@@ -24,6 +26,7 @@ record BoardSettingsForm(
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
     implementationEngine = Objects.requireNonNullElse(
         implementationEngine, EngineChoiceForm.EMPTY);
+    investigationEngine = Objects.requireNonNullElse(investigationEngine, EngineChoiceForm.EMPTY);
     mergeEngine = Objects.requireNonNullElse(mergeEngine, EngineChoiceForm.EMPTY);
     withdrawTicketEngine = Objects.requireNonNullElse(withdrawTicketEngine, EngineChoiceForm.EMPTY);
   }
@@ -34,10 +37,12 @@ record BoardSettingsForm(
         values.writeParallelism().orElse(null),
         values.readOnlyParallelism().orElse(null),
         values.maxResourceLeases().orElse(null),
+        values.maxFactCharacters().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
+        EngineChoiceForm.from(values.suggestedInvestigationEngine()),
         EngineChoiceForm.from(values.suggestedMergeEngine()),
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
         values.markReadyByDefault(),
@@ -55,11 +60,14 @@ record BoardSettingsForm(
             readOnlyParallelism))
         .maxResourceLeases(boardOverrides ? Optional.empty() : Optional.ofNullable(
             maxResourceLeases))
+        .maxFactCharacters(boardOverrides ? Optional.ofNullable(maxFactCharacters)
+            : Optional.empty())
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
             hookTimeoutSeconds))
         .suggestedDesignEngine(designEngine.toChoice(boardOverrides))
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
+        .suggestedInvestigationEngine(investigationEngine.toChoice(boardOverrides))
         .suggestedMergeEngine(mergeEngine.toChoice(boardOverrides))
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
         .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))

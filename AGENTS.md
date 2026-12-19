@@ -189,18 +189,34 @@ Recover divergent board history manually, preserving both histories. Never force
 
 ## Verification
 
-- Run `./mvnw test` (`.\mvnw.cmd test` on Windows) for code changes. Aim for
-  roughly ten seconds of test execution. Use fixtures and test doubles for
-  Git, GitHub, coding agents, remote HTTP services, and other external
-  processes. Unit tests run offline and consume zero agent tokens.
-- The unit suite includes `ArchitectureTest`. It checks the production
-  dependency boundaries and flags Spring field injection. Run it by itself
-  with `./mvnw -Dtest=ArchitectureTest test`.
-- Tests named `*IT.java` run through the `manual-integration` profile.
-  When a change affects behavior covered by one of these tests, run the
-  relevant method with `./mvnw -Pmanual-integration '-Dtest=ClassIT#method' test`.
-  For example, `WorkflowIT` covers workflow and branches, `PagesIT` covers HTTP,
-  `RepositorySetupIT` covers setup, and `PowerShellDeploymentIT` covers external restarts.
-- Reserve the full manual integration profile for an explicit request.
-  Report the targeted checks you ran, or the reason a relevant check could
-  not run, in the ticket handoff.
+Choose checks by the behavior changed. Combine the relevant checks for mixed
+changes. Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
+
+- For CSS or JavaScript alone, check the affected views, states and interactions
+  in a browser. Skip Maven tests.
+- For templates, check the rendered page in a browser and run the relevant
+  controller tests. For workflow changes, run the affected workflow scenarios.
+- For Java logic, run the relevant unit tests with `./mvnw '-Dtest=ClassTest' test`.
+  Include `ArchitectureTest` for dependency or injection changes.
+- For shared infrastructure, broad refactors, changes with unclear impact and
+  release candidates, run `./mvnw verify` once. It runs the unit suite, automated
+  integration suite and Checkstyle.
+- Report the checks run and any verification gaps in the ticket handoff.
+
+### Test suites
+
+- `./mvnw test` runs the unit suite, including `ArchitectureTest`. Aim for
+  roughly ten seconds of test execution.
+- Tag Spring application and multi-service workflow tests in `*Test.java`
+  with `@Tag("automated-integration")`. Run the suite with
+  `./mvnw -Pautomated-integration test` or select a scenario with
+  `./mvnw -Pautomated-integration '-Dtest=ClassTest#method' test`.
+  Omit `#method` for the whole class, such as `TicketRegistrationControllerTest`
+  or `BoardTicketEngineTest`.
+- Both automated suites run offline and consume zero agent tokens. Use fixtures
+  and test doubles for Git, GitHub, coding agents, remote HTTP services and
+  other external processes.
+- Keep manual integrations in `*IT.java` with `@Tag("manual-integration")`.
+  When a change affects behavior covered by one, run the relevant method with
+  `./mvnw -Pmanual-integration '-Dtest=ClassIT#method' test`. Reserve the full
+  manual suite for an explicit request.

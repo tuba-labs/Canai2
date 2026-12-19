@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.NonNull;
+import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
@@ -13,7 +14,8 @@ public record ExchangeDbo(@NonNull UUID turnId, @NonNull UUID id, int number,
                           @NonNull Instant started, Optional<Instant> completed,
                           @NonNull Status status, Optional<String> branch, Optional<String> commit,
                           Optional<EngineChoice> engine, Optional<UUID> thread,
-                          Optional<TokenUsage> usage, Optional<String> error) {
+                          Optional<TokenUsage> usage, Optional<String> error,
+                          Optional<ContextUsage> context, Optional<ContextUsage> beforeContext) {
   public enum Status {
     RUNNING, COMPLETED, FAILED, STOPPED
   }
@@ -21,6 +23,6 @@ public record ExchangeDbo(@NonNull UUID turnId, @NonNull UUID id, int number,
   static ExchangeDbo begin(UUID turn, int number) {
     return new ExchangeDbo(turn, UUID.randomUUID(), number, Instant.now(), Optional.empty(),
         Status.RUNNING, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-        Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
   }
 }
