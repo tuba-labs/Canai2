@@ -1,0 +1,18 @@
+id: "6874a75e-1bc3-3218-830f-45dfd66ffd12"
+sequence: 10
+ticket: "CA-261219-Z25EUV"
+proposal: !<create>
+  filename: "9a61bb64-05c1-35d8-963c-916fa6085a0d.md"
+  categories:
+  - "workflow"
+  content: "Keep each attempt’s diagnostic available after retry and cancellation.\
+    \ Distinguish a changed target revision, a rejected result, a failed push and\
+    \ an unconfirmed publication so operators can assess repository state before recovery.\
+    \ Keep sensitive execution details out of diagnostics and preserve existing recovery\
+    \ actions for older tickets."
+origin:
+  ticketId: "CA-261219-Z25EUV"
+  exchange: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"
+  source: "b621c80ae812dedab0603360048312a9dbe96c00"
+summary: "Preserve failure evidence independently for every processing attempt"
+entryId: "eb48c234-b8e3-3bea-bb28-bc5dc5c69585"

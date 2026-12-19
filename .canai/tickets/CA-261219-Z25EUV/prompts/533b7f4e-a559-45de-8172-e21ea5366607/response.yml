@@ -1,0 +1,13 @@
+ticketId: "CA-261219-Z25EUV"
+id: "533b7f4e-a559-45de-8172-e21ea5366607"
+successfullyCalled: true
+timestamp: "2026-12-19T13:41:22.6168139Z"
+tokenUse:
+  inputTokens: 873696
+  cachedInputTokens: 843255
+  outputTokens: 2267
+timing:
+  elapsedMs: 364937
+  testMs: 295637
+  commandMs: 2004
+  modelMs: 57392

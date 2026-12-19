@@ -1,0 +1,10 @@
+ticketId: "CA-261219-Z25EUV"
+id: "29017bcc-5404-3844-aa80-2839252f2f78"
+source: "b621c80ae812dedab0603360048312a9dbe96c00"
+inputs:
+  sourceBranch: "canai/CA-261219-Z25EUV"
+  source: "b621c80ae812dedab0603360048312a9dbe96c00"
+  targetBranch: "test"
+  target: "15ef370465ca1f8c6e9968e03b1b31afd3f41d7c"
+verified: "f9ff7d6dd47db3298f1be9e867533c966bffcf6c"
+knowledgeExchange: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"

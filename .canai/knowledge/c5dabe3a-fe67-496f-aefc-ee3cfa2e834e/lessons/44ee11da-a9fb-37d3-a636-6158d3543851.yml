@@ -1,0 +1,15 @@
+entryId: "44ee11da-a9fb-37d3-a636-6158d3543851"
+summary: "Read existing ticket evidence before opening the write journal"
+content: "TicketBoard.at checks for unfinished writes even when the caller already\
+  \ holds the ticket lock. Calling a repository lookup after TicketWrite begins can\
+  \ mistake the current transaction for interrupted work. Read and validate existing\
+  \ records under the lock before beginning the write, then stage related records\
+  \ together. Test both successful publication and rollback on mismatched exchange\
+  \ identity."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-Z25EUV"
+  exchange: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"
+  source: "b621c80ae812dedab0603360048312a9dbe96c00"
+revision: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"

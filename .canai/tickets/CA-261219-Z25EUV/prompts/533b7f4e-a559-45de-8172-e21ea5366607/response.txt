@@ -1,0 +1,1 @@
+{"outcome":"merged","summary":"Conflict-free merge prepared. Verified testing and source revisions, staged content and clean working tree. Unit tests passed 455, skipped 1 due to missing symlink privileges. All 6 targeted integration tests and Checkstyle passed. Git write restrictions prevented commit creation. Staged merge retained for Canai.","commits":[]}
