@@ -1,5 +1,5 @@
 id: "CA-261218-B6LC2G"
-version: 4
+version: 5
 title: "Replace Memories with a Knowledge interface for Product knowledge and Lessons"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: false
 created: "2026-12-18T23:35:47.2038144Z"
 responseVersion: 0
