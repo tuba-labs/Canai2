@@ -86,6 +86,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
@@ -741,6 +742,50 @@ class TicketRegistrationControllerTest {
     assertThat(store.testResponses().forIteration(unchecked.id(), store.goals()
         .list(unchecked.id(), false).stream().map(TicketTestableGoalDbo::id).toList(), 1))
         .containsExactly(before);
+  }
+
+  @Test
+  void streamsApprovalAndSkipsResultsChangedAfterConfirmation(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("approval-stream", "Approval stream", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("approval-stream").orElseThrow());
+    final TicketDbo stale = manualTicket(store, "Changed");
+    final TicketDbo current = manualTicket(store, "Current");
+    final List<TicketTestableGoalDbo> goals = store.goals().list(current.id(), false);
+    store.testResponses().record(current.id(), goals.getFirst().id(), 1, "First tester",
+        TestResult.FAILED, "Missing export");
+    store.testResponses().record(current.id(), goals.getLast().id(), 1, "First tester",
+        TestResult.BLOCKED, "No access");
+    final String path = "/r/approval-stream/";
+    final String action = path + "tickets/approve-all";
+    final String changed = stale.id() + ":1:"
+        + ManualTestResults.read(store, stale.metadata()).revision();
+    final UUID revision = ManualTestResults.read(store, current.metadata()).revision();
+    final String valid = current.id() + ":1:" + revision;
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("id=\"test-approval\"",
+        "data-revision=\"" + revision + "\"", "data-replacements=\"2\"", "data-unapproved=\"2\"");
+    final UUID other = store.goals().list(stale.id(), false).getFirst().id();
+    final TicketTestableGoalTestDbo late = store.testResponses().record(stale.id(), other, 1,
+        "Second tester", TestResult.FAILED, "New issue");
+    mvc.perform(withToken(post(action), page).param("approveAllGoals", "true")
+        .param("selected", valid, stale.id() + ":1")).andExpect(status().isBadRequest());
+    final String stream = mvc.perform(withToken(post(action), page).principal(() -> "Reviewer")
+        .param("approveAllGoals", "true").param("selected", changed, valid, valid)
+        .accept("application/x-ndjson")).andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith("application/x-ndjson"))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(stream).containsSubsequence("\"progress\":0", "0 of 2 processed",
+        "\"progress\":50", "1 of 2 processed", "\"type\":\"result\"", "\"total\":2",
+        stale.id() + " changed and was skipped.");
+    assertThat(store.testResponses().find(stale.id(), other, 1)).contains(late);
+    assertThat(ManualTestResults.read(store, stale.metadata()).passed()).isZero();
+    assertThat(store.testResponses().forIteration(current.id(),
+        goals.stream().map(TicketTestableGoalDbo::id).toList(), 1))
+        .allMatch(answer -> answer.result() == TestResult.PASSED
+            && answer.testedByUserId().equals("Reviewer"))
+        .extracting(TicketTestableGoalTestDbo::comment)
+        .containsExactlyInAnyOrder("Missing export", "No access");
   }
 
   private static TicketDbo manualTicket(TicketGitRepoStorage store, String title) {
