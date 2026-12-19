@@ -12,6 +12,23 @@ proposal: !<create>
     \ last worker finishes, then new AI requests pause so deployment can proceed.\
     \ Ordinary changes remain available until accepted AI operations finish. Open\
     \ pages preserve unsaved input and reconnect automatically without replaying mutations."
+publication:
+  revision: ""
+  result:
+    memoryId: "3a4e2f77-a7ab-35fd-8215-15a56e203cd7.md"
+    isFact: true
+    category:
+    - "workflow"
+    - "Board layout"
+    memorySummary: "Keep ordinary editing available during pending restarts."
+    memory: "Restart blocks new ticket runs on all boards. New AI requests pause for\
+      \ deployment once workers finish. Writes continue until AI drains. Pages keep\
+      \ drafts and auto-reconnect without replaying writes."
+    entryId: "81eb7df8-ccbb-360a-87c8-4ff006bab072"
+    title: "Keep ordinary editing available during pending restarts."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-19T22:42:17.089293800Z"
 origin:
   ticketId: "CA-261219-R37YCT"
   exchange: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"
