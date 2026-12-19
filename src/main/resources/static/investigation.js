@@ -14,8 +14,28 @@ const history = byId("history");
 const chatId = base.split("/").at(-1);
 const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const options = byId("ticket-options");
+const jump = byId("jump-bottom");
 let chat;
 let sending = false;
+let pinned = true;
+let preview;
+
+function follow() {
+  if (pinned) transcript.scrollTop = transcript.scrollHeight;
+  jump.hidden = pinned;
+}
+
+transcript.addEventListener("scroll", () => {
+  pinned = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 65;
+  jump.hidden = pinned;
+});
+jump.onclick = () => {
+  pinned = true;
+  follow();
+  transcript.focus({ preventScroll: true });
+};
+const resize = new ResizeObserver(follow);
+for (const node of [history, transcript, byId("typing")]) resize.observe(node);
 
 function error(message = "") {
   byId("chat-error").hidden = !message;
@@ -98,7 +118,8 @@ composer.onsubmit = async event => {
     text.value = "";
     pending.clear();
     byId("files").replaceChildren();
-    transcript.scrollTop = transcript.scrollHeight;
+    pinned = true;
+    follow();
   }
   text.readOnly = false;
   sending = false;
@@ -162,8 +183,21 @@ function message(author, html, raw, metrics = "") {
   return item;
 }
 
+function showPreview(update) {
+  if (!update.html) {
+    preview?.remove();
+    preview = null;
+  } else {
+    if (!preview) {
+      preview = message("Design", "", "");
+      preview.classList.add("chat-preview");
+    }
+    preview.querySelector(".chat-content").innerHTML = update.html;
+  }
+  follow();
+}
+
 function show(next) {
-  const stick = !chat || transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 65;
   chat = next;
   const latest = chat.history.at(-1);
   const busy = latest?.status === "RUNNING";
@@ -176,6 +210,7 @@ function show(next) {
   for (const control of byId("chat-menu").querySelectorAll("button")) control.disabled = busy;
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived;
+  preview = null;
   history.replaceChildren();
   if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
   const files = chat.history.flatMap(turn => turn.attachments);
@@ -205,13 +240,20 @@ function show(next) {
     }
   }
   byId("typing").textContent = chat.archived ? "Archived · Reopen to continue." : chat.progress;
-  if (stick) transcript.scrollTop = transcript.scrollHeight;
   observeReplies();
   diagrams(history);
+  showPreview(chat.preview);
 }
 
 const events = new EventSource(base + "/events");
 events.addEventListener("conversation", event => show(JSON.parse(event.data)));
+events.addEventListener("preview", event => {
+  const update = JSON.parse(event.data);
+  if (!update.attempt || update.attempt !== chat?.preview.attempt ||
+      update.revision <= chat.preview.revision) return;
+  chat.preview = update;
+  showPreview(update);
+});
 events.addEventListener("progress", event => { byId("typing").textContent = event.data; });
 events.onerror = () => { byId("typing").textContent = "Connection lost. Reconnecting…"; };
 window.addEventListener("pagehide", () => events.close());

@@ -50,8 +50,7 @@ class CodexCli {
       arguments.add("--model=" + choice.mode().modelName());
     }
     if (choice.effort() != null) {
-      final String effort = choice.effort() == AIEffort.EXTRA_HIGH
-          ? "xhigh" : choice.effort().name().toLowerCase(Locale.ROOT);
+      final String effort = effort(choice.effort());
       arguments.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
     }
     arguments.addAll(telemetry);
@@ -65,6 +64,10 @@ class CodexCli {
 
   ProcessBuilder appServer() {
     return command(List.of("app-server", "--listen", "stdio://"));
+  }
+
+  static String effort(AIEffort effort) {
+    return effort == AIEffort.EXTRA_HIGH ? "xhigh" : effort.name().toLowerCase(Locale.ROOT);
   }
 
   private ProcessBuilder command(List<String> arguments) {

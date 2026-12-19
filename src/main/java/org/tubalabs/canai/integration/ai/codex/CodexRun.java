@@ -73,7 +73,8 @@ final class CodexRun implements HarnessRun {
   @Override
   public synchronized void cancel() {
     if (stopping == null && child.isAlive()) {
-      stopping = CompletableFuture.runAsync(this::stopProcessTree, Thread::startVirtualThread);
+      stopping = CompletableFuture.runAsync(() -> stopProcessTree(child),
+          Thread::startVirtualThread);
     }
   }
 
@@ -98,7 +99,7 @@ final class CodexRun implements HarnessRun {
     }
   }
 
-  private void stopProcessTree() {
+  static void stopProcessTree(ProcessHandle child) {
     try {
       try {
         final List<ProcessHandle> descendants = child.descendants().toList();

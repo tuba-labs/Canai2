@@ -25,18 +25,30 @@ final class InvestigationStream {
     Thread.startVirtualThread(() -> {
       long seen = -1;
       long snapshot = -1;
+      long revision = -1;
+      String progress = "";
       try {
         while (!closed.get()) {
-          final Signal update = room.await(seen);
+          final Signal update = room.await(seen, snapshot);
           if (update.version() == seen) {
             emitter.send(SseEmitter.event().comment("keepalive"));
-          } else if (snapshot != update.snapshot() || update.progress().isEmpty()) {
+          } else if (update.chat().isPresent()) {
             snapshot = update.snapshot();
             emitter.send(SseEmitter.event().name("conversation")
-                .data(view.snapshot(board, room.read(), update.progress())));
+                .data(view.snapshot(board, update.chat().get(), update.progress(),
+                    update.preview())));
           } else {
-            emitter.send(SseEmitter.event().name("progress").data(update.progress()));
+            if (!progress.equals(update.progress())) {
+              emitter.send(SseEmitter.event().name("progress").data(update.progress()));
+            }
+            if (revision != update.preview().revision()) {
+              emitter.send(SseEmitter.event().name("preview").data(view.preview(update.preview())));
+              // Sample the newest complete prefix after each send, even for slow clients.
+              Thread.sleep(75);
+            }
           }
+          revision = update.preview().revision();
+          progress = update.progress();
           seen = update.version();
         }
       } catch (final NoSuchElementException removed) {

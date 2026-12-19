@@ -23,10 +23,14 @@
     </div>
   </header>
   <p id="chat-error" class="board-form-error" role="alert" hidden></p>
-  <section id="transcript" aria-label="Conversation" tabindex="0">
-    <div id="history"></div>
-    <div id="typing" role="status">Connecting…</div>
-  </section>
+  <div class="chat-scroll">
+    <section id="transcript" aria-label="Conversation" tabindex="0">
+      <div id="history"></div>
+      <div id="typing" role="status">Connecting…</div>
+    </section>
+    <button type="button" id="jump-bottom" class="secondary-action"
+            aria-controls="transcript" hidden>↓ Jump to bottom</button>
+  </div>
   <form id="composer" hidden>
     <div id="files"></div>
     <textarea name="text" aria-label="Message" maxlength="100000" rows="3"

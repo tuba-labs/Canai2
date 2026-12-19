@@ -28,6 +28,10 @@ public final class FixtureCodex {
 
   public static void main(String[] args) throws IOException, InterruptedException {
     final String mode = args[0];
+    if (mode.startsWith("server")) {
+      new FixtureServer(Path.of(args[1])).run(mode);
+      return;
+    }
     if (mode.equals("quota") || mode.equals("quota-only")) {
       accountQuota(mode.equals("quota"));
       return;
@@ -105,7 +109,7 @@ public final class FixtureCodex {
             + "\"cached_input_tokens\":4,\"output_tokens\":2}}");
   }
 
-  private static void waitForChild(Path directory) throws IOException, InterruptedException {
+  static void waitForChild(Path directory) throws IOException, InterruptedException {
     final Process child = command("child", directory)
         .redirectInput(ProcessBuilder.Redirect.INHERIT)
         .start();

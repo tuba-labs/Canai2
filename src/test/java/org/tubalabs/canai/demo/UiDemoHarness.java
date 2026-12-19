@@ -3,6 +3,7 @@ package org.tubalabs.canai.demo;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -16,6 +17,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.TokenCost;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 
 /** Supplies deterministic demo replies without starting an external process. */
 final class UiDemoHarness implements Harness {
@@ -67,9 +69,12 @@ final class UiDemoHarness implements Harness {
 
   @Override
   public HarnessRun start(HarnessRequest request) {
-    if (request.thread().isPresent() || request.prompt().contains("reply (investigation-v1)")) {
+    if (request.responseText().isPresent()) {
+      return chat(request, request.responseText().get());
+    }
+    if (request.thread().isPresent()) {
       request.progress().accept(new HarnessProgress(OptionalInt.empty(), "Checking the board"));
-      return new DemoRun(CompletableFuture.supplyAsync(() -> investigation(request),
+      return new DemoRun(CompletableFuture.supplyAsync(UiDemoHarness::suggestion,
           CompletableFuture.delayedExecutor(1200, TimeUnit.MILLISECONDS)));
     }
     if (request.access() == Access.REPOSITORY_CLEANUP) {
@@ -88,15 +93,41 @@ final class UiDemoHarness implements Harness {
     return true;
   }
 
-  private static HarnessResult investigation(HarnessRequest request) {
-    final boolean fork = request.thread().isPresent() && request.thread().get().fork();
-    final String message = fork ? "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
-        ", \"attachmentIds\":[], \"dependsOn\":[]}") + "]}" : """
-        {"answer":"**Board filters** can remember the last selection.\\n\\n```mermaid\\nflowchart LR\\n A[Select] --> B[Save] --> C[Restore]\\n```"}
-        """;
-    final UUID thread = fork ? UUID.randomUUID() : request.thread()
-        .map(value -> value.id()).orElseGet(UUID::randomUUID);
-    return new HarnessResult(message, Optional.of(ENGINE), Optional.empty(), Optional.of(thread));
+  private static HarnessRun chat(HarnessRequest request, HarnessRequest.ResponseText listener) {
+    request.progress().accept(new HarnessProgress(OptionalInt.empty(), "Checking the board"));
+    final List<String> parts = List.of(
+        "{\"answer\":\"**Board filters**",
+        " can remember the last selection.\\n\\n",
+        "1. Read the saved filter when opening the board.\\n",
+        "2. Check the category still exists.\\n",
+        "3. Restore the selection or show all tickets.\\n\\n",
+        "For example\\n\\n```js\\n",
+        "const filter = localStorage.getItem('filter');\\n",
+        "if (categories.includes(filter)) select(filter);\\n```\\n\\n",
+        "```mermaid\\nflowchart LR\\n",
+        " A[Select] --> B[Save] --> C[Restore]\\n",
+        "```\"}");
+    final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
+    final UUID thread = request.thread().map(value -> value.id()).orElseGet(UUID::randomUUID);
+    CompletableFuture<Void> gate = CompletableFuture.completedFuture(null);
+    for (final String part : parts) {
+      gate = gate.thenRunAsync(() -> {
+        if (!result.isDone()) {
+          listener.append("demo", part);
+        }
+      }, CompletableFuture.delayedExecutor(450, TimeUnit.MILLISECONDS));
+    }
+    gate.thenRunAsync(() -> result.complete(new HarnessResult(String.join("", parts),
+        Optional.of(ENGINE), Optional.of(new TokenUsage(180, OptionalLong.of(50), 90)),
+        Optional.of(thread))), CompletableFuture.delayedExecutor(800, TimeUnit.MILLISECONDS));
+    return new DemoRun(result);
+  }
+
+  private static HarnessResult suggestion() {
+    final String message = "{\"tickets\":[" + REWRITE.strip().replaceFirst("}$",
+        ", \"attachmentIds\":[], \"dependsOn\":[]}") + "]}";
+    return new HarnessResult(message, Optional.of(ENGINE), Optional.empty(),
+        Optional.of(UUID.randomUUID()));
   }
 
   private static HarnessResult result(String message) {

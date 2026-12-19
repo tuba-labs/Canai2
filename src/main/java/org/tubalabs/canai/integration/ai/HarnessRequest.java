@@ -13,7 +13,13 @@ public record HarnessRequest(
     @NonNull Path runDirectory,
     @NonNull Access access,
     @NonNull Consumer<HarnessProgress> progress,
-    @NonNull Optional<HarnessThread> thread) {
+    @NonNull Optional<HarnessThread> thread,
+    @NonNull Optional<ResponseText> responseText) {
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, Optional.empty());
+  }
+
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress) {
     this(choice, prompt, workspace, runDirectory, access, progress, Optional.empty());
@@ -30,5 +36,11 @@ public record HarnessRequest(
 
   public enum Access {
     READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP
+  }
+
+  /** Ordered, provisional text. A different message ID starts a new candidate response. */
+  @FunctionalInterface
+  public interface ResponseText {
+    void append(String messageId, String delta);
   }
 }

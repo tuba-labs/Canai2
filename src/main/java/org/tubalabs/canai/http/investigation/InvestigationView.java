@@ -9,6 +9,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
@@ -25,7 +26,12 @@ class InvestigationView {
   private final MarkdownRenderer markdown;
   private final ModelPricingService pricing;
 
-  Snapshot snapshot(BoardBaseDbo board, Conversation chat, String progress) {
+  PreviewView preview(Preview preview) {
+    return new PreviewView(preview.attempt().orElse(null), preview.revision(),
+        markdown.render(preview.answer()));
+  }
+
+  Snapshot snapshot(BoardBaseDbo board, Conversation chat, String progress, Preview preview) {
     final List<Message> history = chat.turns().stream().map(turn -> {
       final ExchangeDbo exchange = turn.attempt();
       final ChatLinks links = new ChatLinks(board, chat, exchange.commit());
@@ -39,7 +45,7 @@ class InvestigationView {
               .filter(PromotionDbo::published).toList(), metrics(exchange));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
-        chat.lastAnswer().isPresent(), history, progress);
+        chat.lastAnswer().isPresent(), history, progress, preview(preview));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -69,8 +75,11 @@ class InvestigationView {
     return tokens;
   }
 
+  record PreviewView(UUID attempt, long revision, String html) {
+  }
+
   record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
-                  List<Message> history, String progress) {
+                  List<Message> history, String progress, PreviewView preview) {
   }
 
   record Message(UUID id, String kind, String inputHtml, String input,
