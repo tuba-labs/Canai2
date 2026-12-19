@@ -42,6 +42,17 @@ final class TicketBoard implements TicketRecordStore {
     refresh();
   }
 
+  boolean checkpoint(IoSupplier<Boolean> operation) throws IOException {
+    if (!indexLock.writeLock().tryLock()) {
+      return false;
+    }
+    try {
+      return operation.get();
+    } finally {
+      indexLock.writeLock().unlock();
+    }
+  }
+
   void refresh() {
     indexLock.writeLock().lock();
     try {

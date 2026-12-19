@@ -109,6 +109,13 @@ For all UI changes, use the ui-design skill.
   `committed` marks completed publication. Preserve a copy, finish or reverse the
   recorded changes and directory move, then move the reviewed journal aside and refresh.
 
+Board synchronization checkpoints completed ticket and knowledge writes in the data
+checkout. The registration's optional `share-board-history.txt` must contain the exact
+registered repository URL to opt into remote publication. Every repository reader can
+then read historical tickets, uploads, exact exchanges, review decisions and paths in
+the prompts. Deletion leaves earlier commits intact. Keep this setting outside Git.
+Recover divergent board history manually, preserving both histories. Never force push.
+
 ## Prompt templates
 
 - Obtain board prompts through `BoardPromptManager.forBoard(board)`. Edit overrides through

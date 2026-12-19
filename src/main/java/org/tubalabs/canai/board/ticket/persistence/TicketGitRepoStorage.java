@@ -166,6 +166,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   /** Holds the ticket lock while the caller composes independent repository reads. */
+  /** Skip a busy board instead of inverting the ticket and knowledge lock order. */
+  public boolean checkpoint(IoSupplier<Boolean> operation) throws IOException {
+    return board.checkpoint(operation);
+  }
+
   public <T> T readConsistently(TicketId id, IoSupplier<T> operation) {
     return board.at(id, directory -> operation.get());
   }
