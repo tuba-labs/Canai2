@@ -55,6 +55,9 @@ record KnowledgePublisher(MemorySuggestionFiles files, MemoryService approved) {
     }
     knowledge.prepare(publication);
     final TicketDbo saved = store.beginManualTest(ticket);
+    if (!publication.eligible(store)) {
+      throw new KnowledgeConflict("The tested implementation changed before publication.");
+    }
     knowledge.publish(publication);
     return saved;
   }

@@ -48,10 +48,12 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
 
   @Override
   public synchronized void recover(TicketGitRepoStorage store) throws IOException {
-    for (final KnowledgePublicationDbo pending : files.knowledge().publications(false)) {
-      if (pending.eligible(store)) {
-        files.knowledge().publish(pending);
-        counts = null;
+    synchronized (approved) {
+      for (final KnowledgePublicationDbo pending : files.knowledge().publications(false)) {
+        if (pending.eligible(store)) {
+          files.knowledge().publish(pending);
+          counts = null;
+        }
       }
     }
   }
