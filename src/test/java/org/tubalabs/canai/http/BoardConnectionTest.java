@@ -21,6 +21,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,7 @@ import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class BoardConnectionTest {

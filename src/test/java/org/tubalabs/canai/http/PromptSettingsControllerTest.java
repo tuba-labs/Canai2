@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptReview;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptReview.Choice;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class PromptSettingsControllerTest {
