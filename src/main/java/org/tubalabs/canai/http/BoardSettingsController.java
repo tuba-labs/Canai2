@@ -36,7 +36,8 @@ class BoardSettingsController {
     final BoardBaseDbo board = findBoard(id);
     final ModelAndView page = settingsPage(board, session, HttpStatus.OK);
     try {
-      page.addObject("settingsForm", BoardSettingsForm.from(settings.loadActualSettings(board)));
+      final BoardSettingsForm form = BoardSettingsForm.from(settings.loadActualSettings(board));
+      page.addObject("settingsForm", form).addObject("savedTestingBranch", form.testingBranch());
     } catch (final IOException e) {
       log.error("Could not load settings for board {}", id, e);
       page.setStatus(HttpStatus.INTERNAL_SERVER_ERROR);

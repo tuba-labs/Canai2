@@ -4,15 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -62,6 +65,9 @@ import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuotaCache;
 import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
+import org.tubalabs.canai.integration.git.GitMcpInstallation;
+import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
+import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @SpringBootTest
@@ -80,6 +86,7 @@ class BoardSettingsControllerTest {
        "cached":"0.2","output":"42","source":"https://provider.example/pricing"}
       """;
   private static final String BOARD_SETTINGS = "/r/team/settings";
+  private static final String MCP = BOARD_SETTINGS + "/mcp";
 
   @TempDir
   static Path runtime;
@@ -92,6 +99,9 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   HarnessQuotaCache quotas;
+
+  @MockitoBean
+  GitMcpInstallation mcp;
 
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
@@ -114,6 +124,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
+        .andExpect(content().string(not(containsString("Codex MCP"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
@@ -188,7 +199,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
         .andReturn();
     assertThat(boardPage.getResponse().getContentAsString())
-        .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>");
+        .containsSubsequence("Local repository path", checkoutPath, ">Git branches</h2>",
+            "Deployment branch", "Codex MCP", "form=\"mcp-form\"", "Install MCP configuration",
+            "Save settings", "</form>", "id=\"mcp-form\"", "action=\"" + MCP + "/install\"");
     assertThat(settings.loadActualSettings(board)).isEmpty();
 
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
@@ -207,6 +220,7 @@ class BoardSettingsControllerTest {
             .param("withdrawTicketEngine.configured", "true")
             .param("withdrawTicketEngine.model", "gpt-6.2-sol"))
         .andExpect(redirectedUrl(BOARD_SETTINGS));
+    verifyNoInteractions(mcp);
     final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
         .testingBranch(Optional.of("integration/team"))
@@ -497,7 +511,50 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void inspectsSavedBranchesAndInstallsOnlyWithMatchingSubmission(
+      @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = registerBoard();
+    final Optional<BoardSettingsDbo> previous = settings.loadActualSettings(board);
+    final Path file = runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
+        .resolve("board-settings.yml");
+    try {
+      settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
+      final MvcResult page = mvc.perform(get(BOARD_SETTINGS))
+          .andExpect(content().string(containsString("id=\"mcp-branch\">test</code>")))
+          .andReturn();
+      final String revision = "a".repeat(40);
+      for (final State state : State.values()) {
+        when(mcp.inspect(any())).thenReturn(new Result(revision, state, ""));
+        mvc.perform(get(MCP)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.testing").value("test"))
+            .andExpect(jsonPath("$.deployment").value("deploy"))
+            .andExpect(jsonPath("$.result.state").value(state.name()))
+            .andExpect(jsonPath("$.result.revision").value(revision));
+      }
+      mvc.perform(submit(page, MCP + "/install").param("testing", "stale")
+              .param("deployment", "deploy").param("revision", revision))
+          .andExpect(jsonPath("$.result.state").value("ATTENTION"));
+      verify(mcp, never()).install(any(), any(), any());
+      when(mcp.install(any(), any(), any())).thenReturn(new Result(revision, State.CURRENT, ""));
+      mvc.perform(submit(page, MCP + "/install").param("testing", "test")
+              .param("deployment", "deploy").param("revision", revision))
+          .andExpect(jsonPath("$.result.state").value("CURRENT"));
+      verify(mcp).install(any(), eq(revision), any());
+    } finally {
+      if (previous.isPresent()) {
+        settings.saveBoardSettings(board, previous.orElseThrow());
+      } else {
+        Files.deleteIfExists(file);
+      }
+    }
+  }
+
+  @Test
   void rejectsWritesWithoutTheFormSession(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(post(MCP + "/install")).andExpect(status().isForbidden());
+    mvc.perform(get("/r/unknown/settings/mcp")).andExpect(status().isNotFound());
+    verifyNoInteractions(mcp);
     mvc.perform(post(APP_SAVE)).andExpect(status().isForbidden());
     mvc.perform(post(CODEX_SAVE)).andExpect(status().isForbidden());
     mvc.perform(post(BOARD_SETTINGS)).andExpect(status().isForbidden());

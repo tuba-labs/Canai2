@@ -771,6 +771,22 @@ h1 {
 }
 .settings-editor [aria-invalid="true"] { border-color: #b55a4e; }
 .settings-note.field-error { color: #8f352b; }
+.mcp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; }
+.mcp-actions button:disabled { opacity: .6; cursor: default; background: var(--surface); }
+#mcp-check {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: .86rem;
+  color: var(--green);
+  text-decoration: underline;
+  cursor: pointer;
+}
+#mcp-status code { overflow-wrap: anywhere; }
+#mcp-state { color: var(--ink); }
+#mcp-state[data-state="ATTENTION"] { color: #8f352b; }
+#mcp-state[data-state="CURRENT"] { color: var(--green); }
 #model-pricing { border-top: 1px solid var(--line); }
 .pricing-preview { grid-column: -2 / -1; }
 .pricing-preview progress { width: 100%; accent-color: var(--green); }

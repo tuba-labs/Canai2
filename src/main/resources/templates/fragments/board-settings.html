@@ -35,6 +35,33 @@
           </p>
         </div>
       </div>
+      <div class="settings-row">
+        <label class="settings-label" for="mcp-install">Codex MCP</label>
+        <div class="settings-control">
+          <div class="mcp-actions">
+            <button id="mcp-install" class="secondary-action" type="submit" form="mcp-form"
+                    aria-describedby="mcp-status mcp-help" disabled>Install MCP configuration</button>
+            <button id="mcp-check" type="button" disabled>Check status</button>
+          </div>
+          <div role="status" id="mcp-status" aria-atomic="true">
+            <p class="settings-note">
+              <strong id="mcp-state">Checking…</strong>
+              <code id="mcp-revision"></code>
+            </p>
+            <p class="settings-note" id="mcp-result" hidden></p>
+            <p class="settings-note" id="mcp-unsaved" hidden>Save or undo branch edits first.</p>
+          </div>
+          <p class="settings-note" id="mcp-help">
+            Installation commits and pushes <code>.codex/config.toml</code> to the saved testing
+            branch <code id="mcp-branch" th:text="${savedTestingBranch ?: '—'}"></code>.
+          </p>
+          <p class="settings-note">
+            For independent Codex sessions, trust the project and run Canai locally.
+            Set <code>CANAI_MCP_TOKEN</code> in the client environment using a short-lived
+            token from local JMX <code>BoardMcp.issue('<span th:text="${board.id}"></span>')</code>.
+          </p>
+        </div>
+      </div>
     </section>
     <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
       <h2 id="layout-title">Board layout</h2>
@@ -162,6 +189,14 @@
     <div class="settings-actions">
       <button class="primary-action" type="submit">Save settings</button>
     </div>
+  </form>
+  <form id="mcp-form" th:if="${boardOverrides and settingsReadFailed != true}" method="post"
+        th:action="@{/r/{id}/settings/mcp/install(id=${board.id})}"
+        th:data-inspect="@{/r/{id}/settings/mcp(id=${board.id})}">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <input type="hidden" name="testing">
+    <input type="hidden" name="deployment">
+    <input type="hidden" name="revision">
   </form>
 </div>
 
