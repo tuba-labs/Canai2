@@ -1,0 +1,14 @@
+ticketId: "CA-261219-6927PX"
+id: "a435b595-02da-4d24-b143-4e68064b2bce"
+successfullyCalled: true
+timestamp: "2026-12-19T20:39:48.8787782Z"
+tokenUse:
+  inputTokens: 3618526
+  cachedInputTokens: 3532727
+  outputTokens: 12397
+sessionId: "01a28ffd-ceae-7a70-93c8-eed4e652563f"
+timing:
+  elapsedMs: 684021
+  testMs: 96329
+  commandMs: 137725
+  modelMs: 410486
