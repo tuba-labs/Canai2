@@ -25,11 +25,12 @@ public class BoardTicketManager {
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
 
   public synchronized TicketGitRepoStorage forBoard(BoardBaseDbo board) throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
+    final Path checkout = boards.boardCheckoutDirectory(board);
     final TicketGitRepoStorage existing = stores.get(checkout);
     if (existing != null) {
       return existing;
     }
+    new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).tickets();
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
         () -> settings.loadTicketDefaults(board), documents);
     memories.suggestionsForBoard(board).recover(opened);
@@ -37,7 +38,7 @@ public class BoardTicketManager {
     return opened;
   }
 
-  /** Call after Git has changed the source checkout used by this board. */
+  /** Call after Git has changed the board data checkout. */
   public void refresh(BoardBaseDbo board) throws IOException {
     forBoard(board).refresh();
     memories.forBoard(board).refresh();

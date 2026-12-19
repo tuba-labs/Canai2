@@ -45,7 +45,8 @@ class TicketImplementation {
     final PromptWork context = PromptWork.builder().progress(history.progress(execution, ticket))
         .targetRef(checkout.reworkTarget())
         .reason(rework.flatMap(id -> execution.store().executionExplanation(ticket.id(), id)))
-        .boardCheckout(Optional.of(board.toString())).sourceRef(Optional.of(checkout.head()))
+        .boardCheckout(Optional.of(execution.store().checkout().toString()))
+        .sourceRef(Optional.of(checkout.head()))
         .build();
     hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, directory, context);
     TicketExecution.checkInterrupted();

@@ -5,7 +5,9 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,7 @@ import org.tubalabs.canai.integration.git.GitRemote;
 public class BoardBaseService {
   private final BoardBaseStore store;
   private final BoardGitAccess git;
+  private final Map<Path, String> checked = new HashMap<>();
 
   public Path boardsDirectory() {
     return store.directory();
@@ -47,7 +50,10 @@ public class BoardBaseService {
       }
       git.createBoard(board, source, data);
     }
-    git.verifyBoard(board, data);
+    if (!board.gitPath().equals(checked.get(data))) {
+      git.verifyBoard(board, data);
+      checked.put(data, board.gitPath());
+    }
     if (!Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
       Files.createFile(marker);
     }

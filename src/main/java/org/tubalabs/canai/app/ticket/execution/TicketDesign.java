@@ -26,7 +26,8 @@ class TicketDesign {
       throws IOException {
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
     final PromptWork work = PromptWork.builder().progress(history.progress(execution, ticket))
-        .sourceRef(Optional.of(checkout.base())).boardCheckout(Optional.of(board.toString()))
+        .sourceRef(Optional.of(checkout.base()))
+        .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .build();
     final Path directory = checkout.directory();
     hooks.run(execution, TicketHook.BEGIN_DESIGN, entry, directory, work);
