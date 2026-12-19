@@ -84,25 +84,31 @@ public final class InvestigationStore {
       final Card cached = summaries.get(id);
       cards.add(cached == null ? summarize(header(id)) : cached);
     }
-    return cards.stream().sorted(Comparator.comparing(Card::activity).reversed()).toList();
+    return cards.stream().sorted(Comparator
+        .comparing((Card card) -> !card.item().archived() && card.answers().isEmpty())
+        .thenComparing(Card::activity, Comparator.reverseOrder())
+        .thenComparing(card -> card.item().id())).toList();
   }
 
   private Card summarize(InvestigationDbo item) throws IOException {
     final List<TurnDbo> turns = messages.list(item.id());
     final List<UUID> answers = new ArrayList<>();
-    Instant activity = item.modified();
+    Instant archiveActivity = item.modified();
+    Instant lastAnswer = item.created();
     boolean running = false;
     for (final TurnDbo turn : turns) {
       final ExchangeDbo exchange = exchanges.latest(turn);
       final Instant last = exchange.completed().orElse(exchange.started());
-      if (last.isAfter(activity)) {
-        activity = last;
+      if (last.isAfter(archiveActivity)) {
+        archiveActivity = last;
       }
       running = exchange.status() == Status.RUNNING;
       if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
+        lastAnswer = exchange.completed().orElse(lastAnswer);
       }
     }
+    final Instant activity = item.archived() ? archiveActivity : lastAnswer;
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers));
     if (!running) {
       summaries.put(item.id(), card);
