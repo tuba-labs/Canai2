@@ -1,0 +1,1 @@
+An existing board migrates active and archived tickets with matching IDs, versions, child records, timestamps and attachment bytes.

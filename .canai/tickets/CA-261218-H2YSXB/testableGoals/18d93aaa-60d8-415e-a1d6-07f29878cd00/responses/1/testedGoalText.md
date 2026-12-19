@@ -1,0 +1,1 @@
+A fresh board checkout restores synchronized tickets and knowledge with consistent associations and the agreed attachment and exchange policy.

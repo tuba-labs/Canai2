@@ -1,0 +1,1 @@
+Completed ticket and knowledge edits produce recoverable board branch history without advancing testing or deployment branches.

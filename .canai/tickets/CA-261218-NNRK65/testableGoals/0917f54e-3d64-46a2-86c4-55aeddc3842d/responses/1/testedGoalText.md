@@ -1,0 +1,1 @@
+A board checkout failure reports an actionable problem without overwriting the source checkout or existing board data.

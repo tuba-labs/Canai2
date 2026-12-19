@@ -1,0 +1,1 @@
+An agent can retrieve a ticket's design, human comments, interview answers, test results and transition history on demand.

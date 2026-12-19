@@ -1,0 +1,1 @@
+Partial answers are kept in memory and do not create incremental response files, advance the completed conversation or affect unseen-answer counts.

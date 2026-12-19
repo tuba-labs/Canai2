@@ -1,0 +1,1 @@
+Existing pending, accepted and rejected suggestions retain their state, history and originating ticket.

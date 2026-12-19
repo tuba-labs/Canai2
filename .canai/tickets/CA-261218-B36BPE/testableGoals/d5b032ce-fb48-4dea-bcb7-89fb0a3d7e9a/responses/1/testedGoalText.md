@@ -1,0 +1,1 @@
+An unknown ID or unauthorized board request produces a controlled response without disclosing another board's data.

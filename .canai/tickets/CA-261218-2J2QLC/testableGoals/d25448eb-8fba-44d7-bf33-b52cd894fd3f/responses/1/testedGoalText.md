@@ -1,0 +1,1 @@
+A successful response produces exactly one completed answer matching the validated final response, with working repository links, attachments, Mermaid diagrams, copy controls and available metrics.

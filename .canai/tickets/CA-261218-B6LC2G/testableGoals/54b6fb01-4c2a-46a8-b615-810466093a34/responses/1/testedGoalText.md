@@ -1,0 +1,1 @@
+Lessons never contribute to pending Product knowledge review counts.

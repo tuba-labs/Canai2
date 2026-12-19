@@ -1,0 +1,1 @@
+Product knowledge, Lessons and ticket registration present the same category catalog.

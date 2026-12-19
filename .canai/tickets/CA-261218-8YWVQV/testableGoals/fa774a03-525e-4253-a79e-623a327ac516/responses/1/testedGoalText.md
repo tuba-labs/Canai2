@@ -1,0 +1,1 @@
+Recovering after a successful Git publication or retrying the same implementation does not duplicate lessons or proposals.

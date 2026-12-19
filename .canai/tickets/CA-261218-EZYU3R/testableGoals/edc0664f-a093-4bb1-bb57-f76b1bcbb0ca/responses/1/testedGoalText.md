@@ -1,0 +1,1 @@
+Existing archive recovery, upload preservation and prompt line-ending integration checks pass against the board checkout.

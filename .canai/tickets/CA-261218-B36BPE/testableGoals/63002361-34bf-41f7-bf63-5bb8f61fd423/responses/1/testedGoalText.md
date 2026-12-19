@@ -1,0 +1,1 @@
+Looking up a valid ID returns the complete entry with its correct kind, categories and available provenance.

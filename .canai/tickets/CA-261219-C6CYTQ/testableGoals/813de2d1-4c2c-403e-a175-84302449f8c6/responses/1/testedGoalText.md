@@ -1,0 +1,1 @@
+Independent siblings can run within existing parallelism limits. A join waits for both siblings and blocked tickets use no slots.

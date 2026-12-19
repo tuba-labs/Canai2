@@ -1,0 +1,1 @@
+Product knowledge changes are persisted in the board checkout without modifying application source.

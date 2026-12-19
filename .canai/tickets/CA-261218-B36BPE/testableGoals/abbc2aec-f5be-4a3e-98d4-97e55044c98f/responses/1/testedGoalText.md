@@ -1,0 +1,1 @@
+A request pinned to an earlier knowledge revision retrieves the matching historical content after a later edit.

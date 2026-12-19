@@ -1,0 +1,1 @@
+Existing unrelated project settings and other MCP server registrations remain intact.

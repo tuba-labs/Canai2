@@ -1,0 +1,1 @@
+Using the action on an unconfigured repository commits and pushes only the required MCP configuration to the saved testing branch.

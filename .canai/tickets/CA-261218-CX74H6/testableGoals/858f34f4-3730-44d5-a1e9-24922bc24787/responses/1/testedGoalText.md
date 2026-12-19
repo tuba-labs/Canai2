@@ -1,0 +1,1 @@
+A lesson retains its originating ticket and source revision across a restart when those values are available.

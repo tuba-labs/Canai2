@@ -1,0 +1,1 @@
+Codex progress messages appear during a structured operation before the final reply arrives.

@@ -1,0 +1,1 @@
+A lesson can be created, retrieved, updated and deleted using its stable ID.

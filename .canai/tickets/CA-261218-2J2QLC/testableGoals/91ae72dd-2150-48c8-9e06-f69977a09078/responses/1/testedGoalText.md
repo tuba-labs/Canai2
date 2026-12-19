@@ -1,0 +1,1 @@
+Automated tests cover incremental decoding, rapid updates, reconnects, cancellation, retries, invalid responses and thread continuity using offline fixtures without consuming agent tokens.

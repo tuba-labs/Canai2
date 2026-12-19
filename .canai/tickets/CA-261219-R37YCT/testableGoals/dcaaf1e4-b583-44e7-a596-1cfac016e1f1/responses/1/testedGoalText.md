@@ -1,0 +1,1 @@
+The final restart stage rejects new mutations with HTTP 503 while completing previously admitted writes and outstanding harness cancellations before shutdown. Read-only requests remain available until shutdown.

@@ -1,0 +1,1 @@
+Automated concurrency, lifecycle, authorisation, prompt and progress tests run offline using fixtures or test doubles without consuming agent tokens.

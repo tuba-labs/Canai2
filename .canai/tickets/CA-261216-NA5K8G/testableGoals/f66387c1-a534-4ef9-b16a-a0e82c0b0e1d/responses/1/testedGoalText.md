@@ -1,0 +1,1 @@
+Each user-initiated synchronous Codex operation, including AI rewrite, displays a progress bar while awaiting completion.

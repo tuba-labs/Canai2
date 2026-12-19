@@ -1,0 +1,1 @@
+Testing and deployment branch settings reject canai-board.

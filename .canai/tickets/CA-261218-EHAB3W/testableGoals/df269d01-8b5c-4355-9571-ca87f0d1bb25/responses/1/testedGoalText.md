@@ -1,0 +1,1 @@
+After the corresponding merge, a Product knowledge proposal enters human review and a Lesson becomes available automatically.

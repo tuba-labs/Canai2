@@ -1,0 +1,1 @@
+The deployment branch, board branch and existing ticket workspace revisions remain unchanged by the action.

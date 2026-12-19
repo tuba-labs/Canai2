@@ -1,0 +1,1 @@
+Board settings contains a clearly labelled MCP installation action showing the saved testing branch and current installation state.

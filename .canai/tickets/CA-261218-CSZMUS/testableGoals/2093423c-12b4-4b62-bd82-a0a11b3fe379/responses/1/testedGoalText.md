@@ -1,0 +1,1 @@
+A missing legacy target remains associated with its ticket and appears in Problems.

@@ -1,0 +1,1 @@
+The board exposes Knowledge with clearly distinguishable Product knowledge and Lessons views.

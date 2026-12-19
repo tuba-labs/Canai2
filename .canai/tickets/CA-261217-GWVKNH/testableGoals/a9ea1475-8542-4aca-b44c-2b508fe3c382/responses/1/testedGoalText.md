@@ -1,0 +1,1 @@
+The Manual test column displays “Approve all” immediately before “Release Candidate” and provides a checkbox for each ticket.

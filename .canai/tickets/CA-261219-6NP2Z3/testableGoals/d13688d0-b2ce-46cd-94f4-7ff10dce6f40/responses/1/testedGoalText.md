@@ -1,0 +1,1 @@
+A waiting ticket displays its resource wait status and queue position without requiring agent-generated progress messages or changing persisted workflow state.

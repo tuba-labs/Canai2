@@ -1,0 +1,1 @@
+Both initial and resumed implementation prompts describe Product knowledge and Lessons with distinct examples and authority.

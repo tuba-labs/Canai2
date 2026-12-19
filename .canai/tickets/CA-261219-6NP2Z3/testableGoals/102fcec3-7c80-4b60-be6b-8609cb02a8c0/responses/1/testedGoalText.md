@@ -1,0 +1,1 @@
+Increasing capacity admits eligible waiting workers. Decreasing capacity allows existing holders to finish and prevents further grants until capacity is available.
