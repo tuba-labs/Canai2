@@ -1,0 +1,18 @@
+id: "d6377985-6b69-322d-9841-1ead0ef8008e"
+sequence: 14
+ticket: "CA-261219-A34F85"
+proposal: !<create>
+  filename: "2f895f45-254e-3588-b734-04066f94519e.md"
+  categories:
+  - "workflow"
+  content: "New investigations use the app's Investigation engine unless the board\
+    \ overrides it. Users can change model and effort before the first message. Keep\
+    \ that conversation's engine across retries and follow-ups so later settings changes\
+    \ do not disrupt the saved session. Investigation choices leave ticket Design\
+    \ and Implementation settings unchanged."
+origin:
+  ticketId: "CA-261219-A34F85"
+  exchange: "e53975e5-8362-4a4d-9f92-4a3a21c553b3"
+  source: "0c204a27509d6947644a8f31f8a464b0b42c30e5"
+summary: "Investigation engine selection stays independent of ticket engines"
+entryId: "66abda55-a4c2-3e82-be33-c54b4d3160d5"

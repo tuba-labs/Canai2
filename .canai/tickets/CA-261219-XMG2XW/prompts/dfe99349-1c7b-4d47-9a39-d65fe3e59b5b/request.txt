@@ -1,0 +1,158 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261219-XMG2XW"
+title: "Show context window usage after investigation answers and support manual compaction"
+description: |-
+  ## Objective
+
+  Help users manage long investigations by showing how much of the model's context window is occupied after each answer and allowing them to compact the active conversation without losing visible history.
+
+  ## Context usage
+
+  Display a compact footer beneath every completed investigation answer, for example `Context 84,200 / 258,400 tokens · 33% used`.
+
+  Capture and persist the context measurement associated with each answer. Historical answers retain their original measurements across subsequent turns, compaction and page reloads.
+
+  Use the following presentation thresholds as proposed defaults:
+
+  - Below 70% — subtle, neutral indicator.
+  - From 70% to below 90% — amber indicator.
+  - At least 90% — prominent warning suggesting compaction.
+
+  Provide an accessible explanation that context can include instructions, conversation history, repository content and tool results. Keep the footer compact and usable on narrow screens.
+
+  ## Manual compaction
+
+  Offer a single **Compact context** button alongside the latest context indicator when the investigation is active, idle and the selected engine supports native compaction.
+
+  Use Codex's native `thread/compact/start` operation on the existing investigation thread. Show progress using the existing investigation progress presentation. Prevent concurrent questions, ticket generation and duplicate compaction requests while compaction is running.
+
+  Wait for the engine to report completion before marking the operation successful. Insert a persistent, visually distinct event in the conversation, such as `Context compacted · 82% → 19%`, using before and after measurements when available. If the engine does not immediately supply a fresh measurement, report completion without inventing a result or presenting the previous measurement as current.
+
+  Preserve the complete visible conversation, attachments, historical exchanges, repository references and ticket proposal history. Subsequent questions and ticket generation must continue from the compacted investigation context.
+
+  Report failures clearly and restore the available investigation actions when the operation ends. Preserve existing history and avoid recording unsuccessful operations as successful compactions.
+
+  ## Technical considerations
+
+  The existing CodexTurnUsage calculates token consumption across model calls within a turn. Those counters are unsuitable for determining context occupancy. Introduce separate optional context telemetry through the harness result, investigation persistence and presentation layers. Preserve existing token accounting and compatibility with older investigations.
+
+  Verify the semantics and availability of context occupancy, effective window capacity and post-compaction telemetry in the supported Codex App Server version. Distinguish estimates from authoritative measurements. When reliable data is unavailable, display an unavailable state without fabricating percentages or assuming a model-specific capacity.
+
+  Extend the harness contract with optional native compaction support, keeping Codex-specific protocol handling inside the adapter. Integrate with the existing investigation execution lifecycle, session ownership, progress reporting and concurrency controls. Keep investigation execution read-only with respect to the source repository.
+
+  ## Scope exclusions
+
+  Leave automatic compaction policy to the engine. Do not introduce Canai-managed automatic thresholds, custom compaction instructions, editable summaries, fresh-session creation, target compression percentages or message retention controls in this iteration.
+
+  ## Verification
+
+  Use synthetic Codex protocol fixtures and test doubles for automated coverage. Verify persisted investigation compatibility, presentation and operation lifecycle without consuming agent tokens. Run the relevant unit, architecture, style and targeted investigation integration checks.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261219-XMG2XW"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "Board layout"
+- "workflow"
+testableGoals:
+- "Each completed investigation answer with valid context telemetry displays occupied tokens, effective capacity and percentage used."
+- "The indicator changes presentation at 70% and 90%, with an explicit compaction suggestion at 90% or above."
+- "A turn containing multiple model calls displays context occupancy independently of aggregate turn token consumption, and existing token accounting remains unchanged."
+- "Historical context measurements survive reloads, later answers and compaction without being overwritten."
+- "Older investigations and engines lacking reliable context telemetry remain readable without misleading percentages or fabricated capacities."
+- "Compact context is available only for an idle, active investigation with a resumable thread and a supporting engine."
+- "Manual compaction targets the existing investigation thread, displays progress and prevents overlapping conversation operations or duplicate submissions."
+- "Successful compaction creates a persistent conversation event with before and after measurements when available, and correctly handles missing post-compaction telemetry."
+- "All existing visible answers, attachments, repository references and ticket proposals remain accessible after compaction."
+- "The next investigation question resumes the compacted thread, and ticket drafting forks from the compacted conversation without replacing the investigation session."
+- "Failed or interrupted compaction reports its outcome, preserves conversation history and restores appropriate actions without recording a false success."
+- "The context footer, warning and compaction control remain accessible and usable on desktop and narrow screens."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references:
+  - id: "a7b4c46c-3fc3-3aed-8ed0-24918e011544"
+    summary: "MCP installation status describes repository configuration independently of client authentication."
+lessons:
+  references:
+  - id: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+    summary: "Preserve usable widths when moving CSS limits to page containers"
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Calculate Codex App Server usage from cumulative counters across resumed turns."
+  - id: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+    summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps coincide"
+  - id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+    summary: "Read existing ticket evidence before opening the write journal"
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "6901cca4-8b40-336a-aff4-a851aa31c592"
+    summary: "Resolve cancellation failures before ordinary execution blockers"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "1 hour"
+lastEditedAgo: "5 seconds"
+
+operation:
+  progress: null
+  sourceRef: "0a2047c13d1385d6bbdff6216f18efece2406353"
+  targetRef: "5c90dc24c9eb7887d382e5000433aa584a42bd56"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+
