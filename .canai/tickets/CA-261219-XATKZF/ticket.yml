@@ -1,9 +1,9 @@
 id: "CA-261219-XATKZF"
-version: 2
+version: 4
 title: "Allow setting model and effort in new investigations"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

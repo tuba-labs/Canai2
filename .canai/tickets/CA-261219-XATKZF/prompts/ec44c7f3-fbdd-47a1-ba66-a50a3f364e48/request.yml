@@ -1,0 +1,10 @@
+ticketId: "CA-261219-XATKZF"
+id: "ec44c7f3-fbdd-47a1-ba66-a50a3f364e48"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T12:48:36.3962298Z"
+contextRevision: "108d750538fbe512b83a62fd42c63116ca74e29f"
