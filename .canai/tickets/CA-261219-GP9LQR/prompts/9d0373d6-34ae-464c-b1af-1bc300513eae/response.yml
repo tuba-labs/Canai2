@@ -1,0 +1,13 @@
+ticketId: "CA-261219-GP9LQR"
+id: "9d0373d6-34ae-464c-b1af-1bc300513eae"
+successfullyCalled: true
+timestamp: "2026-12-19T17:02:15.2652271Z"
+tokenUse:
+  inputTokens: 1062437
+  cachedInputTokens: 1024638
+  outputTokens: 2563
+timing:
+  elapsedMs: 433685
+  testMs: 352100
+  commandMs: 8946
+  modelMs: 60211
