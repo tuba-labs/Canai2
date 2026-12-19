@@ -1,0 +1,17 @@
+id: "8cb107b9-2105-32c9-8a1e-15212e9dbdef"
+sequence: 25
+ticket: "CA-261219-EWJULH"
+proposal: !<create>
+  filename: "7ca5c9c4-cea4-32fb-8307-33e4ffb8cdb0.md"
+  categories:
+  - "workflow"
+  content: "Ask AI discusses one specific question or failed attempt. Advice never\
+    \ submits answers, retries work or advances the ticket. Only explicit human actions\
+    \ change workflow state. An interrupted or uncertain advice request requires a\
+    \ new user message before another submission."
+origin:
+  ticketId: "CA-261219-EWJULH"
+  exchange: "22f140df-fa78-46b1-9ce7-995cd681a647"
+  source: "24de4ae15f6b57ef5c92e8bc0f2692a9d0f3be0b"
+summary: "Needs input advice remains separate from workflow decisions."
+entryId: "0031d298-a9f8-3c82-bccd-6960ea93c187"

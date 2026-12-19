@@ -1,0 +1,15 @@
+entryId: "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4"
+summary: "Distinguish rejected conversation setup from uncertain model submission."
+content: "Allow one fresh conversation fallback when the provider explicitly rejects\
+  \ a fork before turn submission. Once writing the turn request begins, a disconnect\
+  \ leaves delivery uncertain. Preserve the attempt without automatic replay and require\
+  \ a new user message. Bind resume eligibility to the last locally validated exchange\
+  \ and consume it before continuing. Test rejected forks, disconnects after submission\
+  \ and failed follow-ups separately."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-EWJULH"
+  exchange: "22f140df-fa78-46b1-9ce7-995cd681a647"
+  source: "24de4ae15f6b57ef5c92e8bc0f2692a9d0f3be0b"
+revision: "22f140df-fa78-46b1-9ce7-995cd681a647"
