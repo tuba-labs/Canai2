@@ -1,0 +1,9 @@
+ticketId: "CA-261219-R37YCT"
+id: "6fe4b67b-ec94-3223-a228-af50a48f7202"
+source: "7f386b688a761fbc383de7d1d133c89091a63709"
+inputs:
+  sourceBranch: "canai/CA-261219-R37YCT"
+  source: "7f386b688a761fbc383de7d1d133c89091a63709"
+  targetBranch: "test"
+  target: "4a904e631de647fcda03c3e09db91a10b8d42892"
+knowledgeExchange: "f2ad1153-3bd0-4b3d-af5d-0afa16ca94e7"
