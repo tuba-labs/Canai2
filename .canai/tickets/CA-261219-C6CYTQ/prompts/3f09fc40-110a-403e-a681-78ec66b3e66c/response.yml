@@ -1,0 +1,13 @@
+ticketId: "CA-261219-C6CYTQ"
+id: "3f09fc40-110a-403e-a681-78ec66b3e66c"
+successfullyCalled: true
+timestamp: "2026-12-19T12:20:33.1691715Z"
+tokenUse:
+  inputTokens: 593959
+  cachedInputTokens: 565210
+  outputTokens: 1578
+timing:
+  elapsedMs: 253070
+  testMs: 192107
+  commandMs: 1228
+  modelMs: 52386

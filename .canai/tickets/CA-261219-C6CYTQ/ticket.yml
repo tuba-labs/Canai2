@@ -1,9 +1,8 @@
 id: "CA-261219-C6CYTQ"
-version: 11
+version: 12
 title: "Enforce ticket dependencies when scheduling work from investigations"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: false
 created: "2026-12-19T01:15:00.2491913Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

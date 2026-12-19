@@ -1,8 +1,9 @@
 id: "CA-261219-9BTZPL"
-version: 1
+version: 2
 title: "Automatically rework merge build conflicts once before requesting human intervention"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -11,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T11:41:33.5389951Z"
 responseVersion: 0

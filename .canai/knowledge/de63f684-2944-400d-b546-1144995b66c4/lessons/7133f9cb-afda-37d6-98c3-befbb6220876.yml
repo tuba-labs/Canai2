@@ -1,0 +1,14 @@
+entryId: "7133f9cb-afda-37d6-98c3-befbb6220876"
+summary: "Preserve investigation draft edits across promotion updates"
+content: "Promotion receipts and interrupted reviews contribute to the investigation\
+  \ revision. When only receipts change, update registered cards, prerequisite availability\
+  \ and editor URLs in place. Preserve remaining checkbox selections and reviewed\
+  \ dependency numbers. Rebuild the review when an interrupted batch appears or finishes.\
+  \ Test sibling registration while another suggestion has unsaved options."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-C6CYTQ"
+  exchange: "de63f684-2944-400d-b546-1144995b66c4"
+  source: "1c82ce20889524a9b3ddcab80ba0bee53c0d08b5"
+revision: "de63f684-2944-400d-b546-1144995b66c4"
