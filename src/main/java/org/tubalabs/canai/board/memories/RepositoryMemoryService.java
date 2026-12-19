@@ -21,7 +21,8 @@ final class RepositoryMemoryService implements MemoryService {
 
   @Override
   public synchronized Optional<MemoryDbo> find(String memoryId) {
-    return cache.find(files.path(memoryId));
+    return cache.find(files.path(memoryId)).or(() -> cache.all().stream()
+        .filter(entry -> entry.entryId().toString().equals(memoryId)).findFirst());
   }
 
   @Override
@@ -36,7 +37,9 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized void saveMemory(MemoryDbo input) {
     final Path file = files.path(input.memoryId());
     final String filename = cache.find(file).map(MemoryDbo::memoryId).orElse(input.memoryId());
-    final MemoryDbo memory = MemoryFile.prepare(input, filename);
+    final MemoryDbo prepared = MemoryFile.prepare(input, filename);
+    final MemoryDbo memory = cache.find(file).map(existing -> prepared.toBuilder()
+        .entryId(existing.entryId()).title(existing.title()).build()).orElse(prepared);
     try {
       publish(file, memory);
     } catch (final IOException e) {

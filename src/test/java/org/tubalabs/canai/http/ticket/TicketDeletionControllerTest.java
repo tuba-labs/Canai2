@@ -62,6 +62,9 @@ import org.tubalabs.canai.integration.git.GitTicketRefs.Origin;
 @SpringBootTest
 @AutoConfigureMockMvc
 class TicketDeletionControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout git;
+
   private static final EngineChoice ENGINE =
       new EngineChoice("fixture", new AIModel("sample"), AIEffort.HIGH);
 
@@ -122,7 +125,8 @@ class TicketDeletionControllerTest {
     mvc.perform(submit(confirmation, url, ticket.version()))
         .andExpect(redirectedUrl(boardUrl(board)));
 
-    assertThat(checkout.resolve(".canai/tickets").resolve(ticket.id().value())).doesNotExist();
+    assertThat(store.checkout().resolve(".canai/tickets").resolve(ticket.id().value()))
+        .doesNotExist();
     assertThat(store.tickets().find(ticket.id())).isEmpty();
     all.refresh(boards.find(board).orElseThrow());
     assertThat(store.history().archiveMonths()).isEmpty();
@@ -253,6 +257,7 @@ class TicketDeletionControllerTest {
         gitPath: https://example.com/%s.git
         """.formatted(id, id));
     Files.createDirectory(board.resolve("checkout"));
+    Files.createDirectory(board.resolve("board"));
     final BoardBaseDbo registered = boards.find(id).orElseThrow();
     return all.forBoard(registered);
   }

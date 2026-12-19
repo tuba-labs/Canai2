@@ -16,6 +16,19 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 /** Import before opening a store. Originals and the completion receipt stay outside board Git. */
 record BoardDataImport(Path source, Path data) {
+  void knowledge() throws IOException {
+    final Path receipt = data.resolveSibling(".knowledge-migrated");
+    if (Files.isRegularFile(receipt, NOFOLLOW_LINKS)) {
+      return;
+    }
+    final Path to = root(data);
+    copy(root(source).resolve("memories"), to.resolve("memories"));
+    for (final String collection : List.of("memory-suggestions", "knowledge")) {
+      copy(root(source.getParent()).resolve(collection), to.resolve(collection));
+    }
+    Files.createFile(receipt);
+  }
+
   void tickets() throws IOException {
     final Path receipt = data.resolveSibling(".tickets-migrated");
     if (Files.isRegularFile(receipt, NOFOLLOW_LINKS)) {

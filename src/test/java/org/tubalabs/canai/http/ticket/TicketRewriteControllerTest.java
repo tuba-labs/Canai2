@@ -79,6 +79,9 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 @SpringBootTest
 @AutoConfigureMockMvc
 class TicketRewriteControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout git;
+
   private static final EngineChoice ENGINE = new EngineChoice("codex", null, null);
   private static final TokenUsage USAGE = new TokenUsage(17, OptionalLong.empty(), 9);
   private static final String REPLY = """
@@ -114,6 +117,7 @@ class TicketRewriteControllerTest {
     Files.writeString(dir.resolve("settings.yml"),
         "id: " + id + "\nname: Rewrite board\ngitPath: https://example.com/project.git\n");
     Files.createDirectory(dir.resolve("checkout"));
+    Files.createDirectory(dir.resolve("board"));
     board = boards.find(id).orElseThrow();
     store = tickets.forBoard(board);
     url = "/r/" + id + "/tickets";

@@ -52,7 +52,8 @@ For all UI changes, use the ui-design skill.
   `memories` and `testableGoals`. Use stable YAML fields and canonical status names.
   Store free-form text in adjacent UTF-8 files. Each ticket's `.gitattributes`
   preserves exact content and upload bytes across Git line-ending conversions.
-- Resolve attachments by ticket and attachment ID. Memory associations refer to the
+- Resolve attachments by ticket and attachment ID. Product knowledge lives in the board
+  checkout. Its UUID stays with the entry across title and file renames. Legacy links refer to the
   catalog filename or category name. Their directory UUID derives from the full
   ticket ID, the type of link and that catalog identifier.
   Store explicitly created board categories in `.canai/memories/.categories.yml`

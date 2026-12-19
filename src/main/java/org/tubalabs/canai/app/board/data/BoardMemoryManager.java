@@ -14,7 +14,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
-/** Opens one memory service per source checkout. */
+/** Board-scoped Product knowledge catalog and human review queue. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -42,29 +42,29 @@ public class BoardMemoryManager {
   }
 
   public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
-    return memories(checkout);
+    return memories(board, boards.boardCheckoutDirectory(board));
   }
 
   public synchronized MemorySuggestionService suggestionsForBoard(BoardBaseDbo board)
       throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
+    final Path checkout = boards.boardCheckoutDirectory(board);
     final MemorySuggestionService existing = suggestions.get(checkout);
     if (existing != null) {
       return existing;
     }
     final MemorySuggestionService loaded =
-        MemorySuggestionService.open(checkout.getParent(), memories(checkout));
+        MemorySuggestionService.open(checkout, memories(board, checkout));
     suggestions.put(checkout, loaded);
     return loaded;
   }
 
-  private MemoryService memories(Path checkout) throws IOException {
+  private MemoryService memories(BoardBaseDbo board, Path checkout) throws IOException {
     final MemoryService existing = services.get(checkout);
     if (existing != null) {
       return existing;
     }
-    final MemoryService loaded = MemoryService.open(checkout);
+    new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).knowledge();
+    final MemoryService loaded = MemoryService.products(checkout);
     services.put(checkout, loaded);
     return loaded;
   }

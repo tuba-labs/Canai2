@@ -39,6 +39,9 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 @SpringBootTest
 @AutoConfigureMockMvc
 class PromptSettingsControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout git;
+
   private static final String APP = "/settings/prompts";
   private static final String BOARD = "/r/team/settings/prompts";
   private static final PromptType TYPE = PromptType.TICKET_REWRITE;
@@ -58,6 +61,7 @@ class PromptSettingsControllerTest {
       @Autowired AppPromptService app) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: team
         name: Team

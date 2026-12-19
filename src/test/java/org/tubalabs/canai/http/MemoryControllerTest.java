@@ -45,6 +45,9 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 @SpringBootTest
 @AutoConfigureMockMvc
 class MemoryControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout git;
+
   private static final String MEMORIES = "/r/team/memories";
   @TempDir
   static Path runtime;
@@ -62,6 +65,7 @@ class MemoryControllerTest {
       @Autowired BoardMemoryManager memories) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: team
         name: Team
@@ -102,6 +106,7 @@ class MemoryControllerTest {
       @Autowired BoardTicketManager manager) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/review/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: review
         name: Review
@@ -158,6 +163,7 @@ class MemoryControllerTest {
     final String library = "/r/empty/memories";
     final String newMemory = library + "/new";
     final Path checkout = Files.createDirectories(runtime.resolve("boards/empty/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: empty
         name: Empty board
@@ -176,8 +182,10 @@ class MemoryControllerTest {
         .param("memory", "field-notes.md").param("categories", " Tools, Build ")
         .param("body", "Run verification before publishing."))
         .andExpect(redirectedUrl(library + "?memory=field-notes.md"));
-    final Path saved = checkout.resolve(".canai/memories/field-notes.md");
-    assertThat(saved).hasContent("Tools, Build\nRun verification before publishing.");
+    final Path saved = checkout.resolveSibling("board")
+        .resolve(".canai/memories/field-notes.md");
+    assertThat(Files.readString(saved))
+        .endsWith("Tools, Build\nRun verification before publishing.");
     mvc.perform(get(library).param("memory", "field-notes.md")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Run verification before publishing.")))
         .andExpect(content().string(containsString("✓ Fact")));
@@ -186,6 +194,7 @@ class MemoryControllerTest {
         .andExpect(status().isConflict())
         .andExpect(content().string(containsString("A memory with that filename is already saved.")))
         .andExpect(content().string(containsString("Second draft.")));
-    assertThat(saved).hasContent("Tools, Build\nRun verification before publishing.");
+    assertThat(Files.readString(saved))
+        .endsWith("Tools, Build\nRun verification before publishing.");
   }
 }

@@ -6,8 +6,8 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
-import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
@@ -51,7 +51,8 @@ final class TicketIntegrity {
   }
 
   List<Problem> unresolved(MemoryService catalog) {
-    final Set<String> memoryIds = catalog.getMemories().stream().map(MemoryDbo::memoryId)
+    final Set<String> memoryIds = catalog.getMemories().stream()
+        .flatMap(item -> Stream.of(item.memoryId(), item.entryId().toString()))
         .collect(Collectors.toSet());
     final Set<String> categoryIds = Set.copyOf(catalog.listCategories());
     final List<Problem> result = new ArrayList<>();
