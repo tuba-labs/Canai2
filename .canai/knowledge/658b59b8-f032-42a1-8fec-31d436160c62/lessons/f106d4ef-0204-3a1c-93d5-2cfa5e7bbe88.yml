@@ -1,0 +1,14 @@
+entryId: "f106d4ef-0204-3a1c-93d5-2cfa5e7bbe88"
+summary: "Keep bulk action dialogs stable across board refreshes"
+content: "Board polling replaces the lane markup. Mount batch dialogs outside the\
+  \ refreshed regions, capture selected ticket iterations and revisions before confirmation,\
+  \ and validate them under each ticket lock before writing. Create the progress element\
+  \ when processing starts because existing board rendering tests count progress elements\
+  \ even when hidden."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261219-GP9LQR"
+  exchange: "658b59b8-f032-42a1-8fec-31d436160c62"
+  source: "2ba969adbe7ec232292781d3364ecbcc9668dcdf"
+revision: "658b59b8-f032-42a1-8fec-31d436160c62"

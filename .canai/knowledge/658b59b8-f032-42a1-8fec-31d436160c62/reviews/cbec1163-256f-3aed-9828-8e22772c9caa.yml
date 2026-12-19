@@ -1,0 +1,19 @@
+id: "cbec1163-256f-3aed-9828-8e22772c9caa"
+sequence: 19
+ticket: "CA-261219-GP9LQR"
+proposal: !<create>
+  filename: "c29759e9-bcb1-3a87-9592-5aefb911a9d2.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Approve all asks once before marking outstanding goals on selected tickets\
+    \ as Yes. Show how many existing results would be replaced and offer unanswered-only\
+    \ approval when applicable. Preserve current passes and comments. Skip tickets\
+    \ whose goals or results changed after confirmation. Show progress and identify\
+    \ tickets still requiring review."
+origin:
+  ticketId: "CA-261219-GP9LQR"
+  exchange: "658b59b8-f032-42a1-8fec-31d436160c62"
+  source: "2ba969adbe7ec232292781d3364ecbcc9668dcdf"
+summary: "Confirm bulk replacement of manual test results"
+entryId: "47de6e38-c14f-344c-9607-1d290c379b2c"
