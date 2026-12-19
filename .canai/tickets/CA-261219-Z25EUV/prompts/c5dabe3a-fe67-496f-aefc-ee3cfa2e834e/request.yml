@@ -1,0 +1,9 @@
+ticketId: "CA-261219-Z25EUV"
+id: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-19T13:08:12.4403627Z"
+contextRevision: "5389c72ee040802cf55bb232823071dbea2bc1c0"
