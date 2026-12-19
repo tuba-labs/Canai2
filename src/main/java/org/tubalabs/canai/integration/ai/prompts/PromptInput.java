@@ -44,6 +44,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Fact(String entryText, int maxFactCharacters) implements PromptInput {
+  }
+
   record Category(String categoryText) implements PromptInput {
     public Category {
       MemoryCategoryName.require(categoryText);

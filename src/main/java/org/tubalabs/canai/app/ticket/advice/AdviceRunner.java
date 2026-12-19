@@ -28,6 +28,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -42,37 +43,47 @@ class AdviceRunner {
   private final HarnessRunManager runs;
   private final CanaiRuntimeDirectory runtime;
   private final TicketSessionStore sessions;
+  private final AdviceThreads threads;
 
-  void run(BoardBaseDbo board, AdviceTopic topic, AdviceStore store, Conversation chat,
-      AdviceContext context, Consumer<HarnessProgress> progress) throws IOException {
-    final Turn turn = chat.turns().getLast();
+  record Updates(Consumer<HarnessProgress> progress, Consumer<HarnessRun> started) {
+  }
+
+  AdviceSession select(BoardBaseDbo board, AdviceTopic topic, Optional<Conversation> chat,
+      AdviceContext context) throws IOException {
     final Optional<AdviceSession> saved = AdviceSession.saved(board.id(), topic, context, chat,
-        sessions).filter(session -> harnesses.find(session.engine().harness())
+        sessions, threads).filter(session -> harnesses.find(session.engine().harness())
             .filter(Harness::enabled).isPresent());
-    final AdviceSession session = saved.isPresent() ? saved.get() : fresh(board);
+    return saved.isPresent() ? saved.get() : fresh(board);
+  }
+
+  void run(BoardBaseDbo board, AdviceTopic topic, AdviceStore store, Turn turn,
+      AdviceSession session, AdviceContext context, Updates updates)
+      throws IOException {
     final String blocker = session.resume()
         ? "Continue discussing the same Needs input blocker on " + topic.ticket()
         : context.evidence();
     final PromptInput.Advice input = new PromptInput.Advice(blocker, turn.text());
     final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.ADVICE, input);
     try {
-      invoke(board, topic, store, turn, session, prompt, progress);
+      invoke(board, topic, store, turn, session, prompt, updates);
     } catch (final ForkUnavailableException rejected) {
       if (!session.fork() || Thread.currentThread().isInterrupted()) {
         throw rejected;
       }
       final AdviceSession fresh = fresh(board);
-      invoke(board, topic, store, store.freshAttempt(turn), fresh, prompt, progress);
+      invoke(board, topic, store, store.freshAttempt(turn), fresh, prompt, updates);
     }
   }
 
   private AdviceSession fresh(BoardBaseDbo board) throws IOException {
     return new AdviceSession(settings.loadTicketDefaults(board).suggestedDesignEngine()
-        .orElseThrow(() -> new AgentException("Choose a Design engine.")), Optional.empty());
+        .filter(choice -> harnesses.find(choice.harness()).filter(Harness::enabled).isPresent())
+        .orElseThrow(() -> new AgentException("Choose an available Design engine.")),
+        Optional.empty());
   }
 
   private void invoke(BoardBaseDbo board, AdviceTopic topic, AdviceStore store, Turn turn,
-      AdviceSession session, RenderedPrompt prompt, Consumer<HarnessProgress> progress)
+      AdviceSession session, RenderedPrompt prompt, Updates updates)
       throws IOException {
     final Harness harness = harnesses.find(session.engine().harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Advice engine unavailable."));
@@ -83,14 +94,17 @@ class AdviceRunner {
         session.engine(), text);
     final HarnessRequest request = new HarnessRequest(session.engine(), text,
         boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY,
-        progress, session.thread(), Optional.of((id, delta) -> {}));
-    final HarnessResult result = runs.converse(board, harness, request, () -> {});
+        updates.progress(), session.thread(), Optional.of((id, delta) -> {}));
+    final HarnessResult result = runs.converse(board, harness, request, () -> {},
+        updates.started());
     store.exchanges().record(turn.message(), result);
     prompt.validateReply(result.response());
     final UUID thread = session.validate(result);
     if (!session.resume()) {
       sessions.claimAdvice(board.id(), topic, thread);
     }
+    threads.remember(new AdviceResumeDbo(board.id(), topic, turn.attempt().id(),
+        result.usedEngine().orElse(session.engine()), thread), session.thread());
     store.exchanges().finish(turn.message(), Status.COMPLETED, Optional.of(thread),
         Optional.empty());
   }

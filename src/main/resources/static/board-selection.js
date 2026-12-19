@@ -84,6 +84,9 @@ function updateButton(lane) {
   const all = !button.disabled && !lane.querySelector(checkbox + ":not(:checked)");
   button.textContent = all ? "Select none" : "Select all";
 
+  const approve = lane.querySelector("#approve-tests button[type=submit]");
+  if (approve) approve.disabled = !lane.querySelector(checkbox + ":checked");
+
   const menu = lane.querySelector(".selection-menu");
   if (!menu) return;
   menu.hidden = false;

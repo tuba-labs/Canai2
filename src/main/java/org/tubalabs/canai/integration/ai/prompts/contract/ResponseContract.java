@@ -72,6 +72,7 @@ public final class ResponseContract {
       case "failed", "build_conflict" -> PromptReply.Failure.class;
       default -> switch (kind) {
         case REWRITE -> PromptReply.Rewrite.class;
+        case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;
         case INVESTIGATION -> PromptReply.Answer.class;
         case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;

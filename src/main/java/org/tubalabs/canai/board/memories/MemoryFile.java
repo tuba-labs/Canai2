@@ -51,12 +51,13 @@ final class MemoryFile {
   }
 
   private static boolean isFact(String content) {
-    return content.codePointCount(0, content.length()) < MemoryDbo.FACT_CHARACTER_LIMIT;
+    return content.codePointCount(0, content.length()) <= MemoryDbo.DEFAULT_MAX_FACT_CHARACTERS;
   }
 
   static String summary(String content) {
     final String first = content.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
-    return isFact(first) ? first : first.substring(0, first.offsetByCodePoints(0, 160)) + "…";
+    return first.codePointCount(0, first.length()) < 200 ? first
+        : first.substring(0, first.offsetByCodePoints(0, 160)) + "…";
   }
 
   private static String normalizeLineEndings(String text) {

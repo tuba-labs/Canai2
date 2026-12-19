@@ -19,6 +19,7 @@ public final class PromptCatalog {
   private final String advice;
   private final String investigationProgress;
   private final String communication;
+  private final String blockingQuestions;
   private final String progress;
   private final String resourceLease;
   private final String rewriteProgress;
@@ -28,6 +29,7 @@ public final class PromptCatalog {
     advice = shared("advice");
     investigationProgress = shared("investigation-progress");
     communication = shared("communication");
+    blockingQuestions = shared("blocking-questions");
     progress = shared("progress");
     resourceLease = shared("resource-lease");
     rewriteProgress = shared("rewrite-progress");
@@ -61,10 +63,12 @@ public final class PromptCatalog {
     if (type == PromptType.TICKET_REWRITE) {
       return communication + "\n\n" + rewriteProgress;
     }
+    final String instructions = type.supportsBlockingQuestions()
+        ? communication + "\n\n" + blockingQuestions : communication;
     if (!type.reportsProgress()) {
-      return communication;
+      return instructions;
     }
-    final String common = communication + "\n\n" + progress;
+    final String common = instructions + "\n\n" + progress;
     return type.usesResourceLeases() ? common + "\n\n" + resourceLease : common;
   }
 

@@ -49,10 +49,13 @@ for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
 
   toolbar.addEventListener("click", event => {
     const button = event.target.closest("button[data-marker]");
-    if (!button || button.disabled) {
+    if (!button || button.disabled || source.readOnly) {
       return;
     }
     const marker = button.dataset.marker;
+    if (source.maxLength >= 0 && source.value.length + 2 * marker.length > source.maxLength) {
+      return;
+    }
     const start = source.selectionStart;
     const end = source.selectionEnd;
     const selection = source.value.slice(start, end);
@@ -62,8 +65,7 @@ for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
     source.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
-  toggle.addEventListener("click", () => {
-    const showingPreview = previewPane.hidden;
+  function setPreview(showingPreview) {
     previewPane.hidden = !showingPreview;
     source.hidden = showingPreview;
     toggle.setAttribute("aria-pressed", String(showingPreview));
@@ -77,6 +79,11 @@ for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
       previewPane.removeAttribute("aria-busy");
       source.focus();
     }
+  }
+
+  toggle.addEventListener("click", () => setPreview(previewPane.hidden));
+  source.addEventListener("input", () => {
+    if (!previewPane.hidden) setPreview(false);
   });
   toolbar.hidden = false;
 }

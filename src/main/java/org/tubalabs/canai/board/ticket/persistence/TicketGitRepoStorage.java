@@ -29,6 +29,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessages;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -115,6 +116,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketTestResponseService testResponses;
   private final TicketInputService input;
   private final TicketInputQuestionService inputQuestions;
+  private final BlockerMessages blockerMessages;
   private final TicketCancellationService cancellations;
   private final FileTicketLeases leases;
   private final FileReleases releases;
@@ -136,6 +138,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     board = new TicketBoard(checkout, clock, defaults);
     leases = new FileTicketLeases(board);
     origins = new ChildRecords<>(board, documents.origins());
+    blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
     batches = new PromotionBatches(board, origins);
     dependencies = new TicketDependencies(board,
         new ChildRecords<>(board, documents.dependencies()), batches);
@@ -165,7 +168,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
         dependencies);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
-        new ChildRecords<>(board, documents.interviewQuestions()), attachments);
+        new ChildRecords<>(board, documents.interviewQuestions()), attachments, prompts);
     input = interviews;
     inputQuestions = interviews.questions();
     releases = new FileReleases(board, core, this,
@@ -271,13 +274,9 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   boolean currentReply(TicketId id, UUID exchange) {
-    return originatingReply(id, exchange).isPresent();
-  }
-
-  public Optional<TicketPromptExchange> originatingReply(TicketId id, UUID exchange) {
     return prompts.latestForStep(id).filter(item -> item.request().id().equals(exchange))
-        .filter(this::inCurrentStep).filter(item -> item.response()
-            .filter(TicketPromptExchange.Response::successfullyCalled).isPresent());
+        .filter(this::inCurrentStep).flatMap(TicketPromptExchange::response)
+        .filter(TicketPromptExchange.Response::successfullyCalled).isPresent();
   }
 
   private boolean inCurrentStep(TicketPromptExchange exchange) {

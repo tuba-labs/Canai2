@@ -19,9 +19,11 @@ import org.tubalabs.canai.board.ticket.input.TicketInputQuestionService;
 import org.tubalabs.canai.board.ticket.input.TicketInputService;
 import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.input.InputRoundFiles.Stored;
+import org.tubalabs.canai.board.ticket.persistence.prompts.TicketExchangeOrigins;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
 
 public final class FileTicketInput implements TicketInputService {
   private final TicketRecordStore board;
@@ -29,11 +31,14 @@ public final class FileTicketInput implements TicketInputService {
   private final FileInputQuestions questions;
   private final InputRoundWrites writes;
   private final FileAttachments attachments;
+  private final TicketExchangeOrigins origins;
 
   public FileTicketInput(TicketRecordStore board, TicketDocument<TicketInputDbo> roundDocument,
-      ChildRecords<TicketInputQuestionDbo> questionRecords, FileAttachments attachments) {
+      ChildRecords<TicketInputQuestionDbo> questionRecords, FileAttachments attachments,
+      TicketPromptService prompts) {
     this.board = board;
     this.attachments = attachments;
+    origins = new TicketExchangeOrigins(prompts);
     rounds = new InputRoundFiles(board, roundDocument, questionRecords.document().folder());
     questions = new FileInputQuestions(board, rounds, questionRecords);
     writes = new InputRoundWrites(board, rounds, questionRecords);
@@ -86,6 +91,9 @@ public final class FileTicketInput implements TicketInputService {
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
           metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
           Optional.empty(), originatingExchange, source, target);
+      if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
+        throw conflict();
+      }
       final List<TicketInputQuestionDbo> items = new ArrayList<>();
       for (int index = 0; index < texts.size(); index++) {
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,

@@ -60,7 +60,7 @@ public final class InvestigationExchanges {
     final ExchangeDbo current = latest(turn);
     files.writeText(files.attempt(turn, current).resolve("response.txt"), result.response());
     save(turn, current.toBuilder().engine(result.usedEngine().or(current::engine))
-        .usage(result.usage()).build());
+        .usage(result.usage()).context(result.context()).build());
   }
 
   public void finish(TurnDbo turn, Status status, Optional<UUID> thread, Optional<String> error)

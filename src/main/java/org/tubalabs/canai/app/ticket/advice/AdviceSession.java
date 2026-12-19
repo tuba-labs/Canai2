@@ -14,13 +14,19 @@ import org.tubalabs.canai.integration.ai.HarnessThread;
 
 record AdviceSession(EngineChoice engine, Optional<HarnessThread> thread) {
   static Optional<AdviceSession> saved(String board, AdviceTopic topic, AdviceContext context,
-      Conversation chat, TicketSessionStore sessions) {
-    final Optional<ExchangeDbo> previous = chat.lastAnswer();
+      Optional<Conversation> chat, TicketSessionStore sessions, AdviceThreads threads) {
+    final Optional<ExchangeDbo> previous = chat.flatMap(Conversation::lastAnswer);
     if (previous.isPresent()) {
       final ExchangeDbo answer = previous.get();
-      return answer.thread().filter(id -> sessions.ownsAdvice(board, topic, id))
-          .map(id -> new AdviceSession(answer.engine().orElseThrow(),
-              Optional.of(new HarnessThread(id, false))));
+      // An interrupted or rejected follow-up may already have changed the provider's thread.
+      if (chat.flatMap(Conversation::latest).map(Conversation.Turn::attempt)
+          .filter(answer::equals).isEmpty()) {
+        return Optional.empty();
+      }
+      return answer.engine().flatMap(engine -> answer.thread()
+          .filter(id -> sessions.ownsAdvice(board, topic, id))
+          .flatMap(id -> threads.take(new AdviceResumeDbo(board, topic, answer.id(), engine, id)))
+          .map(thread -> new AdviceSession(engine, Optional.of(thread))));
     }
     return context.origin().flatMap(exchange -> {
       final EngineChoice choice = exchange.response().orElseThrow().usedEngine()

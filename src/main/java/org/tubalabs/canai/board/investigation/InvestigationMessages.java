@@ -60,7 +60,8 @@ final class InvestigationMessages {
       files.save(staging.resolve("metadata.yml"), turn);
       files.writeText(staging.resolve("message.md"), text);
       attachments.stage(staging, turn.id(), uploads);
-      final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1);
+      final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
+          .beforeContext(kind == Kind.COMPACT ? chat.context() : Optional.empty()).build();
       files.save(staging.resolve("attempts").resolve(exchange.id().toString())
           .resolve("metadata.yml"), exchange);
       Files.move(staging, files.turn(turn));
@@ -76,7 +77,7 @@ final class InvestigationMessages {
     final ExchangeDbo current = exchanges.latest(message);
     String answer = "";
     List<PromptReply.Proposal> drafts = List.of();
-    if (current.status() == Status.COMPLETED) {
+    if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT) {
       final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
       if (message.kind() == Kind.CHAT) {
         answer = JSON.readValue(raw, PromptReply.Answer.class).answer();

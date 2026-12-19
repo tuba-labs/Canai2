@@ -44,13 +44,18 @@ public final class AdviceStore {
         false, item.created(), item.created())));
   }
 
-  public Conversation begin(Optional<String> revision, String text) throws IOException {
+  public Optional<Conversation> reviewed(Optional<String> revision) throws IOException {
     final Optional<Conversation> previous = read();
     if (!previous.map(Conversation::revision).equals(revision)
         || previous.flatMap(Conversation::latest).filter(turn ->
             turn.attempt().status() == Status.RUNNING).isPresent()) {
       throw new InvestigationConflict("Review the latest advice before sending a message.");
     }
+    return previous;
+  }
+
+  public Conversation begin(Optional<String> revision, String text) throws IOException {
+    final Optional<Conversation> previous = reviewed(revision);
     files.prepareIgnoredDirectory(files.root);
     if (previous.isEmpty()) {
       files.save(metadata, key);

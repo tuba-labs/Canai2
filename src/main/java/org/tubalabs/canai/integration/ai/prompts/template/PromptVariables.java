@@ -20,6 +20,7 @@ public final class PromptVariables {
     return switch (type) {
       case CATEGORY_CHECK -> CATEGORY_VARIABLES;
       case ADVICE -> List.of("blocker", "message");
+      case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
       case INVESTIGATION -> List.of("repository", "attachments", "message");
       case INVESTIGATION_TO_TICKETS ->
           List.of("repository", "attachments", "allCategories", "conversionInstructions");

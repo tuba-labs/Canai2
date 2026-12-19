@@ -1,9 +1,8 @@
 package org.tubalabs.canai.board.ticket.advice;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -13,19 +12,15 @@ import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
-import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
-import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
-import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 /** Snapshot the current blocker under the ticket lock. Never hold it during a model turn. */
 public record AdviceContext(String evidence, Optional<TicketPromptExchange> origin) {
   public static AdviceContext read(TicketGitRepoStorage store, AdviceTopic topic,
-      BoardBranches branches, BiFunction<TicketPromptRequestDbo, String, PromptReply> validate) {
+      BoardBranches branches, Function<TicketBlocker, Optional<TicketPromptExchange>> lookup) {
     return store.readConsistently(topic.ticket(), () -> {
       final TicketMetadata ticket = store.metadata(topic.ticket());
       final AdviceEvidence facts = new AdviceEvidence(store, ticket, branches);
@@ -35,9 +30,11 @@ public record AdviceContext(String evidence, Optional<TicketPromptExchange> orig
         final TicketCancellationDbo job = cleanup.filter(TicketCancellationDbo::failed)
             .filter(item -> item.exchange().equals(Optional.of(topic.reference())))
             .filter(item -> topic.question().isEmpty()).orElseThrow(AdviceContext::changed);
+        final boolean invalid = job.state() == TicketCancellationDbo.State.INVALID_REPLY;
+        final TicketBlocker blocker = new TicketBlocker(invalid ? TicketBlocker.Kind.INVALID_REPLY
+            : TicketBlocker.Kind.EXECUTION_ERROR, topic.reference());
         return facts.failure(topic.reference(), diagnostics.cleanup(job).orElseThrow(),
-            Optional.of(job.explanation()),
-            job.state() == TicketCancellationDbo.State.INVALID_REPLY);
+            Optional.of(job.explanation()), invalid, lookup.apply(blocker));
       }
       final TicketBlocker blocker = store.blocker(ticket.id())
           .filter(item -> item.reference().equals(topic.reference()))
@@ -47,12 +44,7 @@ public record AdviceContext(String evidence, Optional<TicketPromptExchange> orig
         final TicketInputQuestionDbo question = store.inputQuestions()
             .find(ticket.id(), blocker.reference(), id).orElseThrow(AdviceContext::changed);
         final TicketInputDbo round = store.input().current(ticket.id()).orElseThrow();
-        final Optional<TicketPromptExchange> origin = round.originatingExchange()
-            .filter(exchange -> round.id().equals(TicketInputDbo.roundId(ticket.id(),
-                round.sequence(), exchange)))
-            .flatMap(exchange -> store.originatingReply(ticket.id(), exchange))
-            .filter(exchange -> matches(store, round, exchange.request().id(), validate));
-        return new AdviceContext(facts.question(round, question), origin);
+        return new AdviceContext(facts.question(round, question), lookup.apply(blocker));
       }
       if (topic.question().isPresent()) {
         throw changed();
@@ -69,23 +61,8 @@ public record AdviceContext(String evidence, Optional<TicketPromptExchange> orig
       final boolean later = blocker.kind() == TicketBlocker.Kind.INVALID_REPLY
           || failure.filter(item -> item.kind() == TicketWorkFailureDbo.Kind.VERIFICATION)
               .isPresent();
-      return facts.failure(topic.reference(), explanation, reason, later);
+      return facts.failure(topic.reference(), explanation, reason, later, lookup.apply(blocker));
     });
-  }
-
-  private static boolean matches(TicketGitRepoStorage store, TicketInputDbo round, UUID exchange,
-      BiFunction<TicketPromptRequestDbo, String, PromptReply> validate) {
-    try {
-      final List<String> questions = store.inputQuestions().list(round.ticketId(), round.id())
-          .stream().map(TicketInputQuestionDbo::question).toList();
-      return store.prompts().find(round.ticketId(), exchange)
-          .flatMap(request -> store.promptResponses().find(round.ticketId(), exchange)
-              .map(response -> validate.apply(request, response.message())))
-          .filter(reply -> reply instanceof PromptReply.Questions saved
-              && saved.questions().equals(questions)).isPresent();
-    } catch (final InvalidPromptReplyException | TicketDataException invalid) {
-      return false;
-    }
   }
 
   private static TicketOptimisticLockingException changed() {

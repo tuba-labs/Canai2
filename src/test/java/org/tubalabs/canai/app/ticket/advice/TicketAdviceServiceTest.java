@@ -82,7 +82,7 @@ class TicketAdviceServiceTest extends AdviceFixture {
     assertThat(Files.readString(saved.resolve("response.txt"))).isEqualTo(ANSWER);
 
     open();
-    advice = new TicketAdviceService(tickets, settings, prompts, admission, runner);
+    advice = new TicketAdviceService(tickets, settings, origins, admission, runner);
     assertThat(advice.history(board, topic)).contains(first);
     final Conversation second = advice.ask(board, topic, Optional.of(first.revision()),
         "Why? Bearer secret-value", updates::add);
@@ -194,6 +194,28 @@ class TicketAdviceServiceTest extends AdviceFixture {
     assertThat(source.resolve("game.js")).hasContent("movePlayer();");
     verify(codex).start(any());
     assertThat(sent).isEmpty();
+  }
+
+  @Test
+  void failedFollowUpCannotAuthorizeResumingAnUncertainTurn() throws IOException {
+    final AdviceTopic topic = questions(Optional.of(original.toString())).getFirst();
+    final Conversation first = ask(topic);
+    doReturn(new Run(CompletableFuture.failedFuture(new AgentException("lost connection"))))
+        .when(codex).start(any());
+    assertThatThrownBy(() -> advice.ask(board, topic, Optional.of(first.revision()), "More?",
+        updates::add)).isInstanceOf(AgentException.class);
+    final Conversation failed = advice.history(board, topic).orElseThrow();
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThat(sent).hasSize(1);
+    final Conversation fresh = advice.ask(board, topic, Optional.of(failed.revision()),
+        "New question", updates::add);
+    assertThat(sent).hasSize(2);
+    assertThat(sent.getLast().choice()).isEqualTo(ENGINE);
+    assertThat(sent.getLast().thread()).isEmpty();
+    assertThat(sent.getLast().prompt()).contains("Which map?", "New question")
+        .doesNotContain("More?");
+    assertThat(fresh.turns()).hasSize(3);
+    verify(codex, times(2)).start(any());
   }
 
   @Test

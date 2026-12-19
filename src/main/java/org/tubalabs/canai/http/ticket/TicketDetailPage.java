@@ -16,8 +16,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -47,6 +49,7 @@ class TicketDetailPage {
   private final TicketWorkReports reports;
   private final ReviewPage reviews;
   private final InvestigationManager investigations;
+  private final ModelPricingService pricing;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
@@ -89,20 +92,22 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
-        .addObject("runTimes", snapshot.runTimes());
+        .addObject("runTimes", TicketRunTimes.from(new TicketCostEstimator(pricing)
+            .estimate(snapshot.history())).orElse(null));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
-                          List<TicketWorkReports.Report> reports, TicketRunTimes runTimes) {
+                          List<TicketWorkReports.Report> reports,
+                          List<TicketPromptExchange> history) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
       try {
         final List<TicketPromptExchange> history = store.prompts().history(key);
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket, history), TicketRunTimes.from(history).orElse(null));
+            reports.read(store, ticket, history), history);
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), null);
+        return new Snapshot(ticket, children, null, List.of(), List.of());
       }
     }
   }

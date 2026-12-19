@@ -56,6 +56,7 @@ class BoardSettingsManagerTest {
         .maxResourceLeases(Optional.of(1))
         .suggestedDesignEngine(Optional.of(codex))
         .suggestedImplementationEngine(Optional.of(codex))
+        .suggestedInvestigationEngine(Optional.of(codex))
         .suggestedMergeEngine(Optional.of(codex))
         .suggestedWithdrawTicketEngine(Optional.of(codex))
         .build());
@@ -77,6 +78,8 @@ class BoardSettingsManagerTest {
             new EngineChoice("codex", new AIModel("design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(
             new EngineChoice("codex", new AIModel("implement"), AIEffort.HIGH)))
+        .suggestedInvestigationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("investigate"), AIEffort.MEDIUM)))
         .suggestedMergeEngine(Optional.of(
             new EngineChoice("codex", new AIModel("merge"), AIEffort.MEDIUM)))
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -95,7 +98,7 @@ class BoardSettingsManagerTest {
     final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
     assertThat(Files.readString(file)).contains("recoveryTimeoutSeconds: 90", "EXTRA_HIGH")
         .doesNotContain("writeParallelism", "readOnlyParallelism", "maxResourceLeases",
-            "suggestedDesignEngine",
+            "suggestedDesignEngine", "suggestedInvestigationEngine",
             "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "modelName", "harness:");
     assertThat(settings.loadAppSettings()).contains(defaults);
     final BoardSettingsManager restarted =
@@ -158,6 +161,8 @@ class BoardSettingsManagerTest {
 
     assertThat(settings.loadAppDefaults().suggestedDesignEngine()).contains(
         new EngineChoice("codex", new AIModel("previous-model"), AIEffort.HIGH));
+    assertThat(settings.loadAppDefaults().suggestedInvestigationEngine())
+        .contains(new EngineChoice("codex", null, null));
     assertThat(settings.loadAppDefaults().suggestedWithdrawTicketEngine())
         .contains(new EngineChoice("codex", null, null));
     assertThat(Files.readString(file)).isEqualTo(legacy);
@@ -177,6 +182,7 @@ class BoardSettingsManagerTest {
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
         .suggestedDesignEngine(Optional.of(other))
         .suggestedImplementationEngine(Optional.of(other))
+        .suggestedInvestigationEngine(Optional.of(other))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
         .suggestedWithdrawTicketEngine(Optional.of(other))
         .build();

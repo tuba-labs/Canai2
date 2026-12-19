@@ -64,8 +64,10 @@ public final class InvestigationRoom {
     final Conversation chat = store.read(id);
     if (!running() && chat.latest().filter(t -> t.attempt().status() == Status.RUNNING)
         .isPresent()) {
-      store.exchanges().finish(chat.turns().getLast().message(), Status.FAILED,
-          Optional.empty(), Optional.of("Interrupted. Retry this message."));
+      final TurnDbo turn = chat.turns().getLast().message();
+      store.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of(
+          turn.kind() == Kind.COMPACT ? "Context compaction interrupted. Completion unconfirmed."
+              : "Interrupted. Retry this message."));
       return store.read(id);
     }
     return chat;
@@ -81,8 +83,15 @@ public final class InvestigationRoom {
 
   public void send(String revision, Kind kind, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine) throws IOException {
+    if (kind == Kind.COMPACT) {
+      throw new IllegalArgumentException("Use Compact context to compact the investigation.");
+    }
     final Operation operation = kind == Kind.CHAT ? Operation.INVESTIGATION : Operation.SUGGESTION;
     start(operation, revision, kind, text, uploads, initialEngine);
+  }
+
+  public void compact(String revision) throws IOException {
+    start(Operation.INVESTIGATION, revision, Kind.COMPACT, "", List.of(), Optional.empty());
   }
 
   public void retry(String revision) throws IOException {
@@ -114,6 +123,9 @@ public final class InvestigationRoom {
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
     }
+    if (kind == Kind.COMPACT && !runner.canCompact(chat)) {
+      throw new InvestigationConflict("Context compaction is unavailable for this investigation.");
+    }
     if (retry) {
       store.retry(chat);
     } else {
@@ -132,7 +144,7 @@ public final class InvestigationRoom {
     final Conversation current = store.read(id);
     attempt = current.turns().getLast().attempt().id();
     preview = new AnswerPreview();
-    publish("Updating testing branch…");
+    publish(kind == Kind.COMPACT ? "Preparing to compact context…" : "Updating testing branch…");
     return current;
   }
 
@@ -150,10 +162,13 @@ public final class InvestigationRoom {
       if (!Thread.currentThread().isInterrupted()) {
         log.warn("Investigation {} attempt failed", id, e);
       }
-      error = e instanceof GitCheckoutException
+      error = latest.message().kind() == Kind.COMPACT
+          ? "Context compaction failed. Check the Design engine and run log."
+          : e instanceof GitCheckoutException
           ? "Could not update testing. Check remote access, branch and local changes."
-          : e instanceof InvalidPromptReplyException ? "The Design engine returned an invalid reply."
-          : "Could not complete this message. Check Design settings and the run log.";
+          : e instanceof InvalidPromptReplyException
+              ? "The investigation engine returned an invalid reply."
+              : "Could not complete this message. Check investigation settings and the run log.";
     } finally {
       finish(latest.message(), thread, error);
     }
@@ -164,7 +179,9 @@ public final class InvestigationRoom {
     try {
       final Status status = stopping ? Status.STOPPED
           : thread.isPresent() ? Status.COMPLETED : Status.FAILED;
-      store.exchanges().finish(turn, status, thread, stopping ? Optional.of("Stopped.")
+      final String stopped = turn.kind() == Kind.COMPACT
+          ? "Context compaction stopped. Completion unconfirmed." : "Stopped.";
+      store.exchanges().finish(turn, status, thread, stopping ? Optional.of(stopped)
           : Optional.of(error).filter(message -> !message.isBlank()));
     } catch (final IOException e) {
       log.error("Could not save investigation response {}", id, e);

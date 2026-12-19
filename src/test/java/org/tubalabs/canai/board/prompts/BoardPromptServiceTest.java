@@ -26,6 +26,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
@@ -50,6 +51,24 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         .isInstanceOf(InvalidPromptReplyException.class);
     assertThatThrownBy(() -> prompts.render(type, new PromptInput.Saved(create().id())))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void factRewritesUseTheSelectedTemplateAndValidateTheCapturedUnicodeLimit() throws IOException {
+    final PromptType type = PromptType.FACT_REWRITE;
+    appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
+    final PromptInput.Fact input = new PromptInput.Fact("Keep ${entryText} literal", 2);
+    final RenderedPrompt first = prompts.render(type, input);
+    assertThat(first.text()).endsWith("App limit 2\nKeep ${entryText} literal");
+    prompts.templates().save(type, "Board limit ${maxFactCharacters}\n${entryText}");
+    final RenderedPrompt second = prompts.render(type, new PromptInput.Fact("Another rule", 3));
+    assertThat(second.text()).endsWith("Board limit 3\nAnother rule");
+    assertThat(second.validateReply("{\"fact\":\"ABC\"}")).isEqualTo(new PromptReply.Fact("ABC"));
+    assertThat(first.validateReply("{\"fact\":\"📝!\"}")).isEqualTo(new PromptReply.Fact("📝!"));
+    for (final String invalid : List.of("ABC", " ", "")) {
+      assertThatThrownBy(() -> first.validateReply("{\"fact\":\"" + invalid + "\"}"))
+          .isInstanceOf(InvalidPromptReplyException.class);
+    }
   }
 
   @Test
@@ -94,6 +113,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.INVESTIGATION, PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
+        PromptType.FACT_REWRITE,
         PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
@@ -103,6 +123,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
             "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
+        case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
         case RELEASE_CANDIDATE -> new PromptInput.Saved(release.id());
         default -> saved;
       };
@@ -114,6 +135,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       final String dynamic = switch (type) {
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
         case CATEGORY_CHECK -> "proposedCategory: Board";
+        case FACT_REWRITE -> "Keep the queue visible.";
         case RELEASE_CANDIDATE -> fields.commitId();
         default -> ticket.id().value();
       };
@@ -149,10 +171,16 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
           && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
-          && type != PromptType.ADVICE && type != PromptType.CANCEL) {
+          && type != PromptType.ADVICE && type != PromptType.CANCEL
+          && type != PromptType.FACT_REWRITE) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}
             """)).isInstanceOf(PromptReply.Questions.class);
+        assertBlockingQuestions(type, input, rendered);
+      } else {
+        assertThat(text).doesNotContain("## Blocking questions");
+        assertThatThrownBy(() -> rendered.validateReply(InterviewReplyFixture.REPLY))
+            .isInstanceOf(InvalidPromptReplyException.class);
       }
     }
     assertThatThrownBy(() -> prompts.render(PromptType.RELEASE_CANDIDATE, saved))
@@ -161,6 +189,36 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
     verify(harness, never()).start(any());
+  }
+
+  private void assertBlockingQuestions(PromptType type, PromptInput input,
+      RenderedPrompt bundled) throws IOException {
+    appTemplates.save(type, "App override");
+    final RenderedPrompt app = prompts.render(type, input);
+    prompts.templates().save(type, "Board override");
+    final RenderedPrompt board = prompts.render(type, input);
+    assertThat(app.text()).contains("App override");
+    assertThat(board.text()).contains("Board override").doesNotContain("App override");
+    assertThat(List.of(bundled, app, board)).allSatisfy(rendered -> {
+      assertThat(rendered.text()).containsOnlyOnce("## Blocking questions")
+          .contains("independently understandable and answerable", "why it matters",
+              "meaningful alternatives with their trade-offs", "Recommend an option",
+              "unknown user preference", "unsupported recommendation",
+              "current workflow invocation", "leave the final decision to the user",
+              "Do not populate or submit answers");
+      final PromptReply.Questions reply =
+          (PromptReply.Questions) rendered.validateReply(InterviewReplyFixture.REPLY);
+      assertThat(reply.questions()).hasSize(3);
+      assertThat(reply.questions().get(0)).contains("Which format?", "**Recommendation** CSV");
+      assertThat(reply.questions().get(1)).contains("Who receives", "**Recommendation** Finance");
+      assertThat(reply.questions().get(2)).contains("preferred reading density")
+          .doesNotContain("Recommendation");
+      assertThat(rendered.contract().schema()).isEqualTo(bundled.contract().schema());
+    });
+    prompts.templates().reset(type);
+    assertThat(prompts.render(type, input).text()).isEqualTo(app.text());
+    appTemplates.reset(type);
+    assertThat(prompts.render(type, input).text()).isEqualTo(bundled.text());
   }
 
   @Test

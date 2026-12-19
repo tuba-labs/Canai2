@@ -41,8 +41,9 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
   }
 
   AdviceContext failure(UUID exchange, TicketExplanation explanation, Optional<String> reason,
-      boolean later) {
-    final Optional<TicketPromptExchange> origin = store.originatingReply(ticket.id(), exchange);
+      boolean later, Optional<TicketPromptExchange> exchangeRecord) {
+    final Optional<TicketPromptExchange> origin = exchangeRecord.filter(item -> item.response()
+        .filter(TicketPromptExchange.Response::successfullyCalled).isPresent());
     final Optional<TicketDiagnosticDbo> diagnostic = new TicketDiagnostics(store)
         .read(ticket.id(), exchange, ticket.ticketSubState().orElseThrow());
     final StringBuilder text = facts().append("Failed exchange ").append(exchange);

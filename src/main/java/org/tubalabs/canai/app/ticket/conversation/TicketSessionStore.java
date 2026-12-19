@@ -43,6 +43,8 @@ public final class TicketSessionStore {
     result.threadId().filter(id -> !NIL.equals(id)).ifPresent(id -> {
       try {
         claim(new TicketSessionDbo(id, board, request.ticketId(), request.id(), request.type()));
+      } catch (final FileAlreadyExistsException duplicate) {
+        log.warn("Conversation storage path already in use for exchange {}", request.id());
       } catch (final IOException e) {
         // Optional context must never prevent recording or validating the workflow response.
         log.warn("Cannot save conversation ownership for exchange {}", request.id(), e);

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fact"],
+  "properties": {
+    "fact": {"type": "string", "pattern": "\\S"}
+  },
+  "examples": [
+    {"fact": "Preserve board filters across refreshes so operators can monitor one queue."}
+  ]
+}

@@ -171,6 +171,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Read-only parallelism")))
         .andExpect(content().string(containsString("Maximum resource leases")))
         .andExpect(content().string(containsString("Design harness")))
+        .andExpect(content().string(containsString("Investigation harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
@@ -191,6 +192,9 @@ class BoardSettingsControllerTest {
             .param("designEngine.effort", "LOW")
             .param("implementationEngine.harness", "codex")
             .param("implementationEngine.effort", "HIGH")
+            .param("investigationEngine.harness", "codex")
+            .param("investigationEngine.model", "app-investigation")
+            .param("investigationEngine.effort", "MEDIUM")
             .param("mergeEngine.harness", "codex")
             .param("mergeEngine.model", "app-merge")
             .param("withdrawTicketEngine.harness", "codex")
@@ -207,6 +211,8 @@ class BoardSettingsControllerTest {
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(new EngineChoice("codex", null, AIEffort.HIGH)))
+        .suggestedInvestigationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("app-investigation"), AIEffort.MEDIUM)))
         .suggestedMergeEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-merge"), null)))
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -239,6 +245,8 @@ class BoardSettingsControllerTest {
             "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
         .andExpect(content().string(containsString("Ticket defaults")))
+        .andExpect(content().string(containsString("name=\"maxFactCharacters\"")))
+        .andExpect(content().string(containsString("placeholder=\"199\"")))
         .andExpect(content().string(containsString("Mark ready")))
         .andExpect(content().string(containsString("Skip design")))
         .andExpect(content().string(not(containsString("name=\"writeParallelism\""))))
@@ -248,6 +256,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("placeholder=\"200\"")))
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · app-design · low")))
+        .andExpect(content().string(
+            containsString("App default · OpenAI Codex · app-investigation · medium")))
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
@@ -262,6 +272,7 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
             .param("writeParallelism", "3")
@@ -270,6 +281,9 @@ class BoardSettingsControllerTest {
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
             .param("designEngine.effort", "EXTRA_HIGH")
+            .param("investigationEngine.configured", "true")
+            .param("investigationEngine.model", "board-investigation")
+            .param("investigationEngine.effort", "LOW")
             .param("mergeEngine.configured", "true")
             .param("mergeEngine.harness", "codex")
             .param("withdrawTicketEngine.configured", "true")
@@ -277,14 +291,18 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS));
     verifyNoInteractions(mcp);
     final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
+    final EngineChoice investigation = new EngineChoice(
+        new AIModel("board-investigation"), AIEffort.LOW);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
+        .suggestedInvestigationEngine(Optional.of(investigation))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
         .suggestedWithdrawTicketEngine(Optional.of(withdrawal))
         .build();
@@ -301,6 +319,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(
             containsString("name=\"skipDesignByDefault\" value=\"true\" checked")))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
+        .andExpect(content().string(containsString("value=\"board-investigation\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
         .writeParallelism(defaults.writeParallelism())
@@ -309,10 +328,18 @@ class BoardSettingsControllerTest {
         .hookTimeoutSeconds(defaults.hookTimeoutSeconds())
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
         .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
+        .suggestedInvestigationEngine(Optional.of(
+            investigation.toBuilder().harness("codex").build()))
         .suggestedWithdrawTicketEngine(Optional.of(
             withdrawal.toBuilder().harness("codex").build()))
         .build());
 
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Maximum fact length must be at least one")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "1.5"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a positive whole number.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a Running placement from the list.")));
@@ -337,6 +364,8 @@ class BoardSettingsControllerTest {
             .param("_markReadyByDefault", "on")
             .param("_skipDesignByDefault", "on")
             .param("_designEngine.configured", "on")
+            .param("_investigationEngine.configured", "on")
+            .param("investigationEngine.model", "board-investigation")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")
             .param("_withdrawTicketEngine.configured", "on"))
@@ -436,12 +465,21 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, APP_SAVE)
             .param("designEngine.harness", "codex")
             .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "unknown"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(
+            containsString("Choose a registered harness for investigation.")));
+    mvc.perform(submit(page, APP_SAVE)
+            .param("designEngine.harness", "codex")
+            .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "codex")
             .param("mergeEngine.harness", "unknown"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a registered harness for merge.")));
     mvc.perform(submit(page, APP_SAVE)
             .param("designEngine.harness", "codex")
             .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "codex")
             .param("mergeEngine.harness", "codex"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(

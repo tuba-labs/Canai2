@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
@@ -37,7 +38,7 @@ import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Component
 @RequiredArgsConstructor
-class InvestigationRunner {
+public class InvestigationRunner {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final BoardPromptManager prompts;
@@ -50,18 +51,40 @@ class InvestigationRunner {
                  Runnable discard) {
   }
 
+  public boolean canCompact(Conversation chat) {
+    return !chat.header().archived()
+        && chat.latest().filter(turn -> turn.attempt().status() == Status.RUNNING).isEmpty()
+        && chat.turns().stream().noneMatch(turn -> !turn.pending().isEmpty())
+        && chat.lastAnswer().filter(answer -> answer.thread().isPresent())
+            .flatMap(ExchangeDbo::engine).flatMap(choice -> harnesses.find(choice.harness()))
+            .filter(Harness::enabled).filter(Harness::supportsCompaction).isPresent();
+  }
+
   UUID run(BoardBaseDbo board, InvestigationStore store, Conversation chat,
       Updates updates) throws IOException {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
-    final boolean fork = turn.kind() != Kind.CHAT;
+    final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
     final Optional<ExchangeDbo> previous = chat.lastAnswer();
     final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
         .map(id -> new HarnessThread(id, fork));
     final EngineChoice choice = engine(board, chat, previous);
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
-        .orElseThrow(() -> new AgentException("Design engine unavailable."));
-    final Path checkout = boards.checkoutDirectory(board);
+        .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
+    final Path checkout = boards.sourceCheckoutDirectory(board);
+    final Path directory = logs.directory(board, turn.investigationId())
+        .resolve(latest.attempt().id().toString());
+    if (turn.kind() == Kind.COMPACT) {
+      final UUID session = thread.orElseThrow().id();
+      final HarnessRequest request = HarnessRequest.compact(choice, checkout, directory,
+          updates.progress(), session);
+      final HarnessResult result = runs.converse(board, harness, request, updates.discard());
+      if (result.threadId().filter(session::equals).isEmpty()) {
+        throw new AgentException("Compaction returned a different investigation session.");
+      }
+      store.exchanges().record(turn, result);
+      return session;
+    }
     final String branch = settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
     final String commit = git.refresh(checkout, boards.remote(board), branch);
@@ -76,8 +99,7 @@ class InvestigationRunner {
     store.exchanges().prepare(turn, branch, commit, choice, rendered.text());
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
         fork ? "Drafting tickets…" : "Investigating " + branch + "…"));
-    final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout,
-        logs.directory(board, turn.investigationId()).resolve(latest.attempt().id().toString()),
+    final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
     final HarnessResult result = runs.converse(board, harness, request, updates.discard());
@@ -92,7 +114,7 @@ class InvestigationRunner {
     }
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
-      throw new AgentException("Unexpected session returned by the Design engine.");
+      throw new AgentException("Unexpected session returned by the investigation engine.");
     }
     return id;
   }
@@ -104,13 +126,14 @@ class InvestigationRunner {
     if (selected.isPresent()) {
       return selected.get();
     }
-    return settings.loadTicketDefaults(board).suggestedDesignEngine()
-        .orElseThrow(() -> new AgentException("Choose a Design engine."));
+    return settings.loadTicketDefaults(board).suggestedInvestigationEngine()
+        .orElseThrow(() -> new AgentException("Choose an investigation engine."));
   }
 
   private static String instructions(Kind kind, String text) {
     return switch (kind) {
       case CHAT -> text;
+      case COMPACT -> throw new IllegalArgumentException("Compaction has no prompt.");
       case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + text;
       case BREAKDOWN -> "Suggest a breakdown into tickets. List prerequisites first. "
           + "Use dependsOn for direct, earlier one-based proposal numbers only. "

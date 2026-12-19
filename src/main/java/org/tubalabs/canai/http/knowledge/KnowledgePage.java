@@ -16,7 +16,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
-import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Queue;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
@@ -29,6 +29,7 @@ class KnowledgePage {
   private final BoardBaseService boards;
   private final BoardMemoryManager knowledge;
   private final BoardTicketManager tickets;
+  private final BoardSettingsManager settings;
 
   BoardBaseDbo board(String id) throws IOException {
     return boards.find(id).orElseThrow(
@@ -38,7 +39,14 @@ class KnowledgePage {
   ModelAndView view(BoardBaseDbo board, HttpSession session, String tab) {
     final ModelAndView page = new ModelAndView("board/knowledge")
         .addObject("board", board).addObject("token", FormToken.forSession(session))
-        .addObject("tab", tab).addObject("factLimit", MemoryDbo.FACT_CHARACTER_LIMIT);
+        .addObject("tab", tab);
+    if (tab.equals("entries") || tab.equals("proposals")) {
+      try {
+        page.addObject("factLimit", settings.boardOverrides(board).factLimit());
+      } catch (final IOException e) {
+        return unavailable(page, e);
+      }
+    }
     if (!tab.equals("lessons")) {
       try {
         final Queue queue = knowledge.suggestionsForBoard(board).queue();

@@ -14,6 +14,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 
 /** One stdio session. Only explicit capability failures before submission permit exec fallback. */
@@ -28,11 +29,11 @@ final class CodexServer {
   private volatile boolean cancelled;
   private boolean submitted;
 
-  CodexServer(Process process, ObjectMapper json, HarnessRequest request) {
+  CodexServer(Process process, ObjectMapper json, HarnessRequest request, CodexTurnUsage usage) {
     this.json = json;
     rpc = new CodexStdio(process, json);
     this.request = request;
-    usage = new CodexTurnUsage(request.thread().isPresent());
+    this.usage = usage;
   }
 
   boolean submitted() {
@@ -57,6 +58,9 @@ final class CodexServer {
     log.flush();
     // Once writing starts even a broken pipe leaves delivery uncertain.
     submitted = true;
+    if (request.operation() == Operation.COMPACT) {
+      return compact(log);
+    }
     send(3, "turn/start", turnParams());
     final String id = reply(3).orElseThrow().path("turn").path("id").textValue();
     if (id == null || id.isBlank()) {
@@ -73,6 +77,20 @@ final class CodexServer {
       }
       current.accept(event);
     }
+  }
+
+  private Optional<HarnessResult> compact(BufferedWriter log) throws IOException {
+    final CodexCompaction current = new CodexCompaction(thread, this::started, request.progress());
+    send(3, "thread/compact/start", Map.of("threadId", thread));
+    while (!current.finished()) {
+      final JsonNode event = rpc.next();
+      if (event.path("id").asInt() == 3 && event.path("error").path("code").asInt() == -32601) {
+        return Optional.empty();
+      }
+      current.accept(event);
+    }
+    log.write(json.writeValueAsString(Map.of("turnId", turn, "status", "completed")) + "\n");
+    return Optional.of(current.result());
   }
 
   private ObjectNode settings() {

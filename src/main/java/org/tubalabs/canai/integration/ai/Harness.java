@@ -26,6 +26,11 @@ public interface Harness {
   /** Starts an execution and reports launch failures through AgentException. */
   HarnessRun start(HarnessRequest request) throws AgentException;
 
+  /** Native compaction of a saved thread, with completion reported through the run. */
+  default boolean supportsCompaction() {
+    return false;
+  }
+
   default boolean supportsBoardMcp() {
     return false;
   }
