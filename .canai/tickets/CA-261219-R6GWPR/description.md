@@ -1,0 +1,1 @@
+When investigations suggestes an implementation have the user able to override engine choices and in essenece set every field we can when registering new ticket. just reuse the r/canai/tickets/new ui

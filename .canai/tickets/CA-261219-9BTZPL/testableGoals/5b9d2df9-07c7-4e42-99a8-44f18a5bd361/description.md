@@ -1,0 +1,1 @@
+Unrelated execution failures, verification failures, requests for input, reverts, releases and post-testing corrections do not trigger automatic merge rework.
