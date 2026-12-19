@@ -1,0 +1,14 @@
+entryId: "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f"
+summary: "Verify local conversation ownership independently of imported ticket history."
+content: "A syntactically valid thread UUID in editable board history can identify\
+  \ an unrelated local conversation. Record ownership from the successful harness\
+  \ result in write-once local storage. Match the thread, board, ticket, exchange\
+  \ and operation before offering reuse. Test copied history, duplicate thread identifiers,\
+  \ retargeted interview rounds and unavailable ownership storage."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-385B6L"
+  exchange: "7903f27b-bd38-49d3-89df-fa11cf484eb1"
+  source: "b456467e85db77edb1085c55b429d92bace33f41"
+revision: "7903f27b-bd38-49d3-89df-fa11cf484eb1"

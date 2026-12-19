@@ -1,0 +1,18 @@
+id: "c763883d-493d-3248-b2d2-69a2af3bcc55"
+sequence: 20
+ticket: "CA-261219-385B6L"
+proposal: !<create>
+  filename: "ea1aedae-9242-31a6-a1d1-0e8c30884976.md"
+  categories:
+  - "workflow"
+  content: "Conversation reuse requires a verified association with the exact board,\
+    \ ticket and invocation that produced the question or failure. When that association\
+    \ is unavailable, the ticket remains usable without conversation context. Ordinary\
+    \ execution and retries start independent conversations."
+origin:
+  ticketId: "CA-261219-385B6L"
+  exchange: "7903f27b-bd38-49d3-89df-fa11cf484eb1"
+  source: "b456467e85db77edb1085c55b429d92bace33f41"
+summary: "Ticket questions and failures retain only their originating conversation\
+  \ context."
+entryId: "2c616d40-9ee4-3a87-bc1b-842f16702dc1"
