@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -82,6 +84,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
+import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -657,6 +660,146 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void compactsInPlaceAndKeepsHistoryAndTheActiveReview(@Autowired MockMvc mvc,
+      @Autowired InvestigationView view, @Autowired BoardBaseService boards) throws Exception {
+    when(harness.supportsCompaction()).thenReturn(true);
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("note.txt", "text/plain",
+        () -> new ByteArrayInputStream(new byte[] {1}));
+    final ContextUsage before = new ContextUsage(820, 1000, true);
+    final ContextUsage after = new ContextUsage(190, 1000, true);
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread, Optional.of(before));
+    final Conversation answer = finished();
+    room.send(answer.revision(), Kind.SINGLE, "", List.of(), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(proposals(file.id(), true), UUID.randomUUID());
+    final Conversation drafts = finished();
+    final UUID proposal = drafts.turns().getLast().message().id();
+    assertThat(snapshot(view, drafts).canCompact()).isTrue();
+    mvc.perform(post(path + "/compact").session(session).param("ticketToken", token)
+        .param("revision", drafts.revision())).andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    try {
+      assertThat(run.request().operation()).isEqualTo(HarnessRequest.Operation.COMPACT);
+      assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+      assertThat(run.request().thread()).contains(new HarnessThread(thread, false));
+      assertThat(run.request().prompt()).isEmpty();
+      assertThat(run.request().choice()).isEqualTo(answer.lastAnswer().orElseThrow()
+          .engine().orElseThrow());
+      verify(git, times(2)).refresh(any(), any(), any());
+      run.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "Compacting…"));
+      final InvestigationView.Snapshot busy = snapshot(view, room.read());
+      assertThat(busy.progress().message()).isEqualTo("Compacting…");
+      assertThat(busy.canCompact()).isFalse();
+      for (final String action : List.of("compact", "retry", "messages")) {
+        mvc.perform(post(path + "/" + action).session(session).param("ticketToken", token)
+            .param("revision", busy.revision()).param("kind", "SINGLE"))
+            .andExpect(status().isConflict());
+      }
+      assertThatThrownBy(() -> room.send(busy.revision(), Kind.CHAT, "Next", List.of(),
+          Optional.empty())).isInstanceOf(InvestigationConflict.class);
+    } finally {
+      run.complete("", thread, Optional.of(after));
+    }
+    final Conversation compacted = finished();
+    assertThat(compacted.turns()).startsWith(drafts.turns().toArray(Conversation.Turn[]::new));
+    assertThat(compacted.sameSuggestions(drafts.revision(), proposal)).isTrue();
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    assertThat(store.list().getFirst().revision()).isEqualTo(compacted.revision());
+    final Conversation loaded = store.read(answer.header().id());
+    assertThat(loaded).isEqualTo(compacted);
+    final InvestigationView.Snapshot snapshot = snapshot(view, loaded);
+    assertThat(snapshot.history().getFirst().context()).isEqualTo(before);
+    assertThat(snapshot.history().getFirst().html()).contains(FIRST);
+    assertThat(snapshot.history().getLast().beforeContext()).isEqualTo(before);
+    assertThat(snapshot.history().getLast().context()).isEqualTo(after);
+    assertThat(snapshot.history().getLast().kind()).isEqualTo("COMPACT");
+    assertThat(snapshot.canCompact()).isTrue();
+    assertThatThrownBy(() -> room.compact(drafts.revision()))
+        .isInstanceOf(InvestigationConflict.class);
+    continueCompactedConversation(compacted, file.id(), after);
+  }
+
+  private void continueCompactedConversation(Conversation compacted, UUID file, ContextUsage after)
+      throws Exception {
+    room.send(compacted.revision(), Kind.SINGLE, "After compaction", List.of(), Optional.empty());
+    final Pending fork = pending.poll(5, TimeUnit.SECONDS);
+    fork.complete(proposals(file, true), UUID.randomUUID());
+    assertThat(fork.request().thread()).contains(new HarnessThread(thread, true));
+    room.compact(finished().revision());
+    pending.poll(5, TimeUnit.SECONDS).complete("", thread);
+    final Conversation unmeasured = finished();
+    assertThat(unmeasured.turns().getLast().attempt().beforeContext()).contains(after);
+    assertThat(unmeasured.turns().getLast().attempt().context()).isEmpty();
+    room.compact(unmeasured.revision());
+    pending.poll(5, TimeUnit.SECONDS).complete("", thread);
+    final Conversation next = finished();
+    assertThat(next.turns().getLast().attempt().beforeContext()).isEmpty();
+    room.send(next.revision(), Kind.CHAT, "Continue", List.of(), Optional.empty());
+    final Pending followUp = pending.poll(5, TimeUnit.SECONDS);
+    followUp.complete(ANSWER, thread);
+    assertThat(followUp.request().thread()).contains(new HarnessThread(thread, false));
+    assertThat(followUp.request().prompt()).contains(FIRST);
+    assertThat(finished().turns()).startsWith(compacted.turns().toArray(Conversation.Turn[]::new));
+  }
+
+  @Test
+  void requiresSupportAndAnActiveSessionAndRecoversFromFailedAndStoppedCompaction(
+      @Autowired MockMvc mvc, @Autowired InvestigationView view) throws Exception {
+    final String empty = room.read().revision();
+    assertThatThrownBy(() -> room.compact(empty)).isInstanceOf(InvestigationConflict.class);
+    room.send(empty, Kind.CHAT, "Question", List.of(), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    final Conversation chat = finished();
+    assertThat(snapshot(view, chat).history().getFirst().context()).isNull();
+    assertThat(snapshot(view, chat).canCompact()).isFalse();
+    mvc.perform(post(path + "/compact").session(session).param("ticketToken", token)
+        .param("revision", chat.revision())).andExpect(status().isConflict());
+    when(harness.supportsCompaction()).thenReturn(true);
+    mvc.perform(post(path + "/compact").session(session).param("revision", chat.revision()))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", chat.revision()).param("kind", "COMPACT"))
+        .andExpect(status().isBadRequest());
+    room.compact(chat.revision());
+    pending.poll(5, TimeUnit.SECONDS).complete("", UUID.randomUUID());
+    final Conversation failed = finished();
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThat(snapshot(view, failed).history().getLast().error()).contains("compaction failed");
+    assertThat(snapshot(view, failed).canCompact()).isTrue();
+    room.compact(failed.revision());
+    final Pending stopped = pending.poll(5, TimeUnit.SECONDS);
+    room.stop(room.read().revision());
+    final Conversation cancelled = finished();
+    assertThat(stopped.completion().isCancelled()).isTrue();
+    assertThat(cancelled.latest().orElseThrow().attempt().status()).isEqualTo(Status.STOPPED);
+    assertThat(cancelled.lastAnswer()).isEqualTo(chat.lastAnswer());
+    assertThat(snapshot(view, cancelled).canCompact()).isTrue();
+    room.archive(cancelled.revision());
+    final Conversation archived = room.read();
+    assertThat(snapshot(view, archived).canCompact()).isFalse();
+    assertThatThrownBy(() -> room.compact(archived.revision()))
+        .isInstanceOf(InvestigationConflict.class);
+  }
+
+  @Test
+  void recoversAnInterruptedCompactionWithoutRewritingTheAnswer(
+      @Autowired BoardBaseService boards, @Autowired InvestigationView view) throws Exception {
+    when(harness.supportsCompaction()).thenReturn(true);
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    final Conversation chat = finished();
+    final InvestigationStore store = new InvestigationStore(boards.sourceCheckoutDirectory(board));
+    store.begin(chat, Kind.COMPACT, "", List.of(), Optional.empty());
+    final Conversation recovered = room.read();
+    assertThat(recovered.lastAnswer()).isEqualTo(chat.lastAnswer());
+    assertThat(recovered.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    final InvestigationView.Snapshot snapshot = snapshot(view, recovered);
+    assertThat(snapshot.canCompact()).isTrue();
+    assertThat(snapshot.history().getLast().error()).contains("compaction interrupted");
+    assertThat(snapshot.history().getLast().context()).isNull();
+  }
+
+  @Test
   void rejectsConcurrentMessagesAndRetriesTheSameTurn(@Autowired BoardBaseService boards)
       throws Exception {
     final HarnessRun pending = mock(HarnessRun.class);
@@ -850,8 +993,12 @@ class InvestigationControllerTest {
     }
 
     void complete(String text, UUID thread) {
+      complete(text, thread, Optional.empty());
+    }
+
+    void complete(String text, UUID thread, Optional<ContextUsage> context) {
       completion.complete(new HarnessResult(text, Optional.of(request.choice()), Optional.empty(),
-          Optional.of(thread)));
+          Optional.of(thread), context));
     }
 
     @Override

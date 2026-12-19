@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -40,6 +41,7 @@ class CodexServerRunTest {
   private static final UUID THREAD = UUID.fromString(FixtureServer.THREAD);
   private final ObjectMapper json = new ObjectMapper();
   private final CodexCli cli = mock(CodexCli.class);
+  private final CodexHarness harness = new CodexHarness(cli, json, mock(CodexModelCatalog.class));
   private final List<String> deltas = new CopyOnWriteArrayList<>();
   private final List<String> progress = new CopyOnWriteArrayList<>();
   @TempDir
@@ -58,7 +60,7 @@ class CodexServerRunTest {
     when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
     when(cli.process(eq(request), eq(response), anyList()))
         .thenReturn(FixtureCodex.command("complete", response));
-    return new CodexHarness(cli, json, mock(CodexModelCatalog.class)).start(request);
+    return harness.start(request);
   }
 
   @ParameterizedTest
@@ -68,6 +70,7 @@ class CodexServerRunTest {
     final HarnessResult result = HarnessRun.await(run, Duration.ofSeconds(8));
     assertThat(result.response()).isEqualTo("{\"answer\":\"final\"}");
     assertThat(result.threadId()).contains(THREAD);
+    assertThat(result.context()).contains(new ContextUsage(12, 95000, true));
     assertThat(result.usage()).contains(resume ? new TokenUsage(40, OptionalLong.of(12), 13)
         : new TokenUsage(240, OptionalLong.of(92), 63));
     assertThat(deltas).containsExactly("answer:{\"answer\":\"part", "answer:ial\"}");
@@ -91,6 +94,59 @@ class CodexServerRunTest {
     assertThat(turn.path("cwd").textValue()).isEqualTo(root.toString());
     assertThat(turn.path("input").get(0).path("text").textValue()).isEqualTo(request.prompt());
     assertThat(run.process().orElseThrow().isAlive()).isFalse();
+  }
+
+  private HarnessRun compact(String mode) {
+    final EngineChoice choice = new EngineChoice("codex", new AIModel("fixture"), null);
+    request = HarnessRequest.compact(choice, root, root.resolve("logs"),
+        update -> progress.add(update.message()), THREAD);
+    when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
+    assertThat(harness.supportsCompaction()).isTrue();
+    return harness.start(request);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"server-compact", "server-no-estimate"})
+  void compactsOnlyTheResumedThreadAndIgnoresSummaryCallTokens(String mode) throws Exception {
+    final HarnessResult result = HarnessRun.await(compact(mode), Duration.ofSeconds(5));
+    assertThat(result.threadId()).contains(THREAD);
+    assertThat(result.response()).isEmpty();
+    assertThat(result.context()).isEqualTo(mode.equals("server-compact")
+        ? Optional.of(new ContextUsage(9362, 95000, true)) : Optional.empty());
+    assertThat(progress).containsExactly("Compacting context…");
+    final List<String> lines = Files.readAllLines(root.resolve("logs/requests"));
+    assertThat(lines).hasSize(4);
+    assertThat(lines.get(2)).contains("thread/resume", THREAD.toString(), "read-only", "never");
+    assertThat(lines.get(3)).contains("thread/compact/start", THREAD.toString())
+        .doesNotContain("input", "turn/start");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"server-old", "server-unsupported", "server-reject", "server-failed",
+      "server-wrong-item"})
+  void neverFallsBackOrReportsUnconfirmedCompaction(String mode) {
+    final HarnessRun run = compact(mode);
+    assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
+        .isInstanceOf(AgentException.class);
+    verify(cli, never()).process(eq(request), eq(root.resolve("logs/response.txt")), anyList());
+    assertThat(root.resolve("logs/response.txt")).doesNotExist();
+    assertThat(harness.supportsCompaction()).isEqualTo(
+        mode.equals("server-failed") || mode.equals("server-wrong-item"));
+  }
+
+  @Test
+  void acknowledgementDoesNotCompleteCompactionAndCancellationTargetsItsTurn() throws Exception {
+    final HarnessRun run = compact("server-compact-cancel");
+    try {
+      await().until(() -> !progress.isEmpty());
+      assertThat(run.completion().toCompletableFuture()).isNotDone();
+    } finally {
+      run.cancel();
+    }
+    assertThatThrownBy(() -> run.completion().toCompletableFuture().get(8, TimeUnit.SECONDS))
+        .hasRootCauseInstanceOf(CancellationException.class);
+    assertThat(Files.readAllLines(root.resolve("logs/requests"))).last().asString()
+        .contains("turn/interrupt", THREAD.toString(), "current");
   }
 
   @Test
@@ -119,6 +175,7 @@ class CodexServerRunTest {
       assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
     }
     verify(cli).process(eq(request), eq(response), anyList());
+    assertThat(harness.supportsCompaction()).isFalse();
   }
 
   @ParameterizedTest

@@ -171,6 +171,13 @@ class InvestigationController {
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);
   }
 
+  @PostMapping("/{key}/compact")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void compact(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    investigations.room(board, key).compact(revision);
+  }
+
   @PostMapping("/{key}/retry")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void retry(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,

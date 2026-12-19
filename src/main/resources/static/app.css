@@ -446,6 +446,35 @@ h1 {
 #history .message-heading { font-size: .83rem; color: var(--muted); margin-bottom: .3rem; }
 #history .message-heading strong { color: var(--green); }
 #history .chat-content > * + * { margin-block-start: .65rem; }
+.context-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .75rem;
+  margin-block-start: .5rem;
+  color: var(--muted);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.context-usage details { min-inline-size: 0; max-inline-size: 100%; }
+.context-usage summary { cursor: pointer; padding-block: .3rem; }
+.context-usage p { max-inline-size: 60ch; color: var(--muted); }
+.context-event {
+  margin: 0;
+  padding-block: .35rem;
+  border-block: 1px solid var(--line);
+  color: var(--green);
+}
+.context-event summary { font-weight: 600; }
+.context-usage[data-tone=amber] { color: #895100; }
+.context-usage[data-tone=warning] {
+  color: #922f24;
+  border-inline-start: .22rem solid currentColor;
+  padding-inline-start: .65rem;
+}
+#compact-context { border: 1px solid var(--control-line); border-radius: .35rem; }
+#compact-context:disabled { cursor: wait; opacity: .65; }
 #history pre { overflow: auto; padding: .8rem; border-radius: 6px; background: #e8ede8; }
 #history img, #history svg { display: block; max-width: 100%; max-height: 26rem; object-fit: contain; margin-block: .4rem; }
 #history .file-link { display: block; margin-block: .5rem; }

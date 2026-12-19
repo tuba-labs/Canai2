@@ -65,6 +65,12 @@ public class HarnessRunManager {
 
   private HarnessRun launch(Harness harness, HarnessRequest request,
       Function<BoardMcpAccess, Optional<McpConnection>> connect) {
+    if (request.operation() == HarnessRequest.Operation.COMPACT) {
+      if (!harness.supportsCompaction()) {
+        throw new AgentException("The selected engine cannot compact context.");
+      }
+      return harness.start(request);
+    }
     if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
       return harness.start(request);
     }
