@@ -1,6 +1,6 @@
 id: "CA-261219-3QHHQE"
-version: 2
-title: "In investigative chat show markdown commands on input field"
+version: 3
+title: "markdown controls"
 priority: "MEDIUM"
 status: "TODO"
 suggestedDesignEngine:
