@@ -1,0 +1,16 @@
+id: "47153d7a-3d99-3c5b-ba57-e339aacb0214"
+sequence: 23
+ticket: "CA-261219-4RY32K"
+proposal: !<create>
+  filename: "34cefc0f-f5a3-3b27-8e2e-abaf40e9b883.md"
+  categories:
+  - "Board layout"
+  content: "Playing an investigation answer notification leaves its read receipt and\
+    \ unseen count unchanged. Users can hear that work finished while retaining a\
+    \ visual reminder to review the answer."
+origin:
+  ticketId: "CA-261219-4RY32K"
+  exchange: "ccc384a4-332f-4010-a635-b9be03fa1632"
+  source: "adc07257980151be567b6b259d681c6673899679"
+summary: "Investigation notification sounds leave answers unseen until viewed."
+entryId: "24b2b368-89a8-31c0-8027-986bf4416696"

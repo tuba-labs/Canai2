@@ -1,9 +1,8 @@
 id: "CA-261219-4RY32K"
-version: 5
+version: 6
 title: "Play browser notification sounds once across all open Canai tabs"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T12:27:08.9280486Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
