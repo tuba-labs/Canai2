@@ -57,7 +57,7 @@ final class LocalGitCommand {
         final Process process = builder.start();
         try {
           if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            throw new GitCheckoutException("The local Git command timed out.");
+            throw GitFailure.GIT_TIMEOUT.failure();
           }
           final String text = Files.readString(output, StandardCharsets.UTF_8);
           return new Result(process.exitValue(), exact ? text : text.strip());
@@ -70,7 +70,7 @@ final class LocalGitCommand {
         Files.deleteIfExists(output);
       }
     } catch (final IOException e) {
-      throw new GitCheckoutException("Could not run local Git.", e);
+      throw GitFailure.LOCAL_GIT_FAILED.causedBy(e);
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new GitCheckoutException("Local Git was interrupted.", e);
@@ -82,9 +82,10 @@ final class LocalGitCommand {
       return exit == 0;
     }
 
+    /** Use a fixed operation label. Only the label and status may enter diagnostics. */
     String require(String action) {
       if (!ok()) {
-        throw new GitCheckoutException(action + " failed. " + output);
+        throw new GitCommandException(action, exit, output);
       }
       return output;
     }

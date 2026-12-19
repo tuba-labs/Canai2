@@ -20,19 +20,19 @@ record RevertVerification(Path repository, MergeRefs refs, List<String> commits)
   void check(String head) {
     if (!MergeRefs.validCommit(head) || !refs.target().equals(
         run(repository, "show", "-s", "--format=%P", head).require("Check revert parent"))) {
-      throw new GitCheckoutException("Unexpected revert history.");
+      throw GitFailure.REVERT_HISTORY.failure();
     }
     final Set<String> conflicts = new HashSet<>();
     final String expected = inverse(conflicts);
     final String changed = run(repository, "diff", "--name-only", "--no-renames", "-z",
         expected, head, "--").require("Compare the revert");
     if (!changed.isEmpty() && !conflicts.containsAll(Arrays.asList(changed.split("\0")))) {
-      throw new GitCheckoutException("Unexpected changes outside the revert conflict set.");
+      throw GitFailure.REVERT_CONFLICT_SCOPE.failure();
     }
     if (run(repository, "diff", "--name-only", refs.target(), head).require("Read revert").isEmpty()
         || !run(repository, "diff", "--name-only", refs.target(), head, "--",
             ":(icase)" + CanaiDirectory.NAME).require("Check board data").isEmpty()) {
-      throw new GitCheckoutException("Missing revert or changed board data.");
+      throw GitFailure.REVERT_CONTENT.failure();
     }
     run(repository, "-c", "core.whitespace=-trailing-space,-space-before-tab", "diff", "--check",
         refs.target(), head).require("Check revert conflict resolutions");

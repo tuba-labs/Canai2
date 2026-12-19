@@ -18,8 +18,10 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptDiagnostics;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
@@ -35,6 +37,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final FileTickets tickets;
   private final ChildRecords<TicketCancellationDbo> records;
   private final FilePromptRequests prompts;
+  private final FilePromptDiagnostics diagnostics;
   private final TicketPromptResponseService responses;
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
 
@@ -144,14 +147,16 @@ final class FileTicketCancellations implements TicketCancellationService {
   }
 
   @Override
-  public void fail(TicketPromptRequestDbo request, State state, String explanation) {
+  public void fail(TicketPromptRequestDbo request, State state, String explanation,
+      Optional<TicketDiagnosticDbo> diagnostic) {
     if (state != State.FAILED && state != State.INVALID_REPLY) {
       throw new IllegalArgumentException("Expected a cancellation failure.");
     }
     board.at(request.ticketId(), dir -> {
       final TicketCancellationDbo running = requireClaim(request);
-      return records.update(dir, running.toBuilder().state(state).explanation(explanation).build(),
-          Optional.of(running));
+      return diagnostics.update(dir, records,
+          running.toBuilder().state(state).explanation(explanation).build(), Optional.of(running),
+          request.id(), diagnostic);
     });
   }
 

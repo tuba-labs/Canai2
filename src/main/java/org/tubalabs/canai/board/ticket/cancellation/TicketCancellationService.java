@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -23,5 +24,11 @@ public interface TicketCancellationService {
 
   void complete(TicketPromptRequestDbo request, PromptReply.Cancellation reply);
 
-  void fail(TicketPromptRequestDbo request, TicketCancellationDbo.State state, String explanation);
+  default void fail(TicketPromptRequestDbo request, TicketCancellationDbo.State state,
+      String explanation) {
+    fail(request, state, explanation, Optional.empty());
+  }
+
+  void fail(TicketPromptRequestDbo request, TicketCancellationDbo.State state,
+      String explanation, Optional<TicketDiagnosticDbo> diagnostic);
 }

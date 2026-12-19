@@ -19,6 +19,8 @@ import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -92,9 +94,12 @@ class TicketIntegration {
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
       log.warn("Cannot prepare integration for {}", ticket.id(), e);
-      attempts.reject(execution, ticket, new Invocation(type, work, engine, root,
-          access), "Cannot prepare the merge. Check the testing and deployment "
-              + "branches, repository access and the run log.");
+      final Optional<TicketMergeDbo> checkpoint = execution.store().merges()
+          .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
+      final PromptWork inputs = work.toBuilder().sourceRef(checkpoint.map(TicketMergeDbo::source))
+          .targetRef(checkpoint.flatMap(TicketMergeDbo::inputs).map(MergeRefs::target)).build();
+      attempts.reject(execution, ticket, new Invocation(type, inputs, engine, root, access),
+          RepositoryStep.MERGE_PREPARATION_FAILED, e);
       return;
     }
     final PromptWork context = work.toBuilder().sourceRef(Optional.of(refs.source()))
@@ -121,7 +126,15 @@ class TicketIntegration {
         throw new GitCheckoutException("Missing Git change evidence.");
       }
       head = plan.verify(workspace, refs, change.commits(), reverts);
+    } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
+      log.warn("Could not verify change for {}", execution.id(), e);
+      TicketStepOutcome.fail(execution, RepositoryStep.VERIFICATION_FAILED
+          .diagnostic(result.diagnostics(), e, Optional.empty()));
+      return;
+    }
+    TicketExecution.checkInterrupted();
+    try {
       synchronized (execution.store().dependencies()) {
         if (!dependencies.allows(execution)) {
           return;
@@ -134,13 +147,16 @@ class TicketIntegration {
         }
       }
     } catch (final KnowledgeConflict conflict) {
-      TicketStepOutcome.fail(execution, result, conflict.getMessage());
+      TicketStepOutcome.record(execution, result.diagnostics().knowledge().toBuilder()
+          .resultRevision(Optional.of(head)).completed("Result verified and checkpointed.")
+          .uncertainty("Knowledge publication incomplete. Check testing before retrying.").build(),
+          conflict.getMessage(), Kind.VERIFICATION);
       return;
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
-      log.warn("Could not verify or publish change for {}", execution.id(), e);
-      TicketStepOutcome.fail(execution, result, "Git verification or publication failed. "
-          + "Check branch heads, conflict resolution, push permissions and the run log.");
+      log.warn("Could not publish change for {}", execution.id(), e);
+      TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED
+          .diagnostic(result.diagnostics(), e, Optional.of(head)));
       return;
     }
     hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, saved.version(), workspace,

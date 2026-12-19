@@ -26,23 +26,24 @@ record MergeVerification(Path board, MergeRefs refs) {
     }
     final Result changes = run(board, "diff", "--quiet", refs.target(), head, "--");
     if (changes.ok()) {
-      throw new GitCheckoutException("The merge made no changes to the testing tree.");
+      throw GitFailure.EMPTY_MERGE.failure();
     }
     if (changes.exit() != 1) {
       changes.require("Check for testing changes");
     }
-    if (!refs.source().equals(run(board, "rev-parse", "refs/heads/" + refs.sourceBranch())
-        .require("Read ticket branch"))) {
-      throw new GitCheckoutException("The ticket branch changed during the merge.");
+    final String source = run(board, "rev-parse", "refs/heads/" + refs.sourceBranch())
+        .require("Read ticket branch");
+    if (!refs.source().equals(source)) {
+      throw GitFailure.SOURCE_CHANGED.mismatch(refs.source(), source);
     }
     final String parents = run(board, "show", "-s", "--format=%P", head).require("Read parents");
     if (!parents.equals(refs.target() + " " + refs.source())) {
-      throw new GitCheckoutException("Unexpected merge parents.");
+      throw GitFailure.MERGE_PARENTS.failure();
     }
     final String reserved = ":(icase)" + CanaiDirectory.NAME;
     if (!run(board, "diff", "--name-only", refs.target(), head, "--", reserved)
         .require("Inspect board files").isEmpty()) {
-      throw new GitCheckoutException("Merge changed protected board data.");
+      throw GitFailure.MERGE_BOARD_DATA.failure();
     }
     verifyTree(head);
   }
@@ -55,13 +56,13 @@ record MergeVerification(Path board, MergeRefs refs) {
     }
     final List<String> paths = Arrays.asList(merge.output().split("\0"));
     if (paths.isEmpty() || !MergeRefs.validCommit(paths.getFirst())) {
-      throw new GitCheckoutException("Could not establish the expected merge tree.");
+      throw GitFailure.MERGE_TREE_MISSING.failure();
     }
     final String changed = run(board, "diff", "--no-renames", "--name-only", "-z",
         paths.getFirst(), head, "--").require("Compare merge tree");
     if (!changed.isEmpty() && (merge.ok()
         || !paths.subList(1, paths.size()).containsAll(Arrays.asList(changed.split("\0"))))) {
-      throw new GitCheckoutException("Merge changed files outside the expected conflict set.");
+      throw GitFailure.MERGE_CONFLICT_SCOPE.failure();
     }
     if (!merge.ok()) {
       run(board, "-c", "core.whitespace=-trailing-space,-space-before-tab", "diff", "--check",

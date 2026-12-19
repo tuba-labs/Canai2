@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -19,6 +20,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -68,6 +70,8 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     final TicketInvalidReplyDbo failure =
         new TicketInvalidReplyDbo(id, prompt.id(), ticket.version(), "Invalid JSON");
     store.prompts().recordInvalidReply(failure);
+    open();
+    assertThat(store.prompts().diagnostic(id, prompt.id())).isEmpty();
     final TicketRetryDbo queued = store.retryInvalidReply(id, ticket.version(), prompt.id());
     assertThat(queued.operation()).isEqualTo(PromptType.MERGE_RESUME);
     open();
@@ -134,6 +138,36 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     assertThat(store.prompts().history(ticket)).hasSize(2);
     assertThatThrownBy(() -> store.prompts().find(ticket, request.id()))
         .isInstanceOf(TicketDataException.class);
+  }
+
+  @Test
+  void journalsFailureAndEvidenceTogetherOnlyForTheOwningExchange() throws IOException {
+    final TicketId ticket = create().id();
+    final TicketPromptRequestDbo request = store.prompts().create(ticket, PromptType.DESIGN,
+        ENGINE, "Design", Optional.empty());
+    final TicketPromptResponseDbo failure = new TicketPromptResponseDbo(ticket, request.id(),
+        false, "Checkout unavailable", OffsetDateTime.now(CLOCK), Optional.empty(),
+        Optional.empty(), Optional.empty());
+    final TicketDiagnosticDbo diagnostic = TicketDiagnosticDbo.builder().ticketId(ticket)
+        .id(request.id()).stage(TicketStatus.RUNNING.substate().DESIGNING)
+        .code("CHECKOUT_FAILED").origin(TicketDiagnosticDbo.Origin.CHECKOUT)
+        .operation("Open").expected("Pinned checkout").observed("Unavailable")
+        .completed("Request saved").uncertainty("Incomplete checkout")
+        .sourceRevision(Optional.of("https://user:secret@example.invalid/repo")).build();
+    final long version = store.metadata(ticket).version();
+    assertThatThrownBy(() -> store.promptResponses().record(failure,
+        Optional.of(diagnostic.toBuilder().id(UUID.randomUUID()).build())))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.promptResponses().find(ticket, request.id())).isEmpty();
+    assertThat(store.prompts().diagnostic(ticket, request.id())).isEmpty();
+    store.promptResponses().record(failure, Optional.of(diagnostic));
+    open();
+    assertThat(store.metadata(ticket).version()).isEqualTo(version);
+    assertThat(store.promptResponses().find(ticket, request.id())).contains(failure);
+    assertThat(store.prompts().diagnostic(ticket, request.id())).contains(diagnostic);
+    assertThat(diagnostic.sourceRevision()).isEmpty();
+    assertThatThrownBy(() -> store.promptResponses().record(failure, Optional.of(diagnostic)))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test

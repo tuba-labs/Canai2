@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.MergeRefs;
@@ -45,11 +46,11 @@ class TicketWorkspace {
     try {
       if (source.branches().testingBranch().filter(branch::equals).isPresent()
           || source.branches().deploymentBranch().filter(branch::equals).isPresent()) {
-        throw new GitCheckoutException("The ticket branch matches a board branch.");
+        throw GitFailure.BRANCH_COLLISION.failure();
       }
       final Checkout checkout = git.open(board, directory, branch, source.commit(), starting);
       if (design && !checkout.head().equals(checkout.base())) {
-        throw new GitCheckoutException("The design checkout moved from its starting commit.");
+        throw GitFailure.DESIGN_HEAD_CHANGED.mismatch(checkout.base(), checkout.head());
       }
       if (!design && !starting && ticket.responseVersion() == 0) {
         final Optional<TicketMergeDbo> rework = execution.store().merges()
@@ -58,8 +59,7 @@ class TicketWorkspace {
         if (rework.isPresent()) {
           final MergeRefs previous = rework.orElseThrow().inputs()
               .filter(refs -> source.branches().testingBranch().filter(refs.targetBranch()::equals)
-                  .isPresent()).orElseThrow(() -> new GitCheckoutException(
-                      "The testing branch changed before rework."));
+                  .isPresent()).orElseThrow(GitFailure.REWORK_INPUT_CHANGED::failure);
           return Optional.of(git.rework(board, checkout, previous, source.commit()));
         }
       }
@@ -69,13 +69,13 @@ class TicketWorkspace {
         throw e;
       }
       log.warn("Could not open ticket workspace for {}", ticket.id(), e);
+      final PromptWork work = PromptWork.builder().targetRef(Optional.of(source.commit())).build();
       final Invocation invocation = design
-          ? new Invocation(PromptType.DESIGN, PromptWork.empty(), ticket.suggestedDesignEngine(),
+          ? new Invocation(PromptType.DESIGN, work, ticket.suggestedDesignEngine(),
               directory, Access.READ_ONLY)
-          : new Invocation(PromptType.IMPLEMENTATION, PromptWork.empty(),
+          : new Invocation(PromptType.IMPLEMENTATION, work,
               ticket.suggestedImplementationEngine(), directory, Access.WORKSPACE_WRITE);
-      attempts.reject(execution, ticket, invocation,
-          "Cannot open the ticket checkout. Check the branch and the run log.");
+      attempts.reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e);
       return Optional.empty();
     }
   }

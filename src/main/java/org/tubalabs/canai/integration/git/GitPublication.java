@@ -28,25 +28,75 @@ record GitPublication(Path board, GitRemote remote) {
 
   void advance(String targetBranch, String parent, String result, boolean acceptDescendant) {
     final String branch = "refs/heads/" + targetBranch;
-    final Map<String, String> expected = Map.of(branch, result);
-    final Map<String, String> current = read(expected.keySet());
-    if (!current.equals(expected)) {
-      if (acceptDescendant && current.containsKey(branch)
-          && !parent.equals(current.get(branch))) {
+    final String current;
+    try {
+      current = read(Set.of(branch)).get(branch);
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.REMOTE_READ_FAILED.causedBy(e, parent, null);
+    }
+    if (!result.equals(current)) {
+      if (current == null) {
+        throw GitFailure.TARGET_MISSING.mismatch(parent, null);
+      }
+      if (!parent.equals(current)) {
         // A previous push may have succeeded just before the worker stopped.
-        final String tip = fetch(targetBranch);
-        if (run(board, "merge-base", "--is-ancestor", result, tip).ok()) {
+        if (acceptDescendant && includesResult(targetBranch, parent, current, result)) {
           return;
         }
+        throw GitFailure.TARGET_CHANGED.mismatch(parent, current);
       }
-      if (!current.equals(Map.of(branch, parent))) {
-        throw new GitCheckoutException("The target branch changed.");
-      }
-      push(expected, current);
-      confirm(expected);
+      publish(branch, parent, result);
     }
-    run(board, "update-ref", "refs/remotes/origin/" + targetBranch, result)
-        .require("Record the verified remote head");
+    try {
+      run(board, "update-ref", "refs/remotes/origin/" + targetBranch, result)
+          .require("Record the verified remote head");
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TRACKING_UPDATE_FAILED.causedBy(e, result, null);
+    }
+  }
+
+  private boolean includesResult(String targetBranch, String parent, String current,
+      String result) {
+    try {
+      final String tip = fetch(targetBranch);
+      return run(board, "merge-base", "--is-ancestor", result, tip).ok();
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TARGET_CHANGED.causedBy(e, parent, current);
+    }
+  }
+
+  private void publish(String branch, String parent, String result) {
+    try {
+      push(Map.of(branch, result), Map.of(branch, parent));
+    } catch (final GitCheckoutException e) {
+      throw pushFailure(branch, parent, result, e);
+    }
+    final String observed;
+    try {
+      observed = read(Set.of(branch)).get(branch);
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.PUBLICATION_UNCONFIRMED.causedBy(e, result, null);
+    }
+    if (!result.equals(observed)) {
+      throw GitFailure.PUBLICATION_UNCONFIRMED.mismatch(result, observed);
+    }
+  }
+
+  private GitOperationException pushFailure(String branch, String parent, String result,
+      GitCheckoutException failure) {
+    // A competing update can also land between the preflight read and the leased push.
+    if (!Thread.currentThread().isInterrupted()) {
+      try {
+        final String tip = read(Set.of(branch)).get(branch);
+        if (tip != null && !tip.equals(parent) && !tip.equals(result)) {
+          return GitFailure.TARGET_CHANGED_DURING_PUSH.causedBy(failure, parent, tip);
+        }
+        return GitFailure.PUSH_FAILED.causedBy(failure, result, tip);
+      } catch (final GitCheckoutException unavailable) {
+        failure.addSuppressed(unavailable);
+      }
+    }
+    return GitFailure.PUSH_FAILED.causedBy(failure, result, null);
   }
 
   void tag(MergeRefs refs) {

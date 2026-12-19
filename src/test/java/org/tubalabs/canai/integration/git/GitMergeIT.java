@@ -275,7 +275,8 @@ class GitMergeIT {
     git(workspace, "commit", "-am", "Pretend to merge");
     final String falseHead = git(workspace, "rev-parse", "HEAD");
     assertThatThrownBy(() -> merges.verify(board, workspace, refs, List.of(falseHead)))
-        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("no changes");
+        .isInstanceOfSatisfying(GitOperationException.class,
+            error -> assertThat(error.failure()).isEqualTo(GitFailure.EMPTY_MERGE));
     final Path next = root.resolve("next");
     merges.open(board, next, refs);
     git(next, "commit", "-m", "Real merge");
@@ -284,7 +285,11 @@ class GitMergeIT {
     git(board, "commit", "--allow-empty", "-m", "Someone else pushed");
     git(board, "push", server.toString(), "HEAD:refs/heads/test");
     assertThatThrownBy(() -> merges.publish(board, remote, refs, verified))
-        .isInstanceOf(GitCheckoutException.class).hasMessageContaining("changed");
+        .isInstanceOfSatisfying(GitOperationException.class, error -> {
+          assertThat(error.failure()).isEqualTo(GitFailure.TARGET_CHANGED);
+          assertThat(error.expectedRevision()).contains(refs.target());
+          assertThat(error.observedRevision()).contains(git(server, "rev-parse", "test"));
+        });
     assertThat(git(server, "rev-parse", "test")).isEqualTo(git(board, "rev-parse", "HEAD"));
   }
 

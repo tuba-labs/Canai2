@@ -13,7 +13,7 @@ record GitTicketRework(Path board, Checkout checkout, MergeRefs previous) {
     final Path directory = checkout.directory();
     if (!MergeRefs.validCommit(testingCommit) || previous.tag().isPresent()
         || !previous.sourceBranch().equals(checkout.branch())) {
-      throw new GitCheckoutException("The ticket merge inputs changed.");
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
     }
     run(directory, "merge-base", "--is-ancestor", previous.source(), checkout.head())
         .require("Verify the previous implementation");
@@ -23,7 +23,7 @@ record GitTicketRework(Path board, Checkout checkout, MergeRefs previous) {
     final Optional<String> pending = GitTicketCli.ref(directory, "MERGE_HEAD");
     if (pending.isPresent()) {
       if (!pending.get().equals(target) || !checkout.head().equals(previous.source())) {
-        throw new GitCheckoutException("A different merge is pending in the ticket checkout.");
+        throw GitFailure.REWORK_PENDING.mismatch(target, pending.orElseThrow());
       }
     } else if (!includes(directory, target, checkout.head())) {
       requireCleanSource(directory);
@@ -39,7 +39,7 @@ record GitTicketRework(Path board, Checkout checkout, MergeRefs previous) {
   private String pin(Path directory, String ref, String testingCommit) {
     requireCleanSource(directory);
     if (includes(board, previous.source(), testingCommit)) {
-      throw new GitCheckoutException("The ticket is already part of testing.");
+      throw GitFailure.REWORK_ALREADY_MERGED.failure();
     }
     run(directory, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
         "--", board.toString(), testingCommit + ":" + ref).require("Pin testing for rework");
@@ -59,7 +59,7 @@ record GitTicketRework(Path board, Checkout checkout, MergeRefs previous) {
         || !run(directory, "status", "--porcelain").require("Inspect ticket changes").isEmpty()
         || GitTicketCli.ref(board, "refs/heads/" + checkout.branch())
             .filter(previous.source()::equals).isEmpty()) {
-      throw new GitCheckoutException("The ticket checkout changed before rework.");
+      throw GitFailure.REWORK_DIRTY.failure();
     }
   }
 }

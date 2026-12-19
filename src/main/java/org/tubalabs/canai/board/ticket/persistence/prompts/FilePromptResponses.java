@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
@@ -17,18 +18,23 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 
 public final class FilePromptResponses implements TicketPromptResponseService {
   private final TicketRecordStore board;
+  private final FilePromptDiagnostics diagnostics;
   private final ChildRecords<TicketPromptRequestDbo> requests;
   private final ChildRecords<TicketPromptResponseDbo> records;
 
   public FilePromptResponses(TicketRecordStore board, ChildRecords<TicketPromptRequestDbo> requests,
-      TicketDocument<TicketPromptResponseDbo> document) {
+      TicketDocument<TicketPromptResponseDbo> document, FilePromptDiagnostics diagnostics) {
+    this.diagnostics = diagnostics;
     this.board = board;
     this.requests = requests;
     records = new ChildRecords<>(board, document);
   }
 
   @Override
-  public void record(TicketPromptResponseDbo response) {
+  public void record(TicketPromptResponseDbo response, Optional<TicketDiagnosticDbo> diagnostic) {
+    if (diagnostic.isPresent() && response.successfullyCalled()) {
+      throw new IllegalArgumentException("Successful harness responses cannot record a failure.");
+    }
     board.at(response.ticketId(), dir -> {
       final Path path = records.directory(dir, response.id());
       if (!board.files().directory(path)) {
@@ -39,7 +45,8 @@ public final class FilePromptResponses implements TicketPromptResponseService {
       if (board.read(path, () -> present(path))) {
         throw new IllegalStateException("This exchange already has a response.");
       }
-      return records.update(dir, response, Optional.empty());
+      return diagnostics.update(dir, records, response, Optional.empty(), response.id(),
+          diagnostic);
     });
   }
 

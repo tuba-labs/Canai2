@@ -14,7 +14,11 @@ import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
 final class GitMergeCli implements GitMerges {
   @Override
   public String fetch(Path board, GitRemote remote, String branch) {
-    return new GitPublication(board, remote).fetch(branch);
+    try {
+      return new GitPublication(board, remote).fetch(branch);
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TESTING_FETCH_FAILED.causedBy(e);
+    }
   }
 
   @Override
@@ -110,7 +114,7 @@ final class GitMergeCli implements GitMerges {
       }
       Files.move(stage, workspace);
     } catch (final IOException e) {
-      throw new GitCheckoutException("Could not open the merge workspace.", e);
+      throw GitFailure.MERGE_CHECKOUT_FAILED.causedBy(e);
     }
   }
 
@@ -129,13 +133,18 @@ final class GitMergeCli implements GitMerges {
       List<String> reported) {
     final String branch = run(workspace, "symbolic-ref", "HEAD").require("Read target");
     if (!branch.equals("refs/heads/" + refs.targetBranch())) {
-      throw new GitCheckoutException("The merge checkout is on the wrong branch.");
+      throw GitFailure.WRONG_TARGET_BRANCH.failure();
     }
     final String head = run(workspace, "rev-parse", "HEAD").require("Read merge result");
-    if (!MergeRefs.validCommit(head) || (!reported.isEmpty() && !reported.equals(List.of(head)))
-        || !run(workspace, "status", "--porcelain").require("Inspect merge").isEmpty()
-        || run(workspace, "rev-parse", "-q", "--verify", "MERGE_HEAD").ok()) {
-      throw new GitCheckoutException("The reported merge is incomplete or does not match HEAD.");
+    if (!MergeRefs.validCommit(head) || (!reported.isEmpty() && !reported.equals(List.of(head)))) {
+      throw GitFailure.HEAD_MISMATCH.mismatch(reported.size() == 1 ? reported.getFirst() : null,
+          head);
+    }
+    if (!run(workspace, "status", "--porcelain").require("Inspect merge").isEmpty()) {
+      throw GitFailure.DIRTY_RESULT.failure();
+    }
+    if (run(workspace, "rev-parse", "-q", "--verify", "MERGE_HEAD").ok()) {
+      throw GitFailure.MERGE_PENDING.failure();
     }
     run(board, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
         "--", workspace.toString(), head).require("Import the merge for verification");
@@ -143,9 +152,10 @@ final class GitMergeCli implements GitMerges {
   }
 
   private static void finishPending(Path workspace, MergeRefs refs) {
-    if (!refs.source().equals(run(workspace, "rev-parse", "--verify", "MERGE_HEAD")
-        .require("Verify the pending merge"))) {
-      throw new GitCheckoutException("The pending merge source changed.");
+    final String pending = run(workspace, "rev-parse", "--verify", "MERGE_HEAD")
+        .require("Verify the pending merge");
+    if (!refs.source().equals(pending)) {
+      throw GitFailure.MERGE_SOURCE_CHANGED.mismatch(refs.source(), pending);
     }
     run(workspace, "add", "-u").require("Stage resolved conflicts");
     run(workspace, "-c", "core.whitespace=-trailing-space,-space-before-tab",

@@ -15,6 +15,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
@@ -29,6 +30,7 @@ public final class FilePromptRequests implements TicketPromptService {
   private final TicketRecordStore board;
   private final ChildRecords<TicketPromptRequestDbo> records;
   private final FilePromptResponses responses;
+  private final FilePromptDiagnostics diagnostics;
   private final ChildRecords<TicketInvalidReplyDbo> invalidReplies;
   private final ChildRecords<TicketWorkFailureDbo> workFailures;
 
@@ -61,7 +63,13 @@ public final class FilePromptRequests implements TicketPromptService {
   }
 
   @Override
-  public void recordInvalidReply(TicketInvalidReplyDbo failure) {
+  public Optional<TicketDiagnosticDbo> diagnostic(TicketId ticket, UUID exchange) {
+    return diagnostics.find(ticket, exchange);
+  }
+
+  @Override
+  public void recordInvalidReply(TicketInvalidReplyDbo failure,
+      Optional<TicketDiagnosticDbo> diagnostic) {
     board.at(failure.ticketId(), dir -> {
       final TicketMetadata metadata = board.metadata(dir);
       if (metadata.version() != failure.ticketVersion()
@@ -75,7 +83,7 @@ public final class FilePromptRequests implements TicketPromptService {
       if (previous.isPresent() && !previous.orElseThrow().equals(failure)) {
         throw new IllegalStateException("This reply already has a recorded validation failure.");
       }
-      return invalidReplies.update(dir, failure, previous);
+      return diagnostics.update(dir, invalidReplies, failure, previous, failure.id(), diagnostic);
     });
   }
 
@@ -113,13 +121,23 @@ public final class FilePromptRequests implements TicketPromptService {
     });
   }
 
-  public void recordWorkFailure(TicketWorkFailureDbo failure) {
-    board.at(failure.ticketId(), dir ->
-        workFailures.update(dir, failure, workFailure(failure.ticketId(), failure.id())));
+  public void recordWorkFailure(TicketWorkFailureDbo failure,
+      Optional<TicketDiagnosticDbo> diagnostic) {
+    board.at(failure.ticketId(), dir -> {
+      final Path exchange = records.directory(dir, failure.id());
+      board.read(exchange, () -> records.metadata(failure.ticketId(), exchange,
+          TicketPromptExchange.Request.class));
+      return diagnostics.update(dir, workFailures, failure,
+          workFailure(failure.ticketId(), failure.id()), failure.id(), diagnostic);
+    });
   }
 
-  public void stageWorkFailure(TicketWrite write, TicketWorkFailureDbo failure) throws IOException {
+  public void stageWorkFailure(TicketWrite write, TicketWorkFailureDbo failure,
+      Optional<TicketDiagnosticDbo> diagnostic) throws IOException {
     workFailures.stage(write, failure, Optional.empty());
+    if (diagnostic.isPresent()) {
+      diagnostics.stage(write, failure.ticketId(), failure.id(), diagnostic.orElseThrow());
+    }
   }
 
   private Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, Path path) {

@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
@@ -68,7 +69,8 @@ class TicketImplementation {
     try {
       staged = knowledge.validate(execution, result.request().id(), work);
     } catch (final KnowledgeConflict conflict) {
-      TicketStepAttempts.invalid(execution, result.request(), conflict.getMessage());
+      TicketStepAttempts.invalid(execution, result.diagnostics().knowledge(),
+          conflict.getMessage());
       return;
     }
     final String source;
@@ -82,15 +84,15 @@ class TicketImplementation {
       }
       if (execution.store().tested(execution.id(), execution.ticket().responseVersion())
           .map(TicketMergeDbo::source).filter(source::equals).isPresent()) {
-        throw new GitCheckoutException("The correction did not change the ticket branch.");
+        throw GitFailure.NO_CORRECTION.mismatch(source, source);
       }
     } catch (final GitCheckoutException e) {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
       }
       log.warn("Could not publish the implementation for {}", execution.id(), e);
-      TicketStepOutcome.fail(execution, result,
-          "Canai could not verify and publish the ticket branch. See the run log.");
+      TicketStepOutcome.fail(execution, RepositoryStep.IMPLEMENTATION_FAILED
+          .diagnostic(result.diagnostics(), e, Optional.empty()));
       return;
     }
     hooks.run(execution, TicketHook.END_IMPLEMENTATION, entry, checkout.directory(), context);
