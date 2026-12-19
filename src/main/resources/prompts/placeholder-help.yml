@@ -1,4 +1,5 @@
 descriptions:
+  blocker: The selected Needs input question or failure and Canai's recovery guidance.
   repository: Testing branch, latest fetched commit and previous conversation commit.
   attachments: Files for this turn, with stable IDs and readable paths.
   message: New user message, without earlier chat messages.
@@ -35,9 +36,11 @@ descriptions:
   ticket.attachments: Attachment references. Saved files use paths relative to the checkout.
   allCategories: All board categories shared by Product knowledge and Lessons.
   categoryText: The proposed category name to check against the board’s catalog.
+  entryText: The current result text in the Product knowledge review.
+  maxFactCharacters: Inclusive maximum number of Unicode code points in a fact on this board.
   comments: The ticket’s comments with each author, age and ticket state when posted.
   productKnowledge: Approved Product knowledge linked directly or through ticket categories.
-  productKnowledge.facts: IDs and complete text of selected entries shorter than 200 Unicode code points.
+  productKnowledge.facts: IDs and complete text of selected entries within the board’s fact limit.
   productKnowledge.references: IDs and summaries of longer entries. Use get_product_knowledge over MCP for full text.
   lessons: Advisory Lessons selected through ticket categories.
   lessons.references: IDs and summaries of selected Lessons. Use get_lesson over MCP for full text.
@@ -57,6 +60,7 @@ descriptions:
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
 
 example:
+  blocker: The testing branch changed before publication. Retry prepares a new merge.
   repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}
   attachments: [{id: 123, name: notes.md}]
   message: How does the board refresh?
@@ -82,6 +86,8 @@ example:
     - .canai/tickets/CA-261201-ABC234/attachments/d2bc8d3b-6f2e-4901-bd80-ad940949da99/filter.png
   allCategories: [Interface, Storage]
   categoryText: User interface
+  entryText: Keep active board filters when the page refreshes so operators can monitor one queue.
+  maxFactCharacters: 199
   comments:
     - author: { id: Sam, type: human }
       createdAgo: 1 day

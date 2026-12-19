@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -35,6 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,7 @@ import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
+import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -80,6 +83,7 @@ import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class BoardSettingsControllerTest {
@@ -171,6 +175,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Read-only parallelism")))
         .andExpect(content().string(containsString("Maximum resource leases")))
         .andExpect(content().string(containsString("Design harness")))
+        .andExpect(content().string(containsString("Investigation harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
@@ -191,6 +196,9 @@ class BoardSettingsControllerTest {
             .param("designEngine.effort", "LOW")
             .param("implementationEngine.harness", "codex")
             .param("implementationEngine.effort", "HIGH")
+            .param("investigationEngine.harness", "codex")
+            .param("investigationEngine.model", "app-investigation")
+            .param("investigationEngine.effort", "MEDIUM")
             .param("mergeEngine.harness", "codex")
             .param("mergeEngine.model", "app-merge")
             .param("withdrawTicketEngine.harness", "codex")
@@ -207,6 +215,8 @@ class BoardSettingsControllerTest {
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(new EngineChoice("codex", null, AIEffort.HIGH)))
+        .suggestedInvestigationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("app-investigation"), AIEffort.MEDIUM)))
         .suggestedMergeEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-merge"), null)))
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -239,6 +249,8 @@ class BoardSettingsControllerTest {
             "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
         .andExpect(content().string(containsString("Ticket defaults")))
+        .andExpect(content().string(containsString("name=\"maxFactCharacters\"")))
+        .andExpect(content().string(containsString("placeholder=\"199\"")))
         .andExpect(content().string(containsString("Mark ready")))
         .andExpect(content().string(containsString("Skip design")))
         .andExpect(content().string(not(containsString("name=\"writeParallelism\""))))
@@ -248,6 +260,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("placeholder=\"200\"")))
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · app-design · low")))
+        .andExpect(content().string(
+            containsString("App default · OpenAI Codex · app-investigation · medium")))
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · gpt-6.2-astra · high")))
         .andExpect(content().string(not(containsString("value=\"app-design\""))))
@@ -262,6 +276,7 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
             .param("writeParallelism", "3")
@@ -270,6 +285,9 @@ class BoardSettingsControllerTest {
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
             .param("designEngine.effort", "EXTRA_HIGH")
+            .param("investigationEngine.configured", "true")
+            .param("investigationEngine.model", "board-investigation")
+            .param("investigationEngine.effort", "LOW")
             .param("mergeEngine.configured", "true")
             .param("mergeEngine.harness", "codex")
             .param("withdrawTicketEngine.configured", "true")
@@ -277,14 +295,18 @@ class BoardSettingsControllerTest {
         .andExpect(redirectedUrl(BOARD_SETTINGS));
     verifyNoInteractions(mcp);
     final EngineChoice withdrawal = new EngineChoice(new AIModel("gpt-6.2-sol"), null);
+    final EngineChoice investigation = new EngineChoice(
+        new AIModel("board-investigation"), AIEffort.LOW);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
+        .suggestedInvestigationEngine(Optional.of(investigation))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
         .suggestedWithdrawTicketEngine(Optional.of(withdrawal))
         .build();
@@ -301,6 +323,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(
             containsString("name=\"skipDesignByDefault\" value=\"true\" checked")))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
+        .andExpect(content().string(containsString("value=\"board-investigation\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
         .writeParallelism(defaults.writeParallelism())
@@ -309,10 +332,18 @@ class BoardSettingsControllerTest {
         .hookTimeoutSeconds(defaults.hookTimeoutSeconds())
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
         .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
+        .suggestedInvestigationEngine(Optional.of(
+            investigation.toBuilder().harness("codex").build()))
         .suggestedWithdrawTicketEngine(Optional.of(
             withdrawal.toBuilder().harness("codex").build()))
         .build());
 
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Maximum fact length must be at least one")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "1.5"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter a positive whole number.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a Running placement from the list.")));
@@ -337,6 +368,8 @@ class BoardSettingsControllerTest {
             .param("_markReadyByDefault", "on")
             .param("_skipDesignByDefault", "on")
             .param("_designEngine.configured", "on")
+            .param("_investigationEngine.configured", "on")
+            .param("investigationEngine.model", "board-investigation")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("_mergeEngine.configured", "on")
             .param("_withdrawTicketEngine.configured", "on"))
@@ -436,12 +469,21 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, APP_SAVE)
             .param("designEngine.harness", "codex")
             .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "unknown"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(
+            containsString("Choose a registered harness for investigation.")));
+    mvc.perform(submit(page, APP_SAVE)
+            .param("designEngine.harness", "codex")
+            .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "codex")
             .param("mergeEngine.harness", "unknown"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a registered harness for merge.")));
     mvc.perform(submit(page, APP_SAVE)
             .param("designEngine.harness", "codex")
             .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "codex")
             .param("mergeEngine.harness", "codex"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(
@@ -581,6 +623,49 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void reportsOnlyConfirmedMissingConfigurationAndKeepsTicketsAvailable(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired BoardReadiness readiness)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final Optional<BoardSettingsDbo> previous = settings.loadActualSettings(board);
+    final String problems = "/r/team/problems";
+    final String missing = "Repository MCP configuration is missing";
+    try {
+      settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .testingBranch(Optional.of("catalog")).deploymentBranch(Optional.of("deploy")).build());
+      when(mcp.inspect(any())).thenReturn(new Result("a", State.MISSING, ""),
+          Result.attention("", "Check repository access."), new Result("b", State.CURRENT, ""));
+      for (int render = 0; render < 2; render++) {
+        mvc.perform(get("/r/team/")).andExpect(status().isOk());
+        mvc.perform(get(problems)).andExpect(status().isOk())
+            .andExpect(content().string(containsString(missing)))
+            .andExpect(content().string(containsString(BOARD_SETTINGS + "#codex-mcp")))
+            .andExpect(content().string(not(containsString("Ticket starts paused"))));
+      }
+      assertThat(readiness.canAttempt(board, Instant.now())).isTrue();
+      mvc.perform(get(MCP).param("cached", "true")).andExpect(jsonPath("$.result.state")
+          .value("MISSING"));
+      verify(mcp).inspect(any());
+      mvc.perform(get(MCP)).andExpect(jsonPath("$.result.state").value("ATTENTION"));
+      mvc.perform(get(problems))
+          .andExpect(content().string(containsString("Check repository access.")))
+          .andExpect(content().string(not(containsString(missing))));
+      mvc.perform(get(MCP)).andExpect(jsonPath("$.result.state").value("CURRENT"));
+      mvc.perform(get(problems)).andExpect(content().string(not(containsString("mcp-issue"))));
+      verify(mcp, times(3)).inspect(any());
+      verify(mcp, never()).install(any(), any(), any());
+    } finally {
+      if (previous.isPresent()) {
+        settings.saveBoardSettings(board, previous.orElseThrow());
+      } else {
+        Files.deleteIfExists(runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
+            .resolve("board-settings.yml"));
+      }
+    }
+  }
+
+  @Test
   void inspectsSavedBranchesAndInstallsOnlyWithMatchingSubmission(
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = registerBoard();
@@ -624,6 +709,7 @@ class BoardSettingsControllerTest {
   void rejectsWritesWithoutTheFormSession(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(MCP + "/install")).andExpect(status().isForbidden());
     mvc.perform(get("/r/unknown/settings/mcp")).andExpect(status().isNotFound());
+    mvc.perform(get("/r/unknown/settings/mcp/tools")).andExpect(status().isNotFound());
     verifyNoInteractions(mcp);
     mvc.perform(post(APP_SAVE)).andExpect(status().isForbidden());
     mvc.perform(post(CODEX_SAVE)).andExpect(status().isForbidden());

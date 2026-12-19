@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ResourceLimitChanged;
@@ -44,6 +45,19 @@ class ResourceLeaseManagerTest {
   }
 
   @Test
+  void displaysTheIdleLimitWithoutChangingTheFirstAdmission() throws Exception {
+    assertThat(leases.occupancy()).isEqualTo(new Occupancy(0, Optional.of(1), 0));
+    when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder()
+        .maxResourceLeases(Optional.of(2)).build());
+    try (final Run a = open("a", first); final Run b = open("b", second)) {
+      assertThat(a.acquire()).isPresent();
+      assertThat(b.acquire()).isPresent();
+      assertThat(leases.occupancy()).isEqualTo(new Occupancy(2, Optional.of(2), 0));
+    }
+    assertThat(leases.occupancy()).isEqualTo(new Occupancy(0, Optional.of(2), 0));
+  }
+
+  @Test
   void threeWorkersShareOneFifoAndRetriesJoinTheSameGrant() throws Exception {
     try (final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
          final Run a = open("a", first);
@@ -66,6 +80,7 @@ class ResourceLeaseManagerTest {
       queued("b", second, 1);
       requestLast.countDown();
       queued("a", third, 2);
+      assertThat(leases.occupancy()).isEqualTo(new Occupancy(1, Optional.of(1), 2));
       assertThat(interrupted.cancel(true)).isTrue();
       final Future<Optional<UUID>> retry = workers.submit(b::acquire);
       final Future<Optional<UUID>> duplicate = workers.submit(b::acquire);
@@ -98,6 +113,7 @@ class ResourceLeaseManagerTest {
       leases.resize(new ResourceLimitChanged(2));
       final UUID other = next.get(2, TimeUnit.SECONDS).orElseThrow();
       leases.resize(new ResourceLimitChanged(1));
+      assertThat(leases.occupancy()).isEqualTo(new Occupancy(2, Optional.of(1), 1));
       assertThat(a.acquire()).contains(initial);
       assertThat(b.acquire()).contains(other);
       a.close();
@@ -136,6 +152,8 @@ class ResourceLeaseManagerTest {
       final Future<Optional<UUID>> last = workers.submit(shortRun::acquire);
       queued("c", third, 2);
       when(clock.instant()).thenReturn(NOW.plusSeconds(18));
+      assertThat(leases.occupancy().waiting()).isOne();
+      assertThat(last.isDone()).isFalse();
       assertThat(leases.positions("c")).isEmpty();
       assertThat(last.get(2, TimeUnit.SECONDS)).isEmpty();
       when(clock.instant()).thenReturn(NOW.plusSeconds(3569));

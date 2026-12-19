@@ -43,7 +43,7 @@ public final class BoardPromptManager {
         checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, app::get);
     return new BoardPromptService(templates, catalog, contracts, harnesses,
         () -> tickets.forBoard(board), SingletonSupplier.of(() -> memoryCatalog(board)),
-        () -> settings.loadBranches(board), Clock.systemUTC(),
+        () -> settings.boardOverrides(board), Clock.systemUTC(),
         () -> memories.current(board));
   }
 

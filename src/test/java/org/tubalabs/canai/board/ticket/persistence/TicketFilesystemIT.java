@@ -15,11 +15,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.advice.AdviceSubject;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
@@ -138,6 +141,10 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
         Optional.of(new TokenUsage(1, OptionalLong.empty(), 0)), Optional.empty(),
         Optional.of(timing), Optional.of(new PromptPricing("1", "0", "0", "0.000001")));
     store.promptResponses().record(response);
+    final AdviceSubject subject = new AdviceSubject(ticket.id(), UUID.randomUUID(),
+        Optional.empty());
+    final BlockerMessageDbo advice = store.blockerMessages().begin(subject, 1,
+        "Explain this", ENGINE, "First line\r\nSecond line\n");
     run(checkout, "git", "init", "--quiet");
     run(checkout, "git", "-c", "core.autocrlf=true", "add", ".canai");
     run(checkout, "git", "check-ignore", "--quiet", ".canai/.ticket-work/example");
@@ -146,6 +153,8 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("request.txt"));
     Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.txt"));
     Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.yml"));
+    Files.delete(dir.resolve("adviceMessages").resolve(advice.id().toString())
+        .resolve("prompt.txt"));
     run(checkout, "git", "-c", "core.autocrlf=true", "checkout-index", "--all", "--force");
     store.refresh();
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -153,6 +162,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(bytes.toByteArray()).isEqualTo(content);
     assertThat(store.prompts().find(ticket.id(), request.id())).contains(request);
     assertThat(store.promptResponses().find(ticket.id(), request.id())).contains(response);
+    assertThat(store.blockerMessages().history(subject)).containsExactly(advice);
   }
 
   private static void run(Path dir, String... args) throws Exception {

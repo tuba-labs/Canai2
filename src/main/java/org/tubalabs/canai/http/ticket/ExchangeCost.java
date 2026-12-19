@@ -4,43 +4,42 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import org.tubalabs.canai.app.board.data.TicketCostEstimator;
+import org.tubalabs.canai.app.board.data.TicketRunEstimate;
 import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
-import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
 import org.tubalabs.canai.http.TicketCost;
-import org.tubalabs.canai.integration.ai.TokenCost;
+import org.tubalabs.canai.integration.ai.TokenCharges;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 record ExchangeCost(String amount, String basis, List<Charge> charges, boolean assumedUncached) {
-  static ExchangeCost from(TicketPromptExchange exchange, TicketCostEstimator prices) {
-    final Optional<TokenUsage> usage = exchange.response().flatMap(Response::tokenUse);
+  static ExchangeCost from(TicketRunEstimate run) {
+    final Optional<TokenUsage> usage = run.exchange().response().flatMap(Response::tokenUse);
     if (usage.isEmpty()) {
       return new ExchangeCost("Unknown", "Token usage unknown.", List.of(), false);
     }
     final TokenUsage tokens = usage.orElseThrow();
-    final Optional<PromptPricing> price = prices.estimate(exchange);
+    final Optional<PromptPricing> price = run.pricing();
     final String input = count(tokens.inputTokens());
     final String cached = tokens.cachedInputTokens().isPresent()
         ? count(tokens.cachedInputTokens().getAsLong()) : "Unknown";
     final String output = count(tokens.outputTokens());
     if (price.isEmpty()) {
-      final String reason = tokens.cachedInputTokens().orElse(0) > tokens.inputTokens()
+      final String reason = tokens.uncachedInputTokens() < 0
           ? "Cached input exceeds total input." : "Pricing unknown.";
       return new ExchangeCost("Unknown", reason, List.of(new Charge("Input", input),
           new Charge("Cached input", cached), new Charge("Output", output)), false);
     }
     final PromptPricing snapshot = price.orElseThrow();
-    final TokenCost rates = snapshot.rates();
-    final String basis = exchange.response().flatMap(Response::pricing).isPresent()
-        ? "Saved pricing" : "Retrospective estimate at current rates";
+    final TokenCharges charges = run.usd().orElseThrow();
+    final String basis = run.retrospective()
+        ? "Retrospective estimate at current rates" : "Saved pricing";
     return new ExchangeCost(TicketCost.exact(new BigDecimal(snapshot.usd())), basis, List.of(
         new Charge("Input", input, snapshot.inputPerMillion(),
-            TicketCost.exact(rates.input(tokens))),
+            TicketCost.exact(charges.uncachedInput())),
         new Charge("Cached input", cached, snapshot.cachedPerMillion(),
-            TicketCost.exact(rates.cached(tokens))),
+            TicketCost.exact(charges.cachedInput())),
         new Charge("Output", output, snapshot.outputPerMillion(),
-            TicketCost.exact(rates.output(tokens)))), tokens.cachedInputTokens().isEmpty());
+            TicketCost.exact(charges.output()))), tokens.cachedInputTokens().isEmpty());
   }
 
   private static String count(long tokens) {

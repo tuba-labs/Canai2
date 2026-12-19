@@ -89,12 +89,15 @@ class BoardSettingsResolver {
 
   static BoardSettingsDbo overlay(BoardSettingsDbo defaults, BoardSettingsDbo overrides) {
     return defaults.toBuilder()
+        .maxFactCharacters(overrides.maxFactCharacters())
         .recoveryTimeoutSeconds(
             overrides.recoveryTimeoutSeconds().or(defaults::recoveryTimeoutSeconds))
         .suggestedDesignEngine(BoardEngineSettings.overlay(defaults.suggestedDesignEngine(),
             overrides.suggestedDesignEngine()))
         .suggestedImplementationEngine(BoardEngineSettings.overlay(
             defaults.suggestedImplementationEngine(), overrides.suggestedImplementationEngine()))
+        .suggestedInvestigationEngine(BoardEngineSettings.overlay(
+            defaults.suggestedInvestigationEngine(), overrides.suggestedInvestigationEngine()))
         .suggestedMergeEngine(BoardEngineSettings.overlay(defaults.suggestedMergeEngine(),
             overrides.suggestedMergeEngine()))
         .suggestedWithdrawTicketEngine(BoardEngineSettings.overlay(

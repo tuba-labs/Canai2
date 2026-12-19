@@ -17,18 +17,18 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 @Component
-final class YamlSettingsStore {
+public final class YamlSettingsStore {
   private final YAMLMapper yaml;
   private final ObjectReader settingsReader;
 
-  YamlSettingsStore(@Qualifier("yamlMapper") YAMLMapper yaml) {
+  public YamlSettingsStore(@Qualifier("yamlMapper") YAMLMapper yaml) {
     this.yaml = yaml;
     settingsReader = yaml.reader()
         .without(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
   }
 
-  <T> Optional<T> load(Path file, Class<T> type) throws IOException {
+  public <T> Optional<T> load(Path file, Class<T> type) throws IOException {
     try (final InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
       final T settings = settingsReader.forType(type).readValue(input);
       if (settings == null) {
@@ -42,7 +42,7 @@ final class YamlSettingsStore {
     }
   }
 
-  void save(Path file, Object settings) throws IOException {
+  public void save(Path file, Object settings) throws IOException {
     if (Files.isSymbolicLink(file)) {
       throw new IOException("The settings file must be a regular file at " + file);
     }

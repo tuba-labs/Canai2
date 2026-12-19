@@ -5,8 +5,8 @@ import java.util.Locale;
 import java.util.OptionalLong;
 import org.tubalabs.canai.integration.ai.RunTiming;
 
-record TimingBreakdown(String label, String elapsed, List<Share> shares, String inference) {
-  static TimingBreakdown of(String label, RunTiming timing) {
+record TimingBreakdown(String elapsed, List<Share> shares, String inference) {
+  static TimingBreakdown of(RunTiming timing) {
     final long elapsed = timing.elapsedMs();
     final OptionalLong model = timing.modelMs();
     final List<Share> shares = List.of(
@@ -16,7 +16,7 @@ record TimingBreakdown(String label, String elapsed, List<Share> shares, String 
         share("Other commands", timing.commandMs(), elapsed),
         share("Unattributed", timing.otherMs(), elapsed));
     final OptionalLong inference = timing.inferenceMs();
-    return new TimingBreakdown(label, duration(elapsed), shares,
+    return new TimingBreakdown(duration(elapsed), shares,
         inference.isPresent() ? duration(inference.getAsLong()) : null);
   }
 

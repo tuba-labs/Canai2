@@ -8,6 +8,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 
 public interface HarnessRun {
   /** Completes after execution and output capture, with an AgentException on execution failure. */
@@ -21,6 +22,9 @@ public interface HarnessRun {
       Thread.currentThread().interrupt();
       throw new AgentException("Harness execution interrupted.", e);
     } catch (final ExecutionException | CancellationException e) {
+      if (e.getCause() instanceof ForkUnavailableException rejected) {
+        throw rejected;
+      }
       throw new AgentException("Harness execution failed.", e);
     } catch (final TimeoutException e) {
       throw new AgentException(
@@ -30,6 +34,11 @@ public interface HarnessRun {
 
   /** Requests a stop. Repeated calls are safe. Completion reports cancellation after shutdown. */
   void cancel();
+
+  /** Observe cumulative usage for this run only, including any total already reported. */
+  default void onUsage(Consumer<TokenUsage> observer) {
+    // Completion-only harnesses supply usage through HarnessResult.
+  }
 
   /** Latest reported percentage for this attempt. Only completion determines its outcome. */
   default OptionalInt progress() {

@@ -45,9 +45,14 @@ public final class InvestigationExchanges {
 
   public void prepare(TurnDbo turn, String branch, String commit, EngineChoice engine,
       String prompt) throws IOException {
+    prepare(turn, Optional.of(branch), Optional.of(commit), engine, prompt);
+  }
+
+  public void prepare(TurnDbo turn, Optional<String> branch, Optional<String> commit,
+      EngineChoice engine, String prompt) throws IOException {
     final ExchangeDbo current = latest(turn);
     files.writeText(files.attempt(turn, current).resolve("prompt.md"), prompt);
-    save(turn, current.toBuilder().branch(Optional.of(branch)).commit(Optional.of(commit))
+    save(turn, current.toBuilder().branch(branch).commit(commit)
         .engine(Optional.of(engine)).build());
   }
 
@@ -55,7 +60,7 @@ public final class InvestigationExchanges {
     final ExchangeDbo current = latest(turn);
     files.writeText(files.attempt(turn, current).resolve("response.txt"), result.response());
     save(turn, current.toBuilder().engine(result.usedEngine().or(current::engine))
-        .usage(result.usage()).build());
+        .usage(result.usage()).context(result.context()).build());
   }
 
   public void finish(TurnDbo turn, Status status, Optional<UUID> thread, Optional<String> error)

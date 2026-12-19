@@ -22,8 +22,12 @@ final class InvestigationFiles extends RepositoryFiles {
   final Path root;
 
   InvestigationFiles(Path checkout) throws IOException {
+    this(checkout, "investigations");
+  }
+
+  InvestigationFiles(Path checkout, String folder) throws IOException {
     super(checkout);
-    root = this.checkout.resolve(CanaiDirectory.NAME).resolve("investigations");
+    root = this.checkout.resolve(CanaiDirectory.NAME).resolve(folder);
   }
 
   Path home(UUID id) {

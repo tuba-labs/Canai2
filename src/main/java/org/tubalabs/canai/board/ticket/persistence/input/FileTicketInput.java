@@ -19,9 +19,11 @@ import org.tubalabs.canai.board.ticket.input.TicketInputQuestionService;
 import org.tubalabs.canai.board.ticket.input.TicketInputService;
 import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.input.InputRoundFiles.Stored;
+import org.tubalabs.canai.board.ticket.persistence.prompts.TicketExchangeOrigins;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
 
 public final class FileTicketInput implements TicketInputService {
   private final TicketRecordStore board;
@@ -29,11 +31,14 @@ public final class FileTicketInput implements TicketInputService {
   private final FileInputQuestions questions;
   private final InputRoundWrites writes;
   private final FileAttachments attachments;
+  private final TicketExchangeOrigins origins;
 
   public FileTicketInput(TicketRecordStore board, TicketDocument<TicketInputDbo> roundDocument,
-      ChildRecords<TicketInputQuestionDbo> questionRecords, FileAttachments attachments) {
+      ChildRecords<TicketInputQuestionDbo> questionRecords, FileAttachments attachments,
+      TicketPromptService prompts) {
     this.board = board;
     this.attachments = attachments;
+    origins = new TicketExchangeOrigins(prompts);
     rounds = new InputRoundFiles(board, roundDocument, questionRecords.document().folder());
     questions = new FileInputQuestions(board, rounds, questionRecords);
     writes = new InputRoundWrites(board, rounds, questionRecords);
@@ -70,7 +75,8 @@ public final class FileTicketInput implements TicketInputService {
   }
 
   @Override
-  public TicketInputDbo request(TicketId ticket, long version, List<String> questions) {
+  public TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
     final List<String> texts = List.copyOf(questions);
     return board.at(ticket, path -> {
       final TicketMetadata metadata = running(path, version);
@@ -78,10 +84,16 @@ public final class FileTicketInput implements TicketInputService {
       if (previous.filter(stored -> pending(metadata, stored.round())).isPresent()) {
         throw conflict();
       }
-      final long sequence = previous.map(stored -> stored.round().sequence()).orElse(0L);
-      final TicketInputDbo round = new TicketInputDbo(ticket, UUID.randomUUID(),
-          Math.incrementExact(sequence), version, metadata.ticketSubState(), texts.size(),
-          State.AWAITING_ANSWERS, Optional.of(board.now()), Optional.empty());
+      final long sequence = Math.incrementExact(previous.map(item -> item.round().sequence())
+          .orElse(0L));
+      final UUID id = originatingExchange.map(exchange ->
+          TicketInputDbo.roundId(ticket, sequence, exchange)).orElseGet(UUID::randomUUID);
+      final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
+          metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
+          Optional.empty(), originatingExchange, source, target);
+      if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
+        throw conflict();
+      }
       final List<TicketInputQuestionDbo> items = new ArrayList<>();
       for (int index = 0; index < texts.size(); index++) {
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,

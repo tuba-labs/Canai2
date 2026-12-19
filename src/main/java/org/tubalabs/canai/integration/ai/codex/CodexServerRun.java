@@ -10,16 +10,20 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 
 @Slf4j
 final class CodexServerRun implements HarnessRun {
   private final Process process;
   private final CodexServer server;
+  private final CodexTurnUsage usage;
   private final CompletionStage<HarnessResult> completion;
   private volatile HarnessRun fallback;
   private CompletableFuture<Void> exit;
@@ -33,7 +37,8 @@ final class CodexServerRun implements HarnessRun {
   CodexServerRun(Process process, CodexRunFiles files, ObjectMapper json, HarnessRequest request,
       Exec exec) {
     this.process = process;
-    server = new CodexServer(process, json, request);
+    usage = new CodexTurnUsage(request.thread().isPresent());
+    server = new CodexServer(process, json, request, usage);
     completion = CompletableFuture.supplyAsync(() -> execute(files, exec),
         Thread::startVirtualThread).minimalCompletionStage();
   }
@@ -41,6 +46,11 @@ final class CodexServerRun implements HarnessRun {
   @Override
   public CompletionStage<HarnessResult> completion() {
     return completion;
+  }
+
+  @Override
+  public void onUsage(Consumer<TokenUsage> observer) {
+    usage.observe(observer);
   }
 
   @Override
@@ -63,6 +73,8 @@ final class CodexServerRun implements HarnessRun {
         fallback = exec.start();
       }
       return fallback.completion().toCompletableFuture().join();
+    } catch (final ForkUnavailableException e) {
+      throw e;
     } catch (final IOException | RuntimeException e) {
       throw new AgentException("Codex app server run failed. See " + files.directory(), e);
     }

@@ -1,0 +1,119 @@
+export function bindKnowledgeText(editor, mutate) {
+  const scope = editor.closest(".knowledge-review") ?? editor.form;
+  const metrics = scope.querySelector("[data-fact-limit]");
+  const factLimit = Number(metrics.dataset.factLimit);
+  const count = metrics.querySelector("[data-knowledge-count]");
+  const fact = metrics.querySelector("[data-knowledge-fact]");
+  const reference = metrics.querySelector("[data-knowledge-reference]");
+  const preview = scope.querySelector("[data-knowledge-preview]");
+  const summaryInput = scope.querySelector("textarea[name=summary]");
+  const summary = preview.querySelector("[data-knowledge-summary]");
+
+  function showPreview() {
+    const body = editor.value;
+    const characters = Array.from(body).length;
+    const isFact = characters <= factLimit;
+    count.textContent = characters + (characters === 1 ? " character" : " characters");
+    fact.hidden = !isFact;
+    reference.hidden = isFact;
+    preview.hidden = isFact;
+    const first = body.split("\n").find(line => line.trim()) ?? "";
+    const points = Array.from(first);
+    const fallback = points.length < 200 ? first : points.slice(0, 160).join("") + "…";
+    summary.textContent = summaryInput ? summaryInput.value.trim() || fallback
+        : scope.dataset.summary || fallback;
+  }
+
+  const mode = scope.querySelector("select[name=mode]");
+  if (mode) {
+    const appended = scope.querySelector("[data-knowledge-appended]").textContent;
+    const proposed = scope.querySelector("[data-knowledge-proposed]").textContent;
+    let previous = mode.value;
+    let draft = editor.value;
+    editor.readOnly = previous !== "MERGE";
+
+    mode.addEventListener("change", () => {
+      if (previous === "MERGE") {
+        draft = editor.value;
+      }
+      editor.value = {APPEND: appended, REPLACE: proposed, MERGE: draft}[mode.value];
+      editor.readOnly = mode.value !== "MERGE";
+      previous = mode.value;
+      showPreview();
+    });
+  }
+
+  summaryInput?.addEventListener("input", showPreview);
+  editor.addEventListener("input", showPreview);
+  showPreview();
+  const rewrite = scope.querySelector("[data-rewrite-url]");
+  if (rewrite) enableFactRewrite(rewrite, editor, mode, factLimit, mutate);
+}
+
+function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
+  const button = panel.querySelector("[data-rewrite-fact]");
+  const status = panel.querySelector("[data-fact-status]");
+  const suggestion = panel.querySelector("[data-fact-suggestion]");
+  const text = panel.querySelector("[data-fact-text]");
+  let revision = 0;
+  let busy = false;
+
+  function refresh() {
+    button.disabled = busy || !editor.value.trim();
+  }
+
+  function invalidate() {
+    revision++;
+    suggestion.hidden = true;
+    status.textContent = "";
+    refresh();
+  }
+
+  button.addEventListener("click", async () => {
+    const requested = revision;
+    busy = true;
+    refresh();
+    suggestion.hidden = true;
+    status.textContent = "Rewriting…";
+    try {
+      const response = await mutate(panel.dataset.rewriteUrl, {
+        method: "POST",
+        body: new URLSearchParams(new FormData(editor.form))
+      }, true);
+      const result = await response.json();
+      if (revision !== requested) return;
+      if (!response.ok || !result.fact?.trim()) {
+        status.textContent = result.error || "Could not rewrite the result. Try again.";
+        return;
+      }
+      const length = Array.from(result.fact).length;
+      if (length > factLimit) {
+        status.textContent = "Check the current fact limit and reopen the review.";
+        return;
+      }
+      text.textContent = result.fact;
+      status.textContent = length + (length === 1 ? " character" : " characters")
+          + " · Review before accepting.";
+      suggestion.hidden = false;
+    } catch {
+      if (revision === requested) status.textContent = "Could not rewrite the result. Try again.";
+    } finally {
+      busy = false;
+      refresh();
+    }
+  });
+
+  panel.querySelector("[data-use-fact]").addEventListener("click", () => {
+    if (mode && mode.value !== "MERGE") {
+      mode.value = "MERGE";
+      mode.dispatchEvent(new Event("change"));
+    }
+    editor.value = text.textContent;
+    editor.dispatchEvent(new Event("input", {bubbles: true}));
+    editor.focus();
+  });
+  editor.addEventListener("input", invalidate);
+  mode?.addEventListener("change", invalidate);
+  refresh();
+  panel.hidden = false;
+}

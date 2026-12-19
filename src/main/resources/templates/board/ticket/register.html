@@ -451,6 +451,7 @@
 <script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-attachments.js}"></script>
 <script type="module" th:src="@{/ticket-progress.js}" th:if="${editorTicket != null}"></script>
+<script type="module" th:src="@{/ticket-advice.js}" th:if="${feedback?.attention != null}"></script>
 <script type="module" th:src="@{/ticket-engines.js}"></script>
 <script type="module" th:src="@{/ticket-rewrite.js}" th:unless="${writeProtected}"></script>
 </body>

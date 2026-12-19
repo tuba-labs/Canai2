@@ -16,8 +16,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -48,6 +50,7 @@ class TicketDetailPage {
   private final TicketWorkReports reports;
   private final ReviewPage reviews;
   private final InvestigationManager investigations;
+  private final ModelPricingService pricing;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
@@ -62,7 +65,7 @@ class TicketDetailPage {
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children());
-    view.addObject("exchangeCount", snapshot.exchangeCount());
+    view.addObject("exchangeCount", snapshot.history().size());
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))
         .ifPresent(origin -> {
@@ -91,22 +94,22 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
-        .addObject("runTimes", snapshot.runTimes());
+        .addObject("runTimes", TicketRunTimes.from(new TicketCostEstimator(pricing)
+            .estimateRuns(snapshot.history())).orElse(null));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
-                          List<TicketWorkReports.Report> reports, TicketRunTimes runTimes,
-                          int exchangeCount) {
+                          List<TicketWorkReports.Report> reports,
+                          List<TicketPromptExchange> history) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
       final List<TicketPromptExchange> history = store.prompts().history(key);
       try {
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket, history), TicketRunTimes.from(history).orElse(null),
-            history.size());
+            reports.read(store, ticket, history), history);
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), null, history.size());
+        return new Snapshot(ticket, children, null, List.of(), history);
       }
     }
   }

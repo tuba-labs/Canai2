@@ -100,6 +100,8 @@ public final class InvestigationStore {
     Instant archiveActivity = item.modified();
     Instant lastAnswer = item.created();
     Optional<ExchangeDbo> latest = Optional.empty();
+    Optional<ExchangeDbo> message = Optional.empty();
+    Optional<TurnDbo> review = Optional.empty();
     for (final TurnDbo turn : turns) {
       final ExchangeDbo exchange = exchanges.latest(turn);
       final Instant last = exchange.completed().orElse(exchange.started());
@@ -107,15 +109,17 @@ public final class InvestigationStore {
         archiveActivity = last;
       }
       latest = Optional.of(exchange);
+      if (turn.kind() != Kind.COMPACT) {
+        message = latest;
+        review = turn.kind() == Kind.CHAT ? Optional.empty() : Optional.of(turn);
+      }
       if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
         lastAnswer = exchange.completed().orElse(lastAnswer);
       }
     }
     final Instant activity = item.archived() ? archiveActivity : lastAnswer;
-    final Optional<TurnDbo> review = turns.isEmpty() ? Optional.empty()
-        : Optional.of(turns.getLast()).filter(turn -> turn.kind() != Kind.CHAT);
-    final String revision = Conversation.revision(item, latest,
+    final String revision = Conversation.revision(item, message, latest,
         review.isPresent() ? receipts.list(review.get()) : List.of(),
         review.isPresent() && attempts.hasPending(review.get()));
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision);
@@ -130,12 +134,7 @@ public final class InvestigationStore {
   }
 
   public Conversation read(UUID id) throws IOException {
-    final InvestigationDbo item = header(id);
-    final List<Turn> turns = new ArrayList<>();
-    for (final TurnDbo turn : messages.list(id)) {
-      turns.add(messages.read(turn));
-    }
-    return new Conversation(item, List.copyOf(turns));
+    return messages.read(header(id));
   }
 
   public TurnDbo begin(Conversation chat, Kind kind, String text,
@@ -148,6 +147,10 @@ public final class InvestigationStore {
     initialEngine.ifPresent(TicketFields::ticketEngine);
     if (kind == Kind.CHAT && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
+    }
+    if (kind == Kind.COMPACT && (!text.isEmpty() || !uploads.isEmpty()
+        || chat.lastAnswer().flatMap(ExchangeDbo::thread).isEmpty())) {
+      throw new InvestigationConflict("Compaction requires an existing investigation session.");
     }
     if (kind != Kind.CHAT && chat.lastAnswer().isEmpty()) {
       throw new InvestigationConflict("Wait for a chat reply before creating tickets.");
@@ -164,7 +167,8 @@ public final class InvestigationStore {
 
   public TurnDbo retry(Conversation chat) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
-    if (turn.attempt().status() != Status.FAILED && turn.attempt().status() != Status.STOPPED) {
+    if (turn.message().kind() == Kind.COMPACT || turn.attempt().status() != Status.FAILED
+        && turn.attempt().status() != Status.STOPPED) {
       throw new InvestigationConflict("Only a failed or stopped message can be retried.");
     }
     exchanges.begin(turn.message(), turn.attempt().number() + 1);

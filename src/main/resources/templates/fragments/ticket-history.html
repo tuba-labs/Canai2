@@ -41,23 +41,24 @@
     <div class="history-totals">
       <strong th:text="|${count} ${count == 1 ? 'exchange' : 'exchanges'}|"></strong>
       <span>Estimated cost <strong th:text="${history.cost}"></strong>
-        <span th:if="${total.partial}">(incomplete)</span>
+        <span th:if="${total.priced < count}">(incomplete)</span>
       </span>
       <span th:if="${total.reported == 0}">Token usage unknown</span>
-      <span th:if="${total.reported > 0}">
-        <strong th:text="|${#numbers.formatInteger(total.inputTokens + total.outputTokens, 1, 'COMMA')} tokens|"></strong>
+      <span th:if="${total.reported > 0}" th:with="tokens=${total.tokens.orElse(null)}">
+        <strong th:text="|${#numbers.formatInteger(tokens.inputTokens + tokens.outputTokens, 1, 'COMMA')} tokens|"></strong>
         <span th:if="${total.reported < count}">(incomplete)</span>
-        <span th:text="|· ${#numbers.formatInteger(total.inputTokens, 1, 'COMMA')} input|"></span>
-        <span th:if="${total.cacheReports == 0}">· Cached input unknown</span>
-        <span th:if="${total.cacheReports > 0}"
-              th:text="|· ${#numbers.formatInteger(total.cachedInputTokens, 1, 'COMMA')} reported cached|"></span>
-        <span th:if="${total.cacheReports > 0 && total.cacheReports < total.reported}">(incomplete)</span>
-        <span th:text="|· ${#numbers.formatInteger(total.outputTokens, 1, 'COMMA')} output|"></span>
+        <span th:text="|· ${#numbers.formatInteger(tokens.inputTokens, 1, 'COMMA')} input|"></span>
+        <span th:if="${tokens.cachedInputTokens.isEmpty()}">· Cached input unknown</span>
+        <span th:if="${tokens.cachedInputTokens.isPresent()}"
+              th:text="|· ${#numbers.formatInteger(tokens.cachedInputTokens.getAsLong(), 1, 'COMMA')} reported cached|"></span>
+        <span th:if="${tokens.cachedInputTokens.isPresent() && (total.assumedUncached || total.invalidCache)}">(incomplete)</span>
+        <span th:text="|· ${#numbers.formatInteger(tokens.outputTokens, 1, 'COMMA')} output|"></span>
       </span>
     </div>
     <p class="settings-note">Estimates use reported tokens and USD rates. Provider billing may differ.</p>
-    <p class="settings-note" th:if="${total.partial}">Some exchanges lack usage or valid pricing.</p>
+    <p class="settings-note" th:if="${total.priced < count}">Some exchanges lack usage or valid pricing.</p>
     <p class="settings-note" th:if="${total.retrospective}">Includes retrospective estimates at current rates.</p>
+    <p class="settings-note" th:if="${total.invalidCache}">Invalid cache counts excluded from cached usage and pricing.</p>
     <p class="settings-note" th:if="${total.assumedUncached}">Unknown cache counts treated as uncached input.</p>
   </section>
 
@@ -96,7 +97,7 @@
       </th:block>
     </dl>
     <div th:if="${timing != null}" class="ticket-timing">
-      <div th:replace="~{fragments/ticket-timing :: breakdown(${timing})}"></div>
+      <div th:replace="~{fragments/ticket-timing :: timingRows(${row.step()}, ${timing})}"></div>
     </div>
     <th:block th:if="${outcome.diagnostic != null}">
       <dl th:replace="~{fragments/ticket-history :: diagnostic(${outcome.diagnostic})}"></dl>

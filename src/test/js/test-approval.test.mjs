@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { setupTestApproval } from "../../main/resources/static/test-approval.js";
+
+function ticket(value, unapproved, replacements = 0) {
+  return { name: "selected", checked: true, value,
+    dataset: { unapproved, replacements, revision: "snapshot" } };
+}
+
+function approval(checks, mutate) {
+  const buttons = ["all", "unanswered", "cancel", "done"].map(value => ({ value, focus() {} }));
+  const status = { after(node) { this.bar = node; } };
+  const progress = { hidden: false, setAttribute(name, value) { this[name] = value; } };
+  const issues = [];
+  const nodes = { "h2": {}, "[role=status]": status, '[value="done"]': buttons[3],
+    ul: { append(item) { issues.push(item.textContent); } } };
+  const dialog = {
+    ownerDocument: { createElement: tag => tag === "progress" ? progress : {} },
+    addEventListener(type, handler) { this[type + "Handler"] = handler; },
+    querySelector: name => nodes[name],
+    querySelectorAll: () => buttons,
+    showModal() { this.open = true; },
+    close() { this.open = false; this.closeHandler(); }
+  };
+  const board = { addEventListener(type, handler) { this[type] = handler; }, querySelector: () => dialog };
+  setupTestApproval(board, mutate);
+  const elements = Object.assign(checks, { ticketToken: { value: "token" } });
+  const form = { id: "approve-tests", action: "/approve", elements };
+  const submit = () => board.submit({ target: form, preventDefault() {} });
+  const click = value => dialog.clickHandler({ target: { closest: () => buttons.find(b => b.value === value) } });
+  return { submit, click, dialog, status, progress, issues,
+    visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
+}
+
+test("empty, complete and cancelled selections send no approval", async () => {
+  const checks = [];
+  const view = approval(checks, () => assert.fail("unexpected request"));
+  view.submit();
+  assert.ok(!view.dialog.open);
+  checks.push(ticket("first:1", 0), { ...ticket("other:1", 2), checked: false });
+  view.submit();
+  assert.deepEqual(view.visible(), ["done"]);
+  await view.click("done");
+  checks.push(ticket("last:2", 1));
+  view.submit();
+  assert.deepEqual(view.visible(), ["all", "cancel"]);
+  await view.click("cancel");
+  assert.ok(!view.dialog.open);
+});
+
+test("one confirmation captures checked revisions and shows streamed progress", async () => {
+  let stream;
+  let processed;
+  const update = new Promise(resolve => { processed = resolve; });
+  const requests = [];
+  const checks = [ticket("first:1", 2, 1), ticket("second:3", 1), { ...ticket("third:1", 1), checked: false }];
+  const view = approval(checks, (url, options) => {
+    requests.push(options);
+    return new Response(new ReadableStream({ start(controller) { stream = controller; } }),
+      { headers: { "Content-Type": "application/x-ndjson" } });
+  });
+  view.submit();
+  assert.match(view.status.textContent, /3 remaining goals.*2 selected tickets.*replaces 1 result/);
+  assert.deepEqual(view.visible(), ["all", "unanswered", "cancel"]);
+  assert.equal(view.status.bar, undefined);
+  checks[0].value = "first:2";
+  const work = view.click("all");
+  await view.click("all");
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body.getAll("selected"), ["first:1:snapshot", "second:3:snapshot"]);
+  assert.equal(requests[0].body.get("approveAllGoals"), "true");
+  assert.equal(view.status.bar, view.progress);
+  assert.equal(view.progress.max, 100);
+  assert.equal(view.progress["aria-label"], "Tickets processed");
+  assert.equal(view.progress.value, 0);
+  let blocked = false;
+  view.dialog.cancelHandler({ preventDefault() { blocked = true; } });
+  assert.ok(blocked);
+  Object.defineProperty(view.progress, "value", { set: processed });
+  stream.enqueue(new TextEncoder().encode('{"type":"progress","progress":50,"message":"1 of 2"}\n'));
+  assert.equal(await update, 50);
+  assert.equal(view.status.textContent, "1 of 2");
+  stream.enqueue(new TextEncoder().encode('{"type":"result","result":{"total":2,"issues":[]}}\n'));
+  await work;
+  assert.deepEqual(view.visible(), ["done"]);
+  assert.match(view.status.textContent, /2 of 2 processed/);
+});
+
+test("reports skipped tickets separately at completion", async () => {
+  const result = { total: 2, issues: ["second changed and was skipped."] };
+  const view = approval([ticket("first:1", 1, 1), ticket("second:1", 1, 1)],
+    () => new Response(JSON.stringify({ type: "result", result }) + "\n",
+      { headers: { "Content-Type": "application/x-ndjson" } }));
+  view.submit();
+  assert.deepEqual(view.visible(), ["all", "cancel"]);
+  await view.click("all");
+  assert.equal(view.progress.value, 100);
+  assert.deepEqual(view.issues, result.issues);
+  assert.match(view.status.textContent, /1 with all goals passed/);
+});
+
+test("fifty tickets with unanswered goals need one confirmation and one request", async () => {
+  const checks = Array.from({ length: 50 }, (_, i) => ticket("ticket" + i + ":1", 2));
+  const requests = [];
+  const view = approval([...checks, { ...ticket("unavailable:1", 5), disabled: true }],
+    (url, options) => {
+      requests.push(options.body.getAll("selected"));
+      return new Response('{"type":"result","result":{"total":50,"issues":[]}}\n',
+        { headers: { "Content-Type": "application/x-ndjson" } });
+    });
+  view.submit();
+  assert.equal(requests.length, 0);
+  assert.match(view.status.textContent, /100 remaining goals.*50 selected tickets/);
+  assert.deepEqual(view.visible(), ["all", "cancel"]);
+  await view.click("all");
+  assert.deepEqual(requests, [checks.map(box => box.value + ":snapshot")]);
+  assert.match(view.status.textContent, /50 of 50 processed.*50 with all goals passed/);
+});
+
+test("unanswered only never authorizes replacements or retries interrupted writes", async () => {
+  const requests = [];
+  const view = approval([ticket("first:1", 2, 1)], (_, options) => {
+    requests.push(options.body);
+    throw new Error("offline");
+  });
+  view.submit();
+  await view.click("unanswered");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].get("approveAllGoals"), "false");
+  assert.deepEqual(requests[0].getAll("selected"), ["first:1:snapshot"]);
+  assert.match(view.status.textContent, /Check the board/);
+  assert.deepEqual(view.visible(), ["done"]);
+});

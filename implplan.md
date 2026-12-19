@@ -35,7 +35,9 @@ each turn and stop if local changes or divergent history prevent a safe update.
 
 ## Investigations
 
-Use **New investigation** before To do to discuss the testing branch with the Design engine.
+Use **New investigation** before To do to discuss the testing branch. Set the Investigation
+engine in App settings or override it in Board settings. The model button beside **Send**
+lets you change the suggested model and effort for this chat before the first message.
 The board toggle remembers column visibility and counts unseen chat answers in this browser.
 Chat content stays under the Git-ignored `.canai/investigations/` in the board checkout.
 Only the seen answer IDs and visibility preference are kept in browser storage.

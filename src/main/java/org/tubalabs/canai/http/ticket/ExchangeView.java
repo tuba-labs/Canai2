@@ -51,7 +51,7 @@ record ExchangeView(TicketPromptExchange exchange, ExchangeOutcome outcome, Exch
 
   public TimingBreakdown timing() {
     return exchange.response().flatMap(Response::timing)
-        .map(run -> TimingBreakdown.of(step(), run)).orElse(null);
+        .map(TimingBreakdown::of).orElse(null);
   }
 
   private static String model(EngineChoice choice, String fallback) {

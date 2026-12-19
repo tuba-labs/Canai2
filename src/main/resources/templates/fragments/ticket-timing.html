@@ -4,33 +4,36 @@
 <section th:fragment="timing" class="settings-group ticket-timing" aria-labelledby="timing-title"
          th:with="count=${#lists.size(runTimes.runs)}">
   <h2 id="timing-title">Agent time</h2>
-  <th:block th:with="summary=${count == 1 ? runTimes.runs[0] : runTimes.total}">
-    <div class="settings-row">
-      <span class="settings-label" th:text="${summary.label}"></span>
-      <strong class="timing-total" th:text="${summary.elapsed}"></strong>
-    </div>
-    <div th:replace="~{fragments/ticket-timing :: breakdown(${summary})}"></div>
-  </th:block>
-  <p class="settings-note">
+  <div th:replace="~{fragments/ticket-timing :: timingRows(${runTimes.total.label}, ${runTimes.total.timing})}"></div>
+  <p class="settings-note" th:if="${runTimes.timed > 0}">
     Model response includes network time. Test commands include build and setup time.
-    Overlaps count once, with tests first. Only timed runs are included.
+    Overlaps count once, with tests first.
   </p>
-  <p class="settings-note" th:if="${runTimes.sampled < count}"
-     th:text="|Model timing available for ${runTimes.sampled} of ${count} runs. Gaps count as unattributed.|"></p>
+  <p class="settings-note" th:if="${runTimes.timed > 0 and runTimes.timed < count}"
+     th:text="|Elapsed time includes ${runTimes.timed} of ${count} runs with timing data.|"></p>
+  <p class="settings-note" th:if="${runTimes.sampled < runTimes.timed}"
+     th:text="|Model timing available for ${runTimes.sampled} of ${runTimes.timed} runs. Gaps count as unattributed.|"></p>
+  <div th:replace="~{fragments/ticket-timing :: tokens(${runTimes.total.usage})}"></div>
+  <p class="settings-note" th:unless="${#lists.isEmpty(runTimes.total.usage.rows)}">
+    Estimates use saved rates when available. Totals are rounded after adding all costs.
+  </p>
   <details th:if="${count > 1}">
     <summary th:text="|Breakdown by run (${count})|"></summary>
-    <div class="timing-attempt" th:each="run, index : ${runTimes.runs}">
-      <div class="settings-row">
-        <span class="settings-label" th:text="|${index.count}. ${run.label}|"></span>
-        <strong class="timing-total" th:text="${run.elapsed}"></strong>
-      </div>
-      <div th:replace="~{fragments/ticket-timing :: breakdown(${run})}"></div>
+    <div class="timing-attempt" th:each="run, index : ${runTimes.runs}"
+         th:with="label=|${index.count}. ${run.label}|">
+      <div th:replace="~{fragments/ticket-timing :: timingRows(${label}, ${run.timing})}"></div>
+      <div th:replace="~{fragments/ticket-timing :: tokens(${run.usage})}"></div>
     </div>
   </details>
 </section>
 
-<div th:fragment="breakdown(timing)">
-  <div class="settings-row" th:each="share : ${timing.shares}">
+<div th:fragment="timingRows(label, timing)">
+  <div class="settings-row">
+    <span class="settings-label" th:text="${label}"></span>
+    <strong class="timing-total" th:if="${timing != null}" th:text="${timing.elapsed}"></strong>
+    <span class="timing-unavailable" th:unless="${timing != null}">Timing unavailable</span>
+  </div>
+  <div class="settings-row" th:each="share : ${timing?.shares}">
     <span class="settings-label" th:text="${share.label}"></span>
     <div class="timing-share" th:if="${share.percent != null}">
       <meter min="0" max="100" th:value="${share.percent}" th:attr="aria-label=${share.label}"></meter>
@@ -39,8 +42,35 @@
     </div>
     <span class="timing-unavailable" th:unless="${share.percent != null}" th:text="${share.duration}"></span>
   </div>
-  <p class="settings-note" th:if="${timing.inference != null}"
+  <p class="settings-note" th:if="${timing?.inference != null}"
      th:text="|The provider reported ${timing.inference} of inference time. This is measured separately.|"></p>
+</div>
+
+<div th:fragment="tokens(usage)">
+  <table class="timing-tokens" th:unless="${#lists.isEmpty(usage.rows)}">
+    <thead>
+    <tr>
+      <th scope="col">Token type</th>
+      <th scope="col">Tokens</th>
+      <th scope="col">Estimated cost (USD)</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="row : ${usage.rows}">
+      <th scope="row" th:text="${row.label}"></th>
+      <td th:text="${row.tokens}"></td>
+      <td th:text="${row.cost}"></td>
+    </tr>
+    </tbody>
+    <tfoot>
+    <tr>
+      <th scope="row">Total</th>
+      <td th:text="${usage.totalTokens}"></td>
+      <td th:text="${usage.totalCost}"></td>
+    </tr>
+    </tfoot>
+  </table>
+  <p class="settings-note" th:unless="${#strings.isEmpty(usage.note)}" th:text="${usage.note}"></p>
 </div>
 </body>
 </html>

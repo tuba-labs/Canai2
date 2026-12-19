@@ -85,6 +85,10 @@ public class BoardSettingsManager {
     return loadActualSettings(board).map(BoardSettingsDbo::branches).orElseGet(BoardBranches::unset);
   }
 
+  public BoardSettingsDbo boardOverrides(BoardBaseDbo board) throws IOException {
+    return loadActualSettings(board).orElse(EMPTY);
+  }
+
   /** Applies board overrides and resolves the harness used for each stage. */
   public BoardSettingsDbo loadEffectiveSettings(BoardBaseDbo board) throws IOException {
     final BoardSettingsDbo effective = loadTicketDefaults(board);
@@ -99,6 +103,6 @@ public class BoardSettingsManager {
   /** Resolves board and app preferences even when some stages still need configuration. */
   public BoardSettingsDbo loadTicketDefaults(BoardBaseDbo board) throws IOException {
     final BoardSettingsDbo defaults = loadAppDefaults();
-    return BoardSettingsResolver.overlay(defaults, loadActualSettings(board).orElse(EMPTY));
+    return BoardSettingsResolver.overlay(defaults, boardOverrides(board));
   }
 }

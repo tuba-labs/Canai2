@@ -61,6 +61,31 @@
   <p th:each="line : ${feedback.diagnostic.evidence}" th:text="${line}"></p>
 </div>
 
+<details th:fragment="advice(reference, question)" class="ticket-advice"
+         th:attr="data-advice=@{/r/{id}/tickets/{key}/advice/{ref}(id=${board.id},
+           key=${editorTicket.id.value},ref=${reference},question=${question})}">
+  <summary th:attr="aria-describedby=${question == null ? null : 'question-text-' + question}">Ask AI</summary>
+  <p class="settings-note">Messages stay with this ticket. Only you can submit an answer or start recovery.</p>
+  <div class="advice-history" role="log" aria-label="Advice conversation" tabindex="0"></div>
+  <div class="ticket-feedback-actions" data-starters hidden>
+    <button type="button" class="secondary-action" data-ask disabled
+            th:text="${question == null ? 'Explain this error and the recovery options' : 'Explain this question'}"></button>
+    <button type="button" class="secondary-action" data-ask disabled
+            th:text="${question == null ? 'Recommend a next step' : 'Recommend an answer'}"></button>
+  </div>
+  <div role="status" class="settings-note">
+    <progress aria-label="Advice progress" max="100" hidden></progress>
+    <span data-status></span>
+  </div>
+  <p class="board-form-error" role="alert" hidden></p>
+  <button type="button" class="secondary-action" data-reload hidden>Reload conversation</button>
+  <div class="ticket-feedback-form-field">
+    <textarea rows="2" maxlength="8000" aria-label="Message to AI"
+              placeholder="Ask for advice…" autocomplete="off"></textarea>
+    <button type="button" class="secondary-action" data-ask disabled>Send message</button>
+  </div>
+</details>
+
 <th:block th:fragment="copyDiagnostic">
   <button type="button" class="secondary-action" data-copy-diagnostic>Copy diagnostic</button>
   <span class="settings-note" role="status" data-copy-status></span>
@@ -109,6 +134,7 @@
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </div>
   <th:block th:unless="${invalid.archived}">
+    <details th:replace="~{fragments/ticket-feedback :: advice(${invalid.failure.id}, null)}"></details>
     <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
   </th:block>
   <div class="ticket-merge-warning" th:if="${invalid.merging()}">
@@ -136,32 +162,33 @@
       ? 'Ready. You can edit the answer until work resumes.'
       : 'Ready. You can edit the answers until work resumes.'}">
   </p>
-  <form class="ticket-feedback-item" th:each="question : ${round.questions}" method="post"
-        data-attachment-form="answer"
-
-        enctype="multipart/form-data" th:id="|question-${question.id}|"
-        th:action="@{/r/{id}/tickets/{key}/input/{roundId}/questions/{questionId}(id=${board.id},
-          key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
-    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
+  <article class="ticket-feedback-item" th:each="question : ${round.questions}"
+           th:id="|question-${question.id}|">
     <div th:id="|question-text-${question.id}|">
       <div th:replace="~{fragments/markdown :: viewer(${question.question})}"></div>
     </div>
-    <div class="ticket-feedback-form-field">
-      <label th:for="|answer-${question.id}|">Answer</label>
-      <textarea name="answer" th:id="|answer-${question.id}|"
-                th:attr="aria-describedby=|question-text-${question.id}|" rows="3" required>
+    <details th:replace="~{fragments/ticket-feedback :: advice(${round.header.id}, ${question.id})}"></details>
+    <form method="post" data-attachment-form="answer" enctype="multipart/form-data"
+          th:action="@{/r/{id}/tickets/{key}/input/{roundId}/questions/{questionId}(id=${board.id},
+            key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
+      <div class="ticket-feedback-form-field">
+        <label th:for="|answer-${question.id}|">Answer</label>
+        <textarea name="answer" th:id="|answer-${question.id}|"
+                  th:attr="aria-describedby=|question-text-${question.id}|" rows="3" required>
 [[${question.answer.orElse('')}]]</textarea>
-    </div>
-    <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
-    <div class="ticket-feedback-actions">
-      <button type="submit" class="primary-action"
-              th:text="${question.answer.isPresent() ? 'Update answer' : 'Save answer'}"></button>
-      <button type="submit" class="secondary-action" name="skip" value="true" formnovalidate
-              th:if="${question.answer.isEmpty()}">Skip question</button>
-      <span class="settings-note" th:if="${!ready && question.answer.isPresent()}">Answer saved</span>
-    </div>
-  </form>
+      </div>
+      <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
+      <div class="ticket-feedback-actions">
+        <button type="submit" class="primary-action"
+                th:text="${question.answer.isPresent() ? 'Update answer' : 'Save answer'}"></button>
+        <button type="submit" class="secondary-action" name="skip" value="true" formnovalidate
+                th:if="${question.answer.isEmpty()}">Skip question</button>
+        <span class="settings-note" th:if="${!ready && question.answer.isPresent()}">Answer saved</span>
+      </div>
+    </form>
+  </article>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
 </section>
 
@@ -195,6 +222,7 @@
             th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </form>
+  <details th:replace="~{fragments/ticket-feedback :: advice(${feedback.attention.cancelReference.orElseThrow()}, null)}"></details>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
 </section>
 
@@ -231,6 +259,7 @@
       <button type="submit" class="primary-action">Retry cleanup</button>
       <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
     </form>
+    <details th:replace="~{fragments/ticket-feedback :: advice(${job.exchange.orElseThrow()}, null)}"></details>
   </th:block>
 </section>
 

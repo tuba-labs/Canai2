@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptReview;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptReview.Choice;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class PromptSettingsControllerTest {
@@ -148,7 +150,10 @@ class PromptSettingsControllerTest {
   void requiresTheSessionAndRegisteredPrompt(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(APP).param("type", TYPE.name()).param("choice", "KEEP").param("revision", "x"))
         .andExpect(status().isForbidden());
-    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isNotFound());
+    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("investigation-v1")))
+        .andExpect(content().string(containsString("value=\"${blocker}\"")));
+    mvc.perform(get(APP).param("type", "MEMORY_CHOICE")).andExpect(status().isNotFound());
     mvc.perform(get("/r/unknown/settings/prompts")).andExpect(status().isNotFound());
   }
 
