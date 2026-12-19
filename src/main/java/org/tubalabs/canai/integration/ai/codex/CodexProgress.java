@@ -39,16 +39,20 @@ final class CodexProgress {
         || !item.path("text").isTextual()) {
       return;
     }
-    final JsonNode update = json.readTree(item.path("text").textValue());
+    message(item.path("text").textValue(), json);
+  }
+
+  boolean message(String text, ObjectReader json) throws IOException {
+    final JsonNode update = json.readTree(text);
     if (update == null || !update.isObject() || !update.has("progress")) {
-      return;
+      return false;
     }
     final JsonNode value = update.path("progress");
     final boolean valid = value.isIntegralNumber() && value.canConvertToInt()
         && value.intValue() >= 0 && value.intValue() < 100;
     if (update.size() == 1 && valid) {
       latest = OptionalInt.of(value.intValue());
-      return;
+      return true;
     }
     final String message = update.path("message").textValue();
     if (update.size() == 2 && (valid || value.isNull()) && message != null
@@ -56,6 +60,8 @@ final class CodexProgress {
         && message.codePoints().noneMatch(Character::isISOControl)) {
       updates.accept(new HarnessProgress(valid ? OptionalInt.of(value.intValue())
           : OptionalInt.empty(), message));
+      return true;
     }
+    return false;
   }
 }

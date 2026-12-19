@@ -1,0 +1,126 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import lombok.RequiredArgsConstructor;
+
+@RequiredArgsConstructor
+final class FixtureServer {
+  static final String THREAD = "9570529b-e1c7-4ace-9bb1-55e2d64d8ebd";
+  private static final String SCOPE = "\"threadId\":\"" + THREAD + "\",\"turnId\":\"current\"";
+  private final Path directory;
+  private final BufferedReader input = new BufferedReader(
+      new InputStreamReader(System.in, StandardCharsets.UTF_8));
+
+  void run(String mode) throws IOException, InterruptedException {
+    if (mode.equals("server-old")) {
+      System.err.println("error: unrecognized subcommand 'app-server'");
+      System.exit(2);
+    }
+    read();
+    System.err.println("fixture server");
+    send("{\"id\":1,\"result\":{}}");
+    read();
+    final String thread = read();
+    if (mode.equals("server-unsupported")) {
+      send("{\"id\":2,\"error\":{\"code\":-32601}}");
+      return;
+    }
+    send("{\"id\":42,\"result\":{\"thread\":{\"id\":\"other\"}}}");
+    send("{\"id\":2,\"result\":{\"approvalPolicy\":\"never\",\"sandbox\":{\"type\":\"readOnly\"},"
+        + "\"thread\":{\"id\":\"" + THREAD + "\"}}}");
+    if (thread.contains("thread/resume") && !mode.equals("server-no-baseline")) {
+      usage("historical", 200, 80, 50);
+    }
+    read();
+    if (mode.equals("server-disconnect")) {
+      return;
+    }
+    if (mode.equals("server-reject")) {
+      send("{\"id\":3,\"error\":{\"code\":-32601}}");
+      return;
+    }
+    send("{\"id\":3,\"result\":{\"turn\":{\"id\":\"current\"}}}");
+    send("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"" + THREAD
+        + "\",\"turn\":{\"id\":\"other\",\"status\":\"failed\"}}}");
+    messages(mode);
+    if (mode.equals("server-cancel") || mode.equals("server-stuck")) {
+      read();
+      if (mode.equals("server-stuck")) {
+        FixtureCodex.waitForChild(directory);
+      }
+      finish("interrupted");
+      return;
+    }
+    usage("current", 231, 90, 60);
+    usage("current", 231, 90, 60);
+    usage("current", 240, 92, 63);
+    usage("historical", 400, 150, 100);
+    finish(mode.equals("server-failed") ? "failed" : "completed");
+    while (input.readLine() != null) {
+      throw new IOException("Unexpected extra request");
+    }
+  }
+
+  private void messages(String mode) {
+    item("started", "answer", "final_answer", "");
+    item("started", "comment", "commentary", "");
+    delta(SCOPE, "comment", "commentary");
+    item("completed", "comment", "commentary",
+        "{\\\"progress\\\":null,\\\"message\\\":\\\"Checking callers\\\"}");
+    item("completed", "unrelated", "final_answer", "unrelated");
+    event("item/reasoning/textDelta", SCOPE, "\"delta\":\"reasoning\"");
+    event("item/commandExecution/outputDelta", SCOPE, "\"delta\":\"command\"");
+    delta(SCOPE.replace(THREAD, "other"), "answer", "other thread");
+    delta(SCOPE.replace("current", "old"), "answer", "old turn");
+    delta(SCOPE, "other", "other item");
+    if (!mode.equals("server-no-deltas")) {
+      delta(SCOPE, "answer", "{\\\"answer\\\":\\\"part");
+      delta(SCOPE, "answer", "ial\\\"}");
+    }
+    item("completed", "answer", "final_answer", "{\\\"answer\\\":\\\"final\\\"}");
+    item("started", "update", "", "");
+    item("completed", "update", "", "{\\\"progress\\\":95}");
+    delta(SCOPE, "answer", "late");
+  }
+
+  private void item(String method, String id, String phase, String text) {
+    event("item/" + method, SCOPE, "\"item\":{\"type\":\"agentMessage\",\"id\":\"" + id
+        + "\",\"phase\":\"" + phase + "\",\"text\":\"" + text + "\"}");
+  }
+
+  private void delta(String scope, String id, String text) {
+    event("item/agentMessage/delta", scope, "\"itemId\":\"" + id + "\",\"delta\":\"" + text + "\"");
+  }
+
+  private void usage(String turn, int input, int cached, int output) {
+    event("thread/tokenUsage/updated", SCOPE.replace("current", turn),
+        "\"tokenUsage\":{\"last\":{\"inputTokens\":31,\"cachedInputTokens\":10,"
+            + "\"outputTokens\":10},\"total\":{\"inputTokens\":" + input + ",\"cachedInputTokens\":"
+            + cached + ",\"outputTokens\":" + output + "}}");
+  }
+
+  private void finish(String status) {
+    event("turn/completed", SCOPE, "\"turn\":{\"id\":\"current\",\"status\":\"" + status + "\"}");
+  }
+
+  private void event(String method, String scope, String fields) {
+    send("{\"method\":\"" + method + "\",\"params\":{" + scope + "," + fields + "}}");
+  }
+
+  private void send(String line) {
+    System.out.println(line);
+  }
+
+  private String read() throws IOException {
+    final String line = input.readLine();
+    Files.writeString(directory.resolve("requests"), line + "\n", StandardOpenOption.CREATE,
+        StandardOpenOption.APPEND);
+    return line;
+  }
+}

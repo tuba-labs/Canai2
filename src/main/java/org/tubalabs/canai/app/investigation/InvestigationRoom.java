@@ -38,6 +38,10 @@ public final class InvestigationRoom {
   private long change;
   private long snapshot;
   private String progress = "";
+  private UUID attempt;
+  private String messageId;
+  private AnswerPreview preview;
+  private long previewRevision;
 
   public synchronized boolean running() {
     return worker != null;
@@ -68,7 +72,11 @@ public final class InvestigationRoom {
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
     }
-    final TurnDbo turn = retry ? store.retry(chat) : store.begin(chat, kind, text, uploads);
+    if (retry) {
+      store.retry(chat);
+    } else {
+      store.begin(chat, kind, text, uploads);
+    }
     if (chat.turns().isEmpty() && chat.header().title().equals("New investigation")
         && !text.isBlank()) {
       final String line = text.strip().lines().findFirst().orElseThrow()
@@ -79,16 +87,23 @@ public final class InvestigationRoom {
                 Math.min(80, line.codePointCount(0, line.length()))))).build());
       }
     }
-    snapshot++;
-    update("Updating testing branch…");
-    worker = Thread.ofVirtual().start(() -> execute(turn));
+    final Conversation current = store.read(id);
+    attempt = current.turns().getLast().attempt().id();
+    preview = new AnswerPreview();
+    publish("Updating testing branch…");
+    worker = Thread.ofVirtual().start(() -> execute(current));
   }
 
-  private void execute(TurnDbo turn) {
+  private void execute(Conversation current) {
+    final Conversation.Turn latest = current.turns().getLast();
+    final UUID exchange = latest.attempt().id();
+    final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
+        text -> progress(exchange, text), (key, delta) -> append(exchange, key, delta),
+        () -> discard(exchange));
     Optional<UUID> thread = Optional.empty();
     String error = "";
     try {
-      thread = Optional.of(runner.run(board, store, read(), this::update));
+      thread = Optional.of(runner.run(board, store, current, updates));
     } catch (final IOException | RuntimeException e) {
       if (!Thread.currentThread().isInterrupted()) {
         log.warn("Investigation {} attempt failed", id, e);
@@ -98,7 +113,7 @@ public final class InvestigationRoom {
           : e instanceof InvalidPromptReplyException ? "The Design engine returned an invalid reply."
           : "Could not complete this message. Check Design settings and the run log.";
     } finally {
-      finish(turn, thread, error);
+      finish(latest.message(), thread, error);
     }
   }
 
@@ -114,7 +129,9 @@ public final class InvestigationRoom {
     } finally {
       worker = null;
       stopping = false;
-      update("");
+      discard(attempt);
+      attempt = null;
+      publish("");
     }
   }
 
@@ -128,6 +145,7 @@ public final class InvestigationRoom {
   synchronized void shutdown() {
     if (running()) {
       stopping = true;
+      discard(attempt);
       worker.interrupt();
     }
   }
@@ -137,7 +155,7 @@ public final class InvestigationRoom {
     final Conversation chat = check(revision);
     store.save(chat.header().toBuilder().title(title.strip()).archived(archived)
         .modified(Instant.now()).build());
-    update("");
+    publish("");
   }
 
   public synchronized void trash(String revision) throws IOException {
@@ -145,7 +163,7 @@ public final class InvestigationRoom {
     logs.delete(board, id);
     store.delete(id);
     remove.run();
-    update("");
+    publish("");
   }
 
   public synchronized void promote(String revision, UUID turn, List<Selection> selected,
@@ -159,7 +177,7 @@ public final class InvestigationRoom {
     } finally {
       if (!chat.latest().map(Conversation.Turn::promotions)
           .equals(store.read(id).latest().map(Conversation.Turn::promotions))) {
-        update("");
+        publish("");
       }
     }
   }
@@ -168,19 +186,62 @@ public final class InvestigationRoom {
     return store.open(id, file);
   }
 
-  private synchronized void update(String text) {
+  private synchronized void progress(UUID exchange, String text) {
+    if (exchange.equals(attempt) && preview != null) {
+      update(text);
+    }
+  }
+
+  private synchronized void append(UUID exchange, String key, String delta) {
+    if (!exchange.equals(attempt) || preview == null) {
+      return;
+    }
+    final boolean replaced = messageId != null && !key.equals(messageId);
+    if (replaced) {
+      preview = new AnswerPreview();
+    }
+    messageId = key;
+    if (preview.append(delta) || replaced) {
+      previewRevision++;
+      update(progress);
+    }
+  }
+
+  private synchronized void discard(UUID exchange) {
+    if (exchange.equals(attempt) && preview != null) {
+      messageId = null;
+      preview = null;
+      previewRevision++;
+      update(progress);
+    }
+  }
+
+  private void publish(String text) {
+    snapshot++;
+    update(text);
+  }
+
+  private void update(String text) {
     progress = text;
     change++;
     notifyAll();
   }
 
-  public synchronized Signal await(long seen) throws InterruptedException {
+  public synchronized Signal await(long seen, long previousSnapshot)
+      throws InterruptedException, IOException {
     if (seen == change) {
       wait(15000);
     }
-    return new Signal(change, snapshot, progress);
+    final Optional<Conversation> chat = previousSnapshot == snapshot ? Optional.empty()
+        : Optional.of(read());
+    return new Signal(change, snapshot, progress, chat, new Preview(Optional.ofNullable(attempt),
+        previewRevision, preview == null ? "" : preview.answer()));
   }
 
-  public record Signal(long version, long snapshot, String progress) {
+  public record Signal(long version, long snapshot, String progress, Optional<Conversation> chat,
+                       Preview preview) {
+  }
+
+  public record Preview(Optional<UUID> attempt, long revision, String answer) {
   }
 }
