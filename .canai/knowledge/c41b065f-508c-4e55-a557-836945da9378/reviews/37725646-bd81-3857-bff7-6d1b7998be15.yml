@@ -1,0 +1,19 @@
+id: "37725646-bd81-3857-bff7-6d1b7998be15"
+sequence: 2
+ticket: "CA-261218-2J2QLC"
+proposal: !<create>
+  filename: "b00be637-04a3-36f9-8fef-05d6a31af731.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Show the growing answer separately from investigation progress. Restore\
+    \ it when the user reconnects. Only validated completed answers advance the conversation\
+    \ and count toward unseen answers. Discard interrupted or invalid previews so\
+    \ users can retry the original message without treating incomplete work as a finished\
+    \ reply."
+origin:
+  ticketId: "CA-261218-2J2QLC"
+  exchange: "c41b065f-508c-4e55-a557-836945da9378"
+  source: "4ecc11c948b23e60a14993228f12337d8e4c2a7d"
+summary: "Investigation previews remain provisional until validation succeeds."
+entryId: "5c93786b-4c85-3102-b52e-c46c7a131667"
