@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.UUID;
 import lombok.Builder;
 import lombok.NonNull;
 
@@ -28,6 +29,15 @@ public record MemoryDbo(
 
   public int characterCount() {
     return memory.codePointCount(0, memory.length());
+  }
+
+  /** Stable lookup for the existing catalog, whose storage keys are immutable. */
+  public UUID entryId() {
+    return entryId(memoryId);
+  }
+
+  public static UUID entryId(String filename) {
+    return UUID.nameUUIDFromBytes(("product:" + filename).getBytes(StandardCharsets.UTF_8));
   }
 
   public String revision() {

@@ -32,6 +32,7 @@ final class TicketIntegrity {
             store.attachments().list(id);
             store.comments().list(id);
             store.prompts().history(id);
+            store.knowledgeContexts().list(id);
             store.categories().list(id);
             store.memories().list(id);
             final List<UUID> goals = store.goals().list(id, true).stream()

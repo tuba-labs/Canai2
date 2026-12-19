@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -62,9 +63,18 @@ public sealed interface PromptReply {
     }
   }
 
-  record Implementation(String outcome, String summary, List<MemoryProposal> proposedMemories,
+  record Implementation(String outcome, String summary,
+                        List<KnowledgeChange> proposedProductKnowledge,
+                        List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals) implements PromptReply {
     public Implementation {
+      if (proposedProductKnowledge != null && summary.isBlank()) {
+        throw new IllegalArgumentException("An implementation summary is required.");
+      }
+      proposedProductKnowledge = proposedProductKnowledge == null ? List.of()
+          : List.copyOf(proposedProductKnowledge);
+      lessons = lessons == null ? List.of() : List.copyOf(lessons);
+      KnowledgeChange.validateBatch(proposedProductKnowledge, lessons);
       proposedMemories = proposedMemories == null ? List.of() : List.copyOf(proposedMemories);
       proposedMemories.forEach(MemoryProposal::validateCategories);
       proposedTestableGoals = proposedTestableGoals == null ? List.of()
@@ -93,10 +103,7 @@ public sealed interface PromptReply {
   }
 
   private static List<String> categoryNames(List<String> names) {
-    final List<String> valid = names.stream().map(MemoryCategoryName::require).toList();
-    if (valid.stream().map(MemoryCategoryName::key).distinct().count() != valid.size()) {
-      throw new IllegalArgumentException("Duplicate category names.");
-    }
-    return valid;
+    MemoryCategoryName.keys(names);
+    return List.copyOf(names);
   }
 }

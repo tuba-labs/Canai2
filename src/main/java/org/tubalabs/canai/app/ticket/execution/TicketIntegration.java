@@ -14,6 +14,8 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -37,6 +39,7 @@ class TicketIntegration {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final CanaiRuntimeDirectory runtime;
+  private final TicketKnowledge knowledge;
 
   void run(TicketExecution execution, Path board) throws IOException {
     // Only merges on the same board compete for the testing ref. Never hold a ticket lock here.
@@ -111,9 +114,14 @@ class TicketIntegration {
       head = plan.verify(workspace, refs, change.commits(), reverts);
       TicketExecution.checkInterrupted();
       synchronized (execution.store().releases()) {
+        final Optional<KnowledgeBatch> staged = reverts.isEmpty()
+            ? knowledge.staged(execution, plan.checkpoint()) : Optional.empty();
         plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
-        saved = execution.owned(() -> finish(execution, reverts.isEmpty()));
+        saved = execution.owned(() -> finish(execution, reverts.isEmpty(), staged));
       }
+    } catch (final KnowledgeConflict conflict) {
+      TicketStepOutcome.fail(execution, result, conflict.getMessage());
+      return;
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
       log.warn("Could not verify or publish change for {}", execution.id(), e);
@@ -126,10 +134,11 @@ class TicketIntegration {
             .targetRef(Optional.of(head)).mergedCommits(List.of(head)).build());
   }
 
-  private TicketDbo finish(TicketExecution execution, boolean testing) {
+  private TicketDbo finish(TicketExecution execution, boolean testing,
+      Optional<KnowledgeBatch> staged) throws IOException {
     final TicketDbo ticket = execution.ticket();
     if (testing) {
-      return execution.store().beginManualTest(ticket);
+      return knowledge.beginManualTest(execution, ticket, staged);
     }
     return execution.store().tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
         .ticketSubState(Optional.empty()).ready(false).build());

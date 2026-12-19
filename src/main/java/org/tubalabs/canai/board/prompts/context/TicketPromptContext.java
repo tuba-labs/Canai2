@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -24,9 +26,15 @@ public final class TicketPromptContext {
 
   public TicketPromptContext(PromptInput input, TicketGitRepoStorage store,
       Supplier<MemoryService> memories, Instant now, List<String> variables, BoardBranches branches) {
+    this(input, store, memories, now, variables, branches, Optional.empty());
+  }
+
+  public TicketPromptContext(PromptInput input, TicketGitRepoStorage store,
+      Supplier<MemoryService> memories, Instant now, List<String> variables, BoardBranches branches,
+      Optional<KnowledgeSnapshot> snapshot) {
     facts = new TicketPromptFacts(input, store, now);
     sections = new TicketPromptSections(input, store, memories, now,
-        variables.contains("testResults"));
+        variables.contains("testResults"), snapshot);
     operation = input instanceof PromptInput.Saved saved ? saved.operation() : PromptWork.empty();
     this.branches = branches;
   }

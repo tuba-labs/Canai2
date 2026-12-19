@@ -6,9 +6,11 @@ import static org.tubalabs.canai.board.prompts.context.PromptYaml.YAML;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
@@ -21,6 +23,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 final class TicketPromptSections {
   private final TicketGitRepoStorage store;
   private final Supplier<MemoryService> memories;
+  private final Optional<KnowledgeSnapshot> snapshot;
   private final PromptInput.Draft draft;
   private final TicketId id;
   private final TicketPromptHistory history;
@@ -29,9 +32,11 @@ final class TicketPromptSections {
   private List<TicketTestableGoalDbo> goals;
 
   TicketPromptSections(PromptInput input, TicketGitRepoStorage store,
-      Supplier<MemoryService> memories, Instant now, boolean includeTestHistory) {
+      Supplier<MemoryService> memories, Instant now, boolean includeTestHistory,
+      Optional<KnowledgeSnapshot> snapshot) {
     this.store = store;
     this.memories = memories;
+    this.snapshot = snapshot;
     this.includeTestHistory = includeTestHistory;
     draft = input instanceof PromptInput.Draft pending ? pending : null;
     id = input instanceof PromptInput.Saved saved ? saved.id()
@@ -52,7 +57,9 @@ final class TicketPromptSections {
       case "designDocument" -> store != null
           ? YAML.valueToTree(store.design().getDesignDocument(id)) : NODES.nullNode();
       case "testResults" -> history == null ? NODES.arrayNode() : history.testResults(goals());
-      case "memories" -> PromptMemories.resolve(memories.get(), categories(), connected());
+      case "memories" -> snapshot.map(entries -> PromptMemories.resolve(entries, categories(),
+          connected())).orElseGet(() -> PromptMemories.resolve(memories.get(), categories(),
+              connected()));
       case "allCategories" -> YAML.valueToTree(memories.get().listCategories());
       default -> throw new IllegalArgumentException("Unknown ticket prompt section " + name);
     };

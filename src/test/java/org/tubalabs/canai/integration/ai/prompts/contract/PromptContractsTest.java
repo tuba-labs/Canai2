@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 
 class PromptContractsTest {
@@ -111,16 +112,21 @@ class PromptContractsTest {
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
-        {"outcome":"implemented","summary":"Verified layout","proposedMemories":[]}""";
+        {"outcome":"implemented","summary":"Verified layout",
+         "proposedProductKnowledge":[],"lessons":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v4");
+    assertThat(current.version()).isEqualTo("implementation-v5");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
-    assertThat(result.proposedMemories()).isEmpty();
-    rejects(current, design, implementation.replace(",\"proposedMemories\":[]", ""),
+    assertThat(result.proposedProductKnowledge()).isEmpty();
+    assertThat(result.lessons()).isEmpty();
+    rejects(current, design, implementation.replace(",\"lessons\":[]", ""),
+        implementation.replace("\"proposedProductKnowledge\":[],", ""),
+        implementation.replace("Verified layout", " "),
+        implementation.replace("}", ",\"proposedMemories\":[]}"),
         implementation.replace("[]", "[{}]"),
         implementation.replace("}", ",\"proposedTestableGoals\":[]}"));
     final String merged = """
@@ -136,21 +142,37 @@ class PromptContractsTest {
   @Test
   void rejectsInvalidProposalFieldsAndDuplicateItems() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    final String create = """
+        {"operation":"create","summary":"Focus","content":"Preserve focus.","categories":["UI"]}
+        """;
     final String proposal = """
-        {"operation":"update","filename":"layout.md","content":"Preserve keyboard focus.",
+        {"operation":"update","entryId":"1b9c3425-0c19-4d25-9646-4f03c3f27c89",
+         "summary":"Verify keyboard focus","content":"Inspect document.activeElement.",
          "addCategories":["UI"],"removeCategories":[]}""";
     final String reply = """
-        {"outcome":"implemented","summary":"Verified","proposedMemories":[%s]}""";
-    final String valid = reply.formatted(proposal);
-    assertThat(current.validate(valid)).isInstanceOf(PromptReply.Implementation.class);
-    rejects(current, valid.replace("layout.md", "../layout.md"),
-        valid.replace("[]", "[\"ui\"]"), valid.replace("Preserve keyboard focus.", " "),
-        reply.formatted(proposal + "," + proposal));
+        {"outcome":"implemented","summary":"Verified",
+         "proposedProductKnowledge":[%s],"lessons":[%s]}""";
+    final String valid = reply.formatted(create, proposal);
+    final PromptReply.Implementation parsed = (PromptReply.Implementation) current.validate(valid);
+    assertThat(parsed.proposedProductKnowledge()).containsExactly(
+        new KnowledgeChange.Create("Focus", "Preserve focus.", List.of("UI")));
+    assertThat(parsed.lessons().getFirst()).isInstanceOf(KnowledgeChange.Update.class);
+    assertThat(current.validate(reply.formatted(proposal, create)))
+        .isInstanceOf(PromptReply.Implementation.class);
+    rejects(current, valid.replace("entryId", "filename"),
+        valid.replace("create", "delete"), valid.replace("Focus", " "),
+        valid.replace("Preserve focus.", " "), valid.replace("UI", "a,b"),
+        valid.replace("\"categories\"", "\"filename\":\"a.md\",\"categories\""),
+        valid.replace("\"categories\"", "\"entryId\":\"abc\",\"categories\""),
+        valid.replace("[\"UI\"]", "[\"UI\",\"ui\"]"), valid.replace("[]", "[\"ui\"]"),
+        reply.formatted(proposal, proposal.replace("Inspect", "Check")),
+        reply.formatted(create, create), reply.formatted("", proposal + "," + proposal));
   }
 
   @Test
   void recoversSavedImplementationsBeforeAndAfterProposalsWereRemoved() throws IOException {
-    for (final String version : List.of("implementation-v1", "implementation-v3")) {
+    for (final String version : List.of("implementation-v1", "implementation-v2",
+        "implementation-v3", "implementation-v4")) {
       final ReplySchema schema = ReplySchema.read(version)
           .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
       final String prompt = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
@@ -158,7 +180,19 @@ class PromptContractsTest {
       assertThat(saved.version()).isEqualTo(version);
       final String example = schema.examples().getFirst();
       final PromptReply.Implementation reply = (PromptReply.Implementation) saved.validate(example);
-      assertThat(reply.proposedMemories()).hasSize(version.endsWith("v1") ? 1 : 0);
+      final String original = "Return one JSON object matching " + version + ".\n" + schema.json();
+      assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original).validate(example))
+          .isEqualTo(reply);
+      assertThat(reply.proposedMemories()).hasSize(switch (version) {
+        case "implementation-v1" -> 1;
+        case "implementation-v3" -> 0;
+        default -> 2;
+      });
+      assertThat(reply.proposedTestableGoals()).hasSize(
+          version.endsWith("v1") || version.endsWith("v2") ? 1 : 0);
+      assertThat(reply.proposedProductKnowledge()).isEmpty();
+      assertThat(reply.lessons()).isEmpty();
+      assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);
       rejects(contract(ReplyKind.IMPLEMENTATION), example);
     }
   }

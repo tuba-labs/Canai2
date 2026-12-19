@@ -30,37 +30,51 @@ final class MemorySuggestionFiles {
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
   private final RepositoryFiles files;
   private final Path queue;
+  private final KnowledgeFiles knowledge;
 
   MemorySuggestionFiles(Path boardDirectory) throws IOException {
     files = new RepositoryFiles(boardDirectory);
+    knowledge = new KnowledgeFiles(boardDirectory);
     queue = boardDirectory.toAbsolutePath().normalize().resolve(DIRECTORY).resolve(".queue");
     importLegacy(new MemoryFiles(boardDirectory, DIRECTORY));
   }
 
   List<MemorySuggestionDbo> list() throws IOException {
     final List<MemorySuggestionDbo> suggestions = new ArrayList<>();
-    for (final Path file : files.entries(queue)) {
-      if (!file.getFileName().toString().endsWith(".yml")) {
-        continue;
-      }
-      try (final InputStream input = files.input(file)) {
-        final MemorySuggestionDbo suggestion = YAML.readValue(input, MemorySuggestionDbo.class);
-        if (suggestion == null || !file.equals(path(suggestion.id()))) {
-          throw new IOException("Invalid memory suggestion at " + file);
-        }
-        suggestions.add(suggestion);
-      }
+    read(queue, suggestions);
+    for (final KnowledgePublicationDbo published : knowledge.publications(true)) {
+      read(knowledge.reviews(published.origin().exchange()), suggestions);
     }
     return suggestions.stream().sorted(Comparator.comparingLong(MemorySuggestionDbo::sequence)
         .thenComparing(MemorySuggestionDbo::id)).toList();
   }
 
-  void save(MemorySuggestionDbo suggestion) throws IOException {
-    files.writeText(path(suggestion.id()), YAML.writeValueAsString(suggestion));
+  KnowledgeFiles knowledge() {
+    return knowledge;
   }
 
-  private Path path(UUID id) {
-    return queue.resolve(id + ".yml");
+  private void read(Path folder, List<MemorySuggestionDbo> suggestions) throws IOException {
+    for (final Path file : files.entries(folder)) {
+      if (!file.getFileName().toString().endsWith(".yml")) {
+        continue;
+      }
+      try (final InputStream input = files.input(file)) {
+        final MemorySuggestionDbo suggestion = YAML.readValue(input, MemorySuggestionDbo.class);
+        if (suggestion == null || !file.equals(path(suggestion))) {
+          throw new IOException("Invalid memory suggestion at " + file);
+        }
+        suggestions.add(suggestion);
+      }
+    }
+  }
+
+  void save(MemorySuggestionDbo suggestion) throws IOException {
+    files.writeText(path(suggestion), YAML.writeValueAsString(suggestion));
+  }
+
+  private Path path(MemorySuggestionDbo suggestion) {
+    return suggestion.origin().map(origin -> knowledge.reviews(origin.exchange()))
+        .orElse(queue).resolve(suggestion.id() + ".yml");
   }
 
   private void importLegacy(MemoryFiles legacy) throws IOException {
@@ -78,7 +92,7 @@ final class MemorySuggestionFiles {
     for (final LegacySuggestion old : previous) {
       final MemoryDbo memory = old.memory();
       final UUID id = UUID.nameUUIDFromBytes(("legacy:" + memory.revision()).getBytes(UTF_8));
-      if (!files.regular(path(id))) {
+      if (!files.regular(queue.resolve(id + ".yml"))) {
         sequence = Math.incrementExact(sequence);
         save(new MemorySuggestionDbo(id, sequence, Optional.empty(), new MemoryProposal.Create(
             memory.memoryId(), memory.category(), memory.memory()), Optional.empty(),

@@ -63,11 +63,7 @@ class TicketStepAttempts {
     try {
       return Optional.of(new Result(request, run.get()));
     } catch (final InvalidPromptReplyException e) {
-      execution.owned(() -> {
-        execution.store().prompts().recordInvalidReply(new TicketInvalidReplyDbo(execution.id(),
-            request.id(), execution.store().metadata(execution.id()).version(), e.getMessage()));
-        return null;
-      });
+      invalid(execution, request, e.getMessage());
     } catch (final AgentException e) {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
@@ -75,6 +71,14 @@ class TicketStepAttempts {
       log.warn("Harness run {} failed for {}", request.id(), execution.id(), e);
     }
     return Optional.empty();
+  }
+
+  static void invalid(TicketExecution execution, TicketPromptRequestDbo request, String message) {
+    execution.owned(() -> {
+      execution.store().prompts().recordInvalidReply(new TicketInvalidReplyDbo(execution.id(),
+          request.id(), execution.store().metadata(execution.id()).version(), message));
+      return null;
+    });
   }
 
   record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace,
