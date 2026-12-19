@@ -13,6 +13,28 @@ proposal: !<create>
     \ merely to pass the build. A subsequent build conflict requires human intervention,\
     \ preventing an unlimited recovery loop. Every corrected merge must pass independent\
     \ Git verification."
+publication:
+  revision: ""
+  result:
+    memoryId: "82359680-26ec-3caa-984a-641bea03a0ff.md"
+    isFact: false
+    category:
+    - "workflow"
+    - "prompts"
+    memorySummary: "Allow one automatic build-conflict recovery before first testing\
+      \ publication"
+    memory: "Before a ticket first reaches Manual test, an eligible merge build conflict\
+      \ can trigger one automatic implementation rework using the latest testing revision.\
+      \ Additional corrections outside Git's conflicted files belong in implementation\
+      \ rework. Preserve existing test intent and coverage, and never weaken assertions\
+      \ merely to pass the build. A subsequent build conflict requires human intervention,\
+      \ preventing an unlimited recovery loop. Every corrected merge must pass independent\
+      \ Git verification."
+    entryId: "78bab869-9618-31f6-b9c7-4699196ea14a"
+    title: "Allow one automatic build-conflict recovery before first testing publication"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-19T22:47:53.114994500Z"
 origin:
   ticketId: "CA-261219-9BTZPL"
   exchange: "a93754bd-b043-4810-859a-85d9f9cc0041"
