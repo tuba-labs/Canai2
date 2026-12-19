@@ -13,7 +13,18 @@ public record HarnessRequest(
     @NonNull Path runDirectory,
     @NonNull Access access,
     @NonNull Consumer<HarnessProgress> progress,
-    @NonNull Optional<HarnessThread> thread) {
+    @NonNull Optional<HarnessThread> thread,
+    @NonNull Optional<McpConnection> mcp) {
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, Optional.empty());
+  }
+
+  public HarnessRequest withMcp(McpConnection connection) {
+    return new HarnessRequest(choice, prompt, workspace, runDirectory, access, progress, thread,
+        Optional.of(connection));
+  }
+
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress) {
     this(choice, prompt, workspace, runDirectory, access, progress, Optional.empty());

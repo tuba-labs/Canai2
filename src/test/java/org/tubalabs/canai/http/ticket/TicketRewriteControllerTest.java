@@ -53,6 +53,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -72,6 +73,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -95,6 +97,8 @@ class TicketRewriteControllerTest {
   static Path runtime;
   @MockitoBean
   StartupChecks startup;
+  @MockitoBean
+  BoardMcpAccess connections;
   @MockitoSpyBean
   CodexHarness harness;
   @Autowired
@@ -122,6 +126,7 @@ class TicketRewriteControllerTest {
     store = tickets.forBoard(board);
     url = "/r/" + id + "/tickets";
     when(startup.ready()).thenReturn(true);
+    when(connections.connect(any(), any())).thenReturn(Optional.of(mock(McpConnection.class)));
     doReturn(true).when(harness).enabled();
     doReturn(List.of()).when(harness).supportedChoices();
   }

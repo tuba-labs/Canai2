@@ -15,6 +15,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.McpConnection;
 
 @Component
 class CodexCli {
@@ -55,12 +56,21 @@ class CodexCli {
       arguments.addAll(List.of("-c", "model_reasoning_effort='" + effort + "'"));
     }
     arguments.addAll(telemetry);
+    // Override the canonical server table for this invocation, including resume and fork.
+    request.mcp().ifPresent(connection -> arguments.addAll(List.of(
+        "-c", "mcp_servers.canai={url='" + connection.endpoint()
+            + "',bearer_token_env_var='" + McpConnection.TOKEN_ENV + "',required=true}",
+        "-c", "shell_environment_policy.filters." + McpConnection.TOKEN_ENV + "='exclude'")));
     request.thread().ifPresent(thread -> {
       arguments.add(thread.fork() ? "fork" : "resume");
       arguments.add(thread.id().toString());
     });
     arguments.add("-");
-    return command(arguments).directory(request.workspace().toAbsolutePath().toFile());
+    final ProcessBuilder process = command(arguments)
+        .directory(request.workspace().toAbsolutePath().toFile());
+    request.mcp().ifPresent(connection ->
+        process.environment().put(McpConnection.TOKEN_ENV, connection.token()));
+    return process;
   }
 
   ProcessBuilder appServer() {
@@ -73,6 +83,7 @@ class CodexCli {
     final List<String> command = new ArrayList<>(arguments);
     command.addFirst(binary.toString());
     final ProcessBuilder builder = new ProcessBuilder(command);
+    builder.environment().remove(McpConnection.TOKEN_ENV);
     builder.environment().remove("GH_TOKEN");
     builder.environment().remove("GITHUB_TOKEN");
     builder.environment().remove("CANAI_GITHUB_APP_PRIVATE_KEY_FILE");

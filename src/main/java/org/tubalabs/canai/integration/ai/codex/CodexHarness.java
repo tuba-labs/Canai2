@@ -30,6 +30,11 @@ public class CodexHarness implements Harness {
   private final CodexModelCatalog models;
 
   @Override
+  public boolean supportsBoardMcp() {
+    return true;
+  }
+
+  @Override
   public String id() {
     return ID;
   }

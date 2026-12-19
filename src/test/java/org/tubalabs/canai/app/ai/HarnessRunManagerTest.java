@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -19,6 +20,8 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
@@ -28,6 +31,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
 
 @Timeout(10)
 class HarnessRunManagerTest {
@@ -45,6 +49,31 @@ class HarnessRunManagerTest {
     when(active.completion()).thenReturn(completion);
     when(first.start(read)).thenReturn(active);
     when(second.start(read)).thenReturn(active);
+  }
+
+  @Test
+  void bindsTheBoardAndRevokesAccessOnCompletionAndLaunchFailure() {
+    final BoardMcpAccess access = mock(BoardMcpAccess.class);
+    final HarnessRunManager manager = new HarnessRunManager(settings, Optional.of(access));
+    final BoardBaseDbo board = new BoardBaseDbo("id", "Board", "git", null);
+    final Runnable close = mock(Runnable.class);
+    final McpConnection connection = new McpConnection(
+        URI.create("http://127.0.0.1:8081/mcp/boards/id"), "fixture", close);
+    final Optional<String> revision = Optional.of("b".repeat(40));
+    when(access.connect(board, revision)).thenReturn(Optional.of(connection));
+    when(first.supportsBoardMcp()).thenReturn(true);
+    when(first.start(read.withMcp(connection))).thenReturn(active);
+    manager.start(first, read, board, revision).cancel();
+    verify(close, never()).run();
+    completion.completeExceptionally(new AgentException("cancelled"));
+    verify(close).run();
+    final Runnable failed = mock(Runnable.class);
+    final McpConnection retry = new McpConnection(connection.endpoint(), "another", failed);
+    when(access.connect(board, revision)).thenReturn(Optional.of(retry));
+    when(first.start(read.withMcp(retry))).thenThrow(new AgentException("cannot start"));
+    assertThatThrownBy(() -> manager.start(first, read, board, revision))
+        .isInstanceOf(AgentException.class);
+    verify(failed).run();
   }
 
   @Test

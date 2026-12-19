@@ -26,6 +26,10 @@ public interface Harness {
   /** Starts an execution and reports launch failures through AgentException. */
   HarnessRun start(HarnessRequest request) throws AgentException;
 
+  default boolean supportsBoardMcp() {
+    return false;
+  }
+
   default Duration runTimeout() {
     return Duration.ofHours(1);
   }

@@ -71,7 +71,7 @@ public class TicketHarnessRunner {
           .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
       final Duration timeout = harness.runTimeout();
       final HarnessRun run = runs.start(harness, new HarnessRequest(request.requestedEngine(),
-          request.message(), workspace, directory, access, updates));
+          request.message(), workspace, directory, access, updates), board, request.contextRevision());
       try {
         progress.start(board.id(), request, run);
         run.process().ifPresent(process -> track.accept(process, timeout));
