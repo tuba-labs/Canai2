@@ -71,7 +71,7 @@ function enhanceMcp(form) {
         || !["MISSING", "CURRENT"].includes(saved.result.state);
   }
 
-  async function request(publish) {
+  async function request(publish, cached = false) {
     busy = true;
     update();
     state.textContent = publish
@@ -83,7 +83,7 @@ function enhanceMcp(form) {
     try {
       const response = publish
           ? await fetch(form.action, {method: "POST", body: new URLSearchParams(new FormData(form))})
-          : await fetch(form.dataset.inspect, {cache: "no-store"});
+          : await fetch(form.dataset.inspect + (cached ? "?cached=true" : ""), {cache: "no-store"});
       if (!response.ok) throw new Error();
       saved = await response.json();
       const result = saved.result;
@@ -117,7 +117,7 @@ function enhanceMcp(form) {
     update();
     if (!install.disabled) request(true);
   });
-  request(false);
+  request(false, true);
 }
 
 const mcpForm = document.getElementById("mcp-form");

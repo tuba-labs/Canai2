@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -24,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,23 +39,35 @@ import org.springframework.boot.web.context.WebServerInitializedEvent;
 import org.springframework.boot.web.server.WebServer;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.git.GitCheckout;
 
 @SpringBootTest(properties = "canai.engine.enabled=false")
 @AutoConfigureMockMvc
 class BoardMcpDrainTest {
   private static final String PATH = "/mcp/boards/team-1";
+  private static final String SETTINGS = "/r/team-1/settings";
   private static final String ACQUIRE = "acquire_resource_lease";
   private static final String RELEASE = "release_resource_lease";
   private static final ObjectMapper JSON = new ObjectMapper();
   private BoardBaseDbo board;
+
+  @MockitoBean
+  GitCheckout git;
+
+  @MockitoSpyBean
+  YamlSettingsStore yaml;
 
   @TempDir
   static Path runtime;
@@ -64,6 +81,8 @@ class BoardMcpDrainTest {
   void listenDuringDrain(@Autowired WorkDrain drain, @Autowired BoardMcpAccess access,
       @Autowired BoardBaseService boards) throws Exception {
     final Path registration = Files.createDirectories(runtime.resolve("boards/team-1"));
+    Files.createDirectories(registration.resolve("board"));
+    Files.createDirectories(registration.resolve("checkout"));
     Files.writeString(registration.resolve("settings.yml"), """
         id: team-1
         name: Team
@@ -95,6 +114,102 @@ class BoardMcpDrainTest {
     mvc.perform(post("/r/team-1/tickets")).andExpect(status().isServiceUnavailable());
     mvc.perform(post(PATH + "/edit")).andExpect(status().isServiceUnavailable());
     mvc.perform(put(PATH)).andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
+      @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
+    final JsonNode before = catalog(mvc);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(12);
+    assertThat(before.path("trackingStarted").asText()).isNotBlank();
+    assertThat(before.path("tools")).hasSize(12);
+    final String external = access.issue(board.id());
+    try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
+      mvc.perform(request("initialize", """
+          {"protocolVersion":"2025-06-18","capabilities":{},
+           "clientInfo":{"name":"fixture","version":"1"}}
+          """).header("Authorization", "Bearer " + external)).andExpect(status().isOk());
+      mvc.perform(request("tools/list", "{}").header("Authorization", "Bearer " + external))
+          .andExpect(jsonPath("$.result.tools", hasSize(10)));
+      mvc.perform(request("tools/call", "{\"name\":\"list_categories\",\"arguments\":{}}"))
+          .andExpect(status().isUnauthorized());
+      assertThat(call(mvc, reader.token(), "list_categories", Map.of()).path("isError")
+          .asBoolean()).isFalse();
+      assertThat(call(mvc, external, "list_categories", Map.of()).path("isError")
+          .asBoolean()).isFalse();
+      assertThat(call(mvc, external, "get_ticket", Map.of("id", "private-argument"))
+          .toString()).contains("INVALID_INPUT");
+      assertThat(call(mvc, reader.token(), "get_ticket", Map.of()).path("isError")
+          .asBoolean()).isTrue();
+      final String page = HtmlUtils.htmlUnescape(mvc.perform(get(SETTINGS))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+      assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
+          "href=\"" + SETTINGS + "/mcp/tools\"",
+          "12 registered tools", "Tracking started", "Eligible managed runs only", "Unused",
+          "First invocation", "Last success", "Last 7 days", "Last 30 days", "Managed agents",
+          "Independent clients", "required", "optional", "integer");
+      final JsonNode after = catalog(mvc);
+      assertThat(after.path("totalCalls").asLong())
+          .isEqualTo(before.path("totalCalls").asLong() + 4);
+      assertThat(after.path("usedTools").asInt()).isEqualTo(before.path("usedTools").asInt() + 2);
+      assertThat(catalog(mvc)).isEqualTo(after);
+      for (final JsonNode tool : after.path("tools")) {
+        final String name = tool.path("name").asText();
+        assertThat(page).contains(name, tool.path("description").asText());
+        assertThat(tool.path("eligibleManagedOnly").asBoolean())
+            .isEqualTo(List.of(ACQUIRE, RELEASE).contains(name));
+      }
+      assertUsage(after);
+      try (final Stream<Path> files = Files.walk(runtime.resolve("mcp-usage"))) {
+        for (final Path file : files.filter(Files::isRegularFile).toList()) {
+          assertThat(Files.readString(file)).doesNotContain(external, reader.token(), "Bearer",
+              "private-argument", "INVALID_INPUT", "categories:", "arguments", "jsonrpc");
+        }
+      }
+    }
+  }
+
+  private JsonNode catalog(MockMvc mvc) throws Exception {
+    return JSON.readTree(mvc.perform(get(SETTINGS + "/mcp/tools")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsByteArray());
+  }
+
+  private void assertUsage(JsonNode catalog) {
+    for (final JsonNode tool : catalog.path("tools")) {
+      final String name = tool.path("name").asText();
+      if (!List.of("get_ticket", "list_categories").contains(name)) {
+        continue;
+      }
+      final boolean success = name.equals("list_categories");
+      final JsonNode usage = tool.path("usage");
+      assertThat(usage.path("calls").asInt()).isEqualTo(2);
+      assertThat(usage.path("successes").asInt()).isEqualTo(success ? 2 : 0);
+      assertThat(usage.path("failures").asInt()).isEqualTo(success ? 0 : 2);
+      assertThat(usage.path("independent").asInt()).isOne();
+      assertThat(usage.path("managed").asInt()).isOne();
+      assertThat(usage.path("lastSevenDays").asInt()).isEqualTo(2);
+      assertThat(usage.path("lastThirtyDays").asInt()).isEqualTo(2);
+      assertThat(usage.hasNonNull("lastSuccess")).isEqualTo(success);
+      assertThat(usage.hasNonNull("firstInvocation")).isTrue();
+      assertThat(usage.hasNonNull("lastInvocation")).isTrue();
+      if (!success) {
+        assertThat(tool.at("/inputSchema/required/0").asText()).isEqualTo("id");
+        assertThat(tool.at("/inputSchema/properties/id/type").asText()).isEqualTo("string");
+      }
+    }
+  }
+
+  @Test
+  void storageFailurePreservesTheLeaseResult(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access) throws Exception {
+    doThrow(new IOException("Read-only storage")).when(yaml).save(any(), any());
+    try (final McpConnection writer = write(access)) {
+      final JsonNode response = call(mvc, writer.token(), ACQUIRE, Map.of("reason", "test"));
+      assertThat(response.at("/structuredContent/granted").asBoolean()).isTrue();
+      final String lease = response.at("/structuredContent/leaseId").asText();
+      assertThat(call(mvc, writer.token(), RELEASE, Map.of("leaseId", lease))
+          .at("/structuredContent/released").asBoolean()).isTrue();
+    }
   }
 
   @Test

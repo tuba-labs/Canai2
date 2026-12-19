@@ -1,8 +1,9 @@
 package org.tubalabs.canai.http.mcp;
 
-import io.modelcontextprotocol.server.McpServer.StatelessSyncSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
@@ -17,16 +18,14 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 @Component
 @RequiredArgsConstructor
-public final class BoardTicketTools implements BoardToolSet {
+final class BoardTicketTools implements BoardToolSet {
   private final BoardTicketManager boards;
 
-  /** Register only on the stateless server scoped to this authenticated board registration. */
   @Override
-  public void register(StatelessSyncSpecification server, BoardBaseDbo authenticatedBoard) {
-    for (final TicketTool tool : TicketTool.values()) {
-      server.toolCall(tool.definition(), (context, request) ->
-          call(authenticatedBoard, tool, request.arguments()));
-    }
+  public List<BoardTool> tools(BoardBaseDbo board) {
+    return Arrays.stream(TicketTool.values()).map(tool ->
+        new BoardTool(tool.definition(), BoardTool.Access.AUTHENTICATED,
+            (context, request) -> call(board, tool, request.arguments()))).toList();
   }
 
   private CallToolResult call(BoardBaseDbo board, TicketTool tool, Map<String, Object> arguments) {

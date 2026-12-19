@@ -19,6 +19,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
@@ -60,6 +61,15 @@ class BoardMcpInstallationTest {
       return new Result(HEAD, State.MISSING, "");
     });
     assertThat(installation.inspect(BOARD).result().state()).isEqualTo(State.MISSING);
+    verify(boards, never()).publicationRemote(any());
+  }
+
+  @Test
+  void failedInspectionDoesNotClaimMissingOrDisclosePrivateRepositoryDetails() {
+    when(git.inspect(any())).thenThrow(new GitCheckoutException("private remote"));
+    final Result result = installation.inspect(BOARD).result();
+    assertThat(result.state()).isEqualTo(State.ATTENTION);
+    assertThat(result.message()).contains("checkout").doesNotContain("private remote");
     verify(boards, never()).publicationRemote(any());
   }
 

@@ -3,9 +3,10 @@ package org.tubalabs.canai.http.mcp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.modelcontextprotocol.server.McpServer.StatelessSyncSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -22,12 +23,11 @@ final class KnowledgeTools implements BoardToolSet {
   private final BoardMemoryManager knowledge;
 
   @Override
-  public void register(StatelessSyncSpecification server, BoardBaseDbo board) {
-    for (final KnowledgeTool tool : KnowledgeTool.values()) {
-      server.toolCall(tool.definition(), (context, request) -> call(board, tool,
-          request.arguments(), BoardMcpController.scope(context).flatMap(Scope::revision)
-              .orElse("")));
-    }
+  public List<BoardTool> tools(BoardBaseDbo board) {
+    return Arrays.stream(KnowledgeTool.values()).map(tool ->
+        new BoardTool(tool.definition(), BoardTool.Access.AUTHENTICATED,
+            (context, request) -> call(board, tool, request.arguments(),
+                BoardMcpController.scope(context).flatMap(Scope::revision).orElse("")))).toList();
   }
 
   CallToolResult call(BoardBaseDbo board, KnowledgeTool tool, Map<String, Object> input,

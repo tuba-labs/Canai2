@@ -2,18 +2,14 @@ package org.tubalabs.canai.http.mcp;
 
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.modelcontextprotocol.common.McpTransportContext;
-import io.modelcontextprotocol.server.McpServer.StatelessSyncSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
-import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 
 @Component
@@ -23,21 +19,15 @@ final class ResourceLeaseTools implements BoardToolSet {
   private static final String RELEASE = "release_resource_lease";
 
   @Override
-  public void register(StatelessSyncSpecification server, BoardBaseDbo board) {
-    server.addToolFilter((context, tool) ->
-        !(ACQUIRE.equals(tool.name()) || RELEASE.equals(tool.name())) || run(context).isPresent());
-    server.toolCall(tool(ACQUIRE, "Wait for permission to start one resource-intensive operation.",
-        "reason", Map.of("type", "string", "minLength", 1, "maxLength", MAX_REASON)),
-        (context, request) -> run(context).map(owner -> acquire(owner, request.arguments()))
-            .orElseGet(() -> error("NOT_AUTHORIZED")));
-    server.toolCall(tool(RELEASE, "Release this run's lease after the operation stops.",
-        "leaseId", Map.of("type", "string", "format", "uuid")),
-        (context, request) -> run(context).map(owner -> release(owner, request.arguments()))
-            .orElseGet(() -> error("NOT_AUTHORIZED")));
-  }
-
-  private static Optional<Run> run(McpTransportContext context) {
-    return BoardMcpController.scope(context).flatMap(Scope::run).filter(Run::available);
+  public List<BoardTool> tools(BoardBaseDbo board) {
+    return List.of(
+        BoardTool.forLeaseRun(tool(ACQUIRE,
+            "Wait for permission to start one resource-intensive operation.",
+            "reason", Map.of("type", "string", "minLength", 1, "maxLength", MAX_REASON)),
+            (owner, request) -> acquire(owner, request.arguments())),
+        BoardTool.forLeaseRun(tool(RELEASE, "Release this run's lease after the operation stops.",
+            "leaseId", Map.of("type", "string", "format", "uuid")),
+            (owner, request) -> release(owner, request.arguments())));
   }
 
   private static Tool tool(String name, String description, String field,

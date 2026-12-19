@@ -35,7 +35,7 @@
           </p>
         </div>
       </div>
-      <div class="settings-row">
+      <div class="settings-row" id="codex-mcp">
         <label class="settings-label" for="mcp-install">Codex MCP</label>
         <div class="settings-control">
           <div class="mcp-actions">
@@ -62,6 +62,7 @@
           </p>
         </div>
       </div>
+      <div th:replace="~{fragments/mcp-catalog :: catalog(${mcpCatalog})}"></div>
     </section>
     <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
       <h2 id="layout-title">Board layout</h2>

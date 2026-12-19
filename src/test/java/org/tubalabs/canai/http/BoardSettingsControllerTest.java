@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -52,6 +53,7 @@ import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
+import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -619,6 +621,49 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void reportsOnlyConfirmedMissingConfigurationAndKeepsTicketsAvailable(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired BoardReadiness readiness)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = registerBoard();
+    final Optional<BoardSettingsDbo> previous = settings.loadActualSettings(board);
+    final String problems = "/r/team/problems";
+    final String missing = "Repository MCP configuration is missing";
+    try {
+      settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+          .testingBranch(Optional.of("catalog")).deploymentBranch(Optional.of("deploy")).build());
+      when(mcp.inspect(any())).thenReturn(new Result("a", State.MISSING, ""),
+          Result.attention("", "Check repository access."), new Result("b", State.CURRENT, ""));
+      for (int render = 0; render < 2; render++) {
+        mvc.perform(get("/r/team/")).andExpect(status().isOk());
+        mvc.perform(get(problems)).andExpect(status().isOk())
+            .andExpect(content().string(containsString(missing)))
+            .andExpect(content().string(containsString(BOARD_SETTINGS + "#codex-mcp")))
+            .andExpect(content().string(not(containsString("Ticket starts paused"))));
+      }
+      assertThat(readiness.canAttempt(board, Instant.now())).isTrue();
+      mvc.perform(get(MCP).param("cached", "true")).andExpect(jsonPath("$.result.state")
+          .value("MISSING"));
+      verify(mcp).inspect(any());
+      mvc.perform(get(MCP)).andExpect(jsonPath("$.result.state").value("ATTENTION"));
+      mvc.perform(get(problems))
+          .andExpect(content().string(containsString("Check repository access.")))
+          .andExpect(content().string(not(containsString(missing))));
+      mvc.perform(get(MCP)).andExpect(jsonPath("$.result.state").value("CURRENT"));
+      mvc.perform(get(problems)).andExpect(content().string(not(containsString("mcp-issue"))));
+      verify(mcp, times(3)).inspect(any());
+      verify(mcp, never()).install(any(), any(), any());
+    } finally {
+      if (previous.isPresent()) {
+        settings.saveBoardSettings(board, previous.orElseThrow());
+      } else {
+        Files.deleteIfExists(runtime.resolve("boards/team/checkout").resolve(CanaiDirectory.NAME)
+            .resolve("board-settings.yml"));
+      }
+    }
+  }
+
+  @Test
   void inspectsSavedBranchesAndInstallsOnlyWithMatchingSubmission(
       @Autowired MockMvc mvc, @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = registerBoard();
@@ -662,6 +707,7 @@ class BoardSettingsControllerTest {
   void rejectsWritesWithoutTheFormSession(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(MCP + "/install")).andExpect(status().isForbidden());
     mvc.perform(get("/r/unknown/settings/mcp")).andExpect(status().isNotFound());
+    mvc.perform(get("/r/unknown/settings/mcp/tools")).andExpect(status().isNotFound());
     verifyNoInteractions(mcp);
     mvc.perform(post(APP_SAVE)).andExpect(status().isForbidden());
     mvc.perform(post(CODEX_SAVE)).andExpect(status().isForbidden());

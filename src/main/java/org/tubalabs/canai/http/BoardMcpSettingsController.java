@@ -13,19 +13,28 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
-import org.tubalabs.canai.app.settings.BoardMcpInstallation;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
+import org.tubalabs.canai.app.settings.BoardMcpStatus;
+import org.tubalabs.canai.http.mcp.BoardTools;
 
 @RestController
 @RequestMapping("/r/{id}/settings/mcp")
 @RequiredArgsConstructor
 class BoardMcpSettingsController {
   private final BoardBaseService boards;
-  private final BoardMcpInstallation installation;
+  private final BoardMcpStatus installation;
+  private final BoardTools tools;
 
   @GetMapping
-  Status inspect(@PathVariable String id) throws IOException {
-    return installation.inspect(board(id));
+  Status inspect(@PathVariable String id, @RequestParam(defaultValue = "false") boolean cached)
+      throws IOException {
+    final BoardBaseDbo board = board(id);
+    return cached ? installation.cached(board) : installation.inspect(board);
+  }
+
+  @GetMapping("/tools")
+  BoardTools.Catalog catalog(@PathVariable String id) throws IOException {
+    return tools.catalog(board(id));
   }
 
   @PostMapping("/install")
