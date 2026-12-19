@@ -1,0 +1,9 @@
+ticketId: "CA-261219-Q8NW9Y"
+id: "5f05e673-1130-3a8b-8594-459a23f299b7"
+source: "9f8dbadec21afd80d3c3d2d7becf2e06b7b9e4fe"
+inputs:
+  sourceBranch: "canai/CA-261219-Q8NW9Y"
+  source: "9f8dbadec21afd80d3c3d2d7becf2e06b7b9e4fe"
+  targetBranch: "test"
+  target: "f9ff7d6dd47db3298f1be9e867533c966bffcf6c"
+knowledgeExchange: "75ee9382-4738-4b2d-ac9f-70ab31f6a4d7"

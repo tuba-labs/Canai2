@@ -1,0 +1,13 @@
+ticketId: "CA-261219-Q8NW9Y"
+id: "75ee9382-4738-4b2d-ac9f-70ab31f6a4d7"
+successfullyCalled: true
+timestamp: "2026-12-19T14:03:43.2722604Z"
+tokenUse:
+  inputTokens: 12170237
+  cachedInputTokens: 11996215
+  outputTokens: 29719
+timing:
+  elapsedMs: 1299052
+  testMs: 498492
+  commandMs: 27081
+  modelMs: 730937
