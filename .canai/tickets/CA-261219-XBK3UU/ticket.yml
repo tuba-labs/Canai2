@@ -1,10 +1,9 @@
 id: "CA-261219-XBK3UU"
-version: 3
+version: 6
 title: "Show MCP installation problems, available tools and per-tool usage statistics\
   \ in Board settings"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T14:25:28.1623864Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,15 @@
+entryId: "30ffa873-b28c-3752-965e-9895eacefda1"
+summary: "Measure MCP calls around SDK dispatch to include schema-validation failures."
+content: "The stateless Java MCP SDK can return an error result during input validation\
+  \ before invoking a registered tool handler. Instrument authenticated tools/call\
+  \ dispatch using names derived from registration. Observe both completed responses\
+  \ and execution errors, counting each once. Test malformed arguments separately\
+  \ from handler errors, and verify initialization, discovery and rejected authentication\
+  \ leave counters unchanged."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-XBK3UU"
+  exchange: "e4e61fd0-ac00-4d11-ad18-245d2291185b"
+  source: "037cc06ee906ba385c68fec077782ecf45c36335"
+revision: "e4e61fd0-ac00-4d11-ad18-245d2291185b"

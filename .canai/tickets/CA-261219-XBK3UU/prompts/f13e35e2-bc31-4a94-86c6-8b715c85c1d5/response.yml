@@ -1,0 +1,14 @@
+ticketId: "CA-261219-XBK3UU"
+id: "f13e35e2-bc31-4a94-86c6-8b715c85c1d5"
+successfullyCalled: true
+timestamp: "2026-12-19T19:56:08.120527Z"
+tokenUse:
+  inputTokens: 1679127
+  cachedInputTokens: 1636505
+  outputTokens: 5697
+sessionId: "01a28fd6-b0bd-7cb2-930e-cad0551c9acf"
+timing:
+  elapsedMs: 626792
+  testMs: 462501
+  commandMs: 54162
+  modelMs: 94618
