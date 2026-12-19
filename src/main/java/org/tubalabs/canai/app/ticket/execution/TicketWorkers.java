@@ -1,9 +1,12 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -15,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 
@@ -25,8 +29,18 @@ class TicketWorkers {
   private final RestartAdmission admission;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-  // The engine serializes polling and shutdown. Workers do not access this map.
-  private final Map<Key, Active> running = new HashMap<>();
+  // A board snapshot must not span removal of a finished worker and admission of its successor.
+  private final Map<Key, Active> running = Collections.synchronizedMap(new HashMap<>());
+
+  Set<TicketId> activeTickets(String board) {
+    final Set<TicketId> tickets = new HashSet<>();
+    running.forEach((key, active) -> {
+      if (key.boardId().equals(board) && !active.future().isDone()) {
+        tickets.add(key.ticketId());
+      }
+    });
+    return Set.copyOf(tickets);
+  }
 
   boolean draining() {
     return executor.isShutdown();

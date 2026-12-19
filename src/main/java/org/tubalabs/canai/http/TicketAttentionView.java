@@ -15,11 +15,21 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 public record TicketAttentionView(String type, String reason, String tone, String anchor,
                                   String action, boolean ready, Optional<UUID> cancelReference,
                                   String preview) {
+  static Optional<TicketAttentionView> onBoard(TicketGitRepoStorage store, TicketMetadata ticket) {
+    return read(store, ticket, false);
+  }
+
   public static Optional<TicketAttentionView> read(TicketGitRepoStorage store,
       TicketMetadata ticket) {
+    return read(store, ticket, true);
+  }
+
+  private static Optional<TicketAttentionView> read(TicketGitRepoStorage store,
+      TicketMetadata ticket, boolean showQueuedCleanup) {
     final Optional<TicketCancellationDbo> cancellation = store.cancellations().current(ticket.id());
     if (cancellation.isPresent()) {
-      return cancellation.filter(job -> job.state() == State.QUEUED || job.failed())
+      return cancellation.filter(job -> job.failed() || showQueuedCleanup
+          && job.state() == State.QUEUED)
           .map(job -> cancellation(job, ticket.ready()));
     }
     return store.blocker(ticket.id()).map(blocker -> describe(store, ticket, blocker));

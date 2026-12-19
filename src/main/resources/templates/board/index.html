@@ -20,11 +20,14 @@
         <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
                th:text="${activeRelease.title}"></a></h2>
         <p th:switch="${phase}">
-          <strong th:case="'PREPARING_RELEASE'">Preparing deployment</strong>
+          <strong th:case="'PREPARING_RELEASE'"
+                  th:text="${releaseRunning ? 'Preparing deployment' : 'Waiting for deployment preparation'}"></strong>
           <strong th:case="'PREPARATION_FAILED'">Preparation failed</strong>
           <strong th:case="'AWAITING_ACCEPTANCE'">Awaiting acceptance</strong>
-          <strong th:case="'ARCHIVING'">Archiving tickets</strong>
-          <strong th:case="*">Tagging release</strong>
+          <strong th:case="'ARCHIVING'"
+                  th:text="${releaseRunning ? 'Archiving tickets' : 'Waiting for archiving'}"></strong>
+          <strong th:case="'RELEASING'"
+                  th:text="${releaseRunning ? 'Tagging release' : 'Waiting for release tagging'}"></strong>
         </p>
         <p class="settings-note">
           <code th:text="${release.sourceBranch}"></code> &rarr; <code th:text="${release.targetBranch}"></code>
@@ -67,8 +70,8 @@
          th:href="@{/r/{id}/tickets/new(id=${board.id})}">Create Ticket</a>
       <button id="running-toggle" class="secondary-action" type="button" hidden
               aria-controls="running-tickets" aria-expanded="true" th:unless="${ticketLoadError}"
-              th:with="running=${ticketsByStatus['RUNNING']}, count=${running == null ? 0 : #lists.size(running)}"
-              th:text="|Running: ${count} ${count == 1 ? 'ticket' : 'tickets'}|"></button>
+              th:with="queued=${#maps.size(runningTickets.queued)}"
+              th:text="|Running: ${runningTickets.activeCount()} · Queued: ${queued}|"></button>
       <button id="toggle-investigations" class="secondary-action" type="button" hidden
               aria-controls="investigations-lane" aria-expanded="true" th:unless="${ticketLoadError}">
         <span>Investigations</span>
@@ -100,7 +103,7 @@
     Could not load tickets for this board.
   </p>
   <th:block th:unless="${ticketLoadError}"
-            th:with="placement=${runningPlacement.name()}, running=${ticketsByStatus['RUNNING']}">
+            th:with="placement=${runningPlacement.name()}, running=${runningTickets.tickets}">
     <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->
     <div class="board-running" th:unless="${placement == 'SWIMLANE'}" hidden></div>
     <th:block th:if="${placement == 'SWIMLANE'}">

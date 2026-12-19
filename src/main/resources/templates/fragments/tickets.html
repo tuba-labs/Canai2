@@ -52,6 +52,7 @@
   <li class="ticket-card" th:each="ticket : ${tickets}"
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
+               waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
       th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
@@ -65,7 +66,7 @@
     </header>
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
-      <span th:if="${step != null}" th:text="${step}"></span>
+      <span th:if="${waiting != null or step != null}" th:text="${waiting ?: step}"></span>
     </div>
     <section class="ticket-input-preview" th:if="${attention != null}">
       <div class="ticket-halt">
@@ -85,7 +86,7 @@
       </div>
     </section>
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
-    <div class="ticket-card-progress" th:if="${stage == 'RUNNING'}"
+    <div class="ticket-card-progress" th:if="${stage == 'RUNNING' and waiting == null}"
          th:with="estimate=${estimates.get(ticket.id.value)}">
       <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
             th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
