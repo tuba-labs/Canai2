@@ -1,0 +1,9 @@
+ticketId: "CA-261219-VX3HGQ"
+id: "1ca3fa4c-a3e7-33dd-a31e-94728b850f38"
+source: "ca1ef01cb08827fc94743219e60da47ef5e0418a"
+inputs:
+  sourceBranch: "canai/CA-261219-VX3HGQ"
+  source: "ca1ef01cb08827fc94743219e60da47ef5e0418a"
+  targetBranch: "test"
+  target: "eef282415c0d7ac60c9f47541c697411c9c93687"
+knowledgeExchange: "5a5216a4-f183-4b60-9445-0c39740e5162"
