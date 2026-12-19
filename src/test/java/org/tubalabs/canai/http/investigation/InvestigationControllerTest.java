@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.investigation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -12,6 +13,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.ByteArrayOutputStream;
@@ -27,6 +30,9 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -36,7 +42,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -47,8 +55,11 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.WorkDrain;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -377,6 +388,63 @@ class InvestigationControllerTest {
   private InvestigationView.Snapshot snapshot(InvestigationView view, Conversation chat)
       throws Exception {
     return view.snapshot(board, chat, "", room.await(-1, -1).preview());
+  }
+
+  @Test
+  @DirtiesContext
+  void pendingRestartWaitsForAnAcceptedMessageAndFreezesOnlyAfterRecordingIt(
+      @Autowired MockMvc mvc, @Autowired RestartAdmission admission, @Autowired WorkDrain drain)
+      throws Exception {
+    final Permit worker = admission.worker().orElseThrow();
+    final String tickets = "/r/" + board.id() + "/tickets";
+    admission.request();
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Waiting for 1 running ticket")));
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", "stale")).andExpect(status().isConflict());
+    assertThat(admission.status().operations()).isEmpty();
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("text", "Finish this"))
+        .andExpect(status().isAccepted());
+    worker.close();
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(run).isNotNull();
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> drained = threads.submit(() -> {
+        drain.drain();
+        return null;
+      });
+      try {
+        mvc.perform(get("/restart/status")).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.status.phase").value("AI"))
+            .andExpect(jsonPath("$.status.operations.INVESTIGATION").value(1));
+        for (final String action : List.of("messages", "retry", "messages")) {
+          mvc.perform(post(path + "/" + action).session(session).param("ticketToken", token)
+              .param("revision", room.read().revision()).param("kind", "BREAKDOWN"))
+              .andExpect(status().isServiceUnavailable())
+              .andExpect(content().string(containsString("Restart pending")));
+        }
+        mvc.perform(post(tickets + "/rewrite").session(session).param("ticketToken", token)
+            .accept(MediaType.APPLICATION_NDJSON)).andExpect(status().isServiceUnavailable())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN));
+        mvc.perform(post("/settings/pricing/suggest").session(session).param("settingsToken", token)
+            .param("harness", "fixture").param("model", "model"))
+            .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/r/" + board.id() + "/investigations").session(session)
+            .param("ticketToken", token).header("X-Canai-Form", "1"))
+            .andExpect(status().isNoContent()).andExpect(header().exists("X-Canai-Location"));
+        assertThat(drained.isDone()).isFalse();
+      } finally {
+        run.complete(ANSWER, thread);
+      }
+      drained.get(5, TimeUnit.SECONDS);
+    }
+    assertThat(room.read().turns()).hasSize(1);
+    assertThat(room.read().lastAnswer().orElseThrow().thread()).contains(thread);
+    mvc.perform(post(path + "/update")).andExpect(status().isServiceUnavailable())
+        .andExpect(header().string("X-Canai-Restart", "RESTARTING"));
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Canai is restarting")));
   }
 
   private Conversation finished() throws IOException {

@@ -8,9 +8,12 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Kind;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -20,6 +23,7 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 @Slf4j
 class TicketWorkers {
   private final BoardTicketWorkflow workflow;
+  private final RestartAdmission admission;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   // The engine serializes polling and shutdown. Workers do not access this map.
@@ -53,6 +57,12 @@ class TicketWorkers {
   }
 
   boolean start(TicketWorkCandidate candidate) {
+    final Optional<Permit> reservation = admission.worker();
+    if (reservation.isEmpty()) {
+      return false;
+    }
+    final Permit permit = reservation.orElseThrow();
+    boolean submitted = false;
     try {
       final Optional<TicketLeaseDbo> lease =
           candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
@@ -61,12 +71,23 @@ class TicketWorkers {
       }
       final TicketExecution execution =
           new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow());
-      running.put(candidate.key(), new Active(execution, candidate.kind(),
-          executor.submit(() -> perform(execution, candidate))));
+      final FutureTask<Void> task = new FutureTask<>(() -> perform(execution, candidate), null);
+      // Cancellation can mark a Future done before run starts or while it is still unwinding.
+      executor.execute(() -> {
+        try (permit) {
+          task.run();
+        }
+      });
+      submitted = true;
+      running.put(candidate.key(), new Active(execution, candidate.kind(), task));
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
       return false;
+    } finally {
+      if (!submitted) {
+        permit.close();
+      }
     }
   }
 

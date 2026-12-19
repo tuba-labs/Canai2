@@ -6,9 +6,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -41,7 +38,6 @@ public class TicketHarnessRunner {
   private final BoardBaseService boards;
   private final TicketProgress progress;
   private final HarnessRunManager runs;
-  private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
 
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
@@ -77,7 +73,7 @@ public class TicketHarnessRunner {
         run.process().ifPresent(process -> track.accept(process, timeout));
         result = HarnessRun.await(run, timeout);
       } catch (final RuntimeException e) {
-        cancel(run);
+        runs.cancel(run);
         throw e;
       } finally {
         progress.stop(board.id(), request, run);
@@ -95,19 +91,6 @@ public class TicketHarnessRunner {
         result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
         Optional.empty(), timing));
     return prompt.validateReply(result.response());
-  }
-
-  private void cancel(HarnessRun run) {
-    // A timed-out caller can finish before Codex has shut down its process tree.
-    final CompletableFuture<?> stopped = run.completion().toCompletableFuture();
-    stopping.add(stopped);
-    stopped.whenComplete((result, failure) -> stopping.remove(stopped));
-    run.cancel();
-  }
-
-  void awaitCancellations() {
-    CompletableFuture.allOf(stopping.toArray(CompletableFuture<?>[]::new))
-        .handle((result, failure) -> null).join();
   }
 
   static TicketPromptResponseDbo failed(TicketPromptRequestDbo request, String message) {

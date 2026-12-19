@@ -64,7 +64,7 @@ public class RateSuggestionService {
     try {
       reply = HarnessRun.await(run, timeout).response();
     } catch (final AgentException e) {
-      run.cancel();
+      runs.cancel(run);
       throw e;
     }
     return RateSuggestion.parse(json, reply, id, model);

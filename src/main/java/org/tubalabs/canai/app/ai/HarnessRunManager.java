@@ -2,6 +2,9 @@ package org.tubalabs.canai.app.ai;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
@@ -24,6 +27,7 @@ public class HarnessRunManager {
   private final BoardSettingsManager settings;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
+  private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
   private int readers;
 
   public HarnessRunManager(BoardSettingsManager settings) {
@@ -74,6 +78,19 @@ public class HarnessRunManager {
       release();
       throw e;
     }
+  }
+
+  public void cancel(HarnessRun run) {
+    // A timed-out caller can finish before Codex has shut down its process tree.
+    final CompletableFuture<?> stopped = run.completion().toCompletableFuture();
+    stopping.add(stopped);
+    stopped.whenComplete((result, failure) -> stopping.remove(stopped));
+    run.cancel();
+  }
+
+  public void awaitCancellations() {
+    CompletableFuture.allOf(stopping.toArray(CompletableFuture<?>[]::new))
+        .handle((result, failure) -> null).join();
   }
 
   private void acquire() {

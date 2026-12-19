@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 const picker = document.querySelector("[data-ticket-category-picker]");
 export const ticketCategories = picker ? setupPicker(picker) : null;
 
@@ -82,7 +83,7 @@ function setupPicker(picker) {
   }
 
   async function createCategory(name) {
-    const response = await fetch(picker.dataset.categoryUrl, {
+    const response = await mutate(picker.dataset.categoryUrl, {
       method: "POST",
       headers: { Accept: "text/plain" },
       body: new URLSearchParams({ name, ticketToken: form.elements.ticketToken.value })

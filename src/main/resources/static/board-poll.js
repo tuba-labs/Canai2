@@ -1,3 +1,4 @@
+import { frozen } from "./restart.js";
 import { setupRunningToggle } from "./board-layout.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { investigationColumn } from "./investigation-visibility.js";
@@ -13,6 +14,8 @@ let pending = false;
 
 function updateBoard(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
+  if (frozen() || page.getElementById("restart-notice")?.dataset.instance !==
+      document.getElementById("restart-notice").dataset.instance) return;
   const next = page.querySelector("main[data-board-id]");
   const regions = ["#board-overview", ".board-running", ".lanes"];
   if (next?.dataset.boardId !== board.dataset.boardId ||
@@ -43,7 +46,7 @@ function updateBoard(html) {
 }
 
 async function refresh() {
-  if (pending) return;
+  if (pending || frozen()) return;
   pending = true;
   try {
     const response = await fetch(window.location.pathname, {
@@ -61,4 +64,5 @@ async function refresh() {
   }
 }
 
+window.addEventListener("canai-connected", refresh);
 window.setInterval(refresh, interval);

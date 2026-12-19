@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,6 +29,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +47,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.util.HtmlUtils;
+import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -453,7 +459,7 @@ class BoardSettingsControllerTest {
 
   @Test
   void rejectsUnsupportedInvalidAndTimedOutRates(@Autowired MockMvc mvc,
-      @Autowired ModelPricingService pricing) throws Exception {
+      @Autowired ModelPricingService pricing, @Autowired HarnessRunManager runs) throws Exception {
     final MvcResult page = mvc.perform(get("/settings")).andReturn();
     final Optional<TokenCost> before = pricing.cost("codex", ASTRA);
     connected();
@@ -464,11 +470,23 @@ class BoardSettingsControllerTest {
       mvc.perform(suggest(page)).andExpect(content().string(containsString("\"error\"")));
     }
     final HarnessRun slow = mock(HarnessRun.class);
-    when(slow.completion()).thenReturn(new CompletableFuture<>());
+    final CompletableFuture<HarnessResult> stopped = new CompletableFuture<>();
+    when(slow.completion()).thenReturn(stopped);
     doReturn(Duration.ofMillis(1)).when(harness).runTimeout();
     doReturn(slow).when(harness).start(any());
     mvc.perform(suggest(page)).andExpect(content().string(containsString("timed out")));
     verify(slow).cancel();
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> idle = threads.submit(runs::awaitCancellations);
+      try {
+        await().atMost(Duration.ofSeconds(3))
+            .until(() -> stopped.getNumberOfDependents() >= 3 || idle.isDone());
+        assertThat(idle.isDone()).isFalse();
+      } finally {
+        stopped.cancel(false);
+      }
+      idle.get(3, TimeUnit.SECONDS);
+    }
     assertThat(pricing.cost("codex", ASTRA)).isEqualTo(before);
   }
 

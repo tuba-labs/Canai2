@@ -39,6 +39,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -48,6 +49,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
@@ -1018,9 +1020,12 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  @DirtiesContext
   void separatesRunningAndWaitingTicketsAndSavesAnAnswer(
-      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
-      throws Exception {
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired RestartAdmission admission) throws Exception {
+    final RestartAdmission.Permit worker = admission.worker().orElseThrow();
+    admission.request();
     registerBoard("waiting", "Waiting", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("waiting").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
@@ -1072,6 +1077,8 @@ class TicketRegistrationControllerTest {
             .param("version", Long.toString(running.version())).param("answer", "Another answer."))
         .andReturn();
     assertThat(duplicate.getFlashMap().get("ticketActionError")).isNotNull();
+    worker.close();
+    assertThat(admission.worker()).isEmpty();
     final TicketInputDbo resumed = store.input()
         .resume(running.id(), store.metadata(running.id()).version(), request.id());
     assertThat(store.inputQuestions().list(running.id(), resumed.id()).getFirst().answer())

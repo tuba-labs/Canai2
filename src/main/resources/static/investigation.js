@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
@@ -54,7 +55,8 @@ async function post(action, data = {}) {
   }
   error();
   try {
-    const response = await fetch(base + "/" + action, { method: "POST", body, headers, redirect: "error" });
+    const response = await mutate(base + "/" + action, { method: "POST", body, headers },
+      action === "messages" || action === "retry");
     if (response.ok) return true;
     error(response.headers.get("content-type")?.startsWith("text/plain")
       ? await response.text() : "The operation failed. Check the investigation and try again.");
@@ -198,6 +200,13 @@ function showPreview(update) {
 }
 
 function show(next) {
+  if (chat && chat.revision === next.revision &&
+      chat.history.at(-1)?.promotions.length === next.history.at(-1)?.promotions.length) {
+    chat = next;
+    byId("typing").textContent = chat.archived ? "Archived · Reopen to continue." : next.progress;
+    showPreview(chat.preview);
+    return;
+  }
   chat = next;
   const latest = chat.history.at(-1);
   const busy = latest?.status === "RUNNING";
@@ -235,7 +244,11 @@ function show(next) {
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");
-      if (turn === latest && !chat.archived) warning.append(button("Retry", () => post("retry")));
+      if (turn === latest && !chat.archived) {
+        const retry = button("Retry", () => post("retry"));
+        retry.dataset.retryMessage = "";
+        warning.append(retry);
+      }
       history.append(warning);
     }
   }
@@ -245,18 +258,25 @@ function show(next) {
   showPreview(chat.preview);
 }
 
-const events = new EventSource(base + "/events");
-events.addEventListener("conversation", event => show(JSON.parse(event.data)));
-events.addEventListener("preview", event => {
-  const update = JSON.parse(event.data);
-  if (!update.attempt || update.attempt !== chat?.preview.attempt ||
-      update.revision <= chat.preview.revision) return;
-  chat.preview = update;
-  showPreview(update);
-});
-events.addEventListener("progress", event => { byId("typing").textContent = event.data; });
-events.onerror = () => { byId("typing").textContent = "Connection lost. Reconnecting…"; };
+let events;
+function connect() {
+  events?.close();
+  events = new EventSource(base + "/events");
+  events.addEventListener("conversation", event => show(JSON.parse(event.data)));
+  events.addEventListener("preview", event => {
+    const update = JSON.parse(event.data);
+    if (!update.attempt || update.attempt !== chat?.preview.attempt ||
+        update.revision <= chat.preview.revision) return;
+    chat.preview = update;
+    showPreview(update);
+  });
+  events.addEventListener("progress", event => { byId("typing").textContent = event.data; });
+  events.onerror = () => { byId("typing").textContent = "Connection lost. Reconnecting…"; };
+}
+
+connect();
+window.addEventListener("canai-connected", connect);
 window.addEventListener("pagehide", () => events.close());
 window.addEventListener("pageshow", event => {
-  if (event.persisted) location.reload();
+  if (event.persisted) connect();
 });

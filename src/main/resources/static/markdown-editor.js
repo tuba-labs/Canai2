@@ -1,3 +1,4 @@
+import { mutate } from "./restart.js";
 for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
   const source = editor.querySelector("textarea");
   const previewPane = editor.querySelector(".markdown-preview");
@@ -20,7 +21,7 @@ for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
     request = pending;
     previewPane.setAttribute("aria-busy", "true");
     try {
-      const response = await fetch(editor.dataset.previewUrl, {
+      const response = await mutate(editor.dataset.previewUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: markdown,
