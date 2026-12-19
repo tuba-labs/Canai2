@@ -24,6 +24,8 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 /** Each reviewed draft has an independent receipt, including across interrupted batch saves. */
 @RequiredArgsConstructor
 public final class InvestigationPromotion {
+  public static final TicketPriority PRIORITY = TicketPriority.MEDIUM;
+
   private final InvestigationStore store;
   private final TicketGitRepoStorage tickets;
 
@@ -85,9 +87,12 @@ public final class InvestigationPromotion {
         .map(number -> receipts.get(number).ticketId().value()).toList();
     final String suffix = dependencies.isEmpty() ? ""
         : "\n\nDepends on " + String.join(", ", dependencies) + ".";
-    final TicketDraft draft = new TicketDraft(edit.title(), rewrite(edit.text(), references)
-        + suffix, TicketPriority.MEDIUM, false, proposal.designEngine().toChoice(),
-        proposal.implementationEngine().toChoice(), "", Optional.of(receipt.ticketId()));
+    final TicketDraft draft = TicketDraft.builder()
+        .title(edit.title()).text(rewrite(edit.text(), references) + suffix)
+        .priority(PRIORITY).ready(edit.ready()).skipDesign(edit.skipDesign())
+        .designEngine(proposal.designEngine().toChoice())
+        .implementationEngine(proposal.implementationEngine().toChoice())
+        .branchSuffix("").candidateId(Optional.of(receipt.ticketId())).build();
     final List<String> goals = edit.goals().stream().map(goal -> rewrite(goal, references)).toList();
     return tickets.register(draft, edit.categories(), goals, copies, user, List.of(),
         Optional.of(new Origin(id, receipt.id()))).id();
@@ -103,7 +108,8 @@ public final class InvestigationPromotion {
   }
 
   public record Selection(int number, String title, String text, List<String> goals,
-                          List<String> categories, Set<UUID> attachmentIds) {
+                          List<String> categories, Set<UUID> attachmentIds,
+                          boolean ready, boolean skipDesign) {
     private void validate(Conversation chat) {
       TicketFields.title(title);
       if (text.isBlank() || !attachmentIds.containsAll(TicketAttachmentReferences.in(text))

@@ -33,11 +33,15 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
 
@@ -50,6 +54,7 @@ class InvestigationController {
   private final StartupChecks startup;
   private final InvestigationManager investigations;
   private final InvestigationStream stream;
+  private final BoardSettingsManager settings;
 
   @ModelAttribute("board")
   BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
@@ -112,7 +117,19 @@ class InvestigationController {
       HttpSession session) throws IOException {
     return new ModelAndView("board/investigation")
         .addObject("chat", investigations.room(board, key).read().header())
+        .addObject("ticketDefaults", ticketDefaults(board))
+        .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
+        .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
         .addObject("ticketToken", FormToken.forSession(session));
+  }
+
+  private BoardSettingsDbo ticketDefaults(BoardBaseDbo board) {
+    try {
+      return settings.loadTicketDefaults(board);
+    } catch (final IOException | IllegalStateException e) {
+      log.warn("Could not load ticket defaults for board {}", board.id(), e);
+      return BoardSettingsDbo.builder().build();
+    }
   }
 
   @GetMapping(value = "/{key}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

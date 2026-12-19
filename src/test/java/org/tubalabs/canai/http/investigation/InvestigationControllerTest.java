@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -52,6 +53,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -69,7 +71,9 @@ import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -219,6 +223,61 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void showsSuggestionCardsWithBoardRegistrationDefaults(@Autowired MockMvc mvc) throws Exception {
+    final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
+        "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
+        "class=\"ticket-category-labels\"", "class=\"ticket-card-footer\"",
+        "name=\"ready\" checked=\"checked\"", "Mark ready", "name=\"skipDesign\"",
+        "Skip design", "Register ticket", "<dialog class=\"proposal-details\"")
+        .doesNotContain("name=\"skipDesign\" checked");
+  }
+
+  @Test
+  void registersOneSuggestionAtATimeWithIndependentOptions(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("note.txt", "text/plain",
+        () -> new ByteArrayInputStream("note".getBytes(StandardCharsets.UTF_8)));
+    doReturn(reply(ANSWER, thread), reply(proposals(file.id(), false), UUID.randomUUID()))
+        .when(harness).start(any());
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), false);
+    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), false);
+    final Conversation drafts = finished();
+    final UUID turn = drafts.latest().orElseThrow().message().id();
+    final String request = """
+        {"revision":"%s","turn":"%s","selected":[{"number":%d,"title":"Ticket %d",
+         "text":"Edited","goals":[],"categories":[],"attachmentIds":[],
+         "ready":%s,"skipDesign":%s}]}
+        """;
+    final String first = request.formatted(drafts.revision(), turn, 1, 1, false, true);
+    final String second = request.formatted(drafts.revision(), turn, 2, 2, true, false);
+    final TicketGitRepoStorage tickets = boards.forBoard(board);
+    promote(mvc, second).andExpect(status().isBadRequest());
+    assertThat(tickets.tickets().listActive()).isEmpty();
+    promote(mvc, first).andExpect(status().isNoContent());
+    promote(mvc, first).andExpect(status().isNoContent());
+    assertThat(tickets.tickets().listActive()).hasSize(1);
+    final TicketId id = room.read().latest().orElseThrow().promotions().getFirst().ticketId();
+    final TicketDbo created = tickets.tickets().find(id).orElseThrow();
+    assertThat(created.ready()).isFalse();
+    assertThat(created.skipDesign()).isTrue();
+    promote(mvc, second).andExpect(status().isNoContent());
+    assertThat(tickets.tickets().listActive()).hasSize(2);
+    final TicketId next = tickets.tickets().listActive().stream()
+        .filter(ticket -> !ticket.id().equals(id)).findFirst().orElseThrow().id();
+    final TicketDbo dependent = tickets.tickets().find(next).orElseThrow();
+    assertThat(dependent.ready()).isTrue();
+    assertThat(dependent.skipDesign()).isFalse();
+    assertThat(tickets.description(next)).isEqualTo("Edited\n\nDepends on " + id + ".");
+  }
+
+  private ResultActions promote(MockMvc mvc, String body) throws Exception {
+    return mvc.perform(post(path + "/promote").session(session).header("X-Canai-Token", token)
+        .contentType(MediaType.APPLICATION_JSON).content(body));
+  }
+
+  @Test
   void resumesOnlyTheExplicitThreadAndForksToCreateIndependentTickets(
       @Autowired MockMvc mvc, @Autowired BoardTicketManager boards,
       @Autowired InvestigationView view) throws Exception {
@@ -271,8 +330,9 @@ class InvestigationControllerTest {
         assertThat(call.access()).isEqualTo(HarnessRequest.Access.READ_ONLY));
     assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
     final List<Selection> edits = List.of(
-        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(), Set.of(file)),
-        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of()));
+        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(),
+            Set.of(file), false, false),
+        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), false, false));
     final UUID turn = drafts.turns().getLast().message().id();
     mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("data-answers=\""

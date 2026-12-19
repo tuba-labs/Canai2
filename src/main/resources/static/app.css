@@ -438,7 +438,7 @@ h1 {
 #history pre { overflow: auto; padding: .8rem; border-radius: 6px; background: #e8ede8; }
 #history img, #history svg { display: block; max-width: 100%; max-height: 26rem; object-fit: contain; margin-block: .4rem; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, #history .ticket-proposals, .investigation dialog {
+#composer, .investigation dialog {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -460,12 +460,12 @@ h1 {
 #composer .chat-info { flex: 1; }
 .investigation dialog { width: min(30rem, 94vw); padding: 1.3rem; }
 .investigation dialog::backdrop { background: #132c2366; }
-.investigation dialog form, .ticket-proposals, .ticket-proposals fieldset {
+.investigation dialog form, .ticket-proposals, .proposal-files {
   display: grid;
   gap: .75rem;
 }
 .investigation dialog .chat-actions { justify-content: end; }
-.investigation dialog textarea, .ticket-proposals input[type=text], .ticket-proposals textarea {
+.investigation dialog textarea, .proposal-details input[type=text] {
   display: block;
   width: 100%;
   color: var(--ink);
@@ -475,8 +475,36 @@ h1 {
   border-radius: 5px;
   resize: vertical;
 }
-.ticket-proposals fieldset { min-width: 0; border: none; border-top: 1px solid var(--line); }
-.ticket-proposals legend { padding: .25rem; font-weight: 600; }
+.ticket-proposals { grid-template-columns: minmax(0, 1fr); }
+.proposal-summary { position: relative; }
+.proposal-summary button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.proposal-summary button::after { content: ""; position: absolute; inset: 0; }
+.proposal-summary button:hover { text-decoration: underline; }
+.ticket-proposals .ticket-card-footer label { display: flex; align-items: center; gap: .35rem; }
+.ticket-proposals .ticket-card-footer p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.ticket-proposals [data-register] { margin-inline-start: auto; }
+.ticket-proposals [data-register]:disabled { opacity: .6; cursor: default; }
+.investigation .proposal-details {
+  --settings-label-width: 10rem;
+  --settings-gap: .75rem;
+  width: min(52rem, 94vw);
+  overflow-wrap: anywhere;
+}
+.proposal-details .chat-heading { margin-bottom: .65rem; }
+.proposal-details h2 { font-size: 1.2rem; }
+.proposal-files { border: none; min-width: 0; margin: 0; padding: 0 0 .65rem; gap: .3rem; }
+@media (max-width: 640px) {
+  .proposal-details .settings-row { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1100px) and (min-width: 641px) {
   .lanes { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0,1fr)); }
 }

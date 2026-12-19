@@ -20,6 +20,7 @@ let chat;
 let sending = false;
 let pinned = true;
 let preview;
+let latestReview;
 
 function follow() {
   if (pinned) transcript.scrollTop = transcript.scrollHeight;
@@ -43,7 +44,7 @@ function error(message = "") {
   byId("chat-error").textContent = message;
 }
 
-async function post(action, data = {}) {
+async function post(action, data = {}, report = error) {
   const headers = { "X-Canai-Token": page.dataset.token };
   let body;
   if (action === "promote") {
@@ -53,15 +54,15 @@ async function post(action, data = {}) {
     body = data instanceof FormData ? data : new URLSearchParams(data);
     body.set("revision", chat.revision);
   }
-  error();
+  report("");
   try {
     const response = await mutate(base + "/" + action, { method: "POST", body, headers },
       action === "messages" || action === "retry");
     if (response.ok) return true;
-    error(response.headers.get("content-type")?.startsWith("text/plain")
+    report(response.headers.get("content-type")?.startsWith("text/plain")
       ? await response.text() : "The operation failed. Check the investigation and try again.");
   } catch {
-    error("Connection lost. Check the latest message before retrying.");
+    report("Connection lost. Check the latest message before retrying.");
   }
   return false;
 }
@@ -200,8 +201,8 @@ function showPreview(update) {
 }
 
 function show(next) {
-  if (chat && chat.revision === next.revision &&
-      chat.history.at(-1)?.promotions.length === next.history.at(-1)?.promotions.length) {
+  if (chat && chat.revision === next.revision) {
+    if (latestReview) latestReview.update(next.history.at(-1).promotions);
     chat = next;
     byId("typing").textContent = chat.archived ? "Archived · Reopen to continue." : next.progress;
     showPreview(chat.preview);
@@ -220,6 +221,7 @@ function show(next) {
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived;
   preview = null;
+  latestReview = null;
   history.replaceChildren();
   if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
   const files = chat.history.flatMap(turn => turn.attachments);
@@ -240,7 +242,10 @@ function show(next) {
     }
     if (turn.answer) message("Design", turn.html, turn.answer, metrics).dataset.answer = turn.id;
     if (turn.proposals.length) {
-      history.append(review(turn, files, page.dataset.board, post, turn === latest && !chat.archived));
+      const editable = turn === latest && !chat.archived;
+      const suggestions = review(turn, files, page.dataset.board, post, editable);
+      history.append(suggestions.area);
+      if (editable) latestReview = suggestions;
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");
