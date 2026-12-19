@@ -118,9 +118,17 @@ public final class FilePromptRequests implements TicketPromptService {
         workFailures.update(dir, failure, workFailure(failure.ticketId(), failure.id())));
   }
 
+  public void stageWorkFailure(TicketWrite write, TicketWorkFailureDbo failure) throws IOException {
+    workFailures.stage(write, failure, Optional.empty());
+  }
+
   private Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, Path path) {
     return board.read(path, () -> board.files().regular(path.resolve(invalidReplies.document()
         .metadata())) ? Optional.of(invalidReplies.read(ticket, path)) : Optional.empty());
+  }
+
+  public Optional<TicketPromptExchange> latestForStep(TicketId ticket) {
+    return board.at(ticket, dir -> latestForStep(board.metadata(dir), dir));
   }
 
   private Optional<TicketPromptExchange> latestForStep(TicketMetadata metadata, Path dir) {

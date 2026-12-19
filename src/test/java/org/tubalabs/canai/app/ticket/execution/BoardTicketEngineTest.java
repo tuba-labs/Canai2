@@ -26,8 +26,10 @@ import static org.tubalabs.canai.app.settings.BoardSettingsFixture.hookProblems;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -138,6 +140,9 @@ class BoardTicketEngineTest {
 
   private static final String MERGED = """
       {"outcome":"merged","summary":"Merged the changes.","commits":[]}
+      """;
+  private static final String BUILD_CONFLICT = """
+      {"outcome":"build_conflict","reason":"Duplicate field.","progress":"Checked build."}
       """;
   private static final String EMPTY = """
       {"outcome":"implemented","summary":"Checked.","proposedProductKnowledge":[],"lessons":[]}
@@ -1028,47 +1033,51 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void reworksOnlyTheFailedMergeThenVerifiesANewSource() throws IOException {
+  void automaticallyReworksTheFailedMergeThenVerifiesANewSource() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
     final String corrected = "e".repeat(40);
-    final String failure = """
-        {"outcome":"build_conflict","reason":"Duplicate field.","progress":"Checked build."}
-        """;
     when(harness.start(any())).thenReturn(completed(DESIGN),
         completed(IMPLEMENT.replace("tenant", "superseded")),
-        completed(failure), completed(IMPLEMENT), completed(MERGED));
+        completed(BUILD_CONFLICT), completed(IMPLEMENT), completed(MERGED));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
     run(next(""));
     run(next(""));
-    final UUID failed = store.blocker(id).orElseThrow().reference();
-    final long version = store.metadata(id).version();
-    final MergeRework rework = new MergeRework(store);
-    assertThat(rework.available(store.metadata(id), failed)).isTrue();
-    assertThatThrownBy(() -> rework.queue(id, version, UUID.randomUUID()))
-        .isInstanceOf(TicketOptimisticLockingException.class);
-    assertThatThrownBy(() -> rework.queue(id, version - 1, failed))
-        .isInstanceOf(TicketOptimisticLockingException.class);
+    final UUID failed = store.prompts().history(id).getLast().request().id();
+    assertThat(store.blocker(id)).isEmpty();
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    assertThat(store.metadata(id).ready()).isTrue();
+    assertThat(store.metadata(id).responseVersion()).isZero();
+    final TicketMergeDbo original = store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow();
+    assertThat(original.reworkExchange()).contains(failed);
+    assertThat(original.source()).isEqualTo(SOURCE);
+    assertThat(original.inputs().orElseThrow().target()).isEqualTo(BASE);
+    assertThat(store.executionExplanation(id, failed))
+        .contains("Duplicate field.\n\nChecked build.");
+    verify(merges, never()).verify(any(), any(), any(), any());
     verify(merges, never()).publish(any(), any(), any(), any());
-    rework.queue(id, version, failed);
-    assertThatThrownBy(() -> rework.queue(id, version, failed))
-        .isInstanceOf(TicketOptimisticLockingException.class);
     when(sync.refresh(any(), any(), anyString(), anyString()))
         .thenReturn(new Heads(Optional.of(HEAD), Optional.of(DEPLOYMENT)));
     final String verified = "9".repeat(40);
     when(merges.fetch(any(), any(), eq("test"))).thenReturn(HEAD);
     when(merges.verify(any(), any(), any(), any())).thenReturn(verified);
-    when(git.rework(any(), any(), any(), eq(HEAD))).thenAnswer(call -> {
-      final Checkout checkout = call.getArgument(1);
-      return new Checkout(checkout.directory(), checkout.branch(), SOURCE, BASE, Optional.of(HEAD));
-    });
+    prepareRework(HEAD);
     run(next(""));
+    verify(git).rework(any(), any(), eq(original.inputs().orElseThrow()), eq(HEAD));
     final List<TicketPromptExchange> history = store.prompts().history(id);
     assertThat(history).extracting(entry -> entry.request().type()).containsExactly(
         PromptType.DESIGN, PromptType.IMPLEMENTATION, PromptType.MERGE,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
     assertThat(store.prompts().find(id, history.get(3).request().id()).orElseThrow().message())
-        .contains("Duplicate field.", SOURCE, HEAD);
+        .contains("Duplicate field.", "Checked build.", SOURCE, HEAD,
+            "production code, tests and fixtures outside Git's conflicted files",
+            "Preserve the intent and coverage of existing tests",
+            "Never weaken assertions merely to make tests pass");
+    assertThat(store.promptResponses().find(id, failed).orElseThrow().message())
+        .isEqualTo(BUILD_CONFLICT);
+    assertThat(store.promptResponses().find(id, history.get(4).request().id()).orElseThrow()
+        .message()).isEqualTo(MERGED);
     final TicketMergeDbo merge = store.tested(id, 1).orElseThrow();
     assertThat(memories.suggestionsForBoard(board).pending(id)).hasSize(1);
     assertThat(memories.suggestionsForBoard(board).snapshot().lessons().values())
@@ -1077,8 +1086,182 @@ class BoardTicketEngineTest {
     assertThat(memories.forBoard(board).getMemories()).isEmpty();
     assertThat(merge.source()).isEqualTo(corrected);
     assertThat(merge.inputs().orElseThrow().target()).isEqualTo(HEAD);
+    verify(merges).verify(any(), any(), eq(merge.inputs().orElseThrow()), eq(List.of()));
     verify(merges).publish(any(), any(), eq(merge.inputs().orElseThrow()), eq(verified));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.metadata(id).responseVersion()).isOne();
+  }
+
+  private void prepareRework(String target) {
+    when(git.rework(any(), any(), any(), eq(target))).thenAnswer(call -> {
+      final Checkout checkout = call.getArgument(1);
+      return new Checkout(checkout.directory(), checkout.branch(), SOURCE, BASE,
+          Optional.of(target));
+    });
+  }
+
+  @Test
+  void secondBuildConflictParksWithManualRecoveryAfterCompetingClaims() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String second = BUILD_CONFLICT.replace("Duplicate field.", "Stale test fixture.");
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(BUILD_CONFLICT),
+        completed(EMPTY), completed(second));
+    when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, "d".repeat(40));
+    prepareRework(BASE);
+    run(next(""));
+    final UUID first = store.prompts().history(id).getLast().request().id();
+    final TicketWorkCandidate scheduled = next("");
+    final TicketWorkCandidate duplicate = next("");
+    final TicketLeaseDbo lease = workflow.claim(scheduled, UUID.randomUUID()).orElseThrow();
+    assertThat(workflow.claim(duplicate, UUID.randomUUID())).isEmpty();
+    workflow.run(new TicketExecution(board, store, lease), scheduled.ticket());
+    final UUID failed = store.blocker(id).orElseThrow().reference();
+    final long version = store.metadata(id).version();
+    final MergeRework rework = new MergeRework(store);
+    assertThat(rework.available(store.metadata(id), failed)).isFalse();
+    store.leases().release(lease);
+    assertThat(workflow.claim(duplicate, UUID.randomUUID())).isEmpty();
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now().plusSeconds(600), key -> false))
+        .isEmpty();
+    assertThat(store.metadata(id).ready()).isFalse();
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MERGING);
+    assertThat(store.executionExplanation(id, first))
+        .contains("Duplicate field.\n\nChecked build.");
+    assertThat(store.executionExplanation(id, failed))
+        .contains("Stale test fixture.\n\nChecked build.");
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE,
+            PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
+    verify(git).rework(any(), any(), any(), any());
+    verify(merges, never()).publish(any(), any(), any(), any());
+    assertThat(rework.available(store.metadata(id), failed)).isTrue();
+    assertThatThrownBy(() -> rework.queue(id, version, first))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> rework.queue(id, version - 1, failed))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    rework.queue(id, version, failed);
+    assertThatThrownBy(() -> rework.queue(id, version, failed))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow().reworkExchange())
+        .contains(failed);
+    assertThat(store.merges().find(id, TicketMergeDbo.automaticReworkKey(id)).orElseThrow()
+        .reworkExchange()).contains(first);
+  }
+
+  @Test
+  void reworkCannotReuseEarlierRepliesWhenTheClockStandsStill() throws IOException {
+    final TicketGitRepoStorage store = new TicketGitRepoStorage(tickets.forBoard(board).checkout(),
+        new IdGenerator(), Clock.fixed(Instant.now(), ZoneOffset.UTC),
+        () -> settings.loadTicketDefaults(board));
+    final TicketId id = implementationTicket(store);
+    tickets.refresh(board);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(BUILD_CONFLICT),
+        completed(EMPTY), completed(MERGED));
+    when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, "d".repeat(40));
+    prepareRework(BASE);
+    for (int step = 0; step < 2; step++) {
+      final TicketWorkCandidate candidate = next("");
+      run(new TicketWorkCandidate(board, store, candidate.ticket(), candidate.tier(),
+          candidate.cutoff(), candidate.heartbeat()));
+    }
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE,
+            PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void recoversASavedConflictOnceAndRetainsTheLimitAcrossCheckoutRefresh() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = create(store, TicketPriority.HIGH);
+    final TicketId id = ticket.id();
+    final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(ticket.metadata()), SOURCE,
+        "test", BASE, Optional.empty());
+    final TicketDbo merging = store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE, Optional.of(refs),
+            Optional.empty()));
+    final TicketLeaseDbo interrupted = store.leases()
+        .claim(merging.metadata(), UUID.randomUUID(), Instant.now()).orElseThrow();
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.MERGE,
+        new PromptInput.Saved(id));
+    final TicketPromptRequestDbo request = store.startWork(id, merging.version(), ENGINE, prompt);
+    new TicketExecution(board, store, interrupted).record(new TicketPromptResponseDbo(id,
+        request.id(), true, BUILD_CONFLICT, request.timestamp(), Optional.empty(), Optional.empty(),
+        Optional.empty()));
+
+    final TicketWorkCandidate recovered = queue.scan(settings.loadScheduling(),
+        Instant.now().plusSeconds(600), key -> false).getFirst();
+    final TicketLeaseDbo owner = workflow.claim(recovered, UUID.randomUUID()).orElseThrow();
+    assertThatThrownBy(() -> new MergeRework(store).recordConflict(interrupted, request.id(),
+        "Stale worker")).isInstanceOf(TicketOptimisticLockingException.class);
+    workflow.run(new TicketExecution(board, store, owner), recovered.ticket());
+    verify(harness, never()).start(any());
+    assertThat(store.metadata(id).ready()).isTrue();
+    assertThat(store.prompts().history(id)).hasSize(1);
+    assertThatThrownBy(() -> new MergeRework(store).recordConflict(owner, request.id(),
+        "Duplicate")).isInstanceOf(TicketOptimisticLockingException.class);
+    store.leases().release(owner);
+
+    final TicketGitRepoStorage restarted = new BoardTicketManager(boards, memories,
+        new IdGenerator(), settings, new TicketDocuments()).forBoard(board);
+    final TicketMergeDbo receipt = restarted.merges()
+        .find(id, TicketMergeDbo.automaticReworkKey(id)).orElseThrow();
+    assertThat(receipt.reworkExchange()).contains(request.id());
+    assertThat(receipt.inputs()).contains(refs);
+    restarted.restartAttempt(id, restarted.metadata(id).version());
+    assertThat(restarted.merges().find(id, TicketMergeDbo.key(id)).orElseThrow().reworkExchange())
+        .isEmpty();
+    tickets.refresh(board);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(BUILD_CONFLICT));
+    run(next(""));
+    assertThat(store.blocker(id).orElseThrow().kind())
+        .isEqualTo(TicketBlocker.Kind.EXECUTION_ERROR);
+    assertThat(store.merges().find(id, TicketMergeDbo.automaticReworkKey(id))).contains(receipt);
+    assertThat(store.metadata(id).ready()).isFalse();
+  }
+
+  @Test
+  void ordinaryMergeFailureParksAndOnlyAnExplicitConflictOnResumeQueuesRework()
+      throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String failure = """
+        {"outcome":"failed","reason":"Build failed outside the conflict set.","progress":""}
+        """;
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(failure),
+        completed(BUILD_CONFLICT));
+    run(next(""));
+    final UUID parked = store.blocker(id).orElseThrow().reference();
+    assertThat(new MergeRework(store).available(store.metadata(id), parked)).isFalse();
+    assertThat(store.merges().find(id, TicketMergeDbo.automaticReworkKey(id))).isEmpty();
+    store.retryExecution(id, store.metadata(id).version(), parked);
+    run(next(""));
+    assertThat(store.prompts().history(id).getLast().request().type())
+        .isEqualTo(PromptType.MERGE_RESUME);
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @Test
+  void buildConflictAfterManualTestingRequiresHumanRecovery() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final UUID goal = store.goals().add(id, 1, "Tester", "Verify region").id();
+    final TicketDbo testing = verified(store, id, HEAD);
+    store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Wrong region");
+    TestResolution.FIX.queue(store, id, testing.version(), 1);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(BUILD_CONFLICT));
+    run(next(""));
+    final UUID failed = store.blocker(id).orElseThrow().reference();
+    assertThat(store.metadata(id).responseVersion()).isOne();
+    assertThat(store.metadata(id).ready()).isFalse();
+    assertThat(new MergeRework(store).available(store.metadata(id), failed)).isFalse();
+    assertThat(store.merges().find(id, TicketMergeDbo.automaticReworkKey(id))).isEmpty();
+    verify(merges, never()).publish(any(), any(), any(), any());
   }
 
   @Test
