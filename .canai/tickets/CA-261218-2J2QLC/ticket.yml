@@ -1,9 +1,9 @@
 id: "CA-261218-2J2QLC"
-version: 5
+version: 7
 title: "Stream AI responses live in investigation chat"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
