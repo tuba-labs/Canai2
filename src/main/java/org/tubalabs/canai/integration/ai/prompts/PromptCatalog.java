@@ -18,12 +18,14 @@ public final class PromptCatalog {
   private final String investigation;
   private final String communication;
   private final String progress;
+  private final String resourceLease;
   private final String rewriteProgress;
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
     investigation = shared("investigation");
     communication = shared("communication");
     progress = shared("progress");
+    resourceLease = shared("resource-lease");
     rewriteProgress = shared("rewrite-progress");
     for (final PromptDefinition definition : operations) {
       final PromptType type = definition.type();
@@ -48,7 +50,11 @@ public final class PromptCatalog {
     if (type == PromptType.TICKET_REWRITE) {
       return communication + "\n\n" + rewriteProgress;
     }
-    return type.reportsProgress() ? communication + "\n\n" + progress : communication;
+    if (!type.reportsProgress()) {
+      return communication;
+    }
+    final String common = communication + "\n\n" + progress;
+    return type.usesResourceLeases() ? common + "\n\n" + resourceLease : common;
   }
 
   public List<PromptType> types() {

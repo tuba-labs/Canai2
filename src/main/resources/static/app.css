@@ -653,6 +653,12 @@ h1 {
   padding-top: .45rem;
   border-top: 1px solid var(--line);
 }
+.ticket-card-progress .resource-wait {
+  color: var(--green);
+  font-size: .85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .ticket-card-progress progress {
   display: block;
   width: 100%;

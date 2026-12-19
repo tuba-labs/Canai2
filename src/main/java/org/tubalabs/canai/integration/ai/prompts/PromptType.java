@@ -18,8 +18,12 @@ public enum PromptType {
   RELEASE_CANDIDATE;
 
   public boolean reportsProgress() {
+    return this == DESIGN || usesResourceLeases();
+  }
+
+  public boolean usesResourceLeases() {
     return switch (this) {
-      case DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+      case IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME -> true;
       default -> false;
     };

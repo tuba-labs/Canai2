@@ -71,7 +71,10 @@
     <th:block th:replace="~{fragments/tickets :: categories(${ticket})}"></th:block>
     <div class="ticket-card-progress" th:if="${stage == 'RUNNING'}"
          th:with="estimate=${estimates.get(ticket.id.value)}">
-      <progress max="100" th:attr="value=${estimate?.percent},
+      <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
+            th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
+      <progress th:if="${estimate?.queuePosition == null}" max="100"
+                th:attr="value=${estimate?.percent},
                 aria-label=|${ticket.id.value} ${step ?: 'Running'} progress|"
                 th:title="${estimate != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>

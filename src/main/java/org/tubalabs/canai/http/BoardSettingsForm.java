@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.RunningPlacement;
 record BoardSettingsForm(
     Integer writeParallelism,
     Integer readOnlyParallelism,
+    Integer maxResourceLeases,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
     EngineChoiceForm designEngine,
@@ -32,6 +33,7 @@ record BoardSettingsForm(
     return new BoardSettingsForm(
         values.writeParallelism().orElse(null),
         values.readOnlyParallelism().orElse(null),
+        values.maxResourceLeases().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
@@ -51,6 +53,8 @@ record BoardSettingsForm(
             writeParallelism))
         .readOnlyParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(
             readOnlyParallelism))
+        .maxResourceLeases(boardOverrides ? Optional.empty() : Optional.ofNullable(
+            maxResourceLeases))
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
             hookTimeoutSeconds))

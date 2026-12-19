@@ -29,6 +29,7 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
   MemoryService memories;
   Harness harness;
   BoardPromptService prompts;
+  PromptTemplates appTemplates;
 
   @BeforeAll
   static void definitions() {
@@ -45,12 +46,14 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
     harness = mock(Harness.class);
     when(harness.id()).thenReturn(ENGINE.harness());
     when(harness.supportedChoices()).thenReturn(List.of(ENGINE));
+    appTemplates = new PromptTemplates(catalog, checkout, checkout.resolve("prompts"),
+        Origin.APP, catalog::bundled);
     prompts = service(CLOCK);
   }
 
   BoardPromptService service(Clock clock) {
     final PromptTemplates templates = new PromptTemplates(catalog, checkout,
-        checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, catalog::bundled);
+        checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, appTemplates::get);
     return new BoardPromptService(templates, catalog, contracts,
         new HarnessRegistry(List.of(harness)), () -> store, () -> memories,
         () -> new BoardBranches(Optional.of("integration/ui"), Optional.of("release/ui")), clock,

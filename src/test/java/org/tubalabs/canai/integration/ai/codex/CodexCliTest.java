@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,12 +40,31 @@ class CodexCliTest {
       assertThat(process.command().stream().filter(arg -> arg.startsWith("mcp_servers.canai=")))
           .hasSize(1);
       assertThat(process.command()).contains("read-only", fork ? "fork" : "resume");
+      assertThat(process.command().toString())
+          .doesNotContain("tool_timeout_sec", "omit_tools_from");
       assertThat(process.command().toString()).doesNotContain(grant.token());
       assertThat(request.toString()).doesNotContain(grant.token());
       assertThat(process.environment()).containsEntry(McpConnection.TOKEN_ENV, grant.token());
       assertThat(Files.readString(config)).isEqualTo(original);
     }
     assertThat(cli.appServer().environment()).doesNotContainKey(McpConnection.TOKEN_ENV);
+  }
+
+  @Test
+  void configuresLongDirectCallsOnlyForManagedLeaseConnections(@TempDir Path directory) {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final McpConnection connection = new McpConnection(
+        URI.create("http://127.0.0.1:8081/mcp/boards/test"), "private-fixture",
+        Optional.of(Duration.ofSeconds(725)), () -> {});
+    final HarnessRequest request = new HarnessRequest(new EngineChoice(null, null),
+        "fixture", directory, directory, HarnessRequest.Access.WORKSPACE_WRITE).withMcp(connection);
+    final ProcessBuilder process = cli.process(request, directory.resolve("reply"), List.of());
+    assertThat(process.command().stream().filter(arg -> arg.startsWith("mcp_servers.canai=")))
+        .singleElement().asString().contains("tool_timeout_sec=725",
+            "omit_tools_from=['code_mode','deferred']", "required=true")
+        .doesNotContain(connection.token());
+    assertThat(process.environment()).containsEntry(McpConnection.TOKEN_ENV, connection.token());
   }
 
   @Test

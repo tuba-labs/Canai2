@@ -57,8 +57,7 @@ class CodexCli {
     arguments.addAll(telemetry);
     // Override the canonical server table for this invocation, including resume and fork.
     request.mcp().ifPresent(connection -> arguments.addAll(List.of(
-        "-c", "mcp_servers.canai={url='" + connection.endpoint()
-            + "',bearer_token_env_var='" + McpConnection.TOKEN_ENV + "',required=true}",
+        "-c", server(connection),
         "-c", "shell_environment_policy.filters." + McpConnection.TOKEN_ENV + "='exclude'")));
     request.thread().ifPresent(thread -> {
       arguments.add(thread.fork() ? "fork" : "resume");
@@ -74,6 +73,14 @@ class CodexCli {
 
   ProcessBuilder appServer() {
     return command(List.of("app-server", "--listen", "stdio://"));
+  }
+
+  private static String server(McpConnection connection) {
+    final String leases = connection.leaseTimeout().map(timeout ->
+        ",tool_timeout_sec=" + Math.max(1, timeout.toSeconds())
+            + ",omit_tools_from=['code_mode','deferred']").orElse("");
+    return "mcp_servers.canai={url='" + connection.endpoint()
+        + "',bearer_token_env_var='" + McpConnection.TOKEN_ENV + "',required=true" + leases + "}";
   }
 
   static String effort(AIEffort effort) {

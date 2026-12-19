@@ -123,7 +123,8 @@
       <h2 id="scheduling-title">Scheduling</h2>
       <th:block th:unless="${boardOverrides}"
                 th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
-                         readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM}">
+                         readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},
+                         leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
         <div th:replace="~{fragments/board-settings :: parallelism(
             'writeParallelism', 'Write parallelism', ${writeDefault},
             'Limits concurrent implementation, merge, cleanup and release work across all boards.')}">
@@ -131,6 +132,10 @@
         <div th:replace="~{fragments/board-settings :: parallelism(
             'readOnlyParallelism', 'Read-only parallelism', ${readDefault},
             'Limits concurrent designs, AI rewrites, investigations and pricing suggestions across all boards.')}">
+        </div>
+        <div th:replace="~{fragments/board-settings :: parallelism(
+            'maxResourceLeases', 'Maximum resource leases', ${leaseDefault},
+            'Limits simultaneous builds, test suites and application launches across all boards. Workers can keep doing lightweight work without a lease.')}">
         </div>
       </th:block>
       <div class="settings-row">

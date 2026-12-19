@@ -53,6 +53,7 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(BoardSettingsDbo.builder()
         .writeParallelism(Optional.of(1))
         .readOnlyParallelism(Optional.of(5))
+        .maxResourceLeases(Optional.of(1))
         .suggestedDesignEngine(Optional.of(codex))
         .suggestedImplementationEngine(Optional.of(codex))
         .suggestedMergeEngine(Optional.of(codex))
@@ -71,6 +72,7 @@ class BoardSettingsManagerTest {
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
         .writeParallelism(Optional.of(2))
         .readOnlyParallelism(Optional.of(7))
+        .maxResourceLeases(Optional.of(3))
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(
@@ -87,13 +89,18 @@ class BoardSettingsManagerTest {
         .build();
 
     settings.saveAppSettings(defaults);
-    settings.saveBoardSettings(board, overrides);
+    settings.saveBoardSettings(board, overrides.toBuilder().maxResourceLeases(Optional.of(8))
+        .build());
 
     final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
     assertThat(Files.readString(file)).contains("recoveryTimeoutSeconds: 90", "EXTRA_HIGH")
-        .doesNotContain("writeParallelism", "readOnlyParallelism", "suggestedDesignEngine",
+        .doesNotContain("writeParallelism", "readOnlyParallelism", "maxResourceLeases",
+            "suggestedDesignEngine",
             "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "modelName", "harness:");
     assertThat(settings.loadAppSettings()).contains(defaults);
+    final BoardSettingsManager restarted =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(restarted.loadScheduling()).isEqualTo(defaults);
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadActualSettings(other)).isEmpty();
     assertThat(settings.loadEffectiveSettings(other)).isEqualTo(defaults);
@@ -111,11 +118,14 @@ class BoardSettingsManagerTest {
   void ignoresLegacyBoardParallelismAndResolvesTimeouts() throws IOException {
     final BoardBaseDbo board = board("legacy");
     final Path local = Files.createDirectories(boards.checkoutDirectory(board).resolve(".canai"));
-    Files.writeString(local.resolve("board-settings.yml"), "maxParallelism: 8\n");
+    Files.writeString(local.resolve("board-settings.yml"),
+        "maxParallelism: 8\nmaxResourceLeases: 7\n");
 
     Files.writeString(runtime.path().resolve("board-settings.yml"), "maxParallelism: 4\n");
     assertThat(settings.loadScheduling().writeParallelism()).contains(4);
     assertThat(settings.loadScheduling().readOnlyParallelism()).contains(5);
+    assertThat(settings.loadScheduling().maxResourceLeases()).contains(1);
+    assertThat(settings.loadActualSettings(board).orElseThrow().maxResourceLeases()).isEmpty();
     assertThat(settings.loadActualSettings(board).orElseThrow().writeParallelism()).isEmpty();
     assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
         .isEqualTo(Duration.ofMinutes(5));
@@ -174,6 +184,7 @@ class BoardSettingsManagerTest {
     assertThat(multiple.loadEffectiveSettings(board)).isEqualTo(defaults.toBuilder()
         .writeParallelism(Optional.of(1))
         .readOnlyParallelism(Optional.of(5))
+        .maxResourceLeases(Optional.of(1))
         .build());
   }
 
@@ -190,6 +201,10 @@ class BoardSettingsManagerTest {
     assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
         .readOnlyParallelism(Optional.of(parallelism)).build()))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Read-only parallelism");
+    assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
+        .maxResourceLeases(Optional.of(parallelism)).build()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Maximum resource leases");
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();
   }

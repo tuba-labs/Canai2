@@ -13,7 +13,7 @@ public final class BoardSettingsFixture {
       BoardBaseService boards, HarnessRegistry harnesses) {
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
     return new BoardSettingsManager(new BoardSettingsStore(runtime, boards, yaml),
-        new BoardSettingsResolver(new BoardEngineSettings(harnesses)));
+        new BoardSettingsResolver(new BoardEngineSettings(harnesses)), event -> {});
   }
 
   public static HookProblems hookProblems(CanaiRuntimeDirectory runtime) {

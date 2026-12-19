@@ -30,7 +30,7 @@ import org.tubalabs.canai.integration.ai.McpEndpoint;
 @RestController
 @RequiredArgsConstructor
 final class BoardMcpController {
-  static final String REVISION = "knowledgeRevision";
+  private static final String SCOPE = "boardMcpScope";
   private final BoardMcpAccess access;
   private final List<BoardToolSet> tools;
   private final Map<BoardBaseDbo, Endpoint> endpoints = new ConcurrentHashMap<>();
@@ -46,9 +46,13 @@ final class BoardMcpController {
       return;
     }
     final Scope authenticated = scope.orElseThrow();
-    request.setAttribute(REVISION, authenticated.revision().orElse(""));
+    request.setAttribute(SCOPE, authenticated);
     endpoints.computeIfAbsent(authenticated.board(), this::create)
         .transport().service(request, response);
+  }
+
+  static Optional<Scope> scope(McpTransportContext context) {
+    return context.get(SCOPE) instanceof Scope scope ? Optional.of(scope) : Optional.empty();
   }
 
   private static boolean local(HttpServletRequest request) {
@@ -67,9 +71,13 @@ final class BoardMcpController {
   private Endpoint create(BoardBaseDbo board) {
     final HttpServletStatelessServerTransport transport = HttpServletStatelessServerTransport
         .builder().messageEndpoint(McpEndpoint.BOARD_PATH + board.id()).maxRequestSize(65536)
-        .contextExtractor(request -> McpTransportContext.create(
-            Map.of(REVISION, request.getAttribute(REVISION)))).build();
+        .contextExtractor(request ->
+            McpTransportContext.create(Map.of(SCOPE, request.getAttribute(SCOPE))))
+        .build();
+    // This servlet already blocks for the result. Keep long waits off the SDK's shared pool
+    // so queued acquisitions cannot starve the release that would unblock them.
     final StatelessSyncSpecification spec = McpServer.sync(transport)
+        .immediateExecution(true)
         .capabilities(ServerCapabilities.builder().tools(false).build());
     tools.forEach(tool -> tool.register(spec, board));
     return new Endpoint(transport, spec.build());

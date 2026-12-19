@@ -47,6 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -156,7 +157,7 @@ class BoardTicketEngineTest {
   private BoardTicketQueue queue;
   private BoardTicketWorkflow workflow;
   private TicketHarnessRunner runner;
-  private final TicketProgress progress = new TicketProgress();
+  private final TicketProgress progress = new TicketProgress(mock(ResourceLeaseManager.class));
   private GitTicketWorkspace git;
   private Harness harness;
   private TicketStageHooks hooks;
