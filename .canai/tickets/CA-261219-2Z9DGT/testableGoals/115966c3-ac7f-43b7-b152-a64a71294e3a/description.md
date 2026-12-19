@@ -1,0 +1,1 @@
+The global Metrics page is accessible beside App settings and presents aggregated activity across boards without requiring a board selection.

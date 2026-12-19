@@ -1,0 +1,21 @@
+id: "CA-261219-A34F85"
+version: 1
+title: "Setting for investigation model"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-19T13:47:00.5728058Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

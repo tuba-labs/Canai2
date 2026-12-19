@@ -1,0 +1,20 @@
+id: "CA-261219-2Z9DGT"
+version: 3
+title: "Add a live Metrics page for machine resources, token throughput and agent\
+  \ activity"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T13:43:40.0209817Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

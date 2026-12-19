@@ -1,0 +1,1 @@
+Metrics are collected every five seconds while the page is closed, and opening the page immediately displays the available history. The visible page refreshes automatically every five seconds.

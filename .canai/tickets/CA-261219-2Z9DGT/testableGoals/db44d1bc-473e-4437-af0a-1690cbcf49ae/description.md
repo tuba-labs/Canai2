@@ -1,0 +1,1 @@
+Unavailable resource measurements and missing token telemetry are handled without fabricated values, broken graphs or interruption of agent execution.
