@@ -46,6 +46,15 @@ public final class FilePromptRequests implements TicketPromptService {
     return records.find(ticket, exchange);
   }
 
+  @Override
+  public Optional<TicketPromptExchange> exchange(TicketId ticket, UUID exchange) {
+    return board.at(ticket, dir -> {
+      final Path path = records.directory(dir, exchange);
+      return board.read(path, () -> board.files().directory(path)
+          ? Optional.of(exchange(ticket, path)) : Optional.empty());
+    });
+  }
+
   public void stageInitial(TicketWrite write, TicketId id, List<TicketPromptAttempt> attempts)
       throws IOException {
     for (final TicketPromptAttempt attempt : attempts) {

@@ -165,7 +165,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
         dependencies);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
-        new ChildRecords<>(board, documents.interviewQuestions()), attachments);
+        new ChildRecords<>(board, documents.interviewQuestions()), attachments, prompts);
     input = interviews;
     inputQuestions = interviews.questions();
     releases = new FileReleases(board, core, this,

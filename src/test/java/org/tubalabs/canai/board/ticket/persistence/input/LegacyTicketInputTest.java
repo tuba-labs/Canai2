@@ -40,6 +40,7 @@ class LegacyTicketInputTest extends TicketRepositoryFixture {
     Files.writeString(dir.resolve("answer.md"), state == State.AWAITING_ANSWERS ? "" : answer);
     final TicketInputDbo round = store.input().history(ticket.id()).getFirst();
     assertThat(round.state()).isEqualTo(state);
+    assertThat(round.originatingExchange()).isEmpty();
     final TicketInputQuestionDbo old = store.inputQuestions().list(ticket.id(), id).getFirst();
     assertThat(old.question()).isEqualTo(question);
     assertThat(old.id()).isEqualTo(id);
@@ -58,6 +59,7 @@ class LegacyTicketInputTest extends TicketRepositoryFixture {
     open();
     assertThat(store.input().current(ticket.id())).isEmpty();
     assertThat(store.input().history(ticket.id()).getFirst().state()).isEqualTo(State.RESUMED);
+    assertThat(store.input().find(ticket.id(), id).orElseThrow().originatingExchange()).isEmpty();
     assertThat(store.inputQuestions().find(ticket.id(), id, id))
         .contains(old.toBuilder().answer(Optional.of(answer)).build());
     final TicketInputDbo next = store.input().request(ticket.id(), store.metadata(ticket.id()).version(),

@@ -29,7 +29,12 @@ public interface TicketInputService {
     }
   }
 
-  TicketInputDbo request(TicketId ticket, long version, List<String> questions);
+  TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange);
+
+  default TicketInputDbo request(TicketId ticket, long version, List<String> questions) {
+    return request(ticket, version, questions, Optional.empty());
+  }
 
   default TicketInputDbo request(TicketId ticket, long version, String question) {
     return request(ticket, version, List.of(question));
