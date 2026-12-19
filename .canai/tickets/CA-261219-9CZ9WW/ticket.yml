@@ -1,9 +1,8 @@
 id: "CA-261219-9CZ9WW"
-version: 11
+version: 12
 title: "Minimize Windows restart downtime with Caddy and a prewarmed Canai instance"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T13:32:52.8903962Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
