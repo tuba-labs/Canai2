@@ -315,8 +315,12 @@ class TicketRegistrationControllerTest {
             "id=\"todo-actions\"", "action=\"/r/layout-menu/tickets/todo-actions\"",
             "name=\"ticketToken\"", "value=\"READY\"", "value=\"UNREADY\"", "value=\"DELETE\"",
             "data-stage=\"NEEDS_INPUT\"",
-            "data-stage=\"MANUAL_TEST\"", "id=\"approve-tests\"", "data-select-all",
-            "Select all</button>")
+            "data-stage=\"MANUAL_TEST\"", "Release Candidate", "data-select-all",
+            "Select all</button>", "<details id=\"manual-test-menu\" class=\"selection-menu\"",
+            "aria-label=\"Actions for selected Manual test tickets\"",
+            "<form id=\"approve-tests\" class=\"ticket-options\"", "0 selected",
+            "disabled>Approve</button>", "</form>", "</details>")
+        .doesNotContain(">Approve all</button>")
         .containsPattern("class=\"lane-toolbar\"[^>]*>\\s*<a class=\"primary-action\"")
         .contains("aria-controls=\"running-tickets\"", "aria-expanded=\"true\"")
         .containsOnlyOnce("id=\"running-tickets\"")
@@ -797,7 +801,7 @@ class TicketRegistrationControllerTest {
     final MvcResult page = mvc.perform(get(board)).andExpect(status().isOk()).andReturn();
     final String html = page.getResponse().getContentAsString();
     assertThat(html).containsSubsequence("id=\"approve-tests\"", "action=\"" + action + "\"",
-        "name=\"ticketToken\"", "Approve all</button>", "Release Candidate");
+        "name=\"ticketToken\"", "Approve</button>");
     for (final TicketDbo ticket : List.of(first, second, unchecked)) {
       assertThat(html).containsPattern("<input type=\"checkbox\"[^>]*form=\"approve-tests\""
           + "[^>]*name=\"selected\"[^>]*value=\"" + ticket.id() + ":1\"");
@@ -1133,8 +1137,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/manual-test/"))
         .andExpect(status().isOk())
         .andExpect(content().string(matchesPattern("(?s).*data-stage=\"MANUAL_TEST\"[^>]*>"
-            + ".*class=\"lane-toolbar\"[^>]*>\\s*<input[^>]*>\\s*<button[^>]*>Approve all"
-            + "</button>\\s*<a[^>]*href=\"" + path + "\".*")));
+            + ".*class=\"lane-toolbar\"[^>]*>\\s*<a[^>]*href=\"" + path + "\".*")));
 
     mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Manual testing is incomplete")))

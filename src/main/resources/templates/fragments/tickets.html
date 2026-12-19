@@ -26,18 +26,23 @@
       </form>
     </details>
   </div>
-  <form class="lane-toolbar" id="approve-tests" method="post" aria-label="Manual test actions"
-        th:if="${stage == 'MANUAL_TEST'}"
-        th:action="@{/r/{id}/tickets/approve-all(id=${board.id})}">
-    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <button class="secondary-action" type="submit" disabled
-            title="Review and approve goals on checked tickets">Approve all</button>
+  <div class="lane-toolbar" th:if="${stage == 'MANUAL_TEST'}" role="group"
+       aria-label="Manual test actions">
     <a class="secondary-action" th:if="${activeRelease == null}"
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       Release Candidate
     </a>
     <button th:replace="~{fragments/tickets :: selectAll}"></button>
-  </form>
+    <details id="manual-test-menu" class="selection-menu" hidden>
+      <summary th:replace="~{fragments/tickets :: selectionMenu('Manual test tickets')}"></summary>
+      <form id="approve-tests" class="ticket-options" method="post"
+            th:action="@{/r/{id}/tickets/approve-all(id=${board.id})}">
+        <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+        <p aria-live="polite">0 selected</p>
+        <button type="submit" title="Review and approve goals on checked tickets" disabled>Approve</button>
+      </form>
+    </details>
+  </div>
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
