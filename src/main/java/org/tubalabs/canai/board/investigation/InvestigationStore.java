@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -95,22 +96,23 @@ public final class InvestigationStore {
     final List<UUID> answers = new ArrayList<>();
     Instant archiveActivity = item.modified();
     Instant lastAnswer = item.created();
-    boolean running = false;
+    Optional<ExchangeDbo> latest = Optional.empty();
     for (final TurnDbo turn : turns) {
       final ExchangeDbo exchange = exchanges.latest(turn);
       final Instant last = exchange.completed().orElse(exchange.started());
       if (last.isAfter(archiveActivity)) {
         archiveActivity = last;
       }
-      running = exchange.status() == Status.RUNNING;
+      latest = Optional.of(exchange);
       if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
         lastAnswer = exchange.completed().orElse(lastAnswer);
       }
     }
     final Instant activity = item.archived() ? archiveActivity : lastAnswer;
-    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers));
-    if (!running) {
+    final Card card = new Card(item, turns.size(), activity, List.copyOf(answers),
+        Conversation.revision(item, latest));
+    if (latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
     return card;
@@ -176,7 +178,8 @@ public final class InvestigationStore {
     summaries.remove(id);
   }
 
-  public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers) {
+  public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
+                     String revision) {
     public String when() {
       return DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault())
           .format(activity);

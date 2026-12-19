@@ -20,8 +20,12 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public String revision() {
-    return header.modified() + latest().map(turn -> "/" + turn.attempt().id()
-        + "/" + turn.attempt().status()).orElse("");
+    return revision(header, latest().map(Turn::attempt));
+  }
+
+  static String revision(InvestigationDbo header, Optional<ExchangeDbo> latest) {
+    return header.modified() + latest.map(attempt -> "/" + attempt.id()
+        + "/" + attempt.status()).orElse("");
   }
 
   public Stream<InvestigationFileDbo> files() {

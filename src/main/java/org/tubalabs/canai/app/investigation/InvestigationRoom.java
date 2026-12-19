@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
@@ -173,9 +174,18 @@ public final class InvestigationRoom {
 
   public synchronized void change(String revision, String title, boolean archived)
       throws IOException {
-    final Conversation chat = check(revision);
-    store.save(chat.header().toBuilder().title(title.strip()).archived(archived)
-        .modified(Instant.now()).build());
+    save(check(revision).header().toBuilder().title(title.strip()).archived(archived).build());
+  }
+
+  public synchronized void archive(String revision) throws IOException {
+    final InvestigationDbo item = check(revision).header();
+    if (!item.archived()) {
+      save(item.toBuilder().archived(true).build());
+    }
+  }
+
+  private void save(InvestigationDbo item) throws IOException {
+    store.save(item.toBuilder().modified(Instant.now()).build());
     publish("");
   }
 

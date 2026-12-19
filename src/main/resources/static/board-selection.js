@@ -1,6 +1,7 @@
-const checkbox = '.ticket-card-footer input[type="checkbox"]';
+const selection = 'input[type="checkbox"][name="selected"]';
+const checkbox = selection + ":enabled";
 
-// Keep To do selection across edits. Manual test selection belongs to one test iteration.
+// Only To do keeps selection across edits. Tests and investigations use the displayed revision.
 function selectionKey(box) {
   return box.dataset.selectionKey ?? box.value;
 }
@@ -28,9 +29,9 @@ export function setupTicketSelection(board) {
   function restore(root) {
     if (!root.querySelector(".lanes")) return;
     let restored = 0;
-    for (const box of root.querySelectorAll(checkbox)) {
+    for (const box of root.querySelectorAll(selection)) {
       box.hidden = false;
-      box.checked = selected.has(selectionKey(box));
+      box.checked = !box.disabled && selected.has(selectionKey(box));
       if (box.checked) restored++;
     }
     if (restored !== selected.size) save(root);
@@ -54,7 +55,7 @@ export function setupTicketSelection(board) {
     save(board);
   });
   board.addEventListener("submit", event => {
-    if (event.target.id !== "todo-actions") return;
+    if (!event.target.closest(".selection-menu")) return;
     const checked = event.target.closest(".lane").querySelectorAll(checkbox + ":checked");
     if (!checked.length || (event.submitter?.value === "DELETE" && !confirmDeletion(checked))) {
       event.preventDefault();
@@ -83,7 +84,7 @@ function updateButton(lane) {
   const all = !button.disabled && !lane.querySelector(checkbox + ":not(:checked)");
   button.textContent = all ? "Select none" : "Select all";
 
-  const menu = lane.querySelector("#todo-menu");
+  const menu = lane.querySelector(".selection-menu");
   if (!menu) return;
   menu.hidden = false;
   const checked = lane.querySelectorAll(checkbox + ":checked");

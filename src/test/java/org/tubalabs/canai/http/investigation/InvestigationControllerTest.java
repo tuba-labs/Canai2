@@ -13,8 +13,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.ByteArrayOutputStream;
@@ -147,6 +149,73 @@ class InvestigationControllerTest {
     final UUID key = investigations.create(board, "Questions").id();
     room = investigations.room(board, key);
     path = "/r/" + id + "/investigations/" + key;
+  }
+
+  @Test
+  void archivesOnlyCheckedInvestigationsFromTheBoard(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager) throws Exception {
+    doReturn(reply(ANSWER, thread)).when(harness).start(any());
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(), false);
+    final Conversation first = finished();
+    final InvestigationRoom second = manager.room(board, manager.create(board, "Second").id());
+    manager.create(board, "Keep active");
+    final String home = "/r/" + board.id() + "/";
+    final String archive = home + "investigations/archive";
+    final String page = body(mvc.perform(get(home).session(session)).andReturn());
+    assertThat(page).containsSubsequence("href=\"" + path + "\"", "</a>",
+        "type=\"checkbox\"", "form=\"investigation-actions\"", "name=\"selected\"",
+        "value=\"" + selection(first) + "\"", "aria-label=\"Select investigation Questions\"")
+        .contains("value=\"" + selection(second.read()) + "\"");
+
+    mvc.perform(post(archive).session(session).param("selected", selection(first)))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(archive).session(session).param("ticketToken", token)
+        .param("selected", selection(first), "bad-id:revision")).andExpect(status().isBadRequest());
+    assertThat(room.read().header().archived()).isFalse();
+    mvc.perform(post(archive).session(session).param("ticketToken", token)
+        .param("selected", selection(first), selection(second.read())))
+        .andExpect(redirectedUrl(home)).andExpect(flash().attributeCount(0));
+
+    assertThat(room.read().header().archived()).isTrue();
+    assertThat(room.read().turns()).isEqualTo(first.turns());
+    assertThat(second.read().header().archived()).isTrue();
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("Keep active")
+        .doesNotContain("href=\"" + path + "\"", "Select investigation Second");
+    assertThat(body(mvc.perform(get(archive)).andReturn())).contains("Questions", "Second")
+        .doesNotContain("Keep active", "form=\"investigation-actions\"");
+  }
+
+  @Test
+  void skipsChangedRunningAndMissingInvestigationsWithoutBlockingOthers(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager) throws Exception {
+    final InvestigationRoom changed = manager.room(board, manager.create(board, "Before").id());
+    final Conversation before = changed.read();
+    changed.change(before.revision(), "After", false);
+    final InvestigationRoom idle = manager.room(board, manager.create(board, "Idle").id());
+    final String home = "/r/" + board.id() + "/";
+    room.send(room.read().revision(), Kind.CHAT, "Working", List.of(), false);
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    try {
+      final String working = selection(room.read());
+      assertThat(body(mvc.perform(get(home)).andReturn())).contains("Working…")
+          .containsPattern("<input type=\"checkbox\"(?=[^>]*disabled)[^>]*value=\""
+              + working + "\"");
+      mvc.perform(post(home + "investigations/archive").session(session).param("ticketToken", token)
+          .param("selected", selection(before), working, UUID.randomUUID() + ":gone",
+              selection(idle.read())))
+          .andExpect(redirectedUrl(home))
+          .andExpect(flash().attribute("ticketActionError", containsString("Skipped 3")));
+      assertThat(changed.read().header().archived()).isFalse();
+      assertThat(changed.read().header().title()).isEqualTo("After");
+      assertThat(idle.read().header().archived()).isTrue();
+    } finally {
+      run.complete(ANSWER, thread);
+    }
+    assertThat(finished().header().archived()).isFalse();
+  }
+
+  private static String selection(Conversation chat) {
+    return chat.header().id() + ":" + chat.revision();
   }
 
   @Test
