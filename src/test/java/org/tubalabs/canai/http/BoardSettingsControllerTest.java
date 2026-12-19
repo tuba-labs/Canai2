@@ -56,6 +56,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -122,6 +123,41 @@ class BoardSettingsControllerTest {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
     properties.add("canai.console-log-directory", () -> runtime.resolve("app & logs").toString());
     properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void pausesTicketAdmissionIndependentlyOfBoardDefaults(@Autowired MockMvc mvc,
+      @Autowired RestartAdmission admission) throws Exception {
+    final String path = "/settings/work";
+    final MvcResult page = mvc.perform(get("/settings")).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence("Scheduling",
+        "Do not accept work", "Enable work again on start", "Reason", "Write parallelism");
+    mvc.perform(post(path).param("paused", "true")).andExpect(status().isForbidden());
+    mvc.perform(submit(page, path).param("paused", "true").param("reason", "x".repeat(251)))
+        .andExpect(status().isBadRequest());
+    assertThat(admission.acceptingWork()).isTrue();
+    try {
+      try (final RestartAdmission.Permit worker = admission.worker().orElseThrow()) {
+        mvc.perform(submit(page, path).param("paused", "true").param("reason", " <Test> "))
+            .andExpect(redirectedUrl("/settings#board-defaults"));
+        assertThat(admission.worker()).isEmpty();
+        mvc.perform(get("/restart/status"))
+            .andExpect(jsonPath("$.detail").value("Waiting for 1 running ticket to finish. <Test>"));
+      }
+      mvc.perform(get("/settings")).andExpect(content().string(containsString("Resume work")))
+          .andExpect(content().string(containsString("&lt;Test&gt;")));
+      mvc.perform(get("/restart/status")).andExpect(jsonPath("$.detail").value("<Test>"))
+          .andExpect(jsonPath("$.status.resumesOnStart").value(false));
+      mvc.perform(submit(page, path).param("paused", "true").param("enableOnStart", "on"))
+          .andExpect(status().is3xxRedirection());
+      mvc.perform(get("/restart/status"))
+          .andExpect(jsonPath("$.detail").value("New tickets will start after restart."));
+    } finally {
+      mvc.perform(submit(page, path).param("paused", "false").param("enableOnStart", "on"))
+          .andExpect(status().is3xxRedirection());
+    }
+    assertThat(admission.acceptingWork()).isTrue();
+    mvc.perform(get("/restart/status")).andExpect(jsonPath("$.heading").value(""));
   }
 
   @Test
@@ -239,6 +275,7 @@ class BoardSettingsControllerTest {
         "Select the testing branch in IntelliJ after opening the project.",
         ">Open in IntelliJ</a>", "href=\"/r/team/settings\"", ">Board settings</a>");
     final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
+        .andExpect(content().string(not(containsString("Do not accept work"))))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Testing branch")))
         .andExpect(content().string(containsString("Deployment branch")))

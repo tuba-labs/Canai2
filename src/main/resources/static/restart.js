@@ -51,7 +51,7 @@ document.addEventListener("submit", event => {
 function show(phase, heading, detail) {
   const changed = state.phase !== phase;
   state.phase = phase;
-  notice.hidden = phase === "NORMAL";
+  notice.hidden = !heading;
   if (notice.querySelector("strong").textContent !== heading) {
     notice.querySelector("strong").textContent = heading;
   }
@@ -96,6 +96,7 @@ async function check(forWrite) {
     if (next.token) installToken(next.token);
     state.instance = status.instance;
     show(status.phase, heading, detail);
+    window.dispatchEvent(new CustomEvent("canai-status", { detail: status }));
     delay = status.phase === "NORMAL" ? 3000 : 1000;
     if (reconnect && !frozen()) window.dispatchEvent(new Event("canai-connected"));
   } catch {
@@ -140,7 +141,7 @@ export async function mutate(url, options, ai = false) {
   }
 }
 
-guardForms(mutate);
+guardForms(mutate, refresh);
 markButtons();
 new MutationObserver(() => {
   if (state.phase !== "NORMAL") markButtons();

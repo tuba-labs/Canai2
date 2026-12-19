@@ -17,6 +17,7 @@ public final class RestartAdmission {
   private final Map<Operation, Integer> operations = new EnumMap<>(Operation.class);
   private final Set<Permit> writes = new HashSet<>();
   private Gate gate = Gate.OPEN;
+  private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
   private int workers;
   private int background;
   private int readers;
@@ -85,8 +86,20 @@ public final class RestartAdmission {
     return Optional.of(new Permit(() -> readers--));
   }
 
+  synchronized void configure(WorkSettingsDbo settings) {
+    work = settings;
+  }
+
+  public synchronized WorkSettingsDbo workSettings() {
+    return work;
+  }
+
+  public synchronized boolean acceptingWork() {
+    return gate == Gate.OPEN && !work.paused();
+  }
+
   public synchronized Optional<Permit> worker() {
-    if (gate != Gate.OPEN) {
+    if (!acceptingWork()) {
       return Optional.empty();
     }
     workers++;
@@ -112,7 +125,9 @@ public final class RestartAdmission {
   }
 
   public synchronized Status status() {
-    return new Status(instance, phase(), workers, Map.copyOf(operations));
+    return new Status(instance, phase(), workers, Map.copyOf(operations),
+        acceptingWork(), work.paused(), work.paused() ? work.reason() : "",
+        !work.paused() || work.enableOnStart());
   }
 
   private Phase phase() {
@@ -173,6 +188,7 @@ public final class RestartAdmission {
   }
 
   public record Status(UUID instance, Phase phase, int workers,
-                       Map<Operation, Integer> operations) {
+                       Map<Operation, Integer> operations, boolean acceptingWork,
+                       boolean paused, String reason, boolean resumesOnStart) {
   }
 }

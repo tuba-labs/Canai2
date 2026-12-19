@@ -65,9 +65,12 @@ import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
+import org.tubalabs.canai.app.restart.WorkSettingsDbo;
+import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origin;
@@ -1066,6 +1069,16 @@ class BoardTicketEngineTest {
       assertThat(other.leases().current(second.id())).isEmpty();
       settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
           .writeParallelism(Optional.of(2)).build());
+      final WorkSettingsService work = new WorkSettingsService(
+          new CanaiRuntimeDirectory(home.toString(), ""),
+          new YamlSettingsStore(RepositoryYaml.builder().build()), admission);
+      final Instant heartbeat = store.leases().current(design.id()).orElseThrow().heartbeat();
+      work.save(new WorkSettingsDbo(true, true, "Maintenance"));
+      engine.poll();
+      assertThat(store.leases().current(design.id()).orElseThrow().heartbeat()).isAfter(heartbeat);
+      assertThat(store.leases().current(first.id())).isEmpty();
+      assertThat(other.leases().current(second.id())).isEmpty();
+      work.save(new WorkSettingsDbo(false, true, ""));
       engine.poll();
       assertThat(store.leases().current(first.id())).isPresent();
       assertThat(other.leases().current(second.id())).isEmpty();

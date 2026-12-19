@@ -71,7 +71,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
     }
     try (final Permit permit = reservation.orElseThrow()) {
       workers.renewLeases();
-      if (workers.draining()) {
+      if (workers.draining() || !admission.acceptingWork()) {
         return;
       }
       final BoardSettingsDbo app = settings.loadScheduling();
