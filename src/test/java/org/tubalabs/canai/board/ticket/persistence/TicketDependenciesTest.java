@@ -80,6 +80,25 @@ class TicketDependenciesTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void identifiesIndirectCyclesAndAllActiveDependants() throws IOException {
+    final TicketDbo a = create();
+    final TicketDbo b = create();
+    final TicketDbo c = create();
+    final TicketDbo d = create();
+    store.edit(b.id(), edit(b, a.id()));
+    store.edit(c.id(), edit(c, b.id()));
+    store.edit(d.id(), edit(d, a.id()));
+    assertThatThrownBy(() -> store.edit(a.id(), edit(a, c.id())))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContainingAll("cycle", a.id().value(), c.id().value(), b.id().value());
+    assertThatThrownBy(() -> store.edit(a.id(), edit(a, a.id())))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("itself");
+    assertThat(store.deletion().inspect(a.id()).blocker().orElseThrow())
+        .contains(b.id().value(), d.id().value());
+    assertThat(store.dependencies().list(a.id())).isEmpty();
+  }
+
+  @Test
   void concurrentEditsCannotCreateACycle() throws Exception {
     final TicketDbo a = create();
     final TicketDbo b = create();

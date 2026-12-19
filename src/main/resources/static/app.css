@@ -507,8 +507,6 @@ h1 {
   gap: .2rem .6rem;
   overflow-wrap: anywhere;
 }
-.ticket-proposals .field-error { color: #8f352b; }
-.ticket-proposals .field-error p { margin: .25rem 0; }
 .proposal-summary { position: relative; }
 .proposal-summary :is(button, a) {
   padding: 0;
@@ -679,6 +677,9 @@ h1 {
 .ticket-card-header h3 a { color: var(--ink); text-decoration: none; }
 .ticket-card-header h3 a:hover { text-decoration: underline; }
 .ticket-card-header h1 { overflow-wrap: anywhere; }
+.ticket-blockers { overflow-wrap: anywhere; }
+.ticket-blockers ul { margin: .2rem 0; padding-left: 1.1rem; }
+.ticket-blockers li + li { margin-top: .25rem; }
 .selection-menu, .ticket-priority-menu { position: relative; flex: none; }
 .selection-menu { margin-inline-start: auto; }
 .selection-menu summary::-webkit-details-marker { display: none; }
@@ -1345,6 +1346,12 @@ h1 {
   opacity: 1;
 }
 .ticket-editor-fields { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.ticket-dependencies { padding-block: .75rem; border-block-start: 1px solid var(--line); }
+.ticket-dependencies [data-dependencies] { overflow-wrap: anywhere; }
+.ticket-dependencies label { cursor: pointer; }
+.ticket-dependencies input[type=checkbox] { margin-inline: 0 .3rem; accent-color: var(--green); }
+.ticket-dependencies input[type=search] { margin-block-start: .3rem; }
+.ticket-dependencies [data-registration-preview] ol { margin-block: .25rem; padding-left: 1.75rem; }
 .ticket-editor-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(20rem, 31vw, 24rem);

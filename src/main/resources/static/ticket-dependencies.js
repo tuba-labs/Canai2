@@ -1,6 +1,27 @@
+import { proposalOrder } from "./proposal-order.js";
+
+function registrationPreview(field, preview) {
+  const choices = JSON.parse(field.closest("form").elements.reviewOptions.value);
+  const items = new Map([...preview.querySelectorAll("[data-proposal]")]
+    .map(item => [Number(item.dataset.proposal), item]));
+  const options = new Map(choices.filter(choice => items.has(choice.number))
+    .map(choice => [choice.number, choice]));
+  function update() {
+    const selected = [...field.querySelectorAll("[name=prerequisites]:checked")]
+      .map(input => Number(input.value));
+    const required = proposalOrder(selected, options);
+    for (const [number, item] of items) item.hidden = !required.includes(number);
+    preview.hidden = !required.length;
+  }
+  field.addEventListener("change", update);
+  update();
+}
+
 const search = document.getElementById("dependency-search");
 if (search) {
   const field = search.closest("[data-dependencies]");
+  const preview = field.querySelector("[data-registration-preview]");
+  if (preview) registrationPreview(field, preview);
   const status = field.querySelector("[data-match-count]");
   const targets = [...field.querySelectorAll("[data-targets] > div")].map(row => ({
     row, input: row.querySelector("input"), text: row.textContent.toLowerCase()

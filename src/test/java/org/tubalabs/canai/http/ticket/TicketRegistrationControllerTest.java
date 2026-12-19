@@ -907,6 +907,48 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void showsAllOutstandingPrerequisitesAndKeepsReadyWhenLinksChange(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
+      throws Exception {
+    registerBoard("links", "Links", true);
+    final BoardBaseDbo board = boards.find("links").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("First", "", TicketPriority.LOW, false,
+        engine, engine);
+    final TicketDbo first = store.tickets().createTicket(draft);
+    final TicketId second = store.tickets().createTicket(draft.toBuilder().title("Second")
+        .build()).id();
+    final String path = "/r/links/tickets/";
+    final MvcResult page = mvc.perform(get(path + "new"))
+        .andExpect(content().string(containsString("Find by ticket ID or title"))).andReturn();
+    final MvcResult saved = mvc.perform(submit(page, "links").param("title", "Join")
+        .param("description", "Keep this prose").param("priority", "HIGH")
+        .param("ready", "true").param("skipDesign", "true")
+        .param("designEngine.harness", "codex").param("implementationEngine.harness", "codex")
+        .param("dependsOn", first.id().value(), second.value()))
+        .andExpect(redirectedUrl("/r/links/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    store.tickets().saveTicket(first.toBuilder().title("Renamed").build());
+    all.refresh(board);
+    assertThat(store.dependencies().list(id)).containsExactlyInAnyOrder(first.id(), second);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TODO);
+    assertThat(store.metadata(id).ready()).isTrue();
+    assertThat(store.description(id)).isEqualTo("Keep this prose");
+    final String html = mvc.perform(get("/r/links/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String blockers = html.substring(html.indexOf("ticket-blockers")).split("</ul>")[0];
+    assertThat(blockers).contains("href=\"" + path + first.id() + "\">Renamed",
+        "href=\"" + path + second + "\">Second", "wait for a verified testing merge");
+    final MvcResult current = mvc.perform(get(path + id)).andReturn();
+    mvc.perform(edit(post(path + id + "/edit"), current, store.metadata(id).version())
+        .param("ready", "true").param("dependsOn", second.value()))
+        .andExpect(redirectedUrl(path + id));
+    assertThat(store.dependencies().list(id)).containsExactly(second);
+    assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @Test
   void editsTodoThroughTheSharedFormAndProtectsTicketsOutsideTodo(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {

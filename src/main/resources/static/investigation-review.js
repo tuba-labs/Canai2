@@ -1,3 +1,5 @@
+import { proposalOrder } from "./proposal-order.js";
+
 export function element(tag, text = "", style = "") {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -91,9 +93,6 @@ function suggestion(card, draft, files, url, register, number, titles) {
     const input = check(row, label, draft.dependsOn.includes(target));
     return { target, input, row };
   });
-  const warning = element("div", "", "field-error");
-  warning.setAttribute("role", "status");
-  choices.append(warning);
   const selected = () => edges.filter(edge => edge.input.checked).map(edge => edge.target);
   const read = () => ({
     number, title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
@@ -103,11 +102,12 @@ function suggestion(card, draft, files, url, register, number, titles) {
   const submit = actions.querySelector("[data-register]");
   const hint = actions.querySelector(".chat-info");
   const error = actions.querySelector("[role=alert]");
-  submit.onclick = () => register([read()], message => {
+  hint.setAttribute("role", "status");
+  submit.onclick = () => register([number], message => {
     error.textContent = message;
     error.hidden = !message;
   });
-  function update(missing, revision) {
+  function update(options, revision) {
     card.dataset.tone = ready.checked ? "ready" : "";
     url.searchParams.set("revision", revision);
     url.searchParams.set("ready", ready.checked);
@@ -115,12 +115,14 @@ function suggestion(card, draft, files, url, register, number, titles) {
     url.searchParams.set("reviewed", true);
     url.searchParams.delete("prerequisites");
     for (const n of selected()) url.searchParams.append("prerequisites", n);
+    const earlier = [...options.values()].filter(item => item.number < number);
+    url.searchParams.set("reviewOptions", JSON.stringify(earlier));
     title.href = edit.href = url.href;
-    hint.hidden = !missing.length;
-    hint.textContent = "Register first · " + missing.map(n => titles[n - 1]).join(", ");
-    submit.disabled = missing.length > 0;
+    const required = proposalOrder(selected(), options);
+    hint.hidden = !required.length;
+    hint.textContent = "Will register first · " + required.map(n => titles[n - 1]).join(", ");
   }
-  return { box, edges, warning, read, update };
+  return { box, edges, read, update };
 }
 
 function ticketLink(board, id, text = id) {
@@ -157,7 +159,16 @@ export function review(turn, files, board, post, source) {
   const titles = turn.proposals.map((draft, index) => (index + 1) + ". " + draft.title);
   const rows = new Map();
   let revision = source?.revision;
-  async function register(selected, report) {
+  function options() {
+    const choices = new Map();
+    for (const [number, row] of rows) {
+      const { ready, skipDesign, dependsOn } = row.read();
+      choices.set(number, { number, ready, skipDesign, dependsOn });
+    }
+    return choices;
+  }
+  async function register(roots, report) {
+    const selected = proposalOrder(roots, options()).map(n => rows.get(n).read());
     area.inert = true;
     if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
   }
@@ -169,30 +180,22 @@ export function review(turn, files, board, post, source) {
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });
     rows.set(number, suggestion(card, draft, files, url, register, number, titles));
   });
-  const selected = () => [...rows.values()].filter(row => row.box.checked);
-  const submit = button("Create selected in To do", () => register(selected().map(row => row.read())));
+  const selected = () => [...rows.keys()].filter(n => rows.get(n).box.checked);
+  const submit = button("Create selected in To do", () => register(selected()));
+  const preview = element("p", "", "settings-note");
+  preview.setAttribute("role", "status");
   submit.className = "primary-action";
-  if (source && titles.length > 1) area.append(submit);
+  if (source && titles.length > 1) area.append(preview, submit);
   function validate() {
     if (!source) return;
-    let valid = selected().length > 0;
-    for (const [number, row] of rows) {
-      const missing = row.read().dependsOn.filter(n => rows.has(n));
-      row.update(missing, revision);
-      row.warning.replaceChildren();
-      if (!row.box.checked) continue;
-      for (const n of missing) {
-        const prerequisite = rows.get(n);
-        if (prerequisite.box.checked) continue;
-        valid = false;
-        row.warning.append(element("p", titles[number - 1] + " requires " + titles[n - 1]
-          + ". Include it or clear this link."), button("Include prerequisite", () => {
-          prerequisite.box.checked = true;
-          validate();
-        }));
-      }
-    }
-    submit.disabled = !valid;
+    const choices = options();
+    for (const row of rows.values()) row.update(choices, revision);
+    const roots = selected();
+    const extra = proposalOrder(roots, choices).filter(n => !rows.get(n).box.checked);
+    preview.hidden = !extra.length;
+    preview.textContent = "Also required · " + extra.map(n => titles[n - 1]).join(", ")
+      + ". Clear the corresponding links to leave these tickets out.";
+    submit.disabled = !roots.length;
     submit.hidden = rows.size === 0;
   }
   function update(promotions, current = revision) {

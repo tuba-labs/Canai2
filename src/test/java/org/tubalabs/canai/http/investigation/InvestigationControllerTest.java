@@ -383,7 +383,7 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void keepsReviewedProposalNumbersInTheFullEditor(@Autowired MockMvc mvc,
+  void fullEditorCreatesReviewedPrerequisitesAndRedirectsToTheEditedTicket(@Autowired MockMvc mvc,
       @Autowired BoardTicketManager boards) throws Exception {
     final TicketAttachmentUpload file = new TicketAttachmentUpload("note.txt", "text/plain",
         () -> new ByteArrayInputStream(new byte[0]));
@@ -401,29 +401,89 @@ class InvestigationControllerTest {
     params.set("proposal", "2");
     params.set("reviewed", "true");
     params.set("prerequisites", "1");
+    params.set("reviewOptions", """
+        [{"number":1,"ready":false,"skipDesign":true,"dependsOn":[]}]
+        """);
     mvc.perform(get(tickets + "/new").session(session).params(params)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Register first")))
+        .andExpect(content().string(containsString("Will register first")))
+        .andExpect(content().string(containsString("data-proposal=\"1\"")))
         .andExpect(content().string(containsString("name=\"prerequisites\" value=\"1\" checked")));
     params.set("ticketToken", token);
     params.set("title", "Second");
     params.set("description", "Implement");
-    params.set("priority", "MEDIUM");
+    params.set("priority", "HIGH");
+    params.set("ready", "true");
     params.set("designEngine.harness", "fixture");
     params.set("implementationEngine.harness", "fixture");
-    mvc.perform(post(tickets).session(session).params(params)).andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Ticket 2 requires ticket 1")));
+    final MvcResult saved = mvc.perform(post(tickets).session(session).params(params))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    final TicketId first = room.read().suggestions(turn).promotions().stream()
+        .filter(item -> item.number() == 1).findFirst().orElseThrow().ticketId();
+    final TicketId second = room.read().suggestions(turn).promotions().stream()
+        .filter(item -> item.number() == 2).findFirst().orElseThrow().ticketId();
+    assertThat(saved.getResponse().getRedirectedUrl()).isEqualTo(tickets + "/" + second);
+    assertThat(store.metadata(first).ready()).isFalse();
+    assertThat(store.metadata(first).skipDesign()).isTrue();
+    assertThat(store.attachments().list(first)).hasSize(1);
+    assertThat(store.metadata(second).ready()).isTrue();
+    assertThat(store.metadata(second).priority()).isEqualTo(TicketPriority.HIGH);
+    assertThat(store.description(second)).isEqualTo("Implement");
+    assertThat(store.dependencies().list(second)).containsExactly(first);
+    mvc.perform(post(tickets).session(session).params(params))
+        .andExpect(redirectedUrl(tickets + "/" + second));
+    assertThat(store.history().allIds()).hasSize(2);
+  }
+
+  @Test
+  void editorPreviewsTheChainAndReusesARegistrationMadeInAnotherTab(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("note.txt", "text/plain",
+        () -> new ByteArrayInputStream(new byte[0]));
+    doReturn(reply(ANSWER, thread), reply(proposals(file.id(), 3), UUID.randomUUID()))
+        .when(harness).start(any());
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(file), Optional.empty());
+    room.send(finished().revision(), Kind.BREAKDOWN, "split", List.of(), Optional.empty());
+    final Conversation drafts = finished();
+    final UUID turn = drafts.latest().orElseThrow().message().id();
+    final String tickets = "/r/" + board.id() + "/tickets";
+    final MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+    params.set("investigation", drafts.header().id().toString());
+    params.set("turn", turn.toString());
+    params.set("revision", drafts.revision());
+    params.set("proposal", "3");
+    params.set("reviewOptions", """
+        [{"number":1,"ready":true,"skipDesign":false,"dependsOn":[]},
+         {"number":2,"ready":false,"skipDesign":true,"dependsOn":[1]}]
+        """);
+    final MvcResult page = mvc.perform(get(tickets + "/new").session(session).params(params))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(page.getModelAndView().getModel().get("requiredTickets")).isEqualTo(List.of(1, 2));
+    params.set("reviewOptions", page.getModelAndView().getModel().get("reviewOptions").toString());
     final TicketId first = room.promote(drafts.revision(), turn, List.of(new Selection(1,
         "First", "Build", List.of(), List.of(), Set.of(), List.of(), false, false)), "user")
         .getFirst();
-    params.set("revision", room.read().revision());
-    mvc.perform(get(tickets + "/new").session(session).params(params)).andExpect(status().isOk())
-        .andExpect(content().string(containsString(tickets + "/" + first)));
+    params.set("reviewed", "true");
+    params.set("prerequisites", "2");
+    params.set("ticketToken", token);
+    params.set("title", "Third");
+    params.set("description", "Edited");
+    params.set("priority", "MEDIUM");
+    params.set("designEngine.harness", "fixture");
+    params.set("implementationEngine.harness", "fixture");
     mvc.perform(post(tickets).session(session).params(params))
         .andExpect(status().is3xxRedirection());
     final TicketGitRepoStorage store = boards.forBoard(board);
-    final TicketId second = store.history().allIds().stream().filter(id -> !id.equals(first))
-        .findFirst().orElseThrow();
+    final TicketId third = room.read().suggestions(turn).promotions().stream()
+        .filter(item -> item.number() == 3).findFirst().orElseThrow().ticketId();
+    final TicketId second = store.dependencies().list(third).getFirst();
+    assertThat(store.history().allIds()).hasSize(3);
     assertThat(store.dependencies().list(second)).containsExactly(first);
+    assertThat(store.metadata(first).ready()).isFalse();
+    assertThat(store.metadata(first).title()).isEqualTo("First");
+    assertThat(store.metadata(second).ready()).isFalse();
+    assertThat(store.metadata(second).skipDesign()).isTrue();
+    assertThat(store.description(third)).isEqualTo("Edited");
   }
 
   @Test
@@ -445,7 +505,7 @@ class InvestigationControllerTest {
     final String first = request.formatted(drafts.revision(), turn, 1, 1, false, true, "[]");
     final String second = request.formatted(drafts.revision(), turn, 2, 2, true, false, "[1]");
     final TicketGitRepoStorage tickets = boards.forBoard(board);
-    promote(mvc, second).andExpect(status().isBadRequest());
+    promote(mvc, second.replace("[1]", "[2]")).andExpect(status().isBadRequest());
     promote(mvc, first.replace(",\"dependsOn\":[]", "")).andExpect(status().isBadRequest());
     promote(mvc, second.replace("[1]", "[1.5]")).andExpect(status().isBadRequest());
     assertThat(tickets.tickets().listActive()).isEmpty();
@@ -539,8 +599,6 @@ class InvestigationControllerTest {
         .andExpect(content().string(org.hamcrest.Matchers.containsString("data-answers=\""
             + first.turns().getFirst().message().id() + ","
             + second.turns().getLast().message().id() + "\"")));
-    assertThatThrownBy(() -> room.promote(drafts.revision(), turn, List.of(edits.getLast()),
-        "human")).isInstanceOf(IllegalArgumentException.class);
     room.promote(drafts.revision(), turn, edits, "human");
     assertThatThrownBy(() -> room.promote(drafts.revision(), turn, edits, "human"))
         .isInstanceOf(InvestigationConflict.class);
@@ -858,6 +916,10 @@ class InvestigationControllerTest {
   }
 
   private static String proposals(UUID file, boolean single) {
+    return proposals(file, single ? 1 : 2);
+  }
+
+  private static String proposals(UUID file, int count) {
     final String engine = """
         {"harness":"fixture","model":null,"effort":null}
         """;
@@ -865,7 +927,10 @@ class InvestigationControllerTest {
         {"title":"Draft","text":"Apply","designEngine":%s,"implementationEngine":%s,
          "categories":[],"attachmentIds":["%s"],"proposedTestableGoals":[],"dependsOn":%s}
         """;
-    final String second = single ? "" : "," + draft.formatted(engine, engine, file, "[1]");
-    return "{\"tickets\":[" + draft.formatted(engine, engine, file, "[]") + second + "]}";
+    final List<String> chain = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      chain.add(draft.formatted(engine, engine, file, i == 0 ? "[]" : "[" + i + "]"));
+    }
+    return "{\"tickets\":[" + String.join(",", chain) + "]}";
   }
 }

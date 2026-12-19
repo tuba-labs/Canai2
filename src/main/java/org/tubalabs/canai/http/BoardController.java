@@ -107,13 +107,22 @@ class BoardController {
       model.addAttribute("ticketCategories", repository.categories()
           .listForTickets(active.stream().map(TicketMetadata::id).toList()));
       final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, repository);
-      final Map<TicketId, String> waiting = new HashMap<>();
+      final Map<TicketId, DependencyGate.Decision> waiting = new HashMap<>();
+      final Map<TicketId, String> titles = new HashMap<>();
+      active.forEach(ticket -> titles.put(ticket.id(), ticket.title()));
       final List<TicketId> promoting = new ArrayList<>();
       final Map<TicketId, TicketAttentionView> attention = new HashMap<>();
       for (final TicketMetadata ticket : active) {
-        final DependencyGate.Decision decision = snapshot.check(ticket);
+        final DependencyGate.Decision decision = snapshot.forCard(ticket);
         if (!decision.allowed()) {
-          waiting.put(ticket.id(), decision.reason());
+          waiting.put(ticket.id(), decision);
+          for (final DependencyGate.Blocker blocker : decision.blockers()) {
+            try {
+              titles.computeIfAbsent(blocker.id(), key -> repository.metadata(key).title());
+            } catch (final TicketStorageException | NoSuchElementException unavailable) {
+              // Keep the ID and reason visible without a broken link.
+            }
+          }
           if (ticket.status() == TicketStatus.TODO
               && repository.batches().pending(ticket.id()).isPresent()) {
             promoting.add(ticket.id());
@@ -133,6 +142,7 @@ class BoardController {
       }
       model.addAttribute("ticketAttention", attention);
       model.addAttribute("dependencyBlocks", waiting);
+      model.addAttribute("prerequisiteTitles", titles);
       model.addAttribute("promoting", promoting);
       model.addAttribute("manualTests", manualTests(repository, active));
       if (active.stream().anyMatch(ticket -> ticket.status() == TicketStatus.TEST)) {

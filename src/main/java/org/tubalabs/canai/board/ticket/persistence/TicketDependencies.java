@@ -59,7 +59,11 @@ public final class TicketDependencies {
   private void check(TicketId target, List<TicketId> path, Set<TicketId> visited,
       Optional<UUID> batch) {
     if (path.contains(target)) {
-      throw new IllegalArgumentException("Dependency cycle " + path + " → " + target);
+      if (path.size() == 1) {
+        throw new IllegalArgumentException("A ticket cannot depend on itself (" + target + ").");
+      }
+      throw new IllegalArgumentException("Dependency cycle. Remove a link in "
+          + String.join(" → ", path.stream().map(TicketId::value).toList()) + " → " + target);
     }
     if (!visited.add(target)) {
       return;
@@ -96,9 +100,11 @@ public final class TicketDependencies {
   }
 
   Optional<String> deletionBlocker(TicketId target) {
-    final List<TicketId> dependents = board.indexed(board.locations::allIds).stream()
-        .filter(id -> list(id).contains(target)).toList();
+    final List<String> dependents = board.indexed(board.locations::activeIds).stream()
+        .filter(id -> list(id).contains(target))
+        .map(id -> board.at(id, board::metadata).title() + " (" + id + ")").toList();
     return dependents.isEmpty() ? batches.pending(target)
-        : Optional.of("Remove links from dependent tickets first " + dependents);
+        : Optional.of("Remove this prerequisite from " + String.join(", ", dependents)
+            + " before deleting it.");
   }
 }

@@ -70,8 +70,22 @@
       <code th:text="${ticket.id.value}"></code>
       <span th:if="${waiting != null or step != null}" th:text="${waiting ?: step}"></span>
     </div>
-    <p class="settings-note" th:if="${dependencyBlocks != null && dependencyBlocks.containsKey(ticket.id)}"
-       th:text="${dependencyBlocks.get(ticket.id)}"></p>
+    <div class="settings-note ticket-blockers"
+         th:if="${dependencyBlocks != null && dependencyBlocks.containsKey(ticket.id)}"
+         th:with="decision=${dependencyBlocks.get(ticket.id)}">
+      <span th:if="${decision.blockers.isEmpty()}" th:text="${decision.reason}"></span>
+      <th:block th:unless="${decision.blockers.isEmpty()}">
+        Waiting for
+        <ul>
+          <li th:each="blocker : ${decision.blockers}" th:with="name=${prerequisiteTitles.get(blocker.id)}">
+            <a th:if="${name != null}" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${blocker.id.value})}"
+               th:text="|${name} · ${blocker.id.value}|"></a>
+            <code th:unless="${name != null}" th:text="${blocker.id.value}"></code>
+            <span th:text="|· ${blocker.reason}|"></span>
+          </li>
+        </ul>
+      </th:block>
+    </div>
     <section class="ticket-input-preview" th:if="${attention != null}">
       <div class="ticket-halt">
         <h4 th:text="${attention.heading()}"></h4>

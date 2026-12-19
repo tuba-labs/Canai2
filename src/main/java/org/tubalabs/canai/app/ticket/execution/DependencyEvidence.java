@@ -66,8 +66,17 @@ record DependencyEvidence(TicketGitRepoStorage store) {
   }
 
   static final class Waiting extends RuntimeException {
+    private final TicketId id;
+    private final String reason;
+
     Waiting(TicketId id, String reason) {
       super(id + " · " + reason);
+      this.id = id;
+      this.reason = reason;
+    }
+
+    String reasonFor(TicketId target) {
+      return id.equals(target) ? reason : getMessage();
     }
   }
 }

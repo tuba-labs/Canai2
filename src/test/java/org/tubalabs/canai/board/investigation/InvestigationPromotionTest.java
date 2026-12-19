@@ -119,11 +119,37 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void createsOnlyTheMissingChainInOrderAndStopsAtPublishedReceipts() throws IOException {
+    final InvestigationStore chat = new InvestigationStore(checkout);
+    final InvestigationPromotion promotion = new InvestigationPromotion(chat, store);
+    final Selection third = selection(3, List.of(2));
+    final List<TicketId> chain = promotion.create(conversation(List.of(), List.of()), turn,
+        List.of(third), "reviewer");
+    assertThat(chain).hasSize(3);
+    assertThat(store.dependencies().list(chain.getFirst())).isEmpty();
+    assertThat(store.dependencies().list(chain.get(1))).containsExactly(chain.getFirst());
+    assertThat(store.dependencies().list(chain.getLast())).containsExactly(chain.get(1));
+    assertThat(chain).allSatisfy(id -> assertThat(store.description(id)).isEqualTo("Description"));
+    open();
+    final InvestigationStore restarted = new InvestigationStore(checkout);
+    final InvestigationPromotion next = new InvestigationPromotion(restarted, store);
+    final List<PromotionDbo> original = restarted.receipts.list(message);
+    final List<TicketId> last = next.create(conversation(original, List.of()), turn,
+        List.of(selection(4, List.of(2, 3))), "reviewer");
+    assertThat(last).hasSize(1);
+    assertThat(store.dependencies().list(last.getFirst()))
+        .containsExactlyInAnyOrder(chain.get(1), chain.getLast());
+    assertThat(restarted.receipts.list(message)).hasSize(4).containsAll(original);
+    assertThat(store.history().allIds()).hasSize(4);
+  }
+
+  @Test
   void validatesAllNumbersAndPermitsRemovingAnEdgeBeforePromotion() throws IOException {
     final InvestigationStore chat = new InvestigationStore(checkout);
     final InvestigationPromotion promotion = new InvestigationPromotion(chat, store);
     final Conversation conversation = conversation(List.of(), List.of());
-    for (final List<Selection> invalid : List.of(List.of(second), List.of(first, first),
+    for (final List<Selection> invalid : List.of(List.of(selection(2, List.of(0))),
+        List.of(first, first),
         List.of(first, selection(2, List.of(1, 1))), List.of(first, selection(2, List.of(2))))) {
       assertThatThrownBy(() -> promotion.create(conversation, turn, invalid, "reviewer"))
           .isInstanceOf(IllegalArgumentException.class);
@@ -155,9 +181,10 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
 
   private Conversation conversation(List<PromotionDbo> receipts, List<Selection> pending) {
     final PromptEngineChoice engine = PromptEngineChoice.from(ENGINE);
-    final List<Proposal> proposals = List.of(first, second).stream().map(item ->
-        new Proposal(item.title(), item.text(), engine, engine, List.of(), List.of(),
-            List.of(), item.dependsOn())).toList();
+    final List<Proposal> proposals = List.of(first, second, selection(3, List.of(2)),
+        selection(4, List.of())).stream().map(item ->
+            new Proposal(item.title(), item.text(), engine, engine, List.of(), List.of(),
+                List.of(), item.dependsOn())).toList();
     final InvestigationDbo header = new InvestigationDbo(investigation, "Review", false,
         CLOCK.instant(), CLOCK.instant());
     return new Conversation(header, List.of(new Turn(message, "", List.of(),
