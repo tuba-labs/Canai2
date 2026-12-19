@@ -91,6 +91,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -98,7 +99,9 @@ import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -1500,34 +1503,48 @@ class TicketRegistrationControllerTest {
         TicketPriority.MEDIUM, true, engine, engine));
     final TicketDbo running = store.tickets().saveTicket(initial.toBuilder()
         .status(TicketStatus.RUNNING).build());
+    final PromptReply.Questions reply = (PromptReply.Questions) new PromptContracts()
+        .forRequest(ReplyKind.DESIGN, List.of(), List.of()).validate(InterviewReplyFixture.REPLY);
     final TicketInputDbo round = store.input().request(running.id(), running.version(),
-        List.of("Which format?", "Who receives the export?"));
+        reply.questions());
     final List<TicketInputQuestionDbo> questions = store.inputQuestions().list(running.id(),
         round.id());
+    assertThat(questions).extracting(TicketInputQuestionDbo::question)
+        .containsExactlyElementsOf(reply.questions());
+    assertThat(questions).allMatch(question -> question.answer().isEmpty());
     final String ticket = "/r/interview/tickets/" + running.id();
     final String questionPath = ticket + "/input/" + round.id() + "/questions/";
     final String first = questionPath + questions.getFirst().id();
-    final String second = questionPath + questions.getLast().id();
+    final String second = questionPath + questions.get(1).id();
+    final String third = questionPath + questions.getLast().id();
     final String version = Long.toString(round.ticketVersion());
     final UUID evidence = UUID.randomUUID();
     final String evidenceAnswer = "CSV ${attachment:" + evidence + "}";
     mvc.perform(get("/r/interview/")).andExpect(content().string(
-        containsString("Interview - Questions (0/2)")));
+        containsString("Interview - Questions (0/3)")));
     final MvcResult form = mvc.perform(get(ticket)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Which format?")))
-        .andExpect(content().string(containsString("Who receives the export?")))
-        .andExpect(content().string(containsString("2 questions are blocking this ticket.")))
+        .andExpect(content().string(containsString("3 questions are blocking this ticket.")))
         .andExpect(content().string(containsString("Skip question")))
         .andExpect(content().string(matchesPattern(
             "(?s).*id=\"ticket-input\".*id=\"ticket-editor\".*")))
         .andExpect(content().string(not(containsString("Mark ready"))))
         .andExpect(content().string(containsString("action=\"" + first + "\"")))
-        .andExpect(content().string(containsString("action=\"" + second + "\""))).andReturn();
+        .andExpect(content().string(containsString("action=\"" + second + "\"")))
+        .andExpect(content().string(containsString("action=\"" + third + "\""))).andReturn();
+    final String html = form.getResponse().getContentAsString();
     final String advice = ticket + "/advice/" + round.id() + "?question=";
-    assertThat(form.getResponse().getContentAsString()).containsSubsequence(
-        "Which format?", advice + questions.getFirst().id(), "Ask AI", "</details>",
-        "action=\"" + first, "</form>", "Who receives the export?",
-        advice + questions.getLast().id(), "Ask AI", "</details>", "action=\"" + second);
+    final MarkdownRenderer markdown = new MarkdownRenderer();
+    int offset = 0;
+    for (final TicketInputQuestionDbo question : questions) {
+      final int start = html.indexOf("id=\"question-text-" + question.id() + "\"", offset);
+      assertThat(start).isNotNegative();
+      offset = html.indexOf("</form>", start);
+      assertThat(html.substring(start, offset)).containsSubsequence(
+          markdown.render(question.question()), advice + question.id(), "Ask AI", "</details>",
+          "action=\"" + questionPath + question.id() + "\"")
+          .containsPattern("<textarea[^>]*id=\"answer-" + question.id()
+              + "\"[^>]*>\\s*</textarea>");
+    }
     mvc.perform(withToken(multipart(first).file(new MockMultipartFile("attachments",
             "example.csv", "text/csv", new byte[]{1, 2})), form)
             .param("version", version).param("answer", evidenceAnswer)
@@ -1539,16 +1556,21 @@ class TicketRegistrationControllerTest {
         .contains(evidenceAnswer);
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer()).isEmpty();
     mvc.perform(get(ticket)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("One question is blocking this ticket.")));
+        .andExpect(content().string(containsString("2 questions are blocking this ticket.")));
     mvc.perform(get("/r/interview/"))
-        .andExpect(content().string(containsString("Interview - Questions (1/2)")))
+        .andExpect(content().string(containsString("Interview - Questions (1/3)")))
         .andExpect(content().string(not(containsString("ticket-ready-label"))));
     mvc.perform(withToken(post(second), form).param("version", version)
             .param("skip", "true").param("answer", "An unsaved draft"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
+    assertThat(store.input().current(running.id()).orElseThrow().readyToResume()).isFalse();
+    assertThat(store.inputQuestions().list(running.id(), round.id()).get(1).answer())
+        .contains("Use your best judgement.");
+    mvc.perform(withToken(post(third), form).param("version", version).param("answer", "Compact"))
+        .andExpect(redirectedUrl(ticket + "#ticket-input"));
     assertThat(store.input().current(running.id()).orElseThrow().readyToResume()).isTrue();
     assertThat(store.inputQuestions().list(running.id(), round.id()).getLast().answer())
-        .contains("Use your best judgement.");
+        .contains("Compact");
     final String readyVersion = Long.toString(store.metadata(running.id()).version());
     mvc.perform(withToken(post(first), form).param("version", readyVersion).param("answer", "JSON"))
         .andExpect(redirectedUrl(ticket + "#ticket-input"));
@@ -1562,7 +1584,7 @@ class TicketRegistrationControllerTest {
       assertThat(file.target()).contains(TicketAttachmentTarget.answer(questions.getFirst().id()));
     });
     mvc.perform(get("/r/interview/"))
-        .andExpect(content().string(containsString("Interview - Questions (2/2)")))
+        .andExpect(content().string(containsString("Interview - Questions (3/3)")))
         .andExpect(content().string(containsString("class=\"ticket-ready-label\">Ready")));
 
     final TicketInputDbo resumed = store.input().resume(running.id(), Long.parseLong(readyVersion),

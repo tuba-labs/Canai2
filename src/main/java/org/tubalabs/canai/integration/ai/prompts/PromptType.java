@@ -18,6 +18,14 @@ public enum PromptType {
   CANCEL,
   RELEASE_CANDIDATE;
 
+  boolean supportsBlockingQuestions() {
+    return switch (this) {
+      case DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+          REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
+      default -> false;
+    };
+  }
+
   public boolean reportsProgress() {
     return this == DESIGN || usesResourceLeases();
   }
