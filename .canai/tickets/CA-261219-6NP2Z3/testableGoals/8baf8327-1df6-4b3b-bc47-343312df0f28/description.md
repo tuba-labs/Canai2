@@ -1,0 +1,1 @@
+A completed, failed or cancelled harness run leaves no outstanding lease or queued acquisition after shutdown completes.

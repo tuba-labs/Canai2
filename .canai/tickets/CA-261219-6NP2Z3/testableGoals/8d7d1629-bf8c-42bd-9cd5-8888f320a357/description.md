@@ -1,0 +1,1 @@
+A controlled long-wait experiment records actual Codex token usage and model activity, demonstrates that waiting avoids repeated short polling cycles, and documents the configured MCP and harness timeout behaviour.

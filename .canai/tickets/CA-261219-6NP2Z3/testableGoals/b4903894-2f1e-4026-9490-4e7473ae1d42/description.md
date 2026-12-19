@@ -1,0 +1,1 @@
+An application-wide resource lease limit defaults to 1, persists across restarts and can be changed independently of worker parallelism.

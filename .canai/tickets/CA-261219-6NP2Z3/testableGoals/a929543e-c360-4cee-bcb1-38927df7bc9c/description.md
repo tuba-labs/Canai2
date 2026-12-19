@@ -1,0 +1,1 @@
+Competing acquisition requests across different boards receive capacity in FIFO order without exceeding the configured limit.

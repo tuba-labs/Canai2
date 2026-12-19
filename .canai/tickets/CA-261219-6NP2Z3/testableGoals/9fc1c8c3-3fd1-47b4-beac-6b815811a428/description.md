@@ -1,0 +1,1 @@
+A worker resumes after receiving a lease and releases it after both successful and failed resource-intensive operations.
