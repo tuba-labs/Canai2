@@ -1,9 +1,9 @@
 id: "CA-261219-XMG2XW"
-version: 3
+version: 4
 title: "Show context window usage after investigation answers and support manual compaction"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-19T14:19:06.2668107Z"
 responseVersion: 0

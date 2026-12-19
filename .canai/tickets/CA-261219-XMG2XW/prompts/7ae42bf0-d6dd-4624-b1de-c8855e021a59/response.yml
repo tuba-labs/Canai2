@@ -1,0 +1,13 @@
+ticketId: "CA-261219-XMG2XW"
+id: "7ae42bf0-d6dd-4624-b1de-c8855e021a59"
+successfullyCalled: true
+timestamp: "2026-12-19T15:47:47.4750966Z"
+tokenUse:
+  inputTokens: 12362422
+  cachedInputTokens: 12199371
+  outputTokens: 30080
+timing:
+  elapsedMs: 2943867
+  testMs: 704343
+  commandMs: 50995
+  modelMs: 664896
