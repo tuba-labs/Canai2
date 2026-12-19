@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -37,7 +38,8 @@ class BoardSynchronizationTest {
         instant -> new TicketId("CA-261128-ABC234"), mock(BoardSettingsManager.class),
         new TicketDocuments(), mock(ModelPricingService.class));
     final BoardHistory history = mock(BoardHistory.class);
-    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history);
+    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
+        new RestartAdmission());
     final BoardTicketProblems problems = new BoardTicketProblems(boards, knowledge, tickets,
         Optional.of(sync));
     final Path data = boards.boardCheckoutDirectory(one);

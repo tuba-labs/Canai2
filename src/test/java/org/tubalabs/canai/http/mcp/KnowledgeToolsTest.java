@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.board.registration.BoardRegistrationFixture;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -71,7 +72,8 @@ class KnowledgeToolsTest {
         new CanaiRuntimeDirectory(home.toString(), ""));
     final BoardBaseDbo board = BoardRegistrationFixture.register(boards, "one", "checkout");
     BoardRegistrationFixture.register(boards, "two", "checkout");
-    final BoardMcpAccess access = new BoardMcpAccess(boards, mock(ResourceLeaseManager.class));
+    final BoardMcpAccess access = new BoardMcpAccess(boards, mock(ResourceLeaseManager.class),
+        new RestartAdmission());
     final WebServerInitializedEvent started = mock(WebServerInitializedEvent.class);
     final WebServer listener = mock(WebServer.class);
     when(started.getWebServer()).thenReturn(listener);

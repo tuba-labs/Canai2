@@ -32,6 +32,36 @@ class McpUsageTest {
   Path runtime;
 
   @Test
+  void reloadsCountsFromTheInterveningOwnerBeforeRecordingAgain() {
+    final McpUsage first = open(START);
+    first.record("one", TOOL, MANAGED, START, true);
+    final McpUsage second = open(START.plusSeconds(1));
+    second.record("one", TOOL, INDEPENDENT, START, false);
+
+    first.start();
+    assertThat(first.read("one", TOOL).orElseThrow().calls()).isEqualTo(2);
+    first.record("one", TOOL, MANAGED, START, true);
+    assertThat(open(START).read("one", TOOL)).contains(new McpToolUsage(3, 2, 1, 2, 1,
+        3, 3, Optional.of(START), Optional.of(START), Optional.of(START)));
+  }
+
+  @Test
+  void retriesUnavailableTrackingOnlyAfterOwnership() throws IOException {
+    final McpUsage usage = create(START);
+    usage.record("one", TOOL, MANAGED, START, true);
+    final Path directory = runtime.resolve("mcp-usage");
+    assertThat(directory).doesNotExist();
+    Files.createDirectory(directory);
+    final Path tracking = Files.writeString(directory.resolve("tracking.yml"), "broken: [");
+    usage.start();
+    assertThat(usage.trackingStarted()).isEmpty();
+    Files.delete(tracking);
+    usage.record("one", TOOL, INDEPENDENT, START, true);
+    assertThat(usage.trackingStarted()).contains(START);
+    assertThat(usage.read("one", TOOL).orElseThrow().calls()).isOne();
+  }
+
+  @Test
   void keepsLifetimeCountsAndUtcWindowsAcrossRotationRestartAndLateCompletion() throws IOException {
     final McpUsage usage = open(START);
     assertThat(usage.read("one", TOOL)).contains(McpToolUsage.unused());
@@ -95,10 +125,14 @@ class McpUsageTest {
   }
 
   private McpUsage open(Instant time) {
-    final McpUsageStore store = new McpUsageStore(new CanaiRuntimeDirectory("", runtime.toString()),
-        new YamlSettingsStore(RepositoryYaml.builder().build()));
-    final McpUsage usage = new McpUsage(store, Clock.fixed(time, ZoneOffset.UTC));
+    final McpUsage usage = create(time);
     usage.start();
     return usage;
+  }
+
+  private McpUsage create(Instant time) {
+    final McpUsageStore store = new McpUsageStore(new CanaiRuntimeDirectory("", runtime.toString()),
+        new YamlSettingsStore(RepositoryYaml.builder().build()));
+    return new McpUsage(store, Clock.fixed(time, ZoneOffset.UTC));
   }
 }

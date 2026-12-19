@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.restart;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import java.util.Optional;
 import java.util.concurrent.CyclicBarrier;
@@ -19,6 +20,48 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 @Timeout(10)
 class RestartAdmissionTest {
   private final RestartAdmission admission = new RestartAdmission();
+
+  @Test
+  void preparesWithWritesOpenThenWaitsForTheFinalRequestAndLazyReads() throws Exception {
+    final Permit worker = admission.worker().orElseThrow();
+    final Permit synchronization = admission.background().orElseThrow();
+    final Permit first = admission.write().orElseThrow();
+    try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> preparing = executor.submit(() -> {
+        admission.prepare();
+        return null;
+      });
+      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      assertThat(admission.worker()).isEmpty();
+      assertThat(admission.background()).isEmpty();
+      final Permit ai = admission.interactive(Operation.REWRITE);
+      worker.close();
+      assertThat(admission.status().phase()).isEqualTo(Phase.AI);
+      final Permit later = admission.write().orElseThrow();
+      first.close();
+      ai.close();
+      assertThat(preparing.isDone()).isFalse();
+      synchronization.close();
+      preparing.get(2, TimeUnit.SECONDS);
+      final Permit read = admission.read().orElseThrow();
+      admission.request();
+      assertThat(admission.write()).isEmpty();
+      final Future<?> parked = executor.submit(() -> {
+        admission.seal();
+        return null;
+      });
+      assertThat(parked.isDone()).isFalse();
+      later.close();
+      assertThat(parked.isDone()).isFalse();
+      read.close();
+      parked.get(2, TimeUnit.SECONDS);
+      assertThat(admission.read()).isEmpty();
+      admission.open();
+      try (final Permit resumed = admission.write().orElseThrow()) {
+        assertThat(admission.status().phase()).isEqualTo(Phase.NORMAL);
+      }
+    }
+  }
 
   @Test
   void skipsEmptyPhasesAndNeverReopens() throws InterruptedException {

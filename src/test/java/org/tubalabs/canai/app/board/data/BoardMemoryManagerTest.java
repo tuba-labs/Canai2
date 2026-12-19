@@ -15,6 +15,7 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.board.registration.BoardRegistrationFixture;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -38,6 +39,9 @@ class BoardMemoryManagerTest {
       context.register(BoardMemoryManager.class);
       context.refresh();
       final BoardMemoryManager manager = context.getBean(BoardMemoryManager.class);
+      assertThat(boards.checkoutDirectory(first).resolveSibling(".knowledge-migrated"))
+          .doesNotExist();
+      context.publishEvent(new OwnershipAcquired(true));
 
       Files.delete(boards.checkoutDirectory(first).resolve(".canai/memories/setup.md"));
 
@@ -61,6 +65,12 @@ class BoardMemoryManagerTest {
           proposal.memory(), false));
       assertThat(manager.forBoard(first).getMemories()).contains(proposal);
       assertThat(manager.forBoard(second).getMemories()).doesNotContain(proposal);
+      Files.writeString(boards.boardCheckoutDirectory(first).resolve(".canai/memories/setup.md"),
+          "Setup\nUpdated during warm-up.");
+      context.publishEvent(new OwnershipAcquired(false));
+      assertThat(manager.suggestionsForBoard(first)).isNotSameAs(suggestions);
+      assertThat(manager.forBoard(first).find("setup.md").orElseThrow().memory())
+          .isEqualTo("Updated during warm-up.");
     }
   }
 

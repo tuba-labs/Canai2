@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -26,9 +27,11 @@ import org.springframework.boot.web.context.WebServerInitializedEvent;
 import org.springframework.boot.web.server.WebServer;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -50,7 +53,8 @@ class ManagedLeaseTest {
   private final ResourceLeaseManager leases = new ResourceLeaseManager(settings);
   private final BoardBaseDbo board = new BoardBaseDbo("team", "Team", "git", null);
   private final BoardBaseService boards = mock(BoardBaseService.class);
-  private final BoardMcpAccess access = new BoardMcpAccess(boards, leases);
+  private final RestartAdmission admission = new RestartAdmission();
+  private final BoardMcpAccess access = new BoardMcpAccess(boards, leases, admission);
   private final HarnessRunManager runs = new HarnessRunManager(settings, Optional.of(access));
   private final Harness harness = mock(Harness.class);
   private final HarnessRun process = mock(HarnessRun.class);
@@ -79,6 +83,35 @@ class ManagedLeaseTest {
       scope = authorized().orElseThrow();
       return process;
     });
+  }
+
+  @Test
+  void handoverTransfersOnlyLocalReadOnlyGrantsForTheSameRegistration() throws Exception {
+    final BoardMcpAccess replacement =
+        new BoardMcpAccess(boards, leases, new RestartAdmission());
+    final String external = "Bearer " + access.issue(board.id());
+    try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
+        UUID.randomUUID(), TIMEOUT).orElseThrow()) {
+      admission.prepare();
+      assertThat(writer.endpoint().getPort()).isEqualTo(8081);
+      final String bearer = "Bearer " + writer.token();
+      assertThat(access.authorize(board.id(), bearer).orElseThrow().origin())
+          .isEqualTo(Origin.MANAGED);
+      final Scope issued = access.authorize(board.id(), external).orElseThrow();
+      assertThat(issued.origin()).isEqualTo(Origin.INDEPENDENT);
+      admission.request();
+      admission.seal();
+      assertThatThrownBy(() -> access.issue(board.id())).isInstanceOf(NoSuchElementException.class);
+      replacement.importCredentials(access.exportCredentials());
+      assertThat(replacement.authorize(board.id(), bearer)).isEmpty();
+      assertThat(replacement.authorize("other", external)).isEmpty();
+      final Scope transferred = replacement.authorize(board.id(), external).orElseThrow();
+      assertThat(transferred).isEqualTo(issued);
+      assertThat(transferred.run()).isEmpty();
+      final BoardBaseDbo changed = board.toBuilder().gitPath("new").build();
+      when(boards.find(board.id())).thenReturn(Optional.of(changed));
+      assertThat(replacement.authorize(board.id(), external)).isEmpty();
+    }
   }
 
   @Test

@@ -1025,8 +1025,10 @@ class BoardTicketEngineTest {
     }
   }
 
-  @Test
-  void drainKeepsLeasesAliveUntilHarnessRepliesAreSavedAcrossBoards() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void drainKeepsLeasesAliveUntilHarnessRepliesAreSavedAcrossBoards(boolean managed)
+      throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
         .writeParallelism(Optional.of(2)).readOnlyParallelism(Optional.of(1)).build());
     final TicketGitRepoStorage first = tickets.forBoard(board);
@@ -1059,7 +1061,11 @@ class BoardTicketEngineTest {
             .isEqualTo(new TicketProgress.Estimate(PromptType.DESIGN, 55));
         final Instant heartbeat = first.leases().current(one).orElseThrow().heartbeat();
         final Future<?> stopped = waiter.submit(() -> {
-          drain.drain();
+          if (managed) {
+            drain.prepare();
+          } else {
+            drain.drain();
+          }
           return null;
         });
         await().atMost(Duration.ofSeconds(5))
@@ -1086,6 +1092,14 @@ class BoardTicketEngineTest {
         assertThat(first.leases().current(one)).isEmpty();
         assertThat(second.leases().current(two)).isEmpty();
         verify(run, never()).cancel();
+        if (managed) {
+          try (final RestartAdmission.Permit write = admission.write().orElseThrow()) {
+            engine.poll();
+            assertThat(first.leases().current(queued)).isEmpty();
+            verify(harness, times(2)).start(any());
+          }
+          drain.checkpoint();
+        }
         assertThat(admission.write()).isEmpty();
         final BoardTicketWorkflow resumed = spy(workflow);
         doAnswer(call -> null).when(resumed).run(any(), any());

@@ -1,6 +1,5 @@
 package org.tubalabs.canai.app.mcp;
 
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -11,8 +10,10 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 
 @Service
 @Slf4j
@@ -22,20 +23,30 @@ public final class McpUsage {
   private final Clock clock;
   private final Map<McpToolId, McpToolHistory> histories = new ConcurrentHashMap<>();
   private volatile Optional<Instant> started = Optional.empty();
+  private boolean retryStart;
 
   @Autowired
   McpUsage(McpUsageStore store) {
     this(store, Clock.systemUTC());
   }
 
-  @PostConstruct
+  @EventListener(OwnershipAcquired.class)
   synchronized void start() {
-    if (started.isEmpty()) {
-      try {
-        started = Optional.of(store.start(clock.instant()));
-      } catch (final IOException | RuntimeException e) {
-        log.warn("Could not open MCP usage tracking.");
-      }
+    // A previous owner may have updated the totals while this instance was parked.
+    histories.clear();
+    try {
+      started = Optional.of(store.start(clock.instant()));
+      retryStart = false;
+    } catch (final IOException | RuntimeException e) {
+      started = Optional.empty();
+      retryStart = true;
+      log.warn("Could not open MCP usage tracking.");
+    }
+  }
+
+  private synchronized void retryFailedStart() {
+    if (retryStart) {
+      start();
     }
   }
 
@@ -47,7 +58,7 @@ public final class McpUsage {
       boolean success) {
     try {
       if (started.isEmpty()) {
-        start();
+        retryFailedStart();
       }
       if (started.isPresent()) {
         history(board, name).record(invocation, origin, success);
