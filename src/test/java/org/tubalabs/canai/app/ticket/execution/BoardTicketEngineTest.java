@@ -63,6 +63,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -124,6 +125,7 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
+import org.tubalabs.canai.tools.RepositoryYaml;
 
 class BoardTicketEngineTest {
   private static final EngineChoice ENGINE = new EngineChoice("fixture", null, null);
@@ -210,7 +212,8 @@ class BoardTicketEngineTest {
     prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, new PromptContracts(), harnesses);
     runs = new HarnessRunManager(settings);
-    runner = new TicketHarnessRunner(harnesses, runtime, boards, progress, runs);
+    runner = new TicketHarnessRunner(harnesses, runtime, boards, progress, runs,
+        new TicketSessionStore(runtime, RepositoryYaml.builder().build()));
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts, runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
     hooks = spy(new TicketStageHooks(createHookSettings(boards), settings,
@@ -399,6 +402,10 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final TicketPromptExchange exchange = store.prompts().history(id).getFirst();
+    assertThat(round.originatingExchange()).contains(exchange.request().id());
+    assertThat(round.sourceRevision()).contains(BASE);
+    assertThat(exchange.response().orElseThrow().sessionId()).isPresent();
     store.input().answer(id, round.ticketVersion(), round.id(), "Europe");
     run(next(""));
 
@@ -1837,7 +1844,8 @@ class BoardTicketEngineTest {
       @Override
       public CompletionStage<HarnessResult> completion() {
         return CompletableFuture.completedFuture(
-            new HarnessResult(reply, Optional.empty(), Optional.empty()));
+            new HarnessResult(reply, Optional.empty(), Optional.empty(),
+                reply.equals(QUESTION) ? Optional.of(UUID.randomUUID()) : Optional.empty()));
       }
 
       @Override

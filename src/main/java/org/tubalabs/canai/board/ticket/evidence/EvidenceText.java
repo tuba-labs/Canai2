@@ -3,7 +3,7 @@ package org.tubalabs.canai.board.ticket.evidence;
 import java.util.regex.Pattern;
 
 /** Filter entire fields before matching or dividing evidence into pages. */
-final class EvidenceText {
+public final class EvidenceText {
   private static final Pattern PRIVATE_KEY = Pattern.compile(
       "(?is)-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|\\z)");
   private static final Pattern CREDENTIAL = Pattern.compile(
@@ -22,7 +22,7 @@ final class EvidenceText {
   private EvidenceText() {
   }
 
-  static String safe(String value) {
+  public static String safe(String value) {
     final String text = PRIVATE_KEY.matcher(value).replaceAll("[redacted]");
     return CREDENTIAL.matcher(text).replaceAll("[redacted]");
   }

@@ -130,12 +130,7 @@ public final class InvestigationStore {
   }
 
   public Conversation read(UUID id) throws IOException {
-    final InvestigationDbo item = header(id);
-    final List<Turn> turns = new ArrayList<>();
-    for (final TurnDbo turn : messages.list(id)) {
-      turns.add(messages.read(turn));
-    }
-    return new Conversation(item, List.copyOf(turns));
+    return messages.read(header(id));
   }
 
   public TurnDbo begin(Conversation chat, Kind kind, String text,

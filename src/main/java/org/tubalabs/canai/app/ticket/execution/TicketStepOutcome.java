@@ -15,7 +15,9 @@ final class TicketStepOutcome {
   static void park(TicketExecution execution, Result result) {
     switch (result.reply()) {
       case PromptReply.Questions questions -> execution.owned(() -> execution.store().input()
-          .request(execution.id(), execution.ticket().version(), questions.questions()));
+          .request(execution.id(), execution.ticket().version(), questions.questions(),
+              Optional.of(result.request().id()), result.diagnostics().source(),
+              result.diagnostics().target()));
       case PromptReply.Failure failure -> {
         final String explanation = failure.reason()
             + (failure.progress().isBlank() ? "" : "\n\n" + failure.progress());

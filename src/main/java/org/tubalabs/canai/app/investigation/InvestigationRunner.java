@@ -28,7 +28,6 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
-import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -81,7 +80,7 @@ class InvestigationRunner {
         logs.directory(board, turn.investigationId()).resolve(latest.attempt().id().toString()),
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
-    final HarnessResult result = invoke(board, harness, request, updates.discard());
+    final HarnessResult result = runs.converse(board, harness, request, updates.discard());
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {
@@ -107,22 +106,6 @@ class InvestigationRunner {
     }
     return settings.loadTicketDefaults(board).suggestedDesignEngine()
         .orElseThrow(() -> new AgentException("Choose a Design engine."));
-  }
-
-  private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request,
-      Runnable discard) {
-    if (Thread.currentThread().isInterrupted()) {
-      throw new AgentException("Investigation stopped.");
-    }
-    final HarnessRun run = runs.start(harness, request, board, Optional.empty());
-    try {
-      return HarnessRun.await(run, harness.runTimeout());
-    } catch (final AgentException e) {
-      discard.run();
-      run.cancel();
-      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
-      throw e;
-    }
   }
 
   private static String instructions(Kind kind, String text) {

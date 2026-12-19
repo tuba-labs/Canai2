@@ -271,9 +271,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   boolean currentReply(TicketId id, UUID exchange) {
+    return originatingReply(id, exchange).isPresent();
+  }
+
+  public Optional<TicketPromptExchange> originatingReply(TicketId id, UUID exchange) {
     return prompts.latestForStep(id).filter(item -> item.request().id().equals(exchange))
-        .filter(this::inCurrentStep).flatMap(TicketPromptExchange::response)
-        .filter(TicketPromptExchange.Response::successfullyCalled).isPresent();
+        .filter(this::inCurrentStep).filter(item -> item.response()
+            .filter(TicketPromptExchange.Response::successfullyCalled).isPresent());
   }
 
   private boolean inCurrentStep(TicketPromptExchange exchange) {

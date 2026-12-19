@@ -12,6 +12,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition advicePrompt() {
+    return new PromptDefinition(PromptType.ADVICE, ReplyKind.INVESTIGATION);
+  }
+
+  @Bean
   PromptDefinition investigationPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION);
   }

@@ -95,9 +95,9 @@ public class CodexHarness implements Harness {
     }
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
-      if (request.access() == Access.READ_ONLY && request.responseText().isPresent()
-          && request.thread().filter(thread -> thread.fork()).isEmpty()) {
-        final Process process = cli.appServer().directory(request.workspace().toFile())
+      if (request.access() == Access.READ_ONLY && request.responseText().isPresent()) {
+        final Process process = request.mcp().map(cli::appServer).orElseGet(cli::appServer)
+            .directory(request.workspace().toFile())
             .redirectError(files.stderr().toFile()).start();
         return new CodexServerRun(process, files, json, request, () -> launch(request, files));
       }

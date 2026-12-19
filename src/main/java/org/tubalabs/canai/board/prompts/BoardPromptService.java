@@ -66,6 +66,13 @@ public final class BoardPromptService implements PromptGeneratorService {
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    if (type == PromptType.ADVICE && input instanceof PromptInput.Advice advice) {
+      return assemble(template, Map.of("blocker", advice.blocker(), "message", advice.message()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
+      throw new IllegalArgumentException("Advice requires a specific blocker and message.");
+    }
     final boolean proposals = kind == ReplyKind.INVESTIGATION_TO_TICKETS;
     if (kind == ReplyKind.INVESTIGATION || proposals) {
       if (!(input instanceof PromptInput.Investigation conversation)) {

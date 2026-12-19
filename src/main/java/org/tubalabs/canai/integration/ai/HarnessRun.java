@@ -21,6 +21,9 @@ public interface HarnessRun {
       Thread.currentThread().interrupt();
       throw new AgentException("Harness execution interrupted.", e);
     } catch (final ExecutionException | CancellationException e) {
+      if (e.getCause() instanceof ForkUnavailableException rejected) {
+        throw rejected;
+      }
       throw new AgentException("Harness execution failed.", e);
     } catch (final TimeoutException e) {
       throw new AgentException(

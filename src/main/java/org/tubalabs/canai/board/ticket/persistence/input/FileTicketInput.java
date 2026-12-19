@@ -70,7 +70,8 @@ public final class FileTicketInput implements TicketInputService {
   }
 
   @Override
-  public TicketInputDbo request(TicketId ticket, long version, List<String> questions) {
+  public TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
     final List<String> texts = List.copyOf(questions);
     return board.at(ticket, path -> {
       final TicketMetadata metadata = running(path, version);
@@ -78,10 +79,13 @@ public final class FileTicketInput implements TicketInputService {
       if (previous.filter(stored -> pending(metadata, stored.round())).isPresent()) {
         throw conflict();
       }
-      final long sequence = previous.map(stored -> stored.round().sequence()).orElse(0L);
-      final TicketInputDbo round = new TicketInputDbo(ticket, UUID.randomUUID(),
-          Math.incrementExact(sequence), version, metadata.ticketSubState(), texts.size(),
-          State.AWAITING_ANSWERS, Optional.of(board.now()), Optional.empty());
+      final long sequence = Math.incrementExact(previous.map(item -> item.round().sequence())
+          .orElse(0L));
+      final UUID id = originatingExchange.map(exchange ->
+          TicketInputDbo.roundId(ticket, sequence, exchange)).orElseGet(UUID::randomUUID);
+      final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
+          metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
+          Optional.empty(), originatingExchange, source, target);
       final List<TicketInputQuestionDbo> items = new ArrayList<>();
       for (int index = 0; index < texts.size(); index++) {
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,

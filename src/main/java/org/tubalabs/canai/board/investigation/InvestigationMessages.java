@@ -27,6 +27,14 @@ final class InvestigationMessages {
   private final PromotionReceipts receipts;
   private final PromotionAttempts attempts;
 
+  Conversation read(InvestigationDbo item) throws IOException {
+    final List<Turn> turns = new ArrayList<>();
+    for (final TurnDbo turn : list(item.id())) {
+      turns.add(read(turn));
+    }
+    return new Conversation(item, List.copyOf(turns));
+  }
+
   List<TurnDbo> list(UUID id) throws IOException {
     final List<TurnDbo> result = new ArrayList<>();
     for (final Path dir : files.children(files.home(id).resolve("messages"))) {

@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.ticket.input;
 
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,7 +24,10 @@ public record TicketInputDbo(
     int questionCount,
     @NonNull State state,
     Optional<OffsetDateTime> requestedAt,
-    Optional<OffsetDateTime> resumedAt) implements TicketChild {
+    Optional<OffsetDateTime> resumedAt,
+    Optional<UUID> originatingExchange,
+    Optional<String> sourceRevision,
+    Optional<String> targetRevision) implements TicketChild {
   public TicketInputDbo {
     if (sequence < 1 || ticketVersion < 1 || questionCount < 1) {
       throw new IllegalArgumentException("Invalid interview round.");
@@ -31,12 +35,21 @@ public record TicketInputDbo(
     TicketFields.state(TicketStatus.RUNNING, step);
     requestedAt = Objects.requireNonNullElse(requestedAt, Optional.empty());
     resumedAt = Objects.requireNonNullElse(resumedAt, Optional.empty());
+    originatingExchange = Objects.requireNonNullElse(originatingExchange, Optional.empty());
+    sourceRevision = Objects.requireNonNullElse(sourceRevision, Optional.empty());
+    targetRevision = Objects.requireNonNullElse(targetRevision, Optional.empty());
   }
 
   public TicketInputDbo(TicketId ticketId, UUID id, long sequence, long ticketVersion,
       Optional<TicketSubState> step, int questionCount, State state) {
     this(ticketId, id, sequence, ticketVersion, step, questionCount, state,
-        Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+  }
+
+  /** Bind the round to its attempt even when successive replies ask identical questions. */
+  public static UUID roundId(TicketId ticket, long sequence, UUID exchange) {
+    return UUID.nameUUIDFromBytes(("interview:" + ticket + ":" + sequence + ":" + exchange)
+        .getBytes(StandardCharsets.UTF_8));
   }
 
   public boolean readyToResume() {
