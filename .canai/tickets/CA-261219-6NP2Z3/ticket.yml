@@ -1,5 +1,5 @@
 id: "CA-261219-6NP2Z3"
-version: 4
+version: 5
 title: "Coordinate resource-intensive builds, tests and runtimes across parallel workers\
   \ using MCP leases"
 priority: "MEDIUM"
@@ -15,7 +15,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "MAX"
-ready: true
+ready: false
 skipDesign: false
 created: "2026-12-19T02:42:19.7075097Z"
 responseVersion: 0
