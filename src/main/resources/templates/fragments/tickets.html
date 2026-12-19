@@ -30,8 +30,8 @@
         th:if="${stage == 'MANUAL_TEST'}"
         th:action="@{/r/{id}/tickets/approve-all(id=${board.id})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <button class="secondary-action" type="submit"
-            title="Mark unanswered goals on checked tickets as Yes">Approve all</button>
+    <button class="secondary-action" type="submit" disabled
+            title="Review and approve goals on checked tickets">Approve all</button>
     <a class="secondary-action" th:if="${activeRelease == null}"
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       Release Candidate
@@ -129,7 +129,11 @@
         <span th:unless="${card != null}" title="Goal results unavailable">—</span>
         <input type="checkbox" autocomplete="off" form="approve-tests" name="selected"
                th:value="|${ticket.id.value}:${ticket.responseVersion}|"
-               th:attr="aria-label=|Select ticket ${ticket.id.value}|">
+               th:disabled="${card == null}"
+               th:attr="aria-label=|Select ticket ${ticket.id.value}|,
+                        data-revision=${card?.goals?.revision},
+                        data-unapproved=${card?.goals?.unapproved()},
+                        data-replacements=${card?.goals?.replacements}">
       </div>
       <input th:unless="${manual}" type="checkbox" autocomplete="off" hidden
              form="todo-actions" name="selected" th:value="|${ticket.id.value}:${ticket.version}|"

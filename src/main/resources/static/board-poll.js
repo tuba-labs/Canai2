@@ -1,4 +1,5 @@
-import { frozen } from "./restart.js";
+import { frozen, mutate } from "./restart.js";
+import { setupTestApproval } from "./test-approval.js";
 import { setupRunningToggle } from "./board-layout.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { investigationColumn } from "./investigation-visibility.js";
@@ -6,6 +7,7 @@ import { investigationColumn } from "./investigation-visibility.js";
 const board = document.querySelector("main[data-board-id]");
 const applyRunningVisibility = setupRunningToggle(board);
 const applyTicketSelection = setupTicketSelection(board);
+setupTestApproval(board, mutate);
 const column = investigationColumn(board);
 column.render(board);
 const warning = document.getElementById("board-poll-warning");
