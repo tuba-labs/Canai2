@@ -1,42 +1,47 @@
 package org.tubalabs.canai.app.ticket.advice;
 
-import java.nio.file.Path;
-import java.time.Duration;
+import java.io.IOException;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Consumer;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.tubalabs.canai.app.ai.HarnessRunManager;
+import lombok.experimental.Accessors;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.ticket.advice.BlockerPrompt.Request;
-import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
-import org.tubalabs.canai.board.ticket.advice.BlockerMessages;
-import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
-import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.board.investigation.AdviceStore;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.TurnDbo;
+import org.tubalabs.canai.board.ticket.advice.AdviceContext;
+import org.tubalabs.canai.board.ticket.advice.AdviceTopic;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
-import org.tubalabs.canai.integration.ai.HarnessRequest;
-import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Answer;
 
-@Slf4j
+/** Holds admission until the worker and any interrupted harness have actually stopped. */
 @RequiredArgsConstructor
-final class AdviceRun {
-  private final BlockerMessages messages;
-  private final BlockerMessageDbo saved;
-  private final Request request;
-  private final HarnessRunManager runs;
-  private final AdviceThreads threads;
+@Accessors(fluent = true)
+final class AdviceRun implements AutoCloseable {
+  private final BoardBaseDbo board;
+  private final AdviceTopic topic;
+  private final AdviceStore store;
+  @Getter
+  private final Conversation chat;
+  private final AdviceSession session;
+  private final AdviceContext context;
+  private final AdviceRunner runner;
+  private final Permit permit;
+  private final Runnable release;
   private volatile HarnessProgress progress;
-  private volatile HarnessRun run;
+  private volatile HarnessRun harness;
 
   HarnessProgress progress() {
-    final HarnessRun current = run;
+    final HarnessRun current = harness;
     final HarnessProgress latest = progress;
     if (current == null) {
       return latest == null
-          ? new HarnessProgress(OptionalInt.empty(), "Waiting for the Design engine…") : latest;
+          ? new HarnessProgress(OptionalInt.empty(), "Waiting for the advice engine…") : latest;
     }
     if (latest == null) {
       return new HarnessProgress(current.progress(), "Thinking…");
@@ -45,38 +50,39 @@ final class AdviceRun {
         : new HarnessProgress(current.progress(), latest.message());
   }
 
-  void execute(BoardBaseDbo board, Path checkout, Path logs) {
-    Optional<HarnessResult> result = Optional.empty();
-    Optional<String> answer = Optional.empty();
-    Optional<String> error = Optional.empty();
+  Conversation execute(Consumer<HarnessProgress> updates) throws IOException {
+    final Conversation.Turn turn = chat.turns().getLast();
     try {
-      final HarnessRequest input = new HarnessRequest(request.choice(), saved.prompt(), checkout,
-          logs.resolve(saved.id().toString()), HarnessRequest.Access.READ_ONLY,
-          update -> progress = update, request.thread());
-      final HarnessResult reply = invoke(board, input);
-      result = Optional.of(reply);
-      final Answer validated = (Answer) request.prompt().validateReply(reply.response());
-      reply.threadId().ifPresent(id -> threads.remember(board.id(), saved, request.thread(), id));
-      answer = Optional.of(EvidenceText.safe(validated.answer()));
-    } catch (final RuntimeException failure) {
-      log.warn("Advice request {} failed ({})", saved.id(), failure.getClass().getSimpleName());
-      error = Optional.of(failure instanceof InvalidPromptReplyException
-          ? "The AI returned an invalid reply. Send a new message to try again."
-          : "Advice failed. Check the Design engine and run log before trying again.");
-    }
-    Thread.interrupted();
-    messages.finish(saved, result, answer, error);
-  }
-
-  private HarnessResult invoke(BoardBaseDbo board, HarnessRequest input) {
-    final Duration timeout = request.harness().runTimeout();
-    run = runs.start(request.harness(), input, board, Optional.empty());
-    try {
-      return HarnessRun.await(run, timeout);
-    } catch (final AgentException failure) {
-      run.cancel();
-      run.completion().handle((reply, cause) -> null).toCompletableFuture().join();
+      runner.run(board, topic, store, turn, session, context, new AdviceRunner.Updates(report -> {
+        progress = report;
+        updates.accept(report);
+      }, started -> harness = started));
+    } catch (final IOException | RuntimeException failure) {
+      fail(turn.message(), failure);
       throw failure;
     }
+    return store.read().orElseThrow();
+  }
+
+  private void fail(TurnDbo turn, Exception failure) {
+    final boolean interrupted = Thread.interrupted();
+    try {
+      final String error = failure instanceof InvalidPromptReplyException
+          ? "The AI returned an invalid reply." : "Advice failed. Check engine settings and logs.";
+      store.exchanges().finish(turn, interrupted ? Status.STOPPED : Status.FAILED,
+          Optional.empty(), Optional.of(interrupted ? "Advice interrupted." : error));
+    } catch (final IOException | RuntimeException e) {
+      failure.addSuppressed(e);
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  @Override
+  public void close() {
+    release.run();
+    permit.close();
   }
 }

@@ -150,7 +150,10 @@ class PromptSettingsControllerTest {
   void requiresTheSessionAndRegisteredPrompt(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(APP).param("type", TYPE.name()).param("choice", "KEEP").param("revision", "x"))
         .andExpect(status().isForbidden());
-    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isNotFound());
+    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("investigation-v1")))
+        .andExpect(content().string(containsString("value=\"${blocker}\"")));
+    mvc.perform(get(APP).param("type", "MEMORY_CHOICE")).andExpect(status().isNotFound());
     mvc.perform(get("/r/unknown/settings/prompts")).andExpect(status().isNotFound());
   }
 

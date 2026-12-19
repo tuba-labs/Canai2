@@ -31,6 +31,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
@@ -54,7 +55,7 @@ class CodexServerRunTest {
         AIEffort.EXTRA_HIGH);
     request = new HarnessRequest(choice, "Follow up\né", root, root.resolve("logs"),
         HarnessRequest.Access.READ_ONLY, update -> progress.add(update.message()),
-        thread.map(id -> new HarnessThread(id, false)),
+        thread.map(id -> new HarnessThread(id, mode.startsWith("server-fork"))),
         Optional.of((id, delta) -> deltas.add(id + ":" + delta)));
     response = request.runDirectory().resolve("response.txt");
     when(cli.appServer()).thenReturn(FixtureCodex.command(mode, request.runDirectory()));
@@ -153,6 +154,46 @@ class CodexServerRunTest {
         .hasRootCauseInstanceOf(CancellationException.class);
     assertThat(Files.readAllLines(root.resolve("logs/requests"))).last().asString()
         .contains("turn/interrupt", THREAD.toString(), "current");
+  }
+
+  @Test
+  void forksReadOnlyAndChargesOnlyTheNewTurn() throws Exception {
+    final UUID original = UUID.randomUUID();
+    final HarnessRun run = start("server-fork", Optional.of(original));
+    final HarnessResult result = HarnessRun.await(run, Duration.ofSeconds(8));
+    assertThat(result.threadId()).contains(THREAD);
+    assertThat(result.usage()).contains(new TokenUsage(40, OptionalLong.of(12), 13));
+    final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
+    assertThat(requests.get(2)).contains("thread/fork", original.toString(), "read-only", "never");
+    assertThat(requests.get(3)).contains("turn/start", THREAD.toString(), "readOnly")
+        .doesNotContain(original.toString());
+  }
+
+  @Test
+  void reportsMissingForkOnlyBeforeSubmission() throws Exception {
+    final HarnessRun run = start("server-fork-missing", Optional.of(UUID.randomUUID()));
+    assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
+        .isInstanceOf(ForkUnavailableException.class);
+    assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
+    verify(cli, never()).process(eq(request), eq(response), anyList());
+  }
+
+  @Test
+  void uncertainForkedTurnCannotFallBackToAnotherSubmission() throws Exception {
+    final HarnessRun run = start("server-fork-disconnect", Optional.of(UUID.randomUUID()));
+    assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
+        .isExactlyInstanceOf(AgentException.class);
+    assertThat(Files.readAllLines(root.resolve("logs/requests")))
+        .filteredOn(line -> line.contains("turn/start")).hasSize(1);
+    verify(cli, never()).process(eq(request), eq(response), anyList());
+  }
+
+  @Test
+  void neverSubmitsToTheOriginalWhenForkReturnsTheSameIdentity() throws Exception {
+    final HarnessRun run = start("server-fork", Optional.of(THREAD));
+    assertThatThrownBy(() -> HarnessRun.await(run, Duration.ofSeconds(5)))
+        .isExactlyInstanceOf(AgentException.class);
+    assertThat(Files.readString(root.resolve("logs/requests"))).doesNotContain("turn/start");
   }
 
   @Test

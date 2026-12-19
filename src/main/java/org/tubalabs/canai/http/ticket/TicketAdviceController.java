@@ -24,7 +24,6 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.advice.AdviceConversation;
 import org.tubalabs.canai.app.ticket.advice.BlockerChat;
 import org.tubalabs.canai.board.ticket.advice.AdviceSubject;
-import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
@@ -85,7 +84,7 @@ class TicketAdviceController {
             .map(report -> report.percent().getAsInt()).orElse(null)));
   }
 
-  private Message message(BlockerMessageDbo row, boolean running) {
+  private Message message(AdviceConversation.Message row, boolean running) {
     final String error = row.pending() && !running
         ? "Advice was interrupted. Send another message to continue." : row.error().orElse("");
     return new Message(row.message(), row.answer().map(markdown::render).orElse(""), error);

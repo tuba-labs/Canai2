@@ -43,10 +43,15 @@ public final class TicketConversationLookup {
   private Optional<Origin> lookup(BoardBaseDbo board, TicketId ticket, TicketBlocker blocker,
       Optional<UUID> question) throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
+    return exchange(store, ticket, blocker, question).map(exchange ->
+        new Origin(board.id(), exchange.request(), sessions.verified(board.id(), exchange)));
+  }
+
+  /** Resolve the exchange alongside the blocker's other evidence under the same ticket lock. */
+  public Optional<TicketPromptExchange> exchange(TicketGitRepoStorage store, TicketId ticket,
+      TicketBlocker blocker, Optional<UUID> question) {
     try {
-      return store.readConsistently(ticket, () -> resolve(store, ticket, blocker, question)
-          .map(exchange -> new Origin(board.id(), exchange.request(),
-              sessions.verified(board.id(), exchange))));
+      return store.readConsistently(ticket, () -> resolve(store, ticket, blocker, question));
     } catch (final NoSuchElementException | TicketDataException | InvalidPromptReplyException e) {
       // A deleted ticket or inconsistent evidence cannot identify a conversation.
       return Optional.empty();

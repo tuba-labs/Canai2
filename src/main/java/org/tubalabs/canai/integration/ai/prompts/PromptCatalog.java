@@ -16,6 +16,7 @@ public final class PromptCatalog {
   private final Map<PromptType, PromptTemplate> defaults = new EnumMap<>(PromptType.class);
 
   private final String investigation;
+  private final String advice;
   private final String investigationProgress;
   private final String communication;
   private final String blockingQuestions;
@@ -25,6 +26,7 @@ public final class PromptCatalog {
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
     investigation = shared("investigation");
+    advice = shared("advice");
     investigationProgress = shared("investigation-progress");
     communication = shared("communication");
     blockingQuestions = shared("blocking-questions");
@@ -52,6 +54,9 @@ public final class PromptCatalog {
   }
 
   public String instructions(PromptType type) {
+    if (type == PromptType.ADVICE) {
+      return investigation + "\n\n" + advice + "\n\n" + investigationProgress;
+    }
     if (type == PromptType.INVESTIGATION || type == PromptType.INVESTIGATION_TO_TICKETS) {
       return investigation + "\n\n" + investigationProgress;
     }

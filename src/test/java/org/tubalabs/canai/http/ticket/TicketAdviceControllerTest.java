@@ -43,7 +43,11 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.advice.TicketAdviceService;
+import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -69,6 +73,7 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
@@ -85,6 +90,8 @@ class TicketAdviceControllerTest {
   HarnessRegistry harnesses;
   @Autowired
   MockMvc mvc;
+  @Autowired
+  TicketAdviceService advice;
   private final MockHttpSession session = new MockHttpSession();
   private final Harness harness = mock(Harness.class);
   private final LinkedBlockingQueue<Pending> requests = new LinkedBlockingQueue<>();
@@ -157,6 +164,7 @@ class TicketAdviceControllerTest {
     assertThat(first.input().prompt()).contains("Which format?", "Export game scores",
         "Recommend an answer", "Skip question", "Checking callers")
         .doesNotContain("Who receives the export?", "acquire_resource_lease(");
+    await().untilAsserted(() -> mvc.perform(get(url)).andExpect(jsonPath("$.percent").value(20)));
     first.input().progress().accept(new HarnessProgress(OptionalInt.of(35), "Checking formats"));
     mvc.perform(get(url)).andExpect(jsonPath("$.percent").value(35))
         .andExpect(jsonPath("$.status").value("Checking formats"));
@@ -164,24 +172,72 @@ class TicketAdviceControllerTest {
     mvc.perform(get(other)).andExpect(jsonPath("$.history").isEmpty());
     final UUID thread = UUID.randomUUID();
     first.reply("{\"answer\":\"**CSV** <script>alert(1)</script>\"}", thread);
-    final BlockerMessageDbo saved = finished(subject);
-    assertThat(saved.prompt()).isEqualTo(first.input().prompt());
+    final Conversation.Turn saved = finished(subject);
+    final Path attempt = store.checkout().resolve(CanaiDirectory.NAME).resolve("advice")
+        .resolve(subject.topic().conversation(board.id()).toString()).resolve("messages")
+        .resolve(saved.message().id().toString()).resolve("attempts")
+        .resolve(saved.attempt().id().toString());
+    assertThat(Files.readString(attempt.resolve("prompt.md"))).isEqualTo(first.input().prompt());
     mvc.perform(get(url)).andExpect(jsonPath("$.running").value(false))
         .andExpect(jsonPath("$.history[0].html", containsString("<strong>CSV</strong>")))
         .andExpect(jsonPath("$.history[0].html", containsString("&lt;script&gt;")))
         .andExpect(jsonPath("$.history[0].prompt").doesNotExist());
     ask(url, "empty", "Stale").andExpect(status().isConflict());
-    ask(url, saved.id() + "-finished", "Why?").andExpect(status().isOk());
+    ask(url, saved.message().id() + "-finished", "Why?").andExpect(status().isOk());
     final Pending followUp = requests.poll(5, TimeUnit.SECONDS);
     assertThat(followUp.input().thread()).contains(new HarnessThread(thread, false));
     assertThat(followUp.input().prompt()).contains("Why?").doesNotContain("Recommend an answer");
     followUp.reply("{\"answer\":\"Easy to import.\"}", thread);
-    assertThat(finished(subject).answer()).contains("Easy to import.");
+    assertThat(finished(subject).answer()).isEqualTo("Easy to import.");
     mvc.perform(get(url)).andExpect(jsonPath("$.history.length()").value(2));
     assertThat(store.inputQuestions().list(id, round.id())).isEqualTo(questions);
     assertThat(store.metadata(id)).isEqualTo(ticket.metadata());
     assertThat(store.prompts().history(id)).isEmpty();
     assertThat(investigations.list(board)).isEmpty();
+  }
+
+  @Test
+  void forksTheOwnedWorkerThenResumesOnlyTheAdviceThread(@Autowired TicketSessionStore sessions)
+      throws Exception {
+    final EngineChoice codex = new EngineChoice("codex", null, null);
+    when(harnesses.find("codex")).thenReturn(Optional.of(harness));
+    final UUID original = UUID.randomUUID();
+    final String reply = """
+        {"outcome":"needs_input","questions":["Which format?"],"progress":"Waiting"}
+        """;
+    final TicketPromptRequestDbo worker = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        codex, "private worker prompt", Optional.empty());
+    sessions.record(board.id(), worker, new HarnessResult(reply, Optional.empty(),
+        Optional.empty(), Optional.of(original)));
+    store.promptResponses().record(new TicketPromptResponseDbo(id, worker.id(), true, reply,
+        worker.timestamp(), Optional.empty(), Optional.empty(), Optional.of(original.toString())));
+    final String source = "c".repeat(40);
+    final TicketInputDbo round = store.input().request(id, ticket.version(),
+        List.of("Which format?"), Optional.of(worker.id()), Optional.of(source), Optional.empty());
+    final UUID question = store.inputQuestions().list(id, round.id()).getFirst().id();
+    final AdviceSubject subject = new AdviceSubject(id, round.id(), Optional.of(question));
+    final String url = base + round.id() + "?question=" + question;
+    ask(url, "empty", "Recommend one").andExpect(status().isOk());
+    final Pending first = requests.poll(5, TimeUnit.SECONDS);
+    assertThat(first.input().choice()).isEqualTo(codex);
+    assertThat(first.input().thread()).contains(new HarnessThread(original, true));
+    assertThat(first.input().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.input().prompt()).contains("Which format?", source, "Recommend one")
+        .doesNotContain("private worker prompt");
+    final UUID independent = UUID.randomUUID();
+    first.reply("{\"answer\":\"CSV\"}", independent);
+    final Conversation.Turn saved = finished(subject);
+    ask(url, saved.message().id() + "-finished", "Why?").andExpect(status().isOk());
+    final Pending followUp = requests.poll(5, TimeUnit.SECONDS);
+    assertThat(followUp.input().thread()).contains(new HarnessThread(independent, false));
+    assertThat(followUp.input().prompt()).contains("Why?")
+        .doesNotContain("Which format?", "Recommend one", "CSV");
+    followUp.reply("{\"answer\":\"Easy to share.\"}", independent);
+    assertThat(finished(subject).answer()).isEqualTo("Easy to share.");
+    assertThat(store.prompts().history(id)).hasSize(1);
+    assertThat(store.inputQuestions().find(id, round.id(), question).orElseThrow().answer())
+        .isEmpty();
+    assertThat(store.metadata(id)).isEqualTo(ticket.metadata());
   }
 
   @Test
@@ -200,7 +256,7 @@ class TicketAdviceControllerTest {
     final UUID other = store.inputQuestions().list(id, next.id()).getFirst().id();
     final TicketMetadata before = store.metadata(id);
     request.reply("{\"answer\":\"Try CSV\"}", UUID.randomUUID());
-    assertThat(finished(subject).answer()).contains("Try CSV");
+    assertThat(finished(subject).answer()).isEqualTo("Try CSV");
     mvc.perform(get(url)).andExpect(status().isGone());
     ask(url, "empty", "Again").andExpect(status().isGone());
     mvc.perform(get(base + next.id() + "?question=" + question)).andExpect(status().isGone());
@@ -225,7 +281,7 @@ class TicketAdviceControllerTest {
     assertThat(store.currentRetry(id)).isEmpty();
     final UUID next = failure("Second error");
     pending.reply("{\"answer\":\"First failure only\"}", UUID.randomUUID());
-    assertThat(finished(subject).answer()).contains("First failure only");
+    assertThat(finished(subject).answer()).isEqualTo("First failure only");
     mvc.perform(get(base + first)).andExpect(status().isGone());
     ask(base + first, "empty", "Again").andExpect(status().isGone());
     mvc.perform(get(base + next)).andExpect(jsonPath("$.history").isEmpty());
@@ -248,7 +304,7 @@ class TicketAdviceControllerTest {
     final Pending pending = requests.poll(5, TimeUnit.SECONDS);
     assertThat(pending.input().thread()).isEmpty();
     pending.completion().completeExceptionally(new AgentException("Private failure details"));
-    assertThat(finished(subject).error()).isPresent();
+    assertThat(finished(subject).attempt().error()).isPresent();
     mvc.perform(get(url)).andExpect(jsonPath("$.running").value(false))
         .andExpect(jsonPath("$.history[1].error", containsString("Advice failed")))
         .andExpect(content().string(not(containsString("Private"))));
@@ -265,10 +321,11 @@ class TicketAdviceControllerTest {
     ask(base + key, "empty", "Help").andExpect(status().isServiceUnavailable())
         .andExpect(content().string(containsString("Design engine")));
     assertThat(store.blockerMessages().history(subject)).isEmpty();
+    assertThat(advice.history(board, subject.topic())).isEmpty();
     when(harness.enabled()).thenReturn(true);
     ask(base + key, "empty", "Help").andExpect(status().isOk());
     requests.poll(5, TimeUnit.SECONDS).reply("invalid", UUID.randomUUID());
-    assertThat(finished(subject).error()).isPresent();
+    assertThat(finished(subject).attempt().error()).isPresent();
     mvc.perform(get(base + key)).andExpect(jsonPath("$.history[0].error",
         containsString("invalid reply")));
     assertThat(store.metadata(id)).isEqualTo(ticket.metadata());
@@ -289,13 +346,18 @@ class TicketAdviceControllerTest {
     return request.id();
   }
 
-  private BlockerMessageDbo finished(AdviceSubject subject) {
-    await().until(() -> !store.blockerMessages().history(subject).getLast().pending());
-    return store.blockerMessages().history(subject).getLast();
+  private Conversation.Turn finished(AdviceSubject subject) {
+    return await().until(() -> advice.history(board, subject.topic()).orElseThrow()
+        .latest().orElseThrow(), turn -> turn.attempt().status() != Status.RUNNING);
   }
 
   private record Pending(HarnessRequest input, CompletableFuture<HarnessResult> completion)
       implements HarnessRun {
+    @Override
+    public OptionalInt progress() {
+      return OptionalInt.of(20);
+    }
+
     void reply(String body, UUID thread) {
       completion.complete(new HarnessResult(body, Optional.empty(), Optional.empty(),
           Optional.of(thread)));

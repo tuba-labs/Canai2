@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -55,6 +57,28 @@ public class HarnessRunManager {
       Optional<String> revision) {
     return admitted(request, () -> launch(harness, request,
         access -> access.connect(board, revision)));
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard) {
+    return converse(board, harness, request, discard, run -> {});
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard, Consumer<HarnessRun> started) {
+    if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Cannot start a read-only conversation.");
+    }
+    final HarnessRun run = start(harness, request, board, Optional.empty());
+    try {
+      started.accept(run);
+      return HarnessRun.await(run, harness.runTimeout());
+    } catch (final RuntimeException e) {
+      discard.run();
+      run.cancel();
+      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
+      throw e;
+    }
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,

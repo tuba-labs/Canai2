@@ -113,9 +113,9 @@ public class CodexHarness implements Harness {
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
       final boolean stream = request.access() == Access.READ_ONLY
-          && request.responseText().isPresent() && request.thread().filter(t -> t.fork()).isEmpty();
+          && request.responseText().isPresent();
       if (request.operation() == Operation.COMPACT || stream) {
-        final ProcessBuilder server = cli.appServer();
+        final ProcessBuilder server = request.mcp().map(cli::appServer).orElseGet(cli::appServer);
         final Binary binary = Binary.of(server);
         final Process process = server.directory(request.workspace().toFile())
             .redirectError(files.stderr().toFile()).start();

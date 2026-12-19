@@ -31,6 +31,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Advice(@NonNull String blocker, @NonNull String message) implements PromptInput {
+  }
+
   record Investigation(String branch, String commit, Optional<String> previous,
                        List<File> files, String message) implements PromptInput {
     public Investigation {

@@ -69,12 +69,12 @@ final class UiDemoHarness implements Harness {
 
   @Override
   public HarnessRun start(HarnessRequest request) {
+    if (request.access() == Access.READ_ONLY
+        && request.prompt().contains("This is an independent advice conversation.")) {
+      return advice(request);
+    }
     if (request.responseText().isPresent()) {
       return chat(request, request.responseText().get());
-    }
-    if (request.access() == Access.READ_ONLY
-        && request.prompt().contains("## Final reply (investigation-v1)")) {
-      return advice(request);
     }
     if (request.thread().isPresent()) {
       request.progress().accept(new HarnessProgress(OptionalInt.empty(), "Checking the board"));
@@ -99,8 +99,9 @@ final class UiDemoHarness implements Harness {
 
   private static HarnessRun advice(HarnessRequest request) {
     request.progress().accept(new HarnessProgress(OptionalInt.of(45), "Reviewing the blocker"));
-    final UUID thread = request.thread().map(value -> value.id()).orElseGet(UUID::randomUUID);
-    final String answer = request.prompt().contains("Canai interview.")
+    final UUID thread = request.thread().filter(value -> !value.fork())
+        .map(value -> value.id()).orElseGet(UUID::randomUUID);
+    final String answer = request.prompt().contains("Interview question ")
         ? "Keep filter preferences **per board**. Remember a cleared filter as well."
         : "**Retry** asks Canai to repeat the failed step. Inspect the error first.";
     return new DemoRun(CompletableFuture.supplyAsync(() -> new HarnessResult(

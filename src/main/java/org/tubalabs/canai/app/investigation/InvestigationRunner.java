@@ -29,7 +29,6 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
-import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -79,7 +78,7 @@ public class InvestigationRunner {
       final UUID session = thread.orElseThrow().id();
       final HarnessRequest request = HarnessRequest.compact(choice, checkout, directory,
           updates.progress(), session);
-      final HarnessResult result = invoke(board, harness, request, updates.discard());
+      final HarnessResult result = runs.converse(board, harness, request, updates.discard());
       if (result.threadId().filter(session::equals).isEmpty()) {
         throw new AgentException("Compaction returned a different investigation session.");
       }
@@ -103,7 +102,7 @@ public class InvestigationRunner {
     final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
-    final HarnessResult result = invoke(board, harness, request, updates.discard());
+    final HarnessResult result = runs.converse(board, harness, request, updates.discard());
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {
@@ -129,22 +128,6 @@ public class InvestigationRunner {
     }
     return settings.loadTicketDefaults(board).suggestedInvestigationEngine()
         .orElseThrow(() -> new AgentException("Choose an investigation engine."));
-  }
-
-  private HarnessResult invoke(BoardBaseDbo board, Harness harness, HarnessRequest request,
-      Runnable discard) {
-    if (Thread.currentThread().isInterrupted()) {
-      throw new AgentException("Investigation stopped.");
-    }
-    final HarnessRun run = runs.start(harness, request, board, Optional.empty());
-    try {
-      return HarnessRun.await(run, harness.runTimeout());
-    } catch (final AgentException e) {
-      discard.run();
-      run.cancel();
-      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
-      throw e;
-    }
   }
 
   private static String instructions(Kind kind, String text) {

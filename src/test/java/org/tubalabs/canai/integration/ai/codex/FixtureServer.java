@@ -31,14 +31,19 @@ final class FixtureServer {
       send("{\"id\":2,\"error\":{\"code\":-32601}}");
       return;
     }
+    if (mode.equals("server-fork-missing")) {
+      send("{\"id\":2,\"error\":{\"code\":-32602,\"message\":\"thread not found\"}}");
+      return;
+    }
     send("{\"id\":42,\"result\":{\"thread\":{\"id\":\"other\"}}}");
     send("{\"id\":2,\"result\":{\"approvalPolicy\":\"never\",\"sandbox\":{\"type\":\"readOnly\"},"
         + "\"thread\":{\"id\":\"" + THREAD + "\"}}}");
-    if (thread.contains("thread/resume") && !mode.equals("server-no-baseline")) {
+    if ((thread.contains("thread/resume") || thread.contains("thread/fork"))
+        && !mode.equals("server-no-baseline")) {
       usage("historical", 200, 80, 50);
     }
     final String operation = read();
-    if (mode.equals("server-disconnect")) {
+    if (mode.equals("server-disconnect") || mode.equals("server-fork-disconnect")) {
       return;
     }
     if (mode.equals("server-reject")) {

@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
@@ -72,6 +73,8 @@ final class CodexServerRun implements HarnessRun {
         fallback = exec.start();
       }
       return fallback.completion().toCompletableFuture().join();
+    } catch (final ForkUnavailableException e) {
+      throw e;
     } catch (final IOException | RuntimeException e) {
       throw new AgentException("Codex app server run failed. See " + files.directory(), e);
     }

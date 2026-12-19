@@ -1,4 +1,5 @@
 descriptions:
+  blocker: The selected Needs input question or failure and Canai's recovery guidance.
   repository: Testing branch, latest fetched commit and previous conversation commit.
   attachments: Files for this turn, with stable IDs and readable paths.
   message: New user message, without earlier chat messages.
@@ -59,6 +60,7 @@ descriptions:
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
 
 example:
+  blocker: The testing branch changed before publication. Retry prepares a new merge.
   repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}
   attachments: [{id: 123, name: notes.md}]
   message: How does the board refresh?

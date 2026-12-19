@@ -63,19 +63,17 @@ public final class BoardPromptService implements PromptGeneratorService {
         contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of()));
   }
 
-  /** Share the read-only chat contract without asking the adviser to investigate a checkout. */
-  public RenderedPrompt advice(String request) {
-    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION,
-        List.of(), List.of());
-    final String text = catalog.instructions(PromptType.INVESTIGATION)
-        + "\n\n" + replyFormat(contract) + "\n\n" + request;
-    return new RenderedPrompt(PromptType.ADVICE, text, contract);
-  }
-
   @Override
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    if (type == PromptType.ADVICE && input instanceof PromptInput.Advice advice) {
+      return assemble(template, Map.of("blocker", advice.blocker(), "message", advice.message()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
+      throw new IllegalArgumentException("Advice requires a specific blocker and message.");
+    }
     if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
       return assemble(template, Map.of("entryText", fact.entryText(),
           "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),

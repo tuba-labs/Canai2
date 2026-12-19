@@ -76,7 +76,7 @@ public final class FileTicketInput implements TicketInputService {
 
   @Override
   public TicketInputDbo request(TicketId ticket, long version, List<String> questions,
-      Optional<UUID> originatingExchange) {
+      Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
     final List<String> texts = List.copyOf(questions);
     return board.at(ticket, path -> {
       final TicketMetadata metadata = running(path, version);
@@ -90,7 +90,7 @@ public final class FileTicketInput implements TicketInputService {
           TicketInputDbo.roundId(ticket, sequence, exchange)).orElseGet(UUID::randomUUID);
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
           metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
-          Optional.empty(), originatingExchange);
+          Optional.empty(), originatingExchange, source, target);
       if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
         throw conflict();
       }

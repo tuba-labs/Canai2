@@ -461,14 +461,15 @@ class BoardTicketEngineTest {
     assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
     store.tickets().saveTicket(ticket.toBuilder().ready(true).build());
     final List<HarnessRequest> sent = new ArrayList<>();
+    final UUID thread = UUID.randomUUID();
     when(harness.start(any())).thenAnswer(call -> {
       sent.add(call.getArgument(0));
-      return completed(switch (sent.size()) {
-        case 1 -> InterviewReplyFixture.REPLY;
-        case 2 -> IMPLEMENT;
-        case 3 -> MERGED;
+      return switch (sent.size()) {
+        case 1 -> completed(InterviewReplyFixture.REPLY, Optional.of(thread));
+        case 2 -> completed(IMPLEMENT);
+        case 3 -> completed(MERGED);
         default -> throw new AssertionError("Unexpected harness attempt");
-      });
+      };
     });
 
     run(next(""));
@@ -477,6 +478,10 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final TicketPromptExchange exchange = store.prompts().history(id).getFirst();
+    assertThat(round.originatingExchange()).contains(exchange.request().id());
+    assertThat(round.sourceRevision()).contains(BASE);
+    assertThat(exchange.response().orElseThrow().sessionId()).contains(thread.toString());
     final List<TicketInputQuestionDbo> questions = store.inputQuestions().list(id, round.id());
     assertThat(questions).hasSize(3).allMatch(question -> question.answer().isEmpty());
     assertThat(questions.getFirst().question()).contains("**Recommendation** CSV");

@@ -25,7 +25,9 @@ public record TicketInputDbo(
     @NonNull State state,
     Optional<OffsetDateTime> requestedAt,
     Optional<OffsetDateTime> resumedAt,
-    Optional<UUID> originatingExchange) implements TicketChild {
+    Optional<UUID> originatingExchange,
+    Optional<String> sourceRevision,
+    Optional<String> targetRevision) implements TicketChild {
   public TicketInputDbo {
     if (sequence < 1 || ticketVersion < 1 || questionCount < 1) {
       throw new IllegalArgumentException("Invalid interview round.");
@@ -34,12 +36,14 @@ public record TicketInputDbo(
     requestedAt = Objects.requireNonNullElse(requestedAt, Optional.empty());
     resumedAt = Objects.requireNonNullElse(resumedAt, Optional.empty());
     originatingExchange = Objects.requireNonNullElse(originatingExchange, Optional.empty());
+    sourceRevision = Objects.requireNonNullElse(sourceRevision, Optional.empty());
+    targetRevision = Objects.requireNonNullElse(targetRevision, Optional.empty());
   }
 
   public TicketInputDbo(TicketId ticketId, UUID id, long sequence, long ticketVersion,
       Optional<TicketSubState> step, int questionCount, State state) {
     this(ticketId, id, sequence, ticketVersion, step, questionCount, state,
-        Optional.empty(), Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
   }
 
   /** Bind the round to its attempt even when successive replies ask identical questions. */

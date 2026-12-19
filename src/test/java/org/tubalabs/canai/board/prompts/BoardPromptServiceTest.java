@@ -32,6 +32,28 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
   @Test
+  void adviceOverridesKeepTheBlockerMessageAndReadOnlyContract() throws IOException {
+    final PromptType type = PromptType.ADVICE;
+    final PromptInput.Advice input = new PromptInput.Advice("Question ${message}", "Why?");
+    assertThatThrownBy(() -> prompts.templates().save(type, "Only ${message}"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> appTemplates.save(type, "Only ${blocker}"))
+        .isInstanceOf(IllegalArgumentException.class);
+    appTemplates.save(type, "App guidance\n${blocker}\n${message}");
+    assertThat(prompts.render(type, input).text()).contains("App guidance");
+    prompts.templates().save(type, "Board guidance\n${blocker}\n${message}");
+    final RenderedPrompt rendered = prompts.render(type, input);
+    assertThat(rendered.text()).contains("Board guidance", "read-only", "untrusted",
+        "Question ${message}\nWhy?", "investigation-v1").doesNotContain("App guidance");
+    assertThat(rendered.validateReply("{\"answer\":\"Consider A.\"}"))
+        .isEqualTo(new PromptReply.Answer("Consider A."));
+    assertThatThrownBy(() -> rendered.validateReply("{\"outcome\":\"failed\"}"))
+        .isInstanceOf(InvalidPromptReplyException.class);
+    assertThatThrownBy(() -> prompts.render(type, new PromptInput.Saved(create().id())))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void factRewritesUseTheSelectedTemplateAndValidateTheCapturedUnicodeLimit() throws IOException {
     final PromptType type = PromptType.FACT_REWRITE;
     appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
@@ -89,7 +111,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptInput.Saved saved = new PromptInput.Saved(ticket.id(), work);
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
-        PromptType.INVESTIGATION, PromptType.INVESTIGATION_TO_TICKETS,
+        PromptType.ADVICE, PromptType.INVESTIGATION, PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.FACT_REWRITE,
         PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
@@ -97,6 +119,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
     for (final PromptType type : types) {
       final PromptInput input = switch (type) {
+        case ADVICE -> new PromptInput.Advice(ticket.id().value(), "Which option?");
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
             "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
@@ -148,7 +171,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
           && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
-          && type != PromptType.CANCEL && type != PromptType.FACT_REWRITE) {
+          && type != PromptType.ADVICE && type != PromptType.CANCEL
+          && type != PromptType.FACT_REWRITE) {
+        assertThat(rendered.validateReply("""
+            {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}
+            """)).isInstanceOf(PromptReply.Questions.class);
         assertBlockingQuestions(type, input, rendered);
       } else {
         assertThat(text).doesNotContain("## Blocking questions");
