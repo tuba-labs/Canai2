@@ -1,0 +1,14 @@
+ticketId: "CA-261219-EWJULH"
+id: "22f140df-fa78-46b1-9ce7-995cd681a647"
+successfullyCalled: true
+timestamp: "2026-12-19T20:17:33.4150732Z"
+tokenUse:
+  inputTokens: 13448760
+  cachedInputTokens: 13267062
+  outputTokens: 29544
+sessionId: "01a28fe0-a026-74e2-ad6c-d225f079594e"
+timing:
+  elapsedMs: 1260987
+  testMs: 768965
+  commandMs: 10067
+  modelMs: 439133
