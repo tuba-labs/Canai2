@@ -190,6 +190,7 @@ class InvestigationControllerTest {
     assertThat(room.read().turns()).isEqualTo(first.turns());
     assertThat(second.read().header().archived()).isTrue();
     assertThat(body(mvc.perform(get(home)).andReturn())).contains("Keep active")
+        .contains("data-archived-chat=\"" + first.header().id() + "\"", "data-answer-count=\"1\"")
         .doesNotContain("href=\"" + path + "\"", "Select investigation Second");
     assertThat(body(mvc.perform(get(archive)).andReturn())).contains("Questions", "Second")
         .doesNotContain("Keep active", "form=\"investigation-actions\"");
@@ -552,7 +553,11 @@ class InvestigationControllerTest {
           : "{\"answer\":\"[evidence](attachment:" + file + ")\"}";
       return reply(fork ? tickets : answer, fork ? UUID.randomUUID() : thread);
     }).when(harness).start(any());
-    mvc.perform(get(path)).andExpect(status().isOk());
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"sound-settings\"")))
+        .andExpect(content().string(containsString("data-answer-count=\"0\"")))
+        .andExpect(content().string(containsString(
+            "data-investigation=\"" + room.read().header().id() + "\"")));
     mvc.perform(post(path + "/messages").param("revision", room.read().revision()))
         .andExpect(status().isForbidden());
     assertThat(calls).isEmpty();
@@ -595,6 +600,8 @@ class InvestigationControllerTest {
         new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), List.of(1),
             false, false));
     final UUID turn = drafts.turns().getLast().message().id();
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-answer-count=\"2\"")));
     mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("data-answers=\""
             + first.turns().getFirst().message().id() + ","

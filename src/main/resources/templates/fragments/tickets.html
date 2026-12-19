@@ -57,7 +57,10 @@
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
-      th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)}">
+      th:attr="data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)},
+               data-ticket-id=${manual || attention != null ? ticket.id.value : null},
+               data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},
+               data-response-version=${manual ? ticket.responseVersion : null}">
     <header class="ticket-card-header">
       <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
              th:text="${manual ? ticket.id.value + ' · ' + ticket.title : ticket.title}"></a></h3>

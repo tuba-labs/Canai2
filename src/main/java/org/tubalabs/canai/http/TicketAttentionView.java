@@ -14,7 +14,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 /** The next action and its status as shown on the board and on the ticket. */
 public record TicketAttentionView(String type, String reason, String tone, String anchor,
                                   String action, boolean ready, Optional<UUID> cancelReference,
-                                  String preview) {
+                                  Optional<UUID> cleanupExchange, String preview) {
   static Optional<TicketAttentionView> onBoard(TicketGitRepoStorage store, TicketMetadata ticket) {
     return read(store, ticket, false);
   }
@@ -48,7 +48,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
       return new TicketAttentionView(type(ticket, "Interview"),
           "Questions (" + answered + "/" + questions.size() + ")", ready ? "ready" : "waiting",
           "ticket-input", ready ? "Review answers" : "Answer", ready,
-          Optional.of(blocker.reference()), preview);
+          Optional.of(blocker.reference()), Optional.empty(), preview);
     }
     final boolean invalid = blocker.kind() == TicketBlocker.Kind.INVALID_REPLY;
     final boolean ready = ticket.ready();
@@ -61,7 +61,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     return new TicketAttentionView(type(ticket, "Processing"),
         reason, ready ? "ready" : "error",
         invalid ? "invalid-reply" : "execution-error", invalid ? "Inspect reply" : "Inspect error",
-        ready, Optional.of(blocker.reference()), "");
+        ready, Optional.of(blocker.reference()), Optional.empty(), "");
   }
 
   private static TicketAttentionView cancellation(TicketCancellationDbo job, boolean ready) {
@@ -72,12 +72,16 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
     };
     return new TicketAttentionView("Cancellation", reason, ready ? "ready" : "error",
         "ticket-cancellation", ready ? "View cleanup" : "Inspect cleanup",
-        ready, Optional.empty(), "");
+        ready, Optional.empty(), job.exchange(), "");
   }
 
   public static TicketAttentionView unreadable(TicketMetadata ticket) {
     return new TicketAttentionView(type(ticket, "Processing"), "Cannot read ticket", "error",
-        "ticket-action-error", "Review problem", false, Optional.empty(), "");
+        "ticket-action-error", "Review problem", false, Optional.empty(), Optional.empty(), "");
+  }
+
+  public Optional<UUID> notificationReference() {
+    return ready ? Optional.empty() : cancelReference.or(() -> cleanupExchange);
   }
 
   private static String type(TicketMetadata ticket, String fallback) {

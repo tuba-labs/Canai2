@@ -2,6 +2,8 @@ import { mutate } from "./restart.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
+import { conversationNotifications } from "./notification-events.js";
+import { setupSounds } from "./notification-sounds.js";
 
 const byId = id => document.getElementById(id);
 const page = document.querySelector(".investigation");
@@ -12,8 +14,10 @@ const picker = byId("picker");
 const pending = new Map();
 const transcript = byId("transcript");
 const history = byId("history");
-const chatId = base.split("/").at(-1);
+const chatId = page.dataset.investigation;
 const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
+const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
+  Number(page.dataset.answerCount));
 const options = byId("ticket-options");
 const jump = byId("jump-bottom");
 let chat;
@@ -221,6 +225,7 @@ function showProgress({ message, percent, attempt }) {
 }
 
 function show(next) {
+  notifyChanges(next);
   showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
   const sameReview = latestReview && !chat.history.at(-1).pending.length
     && !next.history.at(-1)?.pending.length

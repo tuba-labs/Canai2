@@ -32,6 +32,11 @@
         <span data-remaining>Checking quota…</span>
         <span role="tooltip" th:id="|quota-${harness.id()}|" th:text="${harness.name()}"></span>
       </span>
+      <th:block th:if="${active == 'live' && board != null}">
+        <button type="button" id="sound-settings" aria-haspopup="dialog"
+                aria-controls="sounds" hidden>Sounds off</button>
+        <dialog th:replace="~{fragments/sounds :: settings}"></dialog>
+      </th:block>
       <a th:href="@{/settings}"
          th:attr="aria-current=${active == 'settings' ? 'page' : null}">App settings</a>
     </nav>

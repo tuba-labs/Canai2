@@ -116,6 +116,10 @@ class BoardConnectionTest {
             "href=\"jetbrains://open/project?git_url="
                 + "https%3A%2F%2Fgithub.com%2Fteam%2Fboard.git\"")))
         .andExpect(content().string(containsString("src=\"/board-poll.js\"")))
+        .andExpect(content().string(containsString("Enable sounds")))
+        .andExpect(content().string(containsString("name=\"investigation_answer\"")))
+        .andExpect(content().string(containsString("name=\"ticket_goes_need_input\"")))
+        .andExpect(content().string(containsString("name=\"ticket_goes_manual_test\"")))
         .andExpect(content().string(containsString("id=\"board-poll-warning\"")))
         .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))

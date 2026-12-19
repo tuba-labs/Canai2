@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${board == null ? 'Board' : board.name})}"></head>
 <body th:classappend="${board == null ? 'first-board-page' : null}">
-<header th:replace="~{layout :: nav('board')}"></header>
+<header th:replace="~{layout :: nav('live')}"></header>
 <main class="first-board" th:if="${board == null}">
   <p th:replace="~{layout :: promptUpdates}"></p>
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
@@ -133,7 +133,10 @@
             </form>
           </details>
         </div>
-        <p th:if="${investigationError}" class="board-form-error">Could not load investigations.</p>
+        <p th:if="${investigationError}" id="investigation-load-error" class="board-form-error">Could not load investigations.</p>
+        <span hidden th:each="entry : ${investigations}"
+              th:if="${entry.item.archived && !entry.answers.isEmpty()}"
+              th:attr="data-archived-chat=${entry.item.id},data-answer-count=${entry.answers.size()}"></span>
         <div class="ticket-list">
           <div th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
                class="investigation-choice"
