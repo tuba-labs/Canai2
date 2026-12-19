@@ -6,7 +6,7 @@ const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
   + '#ticket-options button[value=suggest], [data-retry-message]';
 const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, '
-  + '.ticket-proposals > button, [data-add-category]';
+  + '.ticket-proposals [data-register], [data-add-category]';
 let delay = 1000;
 let timer;
 let checking;

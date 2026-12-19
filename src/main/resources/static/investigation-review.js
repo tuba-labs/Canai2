@@ -12,75 +12,144 @@ export function button(label, action) {
   return control;
 }
 
-function check(parent, name, selected) {
-  const label = element("label");
-  const box = element("input");
-  box.type = "checkbox";
-  box.checked = selected;
-  label.append(box, " " + name);
-  parent.append(label);
-  return box;
+function listField(field, items, separator, editable) {
+  field.readOnly = !editable;
+  field.value = items.join(separator === "," ? ", " : separator);
+  const original = field.value;
+  return () => field.value === original ? items
+    : field.value.split(separator).map(value => value.trim()).filter(Boolean);
 }
 
-function field(parent, name, value, rows = 0) {
-  const label = element("label", name);
-  const input = element(rows ? "textarea" : "input");
-  if (rows) input.rows = rows;
-  else input.type = "text";
-  input.value = value;
-  label.append(input);
-  parent.append(label);
-  return input;
+function details(dialog, draft, files, editable) {
+  const title = dialog.querySelector("[name=title]");
+  const text = dialog.querySelector("[name=text]");
+  title.value = draft.title;
+  text.value = draft.text;
+  title.readOnly = text.readOnly = !editable;
+  const goals = listField(dialog.querySelector("[name=goals]"),
+    draft.proposedTestableGoals, "\n", editable);
+  const categories = listField(dialog.querySelector("[name=categories]"),
+    draft.categories, ",", editable);
+  const attachments = dialog.querySelector("fieldset");
+  attachments.disabled = !editable;
+  for (const file of files) {
+    const box = element("input");
+    box.type = "checkbox";
+    box.value = file.id;
+    box.checked = draft.attachmentIds.includes(file.id);
+    if (!editable && !box.checked) continue;
+    const label = element("label");
+    label.append(box, " " + file.name);
+    attachments.append(label);
+    attachments.hidden = false;
+  }
+  const model = engine => engine.model || engine.harness;
+  dialog.querySelector(".chat-info").textContent = "Design · " + model(draft.designEngine)
+    + " / Implementation · " + model(draft.implementationEngine);
+  return () => ({
+    title: title.value.trim(), text: text.value, goals: goals(), categories: categories(),
+    attachmentIds: Array.from(attachments.querySelectorAll(":checked"), box => box.value)
+  });
+}
+
+function suggestion(card, draft, files, editable, register, onEdit) {
+  const open = card.querySelector("h3 button");
+  const labels = card.querySelector(".ticket-category-labels");
+  const dialog = card.querySelector("dialog");
+  const actions = card.querySelector("footer");
+  const ready = actions.querySelector("[name=ready]");
+  const skipDesign = actions.querySelector("[name=skipDesign]");
+  const submit = actions.querySelector("[data-register]");
+  const hint = actions.querySelector(".chat-info");
+  const error = actions.querySelector("[role=alert]");
+  let readDetails;
+  const read = () => readDetails?.() ?? {
+    title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
+    categories: draft.categories, attachmentIds: draft.attachmentIds
+  };
+  function summary() {
+    const edit = read();
+    open.textContent = edit.title || draft.title;
+    labels.replaceChildren(...edit.categories.map(name => element("li", name)));
+    labels.hidden = !edit.categories.length;
+    card.dataset.tone = editable && ready.checked ? "ready" : "";
+  }
+  summary();
+  ready.onchange = summary;
+  if (!editable) actions.remove();
+  open.onclick = () => {
+    readDetails ??= details(dialog, draft, files, editable);
+    if (editable) dialog.append(actions);
+    dialog.showModal();
+  };
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclose = () => {
+    if (!dialog.isConnected || dialog.open) return;
+    if (editable) dialog.before(actions);
+    summary();
+    onEdit();
+  };
+  function saving(pending) {
+    for (const control of card.querySelectorAll("input, textarea, [data-register], h3 button")) {
+      control.disabled = pending;
+    }
+  }
+  submit.onclick = async () => {
+    const edit = { ...read(), ready: ready.checked, skipDesign: skipDesign.checked };
+    saving(true);
+    const success = await register(edit, message => {
+      error.textContent = message;
+      error.hidden = !message;
+    });
+    if (!success) saving(false);
+  };
+  return missing => {
+    hint.hidden = !missing.length;
+    hint.textContent = "Register first · " + missing.join(", ");
+    submit.disabled = open.disabled || missing.length > 0;
+  };
+}
+
+function registered(card, board, id) {
+  const link = element("a", id + " · Open ticket");
+  link.href = "/r/" + board + "/tickets/" + id;
+  const focused = card.contains(document.activeElement);
+  card.querySelector("dialog")?.close();
+  card.replaceChildren(link);
+  card.removeAttribute("data-tone");
+  if (focused) link.focus({ preventScroll: true });
 }
 
 export function review(turn, files, board, post, editable) {
   const area = element("section", "", "ticket-proposals");
-  area.append(element("strong", "Ticket suggestions"));
-  const selections = [];
+  const list = element("ul", "", "ticket-list");
+  area.append(element("strong", "Ticket suggestions"), list);
+  const template = document.getElementById("ticket-proposal");
+  const remaining = new Map();
+  function dependencies() {
+    for (const [number, show] of remaining) {
+      const missing = turn.proposals[number - 1].dependsOn.filter(n => remaining.has(n));
+      show(missing.map(n => list.children[n - 1].querySelector("h3").textContent));
+    }
+  }
   turn.proposals.forEach((draft, index) => {
     const number = index + 1;
-    const saved = turn.promotions.find(p => p.number === number);
-    if (saved) {
-      const link = element("a", number + ". " + saved.ticketId + " · Open ticket");
-      link.href = "/r/" + board + "/tickets/" + saved.ticketId;
-      area.append(link);
-      return;
-    }
-    if (!editable) {
-      area.append(element("span", number + ". " + draft.title));
-      return;
-    }
-    const block = element("fieldset");
-    const legend = element("legend");
-    const box = check(legend, number + ". " + draft.title, true);
-    block.append(legend);
-    if (draft.dependsOn.length) block.append(element("p", "Depends on " + draft.dependsOn.join(", ")));
-    const title = field(block, "Title", draft.title);
-    const text = field(block, "Description", draft.text, 5);
-    const goals = field(block, "Testable goals · one per line", draft.proposedTestableGoals.join("\n"), 3);
-    const categories = field(block, "Knowledge categories · comma separated", draft.categories.join(", "));
-    const copies = files.map(file => [file.id, check(block, file.name, draft.attachmentIds.includes(file.id))]);
-    const model = engine => engine.model || engine.harness;
-    block.append(element("span", "Design · " + model(draft.designEngine) + " / Implementation · "
-      + model(draft.implementationEngine), "chat-info"));
-    selections.push(() => box.checked ? [{
-      number, title: title.value.trim(), text: text.value,
-      goals: goals.value.split("\n").map(s => s.trim()).filter(Boolean),
-      categories: categories.value.split(",").map(s => s.trim()).filter(Boolean),
-      attachmentIds: copies.filter(([, choice]) => choice.checked).map(([id]) => id)
-    }] : []);
-    area.append(block);
+    const card = document.importNode(template.content.firstElementChild, true);
+    list.append(card);
+    const register = (edit, report) => post("promote", {
+      turn: turn.id, selected: [{ number, ...edit }]
+    }, report);
+    remaining.set(number, suggestion(card, draft, files, editable, register, dependencies));
   });
-  if (selections.length) {
-    const submit = button("Create selected in To do", async () => {
-      submit.disabled = true;
-      const selected = selections.flatMap(read => read());
-      if (!await post("promote", { turn: turn.id, selected })) submit.disabled = false;
-    });
-    submit.className = "primary-action";
-    area.append(submit);
+  // Promotion receipts change independently of the conversation revision.
+  function update(promotions) {
+    for (const { number, ticketId } of promotions) {
+      if (remaining.delete(number)) registered(list.children[number - 1], board, ticketId);
+    }
+    dependencies();
   }
-  return area;
+  update(turn.promotions);
+  return { area, update };
 }
 
 let bundle;

@@ -147,12 +147,15 @@
       </button>
     </form>
   </details>
-  <span class="ticket-priority-static" th:unless="${ticketActions.isEnabled('priority', ticket)}"
-        th:with="label=|${#strings.capitalize(#strings.toLowerCase(ticket.priority.name()))} priority|"
-        role="img" th:title="${label}" th:attr="aria-label=${label}">
-    <span th:replace="~{fragments/tickets :: priorityIcon(${ticket.priority})}"></span>
-  </span>
+  <th:block th:unless="${ticketActions.isEnabled('priority', ticket)}">
+    <span th:replace="~{fragments/tickets :: staticPriority(${ticket.priority})}"></span>
+  </th:block>
 </th:block>
+<span class="ticket-priority-static" th:fragment="staticPriority(priority)"
+      th:with="label=|${#strings.capitalize(#strings.toLowerCase(priority.name()))} priority|"
+      role="img" th:title="${label}" th:attr="aria-label=${label}">
+  <span th:replace="~{fragments/tickets :: priorityIcon(${priority})}"></span>
+</span>
 <span class="ticket-priority-icon" aria-hidden="true" th:fragment="priorityIcon(priority)"
       th:attr="data-priority=${priority.name()}" th:switch="${priority.name()}">
   <th:block th:case="'EMERGENCY'">★</th:block>
