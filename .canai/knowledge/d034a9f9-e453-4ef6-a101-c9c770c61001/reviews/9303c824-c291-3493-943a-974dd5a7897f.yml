@@ -1,0 +1,21 @@
+id: "9303c824-c291-3493-943a-974dd5a7897f"
+sequence: 18
+ticket: "CA-261219-P7ZU8D"
+proposal: !<create>
+  filename: "a49b8f26-6c75-3e83-bf45-c4501ac6b57f.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Agent time and manual testing use current configured model rates, so historical\
+    \ estimates can change when rates change. Include reported usage from every attempt,\
+    \ including retries and runs without timing or pricing. Mark estimates partial\
+    \ when only some attempts can be priced and unavailable when none can be priced.\
+    \ Distinguish missing cache counts from reported zero and disclose the assumption\
+    \ that input with missing cache counts is priced as uncached."
+origin:
+  ticketId: "CA-261219-P7ZU8D"
+  exchange: "d034a9f9-e453-4ef6-a101-c9c770c61001"
+  source: "fcd0942c07b2f5c0c9ec4ba6cb93373510f89432"
+summary: "Ticket usage totals include all reported tokens independently of pricing\
+  \ availability."
+entryId: "57028a95-65fe-32e0-854b-20a76f0175f1"

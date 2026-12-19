@@ -1,0 +1,10 @@
+ticketId: "CA-261219-P7ZU8D"
+id: "b65e85a8-afd9-36be-bda7-842069a4274a"
+source: "fcd0942c07b2f5c0c9ec4ba6cb93373510f89432"
+inputs:
+  sourceBranch: "canai/CA-261219-P7ZU8D"
+  source: "fcd0942c07b2f5c0c9ec4ba6cb93373510f89432"
+  targetBranch: "test"
+  target: "84f7131455a13c32ff35f47aa0121b91ca9874d9"
+verified: "715872a635bd84faa9ad09fb413b8301cdb368d3"
+knowledgeExchange: "d034a9f9-e453-4ef6-a101-c9c770c61001"

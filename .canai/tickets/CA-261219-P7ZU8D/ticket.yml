@@ -1,9 +1,8 @@
 id: "CA-261219-P7ZU8D"
-version: 5
+version: 6
 title: "Show token usage and estimated costs by token type in ticket Agent time"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T13:59:13.3199792Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
