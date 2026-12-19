@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.ticket.execution;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.HashMap;
 import java.util.Map;
@@ -49,23 +50,21 @@ public final class TicketProgress {
         final OptionalInt value = position == null ? attempt.run().progress() : OptionalInt.empty();
         if ((position != null || value.isPresent()) && active.get(key) == attempt) {
           estimates.put(key.ticketId().value(), new Estimate(attempt.type(),
-              value.isPresent() ? value.getAsInt() : null, position));
+              value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs()));
         }
       }
     });
     return Map.copyOf(estimates);
   }
 
-  private record Attempt(UUID exchange, PromptType type, HarnessRun run) {
+  private record Attempt(UUID exchange, PromptType type, HarnessRun run, long startedAtMs) {
     Attempt(TicketPromptRequestDbo request, HarnessRun run) {
-      this(request.id(), request.type(), run);
+      this(request.id(), request.type(), run, request.timestamp().toInstant().toEpochMilli());
     }
   }
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
-  public record Estimate(PromptType step, Integer percent, Integer queuePosition) {
-    public Estimate(PromptType step, int percent) {
-      this(step, percent, null);
-    }
+  public record Estimate(PromptType step, Integer percent, Integer queuePosition,
+                         @JsonIgnore long startedAtMs) {
   }
 }
