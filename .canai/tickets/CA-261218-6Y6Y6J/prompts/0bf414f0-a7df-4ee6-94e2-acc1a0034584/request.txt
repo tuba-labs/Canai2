@@ -1,0 +1,145 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261218-6Y6Y6J"
+title: "Add a Board settings button to publish MCP configuration to the connected testing branch"
+description: |-
+  Add an explicit board-level action that installs the board's MCP connection details into the connected source repository's saved testing branch, currently test. This enables Codex sessions opened independently in the repository to discover Canai's read-only knowledge and ticket tools.
+
+  Place the action in Board settings near the Git branch settings using the ui-design skill. Show the saved target branch, explain that the action commits and pushes project configuration, and display whether the configuration is missing, current or requires attention. Keep this action separate from saving ordinary settings and from application-wide defaults.
+
+  Use a supported project-level Codex MCP configuration format. Generate portable, board-specific connection details using the same service contract as managed sessions. Resolve the precise client configuration, endpoint discovery and authentication arrangement during design. Never commit access tokens, credentials or machine-specific absolute paths.
+
+  Use the existing board Git access and publication boundaries to create a narrowly scoped commit against the latest verified testing head. Preserve unrelated configuration and existing MCP servers. Handle conflicts, branch movement, missing permissions and interrupted publication safely. Verify the resulting remote revision and refresh the source checkout without disturbing local changes or pinned ticket workspaces.
+
+  The action must never directly update the deployment branch, canai-board or a ticket branch. The configuration will follow normal source release history when the testing revision is subsequently released. Installing it is optional for Canai-managed runs.
+
+  Depends on CA-261218-7E4A8B.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261218-6Y6Y6J"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "Board layout"
+- "workflow"
+testableGoals:
+- "Board settings contains a clearly labelled MCP installation action showing the saved testing branch and current installation state."
+- "Saving ordinary settings or opening the settings page never publishes repository changes."
+- "Using the action on an unconfigured repository commits and pushes only the required MCP configuration to the saved testing branch."
+- "A supported independent Codex client can discover the intended board's read-only MCP tools from the generated project configuration."
+- "Existing unrelated project settings and other MCP server registrations remain intact."
+- "Repeating the action when configuration is current creates no additional commit."
+- "The committed configuration contains no credentials, access tokens or machine-specific absolute paths."
+- "A missing branch, conflicting configuration, denied publication or concurrently advanced branch produces an actionable result without overwriting remote work."
+- "The deployment branch, board branch and existing ticket workspace revisions remain unchanged by the action."
+- "Local Git fixture tests verify successful publication, stale-head protection and recovery following an interrupted publication."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references: []
+lessons:
+  references: []
+designDocument: |-
+  ## Integration
+
+  Pinned `test` revision `8d5ff1075c5255213101568bc5cbfe06d4a4a3a2` contains Git publication and Board settings infrastructure but no MCP implementation.
+
+  Integrate after CA-261218-7E4A8B establishes managed Codex registration, CA-261218-3CK7MC adds ticket tools and CA-261218-B36BPE provides the authenticated knowledge service. Use the separate source checkout introduced by CA-261218-NNRK65. Keep board synchronization from CA-261218-H2YSXB independent.
+
+  ## Codex connection
+
+  Adopt the canonical `canai` registration proposed by CA-261218-7E4A8B. Publish repository-root `.codex/config.toml` using [Codex project MCP configuration](https://developers.openai.com/codex/mcp/).
+
+  ```toml
+  [mcp_servers.canai]
+  url = "http://127.0.0.1:8081/mcp/boards/canai"
+  bearer_token_env_var = "CANAI_MCP_TOKEN"
+  ```
+
+  The example uses this board and Canai's default port. Define a shared connection descriptor with B36BPE containing the stable public board identifier and advertised Streamable HTTP endpoint. Resolve the configured listener port through that service. Permit loopback HTTP or an explicitly configured HTTPS origin. Reject credentials, query strings, fragments and ephemeral session addresses.
+
+  Independent clients trust the project, start Canai at the advertised endpoint and supply a short-lived, board-scoped read token through their process environment. B36BPE must provide authenticated local token issuance and renewal outside repository storage. Validate board scope on every request. Independent sessions read current published knowledge. Managed sessions retain their invocation-specific credentials and revision binding through the same server key.
+
+  Never publish token values, Git credentials, runtime paths or authentication headers. Confirm this proposed endpoint and credential contract with B36BPE during integration.
+
+  ## Board settings
+
+  Add a board-only **Codex MCP** row immediately below deployment branch in `fragments/board-settings.html`. Follow the existing two-column layout, control widths and inline descriptions. Retain `boardBackLink` and the shared page gutter.
+
+  Show the saved branch, verified short revision and **Missing**, **Current** or **Requires attention**. Explain that **Install MCP configuration** commits and pushes `.codex/config.toml` to the saved testing branch. Include concise client trust and token setup guidance. Installation state describes repository content, independently of client authentication.
+
+  Use a separate form associated through the button's `form` attribute and a dedicated `POST /r/{id}/settings/mcp/install`. Validate `FormToken`. Keep ordinary settings submission and application defaults unchanged. Load status through a read-only inspection endpoint. Disable installation while branch edits remain unsaved, while publishing or when inspection fails. Present accessible inline results and corrective actions.
+
+  ## Configuration editing
+
+  Add a Codex integration component backed by a TOML parser. Read the exact remote blob as UTF-8 without `LocalGitCommand` output trimming.
+
+  - Create the file when absent. Otherwise append only the missing server table, preserving existing bytes, comments, line endings and unrelated registrations.
+  - Treat a semantically matching enabled registration as current. Create no commit.
+  - Reject malformed TOML, incompatible table structures, conflicting or duplicate Canai registrations, unsafe paths and symbolic links. Explain the required manual correction.
+  - Reparse the candidate and verify every unrelated setting remains unchanged. Generate connection fields exclusively from the validated public descriptor.
+
+  ## Publication and recovery
+
+  Introduce an application-level installation service and a narrow Git integration contract.
+
+  1. Resolve the registered board through `BoardBaseService` and saved branches through `BoardSettingsManager.loadBranches`. Reject missing or invalid testing targets, deployment, `canai-board` and the `canai/` ticket namespace. Recheck saved settings before publication under a lock shared with branch-setting changes.
+  2. Use `boards.remote(board)` and `GitPublication` to inspect and fetch the exact remote testing head. Bind the displayed branch and revision to the installation request. Reject stale submissions and request refreshed inspection.
+  3. Build a single-parent commit from that head using Git object plumbing and an isolated temporary index. Verify its parent, complete changed-path set, file mode and expected blob. Leave the source working tree, shared index and ticket workspaces untouched during preparation.
+  4. Extract reusable single-branch publication from `GitPublication.advance`. Acquire `boards.publicationRemote(board)` only when needed. Push the verified commit exclusively to `refs/heads/<testing>` using the existing atomic push and explicit [expected-head lease](https://git-scm.com/docs/git-push). Never create a missing branch, retry against a newer head automatically or publish tags.
+  5. Retain the verified candidate in a private local Git ref before pushing. After interruption, inspect the remote first. Recognize the candidate or a descendant retaining the expected configuration as published. Retry the same candidate only on explicit submission against its unchanged parent. Report divergence or unverifiable publication without overwriting work.
+  6. Confirm remote revision and configuration before clearing the checkpoint. Reuse `GitTestingCheckout` locking and protected fast-forward logic. Surface successful publication with a separate checkout warning when local edits or divergence prevent refresh. Retrying refresh must never create another commit.
+
+  Report missing branches, changed settings, conflicting configuration, denied write access, branch protection and uncertain publication with actionable, credential-free messages. Normal release promotion carries the configuration forward.
+
+  ## Verification
+
+  - Extend `BoardSettingsControllerTest` for board-only rendering, saved targets, all states, form isolation, invalid tokens, stale submissions and zero publication from GET or ordinary Save.
+  - Test TOML preservation, idempotence, malformed input, conflicting servers, credential exclusion and unsafe paths.
+  - Add targeted `GitMcpInstallationIT` methods using local bare remotes. Verify exact parent and single-file diff, concurrent advancement, denied pushes, interruption before and after remote acceptance, recovery without duplicate commits, dirty checkout preservation and unchanged deployment, board and ticket refs.
+  - Open a trusted independent fixture clone with an authenticated local MCP service. Verify discovery and actual knowledge and ticket reads through [Codex App Server](https://developers.openai.com/codex/app-server/), rejection of expired or wrong-board credentials and one registration in managed sessions.
+  - Run `mvnw.cmd test`, `mvnw.cmd checkstyle:check`, targeted new integration methods and affected `GitMergeIT` publication and refresh methods through `manual-integration`.
+
+  Design only. Checkout inspected and unchanged. Tests not run. Upstream MCP service and credential issuance remain integration dependencies.
+interviewRounds: []
+comments: []
+createdAgo: "1 hour"
+lastEditedAgo: "1 second"
+
+operation:
+  progress: null
+  sourceRef: "fc99d379d075a949f5cda0839bd7941fdd60c89d"
+  targetRef: "cd843a037550d89398141a32e48727de42e9f0ee"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+

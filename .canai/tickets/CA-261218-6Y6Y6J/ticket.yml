@@ -1,10 +1,10 @@
 id: "CA-261218-6Y6Y6J"
-version: 5
+version: 7
 title: "Add a Board settings button to publish MCP configuration to the connected\
   \ testing branch"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
