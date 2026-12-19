@@ -89,6 +89,7 @@ class BoardSettingsResolver {
 
   static BoardSettingsDbo overlay(BoardSettingsDbo defaults, BoardSettingsDbo overrides) {
     return defaults.toBuilder()
+        .maxFactCharacters(overrides.maxFactCharacters())
         .recoveryTimeoutSeconds(
             overrides.recoveryTimeoutSeconds().or(defaults::recoveryTimeoutSeconds))
         .suggestedDesignEngine(BoardEngineSettings.overlay(defaults.suggestedDesignEngine(),

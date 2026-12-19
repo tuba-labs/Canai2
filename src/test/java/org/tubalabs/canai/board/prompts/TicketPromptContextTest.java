@@ -29,6 +29,29 @@ import org.tubalabs.canai.tools.RepositoryYaml;
 
 class TicketPromptContextTest extends BoardPromptFixture {
   @Test
+  void appliesTheCurrentBoardLimitToCachedProductsWithoutChangingTheirRevisions()
+      throws IOException {
+    final TicketId id = create().id();
+    final String body = "📝".repeat(200);
+    final MemoryDbo entry = MemoryDbo.draft("fact.md", List.of("Board"), body);
+    memories.saveMemory(entry);
+    store.categories().add(id, "Board", "Editor");
+    prompts.templates().save(PromptType.DESIGN, "${productKnowledge}\nEND");
+    final PromptInput.Saved input = new PromptInput.Saved(id);
+    final RenderedPrompt before = prompts.render(PromptType.DESIGN, input);
+    assertThat(yaml(before).at("/productKnowledge/references/0/summary").asText())
+        .isEqualTo("📝".repeat(160) + "…");
+    settings = settings.toBuilder().maxFactCharacters(Optional.of(200)).build();
+    final RenderedPrompt after = prompts.render(PromptType.DESIGN, input);
+    assertThat(yaml(after).at("/productKnowledge/facts/0/content").asText()).isEqualTo(body);
+    assertThat(after.contextRevision()).isEqualTo(before.contextRevision());
+    settings = settings.toBuilder().maxFactCharacters(Optional.of(3)).build();
+    assertThat(yaml(prompts.render(PromptType.DESIGN, input)).at("/productKnowledge/facts"))
+        .isEmpty();
+    assertThat(memories.find(entry.entryId()).orElseThrow().revision()).isEqualTo(entry.revision());
+  }
+
+  @Test
   void fullTicketUsesIndependentRecordsAndKeepsHistoricalQuestionsAndAnswers() throws IOException {
     final TicketDbo ticket = create();
     final TicketId id = ticket.id();

@@ -119,6 +119,23 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="knowledge-title" th:if="${boardOverrides}">
+      <h2 id="knowledge-title">Product knowledge</h2>
+      <div class="settings-row" th:with="maximum=${T(org.tubalabs.canai.board.memories.MemoryDbo).DEFAULT_MAX_FACT_CHARACTERS}">
+        <label class="settings-label" for="maxFactCharacters">Maximum fact length</label>
+        <div class="settings-control">
+          <input type="number" min="1" step="1" th:field="*{maxFactCharacters}"
+                 th:placeholder="${maximum}" aria-describedby="fact-length-help">
+          <p class="settings-note" id="fact-length-help">
+            Ticket prompts include the full text up to this many characters. Longer entries
+            appear as references. Leave blank for <span th:text="${maximum}"></span> characters.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('maxFactCharacters')}">
+            Enter a positive whole number.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title">Scheduling</h2>
       <th:block th:unless="${boardOverrides}"

@@ -32,6 +32,7 @@ record RestartNotice(Status status, String heading, String detail) {
           case RETRY -> "investigation retry request";
           case SUGGESTION -> "ticket suggestion request";
           case REWRITE -> "ticket rewrite";
+          case FACT_REWRITE -> "fact rewrite";
           case PRICING -> "pricing suggestion";
         };
         parts.add(count + " " + (count == 1 ? label : label + "s"));

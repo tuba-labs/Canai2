@@ -958,6 +958,8 @@ h1 {
 .knowledge-page h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
 .knowledge-review { overflow-wrap: anywhere; }
 .knowledge-review-actions { flex-wrap: wrap; gap: .45rem; }
+.fact-rewrite[hidden] { display: none; }
+.fact-rewrite [data-fact-text] { white-space: pre-wrap; }
 .knowledge-library > *, .knowledge-page form { min-width: 0; overflow-wrap: anywhere; }
 .knowledge-page h2 { margin-bottom: .5rem; }
 .knowledge-editor .settings-control { width: 100%; }

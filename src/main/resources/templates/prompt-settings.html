@@ -108,6 +108,9 @@
           <p class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
             Each request supplies the allowed harness, model and effort combinations.
           </p>
+          <p class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
+            Each request limits the fact to the maximum length in Board settings.
+          </p>
           <p class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
             Use a name from the board’s category catalog or <code>null</code> to keep the proposed name.
           </p>

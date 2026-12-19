@@ -25,6 +25,7 @@ final class TicketPromptSections {
   private final TicketGitRepoStorage store;
   private final Supplier<MemoryService> memories;
   private final Optional<KnowledgeSnapshot> snapshot;
+  private final int factLimit;
   private final PromptInput.Draft draft;
   private final TicketId id;
   private final TicketPromptHistory history;
@@ -35,10 +36,11 @@ final class TicketPromptSections {
 
   TicketPromptSections(PromptInput input, TicketGitRepoStorage store,
       Supplier<MemoryService> memories, Instant now, boolean includeTestHistory,
-      Optional<KnowledgeSnapshot> snapshot) {
+      Optional<KnowledgeSnapshot> snapshot, int factLimit) {
     this.store = store;
     this.memories = memories;
     this.snapshot = snapshot;
+    this.factLimit = factLimit;
     this.includeTestHistory = includeTestHistory;
     draft = input instanceof PromptInput.Draft pending ? pending : null;
     id = input instanceof PromptInput.Saved saved ? saved.id()
@@ -69,7 +71,7 @@ final class TicketPromptSections {
     if (knowledge == null) {
       final KnowledgeSnapshot source = snapshot.orElseGet(() ->
           KnowledgeSnapshot.of(memories.get(), List.of()));
-      knowledge = PromptMemories.resolve(source, categories(), connected());
+      knowledge = PromptMemories.resolve(source, categories(), connected(), factLimit);
     }
     return knowledge;
   }
