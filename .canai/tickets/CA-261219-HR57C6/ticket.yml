@@ -1,9 +1,9 @@
 id: "CA-261219-HR57C6"
-version: 2
+version: 4
 title: "Include recommendations and trade-offs when AI asks blocking questions"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
