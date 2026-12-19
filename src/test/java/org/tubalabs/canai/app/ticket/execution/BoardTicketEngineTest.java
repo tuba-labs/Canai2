@@ -62,6 +62,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -196,7 +197,7 @@ class BoardTicketEngineTest {
         .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
     memories = new BoardMemoryManager(boards);
     tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments());
+        new TicketDocuments(), mock(ModelPricingService.class));
     final PromptCatalog catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN),
@@ -1232,7 +1233,8 @@ class BoardTicketEngineTest {
     store.leases().release(owner);
 
     final TicketGitRepoStorage restarted = new BoardTicketManager(boards, memories,
-        new IdGenerator(), settings, new TicketDocuments()).forBoard(board);
+        new IdGenerator(), settings, new TicketDocuments(), mock(ModelPricingService.class))
+        .forBoard(board);
     final TicketMergeDbo receipt = restarted.merges()
         .find(id, TicketMergeDbo.automaticReworkKey(id)).orElseThrow();
     assertThat(receipt.reworkExchange()).contains(request.id());
@@ -1434,7 +1436,7 @@ class BoardTicketEngineTest {
 
   private TicketGitRepoStorage reopened() throws IOException {
     return new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments()).forBoard(board);
+        new TicketDocuments(), mock(ModelPricingService.class)).forBoard(board);
   }
 
   private static TicketDiagnosticDbo diagnostic(TicketGitRepoStorage store, TicketId id) {
@@ -1469,6 +1471,8 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage opened = reopened();
     assertThat(opened.metadata(id).status()).isEqualTo(TicketStatus.DONE);
     final TicketDiagnosticDbo first = opened.prompts().diagnostic(id, invalid).orElseThrow();
+    assertThat(opened.retry(id, invalid).orElseThrow().operation()).isEqualTo(PromptType.CANCEL);
+    assertThat(opened.retry(id, failed).orElseThrow().operation()).isEqualTo(PromptType.CANCEL);
     assertThat(first.contract()).contains("cancel-v1");
     assertThat(first.code()).isEqualTo("REPLY_JSON_INVALID");
     assertThat(first.toString()).doesNotContain("raw trace", "/home/private");

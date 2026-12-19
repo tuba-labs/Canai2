@@ -12,6 +12,9 @@
           th:text="${feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
   </p>
+  <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
+  <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
+       th:remove="${editorTicket == null ? 'tag' : 'none'}">
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="settings-note" th:unless="${writeProtected}">
     Start release captures the latest testing commit and pushes it to the deployment branch.
@@ -111,6 +114,7 @@
     <section th:replace="~{fragments/ticket-feedback :: timeline}"></section>
     <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>
   </th:block>
+  </div>
 </main>
 </body>
 </html>

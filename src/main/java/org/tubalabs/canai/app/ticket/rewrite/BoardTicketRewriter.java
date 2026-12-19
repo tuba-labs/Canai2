@@ -40,7 +40,8 @@ public class BoardTicketRewriter {
         input.prompt(draft.candidate(), List.of(), false));
     final TicketPromptRequestDbo request = draft.begin(prompt, input.ticket().designEngine());
     return (PromptReply.Rewrite) runner.run(board, prompt, request, Access.READ_ONLY,
-        response -> draft.finish(response).ifPresent(responses::record), updates);
+        response -> draft.finish(responses.priced(request.requestedEngine(), response))
+            .ifPresent(responses::record), updates);
   }
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketId id, long version,

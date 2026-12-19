@@ -15,19 +15,20 @@ record ManualTestCard(String cost, String tooltip, ManualTestResults goals) {
     if (estimate.usd().isEmpty()) {
       return new ManualTestCard("—", "No token usage with known rates.", goals);
     }
-    final String cost = "$" + estimate.usd().orElseThrow().toPlainString();
+    final String cost = TicketCost.total(estimate.usd().orElseThrow());
     return new ManualTestCard(estimate.partial() ? cost + " partial" : cost,
         tooltip(estimate), goals);
   }
 
   private static String tooltip(Estimate estimate) {
     final String breakdown = String.format(Locale.ENGLISH,
-        "Tokens in estimate: %,d\nUncached input: %,d\nCached input: %,d\nOutput: %,d",
-        estimate.inputTokens() + estimate.outputTokens(),
-        estimate.inputTokens() - estimate.cachedInputTokens(),
-        estimate.cachedInputTokens(), estimate.outputTokens());
-    return breakdown + "\n\nEstimated USD at current rates. Subscription allowances and credit "
-        + "pricing may differ."
+        "Reported tokens: %,d\nInput: %,d\nReported cached input: %s\nOutput: %,d",
+        estimate.inputTokens() + estimate.outputTokens(), estimate.inputTokens(),
+        estimate.cacheReports() == 0 ? "Unknown"
+            : String.format(Locale.ENGLISH, "%,d", estimate.cachedInputTokens()),
+        estimate.outputTokens());
+    return breakdown + "\n\nEstimated USD. Provider billing may differ."
+        + (estimate.retrospective() ? "\nIncludes retrospective estimates at current rates." : "")
         + (estimate.partial() ? "\nSome attempts lack usage or rates." : "")
         + (estimate.assumedUncached() ? "\nMissing cache counts treated as uncached input." : "");
   }

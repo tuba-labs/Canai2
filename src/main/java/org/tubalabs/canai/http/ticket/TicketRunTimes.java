@@ -45,7 +45,7 @@ record TicketRunTimes(TimingBreakdown total, List<TimingBreakdown> runs, int sam
         List.copyOf(runs), sampled));
   }
 
-  private static String label(PromptType type) {
+  static String label(PromptType type) {
     final String name = type.name().replace('_', ' ').toLowerCase(Locale.ROOT);
     return Character.toUpperCase(name.charAt(0)) + name.substring(1);
   }

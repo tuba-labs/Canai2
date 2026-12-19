@@ -87,10 +87,7 @@
     <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
     <h3>Validation error</h3>
     <pre th:text="${invalid.failure.reason}"></pre>
-    <h3>AI reply</h3>
-    <pre th:text="${invalid.reply}"></pre>
-    <h3>Prompt sent to the AI</h3>
-    <pre th:text="${invalid.prompt}"></pre>
+    <div th:replace="~{fragments/ticket-history :: messages(${invalid.failure.id})}"></div>
   </details>
   <div class="ticket-feedback-actions" th:unless="${invalid.archived}"
        th:with="actions=${feedback.diagnostic.actions}">
@@ -179,7 +176,8 @@
   <details>
     <summary>Inspect error</summary>
     <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
-    <p th:text="${feedback.executionError}"></p>
+    <p th:if="${feedback.workFailure != null}" th:text="${feedback.workFailure}"></p>
+    <div th:replace="~{fragments/ticket-history :: messages(${feedback.executionError})}"></div>
   </details>
   <form method="post" class="ticket-feedback-actions"
         th:with="actions=${feedback.diagnostic.actions}"
@@ -223,10 +221,7 @@
       <summary th:text="${job.state.name() == 'INVALID_REPLY' ? 'Inspect reply' : 'Inspect error'}"></summary>
       <div th:replace="~{fragments/ticket-feedback :: evidence}"></div>
       <p th:text="${job.explanation}"></p>
-      <h3 th:unless="${#strings.isEmpty(cancellation.reply)}">AI reply</h3>
-      <pre th:unless="${#strings.isEmpty(cancellation.reply)}" th:text="${cancellation.reply}"></pre>
-      <h3 th:unless="${#strings.isEmpty(cancellation.prompt)}">Prompt sent to the AI</h3>
-      <pre th:unless="${#strings.isEmpty(cancellation.prompt)}" th:text="${cancellation.prompt}"></pre>
+      <div th:replace="~{fragments/ticket-history :: messages(${job.exchange.orElseThrow()})}"></div>
     </details>
     <form class="ticket-feedback-actions" method="post"
           th:action="@{/r/{id}/tickets/{key}/cancel/retry(id=${board.id},key=${editorTicket.id.value})}">

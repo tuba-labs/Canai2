@@ -10,9 +10,19 @@ public record TokenCost(BigDecimal costPerInputToken,
   }
 
   public BigDecimal estimate(TokenUsage usage) {
-    final long cached = usage.cachedInputTokens().orElse(0);
-    return costPerInputToken.multiply(BigDecimal.valueOf(usage.inputTokens() - cached))
-        .add(costPerCachedToken.multiply(BigDecimal.valueOf(cached)))
-        .add(costPerOutputToken.multiply(BigDecimal.valueOf(usage.outputTokens())));
+    return input(usage).add(cached(usage)).add(output(usage));
+  }
+
+  public BigDecimal input(TokenUsage usage) {
+    return costPerInputToken.multiply(BigDecimal.valueOf(
+        usage.inputTokens() - usage.cachedInputTokens().orElse(0)));
+  }
+
+  public BigDecimal cached(TokenUsage usage) {
+    return costPerCachedToken.multiply(BigDecimal.valueOf(usage.cachedInputTokens().orElse(0)));
+  }
+
+  public BigDecimal output(TokenUsage usage) {
+    return costPerOutputToken.multiply(BigDecimal.valueOf(usage.outputTokens()));
   }
 }

@@ -1339,6 +1339,68 @@ h1 {
 .ticket-branch-name code { color: var(--muted); }
 .ticket-branch-name > input { min-width: 0; flex: 1; font-family: monospace; }
 .ticket-editor-id { margin-bottom: .6rem; }
+.ticket-tabs { margin-block-end: .75rem; }
+.ticket-tabs a { text-decoration: none; }
+#ai-history { padding-block: .35rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#ai-history [data-history-status]:empty { display: none; }
+.history-totals, .message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem 1.25rem;
+}
+.history-exchange { border-top: 1px solid var(--line); font-size: .92rem; }
+.history-exchange[open] { padding-block-end: 1rem; }
+.history-exchange > summary { cursor: pointer; padding-block: .7rem; color: var(--green); }
+.history-exchange > summary:hover { background: var(--paper); }
+.exchange-summary {
+  display: inline-grid;
+  width: calc(100% - 1.5rem);
+  vertical-align: middle;
+  align-items: baseline;
+  grid-template-columns: 1.25fr 1.35fr 1.2fr .65fr 1fr .75fr;
+  gap: .2rem .6rem;
+}
+.exchange-summary strong:last-child { text-align: end; }
+.exchange-facts {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: .25rem var(--settings-gap);
+  margin-block: .5rem;
+}
+.exchange-facts dt { color: var(--muted); }
+.exchange-facts dd { margin: 0; white-space: pre-wrap; }
+.history-exchange h3, .message-actions h3 { margin-block: .65rem .25rem; font-size: .96rem; }
+.history-exchange table { width: min(100%, 38rem); border-collapse: collapse; }
+.history-exchange :is(td, th) {
+  text-align: end;
+  padding: .25rem .35rem;
+  border-bottom: 1px solid var(--line);
+}
+.history-exchange th:first-child { text-align: start; }
+.message-actions { gap: .45rem; margin-block: .65rem .35rem; }
+.message-actions h3 { margin: 0 auto 0 0; }
+.exchange-message pre {
+  max-block-size: min(55vh, 36rem);
+  margin: 0;
+  padding: .65rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  font: .9rem/1.5 "IBM Plex Mono", Consolas, monospace;
+}
+.ticket-registration .secondary-action[hidden] { display: none; }
+.release-candidate .exchange-summary { grid-template-columns: 1fr 1fr; }
+@media (max-width: 65rem) {
+  .exchange-summary { grid-template-columns: 1fr 1fr 1fr; }
+}
+@media (max-width: 44rem) {
+  .exchange-summary { grid-template-columns: 1fr 1fr; }
+  .exchange-facts { grid-template-columns: 1fr; }
+  .exchange-facts dt { margin-block-start: .35rem; }
+  .history-exchange table { table-layout: fixed; font-size: .85rem; }
+}
 .ticket-editor-readonly { background: #eef0ef; }
 .ticket-editor-readonly :is(input, select, textarea):is(:disabled, [readonly]) {
   background: #e2e6e3;

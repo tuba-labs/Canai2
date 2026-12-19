@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -131,6 +130,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents) throws IOException {
+    this(sourceCheckout, ids, clock, defaults, documents,
+        (requested, used, usage) -> Optional.empty());
+  }
+
+  public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
+      IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents,
+      TicketPromptResponseService.Pricing pricing) throws IOException {
     checkout = sourceCheckout;
     this.defaults = defaults;
     board = new TicketBoard(checkout, clock, defaults);
@@ -152,7 +158,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     final FilePromptDiagnostics diagnostics = new FilePromptDiagnostics(
         new ChildRecords<>(board, documents.diagnostics()));
     final FilePromptResponses responses = new FilePromptResponses(board, requests,
-        documents.promptResponses(), diagnostics);
+        documents.promptResponses(), diagnostics, pricing);
     prompts = new FilePromptRequests(board, requests, responses, diagnostics,
         new ChildRecords<>(board, documents.invalidReplies()),
         new ChildRecords<>(board, documents.workFailures()));
@@ -172,8 +178,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.releaseMembers()));
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
-        new ChildRecords<>(board, documents.cancellations()), prompts, diagnostics, responses,
-        this::blocker);
+        new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,
+        responses, this::blocker);
   }
 
   public TicketService tickets() {
@@ -245,14 +251,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   private OffsetDateTime nextWorkTime(TicketId id) {
-    final OffsetDateTime now = board.now();
-    final List<TicketPromptExchange> history = prompts.history(id);
-    final Optional<OffsetDateTime> previous = history.isEmpty() ? Optional.empty()
-        : Optional.of(history.getLast().request().timestamp());
-    return Stream.concat(previous.stream(),
-            input.history(id).stream().flatMap(round -> round.resumedAt().stream()))
-        .filter(time -> !time.isBefore(now)).max(OffsetDateTime::compareTo)
-        .map(time -> time.plusNanos(1)).orElse(now);
+    final OffsetDateTime next = prompts.nextTime(id);
+    return input.history(id).stream().flatMap(round -> round.resumedAt().stream())
+        .filter(time -> !time.isBefore(next)).max(OffsetDateTime::compareTo)
+        .map(time -> time.plusNanos(1)).orElse(next);
   }
 
   public boolean humanCommentsAllowed(TicketId id) {
@@ -295,6 +297,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       }
       return comments.add(id, user, text, Optional.of(TicketCommentDbo.AuthorType.HUMAN), uploads);
     });
+  }
+
+  public Optional<TicketRetryDbo> retry(TicketId id, UUID exchange) {
+    return retries.find(id, exchange);
   }
 
   public Optional<TicketRetryDbo> currentRetry(TicketId id) {
