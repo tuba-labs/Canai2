@@ -1,0 +1,21 @@
+id: "CA-261219-XXZU47"
+version: 1
+title: "log folder in Canai app settings "
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+created: "2026-12-19T02:25:30.4631607Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
