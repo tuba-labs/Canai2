@@ -10,6 +10,24 @@ proposal: !<create>
     \ progress animation. A worker waiting for a resource lease still occupies its\
     \ execution slot and counts as running. Preserve its resource queue position.\
     \ This distinction lets operators see how much execution capacity is occupied."
+publication:
+  revision: ""
+  result:
+    memoryId: "5e9bf065-c5da-30d9-8991-9e39f28961a9.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Distinguish worker queues from resource waits on the board"
+    memory: "Count Running tickets by actual worker ownership. A ticket waiting for\
+      \ a worker appears queued, below active tickets, with its pending stage and\
+      \ no progress animation. A worker waiting for a resource lease still occupies\
+      \ its execution slot and counts as running. Preserve its resource queue position.\
+      \ This distinction lets operators see how much execution capacity is occupied."
+    entryId: "717bafe7-4627-34bb-a1cb-7add34e9dd71"
+    title: "Distinguish worker queues from resource waits on the board"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-19T22:45:37.529826200Z"
 origin:
   ticketId: "CA-261218-ZLRSLT"
   exchange: "68315a3b-202e-4e45-97dc-ce96c3c97cbe"
