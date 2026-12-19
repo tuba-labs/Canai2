@@ -1,3 +1,8 @@
 ticketId: "CA-261218-7NJSCC"
 id: "23d4493a-ea7d-3718-a59a-f2637ae39cdf"
 source: "a143573545af2f51b1c7a3064e249458d1eb13a0"
+inputs:
+  sourceBranch: "canai/CA-261218-7NJSCC"
+  source: "a143573545af2f51b1c7a3064e249458d1eb13a0"
+  targetBranch: "test"
+  target: "4dc56f584662a9797e5a366400462dd2ecd7fea1"

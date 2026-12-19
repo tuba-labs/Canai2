@@ -1,0 +1,10 @@
+ticketId: "CA-261218-7NJSCC"
+id: "8a8c78ff-269e-41a3-ac6b-a564d70d2a8a"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-19T04:07:59.9406055Z"
+contextRevision: "3ec78540c9e5132dcc8892db2e3bffc2691ee9e8"

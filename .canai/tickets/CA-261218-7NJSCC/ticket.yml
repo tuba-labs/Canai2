@@ -1,5 +1,5 @@
 id: "CA-261218-7NJSCC"
-version: 3
+version: 4
 title: "Table format not supported in investigations"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-18T23:44:33.441644Z"
 responseVersion: 0
