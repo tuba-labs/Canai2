@@ -1,0 +1,134 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261219-C6CYTQ"
+title: "Enforce ticket dependencies when scheduling work from investigations"
+description: |
+  Make **Depends on** a real ticket field that governs execution order. A breakdown from an investigation currently appends lines such as “Depends on CA-261218-7E4A8B” to the description. Canai can still start the dependent ticket first, pin an old checkout and fail because the prerequisite code is missing. CA-261218-ULYEVP is one example.
+
+  ## Creating tickets from an investigation
+
+  - Update the LLM instructions for **Create tickets**, including the bundled `investigation-to-tickets.md`, the structured reply contract, prompt examples and upgrade guidance for existing app and board overrides. Cover a single ticket and a breakdown.
+  - Have the model list prerequisites first. Each proposal must supply a structured `dependsOn` array of earlier one-based proposal numbers. Use only direct prerequisites. Use `[]` for independent work. For example, after a shared foundation, two independent changes can both depend on 1, and a fourth ticket can depend on 2 and 3. Never rely on title, prose, priority or creation order.
+  - Show the proposed dependencies during review and let the user correct them. If a prerequisite is deselected, explain which ticket requires it and offer to include it or change the link before creation. Resolve numbers to the actual full ticket IDs allocated at registration, even after collisions, retries or a partial promotion. Never make a partially linked batch runnable.
+
+  ## Ticket data and scheduling
+
+  - Persist direct dependency links as separate records with stable typed ticket IDs. Show and edit **Depends on** for To do tickets, including existing tickets. Link to prerequisites and show which are still blocking. Reject self-links, duplicates, cycles, missing targets and links across boards. Older tickets without links keep their current behavior. Offer review of recoverable legacy promotion links without interpreting arbitrary prose as scheduling instructions.
+  - Gate design, implementation, resume and retry. Recheck under the scheduling lock before claiming work or pinning a checkout. A prerequisite is satisfied when its verified change is present on the testing branch, including after successful completion. A Done label alone is insufficient. Waiting, failure, cancellation, a reverted change or a missing prerequisite must leave an actionable reason. Handle rework and deletion explicitly.
+  - Start newly unblocked work from a testing revision that contains all required changes. Detect stale pinned attempts and provide a safe refresh or restart that preserves work and history. Waiting tickets must consume no agent slots. Keep independent work eligible under existing design and implementation limits. Preserve dependency links and recompute eligibility after restart, merge or revert.
+
+  Cover the LLM prompt and schema, proposal review, registration, persistence and scheduler with offline fixtures. Include a chain, parallel siblings with a shared prerequisite, a join, invalid links, failure, retry, restart and revert.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261219-C6CYTQ"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories: []
+testableGoals:
+- "Create tickets requests explicit earlier proposal numbers in dependsOn. The preview shows a chain and independent siblings correctly."
+- "A selected proposal cannot silently lose a prerequisite. Registration resolves links to the actual ticket IDs and is safe to retry."
+- "To do tickets support viewing and editing dependencies. Invalid links are rejected and old tickets still open."
+- "For A → B → C, B and C cannot start or pin source early. Each first checkout contains all its verified prerequisites."
+- "Independent siblings can run within existing parallelism limits. A join waits for both siblings and blocked tickets use no slots."
+- "Failure, cancellation, deletion, revert and stale retries show an actionable reason. Eligibility is correct after restart."
+- "Offline tests cover the prompts, response validation, persisted links, registration and scheduling without calling a live model."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references: []
+lessons:
+  references: []
+designDocument: |-
+  # Enforce ticket dependencies
+
+  ## Integration baseline
+
+  Pinned checkout `c9748e0f9c0d66bafee08b818af22678b8fee719` contains the verified `test` merges for CA-261218-7E4A8B and CA-261218-ULYEVP. Use their ordering as a regression fixture. No outstanding prerequisite identified. Coordinate overlapping changes with CA-261218-3D34MZ and CA-261218-2J2QLC for investigation review, CA-261218-6AEG88 and CA-261218-ZLRSLT for scheduling and queue presentation, and CA-261218-CRDPLM for bulk actions.
+
+  ## Proposal contract and review
+
+  The existing `investigation-to-tickets-v1.json` already requires unique positive integer `dependsOn` values. `PromptReply.Proposals` checks earlier positions. Preserve this compatible format. Strengthen the schema descriptions, bundled Markdown, `InvestigationRunner` conversion instructions and placeholder help. Require direct prerequisites first, `[]` for independent work and exactly one independent proposal in single-ticket mode. Include complete single and breakdown examples with arrays `[]`, `[1]`, `[1]`, `[2,3]`. Prohibit inferred ordering and generated dependency prose.
+
+  Use the existing `PromptTemplates` baseline review independently for app and board overrides. Explain the new rules, show the updated examples and offer editing or adopting the bundled instructions. Preserve custom text and inheritance. Keep structural validation mandatory regardless of overrides.
+
+  In `investigation-review.js`, show an editable **Depends on** selection of earlier numbered titles, including already promoted tickets with links. Preserve original numbers across deselection. Identify each missing prerequisite beside its dependent, offer **Include prerequisite** or link editing, and disable creation until resolved. Submit explicit arrays through `InvestigationPromotion.Selection`. Validate the entire selection server-side before writing, including duplicate proposal numbers, invalid edges, stale revisions and unavailable published targets.
+
+  ## Recoverable registration
+
+  Persist the reviewed selection and its edited edges as an immutable promotion attempt with independent proposal records before creating tickets. Assign stable receipt UUIDs. Process proposals in numerical order, resolving edges from previously allocated full `TicketId` values. Remove the description suffix.
+
+  Extend `TicketGitRepoStorage.register` to stage the origin, dependency records and pending batch identity alongside existing children in the initial `TicketWrite`. Record the actual allocated ID after collision handling. On retry, reconcile pending receipts against matching investigation and receipt UUIDs across active and archived tickets, including a crash after publication but before receipt update. Reject ambiguous or conflicting matches. Reuse existing tickets and uploads.
+
+  Keep every new member unready and ineligible until all selected tickets, origins and reviewed edges have been verified. Publish one atomic batch completion record in the board checkout and include its directory in `BoardTree` synchronization. Gate editing, deletion, Ready actions and scheduling on completion. Expose interrupted batches for resumption. Completed tickets remain usable independently of investigation retention.
+
+  ## Ticket storage and editing
+
+  Add `TicketDependencyDbo` implementing `TicketChild`, with typed owner and prerequisite IDs and a stable UUID derived from both. Register `dependencies/{uuid}/metadata.yml` through `TicketDocuments`. Provide a focused repository and graph service through `BoardTicketManager.forBoard`. Keep collections out of `TicketDbo`.
+
+  Include sorted links in `Children.revision`, registration and version-checked editor transactions. Validate the proposed graph against active and archived implementation tickets on the same board. Reject self-links, duplicates, missing targets, foreign boards and cycles, returning the offending path. Serialize graph mutations and deletion checks. Refuse deletion of referenced prerequisites and list their dependents. Report corrupt or externally missing links in Problems and block affected work.
+
+  Add a compact, aligned **Depends on** row to the existing ticket editor with searchable IDs and titles, linked prerequisites and individual blocking reasons. Allow changes in To do, preserve selections through rewrite and validation, and show read-only links elsewhere. Surface blocking reasons on board cards without changing lifecycle status or clearing Ready.
+
+  Missing dependency directories mean no links. Offer explicit import for legacy proposals only when stored proposal numbers, published receipts and ticket origins agree. Preview the recovered links and validate them on confirmation. Never parse descriptions or modify historical text automatically.
+
+  ## Eligibility and checkout safety
+
+  Share one dependency evaluator between board presentation, `BoardTicketQueue`, `TicketWorkers` and `BoardTicketWorkflow`. Traverse the prerequisite closure once per snapshot, deduplicating shared ancestors.
+
+  A prerequisite qualifies in `TEST` after verified publication, or in `DONE` with `TicketLifecycle` evidence of successful completion. Require the latest `store.tested(id, responseVersion)` checkpoint targeting the configured testing branch, with its verified merge reachable from the freshly fetched testing tip. Check recorded reversals explicitly because reverted merges remain ancestors. Detect external rollback through Git tree comparison of the verified change against the current tip. Block inconclusive evidence for review.
+
+  Failed manual tests, correction or revert in progress, cancellation, archived failure, missing evidence and unavailable Git each produce a specific reason and recovery action. Rework invalidates prior eligibility until the replacement merge is verified. Preserve cancellation and revert cleanup paths.
+
+  Filter blocked candidates before worker allocation, including skip-design, answered interviews, retry and expired-lease recovery. Preserve existing priority, fairness and parallelism. Refresh Git evidence outside the engine monitor and ticket locks. Under a shared board scheduling lock, recheck graph, lifecycle, ticket version and testing revision before lease claim and again before starting or resuming the step and pinning source. Coordinate graph changes, testing publication and reverts with this lock. Release a raced claim without consuming answers or retries. Recheck before publishing dependent work.
+
+  Pass the exact validated testing commit to `TicketWorkspace`. Inspect existing base, head and rework pins before reuse. If required changes are absent, park the attempt with **Refresh from testing**. Require an idle, version-matched ticket. Preserve the previous workspace, refs, exchanges, answers and design. Create a fresh attempt from verified testing, bringing forward existing implementation commits through guarded Git rework. Leave dirty or conflicting work intact for explicit resolution. Scope saved-reply reuse and hooks to the new attempt. Recompute eligibility after restart, board refresh, merge, correction and revert.
+
+  ## Verification
+
+  Extend offline `PromptContractsTest`, `PromptUpgradeTest`, `InvestigationControllerTest`, ticket persistence and MVC tests, and `BoardTicketEngineTest` with fixture harnesses and Git doubles. Cover single and breakdown replies, malformed arrays, deselection and correction, collisions, interrupted promotion and replay, concurrent cyclic edits, legacy import, archive/reopen and deletion.
+
+  Assert A → B → C cannot claim or pin early. Verify parallel siblings share A, a join waits for both, and unrelated work uses available slots. Exercise failure, cancellation, retry, restart, stale pins, competing publication and revert with retained ancestry. Assert exact checkout commits, preserved history and zero harness calls while blocked.
+
+  Run `./mvnw test`, `./mvnw checkstyle:check` and targeted `GitMergeIT`, `GitTicketWorkspaceIT` and `GitBoardHistoryIT` methods during implementation. Design only. No files changed or tests run.
+interviewRounds: []
+comments: []
+createdAgo: "1 hour"
+lastEditedAgo: "1 second"
+
+operation:
+  progress: null
+  sourceRef: "1c8ffc807e03d842ebbb38dc08faaadc08488dd4"
+  targetRef: "39595fe79134f69285914813ae0f4729d8e62e8b"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+

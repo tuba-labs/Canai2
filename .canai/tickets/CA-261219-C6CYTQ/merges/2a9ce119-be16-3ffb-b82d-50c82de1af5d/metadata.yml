@@ -1,0 +1,9 @@
+ticketId: "CA-261219-C6CYTQ"
+id: "2a9ce119-be16-3ffb-b82d-50c82de1af5d"
+source: "1c8ffc807e03d842ebbb38dc08faaadc08488dd4"
+inputs:
+  sourceBranch: "canai/CA-261219-C6CYTQ"
+  source: "1c8ffc807e03d842ebbb38dc08faaadc08488dd4"
+  targetBranch: "test"
+  target: "39595fe79134f69285914813ae0f4729d8e62e8b"
+knowledgeExchange: "a1eee299-a4cb-4b18-b11a-1e1fb43d168c"
