@@ -13,6 +13,24 @@ proposal: !<create>
     \ it preserves existing holders. Waiting retains the worker slot and counts toward\
     \ the harness timeout. The board displays the global queue position without changing\
     \ ticket stage or history."
+publication:
+  revision: ""
+  result:
+    memoryId: "68506a25-21f2-39b4-abeb-9ff557403b87.md"
+    isFact: true
+    category:
+    - "workflow"
+    - "Board layout"
+    memorySummary: "Resource leases limit intensive operations independently of worker\
+      \ parallelism."
+    memory: "Canai defaults to 1 lease per instance. Agents queue heavy work FIFO.\
+      \ Light work overlaps. Raises admit now, cuts spare holders. Waits use slots.\
+      \ Boards show global rank, tickets intact."
+    entryId: "72c6adfd-f4ca-31b8-993e-89d7a16b5b80"
+    title: "Resource leases limit intensive operations independently of worker parallelism."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-19T22:43:29.548394100Z"
 origin:
   ticketId: "CA-261219-6NP2Z3"
   exchange: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"
