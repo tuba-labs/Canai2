@@ -1,0 +1,13 @@
+ticketId: "CA-261219-R37YCT"
+id: "4071e353-6704-4067-9e63-d91e50626e86"
+successfullyCalled: true
+timestamp: "2026-12-19T02:48:35.5467371Z"
+tokenUse:
+  inputTokens: 1769329
+  cachedInputTokens: 1708325
+  outputTokens: 5883
+timing:
+  elapsedMs: 287184
+  testMs: 173390
+  commandMs: 3960
+  modelMs: 92885
