@@ -1,0 +1,13 @@
+ticketId: "CA-261219-P7ZU8D"
+id: "d034a9f9-e453-4ef6-a101-c9c770c61001"
+successfullyCalled: true
+timestamp: "2026-12-19T15:42:07.7807407Z"
+tokenUse:
+  inputTokens: 5346136
+  cachedInputTokens: 5237112
+  outputTokens: 25079
+timing:
+  elapsedMs: 2619749
+  testMs: 396443
+  commandMs: 22921
+  modelMs: 606800
