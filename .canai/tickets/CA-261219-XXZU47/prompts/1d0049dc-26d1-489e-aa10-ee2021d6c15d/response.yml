@@ -1,0 +1,13 @@
+ticketId: "CA-261219-XXZU47"
+id: "1d0049dc-26d1-489e-aa10-ee2021d6c15d"
+successfullyCalled: true
+timestamp: "2026-12-19T06:15:35.502669Z"
+tokenUse:
+  inputTokens: 1500337
+  cachedInputTokens: 1463642
+  outputTokens: 3069
+timing:
+  elapsedMs: 535438
+  testMs: 435971
+  commandMs: 5052
+  modelMs: 80014
