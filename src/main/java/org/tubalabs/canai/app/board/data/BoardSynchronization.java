@@ -72,16 +72,18 @@ class BoardSynchronization {
       final Optional<String> next = history.synchronize(data, boards.publicationRemote(board),
           local.get());
       if (next.isPresent()) {
-        synchronized (reviews) {
-          synchronized (products) {
-            if (!store.checkpoint(() -> {
-              history.advance(data, local.get(), next.orElseThrow());
-              store.refresh();
-              products.refresh();
-              reviews.recover(store);
-              return true;
-            })) {
-              return;
+        synchronized (store.dependencies()) {
+          synchronized (reviews) {
+            synchronized (products) {
+              if (!store.checkpoint(() -> {
+                history.advance(data, local.get(), next.orElseThrow());
+                store.refresh();
+                products.refresh();
+                reviews.recover(store);
+                return true;
+              })) {
+                return;
+              }
             }
           }
         }

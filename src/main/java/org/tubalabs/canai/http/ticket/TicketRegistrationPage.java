@@ -18,8 +18,8 @@ import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
-import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
@@ -34,6 +34,7 @@ class TicketRegistrationPage {
   private final BoardSettingsManager settings;
   private final BoardMemoryManager memories;
   private final HarnessRegistry harnesses;
+  private final TicketDependencyFields dependencies;
 
   Choices choices(BoardBaseDbo board) {
     return new Choices(defaults(board), categories(board));
@@ -43,12 +44,12 @@ class TicketRegistrationPage {
       Children children) throws IOException {
     final List<String> selected = children.categories().stream()
         .map(TicketMemoryCategoryDbo::categoryId).toList();
-    return render(board, session, TicketRegistrationForm.from(ticket, selected),
-        choices(board).withCategories(selected), HttpStatus.OK)
+    return render(board, session, TicketRegistrationForm.from(ticket, selected,
+        children.dependsOn()),
+        choices(board).withCategories(selected), HttpStatus.OK, ticket.metadata())
         .addObject("editorTicket", ticket)
         .addObject("editorVersion", ticket.version())
         .addObject("childrenRevision", children.revision())
-        .addObject("writeProtected", ticket.status() != TicketStatus.TODO)
         .addObject("savedAttachments", children.attachments())
         .addObject("goalRows", children.goals().stream()
             .map(goal -> new TicketGoalEdit(Optional.of(goal.id()), goal.text())).toList());
@@ -56,7 +57,13 @@ class TicketRegistrationPage {
 
   ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
       Choices choices, HttpStatus status) {
-    return new ModelAndView("board/ticket/register", status)
+    return render(board, session, form, choices, status, null);
+  }
+
+  private ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
+      Choices choices, HttpStatus status, TicketMetadata owner) {
+    final ModelAndView view = new ModelAndView("board/ticket/register", status);
+    return dependencies.render(view, board, form.dependsOn(), owner)
         .addObject("board", board)
         .addObject("form", form)
         .addObject("ticketToken", FormToken.forSession(session))

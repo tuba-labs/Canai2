@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence.records;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -37,6 +38,20 @@ public record ChildRecords<T extends TicketChild>(TicketRecordStore board,
   public T require(Path ticket, UUID id) {
     return find(ticket, id).orElseThrow(() -> new NoSuchElementException(
         "Unknown " + document.folder() + " record " + id));
+  }
+
+  /** Scheduling and recovery must fail closed if even one record cannot be read. */
+  public List<T> requireAll(TicketId ticket) {
+    return board.at(ticket, dir -> {
+      final Path parent = dir.resolve(document.folder());
+      return board.read(parent, () -> {
+        final List<T> records = new ArrayList<>();
+        for (final Path child : board.files().entries(parent)) {
+          records.add(read(ticket, child));
+        }
+        return List.copyOf(records);
+      });
+    });
   }
 
   public List<T> list(TicketId ticket) {

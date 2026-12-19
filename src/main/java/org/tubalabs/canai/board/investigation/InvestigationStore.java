@@ -31,13 +31,15 @@ public final class InvestigationStore {
   private final InvestigationMessages messages;
   private final InvestigationExchanges exchanges;
   final PromotionReceipts receipts;
+  final PromotionAttempts attempts;
 
   public InvestigationStore(Path checkout) throws IOException {
     files = new InvestigationFiles(checkout);
     attachments = new InvestigationAttachments(files);
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
-    messages = new InvestigationMessages(files, attachments, exchanges, receipts);
+    attempts = new PromotionAttempts(files);
+    messages = new InvestigationMessages(files, attachments, exchanges, receipts, attempts);
   }
 
   public InvestigationExchanges exchanges() {
@@ -125,6 +127,7 @@ public final class InvestigationStore {
 
   public TurnDbo begin(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads)
       throws IOException {
+    attempts.requireIdle(chat);
     if (kind == Kind.CHAT && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
     }
@@ -164,8 +167,12 @@ public final class InvestigationStore {
     return files.input(attachments.content(id, file));
   }
 
+  public void requireIdle(Conversation chat) throws IOException {
+    attempts.requireIdle(chat);
+  }
+
   public synchronized void delete(UUID id) throws IOException {
-    header(id);
+    attempts.requireIdle(read(id));
     files.discard(files.home(id));
     summaries.remove(id);
   }

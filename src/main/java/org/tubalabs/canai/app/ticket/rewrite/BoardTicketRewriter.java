@@ -50,7 +50,8 @@ public class BoardTicketRewriter {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Exchange exchange = store.readConsistently(id, () -> {
       final TicketMetadata metadata = store.metadata(id);
-      if (metadata.status() != TicketStatus.TODO || metadata.version() != version
+      if (store.batches().pending(id).isPresent()
+          || metadata.status() != TicketStatus.TODO || metadata.version() != version
           || !store.children(id).revision().equals(childrenRevision)) {
         throw new TicketOptimisticLockingException(
             "Reopen the ticket to rewrite the latest draft.");

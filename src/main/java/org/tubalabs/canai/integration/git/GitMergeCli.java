@@ -18,6 +18,20 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
+  public boolean retains(Path repository, String tip, String before, String verified) {
+    if (!MergeRefs.validCommit(before) || !includes(repository, tip, verified)) {
+      return false;
+    }
+    if (tip.equals(verified)) {
+      return true;
+    }
+    final String tree = run(repository, "rev-parse", tip + "^{tree}").require("Read testing tree");
+    final Result replay = run(repository, "merge-tree", "--write-tree", "--merge-base=" + before,
+        tip, verified);
+    return replay.ok() && replay.output().equals(tree);
+  }
+
+  @Override
   public boolean includes(Path board, String tip, String commit) {
     if (!MergeRefs.validCommit(tip) || !MergeRefs.validCommit(commit)) {
       throw new GitCheckoutException("Invalid commit for release membership.");

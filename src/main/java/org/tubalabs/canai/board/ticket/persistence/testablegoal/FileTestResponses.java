@@ -15,6 +15,7 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketDependencies;
 import org.tubalabs.canai.board.ticket.persistence.attachments.FileAttachments;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
@@ -31,25 +32,28 @@ public final class FileTestResponses implements TicketTestResponseService {
   private final FileGoals goals;
   private final TicketDocument<TicketTestableGoalTestDbo> document;
   private final FileAttachments attachments;
+  private final TicketDependencies dependencies;
 
   @Override
   public TicketTestableGoalTestDbo record(TicketId ticket, UUID goal, int version,
       String userId, TestResult result, String comment, List<TicketAttachmentUpload> uploads) {
-    return board.at(ticket, dir -> {
-      requireCurrent(dir, version);
-      final TicketTestableGoalDbo tested = goals.active(dir, goal);
-      final Path path = path(dir, goal, version);
-      final Optional<TicketTestableGoalTestDbo> previous = find(dir, goal, version);
-      final TicketTestableGoalTestDbo response = response(tested, version, userId, result,
-          comment, previous);
-      try (final TicketWrite write = board.writes().begin(ticket, dir)) {
-        document.stage(write.at(path), response, previous);
-        attachments.stageFeedback(write, dir, ticket, uploads, userId, response.created(),
-            TicketAttachmentTarget.testResponse(goal, version), comment);
-        write.update();
-      }
-      return response;
-    });
+    synchronized (dependencies) {
+      return board.at(ticket, dir -> {
+        requireCurrent(dir, version);
+        final TicketTestableGoalDbo tested = goals.active(dir, goal);
+        final Path path = path(dir, goal, version);
+        final Optional<TicketTestableGoalTestDbo> previous = find(dir, goal, version);
+        final TicketTestableGoalTestDbo response = response(tested, version, userId, result,
+            comment, previous);
+        try (final TicketWrite write = board.writes().begin(ticket, dir)) {
+          document.stage(write.at(path), response, previous);
+          attachments.stageFeedback(write, dir, ticket, uploads, userId, response.created(),
+              TicketAttachmentTarget.testResponse(goal, version), comment);
+          write.update();
+        }
+        return response;
+      });
+    }
   }
 
   @Override

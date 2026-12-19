@@ -135,13 +135,14 @@ public final class InvestigationRoom {
   public synchronized void change(String revision, String title, boolean archived)
       throws IOException {
     final Conversation chat = check(revision);
+    store.requireIdle(chat);
     store.save(chat.header().toBuilder().title(title.strip()).archived(archived)
         .modified(Instant.now()).build());
     update("");
   }
 
   public synchronized void trash(String revision) throws IOException {
-    check(revision);
+    store.requireIdle(check(revision));
     logs.delete(board, id);
     store.delete(id);
     remove.run();
@@ -157,8 +158,8 @@ public final class InvestigationRoom {
     try {
       new InvestigationPromotion(store, tickets.forBoard(board)).create(chat, turn, selected, user);
     } finally {
-      if (!chat.latest().map(Conversation.Turn::promotions)
-          .equals(store.read(id).latest().map(Conversation.Turn::promotions))) {
+      if (!chat.revision().equals(store.read(id).revision())) {
+        snapshot++;
         update("");
       }
     }

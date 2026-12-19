@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +30,7 @@ import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
@@ -56,6 +58,7 @@ class BoardController {
   private final BoardReadiness readiness;
   private final BoardSettingsManager settings;
   private final TicketProgress progress;
+  private final DependencyGate dependencies;
   private final ModelPricingService pricing;
   private final InvestigationManager investigations;
 
@@ -100,8 +103,19 @@ class BoardController {
       final List<TicketMetadata> active = repository.tickets().listActive();
       model.addAttribute("ticketCategories", repository.categories()
           .listForTickets(active.stream().map(TicketMetadata::id).toList()));
+      final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, repository);
+      final Map<TicketId, String> waiting = new HashMap<>();
+      final List<TicketId> promoting = new ArrayList<>();
       final Map<TicketId, TicketAttentionView> attention = new HashMap<>();
       for (final TicketMetadata ticket : active) {
+        final DependencyGate.Decision decision = snapshot.check(ticket);
+        if (!decision.allowed()) {
+          waiting.put(ticket.id(), decision.reason());
+          if (ticket.status() == TicketStatus.TODO
+              && repository.batches().pending(ticket.id()).isPresent()) {
+            promoting.add(ticket.id());
+          }
+        }
         if (ticket.status() == TicketStatus.RUNNING) {
           try {
             repository.readConsistently(ticket.id(), () -> TicketAttentionView.read(repository,
@@ -115,6 +129,8 @@ class BoardController {
         }
       }
       model.addAttribute("ticketAttention", attention);
+      model.addAttribute("dependencyBlocks", waiting);
+      model.addAttribute("promoting", promoting);
       model.addAttribute("manualTests", manualTests(repository, active));
       if (active.stream().anyMatch(ticket -> ticket.status() == TicketStatus.TEST)) {
         try {

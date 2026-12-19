@@ -1,0 +1,73 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.util.Optional;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
+import org.tubalabs.canai.board.ticket.evidence.TicketLifecycle;
+import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+
+record DependencyEvidence(TicketGitRepoStorage store) {
+  private static final Substates STEPS = TicketStatus.RUNNING.substate();
+
+  TicketMergeDbo checkpoint(TicketId id) {
+    return store.readConsistently(id, () -> {
+      final TicketMetadata ticket = store.metadata(id);
+      if (ticket.type() != TicketType.IMPLEMENTATION) {
+        throw new Waiting(id, "choose an implementation ticket on this board.");
+      }
+      store.batches().pending(id).ifPresent(reason -> {
+        throw new Waiting(id, reason);
+      });
+      if (ticket.status() == TicketStatus.DONE) {
+        final Closure closure = TicketLifecycle.read(store, ticket).closure();
+        if (closure != Closure.COMPLETED) {
+          throw new Waiting(id, closed(closure));
+        }
+      } else if (ticket.status() != TicketStatus.TEST) {
+        throw new Waiting(id, pending(ticket));
+      }
+      if (ManualTestResults.read(store, ticket).failed()) {
+        throw new Waiting(id, "manual test failed. Correct the change and merge again.");
+      }
+      return store.tested(id, ticket.responseVersion()).filter(merge -> merge.inputs()
+          .filter(refs -> refs.tag().isEmpty()).isPresent()).orElseThrow(() ->
+              new Waiting(id, "restore the verified testing checkpoint."));
+    });
+  }
+
+  private static String closed(Closure closure) {
+    return switch (closure) {
+      case REVERTED -> "change reverted. Restore it or replace this prerequisite.";
+      case CANCELED -> "canceled. Replace this prerequisite.";
+      case ARCHIVED_FAILURE -> "archived after failure. Replace this prerequisite.";
+      default -> "completion unverified. Check ticket history and testing evidence.";
+    };
+  }
+
+  private String pending(TicketMetadata ticket) {
+    if (ticket.ticketSubState().filter(STEPS.REVERTING::equals).isPresent()) {
+      return "revert in progress. Review the prerequisite.";
+    }
+    if (ticket.ticketSubState().filter(STEPS.CANCELING::equals).isPresent()) {
+      return "cancellation in progress. Review the prerequisite.";
+    }
+    final Optional<String> blocker = store.blocker(ticket.id()).map(item -> switch (item.kind()) {
+      case INTERVIEW -> "answer the interview and wait for the testing merge.";
+      case INVALID_REPLY, EXECUTION_ERROR -> "work failed. Resolve the failure and retry.";
+    });
+    return blocker.orElse(ticket.responseVersion() > 0
+        ? "wait for a verified correction on testing." : "wait for a verified testing merge.");
+  }
+
+  static final class Waiting extends RuntimeException {
+    Waiting(TicketId id, String reason) {
+      super(id + " · " + reason);
+    }
+  }
+}

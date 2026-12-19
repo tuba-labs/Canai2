@@ -169,19 +169,27 @@ class InvestigationControllerTest {
         assertThat(call.access()).isEqualTo(HarnessRequest.Access.READ_ONLY));
     assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
     final List<Selection> edits = List.of(
-        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(), Set.of(file)),
-        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of()));
+        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(), Set.of(file), List.of()),
+        new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), List.of(1)));
     final UUID turn = drafts.turns().getLast().message().id();
     mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("data-answers=\""
             + first.turns().getFirst().message().id() + ","
             + second.turns().getLast().message().id() + "\"")));
+    assertThatThrownBy(() -> room.promote(drafts.revision(), turn, List.of(edits.getLast()),
+        "human")).isInstanceOf(IllegalArgumentException.class);
     room.promote(drafts.revision(), turn, edits, "human");
-    room.promote(drafts.revision(), turn, edits, "human");
+    assertThatThrownBy(() -> room.promote(drafts.revision(), turn, edits, "human"))
+        .isInstanceOf(InvestigationConflict.class);
+    room.promote(room.read().revision(), turn, edits, "human");
     final TicketGitRepoStorage tickets = boards.forBoard(board);
     assertThat(tickets.tickets().listActive()).hasSize(2);
     final TicketId ticket = tickets.tickets().listActive().stream()
         .filter(item -> item.title().equals("Revised")).findFirst().orElseThrow().id();
+    final TicketId secondId = tickets.tickets().listActive().stream()
+        .filter(item -> item.title().equals("Second")).findFirst().orElseThrow().id();
+    assertThat(tickets.dependencies().list(secondId)).containsExactly(ticket);
+    assertThat(tickets.description(secondId)).isEqualTo("Deliver it");
     final String detail = "/r/" + board.id() + "/tickets/" + ticket.value();
     mvc.perform(get(detail)).andExpect(content().string(
         org.hamcrest.Matchers.containsString("Source investigation")));

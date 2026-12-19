@@ -21,7 +21,8 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
 
   public String revision() {
     return header.modified() + latest().map(turn -> "/" + turn.attempt().id()
-        + "/" + turn.attempt().status()).orElse("");
+        + "/" + turn.attempt().status() + "/" + turn.promotions() + "/"
+        + turn.pending().size()).orElse("");
   }
 
   public Stream<InvestigationFileDbo> files() {
@@ -34,6 +35,7 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
 
   public record Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
-                     List<PromotionDbo> promotions) {
+                     List<PromotionDbo> promotions,
+                     List<InvestigationPromotion.Selection> pending) {
   }
 }

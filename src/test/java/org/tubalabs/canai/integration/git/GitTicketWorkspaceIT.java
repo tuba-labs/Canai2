@@ -22,6 +22,35 @@ class GitTicketWorkspaceIT {
   Path temporary;
 
   @Test
+  void refreshPreservesCommittedWorkAndRefusesDirtyWork() throws IOException {
+    final Path board = repository("refresh board");
+    git(board, "config", "user.email", "tester@example.invalid");
+    git(board, "config", "user.name", "Tester");
+    final Path workspace = temporary.resolve("workspace");
+    final String branch = "canai/CA-261218-ULYEVP";
+    final String base = git(board, "rev-parse", "HEAD");
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Checkout original = tickets.open(board, workspace, branch, base, true);
+    Files.writeString(board.resolve("foundation"), "CA-261218-7E4A8B");
+    git(board, "add", ".");
+    git(board, "commit", "-m", "Publish foundation");
+    final String testing = git(board, "rev-parse", "HEAD");
+    Files.writeString(workspace.resolve("work"), "saved");
+    assertThatThrownBy(() -> tickets.refresh(board, workspace, branch, testing, false,
+        () -> {})).isInstanceOf(GitCheckoutException.class);
+    assertThat(workspace.resolve("work")).hasContent("saved");
+    final String work = tickets.publish(board, original, "Save work");
+    tickets.refresh(board, workspace, branch, testing, false, () -> {});
+    final Checkout updated = tickets.open(board, workspace, branch, testing, false);
+    assertThat(updated.base()).isEqualTo(testing);
+    assertThat(workspace.resolve("work")).hasContent("saved");
+    assertThat(workspace.resolve("foundation")).hasContent("CA-261218-7E4A8B");
+    assertThat(new GitMergeCli().includes(workspace, updated.head(), work)).isTrue();
+    assertThat(git(board, "rev-parse", branch)).isEqualTo(work);
+    assertThat(temporary).isDirectoryContaining("glob:**/previous-*");
+  }
+
+  @Test
   void retainsAnInterruptedWorkspaceAndPublishesOnlyItsTicketBranch() throws IOException {
     final Path board = Files.createDirectory(temporary.resolve("board checkout"));
     git(board, "init", "-b", "main");

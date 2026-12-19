@@ -26,6 +26,12 @@ final class TicketIntegrity {
     board.indexed(() -> {
       for (final TicketId id : board.locations.allIds()) {
         try {
+          final List<TicketId> links = store.dependencies().list(id);
+          try {
+            store.dependencies().validate(id, links, store.batches().pendingBatch(id));
+          } catch (final IllegalArgumentException invalid) {
+            store.dependencies().reportInvalid(id, invalid);
+          }
           board.at(id, dir -> {
             store.tickets().find(id);
             store.lastActivity(id);

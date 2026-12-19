@@ -51,6 +51,22 @@ class GitMergeIT {
   }
 
   @Test
+  void rejectsExternalRollbackEvenWithTheVerifiedMergeInHistory() throws IOException {
+    merges.open(board, workspace, refs);
+    final String verified = merges.verify(board, workspace, refs, List.of());
+    git(board, "switch", "-c", "fixture", verified);
+    Files.writeString(board.resolve("other.txt"), "sibling");
+    git(board, "add", ".");
+    git(board, "commit", "-m", "Sibling");
+    final String later = git(board, "rev-parse", "HEAD");
+    assertThat(merges.retains(board, later, refs.target(), verified)).isTrue();
+    git(board, "revert", "--no-edit", "-m", "1", verified);
+    final String reverted = git(board, "rev-parse", "HEAD");
+    assertThat(merges.includes(board, reverted, verified)).isTrue();
+    assertThat(merges.retains(board, reverted, refs.target(), verified)).isFalse();
+  }
+
+  @Test
   void fetchesLatestTestingWithoutChangingBoardFilesAndPinsDesignAcrossResumes()
       throws IOException {
     final GitBranchSync sync = new GitBranchCli();

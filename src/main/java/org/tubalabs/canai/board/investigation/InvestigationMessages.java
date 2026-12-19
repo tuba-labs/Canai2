@@ -23,6 +23,7 @@ final class InvestigationMessages {
   private final InvestigationAttachments attachments;
   private final InvestigationExchanges exchanges;
   private final PromotionReceipts receipts;
+  private final PromotionAttempts attempts;
 
   List<TurnDbo> list(UUID id) throws IOException {
     final List<TurnDbo> result = new ArrayList<>();
@@ -74,6 +75,8 @@ final class InvestigationMessages {
       }
     }
     return new Turn(message, files.text(files.turn(message).resolve("message.md")),
-        attachments.list(message), current, answer, drafts, receipts.list(message));
+        attachments.list(message), current, answer, drafts, receipts.list(message),
+        attempts.pending(message).stream().flatMap(batch -> batch.items().stream())
+            .map(PromotionAttempt.Item::selection).toList());
   }
 }

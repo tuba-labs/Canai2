@@ -877,6 +877,8 @@ class TicketRegistrationControllerTest {
         new ByteArrayInputStream(new byte[]{1}));
     store.attachments().add(id, "System", "remove.txt", "text/plain",
         new ByteArrayInputStream(new byte[]{2}));
+    final TicketId foundation = store.tickets().createTicket(new TicketDraft("Foundation", "",
+        TicketPriority.LOW, false, engine, engine)).id();
     final String path = "/r/editor/tickets/" + id.value();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Save changes")))
@@ -885,12 +887,14 @@ class TicketRegistrationControllerTest {
     final MockHttpServletRequestBuilder save = multipart(path + "/edit")
         .file(new MockMultipartFile("attachments", "new.txt", null, new byte[]{3}));
     mvc.perform(edit(save, page, original.version())
+            .param("dependsOn", foundation.value())
             .param("branchSuffix", "editor_2").param("skipDesign", "true")
             .param("retainedAttachments", keep.id().toString())
             .param("goals", "Updated goal", "New goal").param("goalIds", goal.id().toString(), ""))
         .andExpect(redirectedUrl(path));
 
     final TicketDbo updated = store.tickets().find(id).orElseThrow();
+    assertThat(store.dependencies().list(id)).containsExactly(foundation);
     assertThat(updated.skipDesign()).isTrue();
     assertThat(updated.title()).isEqualTo("Edited title");
     assertThat(updated.branchName()).isEqualTo("canai/" + id.value() + "_editor_2");
@@ -904,6 +908,9 @@ class TicketRegistrationControllerTest {
     assertThat(store.attachments().find(id, keep.id())).contains(keep);
 
     final MvcResult current = mvc.perform(get(path))
+        .andExpect(content().string(containsString("Depends on")))
+        .andExpect(content().string(containsString("/r/editor/tickets/" + foundation)))
+        .andExpect(content().string(containsString("wait for a verified testing merge")))
         .andExpect(content().string(matchesPattern("(?s).*name=\"skipDesign\"[^>]*checked.*")))
         .andReturn();
     store.goals().edit(id, goal.id(), 0, "Changed independently");

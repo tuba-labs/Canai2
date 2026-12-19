@@ -7,6 +7,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -40,6 +41,7 @@ class TicketIntegration {
   private final TicketStageHooks hooks;
   private final CanaiRuntimeDirectory runtime;
   private final TicketKnowledge knowledge;
+  private final DependencyGate dependencies;
 
   void run(TicketExecution execution, Path board) throws IOException {
     // Only merges on the same board compete for the testing ref. Never hold a ticket lock here.
@@ -69,7 +71,14 @@ class TicketIntegration {
     final MergeRefs refs;
     final Path workspace;
     try {
-      refs = plan.prepare(config.branches(), ticket);
+      synchronized (execution.store().dependencies()) {
+        final DependencyGate.Snapshot snapshot =
+            dependencies.snapshot(execution.board(), execution.store());
+        if (!snapshot.check(ticket.metadata()).allowed()) {
+          return;
+        }
+        refs = plan.prepare(config.branches(), ticket, snapshot.validatedTip().map(Source::commit));
+      }
       reverts = revert ? plan.reverts(ticket) : List.of();
       // A corrected source must never reuse the failed merge directory for the same target.
       final Path attempt = plan.checkpoint().reworkExchange()
@@ -113,11 +122,16 @@ class TicketIntegration {
       }
       head = plan.verify(workspace, refs, change.commits(), reverts);
       TicketExecution.checkInterrupted();
-      synchronized (execution.store().releases()) {
-        final Optional<KnowledgeBatch> staged = reverts.isEmpty()
-            ? knowledge.staged(execution, plan.checkpoint()) : Optional.empty();
-        plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
-        saved = execution.owned(() -> finish(execution, reverts.isEmpty(), staged));
+      synchronized (execution.store().dependencies()) {
+        if (!dependencies.allows(execution)) {
+          return;
+        }
+        synchronized (execution.store().releases()) {
+          final Optional<KnowledgeBatch> staged = reverts.isEmpty()
+              ? knowledge.staged(execution, plan.checkpoint()) : Optional.empty();
+          plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
+          saved = execution.owned(() -> finish(execution, reverts.isEmpty(), staged));
+        }
       }
     } catch (final KnowledgeConflict conflict) {
       TicketStepOutcome.fail(execution, result, conflict.getMessage());

@@ -35,6 +35,13 @@
       <input type="hidden" name="revision" th:value="${review.revision()}">
       <input type="hidden" name="type" th:value="${review.type}">
       <section class="settings-group">
+        <div class="settings-row" th:if="${review.type.name() == 'INVESTIGATION_TO_TICKETS'}">
+          <span class="settings-label">Depends on</span>
+          <p class="settings-note">Update each app or board override to list prerequisites first.
+            Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
+            ticket or independent work. Only reviewed links control scheduling. Compare both
+            examples below, then edit your override or use the latest bundled prompt.</p>
+        </div>
         <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
         <div class="settings-row" th:if="${review.hasUpdate()}">
           <span class="settings-label">Previously reviewed</span>

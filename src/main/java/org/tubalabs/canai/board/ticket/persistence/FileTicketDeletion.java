@@ -15,15 +15,22 @@ public final class FileTicketDeletion {
   private final TicketBoard board;
   private final FileTicketLeases leases;
   private final FileReleases releases;
+  private final TicketDependencies dependencies;
 
   public Confirmation inspect(TicketId id) {
-    return board.at(id, directory -> {
-      final TicketMetadata ticket = board.metadata(directory);
+    synchronized (dependencies) {
+      final TicketMetadata ticket = board.at(id, board::metadata);
       return new Confirmation(ticket, blocker(ticket));
-    });
+    }
   }
 
   public void delete(TicketId id, long version, Consumer<TicketMetadata> verifyBranches) {
+    synchronized (dependencies) {
+      deleteLocked(id, version, verifyBranches);
+    }
+  }
+
+  private void deleteLocked(TicketId id, long version, Consumer<TicketMetadata> verifyBranches) {
     // Ticket type is immutable. Take the release lock before reacquiring the ticket lock.
     if (board.at(id, board::metadata).type() == TicketType.RELEASE_CANDIDATE) {
       synchronized (releases) {
@@ -63,7 +70,7 @@ public final class FileTicketDeletion {
     if (leases.current(ticket.id()).isPresent()) {
       return Optional.of("A worker has claimed this ticket.");
     }
-    return Optional.empty();
+    return dependencies.deletionBlocker(ticket.id());
   }
 
   public record Confirmation(TicketMetadata ticket, Optional<String> blocker) {

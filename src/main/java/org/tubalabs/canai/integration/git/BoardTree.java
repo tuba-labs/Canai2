@@ -16,7 +16,8 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 record BoardTree(Path checkout) {
   private static final long MAX_BLOB = 50L * 1024 * 1024;
   private static final Set<String> DURABLE = Set.of("tickets", "tickets_done",
-      "active-release.yml", "memories", "memory-suggestions", "lessons", "knowledge");
+      "promotion-batches", "active-release.yml", "memories", "memory-suggestions",
+      "lessons", "knowledge");
 
   void check(boolean updating) throws IOException {
     final RepositoryFiles files = new RepositoryFiles(checkout);

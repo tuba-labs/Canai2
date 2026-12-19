@@ -3,9 +3,9 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
@@ -26,23 +27,44 @@ class BoardTicketWorkflow {
   private final BoardTicketCancellation cancellation;
   private final TicketIntegration integration;
   private final ReleasePreparation preparation;
-  private final BoardReadiness readiness;
   private final TicketWorkspace workspaces;
+  private final DependencyGate dependencies;
+
+  Optional<TicketLeaseDbo> claim(TicketWorkCandidate candidate, UUID instance) {
+    synchronized (candidate.store().dependencies()) {
+      if (!dependencies.snapshot(candidate.board(), candidate.store())
+          .check(candidate.ticket()).allowed()) {
+        return Optional.empty();
+      }
+      return candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
+    }
+  }
 
   void run(TicketExecution execution, TicketMetadata expected) throws IOException {
     TicketExecution.checkInterrupted();
-    final boolean coding = TicketWorkEligibility.needsWorkspace(expected);
-    final Optional<Source> source = coding ? readiness.refresh(execution.board()) : Optional.empty();
-    if (coding && source.isEmpty()) {
-      return;
-    }
-    TicketExecution.checkInterrupted();
-    final Optional<TicketDbo> claimed = execution.owned(() -> begin(execution, expected));
-    if (claimed.isEmpty()) {
-      return;
-    }
-    final TicketDbo ticket = claimed.orElseThrow();
     final Path board = boards.checkoutDirectory(execution.board());
+    final TicketDbo ticket;
+    final Optional<Checkout> checkout;
+    synchronized (execution.store().dependencies()) {
+      final DependencyGate.Snapshot snapshot =
+          dependencies.snapshot(execution.board(), execution.store());
+      if (!snapshot.check(expected).allowed()) {
+        return;
+      }
+      final boolean coding = TicketWorkEligibility.needsWorkspace(expected);
+      final Optional<Source> source = coding ? snapshot.source() : Optional.empty();
+      if (coding && source.isEmpty()) {
+        return;
+      }
+      TicketExecution.checkInterrupted();
+      final Optional<TicketDbo> claimed = execution.owned(() -> begin(execution, expected));
+      if (claimed.isEmpty()) {
+        return;
+      }
+      ticket = claimed.orElseThrow();
+      checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
+          expected.status() == TicketStatus.TODO) : Optional.empty();
+    }
     if (ticket.ticketSubState().filter(step -> step == STEPS.CANCELING).isPresent()) {
       cancellation.process(execution, board);
     } else if (ticket.ticketSubState().filter(step -> step == STEPS.PREPARING_RELEASE
@@ -51,12 +73,7 @@ class BoardTicketWorkflow {
     } else if (ticket.ticketSubState().filter(step -> step == STEPS.MERGING
         || step == STEPS.REVERTING).isPresent()) {
       integration.run(execution, board);
-    } else if (source.isPresent()) {
-      final Optional<Checkout> checkout = workspaces.open(execution, board, ticket,
-          source.orElseThrow(), expected.status() == TicketStatus.TODO);
-      if (checkout.isEmpty()) {
-        return;
-      }
+    } else if (checkout.isPresent()) {
       if (ticket.ticketSubState().orElseThrow() == STEPS.DESIGNING) {
         design.run(execution, board, ticket, checkout.orElseThrow());
         return;

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -45,7 +46,7 @@ final class GitTicketCli implements GitTicketWorkspace {
     return new Checkout(directory, branch, verifyBranch(directory, branch), baseline);
   }
 
-  private static void create(Path board, Path directory, String branch, String base, String head) {
+  static void create(Path board, Path directory, String branch, String base, String head) {
     try {
       final Path parent = Files.createDirectories(directory.getParent());
       final Path staging = Files.createTempDirectory(parent, ".preparing-");
@@ -75,6 +76,29 @@ final class GitTicketCli implements GitTicketWorkspace {
   @Override
   public Checkout rework(Path board, Checkout checkout, MergeRefs previous, String testingCommit) {
     return new GitTicketRework(board, checkout, previous).prepare(testingCommit);
+  }
+
+  @Override
+  public List<Pin> pins(Path board, Path directory, String branch, Optional<String> reworkSource) {
+    final List<Pin> pins = new ArrayList<>();
+    ref(board, GitRefNames.TICKET_BASES + branch).ifPresent(base -> pins.add(new Pin(board, base)));
+    if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+      final String base = ref(directory, BASE).orElseThrow(() ->
+          new GitCheckoutException("Missing workspace base."));
+      pins.add(new Pin(directory, base));
+      pins.add(new Pin(directory, verifyBranch(directory, branch)));
+      reworkSource.flatMap(id -> ref(directory, "refs/canai/rework/" + id))
+          .ifPresent(target -> pins.add(new Pin(directory, target)));
+    } else {
+      ref(board, "refs/heads/" + branch).ifPresent(head -> pins.add(new Pin(board, head)));
+    }
+    return List.copyOf(pins);
+  }
+
+  @Override
+  public void refresh(Path board, Path directory, String branch, String testingCommit,
+      boolean design, Runnable restart) {
+    new GitTicketRefresh(board, directory, branch).refresh(testingCommit, design, restart);
   }
 
   @Override
@@ -128,7 +152,7 @@ final class GitTicketCli implements GitTicketWorkspace {
         "diff", "--check", from, to).require("Check the reworked files for conflict markers");
   }
 
-  private static String verifyBranch(Path directory, String branch) {
+  static String verifyBranch(Path directory, String branch) {
     final String actual = LocalGitCommand.run(directory, "symbolic-ref", "--short", "HEAD")
         .require("Read the ticket checkout branch");
     if (!actual.equals(branch)) {

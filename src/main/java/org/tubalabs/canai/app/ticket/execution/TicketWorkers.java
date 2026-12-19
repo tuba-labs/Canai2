@@ -55,14 +55,20 @@ class TicketWorkers {
   boolean start(TicketWorkCandidate candidate) {
     try {
       final Optional<TicketLeaseDbo> lease =
-          candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
+          workflow.claim(candidate, instance);
       if (lease.isEmpty()) {
         return false;
       }
       final TicketExecution execution =
           new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow());
-      running.put(candidate.key(), new Active(execution, candidate.kind(),
-          executor.submit(() -> perform(execution, candidate))));
+      synchronized (this) {
+        if (draining()) {
+          candidate.store().leases().release(lease.orElseThrow());
+          return false;
+        }
+        running.put(candidate.key(), new Active(execution, candidate.kind(),
+            executor.submit(() -> perform(execution, candidate))));
+      }
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
@@ -83,7 +89,7 @@ class TicketWorkers {
     }
   }
 
-  void beginDrain() {
+  synchronized void beginDrain() {
     executor.shutdown();
   }
 
@@ -94,7 +100,7 @@ class TicketWorkers {
     }
   }
 
-  void stop() {
+  synchronized void stop() {
     executor.shutdownNow();
   }
 

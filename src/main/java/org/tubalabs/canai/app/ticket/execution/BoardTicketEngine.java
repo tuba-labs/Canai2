@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -36,8 +37,20 @@ class BoardTicketEngine {
     this.workers = new TicketWorkers(workflow);
   }
 
+  private final AtomicBoolean polling = new AtomicBoolean();
+
   @Scheduled(fixedDelay = 1000)
-  synchronized void poll() {
+  void poll() {
+    if (polling.compareAndSet(false, true)) {
+      try {
+        scheduleAvailable();
+      } finally {
+        polling.set(false);
+      }
+    }
+  }
+
+  private void scheduleAvailable() {
     workers.renewLeases();
     if (workers.draining()) {
       return;

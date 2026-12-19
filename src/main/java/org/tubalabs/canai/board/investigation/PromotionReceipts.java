@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.investigation;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,15 @@ final class PromotionReceipts {
   }
 
   void save(TurnDbo turn, PromotionDbo receipt) throws IOException {
-    files.save(files.turn(turn).resolve("promotions").resolve(receipt.id().toString())
-        .resolve("metadata.yml"), receipt);
+    final Path parent = files.turn(turn).resolve("promotions");
+    final Path dir = parent.resolve(receipt.id().toString());
+    if (files.directory(dir)) {
+      files.save(dir.resolve("metadata.yml"), receipt);
+      return;
+    }
+    files.createDirectories(parent);
+    final Path stage = Files.createTempDirectory(parent, ".publishing-");
+    files.save(stage.resolve("metadata.yml"), receipt);
+    Files.move(stage, dir);
   }
 }

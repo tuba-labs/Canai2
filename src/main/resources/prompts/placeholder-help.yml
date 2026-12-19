@@ -2,7 +2,7 @@ descriptions:
   repository: Testing branch, latest fetched commit and previous conversation commit.
   attachments: Files for this turn, with stable IDs and readable paths.
   message: New user message, without earlier chat messages.
-  conversionInstructions: Requested ticket breakdown and additional constraints.
+  conversionInstructions: Single ticket or breakdown. Each dependsOn array names direct, earlier one-based proposals.
   ticket: The ticket as YAML, including its fields, selected categories, goals and attachments.
   fullTicket: The ticket plus its comments, design, interview rounds, Product knowledge and Lessons.
   ticket.id: The full ticket ID. A new draft uses its proposed ID.
@@ -60,7 +60,7 @@ example:
   repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}
   attachments: [{id: 123, name: notes.md}]
   message: How does the board refresh?
-  conversionInstructions: Create a single ticket to improve refresh.
+  conversionInstructions: Create one ticket to improve refresh with an empty dependsOn array.
   ticket.id: CA-261201-ABC234
   ticket.title: Remember the board filter
   ticket.description: Restore the selected category when I reopen the board.

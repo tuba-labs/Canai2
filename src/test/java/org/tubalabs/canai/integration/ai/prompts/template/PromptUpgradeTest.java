@@ -41,6 +41,28 @@ class PromptUpgradeTest {
   }
 
   @Test
+  void offersDependencyInstructionsIndependentlyForBothOverrides() throws IOException {
+    final PromptType type = PromptType.INVESTIGATION_TO_TICKETS;
+    when(catalog.types()).thenReturn(List.of(type));
+    when(catalog.definition(type)).thenReturn(
+        new PromptDefinition(type, ReplyKind.INVESTIGATION_TO_TICKETS));
+    release(type, "List tasks.");
+    final PromptTemplates board = new PromptTemplates(catalog, root, root.resolve("board/prompts"),
+        Origin.BOARD, app::get);
+    app.save(type, "Custom app");
+    board.save(type, "Custom board");
+    release(type, "Use dependsOn for direct earlier proposals.");
+    assertThat(app.updates()).containsExactly(type);
+    assertThat(board.updates()).containsExactly(type);
+    board.apply(type, board.review(type).revision(), Choice.USE_BUNDLED, "");
+    assertThat(board.get(type).text()).contains("dependsOn");
+    assertThat(app.get(type).text()).isEqualTo("Custom app");
+    app.apply(type, app.review(type).revision(), Choice.SAVE, "App with dependsOn");
+    board.apply(type, board.review(type).revision(), Choice.INHERIT, "");
+    assertThat(board.get(type).text()).isEqualTo("App with dependsOn");
+  }
+
+  @Test
   void comparesTheReviewedBundleAcrossReleasesAndRemembersKeepingAnOverride() throws IOException {
     app.save(TYPE, MINE);
     app.save(PromptType.DESIGN, "Custom design");

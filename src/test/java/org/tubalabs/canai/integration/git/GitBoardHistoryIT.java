@@ -27,6 +27,9 @@ class GitBoardHistoryIT {
     final Path record = first.resolve(file);
     Files.createDirectories(record.getParent());
     Files.writeString(record, "first");
+    final String batch = ".canai/promotion-batches/completed.txt";
+    Files.createDirectories(first.resolve(batch).getParent());
+    Files.writeString(first.resolve(batch), "receipt");
     Files.createDirectories(first.resolve(".canai/.ticket-leases"));
     Files.writeString(first.resolve(".canai/.ticket-leases/secret.yml"), "private");
     Files.createDirectories(first.resolve(".canai/investigations"));
@@ -36,6 +39,7 @@ class GitBoardHistoryIT {
     assertThat(history.synchronize(first, remote, initial)).isEmpty();
     new GitBoardCheckout(second).create(source, remote);
     assertThat(second.resolve(file)).hasContent("first");
+    assertThat(second.resolve(batch)).hasContent("receipt");
     assertThat(second.resolve(".canai/investigations")).doesNotExist();
     assertThat(second.resolve(".canai/.ticket-leases")).doesNotExist();
     Files.writeString(record, "changed");
