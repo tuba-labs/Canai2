@@ -98,6 +98,23 @@ class ManagedLeaseTest {
   }
 
   @Test
+  void designLeavesTheReadOnlySlotAvailableForAnOnDemandRewrite() throws Exception {
+    start(PromptType.DESIGN, Access.READ_ONLY);
+    final CompletableFuture<HarnessResult> design = completion;
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      try {
+        final Future<HarnessRun> rewrite = pool.submit(() ->
+            start(PromptType.TICKET_REWRITE, Access.READ_ONLY));
+        assertThat(rewrite.get(2, TimeUnit.SECONDS)).isSameAs(process);
+        assertThat(design).isNotDone();
+        completion.complete(null);
+      } finally {
+        design.complete(null);
+      }
+    }
+  }
+
+  @Test
   void cancellationRetainsTheGrantAndCredentialUntilProcessShutdown() throws Exception {
     final HarnessRun active = start(PromptType.MERGE_RESUME, Access.WORKSPACE_WRITE);
     final Run owner = scope.run().orElseThrow();

@@ -127,11 +127,11 @@
                          leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
         <div th:replace="~{fragments/board-settings :: parallelism(
             'writeParallelism', 'Write parallelism', ${writeDefault},
-            'Limits concurrent implementation, merge, cleanup and release work across all boards.')}">
+            'Limits concurrent ticket work across all boards, including read-only design runs.')}">
         </div>
         <div th:replace="~{fragments/board-settings :: parallelism(
             'readOnlyParallelism', 'Read-only parallelism', ${readDefault},
-            'Limits concurrent designs, AI rewrites, investigations and pricing suggestions across all boards.')}">
+            'Limits concurrent AI rewrites, investigations and pricing suggestions across all boards.')}">
         </div>
         <div th:replace="~{fragments/board-settings :: parallelism(
             'maxResourceLeases', 'Maximum resource leases', ${leaseDefault},
