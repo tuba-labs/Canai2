@@ -39,6 +39,13 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
 
   @Override
+  public List<TicketCancellationDbo> history(TicketId id) {
+    return records.list(id).stream()
+        .sorted(Comparator.comparingLong(TicketCancellationDbo::ticketVersion)
+            .thenComparing(TicketCancellationDbo::id)).toList();
+  }
+
+  @Override
   public Optional<TicketCancellationDbo> current(TicketId id) {
     return board.at(id, dir -> {
       final TicketMetadata ticket = board.metadata(dir);

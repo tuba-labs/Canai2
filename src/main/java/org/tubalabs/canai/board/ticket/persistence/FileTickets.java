@@ -99,6 +99,11 @@ final class FileTickets implements TicketService, TicketHistoryService {
   }
 
   @Override
+  public List<TicketId> allIds() {
+    return board.indexed(board.locations::allIds);
+  }
+
+  @Override
   public List<YearMonth> archiveMonths() {
     return board.indexed(board.locations::archiveMonths);
   }
