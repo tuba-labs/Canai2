@@ -62,6 +62,15 @@ public final class BoardPromptService implements PromptGeneratorService {
         contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of()));
   }
 
+  /** Share the read-only chat contract without asking the adviser to investigate a checkout. */
+  public RenderedPrompt advice(String request) {
+    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION,
+        List.of(), List.of());
+    final String text = catalog.instructions(PromptType.INVESTIGATION)
+        + "\n\n" + replyFormat(contract) + "\n\n" + request;
+    return new RenderedPrompt(PromptType.ADVICE, text, contract);
+  }
+
   @Override
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
@@ -129,10 +138,13 @@ public final class BoardPromptService implements PromptGeneratorService {
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
       ResponseContract contract) {
-    final String format = "## Final reply (" + contract.version() + ")\n" + contract.schema();
     final String text = catalog.instructions(template.type()) + "\n\n"
-        + template.render(values, format);
+        + template.render(values, replyFormat(contract));
     return new RenderedPrompt(template.type(), text, contract);
+  }
+
+  private static String replyFormat(ResponseContract contract) {
+    return "## Final reply (" + contract.version() + ")\n" + contract.schema();
   }
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,

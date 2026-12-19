@@ -355,6 +355,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("formaction=\"" + action + "\"")))
         .andReturn();
     final String html = page.getResponse().getContentAsString();
+    assertThat(html).containsOnlyOnce("Ask AI").contains(path + "/advice/" + merge.id());
     assertThat(html).containsSubsequence("Choose Rework on latest testing branch",
         "Retry repeats the merge", "Inspect error", reason, "Copy diagnostic");
     assertThat(diagnosticText(html)).contains("Canai verifies", "Rework", "Retry", "Cancel ticket")
@@ -435,6 +436,7 @@ class TicketRegistrationControllerTest {
     assertThat(html).containsSubsequence("lessons", "was missing", "summary", "nonblank text",
         "<summary>Inspect reply", "private validation failure", "private reply", "private prompt",
         ">Retry</button>", "Move to history", "Copy diagnostic", "ticket-diagnostic.js");
+    assertThat(html).containsOnlyOnce("Ask AI").contains(path + "/advice/" + request.id());
     assertThat(diagnosticText(html)).contains("lessons", "nonblank text", "implementation-v5",
         "Move to history", "Cancel ticket").doesNotContain("private", "Rework", "Private game");
     store.cancellations().request(id, ticket.version(), request.id(), "Tester");
@@ -453,6 +455,10 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     assertThat(failed).containsOnlyOnce("Copy diagnostic").contains("private cleanup failure")
         .doesNotContain("id=\"execution-error\"");
+    assertThat(failed).containsOnlyOnce("Ask AI").contains(path + "/advice/" + cleanup.id())
+        .doesNotContain("/advice/" + request.id());
+    mvc.perform(get(path + "/advice/" + request.id())).andExpect(status().isGone());
+    mvc.perform(get(path + "/advice/" + cleanup.id())).andExpect(status().isOk());
     assertThat(diagnosticText(failed)).contains("AI did not start", "Retry cleanup")
         .doesNotContain("private", "Cancel ticket", "Move to history", "lessons");
     assertThat(store.prompts().history(id)).hasSize(2);
@@ -1406,6 +1412,11 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("Mark ready"))))
         .andExpect(content().string(containsString("action=\"" + first + "\"")))
         .andExpect(content().string(containsString("action=\"" + second + "\""))).andReturn();
+    final String advice = ticket + "/advice/" + round.id() + "?question=";
+    assertThat(form.getResponse().getContentAsString()).containsSubsequence(
+        "Which format?", advice + questions.getFirst().id(), "Ask AI", "</details>",
+        "action=\"" + first, "</form>", "Who receives the export?",
+        advice + questions.getLast().id(), "Ask AI", "</details>", "action=\"" + second);
     mvc.perform(withToken(multipart(first).file(new MockMultipartFile("attachments",
             "example.csv", "text/csv", new byte[]{1, 2})), form)
             .param("version", version).param("answer", evidenceAnswer)

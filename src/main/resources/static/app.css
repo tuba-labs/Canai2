@@ -440,11 +440,11 @@ h1 {
 @keyframes typing { 50% { opacity: .15; } }
 #typing { overflow-wrap: anywhere; }
 #chat-error { margin: 0; }
-#history { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); }
-#history article { overflow-wrap: anywhere; }
-#history .chat-user { justify-self: end; background: var(--selected); padding: .6rem 1rem; border-radius: .9rem; max-width: 90%; }
-#history .message-heading { font-size: .83rem; color: var(--muted); margin-bottom: .3rem; }
-#history .message-heading strong { color: var(--green); }
+#history, .advice-history { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); }
+:is(#history, .advice-history) article { overflow-wrap: anywhere; }
+:is(#history, .advice-history) .chat-user { justify-self: end; background: var(--selected); padding: .6rem 1rem; border-radius: .9rem; max-width: 90%; }
+:is(#history, .advice-history) .message-heading { font-size: .83rem; color: var(--muted); margin-bottom: .3rem; }
+:is(#history, .advice-history) .message-heading strong { color: var(--green); }
 #history .chat-content > * + * { margin-block-start: .65rem; }
 #history pre { overflow: auto; padding: .8rem; border-radius: 6px; background: #e8ede8; }
 #history img, #history svg { display: block; max-width: 100%; max-height: 26rem; object-fit: contain; margin-block: .4rem; }
@@ -1440,6 +1440,29 @@ h1 {
 .ticket-diagnostic dd { margin: 0; }
 .ticket-feedback-actions [data-diagnostic-text] { width: 100%; resize: vertical; }
 .ticket-attention-panel details { overflow-wrap: anywhere; }
+.ticket-advice { margin-block: .5rem; }
+.ticket-advice summary { width: fit-content; color: var(--green); font-weight: 600; }
+.ticket-advice[open] { padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
+.ticket-advice [hidden], .advice-history:empty { display: none; }
+.ticket-advice [data-ask]:disabled { cursor: default; opacity: .6; }
+.ticket-advice .ticket-feedback-form-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: .5rem;
+}
+.ticket-advice textarea { min-width: 0; }
+.ticket-advice .ticket-feedback-form-field button { justify-self: start; }
+.ticket-advice progress { width: 6rem; accent-color: var(--green); }
+.ticket-advice .advice-history {
+  position: relative;
+  gap: .65rem;
+  max-height: min(45vh, 28rem);
+  overflow: auto;
+  margin-block: .5rem;
+  padding-inline-end: .5rem;
+}
+.advice-history .chat-user p { white-space: pre-wrap; }
+.advice-history .board-form-error { margin: 0; }
 .ticket-cancel, .ticket-attention-panel > form { margin-block-start: .65rem; }
 .ticket-cancel summary, .ticket-attention-panel details summary { cursor: pointer; }
 .ticket-cancel form { display: grid; justify-items: start; gap: .45rem; padding-block: .35rem; }
@@ -1679,6 +1702,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 }
 
 @media (max-width: 480px) {
+  .ticket-advice .ticket-feedback-form-field { grid-template-columns: minmax(0, 1fr); }
   .board-form .settings-row, .runtime-pane .settings-row { grid-template-columns: minmax(0, 1fr); }
   .settings-tabs { column-gap: .35rem; }
   .settings-tabs a { padding-inline: 0; font-size: .88rem; }

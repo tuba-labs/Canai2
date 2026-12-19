@@ -4,7 +4,7 @@ const notice = document.getElementById("restart-notice");
 const state = notice.dataset;
 const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
-  + '#ticket-options button[value=suggest], [data-retry-message]';
+  + '#ticket-options button[value=suggest], [data-retry-message], [data-ask]';
 const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, '
   + '.ticket-proposals [data-register], [data-add-category]';
 let delay = 1000;
