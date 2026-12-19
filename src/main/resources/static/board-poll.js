@@ -14,8 +14,27 @@ const column = investigationColumn(board);
 column.render(board);
 const notifyChanges = boardNotifications(board, setupSounds());
 const warning = document.getElementById("board-poll-warning");
+const warningMessage = warning.textContent.trim();
+const relativeTime = new Intl.RelativeTimeFormat("en");
 const interval = 5000;
+let lastRead = board.querySelector(".lanes") ? Date.now() : null;
 let pending = false;
+
+function readAge() {
+  const seconds = Math.max(0, Math.floor((Date.now() - lastRead) / 1000));
+  if (seconds < 60) return relativeTime.format(-seconds, "second");
+  if (seconds < 3600) return relativeTime.format(-Math.floor(seconds / 60), "minute");
+  if (seconds < 86400) return relativeTime.format(-Math.floor(seconds / 3600), "hour");
+  return relativeTime.format(-Math.floor(seconds / 86400), "day");
+}
+
+function updateWarning() {
+  if (warning.hidden) return;
+  const detail = lastRead === null
+    ? "No successful read yet." : `Last successful read ${readAge()}.`;
+  const message = `${warningMessage} ${detail}`;
+  if (warning.textContent !== message) warning.textContent = message;
+}
 
 function updateBoard(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
@@ -49,10 +68,15 @@ function updateBoard(html) {
   if (focused === "running-toggle" || focused === "toggle-investigations") {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }
+  lastRead = Date.now();
+  warning.hidden = true;
 }
 
 async function refresh() {
-  if (pending || frozen()) return;
+  if (pending || frozen()) {
+    updateWarning();
+    return;
+  }
   pending = true;
   try {
     const response = await fetch(window.location.pathname, {
@@ -62,11 +86,11 @@ async function refresh() {
     });
     if (!response.ok) throw new Error("Board refresh failed");
     updateBoard(await response.text());
-    warning.hidden = true;
   } catch {
     warning.hidden = false;
   } finally {
     pending = false;
+    updateWarning();
   }
 }
 
