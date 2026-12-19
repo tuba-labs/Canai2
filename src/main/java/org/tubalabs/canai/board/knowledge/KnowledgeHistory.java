@@ -40,7 +40,8 @@ public record KnowledgeHistory(List<MemorySuggestionDbo> reviews, List<LessonDbo
 
   public boolean submitted(LessonDbo lesson) {
     return lessons.stream().filter(saved -> saved.entryId().equals(lesson.entryId()))
-        .anyMatch(saved -> saved.origin().ticketId().equals(lesson.origin().ticketId())
+        .anyMatch(saved -> saved.origin() != null
+            && saved.origin().ticketId().equals(lesson.origin().ticketId())
             && saved.categories().equals(lesson.categories())
             && saved.summary().equals(lesson.summary())
             && matches(saved.content(), lesson.content()));

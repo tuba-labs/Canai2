@@ -16,10 +16,12 @@ import org.tubalabs.canai.tools.RepositoryYaml;
 final class KnowledgeFiles {
   private static final YAMLMapper YAML = RepositoryYaml.builder().build();
   private final RepositoryFiles files;
+  private final LessonFiles edits;
   private final Path root;
 
   KnowledgeFiles(Path boardDirectory) throws IOException {
     files = new RepositoryFiles(boardDirectory);
+    edits = new LessonFiles(boardDirectory);
     root = boardDirectory.toAbsolutePath().normalize().resolve(CanaiDirectory.NAME)
         .resolve("knowledge");
   }
@@ -34,6 +36,10 @@ final class KnowledgeFiles {
   }
 
   List<LessonDbo> lessons() throws IOException {
+    return edits.apply(publishedLessons());
+  }
+
+  List<LessonDbo> publishedLessons() throws IOException {
     final List<LessonDbo> result = new ArrayList<>();
     for (final KnowledgePublicationDbo published : publications(true)) {
       final Path folder = directory(published.origin().exchange()).resolve("lessons");

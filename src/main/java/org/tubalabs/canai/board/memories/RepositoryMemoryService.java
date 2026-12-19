@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 /** Coordinates repository writes and updates the cache once they succeed. */
@@ -104,8 +106,15 @@ final class RepositoryMemoryService implements MemoryService {
 
   @Override
   public synchronized List<String> listCategories() {
-    return Stream.concat(savedCategories.stream(), cache.categories().stream())
-        .distinct().sorted().toList();
+    final Map<String, String> categories = new TreeMap<>();
+    try {
+      Stream.of(savedCategories, cache.categories(), files.lessonCategories())
+          .flatMap(List::stream).forEach(name ->
+              categories.putIfAbsent(MemoryCategoryName.key(name), name));
+    } catch (final IOException e) {
+      throw new UncheckedIOException("Cannot load Lesson categories.", e);
+    }
+    return categories.values().stream().sorted().toList();
   }
 
   @Override

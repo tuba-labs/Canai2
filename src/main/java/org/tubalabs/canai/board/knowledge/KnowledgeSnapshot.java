@@ -44,7 +44,7 @@ public record KnowledgeSnapshot(Map<UUID, MemoryDbo> products, Map<UUID, LessonD
   public Map<UUID, String> revisions() {
     final Map<UUID, String> revisions = new HashMap<>();
     products.forEach((id, product) -> revisions.put(id, product.revision()));
-    lessons.forEach((id, lesson) -> revisions.put(id, lesson.origin().exchange().toString()));
+    lessons.forEach((id, lesson) -> revisions.put(id, lesson.revision().toString()));
     return Map.copyOf(revisions);
   }
 }
