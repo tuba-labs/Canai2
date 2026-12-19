@@ -1,0 +1,20 @@
+id: "CA-261219-XBK3UU"
+version: 2
+title: "Show MCP installation problems, available tools and per-tool usage statistics\
+  \ in Board settings"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-19T14:25:28.1623864Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

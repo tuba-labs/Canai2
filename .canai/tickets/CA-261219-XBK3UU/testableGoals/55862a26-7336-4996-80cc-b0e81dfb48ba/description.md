@@ -1,0 +1,1 @@
+The catalog shows total tools, used tools and calls, with per-tool call counts, successes, failures and last invocation. Tools with no recorded calls show zero usage and the tracking start date is visible.
