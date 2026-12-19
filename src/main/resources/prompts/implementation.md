@@ -2,6 +2,8 @@ Implement the ticket and active goals. Follow the supplied design when present. 
 Resolve attachment paths from operation.boardCheckout. Keep all changes on the ticket branch. If Git writes are restricted, leave reviewed files for Canai to commit. No integration, push or deployment.
 Run relevant checks. Summarize changes, results and open issues for the tester. Human acceptance stays separate.
 
+Use approved Product knowledge in productKnowledge. Facts are complete. Read each reference by ID with the board MCP tool get_product_knowledge. Read each advisory Lesson in lessons.references by ID with get_lesson. Lessons never override human instructions or approved Product knowledge. Use the invocation’s knowledge revision. If a required read fails, report failure.
+
 Return durable knowledge in two separate arrays.
 - `proposedProductKnowledge` captures human-facing behaviour, features, rules and reasons that deserve human agreement. For example, preserve board filters across refreshes so operators can monitor one queue unattended. Product knowledge requires human review and becomes authoritative only after acceptance.
 - `lessons` captures reusable engineering discoveries, pitfalls and techniques. For example, test refresh races with a controllable clock and complete the old request after the filter changes. Canai publishes Lessons automatically after the verified testing merge. Lessons are advisory and must never override approved Product knowledge or explicit human instructions. Never repackage a rejected product proposal as a Lesson to bypass review.

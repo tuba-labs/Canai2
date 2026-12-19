@@ -37,7 +37,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
     final String comment = "First line\n  Keep ${ticket.title} literally.\n";
     store.comments().add(id, "Scheduler", comment, Optional.of(AuthorType.SYSTEM));
     store.categories().add(id, "Board", "Petter");
-    memories.saveMemory(new MemoryDbo("fact.md", false, List.of("Board"), "", "Board fact."));
+    memories.saveMemory(new MemoryDbo("fact.md", false, List.of("BOARD"), "", "Board fact."));
     memories.saveMemory(new MemoryDbo("layout.md", false, List.of("Other"), "",
         "Layout reference\n" + "Long section ".repeat(30)));
     store.memories().connect(id, "fact.md", "Petter");
@@ -66,11 +66,17 @@ class TicketPromptContextTest extends BoardPromptFixture {
     assertThat(context.path("categories").get(0).asText()).isEqualTo("Board");
     assertThat(context.path("testableGoals")).extracting(JsonNode::asText)
         .containsExactly("First", "Second");
-    assertThat(context.at("/memories/facts")).hasSize(1);
-    assertThat(context.at("/memories/facts/0").asText()).isEqualTo("Board fact.");
-    assertThat(context.at("/memories/references/0/path").asText())
-        .isEqualTo(memories.repositoryPath("layout.md").orElseThrow());
-    assertThat(context.at("/memories/references/0/summary").asText()).isEqualTo("Layout reference");
+    assertThat(context.has("memories")).isFalse();
+    assertThat(context.at("/productKnowledge/facts")).hasSize(1);
+    assertThat(context.at("/productKnowledge/facts/0/id").asText())
+        .isEqualTo(MemoryDbo.entryId("fact.md").toString());
+    assertThat(context.at("/productKnowledge/facts/0/content").asText()).isEqualTo("Board fact.");
+    final JsonNode reference = context.at("/productKnowledge/references/0");
+    assertThat(reference).hasSize(2);
+    assertThat(reference.required("id").asText()).matches("[0-9a-f-]{36}");
+    assertThat(reference.required("summary").asText()).isEqualTo("Layout reference");
+    assertThat(context.at("/lessons/references").isArray()).isTrue();
+    assertThat(context.at("/lessons/references")).isEmpty();
     assertThat(context.at("/comments/0/author/type").asText()).isEqualTo("system");
     assertThat(context.at("/comments/0/author/id").asText()).isEqualTo("Scheduler");
     assertThat(context.at("/comments/0/content").asText()).isEqualTo(comment);
@@ -91,7 +97,7 @@ class TicketPromptContextTest extends BoardPromptFixture {
     assertThat(archived.at("/attachments/0").asText())
         .startsWith(".canai/tickets_done/2026-11/" + id);
     assertThat(archived.path("designDocument").asText()).isEqualTo(design);
-    assertThat(store.unresolvedMemories(memories))
+    assertThat(store.unresolvedMemories(memories)).hasSize(1)
         .anyMatch(problem -> problem.name().contains("missing.md"));
   }
 

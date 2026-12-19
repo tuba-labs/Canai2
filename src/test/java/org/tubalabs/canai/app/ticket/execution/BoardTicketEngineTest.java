@@ -534,6 +534,12 @@ class BoardTicketEngineTest {
     final MemoryDbo accepted = reviews.snapshot().products().get(productId);
     assertThat(accepted.memory()).isEqualTo("Keep the selected region.");
     assertThat(accepted.category()).containsExactly("Testing");
+
+    final String revision = store.prompts().history(nextId).getFirst().request()
+        .contextRevision().orElseThrow();
+    final KnowledgeSnapshot original = memories.revision(board, revision).snapshot();
+    assertThat(original.products().get(productId).memory()).contains("Infer the region");
+    assertThat(original.lessons().get(lesson.entryId())).isEqualTo(lesson);
   }
 
   @Test

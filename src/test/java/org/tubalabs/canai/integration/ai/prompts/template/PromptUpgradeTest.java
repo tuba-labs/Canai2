@@ -110,6 +110,30 @@ class PromptUpgradeTest {
   }
 
   @Test
+  void reviewsLegacyKnowledgeSelectorsIndependentlyAtBothScopes() throws IOException {
+    final PromptType design = PromptType.DESIGN;
+    final PromptTemplates board = new PromptTemplates(catalog, root, root.resolve("board/prompts"),
+        Origin.BOARD, app::get);
+    final String legacy = "Our rules\n${fullTicket.memories.references}\n${memories.facts}";
+    app.save(design, legacy);
+    board.save(design, "Board\n${memories}");
+    release(design, "Use MCP\n${fullTicket}");
+    assertThat(app.updates()).containsExactly(design);
+    final PromptReview review = board.review(design);
+    assertThat(review.reviewedDefault()).contains("Design");
+    board.apply(design, review.revision(), Choice.KEEP, "");
+    assertThat(board.get(design).text()).isEqualTo("Board\n${memories}");
+    assertThat(board.updates()).isEmpty();
+    assertThat(app.updates()).containsExactly(design);
+    assertThat(app.get(design).text()).isEqualTo(legacy);
+    final String revised = "Our rules\n${productKnowledge}\n${lessons}";
+    app.apply(design, app.review(design).revision(), Choice.SAVE, revised);
+    assertThat(openApp().updates()).isEmpty();
+    board.apply(design, board.review(design).revision(), Choice.INHERIT, "");
+    assertThat(board.get(design).text()).isEqualTo(revised);
+  }
+
+  @Test
   void adoptsLegacyMarkdownWithoutGuessingItsAgeOrChangingItsContents() throws IOException {
     final Path file = Files.createDirectories(root.resolve("prompts")).resolve("ticket-rewrite.md");
     Files.writeString(file, MINE);

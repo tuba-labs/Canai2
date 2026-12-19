@@ -44,7 +44,7 @@ public final class BoardPromptManager {
     return new BoardPromptService(templates, catalog, contracts, harnesses,
         () -> tickets.forBoard(board), SingletonSupplier.of(() -> memoryCatalog(board)),
         () -> settings.loadBranches(board), Clock.systemUTC(),
-        () -> memories.suggestionsForBoard(board).snapshot());
+        () -> memories.current(board));
   }
 
   /** Validates a persisted reply during workflow recovery. */

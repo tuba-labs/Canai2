@@ -64,7 +64,7 @@ public class BoardTicketRewriter {
       final RenderedPrompt prompt = service.render(PromptType.TICKET_REWRITE,
           input.prompt(id, paths, true));
       return new Exchange(prompt, store.prompts().create(id, prompt.type(),
-          input.ticket().designEngine(), prompt.text(), Optional.empty()));
+          input.ticket().designEngine(), prompt.text(), prompt.contextRevision()));
     });
     return (PromptReply.Rewrite) runner.run(board, exchange.prompt(), exchange.request(),
         Access.READ_ONLY, store.promptResponses()::record, updates);

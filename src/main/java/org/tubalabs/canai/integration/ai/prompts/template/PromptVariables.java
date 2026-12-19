@@ -8,7 +8,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 public final class PromptVariables {
   public static final List<String> TICKET_FIELDS = ticketFields(List.of());
   public static final List<String> FULL_TICKET_FIELDS = ticketFields(
-      List.of("memories", "designDocument", "interviewRounds", "comments"));
+      List.of("productKnowledge", "lessons", "designDocument", "interviewRounds", "comments"));
   public static final List<String> BRANCH_VARIABLES = List.of("testingBranch", "deploymentBranch");
   private static final List<String> TICKET_VARIABLES = ticketVariables();
   private static final List<String> CATEGORY_VARIABLES = List.of("categoryText", "allCategories");
@@ -48,8 +48,8 @@ public final class PromptVariables {
 
   private static List<String> ticketVariables() {
     final List<String> names = new ArrayList<>(List.of("ticket", "fullTicket", "ticketCategories",
-        "allCategories", "comments", "memories", "designDocument", "interview", "testResults",
-        "operation"));
+        "allCategories", "comments", "productKnowledge", "lessons", "designDocument", "interview",
+        "testResults", "operation"));
     names.addAll(BRANCH_VARIABLES);
     for (final String root : List.of("ticket.", "fullTicket.")) {
       final List<String> fields = root.equals("ticket.") ? TICKET_FIELDS : FULL_TICKET_FIELDS;
@@ -65,8 +65,13 @@ public final class PromptVariables {
         names.add(root + "releaseCandidate." + field);
       }
     }
-    names.addAll(List.of("fullTicket.memories.facts", "fullTicket.memories.references",
-        "memories.facts", "memories.references", "operation.progress", "operation.sourceRef",
+    for (final String root : List.of("", "fullTicket.")) {
+      for (final String field : List.of("productKnowledge.facts", "productKnowledge.references",
+          "lessons.references", "memories", "memories.facts", "memories.references")) {
+        names.add(root + field);
+      }
+    }
+    names.addAll(List.of("operation.progress", "operation.sourceRef",
         "operation.targetRef", "operation.mergedCommits", "operation.conflicts",
         "operation.reason", "operation.boardCheckout"));
     return List.copyOf(names);

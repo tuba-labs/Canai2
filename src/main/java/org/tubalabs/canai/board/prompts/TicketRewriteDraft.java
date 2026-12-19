@@ -33,7 +33,8 @@ public final class TicketRewriteDraft {
       throw new TicketOptimisticLockingException("This draft has already been registered.");
     }
     final TicketPromptRequestDbo request = new TicketPromptRequestDbo(candidate, UUID.randomUUID(),
-        prompt.type(), prompt.text(), engine, OffsetDateTime.now(ZoneOffset.UTC), Optional.empty());
+        prompt.type(), prompt.text(), engine, OffsetDateTime.now(ZoneOffset.UTC),
+        prompt.contextRevision());
     attempts.put(request.id(), new TicketPromptAttempt(request, Optional.empty()));
     return request;
   }

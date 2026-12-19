@@ -114,7 +114,7 @@ final class FileTicketCancellations implements TicketCancellationService {
       RenderedPrompt prompt) throws IOException {
     final TicketId id = queued.ticketId();
     final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
-        PromptType.CANCEL, prompt.text(), engine, board.now(), Optional.empty());
+        PromptType.CANCEL, prompt.text(), engine, board.now(), prompt.contextRevision());
     try (final TicketWrite write = board.writes().begin(id, dir)) {
       final long version = board.stageReadiness(write, dir, false);
       final TicketCancellationDbo running = queued.toBuilder().state(State.RUNNING)

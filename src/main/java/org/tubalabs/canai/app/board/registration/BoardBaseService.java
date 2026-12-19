@@ -12,6 +12,7 @@ import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitRemote;
 
 @Service
@@ -44,15 +45,19 @@ public class BoardBaseService {
     final Path source = sourceCheckoutDirectory(board);
     final Path data = store.boardCheckoutDirectory(board);
     final Path marker = data.resolveSibling(".board-initialized");
-    if (!Files.exists(data, LinkOption.NOFOLLOW_LINKS)) {
-      if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
-        throw new IOException("Restore the missing board checkout at " + data);
+    try {
+      if (!Files.exists(data, LinkOption.NOFOLLOW_LINKS)) {
+        if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
+          throw new IOException("Restore the missing board checkout at " + data);
+        }
+        git.createBoard(board, source, data);
       }
-      git.createBoard(board, source, data);
-    }
-    if (!board.gitPath().equals(checked.get(data))) {
-      git.verifyBoard(board, data);
-      checked.put(data, board.gitPath());
+      if (!board.gitPath().equals(checked.get(data))) {
+        git.verifyBoard(board, data);
+        checked.put(data, board.gitPath());
+      }
+    } catch (final GitCheckoutException e) {
+      throw new IOException("Cannot open board data for " + board.name() + ". " + e.getMessage(), e);
     }
     if (!Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
       Files.createFile(marker);

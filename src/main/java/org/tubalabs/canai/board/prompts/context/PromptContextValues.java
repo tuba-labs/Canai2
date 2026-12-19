@@ -31,8 +31,9 @@ final class PromptContextValues {
     final String field = name.substring("fullTicket.".length());
     return switch (field) {
       case "interviewRounds" -> "interview";
-      case "comments", "designDocument", "memories", "memories.facts", "memories.references" ->
-          field;
+      case "comments", "designDocument", "memories", "memories.facts", "memories.references",
+          "productKnowledge", "productKnowledge.facts",
+          "productKnowledge.references", "lessons", "lessons.references" -> field;
       default -> "ticket." + field;
     };
   }
@@ -56,6 +57,7 @@ final class PromptContextValues {
     return switch (name) {
       case "ticket" -> ticket(name, PromptVariables.TICKET_FIELDS);
       case "fullTicket" -> ticket(name, PromptVariables.FULL_TICKET_FIELDS);
+      case "memories" -> resolve("productKnowledge");
       default -> fields.apply(name);
     };
   }
