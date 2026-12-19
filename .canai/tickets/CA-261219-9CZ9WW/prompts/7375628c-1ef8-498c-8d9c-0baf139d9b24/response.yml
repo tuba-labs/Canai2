@@ -1,0 +1,14 @@
+ticketId: "CA-261219-9CZ9WW"
+id: "7375628c-1ef8-498c-8d9c-0baf139d9b24"
+successfullyCalled: true
+timestamp: "2026-12-19T22:21:23.7942922Z"
+tokenUse:
+  inputTokens: 5348166
+  cachedInputTokens: 5253927
+  outputTokens: 11431
+sessionId: "01a29056-b22c-7351-81fe-c044992294a7"
+timing:
+  elapsedMs: 953486
+  testMs: 661185
+  commandMs: 6358
+  modelMs: 260575
