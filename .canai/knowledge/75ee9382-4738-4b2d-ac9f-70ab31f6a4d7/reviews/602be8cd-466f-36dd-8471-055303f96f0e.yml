@@ -1,0 +1,18 @@
+id: "602be8cd-466f-36dd-8471-055303f96f0e"
+sequence: 11
+ticket: "CA-261219-Q8NW9Y"
+proposal: !<create>
+  filename: "2c9bdd2a-04d3-30c1-b649-d4c23aa17365.md"
+  categories:
+  - "workflow"
+  content: "Quick registration and full editor registration include unregistered prerequisites\
+    \ recursively, in dependency order. Show additional tickets before submission,\
+    \ preserve each suggestion’s reviewed options and reuse existing registrations.\
+    \ Removing a dependency removes its automatic inclusion unless another selected\
+    \ ticket requires it."
+origin:
+  ticketId: "CA-261219-Q8NW9Y"
+  exchange: "75ee9382-4738-4b2d-ac9f-70ab31f6a4d7"
+  source: "9f8dbadec21afd80d3c3d2d7becf2e06b7b9e4fe"
+summary: "Preview and automatically register missing investigation prerequisites"
+entryId: "154faa6b-1c33-37a5-89bd-e8f13cbc877c"

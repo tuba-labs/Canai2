@@ -1,0 +1,9 @@
+ticketId: "CA-261219-8RGNUM"
+id: "57b6c7db-e1b4-4b91-a6fb-ed92f40c18ab"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-19T14:09:56.1272937Z"
+contextRevision: "c51f83bb30a4f32b17c8723a1219fd009d51de05"

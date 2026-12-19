@@ -1,0 +1,20 @@
+id: "e09d73fe-687c-3652-8a9b-5853f80a0247"
+sequence: 12
+ticket: "CA-261219-Q8NW9Y"
+proposal: !<create>
+  filename: "3d45ae65-8c3d-31e9-88e3-7b5692105331.md"
+  categories:
+  - "workflow"
+  - "Board layout"
+  content: "Ready tickets remain in To do until every prerequisite has a verified\
+    \ change available on the testing branch. Manual approval and release are unnecessary.\
+    \ Successful completion remains sufficient. Failed manual tests, cancellation,\
+    \ reversion, missing prerequisites and archived failures block new dependent work.\
+    \ Show outstanding prerequisites and their reasons on the board. Dependency changes\
+    \ do not automatically cancel or roll back running dependants."
+origin:
+  ticketId: "CA-261219-Q8NW9Y"
+  exchange: "75ee9382-4738-4b2d-ac9f-70ab31f6a4d7"
+  source: "9f8dbadec21afd80d3c3d2d7becf2e06b7b9e4fe"
+summary: "Release dependent work when verified prerequisites reach Manual test"
+entryId: "a7323331-d601-3332-a3a3-be8108816323"
