@@ -29,6 +29,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessages;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -115,6 +116,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketTestResponseService testResponses;
   private final TicketInputService input;
   private final TicketInputQuestionService inputQuestions;
+  private final BlockerMessages blockerMessages;
   private final TicketCancellationService cancellations;
   private final FileTicketLeases leases;
   private final FileReleases releases;
@@ -136,6 +138,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     board = new TicketBoard(checkout, clock, defaults);
     leases = new FileTicketLeases(board);
     origins = new ChildRecords<>(board, documents.origins());
+    blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
     batches = new PromotionBatches(board, origins);
     dependencies = new TicketDependencies(board,
         new ChildRecords<>(board, documents.dependencies()), batches);

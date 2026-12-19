@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.tubalabs.canai.board.ticket.TicketDependencyDbo;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
@@ -141,5 +142,12 @@ public class TicketDocuments {
   public TicketDocument<TicketInputQuestionDbo> interviewQuestions() {
     return new TicketDocument<>(TicketInputQuestionDbo.class, "questions", "metadata.yml",
         Map.of("question", "question.md", "answer", "answer.md"), Set.of("answer"));
+  }
+
+  @Bean
+  public TicketDocument<BlockerMessageDbo> blockerMessages() {
+    return new TicketDocument<>(BlockerMessageDbo.class, "adviceMessages", "metadata.yml",
+        Map.of("message", "message.md", "prompt", "prompt.txt", "answer", "answer.md",
+            "error", "error.txt"), Set.of("answer", "error"));
   }
 }
