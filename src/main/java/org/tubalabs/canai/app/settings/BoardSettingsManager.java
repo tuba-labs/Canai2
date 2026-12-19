@@ -3,6 +3,8 @@ package org.tubalabs.canai.app.settings;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,7 @@ public class BoardSettingsManager {
 
   private final BoardSettingsStore store;
   private final BoardSettingsResolver resolver;
+  private final ConcurrentMap<String, Object> branchLocks = new ConcurrentHashMap<>();
 
   public Optional<BoardSettingsDbo> loadAppSettings() throws IOException {
     return store.loadApp();
@@ -51,7 +54,13 @@ public class BoardSettingsManager {
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
     final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings);
     resolver.validate(overrides, false);
-    store.saveBoard(board, overrides);
+    synchronized (branchLock(board)) {
+      store.saveBoard(board, overrides);
+    }
+  }
+
+  Object branchLock(BoardBaseDbo board) {
+    return branchLocks.computeIfAbsent(board.id(), ignored -> new Object());
   }
 
   public BoardSettingsDbo loadScheduling() throws IOException {

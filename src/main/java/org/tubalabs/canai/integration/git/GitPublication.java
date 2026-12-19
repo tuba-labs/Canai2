@@ -23,25 +23,29 @@ record GitPublication(Path board, GitRemote remote) {
   }
 
   void advance(MergeRefs refs, String result) {
-    final String branch = "refs/heads/" + refs.targetBranch();
+    advance(refs.targetBranch(), refs.target(), result, refs.tag().isEmpty());
+  }
+
+  void advance(String targetBranch, String parent, String result, boolean acceptDescendant) {
+    final String branch = "refs/heads/" + targetBranch;
     final Map<String, String> expected = Map.of(branch, result);
     final Map<String, String> current = read(expected.keySet());
     if (!current.equals(expected)) {
-      if (refs.tag().isEmpty() && current.containsKey(branch)
-          && !refs.target().equals(current.get(branch))) {
+      if (acceptDescendant && current.containsKey(branch)
+          && !parent.equals(current.get(branch))) {
         // A previous push may have succeeded just before the worker stopped.
-        final String tip = fetch(refs.targetBranch());
+        final String tip = fetch(targetBranch);
         if (run(board, "merge-base", "--is-ancestor", result, tip).ok()) {
           return;
         }
       }
-      if (!current.equals(Map.of(branch, refs.target()))) {
+      if (!current.equals(Map.of(branch, parent))) {
         throw new GitCheckoutException("The target branch changed.");
       }
       push(expected, current);
       confirm(expected);
     }
-    run(board, "update-ref", "refs/remotes/origin/" + refs.targetBranch(), result)
+    run(board, "update-ref", "refs/remotes/origin/" + targetBranch, result)
         .require("Record the verified remote head");
   }
 

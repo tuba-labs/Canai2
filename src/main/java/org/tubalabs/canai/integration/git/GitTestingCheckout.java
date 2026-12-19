@@ -38,11 +38,11 @@ final class GitTestingCheckout implements GitInvestigation {
     }
   }
 
-  private static Object lock(Path board) {
+  static Object lock(Path board) {
     return LOCKS.computeIfAbsent(board.toAbsolutePath().normalize(), ignored -> new Object());
   }
 
-  private static void update(Path board, String branch, String commit) {
+  static void update(Path board, String branch, String commit) {
     final String current = run(board, "branch", "--show-current").require("Read board branch");
     final String target = "refs/heads/" + branch;
     final boolean exists = run(board, "show-ref", "--verify", "--quiet", target).ok();

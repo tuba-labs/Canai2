@@ -50,3 +50,75 @@ function enhanceParallelism(group) {
 
 enhanceModelPickers();
 document.querySelectorAll("[data-parallelism-slider]").forEach(enhanceParallelism);
+
+function enhanceMcp(form) {
+  const testing = document.getElementById("testingBranch");
+  const deployment = document.getElementById("deploymentBranch");
+  const install = document.getElementById("mcp-install");
+  const check = document.getElementById("mcp-check");
+  const state = document.getElementById("mcp-state");
+  const message = document.getElementById("mcp-result");
+  const unsaved = document.getElementById("mcp-unsaved");
+  const labels = {MISSING: "Missing", CURRENT: "Current", ATTENTION: "Requires attention"};
+  let busy = false;
+  let saved;
+
+  function update() {
+    const edited = saved && (testing.value !== saved.testing || deployment.value !== saved.deployment);
+    unsaved.hidden = !edited;
+    check.disabled = busy;
+    install.disabled = busy || edited || !saved?.result.revision
+        || !["MISSING", "CURRENT"].includes(saved.result.state);
+  }
+
+  async function request(publish) {
+    busy = true;
+    update();
+    state.textContent = publish
+        ? (saved.result.state === "CURRENT" ? "Refreshing…" : "Publishing…") : "Checking…";
+    state.dataset.state = "";
+    message.hidden = true;
+    const revision = document.getElementById("mcp-revision");
+    revision.textContent = "";
+    try {
+      const response = publish
+          ? await fetch(form.action, {method: "POST", body: new URLSearchParams(new FormData(form))})
+          : await fetch(form.dataset.inspect, {cache: "no-store"});
+      if (!response.ok) throw new Error();
+      saved = await response.json();
+      const result = saved.result;
+      form.elements.testing.value = saved.testing;
+      form.elements.deployment.value = saved.deployment;
+      form.elements.revision.value = result.revision;
+      document.getElementById("mcp-branch").textContent = saved.testing || "(unset)";
+      state.textContent = labels[result.state];
+      state.dataset.state = result.state;
+      revision.textContent = result.revision.slice(0, 10);
+      message.textContent = result.message;
+      install.textContent = result.state === "CURRENT"
+          ? "Refresh source checkout" : "Install MCP configuration";
+    } catch {
+      saved = undefined;
+      state.textContent = labels.ATTENTION;
+      state.dataset.state = "ATTENTION";
+      message.textContent = "Reload Board settings and check status before retrying.";
+    } finally {
+      busy = false;
+      message.hidden = !message.textContent;
+      update();
+    }
+  }
+
+  testing.addEventListener("input", update);
+  deployment.addEventListener("input", update);
+  check.addEventListener("click", () => request(false));
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    update();
+    if (!install.disabled) request(true);
+  });
+  request(false);
+}
+
+const mcpForm = document.getElementById("mcp-form");
+if (mcpForm) enhanceMcp(mcpForm);
