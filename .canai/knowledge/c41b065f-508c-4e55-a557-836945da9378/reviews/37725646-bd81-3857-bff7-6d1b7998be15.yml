@@ -11,6 +11,9 @@ proposal: !<create>
     \ and count toward unseen answers. Discard interrupted or invalid previews so\
     \ users can retry the original message without treating incomplete work as a finished\
     \ reply."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-19T22:41:21.468770500Z"
 origin:
   ticketId: "CA-261218-2J2QLC"
   exchange: "c41b065f-508c-4e55-a557-836945da9378"
