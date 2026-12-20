@@ -49,8 +49,9 @@ record InputRoundFiles(TicketRecordStore board, TicketDocument<TicketInputDbo> d
   private Stored read(Path ticket, Path dir) throws IOException {
     final UUID id = TicketFields.uuid(dir.getFileName().toString());
     final TicketFiles files = board.files();
-    final ObjectNode fields = TicketYaml.read(files, dir.resolve(document.metadata()),
-        ObjectNode.class);
+    final Path header = dir.resolve(document.metadata());
+    final ObjectNode fields = files.record(header, ObjectNode.class,
+        () -> TicketYaml.read(files, header, ObjectNode.class));
     final boolean legacy = fields.has("resumed");
     final TicketInputDbo round = legacy
         ? LegacyInput.round(files, dir, fields, questionFolder)

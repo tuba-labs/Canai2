@@ -103,6 +103,14 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   @Override
   public Optional<TicketDbo> find(TicketId id) {
+    if (board.view != null) {
+      try {
+        final CachedTicket ticket = board.view.require(id);
+        return Optional.of(ticket.header().withDescription(description(ticket.directory())));
+      } catch (final NoSuchElementException missing) {
+        return Optional.empty();
+      }
+    }
     return board.reading(id, () -> {
       board.checkPending(id);
       return board.locations.find(id)
@@ -112,22 +120,28 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   @Override
   public List<TicketMetadata> listActive() {
+    if (board.view != null) {
+      return board.view.list(null);
+    }
     return board.indexed(
         () -> list(board.locations.activeIds(), data -> data.completed().isEmpty()));
   }
 
   @Override
   public List<TicketId> allIds() {
-    return board.indexed(board.locations::allIds);
+    return board.view == null ? board.indexed(board.locations::allIds) : board.view.allIds();
   }
 
   @Override
   public List<YearMonth> archiveMonths() {
-    return board.indexed(board.locations::archiveMonths);
+    return board.view == null ? board.indexed(board.locations::archiveMonths) : board.view.months();
   }
 
   @Override
   public List<TicketMetadata> listArchived(YearMonth month) {
+    if (board.view != null) {
+      return board.view.list(month);
+    }
     return board.indexed(() -> list(board.locations.archivedIds(month),
         data -> data.completed().map(YearMonth::from).filter(month::equals).isPresent()));
   }

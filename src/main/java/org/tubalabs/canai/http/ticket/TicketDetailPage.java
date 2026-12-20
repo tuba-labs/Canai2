@@ -69,7 +69,7 @@ class TicketDetailPage {
     final ModelAndView view = ticket.releaseCandidate().isPresent()
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
-        : page.existing(board, session, ticket, snapshot.children());
+        : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))
@@ -163,7 +163,7 @@ class TicketDetailPage {
           stage,
           testGoals(store, ticket, children.goals()),
           TicketTimeline.build(ticket, changes, rounds.stream().map(Round::header).toList(),
-              canceled),
+              canceled, store.refreshes().history(key)),
           store.attachments().list(key).stream().filter(file -> file.target().isPresent())
               .collect(groupingBy(file -> file.target().orElseThrow())));
     }

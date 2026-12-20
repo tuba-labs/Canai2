@@ -23,7 +23,10 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 final class RepositoryMemorySuggestionService implements MemorySuggestionService {
   private final MemorySuggestionFiles files;
   private final MemoryService approved;
-  private Map<TicketId, Counts> counts;
+  private volatile Reviews reviews;
+
+  private record Reviews(ReviewCounts counts, List<MemorySuggestionDbo> pending) {
+  }
 
   @Override
   public synchronized KnowledgeSnapshot snapshot() throws IOException {
@@ -41,21 +44,25 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   public synchronized TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket,
       KnowledgeBatch batch) throws IOException {
     synchronized (approved) {
-      counts = null;
-      return new KnowledgePublisher(files, approved).beginManualTest(store, ticket, batch);
+      try {
+        return new KnowledgePublisher(files, approved).beginManualTest(store, ticket, batch);
+      } finally {
+        approved.refreshCategories();
+        refreshReviews();
+      }
     }
   }
 
   @Override
   public synchronized void recover(TicketGitRepoStorage store) throws IOException {
-    counts = null;
     synchronized (approved) {
       for (final KnowledgePublicationDbo pending : files.knowledge().publications(false)) {
         if (pending.eligible(store)) {
           files.knowledge().publish(pending);
-          counts = null;
+          approved.refreshCategories();
         }
       }
+      refreshReviews();
     }
   }
 
@@ -81,10 +88,10 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
       latest = Math.incrementExact(latest);
       files.save(new MemorySuggestionDbo(id, latest, ticket, proposal, Optional.empty(),
           Optional.empty()));
-      counts = null;
       existing.put(proposal, id);
       ids.add(id);
     }
+    refreshReviews();
     return List.copyOf(ids);
   }
 
@@ -95,22 +102,47 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
-  public synchronized List<MemoryReview> pending(TicketId ticket) throws IOException {
-    return pending().stream().filter(item -> item.ticket().filter(ticket::equals).isPresent())
+  public List<MemoryReview> pending(TicketId ticket) throws IOException {
+    return reviews().pending().stream()
+        .filter(item -> item.ticket().filter(ticket::equals).isPresent())
         .map(this::review).toList();
   }
 
   @Override
-  public synchronized Map<TicketId, Counts> counts() throws IOException {
-    if (counts == null) {
-      final Map<TicketId, Counts> totals = new HashMap<>();
-      for (final MemorySuggestionDbo item : files.list()) {
-        item.ticket().ifPresent(ticket -> totals.merge(ticket,
-            new Counts(item.decision().isPresent() ? 1 : 0, 1), Counts::plus));
-      }
-      counts = Map.copyOf(totals);
+  public ReviewCounts reviewCounts() throws IOException {
+    return reviews().counts();
+  }
+
+  private Reviews reviews() throws IOException {
+    final Reviews snapshot = reviews;
+    return snapshot == null ? loadReviews() : snapshot;
+  }
+
+  private void refreshReviews() {
+    try {
+      reviews = readReviews();
+    } catch (final IOException e) {
+      // Preserve the last complete view through a failed refresh.
     }
-    return counts;
+  }
+
+  private synchronized Reviews loadReviews() throws IOException {
+    if (reviews == null) {
+      reviews = readReviews();
+    }
+    return reviews;
+  }
+
+  private Reviews readReviews() throws IOException {
+    final Map<TicketId, Counts> totals = new HashMap<>();
+    final List<MemorySuggestionDbo> all = files.list();
+    for (final MemorySuggestionDbo item : all) {
+      item.ticket().ifPresent(ticket -> totals.merge(ticket,
+          new Counts(item.decision().isPresent() ? 1 : 0, 1), Counts::plus));
+    }
+    final List<MemorySuggestionDbo> pending = all.stream()
+        .filter(item -> item.decision().isEmpty()).toList();
+    return new Reviews(new ReviewCounts(pending.size(), Map.copyOf(totals)), pending);
   }
 
   @Override
@@ -172,7 +204,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   private void complete(MemorySuggestionDbo suggestion, Outcome outcome) throws IOException {
     final Decision decision = new Decision(outcome, Instant.now());
     files.save(suggestion.toBuilder().decision(Optional.of(decision)).build());
-    counts = null;
+    refreshReviews();
   }
 
   private MemoryReview review(MemorySuggestionDbo suggestion) {

@@ -1,0 +1,216 @@
+'use strict';
+
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {randomUUID} = require('node:crypto');
+const {run} = require('../../main/resources/matrix/send.cjs');
+
+const sender = '@canai:test';
+const room = '!news:test';
+const recipient = '@reader:test';
+const device = 'CANAI';
+const homeserver = 'https://matrix.test';
+const destination = {sender, room, device, homeserver};
+const request = {destination, transaction: randomUUID(), body: 'Private test message'};
+const encrypted = {type: 'm.room.encryption', content: {algorithm: 'm.megolm.v1.aes-sha2'}};
+const member = state_key => ({type: 'm.room.member', state_key, content: {membership: 'join'}});
+const ok = body => Response.json(body);
+
+function fixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canai-matrix-'));
+  t.after(() => fs.promises.rm(dir, {recursive: true, force: true, maxRetries: 10}));
+  const data = {
+    profile: {sender, device, homeserver, accessToken: 'test-only', plainRooms: [room]},
+    state: [{type: 'm.room.create'}, member(sender), member(recipient)],
+    sent: [],
+    save() {
+      fs.writeFileSync(path.join(dir, 'device-CANAI.json'), JSON.stringify(data.profile), {mode: 0o600});
+    },
+    send(input = request) {
+      return run(input, dir, async (url, {method, headers, body, redirect}) => {
+        assert.equal(redirect, 'error');
+        assert.equal(headers.Authorization, 'Bearer test-only');
+        const endpoint = decodeURIComponent(new URL(url).pathname.split('/v3/')[1]);
+        const payload = body && JSON.parse(body);
+        if (data.mock) {
+          const override = await data.mock(endpoint, payload, url);
+          if (override) return override;
+        }
+        if (endpoint === 'account/whoami') return ok({user_id: sender, device_id: device});
+        if (endpoint.endsWith('/state')) return ok(data.state);
+        if (endpoint.endsWith('/state/m.room.encryption')) {
+          return Response.json({errcode: 'M_NOT_FOUND'}, {status: 404});
+        }
+        if (endpoint.includes('/send/')) {
+          assert.equal(method, 'PUT');
+          data.sent.push({endpoint, payload});
+          return ok({event_id: '$' + data.sent.length});
+        }
+        throw Error('Unexpected endpoint');
+      });
+    }
+  };
+  data.save();
+  return data;
+}
+
+test('plain text, confirmed vs ambiguous parent loss and access checks', async t => {
+  const f = fixture(t);
+  assert.deepEqual(await f.send(), {code: 'PLAIN', event: '$1'});
+  assert.deepEqual(f.sent[0].payload, {msgtype: 'm.text', body: request.body});
+  const reply = {...request, transaction: randomUUID(), parent: '$1'};
+  const parent = {event_id: '$1', room_id: room, sender, type: 'm.room.message'};
+  for (const [response, code] of [
+    [Response.json({errcode: 'M_NOT_FOUND'}, {status: 404}), 'MISSING_PARENT'],
+    [ok({...parent, unsigned: {redacted_because: {}}}), 'MISSING_PARENT'],
+    [ok({...parent, room_id: '!other:test'}), 'PARENT'],
+    [Response.json({}, {status: 403}), 'PARENT'],
+    [Response.json({}, {status: 404}), 'REJECTED'],
+    [Response.json({}, {status: 502}), 'NETWORK'],
+    [ok({...parent, content: {body: 'original'}}), 'PLAIN']
+  ]) {
+    f.mock = endpoint => endpoint.includes('/event/') && response;
+    assert.equal((await f.send(reply)).code, code);
+  }
+  assert.equal(f.sent.length, 2);
+  assert.deepEqual(f.sent[1].payload['m.relates_to'], {'m.in_reply_to': {event_id: '$1'}});
+  f.mock = () => Response.json({error: 'secret'}, {status: 401});
+  assert.deepEqual(await f.send(), {code: 'AUTH', retryAt: 0});
+  f.mock = null;
+  f.state.push({type: 'm.room.power_levels', content: {events_default: 10}});
+  assert.equal((await f.send()).code, 'PERMISSION');
+  f.state.splice(1, 1);
+  assert.equal((await f.send()).code, 'MEMBERSHIP');
+  assert.equal(f.sent.length, 2);
+});
+
+test('blocks token redirection, device substitution and late encryption changes', async t => {
+  const f = fixture(t);
+  let calls = 0;
+  f.mock = () => { calls++; };
+  assert.equal((await f.send({...request, destination: {...destination,
+    homeserver: 'https://different.test'}})).code, 'AUTH');
+  assert.equal(calls, 0);
+  f.mock = () => ok({user_id: sender, device_id: 'OTHER'});
+  assert.equal((await f.send()).code, 'AUTH');
+  f.mock = endpoint => endpoint.endsWith('/m.room.encryption') && ok(encrypted.content);
+  assert.equal((await f.send()).code, 'ROOM');
+  f.mock = null;
+  assert.equal((await f.send()).code, 'ROOM');
+  assert.deepEqual(f.sent, []);
+});
+
+test('rate limits survive restart and fail closed on unclear encryption state', async t => {
+  const f = fixture(t);
+  f.state.push(encrypted);
+  assert.match((await f.send()).code, /^(SETUP|ENCRYPTION)$/);
+  f.state.pop();
+  assert.equal((await f.send()).code, 'ROOM');
+  assert.deepEqual(f.sent, []);
+  const now = Date.now();
+  f.mock = () => Response.json({retry_after_ms: 60000},
+    {status: 429, headers: {'Retry-After': '120'}});
+  const result = await f.send();
+  assert.equal(result.code, 'LIMIT');
+  assert.ok(result.retryAt >= now + 120000);
+  f.mock = null;
+  assert.deepEqual(await f.send(), result);
+});
+
+test('lost acknowledgement retries same transaction even after parent disappears', async t => {
+  const f = fixture(t);
+  const reply = {...request, parent: '$first'};
+  let attempted;
+  f.mock = endpoint => {
+    if (endpoint.includes('/event/')) return ok({event_id: reply.parent, room_id: room,
+      sender, type: 'm.room.message', content: {body: 'first'}});
+    if (endpoint.includes('/send/')) {
+      attempted = endpoint;
+      throw Error('connection lost');
+    }
+  };
+  assert.equal((await f.send(reply)).code, 'NETWORK');
+  f.mock = null;
+  assert.equal((await f.send(reply)).code, 'PLAIN');
+  assert.equal(f.sent[0].endpoint, attempted);
+});
+
+test('two real SDK devices exchange keys and decrypt across process-store reopenings',
+  {skip: !process.env.CANAI_TEST_MATRIX_SDK}, async t => {
+    const lib = require('@matrix-org/matrix-sdk-crypto-nodejs');
+    const reader = await lib.OlmMachine.initialize(new lib.UserId(recipient), new lib.DeviceId('R'));
+    t.after(() => reader.close());
+    const f = fixture(t);
+    f.profile.passphrase = randomUUID();
+    f.save();
+    f.state.push(encrypted);
+    const keys = {}, oneTime = {}, inbox = [], cursors = [];
+    function upload(user, payload) {
+      if (payload.device_keys) keys[user] = {[payload.device_keys.device_id]: payload.device_keys};
+      oneTime[user] = {...oneTime[user], ...payload.one_time_keys};
+      return {one_time_key_counts: {signed_curve25519: Object.keys(oneTime[user]).length}};
+    }
+    for (const req of await reader.outgoingRequests()) {
+      if (req.type === lib.RequestType.KeysUpload) {
+        const response = upload(recipient, JSON.parse(req.body));
+        await reader.markRequestAsSent(req.id, req.type, JSON.stringify(response));
+      }
+    }
+    f.mock = (endpoint, payload, url) => {
+      if (endpoint === 'sync') {
+        cursors.push(new URL(url).searchParams.get('since'));
+        return ok({next_batch: 's' + cursors.length, to_device: {events: []}});
+      }
+      if (endpoint === 'keys/upload') return ok(upload(sender, payload));
+      if (endpoint === 'keys/query') return ok({device_keys: keys, failures: {}});
+      if (endpoint === 'keys/claim') {
+        const [id, key] = Object.entries(oneTime[recipient])[0];
+        delete oneTime[recipient][id];
+        return ok({one_time_keys: {[recipient]: {R: {[id]: key}}}, failures: {}});
+      }
+      if (endpoint.startsWith('sendToDevice/')) {
+        inbox.push({sender, type: 'm.room.encrypted', content: payload.messages[recipient].R});
+        return ok({});
+      }
+      if (endpoint.includes('/event/')) return ok({sender, room_id: room, event_id: '$1',
+        type: 'm.room.encrypted', content: f.sent[0].payload});
+    };
+    assert.equal((await f.send()).code, 'TRUST');
+    assert.deepEqual(inbox, []);
+    assert.deepEqual(f.sent, []);
+    f.profile.trusted = {[recipient]: {R: reader.identityKeys.ed25519.toBase64()}};
+    f.save();
+    const originalKey = keys[sender][device].keys['ed25519:CANAI'];
+    const normal = f.mock;
+    f.mock = (endpoint, payload, url) => endpoint.startsWith('sendToDevice/')
+      ? Response.json({}, {status: 503}) : normal(endpoint, payload, url);
+    assert.equal((await f.send()).code, 'NETWORK');
+    assert.deepEqual(f.sent, []);
+    f.mock = normal;
+    for (const input of [request, {...request, parent: '$1', transaction: randomUUID()}]) {
+      assert.equal((await f.send(input)).code, 'ENCRYPTED');
+      const {endpoint, payload} = f.sent.at(-1);
+      assert.match(endpoint, /send\/m.room.encrypted\//);
+      assert.equal(JSON.stringify(payload).includes(input.body), false);
+      assert.equal(payload['m.relates_to']?.['m.in_reply_to'].event_id, input.parent);
+      await reader.receiveSyncChanges(JSON.stringify(inbox.splice(0)), new lib.DeviceLists(), {}, []);
+      const event = {sender, type: 'm.room.encrypted', content: payload, origin_server_ts: 1000,
+        event_id: '$' + f.sent.length};
+      const decrypted = await reader.decryptRoomEvent(JSON.stringify(event), new lib.RoomId(room));
+      const {type, content} = JSON.parse(decrypted.event);
+      assert.equal(type, 'm.room.message');
+      assert.equal(content.msgtype, 'm.text');
+      assert.equal(content.body, input.body);
+    }
+    assert.equal(keys[sender][device].keys['ed25519:CANAI'], originalKey);
+    assert.deepEqual(cursors, [null, 's1', 's2', 's3']);
+    delete keys[recipient];
+    assert.equal((await f.send()).code, 'KEYS');
+    f.profile.passphrase = randomUUID();
+    f.save();
+    assert.equal((await f.send()).code, 'ENCRYPTION');
+    assert.equal(f.sent.length, 2);
+  });

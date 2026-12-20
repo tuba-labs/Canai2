@@ -24,6 +24,9 @@
   </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
   <div id="board-overview">
+    <p class="board-form-error" role="status" th:if="${ticketDataStale}">
+      Ticket refresh delayed. Showing the last available data. Retrying automatically.
+    </p>
     <section class="active-release" th:if="${activeRelease != null}" aria-label="Active release"
              th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
                       phase=${activeRelease.ticketSubState.orElseThrow().name()}">
@@ -88,7 +91,8 @@
         <span>Investigations</span>
         <b aria-live="polite" title="Unseen answers">0</b>
       </button>
-      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
+      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}"
+         th:text="${pendingCount > 0 ? 'Knowledge (' + pendingCount + ')' : 'Knowledge'}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
       <div class="board-project-actions">
         <a class="secondary-action" th:href="${intellijUrl}"

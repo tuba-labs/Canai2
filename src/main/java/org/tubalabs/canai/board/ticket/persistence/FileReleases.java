@@ -41,6 +41,9 @@ public final class FileReleases {
   }
 
   private ActiveReleaseDbo read() throws IOException {
+    if (board.view != null) {
+      return board.view.pointers().release().orElseThrow();
+    }
     return TicketYaml.read(board.files(), pointer(), ActiveReleaseDbo.class);
   }
 
@@ -48,10 +51,17 @@ public final class FileReleases {
   void clearDraftPointer(TicketId id) throws IOException {
     if (board.files().regular(pointer()) && id.equals(read().ticketId())) {
       Files.deleteIfExists(pointer());
+      board.pointersChanged();
     }
   }
 
   public synchronized Optional<TicketMetadata> active() {
+    if (board.view != null) {
+      return board.view.pointers().release().map(pointer ->
+          board.view.active().get(pointer.ticketId())).map(CachedTicket::header)
+          .filter(ticket -> ticket.type() == TicketType.RELEASE_CANDIDATE
+              && ticket.status() == TicketStatus.RUNNING);
+    }
     return board.indexed(() -> {
       if (!board.files().regular(pointer())) {
         return Optional.empty();
@@ -62,6 +72,7 @@ public final class FileReleases {
       }
       if (release.status() != TicketStatus.RUNNING) {
         Files.deleteIfExists(pointer());
+        board.pointersChanged();
         return Optional.empty();
       }
       return Optional.of(release);
@@ -118,6 +129,7 @@ public final class FileReleases {
       board.indexed(() -> {
         board.files().writeText(pointer(), new String(TicketYaml.bytes(
             new ActiveReleaseDbo(id, members.size())), StandardCharsets.UTF_8));
+        board.pointersChanged();
         return null;
       });
       tickets.saveWithChildren(next, (saved, write) -> {

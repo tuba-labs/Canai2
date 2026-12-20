@@ -9,13 +9,14 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
 public record TicketHistory(TicketId id, TicketStatus status, Closure closure, Delivery delivery,
                             List<Transition> transitions, List<Cancellation> cancellations,
                             Optional<Checkpoint> checkpoint, List<Tested> testing,
                             List<Member> members, List<Release> releases,
-                            boolean incompleteReleaseHistory) {
+                            boolean incompleteReleaseHistory, List<Refresh> refreshes) {
   public enum Delivery {
     UNKNOWN, RELEASED
   }
@@ -37,6 +38,11 @@ public record TicketHistory(TicketId id, TicketStatus status, Closure closure, D
   }
 
   public record Tested(int iteration, Optional<Checkpoint> checkpoint) {
+  }
+
+  public record Refresh(long version, boolean automatic, String testing, String requirements,
+                        OffsetDateTime started, Optional<OffsetDateTime> finished,
+                        Outcome outcome) {
   }
 
   public record Member(TicketId ticketId, int iteration, String commit) {

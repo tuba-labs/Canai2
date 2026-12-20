@@ -13,7 +13,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemLevel;
 import org.tubalabs.canai.problems.ProblemProvider;
@@ -49,14 +51,35 @@ public final class NotificationProblems implements ProblemProvider {
   }
 
   public String testStatus(String board, UUID destination) throws IOException {
-    return deliveries.test(board, destination).map(row -> switch (row.state()) {
+    return testStatus(board, destination, settings.target(board, destination)
+        .orElseThrow().revision());
+  }
+
+  public String testStatus(String board, View view) throws IOException {
+    return testStatus(board, view.destination().id(), view.revision());
+  }
+
+  public String testStatus(String board, UUID destination, UUID revision) throws IOException {
+    return deliveries.test(board, destination)
+        .filter(row -> revision.equals(row.configuration()))
+        .filter(row -> row.state() != State.CANCELLED)
+        .map(row -> detail(row, test(row)))
+        .orElse("");
+  }
+
+  private static String detail(DeliveryDbo row, String fallback) {
+    return row.feedback().map(DeliveryFeedback::getMessage).or(row::advice).orElse(fallback);
+  }
+
+  private static String test(DeliveryDbo row) {
+    return switch (row.state()) {
       case DELIVERED -> "Test delivered";
       case CANCELLED -> "Test cancelled";
       case UNAVAILABLE -> "Destination unavailable";
       case UNKNOWN -> "Test delivery uncertain";
       case RETRY -> "Retrying test";
       default -> "Test queued";
-    }).orElse("");
+    };
   }
 
   @Override
@@ -74,13 +97,17 @@ public final class NotificationProblems implements ProblemProvider {
             && (row.state() == State.UNKNOWN || row.state() == State.UNAVAILABLE
             || row.attempts() >= 3)) {
           final String reason = switch (row.state()) {
-            case UNKNOWN, SENDING -> "Outcome uncertain. Checking before resending.";
-            case UNAVAILABLE -> "Destination unavailable. Check provider and credentials.";
+            case UNKNOWN, SENDING -> "Outcome uncertain. Check the destination before resending.";
+            case UNAVAILABLE -> row.issue().map(issue -> switch (issue) {
+              case CREDENTIAL -> "Credential rejected. Update the saved token.";
+              case PERMISSION -> "Permission denied. Check the app’s posting permissions.";
+              case CHANNEL -> "Channel unavailable. Check its ID and the app’s membership.";
+            }).orElse("Destination unavailable. Check provider and credentials.");
             case PAGES -> "Waiting for the published revision on GitHub Pages.";
             default -> "Delivery keeps failing. Canai will retry automatically.";
           };
           final String name = names.getOrDefault(row.destination(), row.destination().toString());
-          results.add(new Problem("notification/" + row.id(), name + " · " + reason,
+          results.add(new Problem("notification/" + row.id(), name + " · " + detail(row, reason),
               ProblemLevel.WARN));
         }
       }

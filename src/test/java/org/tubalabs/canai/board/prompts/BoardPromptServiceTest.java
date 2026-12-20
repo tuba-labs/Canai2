@@ -98,6 +98,30 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void mergePromptsSelectChecksAndPreserveConflictBoundaries() throws IOException {
+    final PromptWork work = PromptWork.builder().sourceRef(Optional.of("a".repeat(40)))
+        .targetRef(Optional.of("b".repeat(40))).build();
+    final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
+    final String initial = prompts.render(PromptType.MERGE, input).text();
+    final String resumed = prompts.render(PromptType.MERGE_RESUME, input).text();
+
+    assertThat(List.of(initial, resumed)).allSatisfy(text -> assertThat(text)
+        .contains("no intervening testing changes", "reuse successful implementation checks",
+            "tested revision and scope", "evidence is missing or inapplicable, run focused checks",
+            "even if Git reports no conflicts", "Compile the combined code", "focused tests",
+            "automated integration scenarios", "interactions are broad or uncertain",
+            "Skip manual integration tests unless", "checks run and their results",
+            "reused evidence", "remaining verification gaps")
+        .contains("HEAD equals targetRef and MERGE_HEAD equals sourceRef",
+            "Resolve only conflicted files", "parents targetRef then sourceRef",
+            "outside Git's conflicted files, return build_conflict",
+            "affected files in reason", "necessary implementation changes in progress")
+        .doesNotContain("mvn", "Maven"));
+    assertThat(resumed).contains("Reassess previous check results against the current sourceRef, "
+        + "targetRef and conflict resolutions");
+  }
+
+  @Test
   void rendersAllRegisteredOperationsWithoutExecutionOrTicketWrites() throws Exception {
     final TicketDbo ticket = create();
     final String sourceCommit = "a".repeat(40);

@@ -34,7 +34,8 @@
               <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
               <p class="settings-note" th:if="${board != null}"
                  th:text="${view.inherited ? 'App default' : 'Board setting'}"></p>
-              <p class="settings-note" th:text="${tests[dest.id]}"></p>
+              <p class="settings-note" th:text="${dest.provider == 'Matrix' and tests[dest.id].isEmpty()
+                  ? 'Connection untested. Send a test to check access.' : tests[dest.id]}"></p>
             </div>
             <button type="submit" class="secondary-action" name="choice" value="TEST"
                     th:attr="aria-label=|Send test to ${dest.name}|">Send test</button>
@@ -60,13 +61,27 @@
           <div class="settings-row">
             <label class="settings-label" for="provider">Provider</label>
             <div class="settings-control">
-              <select id="provider" name="provider" required>
+              <select id="provider" name="provider" required
+                      th:attr="data-saved=${selected == null ? '' : item.provider}">
+                <option value="" disabled th:selected="${item.provider.isEmpty()}">Choose a provider</option>
                 <option th:each="provider : ${providers}" th:value="${provider}"
                         th:selected="${item.provider == provider}" th:text="${provider}"></option>
               </select>
-              <p class="settings-note">Simulation runs locally and sends nothing to a messaging platform.</p>
+              <p class="settings-note matrix-access">Matrix sends ordinary text messages to a room.</p>
+              <p class="settings-note" data-simulation data-for="Simulation">Simulation runs locally and sends nothing.</p>
+              <p class="settings-note" data-for="Slack">
+                Grant the Slack app the <code>chat:write</code> bot scope, install it in your
+                workspace and invite it to the channel. No history access is needed.
+              </p>
+              <p class="settings-note" data-discord>
+                Give the bot View Channel, Send Messages, Embed Links and Read Message History
+                permissions. Blog updates reply to the original announcement.
+              </p>
             </div>
           </div>
+        </section>
+        <section class="settings-group" aria-labelledby="subscriptions">
+          <h2 id="subscriptions">Subscriptions</h2>
           <div class="settings-row">
             <span class="settings-label">Delivery</span>
             <div class="settings-control">
@@ -153,25 +168,81 @@
             </div>
           </div>
         </section>
-        <section class="settings-group" aria-labelledby="access">
-          <h2 id="access">Provider access</h2>
+        <section class="settings-group matrix-access" aria-labelledby="matrix-access">
+          <h2 id="matrix-access">Matrix access</h2>
           <div class="settings-row">
-            <label class="settings-label" for="address">Destination address</label>
+            <label class="settings-label" for="homeserver">Homeserver URL</label>
             <div class="settings-control">
-              <input id="address" type="password" name="address" autocomplete="new-password">
-              <p class="settings-note">Simulation needs no address or credential.</p>
+              <input id="homeserver" type="text" name="homeserver" placeholder="https://matrix.example.org">
+              <p class="settings-note">Enter all four fields together. Leave all blank to keep saved access.</p>
             </div>
           </div>
           <div class="settings-row">
-            <label class="settings-label" for="credential">Credential</label>
+            <label class="settings-label" for="sender">Sender account</label>
             <div class="settings-control">
-              <input id="credential" type="password" name="credential" autocomplete="new-password">
-              <p class="settings-note">
-                Stored locally in Canai’s runtime directory. Leave either field blank to keep its saved value.
-                Changing provider clears both saved values.
-              </p>
+              <input id="sender" type="text" name="sender" placeholder="@canai:example.org">
+              <p class="settings-note">Use a dedicated account. Matrix suppresses push alerts for your own messages.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="device">Device ID</label>
+            <div class="settings-control">
+              <input id="device" type="text" name="device" spellcheck="false">
+              <p class="settings-note">Use the ID from your private Matrix device file. Keep the token there.
+                For encrypted rooms, verify recipient devices before sending.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="room">Room ID</label>
+            <div class="settings-control">
+              <input id="room" type="text" name="room" placeholder="!room:example.org" spellcheck="false">
+              <p class="settings-note">Invite the sender, accept the invitation and grant posting permission.
+                Save, then use Send test and refresh to check the result.</p>
+            </div>
+          </div>
+        </section>
+        <section class="settings-group provider-access" data-access aria-labelledby="access">
+          <h2 id="access">Provider access</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="address">
+              <span data-discord>Channel ID</span>
+              <span data-for="Slack">Channel ID</span>
+              <span data-generic data-for="other">Destination address</span>
+            </label>
+            <div class="settings-control">
+              <input id="address" type="password" name="address" autocomplete="new-password"
+                     aria-describedby="address-help">
+              <div id="address-help">
+                <p class="settings-note" data-discord>
+                  Enable Developer Mode in Discord, then right-click the channel and choose Copy Channel ID.
+                </p>
+                <p class="settings-note" data-for="Slack">
+                  Copy the ID from Slack channel details, for example <code>C0123456789</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="credential">
+              <span data-discord>Bot token</span>
+              <span data-for="Slack">Bot token</span>
+              <span data-generic data-for="other">Credential</span>
+            </label>
+            <div class="settings-control">
+              <input id="credential" type="password" name="credential" autocomplete="new-password"
+                     aria-describedby="credential-help">
+              <div id="credential-help">
+                <p class="settings-note" data-for="Slack">
+                  Copy the Bot User OAuth Token from OAuth &amp; Permissions in your Slack app.
+                </p>
+                <p class="settings-note" data-discord>Paste the token without the Bot prefix.</p>
+                <p class="settings-note">Access details are stored unencrypted in Canai’s private runtime directory.</p>
+                <p class="settings-note" th:if="${selected != null}">
+                  Leave either field blank to keep its saved value. Switching providers clears both.
+                </p>
+              </div>
               <label class="settings-toggle" th:if="${selected != null}">
-                <input type="checkbox" name="clear"> Clear saved address and credential
+                <input type="checkbox" name="clear"> Clear saved access
               </label>
             </div>
           </div>
@@ -184,6 +255,7 @@
                   th:text="${board == null ? 'Remove destination' : 'Remove board setting'}"></button>
         </div>
       </form>
+      <script type="module" th:src="@{/notification-settings.js}"></script>
     </th:block>
   </div>
 </main>

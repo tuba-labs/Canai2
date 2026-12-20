@@ -1,28 +1,27 @@
 package org.tubalabs.canai.board.memories;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 
-/** In-memory catalog accessed under the repository memory service's lock. */
-@RequiredArgsConstructor
-final class MemoryCache {
-  private final Map<Path, MemoryDbo> memories;
+/** Publish the catalog as a unit so ticket reviews can resolve products during Git sync. */
+record MemoryCache(Map<Path, MemoryDbo> memories) {
+  MemoryCache {
+    memories = Map.copyOf(memories);
+  }
 
   Optional<MemoryDbo> find(Path file) {
     return Optional.ofNullable(memories.get(file));
   }
 
-  void put(Path file, MemoryDbo memory) {
-    memories.put(file, memory);
-  }
-
-  void remove(Path file) {
-    memories.remove(file);
+  MemoryCache with(Path file, Optional<MemoryDbo> value) {
+    final Map<Path, MemoryDbo> updated = new HashMap<>(memories);
+    value.ifPresentOrElse(memory -> updated.put(file, memory), () -> updated.remove(file));
+    return new MemoryCache(updated);
   }
 
   Set<MemoryDbo> all() {

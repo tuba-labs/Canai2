@@ -38,6 +38,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.restart.StandaloneShutdown;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.path.PathTool;
@@ -72,12 +74,22 @@ class CanaiApplicationTest {
   }
 
   @Test
+  void displayLoaderCoversEveryTicketDocument(@Autowired TicketDocuments documents,
+      @Autowired List<TicketDocument<?>> declared) {
+    // TicketLoader reads legacy and current interview headers separately.
+    assertThat(declared).filteredOn(document -> !document.equals(documents.interviewRounds()))
+        .containsExactlyInAnyOrderElementsOf(documents.children());
+  }
+
+  @Test
   void registersTheTicketEngineSchedule(@Autowired ScheduledTaskHolder schedule) {
     assertThat(schedule.getScheduledTasks()).extracting(Object::toString).containsExactlyInAnyOrder(
         "org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll",
         "org.tubalabs.canai.app.notification.delivery.NotificationSchedule.poll",
         "org.tubalabs.canai.app.notification.problems.ProblemSchedule.poll",
         "org.tubalabs.canai.app.report.ReportSchedule.publish",
+        "org.tubalabs.canai.app.board.data.BoardTicketMaintenance.dispatch",
+        "org.tubalabs.canai.http.BoardOverviewCache.refresh",
         "org.tubalabs.canai.app.board.data.BoardSynchronization.poll");
   }
 

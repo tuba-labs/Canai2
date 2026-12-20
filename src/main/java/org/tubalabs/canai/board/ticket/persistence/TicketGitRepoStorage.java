@@ -82,6 +82,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.problems.Problem;
@@ -96,8 +97,16 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   @Getter(AccessLevel.NONE)
   private final TicketBoard board;
   @Getter(AccessLevel.NONE)
+  private final boolean stale;
+  @Getter(AccessLevel.NONE)
   private final IoSupplier<BoardSettingsDbo> defaults;
   private final Path checkout;
+  @Getter(AccessLevel.NONE)
+  private final TicketDocuments documents;
+  @Getter(AccessLevel.NONE)
+  private final TicketIdGenerator ids;
+  @Getter(AccessLevel.NONE)
+  private final TicketPromptResponseService.Pricing pricing;
   @Getter(AccessLevel.NONE)
   private final FileTickets core;
   private final TicketHistoryService history;
@@ -127,6 +136,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
   private final ChildRecords<TicketMergeDbo> merges;
+  private final TicketRefreshes refreshes;
   private final ReportImages reportImages;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
@@ -144,10 +154,21 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketGitRepoStorage(Path sourceCheckout, TicketIdGenerator ids, Clock clock,
       IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents,
       TicketPromptResponseService.Pricing pricing) throws IOException {
-    checkout = sourceCheckout;
+    this(sourceCheckout, ids, defaults, documents, pricing,
+        new TicketBoard(sourceCheckout, clock, defaults, documents), null);
+  }
+
+  private TicketGitRepoStorage(Path checkout, TicketIdGenerator ids,
+      IoSupplier<BoardSettingsDbo> defaults, TicketDocuments documents,
+      TicketPromptResponseService.Pricing pricing, TicketBoard board, TicketGitRepoStorage live) {
+    this.checkout = checkout;
     this.defaults = defaults;
-    board = new TicketBoard(checkout, clock, defaults, documents.ticketTimes());
-    leases = new FileTicketLeases(board);
+    this.documents = documents;
+    this.ids = ids;
+    this.pricing = pricing;
+    this.board = board;
+    stale = live != null && live.displayStale();
+    leases = live == null ? new FileTicketLeases(board) : new FileTicketLeases(board, live.leases);
     origins = new ChildRecords<>(board, documents.origins());
     blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
     batches = new PromotionBatches(board, origins);
@@ -157,6 +178,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
     merges = new ChildRecords<>(board, documents.merges());
+    refreshes = new TicketRefreshes(new ChildRecords<>(board, documents.checkoutRefreshes()));
     reportImages = new ReportImages(new ChildRecords<>(board, documents.reportImages()));
     knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());
     attachments = new FileAttachments(board, documents.ticketAttachments());
@@ -191,6 +213,33 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         responses, this::blocker);
   }
 
+  /** Pin one immutable display generation. All commands use the original repository. */
+  public TicketGitRepoStorage display() {
+    return board.view != null ? this : new TicketGitRepoStorage(checkout, ids, defaults, documents,
+        pricing, new TicketBoard(board, defaults, documents, board.cache.view()), this);
+  }
+
+  public boolean historyLoaded() {
+    return (board.view == null ? board.cache.view() : board.view).loaded();
+  }
+
+  /** Known tickets, including a local archive during startup, are immediately readable. */
+  public boolean historyLoading(TicketId id) {
+    return board.view != null && !board.view.loaded() && board.view.get(id) == null;
+  }
+
+  public boolean displayStale() {
+    return board.view == null ? board.cache.stale() : stale;
+  }
+
+  public void reconcileActive() {
+    board.cache.refresh(true, false, false);
+  }
+
+  public void reconcileArchive() {
+    board.cache.refresh(false, true, false);
+  }
+
   public TicketService tickets() {
     return core;
   }
@@ -214,7 +263,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   /** Existing read-modify-write operations keep exclusive ownership. */
   public <T> T readConsistently(TicketId id, IoSupplier<T> operation) {
-    return board.at(id, directory -> operation.get());
+    return board.view == null ? board.at(id, directory -> operation.get()) : readSnapshot(id,
+        operation);
   }
 
   /** Includes child writes that leave the core version unchanged. Only for display caches. */
@@ -377,6 +427,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public void restartAttempt(TicketId id, long version) {
+    restartAttempt(id, version, Optional.empty());
+  }
+
+  public void restartAttempt(TicketRefreshDbo attempt) {
+    restartAttempt(attempt.ticketId(), attempt.ticketVersion(), Optional.of(attempt));
+  }
+
+  private void restartAttempt(TicketId id, long version, Optional<TicketRefreshDbo> attempt) {
     board.at(id, dir -> {
       final TicketDbo ticket = core.find(id).orElseThrow();
       if (ticket.version() != version || ticket.status() != TicketStatus.RUNNING
@@ -387,7 +445,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         throw new TicketOptimisticLockingException("Check the current ticket before refreshing.");
       }
       final Optional<TicketMergeDbo> previous = merges.find(id, TicketMergeDbo.key(id));
+      attempt.ifPresent(refreshes::requirePending);
       core.restart(ticket, (saved, write) -> {
+        if (attempt.isPresent()) {
+          refreshes.stageRestart(write, attempt.orElseThrow());
+        }
         if (previous.flatMap(TicketMergeDbo::reworkExchange).isPresent()) {
           merges.stage(write, previous.get().toBuilder().reworkExchange(Optional.empty()).build(),
               previous);

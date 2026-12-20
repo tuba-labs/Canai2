@@ -68,7 +68,8 @@ public final class NotificationSettings {
             && other.name().equalsIgnoreCase(destination.name()))) {
       throw new IllegalArgumentException("Use a unique destination name of 1 to 80 characters.");
     }
-    if (!providers.containsKey(destination.provider())) {
+    final NotificationProvider provider = providers.get(destination.provider());
+    if (provider == null) {
       throw new IllegalArgumentException("Choose an installed provider.");
     }
     final Optional<DestinationDbo> same = saved.filter(row -> !clear
@@ -77,6 +78,13 @@ public final class NotificationSettings {
     final Access access = new Access(
         input.address().isBlank() ? previous.address() : input.address(),
         input.credential().isBlank() ? previous.credential() : input.credential());
+    final boolean cleared = clear && access.address().isEmpty() && access.credential().isEmpty();
+    if (cleared && destination.enabled() && provider.validationError(access).isPresent()) {
+      throw new IllegalArgumentException("Disable notifications before clearing access.");
+    }
+    if (destination.enabled() || !cleared) {
+      provider.validate(access);
+    }
     final UUID route = same.filter(row -> previous.address().equals(access.address()))
         .map(DestinationDbo::route).orElseGet(UUID::randomUUID);
     final UUID subscription = same.filter(row -> row.route().equals(route))

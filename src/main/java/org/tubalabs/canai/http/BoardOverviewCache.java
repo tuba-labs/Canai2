@@ -1,0 +1,114 @@
+package org.tubalabs.canai.http;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardReadiness;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+
+/** Only shared, disk-backed inputs. Session state and live worker activity stay on the request. */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+class BoardOverviewCache {
+  private final BoardBaseService boards;
+  private final BoardReadiness readiness;
+  private final BoardSettingsManager settings;
+  private final InvestigationManager investigations;
+  private final PromptUpdateNotices prompts;
+  private final RestartAdmission admission;
+  private final Map<String, Overview> published = new ConcurrentHashMap<>();
+  private final Set<String> running = ConcurrentHashMap.newKeySet();
+
+  @EventListener(OwnershipAcquired.class)
+  void clear() {
+    published.clear();
+  }
+
+  Optional<Overview> cached(String id) {
+    return Optional.ofNullable(published.get(id));
+  }
+
+  Overview open(BoardBaseDbo board) throws IOException {
+    final Overview overview = load(board);
+    published.put(board.id(), overview);
+    return overview;
+  }
+
+  @Scheduled(fixedDelay = 5000, scheduler = "displayScheduler")
+  void refresh() {
+    published.forEach((id, previous) -> {
+      if (running.add(id)) {
+        admission.background().ifPresentOrElse(permit -> start(id, previous, permit),
+            () -> running.remove(id));
+      }
+    });
+  }
+
+  private void start(String id, Overview previous, Permit permit) {
+    try {
+      Thread.startVirtualThread(() -> {
+        try (permit) {
+          final Optional<BoardBaseDbo> board = boards.find(id);
+          if (board.isPresent()) {
+            published.replace(id, previous, load(board.get()));
+          } else {
+            published.remove(id, previous);
+          }
+        } catch (final IOException | RuntimeException e) {
+          log.warn("Could not refresh board overview for {}", id, e);
+        } finally {
+          running.remove(id);
+        }
+      });
+    } catch (final RuntimeException | Error e) {
+      running.remove(id);
+      permit.close();
+      throw e;
+    }
+  }
+
+  private Overview load(BoardBaseDbo board) throws IOException {
+    return new Overview(board, boards.list(), readiness.problems(board), preferences(board),
+        chats(board), prompts.check(board));
+  }
+
+  private Optional<List<Card>> chats(BoardBaseDbo board) {
+    try {
+      return Optional.of(investigations.list(board));
+    } catch (final IOException | IllegalArgumentException e) {
+      log.warn("Could not list investigations for {}", board.id(), e);
+      return Optional.empty();
+    }
+  }
+
+  private Optional<BoardSettingsDbo> preferences(BoardBaseDbo board) {
+    try {
+      return settings.loadActualSettings(board);
+    } catch (final IOException e) {
+      log.warn("Could not load board settings for {}", board.id(), e);
+      return Optional.empty();
+    }
+  }
+
+  record Overview(BoardBaseDbo board, List<BoardBaseDbo> navigation, List<String> problems,
+                  Optional<BoardSettingsDbo> settings, Optional<List<Card>> chats,
+                  Map<String, Boolean> notices) {
+  }
+}

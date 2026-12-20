@@ -19,7 +19,8 @@ class BoardPoll {
   private static final List<String> OVERVIEW = List.of("branchProblems", "runningPlacement",
       "testingBranch", "intellijUrl", "activeRelease", "releaseRunning", "releaseIssues",
       "releaseMessage", "includedTickets", "investigations", "investigationProgress",
-      "investigationError", "appPromptUpdate", "boardPromptUpdate");
+      "investigationError", "appPromptUpdate", "boardPromptUpdate", "ticketDataStale",
+      "pendingCount");
   private final Map<String, View> recent = new LinkedHashMap<>();
 
   synchronized void prepare(HttpServletRequest request, HttpServletResponse response,

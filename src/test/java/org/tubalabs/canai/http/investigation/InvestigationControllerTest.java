@@ -879,13 +879,41 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void sharesOneStreamWithoutMixingOrDuplicatingInvestigations(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager) throws Exception {
+    final UUID second = manager.create(board, "Independent").id();
+    final String firstKey = board.id() + "/" + room.read().header().id();
+    final String secondKey = board.id() + "/" + second;
+    final String missing = board.id() + "/" + UUID.randomUUID();
+    final String otherBoard = "missing-board/" + second;
+    final MvcResult result = mvc.perform(get("/investigation-events").param("watch",
+        firstKey, secondKey, firstKey, missing, otherBoard)).andExpect(status().isOk()).andReturn();
+    events(result, "\"key\":\"" + firstKey + "\",\"data\":{\"title\":\"Questions\"",
+        "\"key\":\"" + secondKey + "\",\"data\":{\"title\":\"Independent\"",
+        "event:unavailable", missing, otherBoard);
+    assertThat(body(result)).containsOnlyOnce("\"key\":\"" + firstKey + "\"");
+
+    final InvestigationRoom other = manager.room(board, second);
+    other.trash(other.read().revision());
+    events(result, "event:unavailable\ndata:{\"key\":\"" + secondKey + "\"");
+    room.change(room.read().revision(), "Still listening", false);
+    events(result, "\"key\":\"" + firstKey + "\",\"data\":{\"title\":\"Still listening\"");
+    mvc.perform(get(path + "/snapshot")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("Still listening"));
+    mvc.perform(get("/investigation-events").param("watch", "broken"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void streamsFullPrefixesToTwoWindowsAndReconnectsWithoutRecordingThem(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
       @Autowired InvestigationManager manager) throws Exception {
     room.send(room.read().revision(), Kind.CHAT, "Investigate", List.of(), Optional.empty());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     final MvcResult first = mvc.perform(get(path + "/events")).andReturn();
-    final MvcResult second = mvc.perform(get(path + "/events")).andReturn();
+    final String key = board.id() + "/" + room.read().header().id();
+    final MvcResult second = mvc.perform(get("/investigation-events").param("watch", key))
+        .andReturn();
     events(first, "event:conversation", "\"status\":\"RUNNING\"");
     events(second, "event:conversation", "\"status\":\"RUNNING\"");
     run.request().progress().accept(new HarnessProgress(OptionalInt.of(0), "Checking callers"));
@@ -893,7 +921,8 @@ class InvestigationControllerTest {
     run.request().progress().accept(new HarnessProgress(OptionalInt.of(65), "Checking callers"));
     run.append("{\"answer\":\"**First** ");
     events(first, "event:progress", "Checking callers", "event:preview", "<strong>First</strong>");
-    events(second, "\"percent\":65", "event:preview", "<strong>First</strong>");
+    events(second, "\"percent\":65", "event:preview\ndata:{\"key\":\"" + key + "\"",
+        "<strong>First</strong>");
     final InvestigationRoom.Signal slow = room.await(-1, -1);
     final MvcResult reconnect = mvc.perform(get(path + "/events")).andReturn();
     final UUID attempt = room.read().turns().getLast().attempt().id();

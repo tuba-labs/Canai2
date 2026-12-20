@@ -26,7 +26,7 @@ final class TicketDependencyFields {
   private final DependencyGate dependencies;
 
   ModelAndView render(ModelAndView view, BoardBaseDbo board, List<String> links,
-      TicketMetadata owner) {
+      TicketMetadata owner, TicketGitRepoStorage pinned) {
     if (owner != null && owner.status() != TicketStatus.TODO) {
       view.addObject("writeProtected", true);
     }
@@ -34,11 +34,16 @@ final class TicketDependencyFields {
     final Map<String, String> titles = new HashMap<>();
     view.addObject("dependencyReasons", reasons).addObject("dependencyTitles", titles);
     try {
-      final TicketGitRepoStorage store = tickets.forBoard(board);
-      final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, store);
+      final TicketGitRepoStorage store = pinned == null
+          ? tickets.display(board) : pinned;
+      final DependencyGate.Snapshot snapshot = dependencies.display(board, store);
       for (final String link : links) {
         try {
           final TicketId id = new TicketId(link);
+          if (store.historyLoading(id)) {
+            reasons.put(link, "Loading ticket history. Check again shortly.");
+            continue;
+          }
           reasons.put(link, snapshot.reason(id));
           titles.put(link, store.metadata(id).title());
         } catch (final IllegalArgumentException invalid) {

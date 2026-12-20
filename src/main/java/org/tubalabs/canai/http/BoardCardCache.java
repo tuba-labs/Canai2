@@ -23,7 +23,8 @@ final class BoardCardCache {
   private final ModelPricingService pricing;
   private final Map<Path, Map<TicketId, Entry>> boards = new ConcurrentHashMap<>();
 
-  List<BoardCard> active(TicketGitRepoStorage store) {
+  List<BoardCard> active(TicketGitRepoStorage repository) {
+    final TicketGitRepoStorage store = repository.display();
     final Map<TicketId, Entry> cache = boards.computeIfAbsent(store.checkout(),
         ignored -> new ConcurrentHashMap<>());
     final Map<TicketId, UUID> active = store.activeRevisions();
