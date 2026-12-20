@@ -1,0 +1,1 @@
+A clean merge with unchanged testing inputs and sufficient evidence instructs the agent to reuse covered checks without rerunning them.

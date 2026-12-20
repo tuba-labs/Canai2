@@ -1,0 +1,1 @@
+Conflict resolution requires appropriate focused checks. Full verification requires an explicit user request or an explained broad interaction risk that focused checks cannot adequately cover.

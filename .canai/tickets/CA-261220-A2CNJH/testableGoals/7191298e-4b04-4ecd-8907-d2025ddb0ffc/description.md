@@ -1,0 +1,1 @@
+Initial merges, resumed merges and automatic retries receive the correct implementation evidence alongside the current merge inputs and any separate merge progress.
