@@ -182,10 +182,16 @@ export function review(turn, files, board, post, source) {
   });
   const selected = () => [...rows.keys()].filter(n => rows.get(n).box.checked);
   const submit = button("Create selected in To do", () => register(selected()));
+  const createAll = button("Create all", () => register([...rows.keys()]));
   const preview = element("p", "", "settings-note");
   preview.setAttribute("role", "status");
-  submit.className = "primary-action";
-  if (source && titles.length > 1) area.append(preview, submit);
+  const actions = element("div", "", "chat-actions");
+  if (source && titles.length > 1) {
+    createAll.className = "secondary-action";
+    submit.className = "primary-action";
+    actions.append(createAll, submit);
+    area.append(preview, actions);
+  }
   function validate() {
     if (!source) return;
     const choices = options();
@@ -196,7 +202,8 @@ export function review(turn, files, board, post, source) {
     preview.textContent = "Also required · " + extra.map(n => titles[n - 1]).join(", ")
       + ". Clear the corresponding links to leave these tickets out.";
     submit.disabled = !roots.length;
-    submit.hidden = rows.size === 0;
+    createAll.hidden = rows.size < 2;
+    actions.hidden = rows.size === 0;
   }
   function update(promotions, current = revision) {
     revision = current;
