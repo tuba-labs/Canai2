@@ -7,12 +7,14 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const includeBlogDetails = { name: "includeBlogDetails", defaultChecked: false, checked: false };
   const publicUrl = { value: "", defaultValue: "" };
   const delivery = { querySelector: () => ({}) };
-  const button = { disabled: true };
+  const button = Object.assign(new EventTarget(), { disabled: true });
+  const dialog = Object.assign(new EventTarget(), { querySelector: () => new EventTarget() });
   const notice = {};
   const homepage = Object.assign(new EventTarget(), {
     dataset: {},
     querySelector: selector => ({
-      button, "#homepage-enable": {}, "#homepage-status": notice
+      "#homepage-create": button, "#homepage-review": button, "#homepage-confirm": dialog,
+      "#homepage-enable": {}, "#homepage-status": notice
     })[selector]
   });
   const form = Object.assign(new EventTarget(), {
@@ -51,8 +53,6 @@ test("announcement warnings use saved publishing consent and keep destination ed
   assert.equal(warning.hidden, true);
   assert.equal(draft.checked, true);
   assert.equal(button.disabled, false);
-  homepage.dispatchEvent(new Event("canai-saved"));
-  assert.match(notice.textContent, /gh-pages/);
 
   publishBlog.checked = false;
   form.dispatchEvent(new Event("input"));

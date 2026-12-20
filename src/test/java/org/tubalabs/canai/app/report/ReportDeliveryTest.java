@@ -128,8 +128,7 @@ class ReportDeliveryTest {
     }
 
     @Override
-    public Optional<URI> recover(BoardBaseDbo board, TicketId id, int revision,
-        Optional<UUID> videos) {
+    public Optional<URI> recover(BoardBaseDbo board, PublicationDbo attempt) {
       return confirmedRemotely ? Optional.of(URL) : Optional.empty();
     }
   }
@@ -222,34 +221,19 @@ class ReportDeliveryTest {
     assertThat(publishing.status(BOARD)).contains("published", "unconfirmed");
     publishing.deliver(BOARD);
     publishing.deliver(BOARD);
-    assertThat(publishing.status(BOARD)).contains("gh-pages", "custom website build");
+    assertThat(publishing.status(BOARD)).contains("accepted", "deployment status");
+    publishing.save(BOARD, true, true, true, Optional.of(base));
+    publishing.deliver(BOARD);
+    assertThat(publishing.status(BOARD)).contains("No new website build");
     verify(git).publish(any(), any(), eq(Target.INTEGRATED), any(), any());
     verify(website, times(2)).requestBuild(any(), eq("article"));
     verify(git).requested(any(), eq("article"));
     assertThat(events).hasSize(1);
-    assertThat(events.getFirst().articleUrl()).isEqualTo(URI.create(base + ticket.id() + ".html"));
+    final String folder = base + BlogLocation.folder(ticket.id(), true);
+    assertThat(events.getFirst().articleUrl())
+        .isEqualTo(URI.create(folder + ticket.id() + ".html"));
     assertThat(events.getFirst().screenshot())
-        .contains(URI.create(base + ticket.id() + "-1-0.png"));
-  }
-
-  @Test
-  void confirmsManagedPagesOnlyAfterTheWebsiteUpdateSucceeds() throws IOException {
-    final BoardBaseService boards = mock(BoardBaseService.class);
-    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
-    final PagesBranch git = mock(PagesBranch.class);
-    final WebsiteRepository website = mock(WebsiteRepository.class);
-    final GitHubPagesPublisher publisher =
-        new GitHubPagesPublisher(boards, settings, git, renderer, website);
-    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
-        true, Optional.empty()));
-    when(git.pendingBuild(any())).thenReturn(Optional.of("article"));
-    when(git.updateHomepage(any(), any(), eq("article")))
-        .thenThrow(new IOException("push failed")).thenReturn(true);
-    assertThatThrownBy(() -> publisher.requestBuild(BOARD)).isInstanceOf(IOException.class);
-    verify(git, times(0)).requested(any(), any());
-    publisher.requestBuild(BOARD);
-    verify(git).requested(any(), eq("article"));
-    verify(website, times(0)).requestBuild(any(), any());
+        .contains(URI.create(folder + ticket.id() + "-1-0.png"));
   }
 
   @Test
@@ -302,9 +286,13 @@ class ReportDeliveryTest {
         .thenReturn(new Progress(Optional.of("fixed_video"), 0, 0));
     video = true;
     ticket = submit(ticket, "Using filters");
-    final String article = ticket.id() + ".html";
+    final String article = BlogLocation.folder(ticket.id(), true) + ticket.id() + ".html";
     delivery.deliver(BOARD);
-    assertThat(html(render(), article)).doesNotContain("youtube.com");
+    assertThat(html(render(), article)).doesNotContain("youtube.com")
+        .contains("../../blog.css", "../../index.html", ticket.id() + "-1-0.png");
+    assertThat(html(render(), "index.html")).contains(article);
+    assertThat(html(render(), "articles.json")).contains(article, "Using filters")
+        .doesNotContain("private", "timing", "goals", "board", "exchange");
     uploads.deliver(BOARD);
     fail = true;
     assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
@@ -322,6 +310,8 @@ class ReportDeliveryTest {
     delivery.deliver(BOARD);
     assertThat(html(render(), article)).containsSubsequence("Using filters", "watch?v=first_video",
         "Clearing filters", "watch?v=fixed_video").doesNotContain("private", "refresh");
+    assertThat(html(render(), "articles.json")).containsOnlyOnce(article)
+        .contains("Clearing filters").doesNotContain("Using filters");
     youtube.disconnect(BOARD, youtube.view(BOARD).authorization().orElseThrow());
     fail = true;
     assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
@@ -342,6 +332,28 @@ class ReportDeliveryTest {
         .contains(URI.create("https://www.youtube.com/watch?v=fixed_video"));
     assertThat(correction.body()).contains("Clearing filters").doesNotContain("Using filters");
     assertThat(correction.images()).containsExactly(ticket.id() + "-2-0.png");
+  }
+
+  @Test
+  void keepsLegacyFlatLinksWhenAddingMonthlyPosts() throws IOException {
+    ticket = submit(ticket, "Before migration");
+    delivery.deliver(BOARD);
+    final String legacy = ticket.id() + ".html";
+    final Path path = ReportJournal.directory(store.checkout(), BOARD)
+        .resolve("published").resolve(ticket.id() + ".yml");
+    Files.writeString(path, Files.readString(path).replace("monthly: false", ""));
+    final BlogSettingsDbo blog = settings.blog(BOARD).toBuilder().integrated(true).build();
+    when(settings.blog(BOARD)).thenReturn(blog);
+    assertThat(BlogLocation.videoArticle(store.checkout(), BOARD, blog, ticket.id()))
+        .hasToString("https://team.github.io/app/devblog/" + legacy);
+    record(TestResult.PASSED);
+    delivery.deliver(BOARD);
+    assertThat(render()).containsKey(legacy);
+    final TicketDbo next = submit(draft(), "After migration");
+    delivery.deliver(BOARD);
+    final String monthly = BlogLocation.folder(next.id(), true) + next.id() + ".html";
+    assertThat(html(render(), "index.html")).contains(legacy, monthly);
+    assertThat(html(render(), "articles.json")).containsOnlyOnce(legacy).contains(monthly);
   }
 
   @Test

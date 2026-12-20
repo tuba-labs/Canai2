@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.report;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -25,7 +26,20 @@ public final class BlogLocation {
   }
 
   public static URI url(BlogSettingsDbo settings, TicketId ticket) {
-    return base(settings).resolve(ticket + ".html");
+    return base(settings).resolve(folder(ticket, settings.integrated()) + ticket + ".html");
+  }
+
+  public static URI videoArticle(Path checkout, BoardBaseDbo board, BlogSettingsDbo settings,
+      TicketId ticket) throws IOException {
+    final ReportJournal journal = new ReportJournal(checkout, board);
+    return journal.publication(ticket).map(post -> base(settings).resolve(post.path()))
+        .orElseGet(() -> url(settings, ticket));
+  }
+
+  // The ticket month is known even when a video is queued before the first article push.
+  static String folder(TicketId ticket, boolean monthly) {
+    final String id = ticket.value();
+    return monthly ? "20" + id.substring(3, 5) + "/" + id.substring(5, 7) + "/" : "";
   }
 
   public static URI base(BlogSettingsDbo settings) {

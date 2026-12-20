@@ -19,7 +19,8 @@ public record ReportSnapshot(int revision, Article article, List<Article> index,
     iterations = List.copyOf(iterations);
   }
 
-  public record Article(TicketId ticket, String title, OffsetDateTime published, Status status) {
+  public record Article(TicketId ticket, String title, OffsetDateTime published, Status status,
+                        String path, String preview) {
   }
 
   public enum Status {
@@ -33,6 +34,12 @@ public record ReportSnapshot(int revision, Article article, List<Article> index,
       paragraphs = List.copyOf(paragraphs);
       images = List.copyOf(images);
       updates = List.copyOf(updates);
+    }
+
+    public String excerpt() {
+      final String text = paragraphs.getFirst().strip().replaceAll("\\s+", " ");
+      return text.codePointCount(0, text.length()) <= 240 ? text
+          : text.substring(0, text.offsetByCodePoints(0, 239)).stripTrailing() + "…";
     }
   }
 

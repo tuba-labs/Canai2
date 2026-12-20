@@ -48,6 +48,10 @@ public class GitHubApp {
     return authorize(repository, Map.of("contents", "write"));
   }
 
+  GitHubInstallationToken authorizeHomepage(GitHubRepository repository) {
+    return authorize(repository, Map.of("contents", "write", "workflows", "write"));
+  }
+
   RestClient api() {
     return api;
   }
@@ -59,7 +63,7 @@ public class GitHubApp {
       final JsonNode installation = repositoryResponse(api.get()
           .uri("/repos/{owner}/{repo}/installation", repository.owner(), repository.name())
           .headers(headers -> headers.setBearerAuth(signature)).retrieve(),
-          "Check the clone URL or grant the GitHub App access to this repository.");
+          "find the GitHub App installation");
       final long id = installation.path("id").longValue();
       if (id <= 0) {
         throw new GitHubAppException("GitHub did not return an installation ID.");
@@ -70,7 +74,9 @@ public class GitHubApp {
           .contentType(MediaType.APPLICATION_JSON)
           .body(Map.of("repositories", List.of(repository.name()),
               "permissions", permissions)).retrieve(),
-          "Review this repository's access and the app's Contents permission on GitHub.");
+          permissions.containsKey("workflows")
+              ? "request Contents and Workflows write access"
+              : "request Contents " + permissions.get("contents") + " access");
       final String token = access.path("token").textValue();
       if (token == null || token.isBlank()) {
         throw new GitHubAppException("GitHub did not return an installation access token.");
@@ -140,9 +146,10 @@ public class GitHubApp {
 
   private static JsonNode repositoryResponse(RestClient.ResponseSpec response, String message) {
     return requireBody(response.onStatus(
-        status -> status.value() == 403 || status.value() == 404 || status.value() == 422,
+        status -> status.value() == 403 || status.value() == 404 || status.value() == 422
+            || status.value() == 429,
         (request, error) -> {
-          throw new GitHubRepositoryAccessException(message);
+          throw GitHubFailure.request(message, error);
         }).body(JsonNode.class));
   }
 

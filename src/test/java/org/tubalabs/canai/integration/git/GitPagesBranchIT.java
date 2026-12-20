@@ -81,7 +81,14 @@ class GitPagesBranchIT {
         Map.of("../private.txt", first))).isInstanceOf(IOException.class);
     pages.initialize(site, remote, Map.of(), true);
     assertThat(run(repository, "show", "canai-blog:" + article).output()).isEqualTo("Updated");
-    pages.publish(site, remote, Target.INTEGRATED, "Next", Map.of(article, first));
+    final String monthly = "2026/12/CA-261220-ABCD23.html";
+    pages.publish(site, remote, Target.INTEGRATED, "Next",
+        Map.of(monthly, first, "articles.json", first));
+    assertThat(run(repository, "show", "canai-blog:" + monthly).output()).isEqualTo("First");
+    assertThat(run(repository, "show", "canai-blog:" + article).output()).isEqualTo("Updated");
+    assertThat(run(repository, "cat-file", "-e", "gh-pages:" + monthly).ok()).isFalse();
+    assertThatThrownBy(() -> pages.publish(site, remote, Target.INTEGRATED, "Unsafe",
+        Map.of("2026/../" + article, first))).isInstanceOf(IOException.class);
     assertThat(run(repository, "show", "gh-pages:" + article).output()).isEqualTo("Updated");
     for (final String branch : branches) {
       assertThat(run(repository, "rev-parse", branch).output()).isEqualTo(initial);

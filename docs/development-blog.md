@@ -25,33 +25,40 @@ not move files, change DNS or rewrite already queued messages or recordings.
 
 ### Use the optional homepage
 
-1. Allow the publishing identity to write to `gh-pages` and `canai-blog`.
-   When using the GitHub App, grant **Contents** write access. Wait for
-   the first `canai-blog` publication.
-2. Choose **Create default homepage**. Canai publishes a ready-to-serve
-   `index.html`, `style.css`, `.nojekyll` and `canai-site.txt` to the root
-   of `gh-pages`, with the generated log under `devblog/`. The application
-   branches and GitHub Actions workflows stay unchanged.
-3. In GitHub **Settings → Pages**, choose **Deploy from a branch**, select
-   **gh-pages** and **/(root)**, and save. Check the Pages deployment on
-   GitHub before announcing the site.
-4. Edit `index.html` and `style.css` directly on `gh-pages`. Keep
-   `canai-site.txt` unchanged to identify the managed site. Copy the
-   homepage to a name such as `getting-started.html` to add a page. Use
-   ASCII letters, digits, hyphens and underscores. Canai updates the
-   `<nav aria-label="Project">` menu and the log on the next publication.
-   Use a different label for a custom menu. Choose **Create default
-   homepage** to refresh links immediately. Other page content and
-   owner files such as `CNAME` are preserved.
-5. If another site already occupies `gh-pages`, Canai stops installation.
-   Use **Download setup files** to review the static files and merge them
-   at the branch root if desired. Reserve `devblog/` for generated files.
-   Choose **Create default homepage** again to synchronize the log.
-   Alternatively, keep your own deployment as described below.
+1. Enable integrated publishing and save. Wait for the first `canai-blog`
+   publication. Grant the GitHub App **Contents** write access on the repository.
+   Automatic creation and replacement also require **Workflows** write access.
+   Approve changed permissions on the installation. Review uses read access.
+2. In **Project homepage**, choose **Create default homepage** for a new site.
+   Existing installations are skipped and conflicts stop setup. For an upgrade,
+   a partial installation or customized files, choose **Replace default homepage…**.
+   Check the repository, default branch, revision and each file in the dialog.
+   **Cancel** leaves everything unchanged. **Overwrite and push** discards
+   customizations to the listed files. Review again if the branch changes.
+3. Setup makes one normal commit covering only `website/index.html`,
+   `website/style.css`, `website/build.mjs`, `website/canai-site.txt` and
+   `.github/workflows/canai-pages.yml`. Identical files need no commit.
+   If branch protection blocks direct updates or the app lacks permission,
+   use **Download setup files** and submit the same files in a pull request.
+4. **Deployment can replace the entire live Pages site.** Preserve existing
+   pages in the build before deploying. Under GitHub **Settings → Pages**,
+   choose **GitHub Actions** as the source. Check **Actions → Project website**
+   and run it manually if needed. To recover, revert the setup commit or
+   restore individual files from Git history, then rebuild. For a previous
+   branch deployment, restore the former Pages source as well.
 
-For a local preview, check out `gh-pages` separately. In that checkout run
-`python -m http.server --bind 127.0.0.1 8000` and visit
-`http://127.0.0.1:8000/`.
+Edit the introduction in `website/index.html` and styles in `website/style.css`.
+Keep `<!-- navigation -->` for automatic navigation and `<!-- latest-updates -->`
+where the homepage should show the three newest posts with up to 160 characters
+each. The build replaces markers in the deployment output only. Add pages such
+as `website/getting-started.html` with the navigation marker for a shared
+menu. Only top-level HTML and CSS files with ASCII letters, digits, underscores
+and hyphens in their names are included from `website/`. All such files are public.
+
+Push changes to `website/` or the workflow on the default branch to rebuild.
+For a local preview with Node 20+, check out `canai-blog` separately. Run
+`node website/build.mjs ../blog-checkout ../preview` with a fresh output
+directory and serve it with `python -m http.server --bind 127.0.0.1 --directory ../preview 8000`.
 
 ### Integrate an existing site
 
@@ -97,11 +104,14 @@ including across disable and re-enable. Keep branch deployment from its root
 for standalone use. To opt in, first finish any pending standalone delivery.
 Select **Switch to integrated publishing** and save. This one-way choice
 seeds `canai-blog` with the last confirmed generated tree and retains the
-local journal, dates and disclosure choices. Creating the default homepage
-then replaces the last confirmed standalone index with the project homepage.
-Existing article, details, screenshot and `blog.css` paths at the root stay
-updated alongside `devblog/`. A different remote head stops the migration.
-For a custom site, preserve any existing links in your own build.
+local journal, dates and disclosure choices. A different remote head stops
+the migration. The previous branch stays intact. The default build also
+serves legacy flat article links at the root. For a custom site, preserve
+existing links in your own build.
+
+If you used a Canai homepage published directly to `gh-pages`, copy desired
+customizations into the new setup or your own build and switch Pages to
+GitHub Actions. Integrated publishing no longer updates `gh-pages`.
 
 ## What becomes public
 
@@ -144,12 +154,16 @@ application log, repository access and branch state. Delivery retries after
 one minute. An unexpected remote head stops publication until the local
 publishing history and remote are reconciled. Preserve both histories.
 A confirmed article update emits a Spring `ReportPublished` event. For
-integrated sites Canai checks for a managed homepage after each confirmed
-`canai-blog` change, including video updates. For a managed site it commits
-the updated log to `gh-pages` with a fast-forward push. Repeating a successful
-publication leaves identical content alone. For other sites it sends a
-`canai-blog` dispatch to the GitHub App integration. Dispatch requires the
-App to be installed with **Contents** write access even if Git pushes use SSH.
+integrated sites Canai sends a `canai-blog` dispatch after confirmed changes,
+including video updates. Dispatch requires the App to be installed with
+**Contents** write access even if Git pushes use SSH.
+
+New integrated article paths use the ticket's UTC year and month, for example
+`2026/12/CA-261220-ABCD23.html`. Details and screenshots share that folder.
+Previously published articles retain their flat paths through corrections.
+The generated `articles.json` lists only the public title, publication time,
+path and latest preview. The default build reads older HTML indexes when
+the catalog is absent. Updates keep the original publication date.
 
 Check the Pages deployment or your custom workflow in GitHub Actions.
 A successful push or dispatch can precede the public deployment. Failed

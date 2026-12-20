@@ -18,8 +18,8 @@
           <p>From manual testing onward, ticket IDs, titles, reports, screenshots, goals and
             results become public. Turning this off stops new posts and updates. Existing posts stay online.</p>
           <p id="integrated-help" th:hidden="${!blog.integrated}">Saving starts a development log on
-            <code>canai-blog</code>. Allow Contents write access. Create a homepage below
-            to publish the site to <code>gh-pages</code>.</p>
+            <code>canai-blog</code>. Allow Contents write access. Use the optional homepage
+            below or connect your own website build.</p>
           <p id="standalone-help" th:hidden="${blog.integrated}">Standalone publishing uses
             the root of <code>gh-pages</code>. Keep that branch selected in GitHub Pages.</p>
         </div>
@@ -33,7 +33,7 @@
           Switch to integrated publishing
         </label>
         <p class="settings-note">One-way change. Copies existing posts to <code>canai-blog</code>
-          and leaves <code>gh-pages</code> unchanged until you create a homepage.</p>
+          and leaves <code>gh-pages</code> unchanged.</p>
       </div>
     </div>
     <div class="settings-row" id="blog-location" th:hidden="${!blog.integrated}">
@@ -79,28 +79,43 @@
     </div>
     <script type="module" th:src="@{/publishing.js}"></script>
   </form>
-  <form id="homepage" method="post" th:if="${publishing != null}" th:hidden="${!blog.integrated}"
-        th:action="|${path}/homepage|">
+  <form id="homepage" method="post" th:if="${publishing != null}" th:action="|${path}/homepage|">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <div class="settings-row">
       <span class="settings-label">Project homepage</span>
       <div class="settings-control">
         <div class="work-actions">
-          <button class="secondary-action" type="submit" th:disabled="${!blog.publish}"
+          <button class="secondary-action" type="button" id="homepage-create"
+                  th:disabled="${!blog.integrated or !blog.publish}"
                   aria-describedby="homepage-help">Create default homepage</button>
+          <button class="secondary-action" type="button" id="homepage-review"
+                  th:disabled="${!blog.integrated or !blog.publish}"
+                  aria-haspopup="dialog" aria-describedby="homepage-help">Replace default homepage…</button>
           <a th:href="|${path}/homepage.zip|">Download setup files</a>
         </div>
         <div class="settings-note" id="homepage-help">
-          <p id="homepage-enable" th:hidden="${blog.publish}">Enable publishing and save first.</p>
-          <p>In GitHub Pages, choose Deploy from a branch and select the root of
-            <code>gh-pages</code>. Creating the homepage moves a standalone log to
-            <code>/devblog/</code> and keeps the original article links working.</p>
-          <p>Edit <code>index.html</code> and <code>style.css</code> on
-            <code>gh-pages</code>. Keep <code>canai-site.txt</code> for automatic updates.</p>
-          <p>Already have your own site? Skip setup. Your build can listen for
-            <code>canai-blog</code> dispatches from the GitHub App.</p>
+          <p id="homepage-enable" th:hidden="${blog.integrated and blog.publish}">Requires integrated publishing.
+            Enable publishing, switch from standalone if needed and save first.</p>
+          <p>Create keeps existing files. Replace lets you review five files on the default branch.
+            Deploying can replace the entire live Pages site.</p>
+          <p>For setup, grant the GitHub App Contents and Workflows write access.
+            Set GitHub Pages source to GitHub Actions. Edit <code>website/index.html</code>
+            to customize the homepage.</p>
+          <p>Have your own site? Skip setup and listen for <code>canai-blog</code> dispatches.</p>
         </div>
-        <p id="homepage-status" role="status" th:text="${homepageNotice}"></p>
+        <p id="homepage-status" role="status" aria-live="polite"></p>
+        <dialog id="homepage-confirm" aria-labelledby="homepage-title">
+          <h2 id="homepage-title">Replace default homepage?</h2>
+          <p>Push one commit to <strong id="homepage-repository"></strong> on the default
+            branch <code id="homepage-branch"></code> at <code id="homepage-revision"></code>.</p>
+          <ul id="homepage-files"></ul>
+          <p>Customizations to overwritten files will be lost. You can restore them from Git history.</p>
+          <p><strong>Deploying this website can replace your entire live GitHub Pages site.</strong></p>
+          <div class="work-actions">
+            <button type="button" class="secondary-action" id="homepage-cancel" autofocus>Cancel</button>
+            <button type="button" class="primary-action" id="homepage-overwrite">Overwrite and push</button>
+          </div>
+        </dialog>
       </div>
     </div>
   </form>

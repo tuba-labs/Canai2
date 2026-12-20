@@ -32,31 +32,95 @@ form.addEventListener("canai-saved", ({ detail }) => {
     form.querySelector("#integration-choice").remove();
     form.querySelector("#standalone-help").hidden = true;
     form.querySelector("#integrated-help").hidden = false;
-    homepage.hidden = false;
   }
   const enabled = detail.has("publishBlog");
-  homepage.querySelector("button").disabled = !enabled;
-  homepage.querySelector("#homepage-enable").hidden = enabled;
+  updateHomepage();
   delivery.hidden = !enabled;
   delivery.querySelector("p").textContent = "Refresh to check publishing status.";
   status.textContent = "Publishing settings saved.";
   updateWarnings();
 });
-homepage.dataset.saveInPlace = "";
-homepage.addEventListener("submit", () => {
-  homepage.querySelector("#homepage-status").textContent = "";
-});
-homepage.addEventListener("canai-saved", async () => {
-  const notice = homepage.querySelector("#homepage-status");
-  notice.textContent = "Setup checked. See the gh-pages deployment on GitHub.";
+const create = homepage.querySelector("#homepage-create");
+const review = homepage.querySelector("#homepage-review");
+const dialog = homepage.querySelector("#homepage-confirm");
+const notice = homepage.querySelector("#homepage-status");
+let busy = false;
+let confirmation;
+
+function updateHomepage() {
+  const available = form.elements.publishBlog.defaultChecked && !form.elements.integrate;
+  create.disabled = review.disabled = busy || !available;
+  homepage.querySelector("#homepage-enable").hidden = available;
+}
+
+function showReview(result) {
+  const { repository, branch, revision, files } = result.review;
+  dialog.querySelector("#homepage-repository").textContent = repository;
+  dialog.querySelector("#homepage-branch").textContent = branch;
+  dialog.querySelector("#homepage-revision").textContent = revision.slice(0, 12);
+  const labels = { CREATE: "Create", OVERWRITE: "Overwrite", IDENTICAL: "Identical" };
+  dialog.querySelector("#homepage-files").replaceChildren(...files.map(file => {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    const path = document.createElement("code");
+    label.textContent = labels[file.change];
+    path.textContent = file.path;
+    item.append(label, path);
+    return item;
+  }));
+  notice.textContent = "";
+  confirmation = result.key;
+  dialog.showModal();
+}
+
+async function setup(path, progress, key) {
+  if (busy) return;
+  busy = true;
+  updateHomepage();
+  notice.classList.remove("board-form-error");
+  notice.textContent = progress;
+  const body = new URLSearchParams(new FormData(homepage));
+  if (key) body.set("confirmation", key);
   try {
-    const response = await fetch(location.pathname, { cache: "no-store" });
-    const page = new DOMParser().parseFromString(await response.text(), "text/html");
-    const message = page.querySelector("#homepage-status")?.textContent;
-    if (message) notice.textContent = message;
+    const { mutate } = await import("./restart.js");
+    const response = await mutate(homepage.action + path, { method: "POST", body });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      notice.classList.add("board-form-error");
+      notice.textContent = response.status === 403 ? "Session changed. Review setup again."
+        : result.message || "Setup rejected. Refresh the page and try again.";
+    } else if (path === "/review") {
+      showReview(result);
+    } else {
+      notice.textContent = result.message;
+      if (result.commitUrl) {
+        const link = document.createElement("a");
+        link.href = result.commitUrl;
+        link.textContent = "View commit";
+        notice.append(" ", link);
+      }
+    }
   } catch {
-    // Keep the confirmation even when the detailed receipt cannot be loaded.
+    notice.classList.add("board-form-error");
+    notice.textContent = "Could not confirm setup. Check GitHub history before retrying.";
+  } finally {
+    busy = false;
+    updateHomepage();
   }
+}
+
+create.addEventListener("click", () => setup("", "Creating homepage…"));
+review.addEventListener("click", () => setup("/review", "Checking the default branch…"));
+dialog.querySelector("#homepage-cancel").addEventListener("click", () => dialog.close());
+dialog.addEventListener("close", () => {
+  if (confirmation) notice.textContent = "Replacement cancelled. No changes made.";
+  confirmation = null;
+});
+dialog.querySelector("#homepage-overwrite").addEventListener("click", () => {
+  const key = confirmation;
+  confirmation = null;
+  dialog.close();
+  if (key) setup("/replace", "Replacing homepage and pushing to GitHub…", key);
 });
 choices?.addEventListener("change", updateWarnings);
 updateWarnings();

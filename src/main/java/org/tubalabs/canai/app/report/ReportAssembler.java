@@ -62,16 +62,22 @@ class ReportAssembler {
     final List<Article> index = new ArrayList<>();
     catalog.stream().filter(row -> !row.ticket().equals(id)).map(ReportAssembler::article)
         .forEach(index::add);
-    index.add(article(publication));
+    final Article current = article(publication, iterations.getLast().excerpt());
+    index.add(current);
     index.sort(Comparator.comparing(Article::published).reversed()
         .thenComparing(item -> item.ticket().value()));
-    return new ReportSnapshot(publication.revision(), article(publication), index, iterations,
+    return new ReportSnapshot(publication.revision(), current, index, iterations,
         publication.details() ? Optional.of(details(store, id)) : Optional.empty(),
         publication.videos());
   }
 
   private static Article article(PublicationDbo row) {
-    return new Article(row.ticket(), row.title(), row.published(), row.status());
+    return article(row, row.preview().map(PublicationDbo.Preview::excerpt).orElse(""));
+  }
+
+  private static Article article(PublicationDbo row, String preview) {
+    return new Article(row.ticket(), row.title(), row.published(), row.status(), row.path(),
+        preview);
   }
 
   private ImplementationReport report(TicketGitRepoStorage store, TicketId id, int iteration,

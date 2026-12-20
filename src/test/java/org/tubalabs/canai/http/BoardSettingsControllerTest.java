@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -92,6 +93,9 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.github.HomepageResult;
+import org.tubalabs.canai.integration.github.HomepageReview;
+import org.tubalabs.canai.integration.github.WebsiteRepository;
 import org.tubalabs.canai.integration.notification.BotVerification;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
@@ -125,6 +129,9 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   StartupChecks startup;
+
+  @MockitoBean
+  WebsiteRepository website;
 
   @MockitoBean
   YouTubeApi youtube;
@@ -878,8 +885,13 @@ class BoardSettingsControllerTest {
         "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
         "Save publishing settings", "Notification destinations", "Save destination");
     assertThat(page.getResponse().getContentAsString()).contains("Create default homepage",
-        "canai-blog", "gh-pages", "Deploy from a branch", "publicUrl", "homepage.zip")
-        .doesNotContain("Workflows write access", "website/index.html");
+        "canai-blog", "gh-pages", "GitHub Actions", "publicUrl", "homepage.zip",
+        "Workflows write access", "website/index.html", "Replace default homepage",
+        "Overwrite and push", "entire live GitHub Pages site", "Requires integrated publishing")
+        .containsPattern("id=\"homepage-review\"[^>]*disabled");
+    mvc.perform(post(path + "/homepage/review")).andExpect(status().isForbidden());
+    mvc.perform(submit(page, path + "/homepage/replace")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Confirmation expired")));
     mvc.perform(submit(page, path + "/homepage")).andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Enable integrated publishing")));
     mvc.perform(get(path + "/homepage.zip")).andExpect(status().isOk())
@@ -918,6 +930,57 @@ class BoardSettingsControllerTest {
     assertThat(settings.boardOverrides(board).includeBlogDetails()).isTrue();
     assertThat(notifications.list("blog")).containsExactly(saved);
     notifications.remove("blog", id, saved.revision());
+  }
+
+  @Test
+  void confirmsOnlyTheLatestReviewInThisSession(@Autowired MockMvc mvc) throws Exception {
+    final String path = "/r/summit/settings/notifications";
+    final Path home = Files.createDirectories(runtime.resolve("boards/summit"));
+    Files.createDirectory(home.resolve("checkout"));
+    Files.createDirectory(home.resolve("board"));
+    Files.writeString(home.resolve("settings.yml"), """
+        id: summit
+        name: Summit
+        gitPath: https://github.com/trailworks/summit.git
+        """);
+    Files.writeString(home.resolve("blog-settings.yml"), """
+        repository: https://github.com/trailworks/summit.git
+        publish: true
+        details: false
+        """);
+    final MvcResult standalone = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(standalone.getResponse().getContentAsString()).contains("One-way change")
+        .containsPattern("id=\"homepage-review\"[^>]*disabled")
+        .containsPattern("id=\"homepage-create\"[^>]*disabled");
+    mvc.perform(submit(standalone, path + "/homepage/review")).andExpect(status().isBadRequest());
+    verifyNoInteractions(website);
+    mvc.perform(submit(standalone, path + "/publishing").param("publishBlog", "true")
+        .param("integrate", "true")).andExpect(redirectedUrl(path));
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).doesNotContain("One-way change")
+        .doesNotContainPattern("id=\"homepage-review\"[^>]*disabled");
+    final HomepageReview review = new HomepageReview("trailworks/summit", "main", "a".repeat(40),
+        List.of(new HomepageReview.File("website/index.html", HomepageReview.Change.OVERWRITE)));
+    when(website.review(any(), any())).thenReturn(review);
+    final String endpoint = path + "/homepage/review";
+    final String first = mvc.perform(submit(page, endpoint)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.review.branch").value("main"))
+        .andExpect(jsonPath("$.review.files[0].change").value("OVERWRITE"))
+        .andReturn().getResponse().getContentAsString();
+    final String second = mvc.perform(submit(page, endpoint)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final ObjectMapper json = new ObjectMapper();
+    final String key = json.readTree(second).path("key").asText();
+    final String replace = path + "/homepage/replace";
+    mvc.perform(submit(page, replace).param("confirmation", json.readTree(first).path("key")
+        .asText())).andExpect(status().isBadRequest());
+    verify(website, never()).install(any(), any(), any());
+    when(website.install(any(), any(), eq(Optional.of(review))))
+        .thenReturn(new HomepageResult("Committed", Optional.of("https://github.com/commit")));
+    mvc.perform(submit(page, replace).param("confirmation", key)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.commitUrl").value("https://github.com/commit"));
+    mvc.perform(submit(page, replace).param("confirmation", key)).andExpect(status().isBadRequest());
+    verify(website).install(any(), any(), eq(Optional.of(review)));
   }
 
   @Test

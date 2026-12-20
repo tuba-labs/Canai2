@@ -44,10 +44,14 @@ class ReportDelivery {
     delivered.remove(board);
   }
 
-  boolean deliver(BoardBaseDbo board) throws IOException {
+  enum Result {
+    UNCHANGED, CHECKED, BUILD_ACCEPTED
+  }
+
+  Result deliver(BoardBaseDbo board) throws IOException {
     if (!settings.boardOverrides(board).publishBlog()) {
       reset(board);
-      return false;
+      return Result.UNCHANGED;
     }
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Delivered last = delivered.get(board);
@@ -55,7 +59,7 @@ class ReportDelivery {
         last == null ? new VideoLinks(Map.of()) : last.links());
     final Delivered revision = new Delivered(store.testingRevision(), links);
     if (revision.equals(last)) {
-      return false;
+      return Result.UNCHANGED;
     }
     final ReportJournal journal = new ReportJournal(store.checkout(), board);
     final List<PublicationDbo> catalog = new ArrayList<>(journal.published());
@@ -74,9 +78,9 @@ class ReportDelivery {
       }
       throw failure;
     }
-    publisher.requestBuild(board);
+    final boolean accepted = publisher.requestBuild(board);
     delivered.put(board, revision);
-    return true;
+    return accepted ? Result.BUILD_ACCEPTED : Result.CHECKED;
   }
 
   private void publishChanges(BoardBaseDbo board, TicketGitRepoStorage store,
@@ -100,7 +104,8 @@ class ReportDelivery {
           entry.status(), previous.map(PublicationDbo::published)
               .orElseGet(() -> OffsetDateTime.now(ZoneOffset.UTC)),
           previous.map(PublicationDbo::details).orElse(current.includeBlogDetails()),
-          Optional.empty(), videos);
+          Optional.empty(), videos, previous.isPresent() ? previous.get().monthly()
+              : Optional.of(settings.blog(board).integrated()));
       final ReportSnapshot snapshot = store.readSnapshot(ticket,
           () -> assembler.assemble(store, journal, entries, next, catalog, links));
       final PublicationDbo attempt = preview(board.id(), next, snapshot.iterations().getLast());
@@ -110,12 +115,10 @@ class ReportDelivery {
   }
 
   private static PublicationDbo preview(String board, PublicationDbo row, Iteration iteration) {
-    final String text = iteration.paragraphs().getFirst().strip().replaceAll("\\s+", " ");
-    final String excerpt = text.codePointCount(0, text.length()) <= 240 ? text
-        : text.substring(0, text.offsetByCodePoints(0, 239)).stripTrailing() + "…";
+    final String excerpt = iteration.excerpt();
     final BlogPost post = new BlogPost(board, String.join("\n\n", iteration.paragraphs()),
         iteration.video().map(video -> URI.create(video.url())),
-        row.ticket() + "-" + iteration.number() + "-", iteration.images().size(),
+        row.folder() + row.ticket() + "-" + iteration.number() + "-", iteration.images().size(),
         BlogScreenshots.digest(iteration.images().stream().map(ReportSnapshot.Image::png)));
     final Preview preview = new Preview(excerpt, !iteration.images().isEmpty(), Optional.of(post));
     return row.toBuilder().preview(Optional.of(preview)).build();
@@ -129,8 +132,7 @@ class ReportDelivery {
     }
     final PublicationDbo row = attempt.orElseThrow();
     if (!catalog.contains(row)) {
-      final Optional<URI> url = publisher.recover(board, row.ticket(), row.revision(),
-          row.videos());
+      final Optional<URI> url = publisher.recover(board, row);
       if (url.isPresent()) {
         final Path path = journal.entries(row.ticket()).get(row.revision() - 1);
         confirm(board, journal, catalog, row, journal.entry(row.ticket(), path), url.get());
