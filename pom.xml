@@ -18,6 +18,12 @@
     <commonmark.version>0.24.0</commonmark.version>
     <mcp.version>2.2.1</mcp.version>
     <lombok.version>1.18.48</lombok.version>
+    <trixnity.version>5.13.0</trixnity.version>
+    <ktor.version>3.5.2</ktor.version>
+    <!-- Match the JVM artifacts instead of Boot's older Kotlin BOMs. -->
+    <kotlin.version>2.3.21</kotlin.version>
+    <kotlin-coroutines.version>1.11.0</kotlin-coroutines.version>
+    <kotlin-serialization.version>1.11.0</kotlin-serialization.version>
     <canai.test.groups>!automated-integration</canai.test.groups>
     <canai.integration.phase>integration-test</canai.integration.phase>
   </properties>
@@ -87,6 +93,22 @@
           <artifactId>*</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>de.connect2x.trixnity</groupId>
+      <artifactId>trixnity-client-jvm</artifactId>
+      <version>${trixnity.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>de.connect2x.trixnity</groupId>
+      <artifactId>trixnity-client-cryptodriver-vodozemac-jvm</artifactId>
+      <version>${trixnity.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.ktor</groupId>
+      <artifactId>ktor-client-java-jvm</artifactId>
+      <version>${ktor.version}</version>
+      <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
