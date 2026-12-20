@@ -1,0 +1,1 @@
+When automatic approval is disabled, dream proposals leave the active catalog unchanged until accepted. A proposed Product knowledge removal can be explicitly accepted or rejected by a human.

@@ -1,0 +1,10 @@
+ticketId: "CA-261220-CUCV2M"
+id: "40be0eaf-959a-49a6-949b-3d3de3f8b3f9"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-20T20:42:06.4687823Z"
+contextRevision: "2872184627e2c996f46997c1bcfd2760d3e4f03b"

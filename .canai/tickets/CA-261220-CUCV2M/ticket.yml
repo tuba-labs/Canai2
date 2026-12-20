@@ -1,9 +1,8 @@
 id: "CA-261220-CUCV2M"
-version: 3
+version: 6
 title: "Add a per-destination “Trust all devices in this room” option for Matrix notifications"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T20:08:33.3521266Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,20 @@
+ticketId: "CA-261220-CUCV2M"
+id: "40be0eaf-959a-49a6-949b-3d3de3f8b3f9"
+successfullyCalled: true
+timestamp: "2026-12-20T20:43:32.9921476Z"
+tokenUse:
+  inputTokens: 356243
+  cachedInputTokens: 334500
+  outputTokens: 882
+sessionId: "01a29530-b40c-7cc1-98a7-a798557928d4"
+timing:
+  elapsedMs: 86446
+  testMs: 42434
+  commandMs: 1105
+  modelMs: 36314
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.34302400"
