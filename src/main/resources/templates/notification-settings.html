@@ -114,20 +114,6 @@
           </div>
           <div data-for="Matrix" hidden>
             <div class="settings-row" th:if="${board != null}">
-              <span class="settings-label">Local dependencies</span>
-              <div class="settings-control" id="matrix-sdk" th:attr="data-url=|${path}/matrix/sdk|">
-                <p class="settings-note field-error" role="alert" hidden></p>
-                <button id="matrix-install" type="button" class="secondary-action" disabled
-                        aria-describedby="matrix-sdk-help">Install with Codex</button>
-                <p id="matrix-sdk-help" class="settings-note">
-                  Sets up Node.js 24+, npm and Matrix encryption for all boards.
-                  No credentials needed. Connect separately when ready.
-                </p>
-                <progress max="100" aria-label="Matrix dependency installation" hidden></progress>
-                <p class="settings-note" role="status"></p>
-              </div>
-            </div>
-            <div class="settings-row" th:if="${board != null}">
               <label class="settings-label" for="matrix-session">Matrix sender</label>
               <div class="settings-control">
                 <select id="matrix-session" name="matrixSession" aria-describedby="session-help"
@@ -410,7 +396,6 @@
         <input type="hidden" name="revision" th:value="${selected.revision}">
       </form>
       <script type="module" th:src="@{/notification-settings.js}"></script>
-      <script type="module" th:if="${board != null}" th:src="@{/matrix-sdk.js}"></script>
     </th:block>
   </div>
 </main>

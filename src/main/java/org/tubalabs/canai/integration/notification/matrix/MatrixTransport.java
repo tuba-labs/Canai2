@@ -15,7 +15,6 @@ import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityRooms
 final class MatrixTransport implements MatrixClient, MatrixDiscovery {
   private final MatrixDeviceStorage devices;
   private final TrixnityRooms rooms;
-  private final MatrixProcess legacy;
 
   @Override
   public Response submit(Request request) {
@@ -30,14 +29,13 @@ final class MatrixTransport implements MatrixClient, MatrixDiscovery {
 
   private Response exchange(Optional<Path> directory, MatrixAddress address, Optional<Request> send) {
     try {
-      return devices.exchange(directory, address, () -> legacy.legacy(directory, address, send),
-          profile -> {
-            final TrixnityRooms.Result result = send.map(request ->
-                rooms.send(profile, request.transaction(), request.body(),
-                    request.parent().orElse(null), request.trustAllDevices()))
-                .orElseGet(() -> rooms.refresh(profile));
-            return new Response(result.getCode(), result.getEvent(), 0);
-          });
+      return devices.exchange(directory, address, profile -> {
+        final TrixnityRooms.Result result = send.map(request ->
+            rooms.send(profile, request.transaction(), request.body(),
+                request.parent().orElse(null), request.trustAllDevices()))
+            .orElseGet(() -> rooms.refresh(profile));
+        return new Response(result.getCode(), result.getEvent(), 0);
+      });
     } catch (final MatrixDeviceException rejected) {
       return new Response(rejected.getFeedback().name(), null, rejected.getRetryAt());
     } catch (final IOException unavailable) {

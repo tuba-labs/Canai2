@@ -38,12 +38,7 @@ export function guardForms(mutate, refresh) {
         }
         return;
       }
-      const code = response.headers.get("X-Canai-Error");
-      const message = await failure(response);
-      if (code && !form.dispatchEvent(new CustomEvent("canai-submit-error", {
-        cancelable: true, detail: { code, message }
-      }))) return;
-      showError(form, message);
+      showError(form, await failure(response));
     } catch {
       showError(form, "Could not confirm the change. Check the saved result before retrying.");
     } finally {

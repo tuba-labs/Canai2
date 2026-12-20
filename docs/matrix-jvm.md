@@ -8,10 +8,9 @@ java -jar Canai-1.0-SNAPSHOT.jar --check-matrix-encryption
 ```
 
 Exit 0 and “Vodozemac Megolm round trip passed” confirm local encryption and
-decryption. The check exits before Spring starts. It requires no account, network
-access, Node.js, package manager, agent or separately installed Matrix library.
-It does not test a homeserver, change a device or switch the existing
-[notification workflow](matrix.md) to a different client.
+decryption. The check exits before Spring starts. It needs only Java and
+the packaged application. Check the homeserver separately through
+[notification settings](matrix.md).
 
 On exit 1, check the package and JVM architecture. The driver extracts its
 library into the JVM temporary directory. If necessary, put
@@ -22,12 +21,9 @@ startup does not initialize the driver.
 
 ## Persistent senders
 
-The JVM adapter's `TrixnityDevices.use` opens one bot for a managed or manual
-destination, including an inherited manual destination. Use the client only
-inside the callback. The device lock covers opening, the operation, pending
-store transactions and client shutdown. Fresh senders use Trixnity for review
-and notification delivery. Existing Rust stores stay on the Node helper.
-Neither implementation opens the other's encryption store.
+Board senders and manual devices, including inherited destinations, use
+Trixnity for login checks, device review and delivery. A device lock covers
+opening, the operation, pending store transactions and client shutdown.
 
 The profile remains the source of the token, passphrase, trust decisions
 and plain room permissions. Under `notifications/matrix`, the JVM client
@@ -40,13 +36,9 @@ each sender to its owning profile, both public keys and the last committed
 checkpoint. A failed integrity check stops the operation. Never substitute
 the other checkpoint or recreate missing files by hand.
 
-The [Rust Node binding](https://matrix-org.github.io/matrix-rust-sdk-crypto-nodejs/classes/OlmMachine.html)
-exports room keys and cross-signing secrets. Neither provides the original
-Olm device account with its active sessions and sync position. No supported
-import of the Rust SQLite database was found in the
-[Trixnity 5.13.0 client](https://repo.maven.apache.org/maven2/de/connect2x/trixnity/trixnity-client-jvm/5.13.0/).
-Keep the original files and follow the [reconnect steps](matrix.md#operation-and-recovery)
-when changing clients.
+An existing identity without a compatible store cannot be initialized as
+a new device. Preserve the original files and follow the
+[recovery steps](matrix.md#operation-and-recovery).
 
 For an offline restart check run
 `./mvnw -Pautomated-integration '-Dtest=MatrixDeviceStorageTest' test`.

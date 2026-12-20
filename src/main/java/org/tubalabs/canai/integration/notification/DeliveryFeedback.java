@@ -9,8 +9,8 @@ import lombok.RequiredArgsConstructor;
 public enum DeliveryFeedback {
   ENCRYPTED("Delivered with end-to-end encryption."),
   PLAIN("Delivered to an unencrypted room."),
-  SETUP("Check Node.js 24+, the private session or device file and, for encrypted rooms, "
-      + "@matrix-org/matrix-sdk-crypto-nodejs@0.8.0 in notifications/matrix."),
+  // Older delivery receipts can still contain this status.
+  SETUP("Check the saved Matrix session or manual device file and verify room access."),
   MATRIX_STORAGE("Check the board session under notifications/matrix. Keep it outside Git, "
       + "remove links and restrict access to the service account and administrators "
       + "(0700 directories, 0600 files on Unix)."),

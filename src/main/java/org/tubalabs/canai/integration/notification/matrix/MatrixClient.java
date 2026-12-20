@@ -1,7 +1,5 @@
 package org.tubalabs.canai.integration.notification.matrix;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,12 +9,7 @@ interface MatrixClient {
   Response submit(Request request);
 
   record Request(MatrixAddress destination, UUID transaction, String body, Optional<String> parent,
-                 @JsonIgnore Optional<Path> directory, boolean trustAllDevices) {
-    @JsonProperty("managed")
-    boolean managed() {
-      return directory.isPresent();
-    }
-
+                 Optional<Path> directory, boolean trustAllDevices) {
     @Override
     public String toString() {
       return "[private Matrix request]";

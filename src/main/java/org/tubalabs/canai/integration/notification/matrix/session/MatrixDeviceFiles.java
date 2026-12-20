@@ -1,10 +1,12 @@
 package org.tubalabs.canai.integration.notification.matrix.session;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
@@ -15,7 +17,7 @@ import java.util.UUID;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 
-/** Layout shared by the device helper and the JVM adapter. Room and token never select a store. */
+/** Room and token never select a store. */
 final class MatrixDeviceFiles {
   private final MatrixStorage storage;
   private final MatrixPrivateFiles files;
@@ -24,7 +26,6 @@ final class MatrixDeviceFiles {
   private final Path state;
   private final Path receipt;
   private final Path binding;
-  private final MatrixLegacyState rust;
   private final String owner;
   private final MatrixManualDbo profile;
 
@@ -44,8 +45,8 @@ final class MatrixDeviceFiles {
     receipt = identities.resolve(key + ".json");
     final String suffix = session.isPresent() ? "" : "-" + address.device();
     binding = root.resolve("trixnity-device" + suffix);
-    rust = new MatrixLegacyState(files, state, root.resolve("identity" + suffix));
     validate();
+    checkIdentity(root.resolve("identity" + suffix));
   }
 
   private MatrixManualDbo managed() throws IOException {
@@ -95,15 +96,9 @@ final class MatrixDeviceFiles {
   }
 
   MatrixCheckpoint checkpoint() throws IOException, GeneralSecurityException {
-    if (legacy() || profile.passphrase() == null || profile.passphrase().length() < 24) {
+    if (profile.passphrase() == null || profile.passphrase().length() < 24) {
       throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
     }
-    final boolean bound = files.exists(binding);
-    if (files.exists(receipt) != bound || bound && (!files.exists(state.resolve("owner"))
-        || !owner.equals(files.load(binding, String.class)))) {
-      throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
-    }
-    prepare();
     synchronized (MatrixDeviceFiles.class) {
       storage.child(receipt.getParent(), true);
     }
@@ -111,9 +106,6 @@ final class MatrixDeviceFiles {
   }
 
   void prepare() throws IOException {
-    if ((files.exists(binding) || files.exists(receipt)) && !files.exists(state.resolve("owner"))) {
-      throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
-    }
     storage.child(state, true);
     if (!files.exists(state.resolve("owner"))) {
       files.save(state.resolve("owner"),
@@ -138,25 +130,24 @@ final class MatrixDeviceFiles {
     return new MatrixRoomState(storage, root, address.device(), address.homeserver());
   }
 
-  void synchronizeProtection() throws IOException {
-    final MatrixRoomState rooms = rooms();
-    if (rooms.encrypted(address.room())) {
-      rooms.remember(address.room());
-    }
-  }
-
-  boolean legacy() throws IOException {
-    return rust.present() || !files.exists(receipt) && storage.entries(state).stream()
-        .anyMatch(path -> path.getFileName().toString().startsWith("devices-"));
-  }
-
-  void requireLegacy() throws IOException {
-    if (files.exists(binding) || files.exists(receipt) || files.exists(state.resolve("trixnity-0"))
-        || files.exists(state.resolve("trixnity-1"))) {
+  // An existing identity or inventory without a matching checkpoint is never a new device.
+  private void checkIdentity(Path pin) throws IOException {
+    final boolean bound = files.exists(binding);
+    if (files.exists(receipt) != bound || bound && (!files.exists(state.resolve("owner"))
+        || !owner.equals(files.load(binding, String.class)))) {
       throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
     }
-    if (legacy()) {
-      rust.check();
+    if (files.exists(pin) || files.exists(state.resolve("identity"))
+        || files.exists(state.resolve("since"))
+        || !Files.notExists(state.resolve("crypto"), NOFOLLOW_LINKS)
+        || !bound && hasUnboundState()) {
+      rooms().preserveProtection(address.room());
+      throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
     }
+  }
+
+  private boolean hasUnboundState() throws IOException {
+    return storage.entries(state).stream().map(path -> path.getFileName().toString())
+        .anyMatch(name -> name.startsWith("devices-") || name.startsWith("trixnity-"));
   }
 }

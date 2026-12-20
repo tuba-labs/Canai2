@@ -50,7 +50,6 @@ record RestartNotice(Status status, String heading, String detail) {
           case FACT_REWRITE -> "fact rewrite";
           case PRICING -> "pricing suggestion";
           case ADVICE -> "advice request";
-          case MATRIX_SDK -> "Matrix SDK installation";
         };
         parts.add(count + " " + (count == 1 ? label : label + "s"));
       }

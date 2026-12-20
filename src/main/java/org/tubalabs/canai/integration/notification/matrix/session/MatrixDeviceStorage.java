@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -27,36 +26,27 @@ public final class MatrixDeviceStorage {
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
 
-  public <T> T legacy(Optional<Path> session, MatrixAddress address, Supplier<T> operation)
-      throws IOException {
-    return locked(session, address, device -> {
-      device.requireLegacy();
-      return operation.get();
-    });
-  }
-
   <T> T encrypted(Optional<Path> session, MatrixAddress address, ClientOperation<T> operation)
       throws IOException {
-    return locked(session, address, device -> guarded(device,
-        profile -> operation.apply(profile, profile.checkpoint())));
+    return exchange(session, address, profile -> operation.apply(profile, profile.checkpoint()));
   }
 
-  /** Choose the protocol once under the device lock. Never fall back after an SDK failure. */
-  public <T> T exchange(Optional<Path> session, MatrixAddress address, Supplier<T> legacy,
-      RoomOperation<T> operation) throws IOException {
-    return locked(session, address, device -> {
-      if (device.legacy()) {
-        device.requireLegacy();
-        device.synchronizeProtection();
-        try {
-          return legacy.get();
-        } finally {
-          device.synchronizeProtection();
-        }
-      }
+  public <T> T exchange(Optional<Path> session, MatrixAddress address, RoomOperation<T> operation)
+      throws IOException {
+    final int hash = address.device().toLowerCase(Locale.ROOT).hashCode();
+    final ReentrantLock lock = LOCKS.get(Math.floorMod(hash, LOCKS.size()));
+    if (lock.isHeldByCurrentThread()) {
+      throw new MatrixDeviceException(DeliveryFeedback.MATRIX_STORAGE);
+    }
+    lock.lock();
+    try {
+      final MatrixStorage storage = new MatrixStorage(runtime.path(), false);
+      final MatrixDeviceFiles device = new MatrixDeviceFiles(storage, json, session, address);
       device.prepare();
       return guarded(device, operation);
-    });
+    } finally {
+      lock.unlock();
+    }
   }
 
   private <T> T guarded(MatrixDeviceFiles device, RoomOperation<T> operation) throws IOException {
@@ -78,22 +68,6 @@ public final class MatrixDeviceStorage {
     }
   }
 
-  private <T> T locked(Optional<Path> session, MatrixAddress address, Action<T> action)
-      throws IOException {
-    final int hash = address.device().toLowerCase(Locale.ROOT).hashCode();
-    final ReentrantLock lock = LOCKS.get(Math.floorMod(hash, LOCKS.size()));
-    if (lock.isHeldByCurrentThread()) {
-      throw new MatrixDeviceException(DeliveryFeedback.MATRIX_STORAGE);
-    }
-    lock.lock();
-    try {
-      final MatrixStorage storage = new MatrixStorage(runtime.path(), false);
-      return action.apply(new MatrixDeviceFiles(storage, json, session, address));
-    } finally {
-      lock.unlock();
-    }
-  }
-
   @FunctionalInterface
   public interface RoomOperation<T> {
     T apply(MatrixDeviceProfile profile) throws Exception;
@@ -102,10 +76,5 @@ public final class MatrixDeviceStorage {
   @FunctionalInterface
   public interface ClientOperation<T> {
     T apply(MatrixDeviceProfile profile, TrixnityStore store) throws Exception;
-  }
-
-  @FunctionalInterface
-  private interface Action<T> {
-    T apply(MatrixDeviceFiles device) throws IOException;
   }
 }

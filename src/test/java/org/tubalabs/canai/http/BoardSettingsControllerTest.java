@@ -60,7 +60,6 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
-import org.tubalabs.canai.app.notification.matrix.MatrixSdkInstallation;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.video.YouTubeSettings;
@@ -90,7 +89,6 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
-import org.tubalabs.canai.integration.node.NodeProbe;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
@@ -135,9 +133,6 @@ class BoardSettingsControllerTest {
 
   @MockitoSpyBean
   MatrixDiscovery discovery;
-
-  @MockitoBean
-  NodeProbe nodeProbe;
 
   @MockitoBean
   HarnessQuotaCache quotas;
@@ -1048,7 +1043,7 @@ class BoardSettingsControllerTest {
     final String path = BOARD_SETTINGS + "/notifications";
     doReturn(new MatrixLogin.Reply("IDENTIFIED", null),
         new MatrixLogin.Reply("ENCRYPTED", null),
-        new MatrixLogin.Reply("IDENTIFIED", null)).when(matrix).check(any(), any());
+        new MatrixLogin.Reply("IDENTIFIED", null)).when(matrix).check(any());
     final String manage = path + "/matrix";
     final MvcResult page = mvc.perform(get(manage)).andExpect(status().isOk()).andReturn();
     mvc.perform(post(manage).param("choice", "CREATE")).andExpect(status().isForbidden());
@@ -1097,7 +1092,7 @@ class BoardSettingsControllerTest {
     final String inspect = path + "/matrix/devices/" + destination;
     final String editor = path + "?edit=" + destination;
     final String name = "Release news";
-    doReturn(new MatrixLogin.Reply("ENCRYPTED", "fixture-token")).when(matrix).check(any(), any());
+    doReturn(new MatrixLogin.Reply("ENCRYPTED", "fixture-token")).when(matrix).check(any());
     mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
         .param("destination", destination.toString()).param("name", name)
         .param("homeserver", "https://example.test").param("sender", "@news:test")
@@ -1141,7 +1136,7 @@ class BoardSettingsControllerTest {
           enabled ? "Automatically accepted" : "Unverified");
       assertThat(review.contains("disabled=\"disabled\">Send test")).isEqualTo(!enabled);
     }
-    verify(matrix, times(1)).check(any(), any());
+    verify(matrix, times(1)).check(any());
     final UUID revision = settings.target("team", destination).orElseThrow().revision();
     settings.remove("team", destination, revision);
     final MatrixSessions.View last = sessions.list("team").stream()
@@ -1159,7 +1154,7 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andReturn();
     final UUID destination = UUID.randomUUID();
     final String inspect = path + "/matrix/devices/" + destination;
-    doReturn(new MatrixLogin.Reply("ENCRYPTED", "private-token")).when(matrix).check(any(), any());
+    doReturn(new MatrixLogin.Reply("ENCRYPTED", "private-token")).when(matrix).check(any());
     mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
         .param("destination", destination.toString()).param("name", "Review room")
         .param("homeserver", "https://private.test").param("sender", "@sender:test")
@@ -1228,80 +1223,6 @@ class BoardSettingsControllerTest {
   }
 
   @Test
-  void matrixSdkMaintenanceIsExplicitSharedAndIndependentOfConnectionData(@Autowired MockMvc mvc,
-      @Autowired MatrixSdkInstallation installation, @Autowired NotificationSettings settings,
-      @Autowired MatrixSessions sessions) throws Exception {
-    registerBoard();
-    final Path other = Files.createDirectories(runtime.resolve("boards/other"));
-    Files.createDirectories(other.resolve("board"));
-    Files.createDirectories(other.resolve("checkout"));
-    Files.writeString(other.resolve("settings.yml"), """
-        id: other
-        name: Other
-        gitPath: git@example.test:other/board.git
-        """);
-    final String path = BOARD_SETTINGS + "/notifications";
-    final String sdk = path + "/matrix/sdk";
-    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Install with Codex"))).andReturn();
-    final List<View> destinations = settings.list("team");
-    final List<MatrixSessions.View> before = sessions.list("team");
-    final String html = page.getResponse().getContentAsString();
-    assertThat(html.indexOf("Install with Codex")).isLessThan(html.indexOf("id=\"matrix-session\""));
-    final String revision = installation.status().revision().toString();
-    mvc.perform(post(sdk).param("revision", revision)).andExpect(status().isForbidden());
-    mvc.perform(get(sdk.replace("/team/", "/missing/"))).andExpect(status().isNotFound());
-    verify(harness, never()).start(any());
-    doReturn(true).when(harness).enabled();
-    final HarnessRun run = mock(HarnessRun.class);
-    final CompletableFuture<HarnessResult> done = new CompletableFuture<>();
-    when(run.completion()).thenReturn(done);
-    doAnswer(call -> {
-      final HarnessRequest request = call.getArgument(0);
-      assertThat(request.prompt()).contains("@matrix-org/matrix-sdk-crypto-nodejs@0.8.0",
-              "nodejs.org/dist/", "SHA-256", "diagnose failures", "Never contact a homeserver")
-          .doesNotContain("@bot:private", "secret-password", "injected", "example.test");
-      assertThat(request.workspace().startsWith(runtime)).isFalse();
-      assertThat(request.mcp()).isEmpty();
-      assertThat(request.access()).isEqualTo(HarnessRequest.Access.MATRIX_SDK);
-      request.progress().accept(new HarnessProgress(OptionalInt.of(42), "private output"));
-      return run;
-    }).when(harness).start(any());
-    try {
-      mvc.perform(submit(page, sdk).param("revision", revision).param("prompt", "injected"))
-          .andExpect(jsonPath("$.running").value(true));
-      await().until(() -> installation.status().percent() == 42);
-      final String second = sdk.replace("/team/", "/other/");
-      mvc.perform(get(second)).andExpect(jsonPath("$.percent").value(42))
-          .andExpect(content().string(not(containsString("private output"))));
-      mvc.perform(submit(page, second).param("revision",
-          installation.status().revision().toString())).andExpect(jsonPath("$.running").value(true));
-    } finally {
-      done.complete(new HarnessResult("{\"status\":\"staged\"}", Optional.empty(), Optional.empty()));
-    }
-    await().until(() -> !installation.status().running());
-    mvc.perform(submit(page, sdk).param("revision", revision))
-        .andExpect(jsonPath("$.ready").value(false))
-        .andExpect(content().string(containsString("verification failed")));
-    verify(harness, times(2)).start(any());
-    verify(matrix, never()).check(any(), any());
-    assertThat(settings.list("team")).isEqualTo(destinations);
-    assertThat(sessions.list("team")).isEqualTo(before);
-    for (final String code : List.of("SDK", "NODE")) {
-      doReturn(new MatrixLogin.Reply(code, null)).when(matrix).check(any(), any());
-      mvc.perform(submit(page, path).header("X-Canai-Form", "1").param("choice", "CONNECT")
-              .param("provider", "Matrix").param("destination", UUID.randomUUID().toString())
-              .param("name", "Encrypted").param("homeserver", "https://example.test")
-              .param("sender", "@bot:private").param("matrixSession", "password")
-              .param("matrixPassword", "secret-password").param("room", "!one:private"))
-          .andExpect(status().isBadRequest())
-          .andExpect(header().string("X-Canai-Error", "matrix-sdk"))
-          .andExpect(content().string(containsString(code.equals("SDK") ? "0.8.0" : "Node.js")))
-          .andExpect(content().string(not(containsString("secret-password"))));
-    }
-  }
-
-  @Test
   void connectsBoardSenderAndPreservesWorkingRouteOnFailure(@Autowired MockMvc mvc,
       @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
       throws Exception {
@@ -1311,7 +1232,7 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     doReturn(new MatrixLogin.Reply("PLAIN", "device-secret"),
         new MatrixLogin.Reply("IDENTITY", null),
-        new MatrixLogin.Reply("AUTH", null)).when(matrix).check(any(), any());
+        new MatrixLogin.Reply("AUTH", null)).when(matrix).check(any());
     mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
         .param("destination", destination.toString()).param("name", "Announcements")
         .param("homeserver", "https://intranet:9443/chat/").param("sender", "@bot:private")
@@ -1352,8 +1273,8 @@ class BoardSettingsControllerTest {
     final UUID destination = UUID.randomUUID();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     try (final MatrixHomeserver server = new MatrixHomeserver()) {
-      doAnswer(call -> server.login.check(call.getArgument(0), call.getArgument(1)))
-          .when(matrix).check(any(), any());
+      doAnswer(call -> server.login.check(call.getArgument(0)))
+          .when(matrix).check(any());
       mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
           .param("destination", destination.toString()).param("name", "Announcements")
           .param("homeserver", server.url()).param("sender", "@bot:test")

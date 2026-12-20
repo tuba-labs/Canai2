@@ -98,8 +98,8 @@ class MatrixDeliveryTest {
     assertThat(enabled.route()).isEqualTo(strict.route());
     assertThat(settings.list("team").getLast().trustAllDevices()).isFalse();
     delivery.advance(reply, 0);
-    assertThat(fixture.calls.getFirst().payload()).contains("\"trustAllDevices\":false");
-    assertThat(fixture.calls.getLast().payload()).contains("\"trustAllDevices\":true");
+    assertThat(fixture.calls).extracting(MatrixFixture.Call::trustAllDevices)
+        .containsExactly(false, true);
     assertThat(fixture.calls.getLast().parent()).contains("$event1");
     settings.save("team", NEWS, Optional.of(enabled.revision()), new Access("", ""), false);
     restart();
@@ -125,8 +125,8 @@ class MatrixDeliveryTest {
     assertThat(fixture.calls.getLast().parent()).contains("$event1");
     assertThat(fixture.calls.getLast().directory()).isPresent()
         .isEqualTo(fixture.calls.getFirst().directory());
-    assertThat(fixture.calls.getLast().payload()).contains("\"managed\":true")
-        .doesNotContain("token", "directory", "passphrase");
+    assertThat(fixture.calls.getLast().body()).contains("Story", "Public", "https://example.org")
+        .doesNotContain("token", "passphrase", "@bot", "https://private", root.toString());
     final DeliveryDbo oldRoom = queue(3);
     bind(id, "!other:private");
     delivery.advance(oldRoom, 0);

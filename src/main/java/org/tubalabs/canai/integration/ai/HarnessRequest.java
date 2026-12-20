@@ -6,7 +6,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.Builder;
 import lombok.NonNull;
-import org.tubalabs.canai.integration.node.NodeTools;
 
 /** The caller supplies an existing workspace and a unique run directory for each attempt. */
 @Builder(toBuilder = true)
@@ -20,16 +19,8 @@ public record HarnessRequest(
     @NonNull Optional<HarnessThread> thread,
     @NonNull Optional<ResponseText> responseText,
     @NonNull Optional<McpConnection> mcp,
-    @NonNull Operation operation,
-    @NonNull Optional<NodeTools> nodeTools) {
+    @NonNull Operation operation) {
   public HarnessRequest {
-    if (nodeTools.isPresent() && access != Access.MATRIX_SDK) {
-      throw new IllegalArgumentException("Node tools require the SDK maintenance sandbox.");
-    }
-    if (access == Access.MATRIX_SDK && (operation != Operation.PROMPT || thread.isPresent()
-        || responseText.isPresent() || mcp.isPresent() || !"codex".equals(choice.harness()))) {
-      throw new IllegalArgumentException("SDK maintenance requires a fresh, standalone Codex run.");
-    }
     if (operation == Operation.IMPLEMENTATION && (access != Access.WORKSPACE_WRITE
         || runDirectory.toAbsolutePath().normalize().startsWith(workspace.toAbsolutePath()
             .normalize()))) {
@@ -40,13 +31,6 @@ public record HarnessRequest(
         || responseText.isPresent() || thread.filter(saved -> !saved.fork()).isEmpty())) {
       throw new IllegalArgumentException("Compaction requires a read-only, resumed thread.");
     }
-  }
-
-  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
-      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
-      Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
-    this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
-        operation, Optional.empty());
   }
 
   public static HarnessRequest compact(EngineChoice choice, Path workspace, Path runDirectory,
@@ -107,7 +91,7 @@ public record HarnessRequest(
   }
 
   public enum Access {
-    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP, MATRIX_SDK
+    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP
   }
 
   /** Ordered, provisional text. A different message ID starts a new candidate response. */

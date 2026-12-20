@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 
-/** Share state.cjs's permanent encryption marker, including before the first delivery. */
+/** Retain encryption observations independently of the device store and current sender. */
 @RequiredArgsConstructor
 final class MatrixRoomState {
   private final MatrixStorage storage;
@@ -49,6 +49,13 @@ final class MatrixRoomState {
     }
     storage.checkFile(path);
     return true;
+  }
+
+  // A device that cannot be reopened may hold the only evidence for another sender.
+  void preserveProtection(String room) throws IOException {
+    if (encrypted(room)) {
+      remember(storage.root(), serverReceipt(room));
+    }
   }
 
   void remember(String room) throws IOException {
