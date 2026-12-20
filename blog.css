@@ -1,0 +1,61 @@
+* { box-sizing: border-box; }
+:root {
+  --ink: #192c32;
+  --muted: #52676b;
+  --line: #cedbd7;
+  --accent: #05685b;
+  color: var(--ink);
+  background: #fafbf8;
+  font: 1.0625rem/1.6 system-ui, sans-serif;
+}
+body { max-width: 48rem; margin: auto; padding: 0 clamp(1rem, 4vw, 2.5rem); overflow-wrap: anywhere; }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+nav, footer, .meta, .update li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .4rem 1rem;
+}
+nav, footer, small, .meta, figcaption { color: var(--muted); font-size: .875rem; }
+nav, footer { padding: 1.25rem 0; }
+nav { border-bottom: 2px solid var(--ink); margin-bottom: 3rem; }
+nav a { text-decoration: none; font-weight: 750; }
+footer { border-top: 1px solid var(--line); margin-top: 4rem; }
+h1, h2 { line-height: 1.14; letter-spacing: -.025em; text-wrap: balance; }
+h1 { margin: .5em 0; font-size: clamp(2rem, 6vw, 3.25rem); }
+h2 { margin: 2rem 0 .6rem; font-size: 1.5rem; }
+h3 { margin: 2rem 0 .6rem; }
+article p { font: 1.16rem/1.65 Georgia, serif; }
+figure { margin: 2rem 0; }
+img { display: block; width: 100%; border: 1px solid var(--line); border-radius: .35rem; }
+figcaption { margin-top: .5rem; }
+ul, ol { padding: 0; list-style: none; }
+.posts { margin-top: 2.5rem; }
+.posts li, .update { padding: 1.4rem 0; border-top: 1px solid var(--line); }
+details.update { padding: .85rem 0; }
+summary { cursor: pointer; }
+summary time::before { content: "▸ "; color: var(--accent); }
+details[open] summary time::before { content: "▾ "; }
+.posts h2 { margin: .5rem 0 .25rem; }
+.posts h2 a { text-decoration: none; color: var(--ink); }
+.posts h2 a:hover { text-decoration: underline; }
+.update ul { margin-bottom: 0; }
+.update li { padding: .4rem 0; }
+.update li span { flex: 1 1 13rem; }
+.update li strong { font-size: .875rem; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; }
+.PASSED, .APPROVED, .ARCHIVED, .READY { color: var(--accent); }
+.FAILED, .REJECTED, .WITHDRAWN { color: #a33224; }
+.BLOCKED, .REVERT_PENDING, .CORRECTION { color: #875014; }
+.NOT_TESTED { color: var(--muted); }
+@media (max-width: 32rem) {
+  nav { margin-bottom: 1.7rem; }
+  .update li { flex-direction: column; gap: 0; }
+  .update li span { flex: auto; }
+  nav span { display: none; }
+}
