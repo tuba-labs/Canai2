@@ -1,10 +1,10 @@
 id: "CA-261220-6X7YXX"
-version: 3
+version: 4
 title: "Unify development blog publishing and notification configuration in Board\
   \ settings"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T10:14:12.5016565Z"
 responseVersion: 0
