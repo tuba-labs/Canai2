@@ -127,6 +127,15 @@
       <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
     </section>
   </div>
+  <search class="board-filter" hidden>
+    <label for="ticket-filter">Filter tickets</label>
+    <div class="settings-control">
+      <input id="ticket-filter" type="search" placeholder="Title, description or category"
+             autocomplete="off" spellcheck="false" aria-describedby="filter-hint filter-status">
+    </div>
+    <span id="filter-hint">Case-insensitive regex</span>
+    <span id="filter-status" role="status"></span>
+  </search>
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p id="ticket-load-error" class="board-form-error" role="alert" th:if="${ticketLoadError}">

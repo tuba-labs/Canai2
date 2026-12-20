@@ -1019,6 +1019,33 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void exposesEscapedTicketDescriptionsForFilteringAndRefreshesEditedCards(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("filter", "Filter", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("filter").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("Export receipts", "Use \"PDF\" & <print>\nPreview",
+        TicketPriority.MEDIUM, false, engine, engine);
+    final TicketDbo ticket = store.register(draft, List.of("Billing"), List.of(), List.of(),
+        "Demo");
+    final TicketDbo manual = manualTicket(store, "Test refunds");
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get("/r/filter/").session(session))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(initial.getResponse().getContentAsString())
+        .containsSubsequence(">Problems</a>", "id=\"ticket-filter\"", "id=\"running-tickets\"",
+            "data-filter-description=\"Use &quot;PDF&quot; &amp; &lt;print&gt;", "Preview\"",
+            "<li>Billing</li>", "data-filter-title=\"Test refunds\"");
+
+    store.tickets().saveTicket(ticket.toBuilder().text("New format").build());
+    final Object revision = initial.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get("/r/filter/").session(session).header("X-Canai-Board-Revision", revision))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-filter-description=\"New format\"")))
+        .andExpect(content().string(containsString("data-reuse-card=\"" + manual.id() + "\"")));
+  }
+
+  @Test
   void pollsOnlyChangedCardsIncludingGoalResponsesAndRemovals(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("changes", "Changes", true);
