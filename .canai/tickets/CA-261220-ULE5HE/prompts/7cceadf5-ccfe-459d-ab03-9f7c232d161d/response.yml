@@ -1,0 +1,20 @@
+ticketId: "CA-261220-ULE5HE"
+id: "7cceadf5-ccfe-459d-ab03-9f7c232d161d"
+successfullyCalled: true
+timestamp: "2026-12-20T21:09:10.3415451Z"
+tokenUse:
+  inputTokens: 89670
+  cachedInputTokens: 73004
+  outputTokens: 483
+sessionId: "01a29548-fa65-7752-95c3-d05bb9f977c2"
+timing:
+  elapsedMs: 32912
+  testMs: 0
+  commandMs: 935
+  modelMs: 17654
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.18184960"

@@ -1,0 +1,14 @@
+ticketId: "CA-261220-ULE5HE"
+id: "5b4eb79d-36ce-34aa-9f6e-5d81019d703d"
+source: "74e79cc2f53970804e58c3371bcfa5e315fac5cd"
+inputs:
+  sourceBranch: "canai/CA-261220-ULE5HE"
+  source: "74e79cc2f53970804e58c3371bcfa5e315fac5cd"
+  targetBranch: "test"
+  target: "351e8ae8e736ed85670f6ff91ba5ef4be47b5684"
+verified: "cbc21108bf4d958815fdc20e8e19a0eaddfaf434"
+reworkExchange: "c52993ff-deb9-47ff-9a1d-abece315d667"
+reportExchange: "fd7326f8-b219-4a7e-8084-007fb43b56bb"
+implementation:
+  exchange: "fd7326f8-b219-4a7e-8084-007fb43b56bb"
+  source: "74e79cc2f53970804e58c3371bcfa5e315fac5cd"
