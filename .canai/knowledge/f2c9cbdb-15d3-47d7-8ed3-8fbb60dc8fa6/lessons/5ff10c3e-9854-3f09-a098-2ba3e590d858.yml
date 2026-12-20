@@ -1,0 +1,14 @@
+entryId: "5ff10c3e-9854-3f09-a098-2ba3e590d858"
+summary: "Test operational links through each provider's rendered message."
+content: "Exercise a Canai URL longer than the provider's public excerpt limit and\
+  \ include underscores in the path. Verify the complete destination in the outgoing\
+  \ payload. Generic excerpt truncation can break Slack links, and Markdown escaping\
+  \ can alter Discord URLs. Keep operational links separate from public article delivery\
+  \ checks and reply threading."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-ZKMQ8C"
+  exchange: "f2c9cbdb-15d3-47d7-8ed3-8fbb60dc8fa6"
+  source: "b50bc9aa4735a23f815e1e616b9b0f55a24c4a7d"
+revision: "f2c9cbdb-15d3-47d7-8ed3-8fbb60dc8fa6"
