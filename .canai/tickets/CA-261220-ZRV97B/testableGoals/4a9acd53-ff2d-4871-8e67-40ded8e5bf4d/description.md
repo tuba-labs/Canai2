@@ -1,0 +1,1 @@
+Connecting YouTube leaves automatic uploads disabled until the user explicitly enables them with the required publishing settings and consent.

@@ -37,3 +37,5 @@ Whipping must never send another prompt, steer or interrupt Codex, start another
 
 Allow each reaction to be revealed once until a new progress update arrives. Tickets without an available reaction, queued tickets and tickets waiting for resources are ineligible. Clear reactions when their execution attempt ends.
 
+
+hint: this would be a good ticket to demo the video report function we have

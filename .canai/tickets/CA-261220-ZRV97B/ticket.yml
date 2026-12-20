@@ -1,0 +1,19 @@
+id: "CA-261220-ZRV97B"
+version: 1
+title: "Manage YouTube, Discord and Slack connections in Board settings"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+created: "2026-12-20T19:11:00.2420122Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

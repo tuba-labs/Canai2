@@ -1,8 +1,8 @@
 id: "CA-261220-UEM68T"
-version: 1
+version: 2
 title: "Keep AI harnesses running across Canai deployments with an independent agent\
   \ service"
-priority: "MEDIUM"
+priority: "LOW"
 status: "TODO"
 suggestedDesignEngine:
   harness: "codex"

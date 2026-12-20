@@ -1,0 +1,1 @@
+Users can create named Discord and Slack bot connections and reuse each connection across multiple destinations on the same board without entering its token again.

@@ -1,0 +1,1 @@
+Existing YouTube configurations, Discord and Slack destinations, inherited app defaults, board overrides and Matrix sessions continue working without requiring credential re-entry.
