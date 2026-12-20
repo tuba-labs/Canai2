@@ -1,0 +1,1 @@
+Concurrent reads during a delayed or failed write return the previous consistent state without exposing partially published records. Failed writes never appear as successful cached changes.

@@ -1,0 +1,1 @@
+Delayed board synchronization, dependency verification or ticket writes lasting longer than five seconds do not cause warmed board polls to exceed the existing browser timeout when a valid fallback is available.

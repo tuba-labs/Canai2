@@ -1,0 +1,1 @@
+A failed or delayed refresh triggers a warning after 30 seconds without successful reconciliation. Successful cached HTTP responses do not reset this interval. Recovery clears the warning automatically, and unchanged healthy boards produce no warning.

@@ -1,0 +1,1 @@
+Record cold-start time, active board refresh latency, background reconciliation duration and JVM memory consumption using representative fixtures with several hundred active tickets and 10,000 archived tickets. Confirm binary attachment contents are excluded from eager cache loading.

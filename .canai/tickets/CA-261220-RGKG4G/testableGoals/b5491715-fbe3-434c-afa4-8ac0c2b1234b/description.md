@@ -1,0 +1,1 @@
+Live progress and review changes remain visible independently of ticket cache rebuilds. Commands and workers continue validating current authoritative records and rejecting stale mutations.

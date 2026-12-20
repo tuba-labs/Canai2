@@ -1,0 +1,1 @@
+A warmed board refresh performs no ticket filesystem reads, file metadata scans or remote Git operations. Unchanged polls return HTTP 204 and changed polls reuse unaffected cards.
