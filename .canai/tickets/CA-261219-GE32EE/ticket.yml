@@ -1,8 +1,9 @@
 id: "CA-261219-GE32EE"
-version: 3
+version: 5
 title: "Deliver Canai alerts and threaded blog announcements to Slack"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

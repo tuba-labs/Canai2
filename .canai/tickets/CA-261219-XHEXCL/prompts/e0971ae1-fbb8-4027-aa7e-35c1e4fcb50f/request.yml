@@ -1,0 +1,9 @@
+ticketId: "CA-261219-XHEXCL"
+id: "e0971ae1-fbb8-4027-aa7e-35c1e4fcb50f"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-20T01:33:39.9342661Z"
+contextRevision: "64d65c8fae2ebe54462d90a00f0f97c609df674f"

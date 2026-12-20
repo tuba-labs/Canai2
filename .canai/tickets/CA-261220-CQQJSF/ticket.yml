@@ -1,8 +1,9 @@
 id: "CA-261220-CQQJSF"
-version: 2
+version: 4
 title: "Knowledge button should show how many propsed knowledge entries there are"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
