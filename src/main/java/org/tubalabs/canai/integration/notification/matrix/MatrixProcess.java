@@ -22,9 +22,9 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
 @RequiredArgsConstructor
-final class MatrixProcess implements MatrixClient, MatrixLogin {
+final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery {
   private static final List<String> SCRIPTS = List.of(
-      "send.cjs", "connect.cjs", "api.cjs", "crypto.cjs", "state.cjs");
+      "send.cjs", "connect.cjs", "api.cjs", "crypto.cjs", "devices.cjs", "state.cjs");
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
   private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
@@ -45,7 +45,16 @@ final class MatrixProcess implements MatrixClient, MatrixLogin {
     }
   }
 
-  private Response run(Path root, Request request) {
+  @Override
+  public DeliveryFeedback refresh(Path directory, MatrixAddress destination) {
+    final Response result = run(directory, new Review(destination, true, true));
+    return DeliveryFeedback.valueOf(result.code());
+  }
+
+  private record Review(MatrixAddress destination, boolean managed, boolean review) {
+  }
+
+  private Response run(Path root, Object request) {
     try {
       new RepositoryFiles(runtime.path()).requireDirectory(root);
       return launch(root, "send.cjs", request, Response.class,

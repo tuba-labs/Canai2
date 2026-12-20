@@ -83,6 +83,41 @@ class MatrixSessionsTest {
   }
 
   @Test
+  void fingerprintDecisionsSurviveRestartAndNeverOverwriteOtherAccess() throws IOException {
+    final UUID id = sessions.create("team", INPUT);
+    final MatrixRoute room = new MatrixRoute("team", id, "!news:test");
+    final MatrixSessionDbo row = repository.load("team", id);
+    final MatrixRoomState state = repository.rooms(row);
+    state.remember(room.room());
+    final Path file = state.inventory(room.room());
+    final Path data = Files.createTempFile(file.getParent(), "query", ".tmp");
+    final String fresh = "B".repeat(43);
+    Files.writeString(data, """
+        {"identity":"%s","checked":123456789,"devices":[
+          {"account":"@reader:test","device":"READER","fingerprint":"%s"},
+          {"account":"@reader:test","device":"PHONE","fingerprint":"%s"}]}
+        """.formatted("C".repeat(43), KEY, fresh));
+    Files.move(data, file);
+    final MatrixTrust trust = new MatrixTrust(row.revision(), "@reader:test", "PHONE", fresh, true);
+    assertThat(sessions.review(room).blockers())
+        .containsExactly("@reader:test · PHONE · Unverified");
+    sessions.trust(room, trust);
+    restart();
+    assertThat(sessions.review(room).ready()).isTrue();
+    final MatrixSessionDbo checked = repository.load("team", id);
+    assertThat(checked.trusted().get("@reader:test")).containsEntry("READER", KEY)
+        .containsEntry("PHONE", fresh);
+    assertThat(checked.passphrase()).isEqualTo(row.passphrase());
+    assertThat(checked.plainRooms()).isEqualTo(row.plainRooms());
+    assertThatIllegalArgumentException().isThrownBy(() -> sessions.trust(room, trust));
+    sessions.trust(room,
+        new MatrixTrust(checked.revision(), "@reader:test", "PHONE", fresh, false));
+    restart();
+    assertThat(sessions.review(room).ready()).isFalse();
+    assertThat(repository.load("team", id).trusted()).isEqualTo(row.trusted());
+  }
+
+  @Test
   void deliveryInOneRoomExcludesConcurrentSessionEdits() throws Exception {
     final UUID id = sessions.create("team", INPUT);
     final MatrixRoute route = new MatrixRoute("team", id, "!news:test");

@@ -37,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,6 +88,8 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
@@ -1064,6 +1067,83 @@ class BoardSettingsControllerTest {
     assertThat(sessions.list("team")).isEmpty();
     assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
     assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
+  }
+
+  @Test
+  void reviewsOnlyFreshKeysAndRevokesTrustWithoutChangingTheDestination(@Autowired MockMvc mvc,
+      @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final UUID destination = UUID.randomUUID();
+    final String inspect = path + "/matrix/devices/" + destination;
+    doReturn(new MatrixLogin.Reply("ENCRYPTED", "private-token")).when(matrix).check(any(), any());
+    mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
+        .param("destination", destination.toString()).param("name", "Review room")
+        .param("homeserver", "https://private.test").param("sender", "@sender:test")
+        .param("matrixSession", "password").param("matrixPassword", "secret-password")
+        .param("room", "!review:test")).andExpect(redirectedUrl(path + "?edit=" + destination));
+    final View room = settings.list("team").stream()
+        .filter(view -> view.destination().id().equals(destination)).findFirst().orElseThrow();
+    final String revision = room.revision().toString();
+    final MatrixSessions.View original = sessions.list("team").stream()
+        .filter(view -> room.matrixSession().orElseThrow().equals(view.id()))
+        .findFirst().orElseThrow();
+    final String version = original.revision().toString();
+    final String fingerprint = "B".repeat(43);
+    final String replacement = "C".repeat(43);
+    final String recipient = "@reader:test";
+    final Path state = sessions.use(settings.matrixRoute("team", destination, room.revision()),
+        (root, address) -> root.resolve("state-" + address.device()));
+    final Path inventory;
+    try (final Stream<Path> files = Files.list(state)) {
+      inventory = state.resolve(files.findFirst().orElseThrow().getFileName().toString()
+          .replace("encrypted-", "devices-"));
+    }
+    final String result = """
+        {"checked":1234567,"identity":"%s","devices":[
+          {"account":"@reader:test","device":"PHONE","fingerprint":"%s"},
+          {"account":"@reader:test","device":"MISSING","fingerprint":""}]}
+        """;
+    doReturn(DeliveryFeedback.ENCRYPTED).when((MatrixDiscovery) matrix).refresh(any(), any());
+    mvc.perform(get(inspect)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Refresh devices")));
+    mvc.perform(post(inspect).param("revision", revision).param("choice", "REFRESH"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(page, inspect).param("revision", revision).param("choice", "REFRESH"))
+        .andExpect(redirectedUrl(inspect));
+    Files.move(Files.createTempFile(state, "query", ".tmp"), inventory);
+    Files.writeString(inventory, result.formatted("A".repeat(43), fingerprint));
+    final String html = mvc.perform(get(inspect)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).contains("Encrypted room", "A".repeat(43), fingerprint, recipient,
+        "Unverified", "PHONE", "Missing").doesNotContain("private-token", "secret-password");
+    mvc.perform(submit(page, inspect).param("revision", revision).param("choice", "VERIFY")
+        .param("sessionRevision", version).param("account", recipient).param("device", "PHONE")
+        .param("compared", "on").param("fingerprint", replacement))
+        .andExpect(redirectedUrl(inspect));
+    assertThat(sessions.list("team")).contains(original);
+    mvc.perform(submit(page, inspect).param("revision", revision).param("choice", "VERIFY")
+        .param("sessionRevision", version).param("account", recipient).param("device", "PHONE")
+        .param("compared", "on").param("fingerprint", fingerprint))
+        .andExpect(redirectedUrl(inspect));
+    mvc.perform(get(inspect)).andExpect(content().string(containsString("Trusted")));
+    Files.writeString(inventory, result.formatted("A".repeat(43), replacement));
+    mvc.perform(get(inspect)).andExpect(content().string(containsString("Changed")));
+    final UUID trusted = sessions.review(settings.matrixRoute("team", destination, room.revision()))
+        .revision();
+    mvc.perform(submit(page, inspect).param("revision", revision).param("choice", "REMOVE")
+        .param("sessionRevision", trusted.toString()).param("account", recipient)
+        .param("device", "PHONE").param("fingerprint", fingerprint))
+        .andExpect(redirectedUrl(inspect));
+    mvc.perform(get(inspect)).andExpect(content().string(containsString("Unverified")))
+        .andExpect(content().string(not(containsString(fingerprint))));
+    assertThat(settings.list("team")).contains(room);
+    settings.remove("team", destination, room.revision());
+    final MatrixSessions.View last = sessions.list("team").stream()
+        .filter(view -> view.id().equals(original.id())).findFirst().orElseThrow();
+    settings.removeMatrixSession("team", last.id(), last.revision());
   }
 
   @Test

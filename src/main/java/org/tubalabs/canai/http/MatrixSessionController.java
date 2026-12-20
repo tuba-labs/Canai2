@@ -51,7 +51,7 @@ final class MatrixSessionController {
       if (selected.isPresent()) {
         page.addObject("destinations", settings.list(id).stream()
             .filter(view -> view.matrixSession().equals(edit))
-            .map(view -> view.destination().name()).toList());
+            .map(view -> view.destination()).toList());
       }
       return page.addObject("devices", devices).addObject("selected", selected.orElse(null));
     } catch (final IOException failure) {

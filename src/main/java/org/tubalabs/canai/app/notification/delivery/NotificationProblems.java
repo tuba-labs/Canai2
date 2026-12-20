@@ -95,6 +95,18 @@ public final class NotificationProblems implements ProblemProvider {
     return list(null);
   }
 
+  /** Only the board's private Problems page can link to the corresponding device details. */
+  public List<View> blockedMatrixRooms(String board) throws IOException {
+    final Map<UUID, View> rooms = settings.list(board).stream()
+        .filter(view -> !view.inherited() && view.matrixSession().isPresent())
+        .collect(Collectors.toMap(view -> view.destination().id(), view -> view));
+    return deliveries.pending().stream()
+        .filter(row -> row.board().equals(board) && row.state() == State.UNAVAILABLE
+            && rooms.containsKey(row.destination())
+            && rooms.get(row.destination()).route().equals(row.route()))
+        .map(row -> rooms.get(row.destination())).distinct().toList();
+  }
+
   public List<Problem> list(String board) {
     final List<Problem> results = new ArrayList<>();
     try {

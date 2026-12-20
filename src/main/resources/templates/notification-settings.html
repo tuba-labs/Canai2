@@ -51,6 +51,7 @@
           <div class="notification-destination">
             <div>
               <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
+              <a th:if="${view.matrixSession.isPresent()}" th:href="|${path}/matrix/devices/${dest.id}|">Review devices</a>
               <p class="settings-note" th:id="|test-${dest.id}|"
                  th:text="${tests[dest.id].isEmpty() ? 'Connection untested'
                      : 'Last test · ' + tests[dest.id]}"></p>
@@ -130,9 +131,12 @@
                 </p>
                 <p class="settings-note" th:if="${savedSession != null}" data-saved-only hidden>
                   Session saved · <span th:text="${matrixStatus ?: 'Check room access'}"></span>.
-                  <a th:href="|${path}/matrix?edit=${savedSession}|">Update token or trust</a>
+                  <a th:href="|${path}/matrix/devices/${item.id}|">Review devices</a> ·
+                  <a th:href="|${path}/matrix?edit=${savedSession}|">Update token</a>
                   <button id="reconnect" type="button" class="secondary-action">Reconnect</button>
                 </p>
+                <p class="settings-note field-error" th:each="blocker : ${matrixBlockers}"
+                   data-saved-only hidden th:text="|Delivery blocked · ${blocker}|"></p>
                 <p class="settings-note" data-mode="password token" hidden>
                   Canai names the dedicated device session after this destination.
                   <span th:if="${savedSession != null}">Reconnecting only changes this destination.</span>

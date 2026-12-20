@@ -20,7 +20,7 @@ public record MatrixConnection(MatrixSessionDbo profile, String room, boolean en
 
   public String notice() {
     return "Connected. Sender joined and can post. " + (encrypted
-        ? "Encrypted room. Verify recipient fingerprints in Manage Matrix sessions before testing."
+        ? "Encrypted room. Open Review devices to compare fingerprints before testing."
         : "Unencrypted room. Delivery allowed for this room.") + " Destination saved.";
   }
 

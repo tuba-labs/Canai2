@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -31,6 +32,33 @@ final class MatrixSessionRepository {
 
   MatrixRoomState rooms(MatrixSessionDbo row) throws IOException {
     return new MatrixRoomState(new MatrixDirectory(runtime.path(), row.board(), false), row);
+  }
+
+  MatrixReview review(MatrixSessionDbo row, String room) throws IOException {
+    final MatrixRoomState state = rooms(row);
+    final boolean encrypted = state.encrypted(room);
+    final Path path = state.inventory(room);
+    if (Files.notExists(path, NOFOLLOW_LINKS)) {
+      return MatrixReview.from(row, room, encrypted, Optional.empty());
+    }
+    try (final InputStream input = Files.newInputStream(path, NOFOLLOW_LINKS)) {
+      final MatrixInventoryDbo data = json.readValue(input, MatrixInventoryDbo.class);
+      if (data == null || data.identity() == null || data.devices() == null
+          || !data.identity().matches("[A-Za-z0-9+/]{43}") || data.checked() <= 0) {
+        throw new IOException("Invalid Matrix device list.");
+      }
+      for (final MatrixInventoryDbo.Key key : data.devices()) {
+        if (key == null || key.account() == null || key.device() == null
+            || key.fingerprint() == null || !key.account().matches("@[^:\\s]+:\\S+")
+            || !key.fingerprint().isEmpty() && !key.fingerprint().matches("[A-Za-z0-9+/]{43}")
+            || key.account().equals(row.sender()) && key.device().equals(row.device())) {
+          throw new IOException("Invalid Matrix device key.");
+        }
+      }
+      return MatrixReview.from(row, room, encrypted, Optional.of(data));
+    } catch (final JsonProcessingException invalid) {
+      throw new IOException("Invalid Matrix device list.");
+    }
   }
 
   List<MatrixSessionDbo> list(String board) throws IOException {

@@ -17,10 +17,14 @@ public enum DeliveryFeedback {
   AUTH("Matrix session expired or invalid. Reconnect or replace the device token."),
   MEMBERSHIP("Check the room ID. Invite the Matrix sender and accept the invitation."),
   PERMISSION("Grant the Matrix sender permission to post in this room."),
-  TRUST("Verify all joined Matrix devices and update the trusted fingerprints."),
-  KEYS("Check Matrix device keys and one-time keys. Reconnect recipient devices."),
-  ENCRYPTION("Check Matrix encryption, the store passphrase and the original device state."),
-  ROOM("Check Matrix room encryption state and explicit permission for unencrypted delivery."),
+  TRUST("Encrypted delivery blocked. Verify all joined devices and update trusted fingerprints. "
+      + "For a board sender, open Review devices and refresh. Remove trust for retired devices."),
+  KEYS("Open Review devices. Reconnect recipients to publish device and one-time keys, "
+      + "then refresh. Use a fresh device ID for a replaced device."),
+  ENCRYPTION("Check room encryption. Restore the original Matrix store, identity and "
+      + "passphrase together or reconnect with a fresh device. Never reset an existing ID."),
+  ROOM("Cannot confirm Matrix room protection. Check encryption on the homeserver. "
+      + "Only deliberately unencrypted rooms can use explicit plaintext permission."),
   PARENT("Check access to the original Matrix event and room history."),
   LIMIT("Matrix rate limit reached. Canai will retry after the server delay."),
   NETWORK("Check Matrix connectivity and TLS. Canai will retry."),

@@ -38,8 +38,15 @@ class DeviceState {
     ensure(p.homeserver === homeserver && p.sender === sender && p.device === device
       && typeof p.accessToken === 'string' && /^\S+$/.test(p.accessToken), 'AUTH');
     this.dir = path.join(root, 'state-' + device);
+    this.managed = managed;
+    // An independent receipt survives the loss of the whole SDK state directory.
     fs.mkdirSync(this.dir, {recursive: true, mode: 0o700});
     checkPrivate(this.dir);
+    this.pinned = managed && fs.existsSync(path.join(root, 'identity'));
+    if (this.pinned) {
+      const pinned = this.read('identity', root);
+      ensure(pinned && this.read('identity') === pinned, 'ENCRYPTION');
+    }
     const account = [homeserver, sender, device];
     const owner = this.read('owner');
     if (!owner) this.save('owner', account);
@@ -49,22 +56,36 @@ class DeviceState {
     if (until > Date.now()) throw new Failure('LIMIT', until);
   }
 
-  prepareStore() {
-    fs.mkdirSync(this.store, {recursive: true, mode: 0o700});
-    checkPrivate(this.store);
+  prepareStore(identity) {
+    if (identity) {
+      // OlmMachine.initialize also creates stores. Never let it replace a lost database.
+      const database = path.join(this.store, 'matrix-sdk-crypto.sqlite3');
+      ensure(fs.existsSync(this.store), 'ENCRYPTION');
+      checkPrivate(this.store);
+      ensure(fs.existsSync(database) && fs.statSync(database).size > 0, 'ENCRYPTION');
+      checkPrivate(database);
+    } else {
+      ensure(!fs.existsSync(this.store) && !this.read('since'), 'ENCRYPTION');
+      fs.mkdirSync(this.store, {mode: 0o700});
+      checkPrivate(this.store);
+    }
   }
 
-  read(name) {
-    const file = path.join(this.dir, name);
+  pin(identity) {
+    if (this.managed && !this.pinned) this.save('identity', identity, path.dirname(this.dir));
+  }
+
+  read(name, dir = this.dir) {
+    const file = path.join(dir, name);
     if (!fs.existsSync(file)) return null;
     checkPrivate(file);
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   }
 
-  save(name, value) {
-    const temp = path.join(this.dir, randomUUID());
+  save(name, value, dir = this.dir) {
+    const temp = path.join(dir, randomUUID());
     fs.writeFileSync(temp, JSON.stringify(value), {flag: 'wx', mode: 0o600, flush: true});
-    fs.renameSync(temp, path.join(this.dir, name));
+    fs.renameSync(temp, path.join(dir, name));
   }
 
   remove(name) {
@@ -72,12 +93,18 @@ class DeviceState {
   }
 
   room(room, encryption) {
-    const marker = 'encrypted-' + createHash('sha256').update(room).digest('hex');
+    const key = createHash('sha256').update(room).digest('hex');
+    const marker = 'encrypted-' + key;
+    this.inventory = 'devices-' + key;
     if (encryption) {
+      if (this.managed) this.save(marker, true, path.dirname(this.dir));
       this.save(marker, true);
       ensure(encryption.content?.algorithm === 'm.megolm.v1.aes-sha2', 'ENCRYPTION');
     } else {
-      ensure(!this.read(marker) && Array.isArray(this.profile.plainRooms)
+      ensure(!fs.existsSync(path.join(this.dir, marker))
+        && !fs.existsSync(path.join(this.dir, this.inventory))
+        && !(this.managed && fs.existsSync(path.join(path.dirname(this.dir), marker)))
+        && Array.isArray(this.profile.plainRooms)
         && this.profile.plainRooms.includes(room), 'ROOM');
     }
   }

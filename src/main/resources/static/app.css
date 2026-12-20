@@ -1482,6 +1482,27 @@ h1 {
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
 .notification-settings { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
+.matrix-devices .settings-control { padding-block: .32rem; overflow-wrap: anywhere; }
+.matrix-devices button:disabled { opacity: .5; cursor: not-allowed; }
+.matrix-devices .board-heading h2 { overflow-wrap: anywhere; min-width: 0; }
+.matrix-devices .board-heading form { flex-shrink: 0; }
+.notification-settings summary { cursor: pointer; }
+.matrix-devices code {
+  display: block;
+  margin-top: .25rem;
+  font-size: .93rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.matrix-device-line { display: flex; flex-wrap: wrap; gap: .35rem .8rem; align-items: baseline; }
+.matrix-device-line strong { font-size: .86rem; color: var(--error); }
+.matrix-device-line .device-trusted { color: var(--green); }
+.matrix-recipient button { margin-top: .4rem; }
+.matrix-recipient + .matrix-recipient {
+  margin-top: .8rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+}
 .notification-settings .settings-control { width: min(100%, 34rem); }
 .notification-settings .board-heading h2 { margin: 0; }
 .notification-settings .settings-group .board-heading { margin-bottom: .25rem; }

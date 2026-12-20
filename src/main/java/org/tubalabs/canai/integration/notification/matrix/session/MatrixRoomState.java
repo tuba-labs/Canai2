@@ -19,7 +19,13 @@ final class MatrixRoomState {
   private final MatrixSessionDbo row;
 
   boolean encrypted(String room) throws IOException {
-    final Path path = directory.deviceState(row, false).resolve(marker(room));
+    final String marker = "encrypted-" + key(room);
+    return exists(directory.session(row.id(), false).resolve(marker))
+        || exists(directory.deviceState(row, false).resolve(marker))
+        || exists(inventory(room));
+  }
+
+  private boolean exists(Path path) throws IOException {
     if (Files.notExists(path, NOFOLLOW_LINKS)) {
       return false;
     }
@@ -28,23 +34,36 @@ final class MatrixRoomState {
   }
 
   void remember(String room) throws IOException {
-    if (!encrypted(room)) {
-      final Path root = directory.deviceState(row, true);
+    final String marker = "encrypted-" + key(room);
+    remember(directory.session(row.id(), false), marker);
+    remember(directory.deviceState(row, true), marker);
+  }
+
+  private void remember(Path root, String marker) throws IOException {
+    if (!exists(root.resolve(marker))) {
       final Path temp = Files.createTempFile(root, ".encrypted-", ".tmp");
       try {
         directory.checkFile(temp);
         Files.writeString(temp, "true", NOFOLLOW_LINKS);
-        Files.move(temp, root.resolve(marker(room)), ATOMIC_MOVE);
+        Files.move(temp, root.resolve(marker), ATOMIC_MOVE);
       } finally {
         Files.deleteIfExists(temp);
       }
     }
   }
 
-  private static String marker(String room) {
+  Path inventory(String room) throws IOException {
+    final Path file = directory.deviceState(row, false).resolve("devices-" + key(room));
+    if (!Files.notExists(file, NOFOLLOW_LINKS)) {
+      directory.checkFile(file);
+    }
+    return file;
+  }
+
+  private static String key(String room) {
     try {
       final byte[] digest = MessageDigest.getInstance("SHA-256").digest(room.getBytes(UTF_8));
-      return "encrypted-" + HexFormat.of().formatHex(digest);
+      return HexFormat.of().formatHex(digest);
     } catch (final NoSuchAlgorithmException failure) {
       throw new IllegalStateException(failure);
     }
