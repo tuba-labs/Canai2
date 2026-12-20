@@ -1,0 +1,20 @@
+ticketId: "CA-261220-KFM7EG"
+id: "f8a2a462-ff5a-4148-8a3f-bfd5274256c6"
+successfullyCalled: true
+timestamp: "2026-12-20T17:40:17.4929445Z"
+tokenUse:
+  inputTokens: 115300
+  cachedInputTokens: 97745
+  outputTokens: 476
+sessionId: "01a29489-e505-74f2-bcd0-ae6098dc2d37"
+timing:
+  elapsedMs: 23000
+  testMs: 0
+  commandMs: 886
+  modelMs: 17113
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.19857800"
