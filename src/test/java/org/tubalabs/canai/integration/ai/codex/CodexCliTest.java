@@ -24,6 +24,31 @@ import org.tubalabs.canai.integration.ai.McpConnection;
 
 class CodexCliTest {
   @Test
+  void confinesMatrixMaintenanceToStagingAndReleaseDownloads(@TempDir Path directory) {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final HarnessRequest request = new HarnessRequest(new EngineChoice("codex", null, null),
+        "fixture", directory.resolve("workspace"), directory, HarnessRequest.Access.MATRIX_SDK);
+    final ProcessBuilder process = cli.process(request, directory.resolve("reply"), List.of());
+    assertThat(process.command()).contains("--ephemeral", "--strict-config", "--ignore-rules",
+        "--ignore-user-config", "--skip-git-repo-check", "approval_policy='never'",
+        "default_permissions='matrix'", "features.network_proxy=true",
+        "permissions.matrix.network.enabled=true", "mcp_servers={}", "features.apps=false",
+        "permissions.matrix.filesystem={':minimal'='read',':workspace_roots'='write'}")
+        .doesNotContain("--sandbox", "--approve-for-me", "--add-dir");
+    assertThat(process.command().toString()).contains("registry.npmjs.org", "github.com",
+        "release-assets.githubusercontent.com").doesNotContain(":root", "'*'='allow'");
+    process.environment().put("CANAI_MATRIX_TOKEN", "secret");
+    process.environment().put("NODE_OPTIONS", "secret");
+    CodexSdkSandbox.isolate(process);
+    assertThat(process.environment()).doesNotContainKeys("CANAI_MATRIX_TOKEN", "NODE_OPTIONS",
+        "CANAI_RUNTIME_DIR", McpConnection.TOKEN_ENV, "CANAI_REPORT_DIR");
+    assertThatThrownBy(() -> request.withMcp(new McpConnection(
+        URI.create("http://localhost/mcp"), "secret", () -> {})))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void configuresOneBoardForResumedAndForkedRunsWithoutLeakingSecrets(@TempDir Path directory)
       throws Exception {
     final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),

@@ -21,6 +21,10 @@ public record HarnessRequest(
     @NonNull Optional<McpConnection> mcp,
     @NonNull Operation operation) {
   public HarnessRequest {
+    if (access == Access.MATRIX_SDK && (operation != Operation.PROMPT || thread.isPresent()
+        || responseText.isPresent() || mcp.isPresent() || !"codex".equals(choice.harness()))) {
+      throw new IllegalArgumentException("SDK maintenance requires a fresh, standalone Codex run.");
+    }
     if (operation == Operation.IMPLEMENTATION && (access != Access.WORKSPACE_WRITE
         || runDirectory.toAbsolutePath().normalize().startsWith(workspace.toAbsolutePath()
             .normalize()))) {
@@ -91,7 +95,7 @@ public record HarnessRequest(
   }
 
   public enum Access {
-    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP
+    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP, MATRIX_SDK
   }
 
   /** Ordered, provisional text. A different message ID starts a new candidate response. */

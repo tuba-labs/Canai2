@@ -258,6 +258,16 @@
           <div class="settings-row" id="matrix-connect" th:if="${board != null}" hidden>
             <span class="settings-label">Connection</span>
             <div class="settings-control">
+              <div id="matrix-sdk" th:attr="data-url=|${path}/matrix/sdk|" hidden>
+                <p class="settings-note field-error" role="alert" hidden></p>
+                <button id="matrix-install" type="button" class="secondary-action" disabled
+                        aria-describedby="matrix-sdk-help">Install with Codex</button>
+                <p id="matrix-sdk-help" class="settings-note">
+                  Installs encryption support for all boards. Codex has no access to Matrix sessions.
+                </p>
+                <progress max="100" aria-label="Matrix SDK installation" hidden></progress>
+                <p class="settings-note" role="status"></p>
+              </div>
               <button type="submit" class="primary-action" name="choice" value="CONNECT" disabled>Connect</button>
               <p class="settings-note">Checks sign-in and room access, then saves the destination and subscriptions.</p>
             </div>
@@ -370,6 +380,7 @@
         <input type="hidden" name="revision" th:value="${selected.revision}">
       </form>
       <script type="module" th:src="@{/notification-settings.js}"></script>
+      <script type="module" th:if="${board != null}" th:src="@{/matrix-sdk.js}"></script>
     </th:block>
   </div>
 </main>

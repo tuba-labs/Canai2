@@ -22,9 +22,10 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
 @RequiredArgsConstructor
-final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery {
+final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery, MatrixSdkVerifier {
   private static final List<String> SCRIPTS = List.of(
-      "send.cjs", "connect.cjs", "api.cjs", "crypto.cjs", "devices.cjs", "state.cjs");
+      "send.cjs", "connect.cjs", "api.cjs", "crypto.cjs", "devices.cjs", "state.cjs",
+      "verify.cjs");
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
   private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
@@ -79,6 +80,18 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery 
     }
   }
 
+  @Override
+  public boolean loads(Path sdk) {
+    try {
+      return launch(sdk.getParent(), "verify.cjs", sdk.toString(), Boolean.class, false);
+    } catch (final IOException failure) {
+      return false;
+    } catch (final InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+  }
+
   private <T> T launch(Path root, String script, Object request, Class<T> type, T timeout)
       throws IOException, InterruptedException {
     final Path scripts = Files.createTempDirectory(root, "client-");
@@ -94,6 +107,8 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery 
       builder.environment().keySet().removeIf(name ->
           !List.of("PATH", "SYSTEMROOT", "TMP", "TEMP", "NODE_EXTRA_CA_CERTS")
               .contains(name.toUpperCase(Locale.ROOT)));
+      builder.environment().put("CANAI_MATRIX_ROOT",
+          runtime.path().resolve("notifications/matrix").toString());
       return exchange(builder.start(), request, type, timeout);
     } finally {
       for (final String name : SCRIPTS) {

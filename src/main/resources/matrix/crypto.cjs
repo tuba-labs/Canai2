@@ -1,12 +1,27 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const {Failure, ensure} = require('./state.cjs');
 const {inventory, trustedRecipients, missingSessions} = require('./devices.cjs');
 
-function sdk() {
+function sdk(directory) {
   try {
-    ensure(require('@matrix-org/matrix-sdk-crypto-nodejs/package.json').version === '0.8.0', 'SETUP');
-    return require('@matrix-org/matrix-sdk-crypto-nodejs');
+    ensure(Number(process.versions.node.split('.')[0]) >= 24, 'SETUP');
+    const root = process.env.CANAI_MATRIX_ROOT;
+    const managed = root && path.join(root, 'sdk');
+    const name = directory || (managed && fs.existsSync(managed)
+      ? managed : '@matrix-org/matrix-sdk-crypto-nodejs');
+    const metadata = require(name + '/package.json');
+    ensure(metadata.name === '@matrix-org/matrix-sdk-crypto-nodejs'
+      && metadata.version === '0.8.0', 'SETUP');
+    const entryPoint = path.isAbsolute(name) ? path.join(name, 'index.js') : name;
+    const lib = require(entryPoint);
+    const entry = require.cache[require.resolve(entryPoint)];
+    ensure(entry.children.some(child => child.filename.endsWith('.node')
+      && path.dirname(child.filename) === path.dirname(entry.filename)), 'SETUP');
+    ensure(typeof lib.OlmMachine?.initialize === 'function' && lib.getVersions(), 'SETUP');
+    return lib;
   } catch {
     throw new Failure('SETUP');
   }
