@@ -41,7 +41,11 @@ public interface MemorySuggestionService {
 
   List<MemoryReview> pending(TicketId ticket) throws IOException;
 
-  Map<TicketId, Counts> counts() throws IOException;
+  ReviewCounts reviewCounts() throws IOException;
+
+  default Map<TicketId, Counts> counts() throws IOException {
+    return reviewCounts().byTicket();
+  }
 
   List<MemorySuggestionDbo> history() throws IOException;
 
@@ -60,6 +64,9 @@ public interface MemorySuggestionService {
 
   void accept(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
       throws IOException;
+
+  record ReviewCounts(int pending, Map<TicketId, Counts> byTicket) {
+  }
 
   record Counts(int reviewed, int total) {
     public static final Counts NONE = new Counts(0, 0);

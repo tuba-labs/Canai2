@@ -23,7 +23,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 final class RepositoryMemorySuggestionService implements MemorySuggestionService {
   private final MemorySuggestionFiles files;
   private final MemoryService approved;
-  private Map<TicketId, Counts> counts;
+  private ReviewCounts counts;
 
   @Override
   public synchronized KnowledgeSnapshot snapshot() throws IOException {
@@ -101,14 +101,18 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
-  public synchronized Map<TicketId, Counts> counts() throws IOException {
+  public synchronized ReviewCounts reviewCounts() throws IOException {
     if (counts == null) {
       final Map<TicketId, Counts> totals = new HashMap<>();
+      int pending = 0;
       for (final MemorySuggestionDbo item : files.list()) {
+        if (item.decision().isEmpty()) {
+          pending++;
+        }
         item.ticket().ifPresent(ticket -> totals.merge(ticket,
             new Counts(item.decision().isPresent() ? 1 : 0, 1), Counts::plus));
       }
-      counts = Map.copyOf(totals);
+      counts = new ReviewCounts(pending, Map.copyOf(totals));
     }
     return counts;
   }
