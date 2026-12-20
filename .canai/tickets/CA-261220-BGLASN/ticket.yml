@@ -1,10 +1,9 @@
 id: "CA-261220-BGLASN"
-version: 5
+version: 6
 title: "Fix false prerequisite failures after refactoring and allow reviewed recovery\
   \ of blocked tickets"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T18:21:57.6844469Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

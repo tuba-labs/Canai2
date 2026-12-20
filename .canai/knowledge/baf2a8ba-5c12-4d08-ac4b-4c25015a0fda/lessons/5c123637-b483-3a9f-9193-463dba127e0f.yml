@@ -1,0 +1,23 @@
+entryId: "5c123637-b483-3a9f-9193-463dba127e0f"
+summary: "Distinguish overlapping Git edits, relocation and prerequisite rollback\
+  \ during replay"
+content: "Replaying a verified merge against a descendant with the original testing\
+  \ base can produce add/add conflicts when the descendant edits a file introduced\
+  \ by that merge. Verify ancestry first. Separate synthetic conflict paths from cleanly\
+  \ replayable differences. Check disappearing and emptied files independently, including\
+  \ cleanly replayable paths alongside conflicts. A surviving pathname alone can conceal\
+  \ an empty-file rollback.\n\nFor relocation, compare newly added content with the\
+  \ original declaration or exact file move. A matching declaration name alone leaves\
+  \ uncertainty. Bind reviewed comparisons to the prerequisite revision, reviewed\
+  \ ancestry and the full-index diff of affected paths including replacement destinations.\
+  \ Recompute this evidence for descendants. Exercise changed destinations, unrelated\
+  \ testing commits, external reversions and divergent testing bases in isolated Git\
+  \ repositories. Test durable approval, concurrent submissions and correction attempts\
+  \ independently in the workflow fixtures."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-BGLASN"
+  exchange: "baf2a8ba-5c12-4d08-ac4b-4c25015a0fda"
+  source: "5b0ded80f013d4dd59cf2c3dbd14e72127adf313"
+revision: "baf2a8ba-5c12-4d08-ac4b-4c25015a0fda"

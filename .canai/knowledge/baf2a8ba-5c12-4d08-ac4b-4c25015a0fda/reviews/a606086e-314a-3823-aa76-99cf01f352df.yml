@@ -1,0 +1,26 @@
+id: "a606086e-314a-3823-aa76-99cf01f352df"
+sequence: 14
+ticket: "CA-261220-BGLASN"
+proposal: !<update>
+  filename: "4220102c-942c-33c4-89b7-ab84b4db7cc1.md"
+  addCategories: []
+  removeCategories: []
+  content: "Depends on records direct prerequisites. A Ready ticket waits without\
+    \ occupying a worker until every prerequisite has a verified change present on\
+    \ testing. Completion alone is insufficient. Failure, cancellation, rework or\
+    \ reversal blocks dependent work and displays a recovery action. Independent tickets\
+    \ remain eligible.\n\nRecognize surviving prerequisite changes after overlapping\
+    \ edits or relocation when evidence is sufficient. For ambiguous changes, preserve\
+    \ the workflow step and implementation while displaying the affected prerequisite,\
+    \ revisions, files and diff. Approval applies only to the reviewed prerequisite\
+    \ revision and matching changes, including after publication and unrelated testing\
+    \ updates. Returning to implementation preserves the work and supplies the review\
+    \ evidence and feedback for correction. Neither action overrides confirmed rollback,\
+    \ missing changes, failed manual tests, cancellation or unavailable Git evidence."
+origin:
+  ticketId: "CA-261220-BGLASN"
+  exchange: "baf2a8ba-5c12-4d08-ac4b-4c25015a0fda"
+  source: "5b0ded80f013d4dd59cf2c3dbd14e72127adf313"
+summary: "Ready tickets wait for verified prerequisites and support scoped review\
+  \ of ambiguous changes"
+entryId: "39688751-9c4e-3438-b0da-6f0b36c8c784"
