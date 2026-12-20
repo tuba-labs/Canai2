@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -90,22 +91,48 @@ class InvestigationController {
   @PostMapping("/archive")
   String archiveSelected(@ModelAttribute("board") BoardBaseDbo board,
       @RequestParam(defaultValue = "") List<String> selected, RedirectAttributes redirect) {
+    return applySelection(board, selected, SelectionAction.ARCHIVE, redirect);
+  }
+
+  @PostMapping("/trash")
+  String trashSelected(@ModelAttribute("board") BoardBaseDbo board,
+      @RequestParam(defaultValue = "") List<String> selected, RedirectAttributes redirect) {
+    return applySelection(board, selected, SelectionAction.TRASH, redirect);
+  }
+
+  private enum SelectionAction {
+    ARCHIVE, TRASH
+  }
+
+  private String applySelection(BoardBaseDbo board, List<String> selected, SelectionAction action,
+      RedirectAttributes redirect) {
+    final List<UUID> trashed = new ArrayList<>();
+    final String verb = action == SelectionAction.TRASH ? "trash" : "archive";
     int skipped = 0;
     int failed = 0;
     for (final InvestigationSelection check : InvestigationSelection.parse(selected)) {
       try {
-        investigations.room(board, check.id()).archive(check.revision());
+        final InvestigationRoom room = investigations.room(board, check.id());
+        if (action == SelectionAction.TRASH) {
+          room.trash(check.revision());
+          trashed.add(check.id());
+        } else {
+          room.archive(check.revision());
+        }
       } catch (final InvestigationConflict | NoSuchElementException e) {
         skipped++;
       } catch (final IOException e) {
-        log.error("Could not archive investigation {} on board {}", check.id(), board.id(), e);
+        log.error("Could not {} investigation {} on board {}", verb, check.id(), board.id(), e);
         failed++;
       }
+    }
+    if (!trashed.isEmpty()) {
+      redirect.addFlashAttribute("trashedInvestigations", trashed);
     }
     if (skipped + failed > 0) {
       final String changed = skipped == 0 ? "" : "Skipped " + skipped
           + " changed, running or missing " + noun(skipped) + ". ";
-      final String unavailable = failed == 0 ? "" : "Could not archive " + failed
+      final String unavailable = failed == 0 ? "" : "Could not " + verb + " " + failed
           + " " + noun(failed) + ". Check the application log.";
       redirect.addFlashAttribute("ticketActionError", (changed + unavailable).strip());
     }

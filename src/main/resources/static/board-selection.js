@@ -57,7 +57,9 @@ export function setupTicketSelection(board) {
   board.addEventListener("submit", event => {
     if (!event.target.closest(".selection-menu")) return;
     const checked = event.target.closest(".lane").querySelectorAll(checkbox + ":checked");
-    if (!checked.length || (event.submitter?.value === "DELETE" && !confirmDeletion(checked))) {
+    const action = event.submitter?.value;
+    if (!checked.length || (action === "DELETE" && !confirmDeletion(checked))
+        || (action === "TRASH" && !confirmTrash(checked))) {
       event.preventDefault();
     }
   });
@@ -65,16 +67,31 @@ export function setupTicketSelection(board) {
   return restore;
 }
 
+function selectionPreview(checked, describe) {
+  const preview = Array.from(checked).slice(0, 5).map(describe);
+  if (checked.length > preview.length) preview.push(`… and ${checked.length - preview.length} more`);
+  return preview.join("\n");
+}
+
+function confirmTrash(checked) {
+  const count = checked.length;
+  const noun = count === 1 ? "investigation" : "investigations";
+  const preview = selectionPreview(checked, box =>
+    box.closest(".investigation-choice")?.querySelector("strong")?.textContent.trim()
+      || box.value.split(":")[0]);
+  return confirm(`Delete ${count} selected ${noun}, including all messages and files? `
+    + "Created tickets will remain.\n\n" + preview);
+}
+
 function confirmDeletion(checked) {
   const count = checked.length;
   const tickets = count === 1 ? "ticket" : "tickets";
-  const preview = Array.from(checked).slice(0, 5).map(box => {
+  const preview = selectionPreview(checked, box => {
     const title = box.closest(".ticket-card")?.querySelector("h3")?.textContent.trim();
     return title ? `${selectionKey(box)} · ${title}` : selectionKey(box);
   });
-  if (count > preview.length) preview.push(`… and ${count - preview.length} more`);
   return confirm(`Delete ${count} selected To do ${tickets} from the board, `
-    + "including attachments and history?\n\n" + preview.join("\n"));
+    + "including attachments and history?\n\n" + preview);
 }
 
 function updateButton(lane) {
