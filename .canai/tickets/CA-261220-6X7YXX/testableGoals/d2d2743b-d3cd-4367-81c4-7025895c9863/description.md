@@ -1,0 +1,1 @@
+A user can enable or disable GitHub Pages publishing and change the optional ticket details setting independently of notification destinations. Saving general board settings preserves these choices.

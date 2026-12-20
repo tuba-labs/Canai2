@@ -1,0 +1,1 @@
+The combined page follows the existing settings layout conventions, remains usable on narrow screens and clearly distinguishes public publishing from private alerts.

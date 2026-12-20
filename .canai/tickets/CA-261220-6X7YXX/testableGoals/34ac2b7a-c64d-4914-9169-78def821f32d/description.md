@@ -1,0 +1,1 @@
+Public publishing remains disabled by default and requires explicit board-level consent. Invalid GitHub repositories and conflicting gh-pages branch configurations produce actionable validation errors.
