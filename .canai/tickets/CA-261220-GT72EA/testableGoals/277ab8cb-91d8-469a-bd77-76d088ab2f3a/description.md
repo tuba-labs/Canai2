@@ -1,0 +1,1 @@
+Publish a new blog article and verify that GitHub Actions rebuilds the website and automatically includes the article on the homepage without modifying editable homepage sources.

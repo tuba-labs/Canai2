@@ -1,0 +1,22 @@
+id: "17d2fe7a-abb0-321d-a42d-2471a628e0ac"
+sequence: 58
+ticket: "CA-261220-ZSRQXY"
+proposal: !<create>
+  filename: "f5b2d088-2652-32a8-b756-94893fab7fd3.md"
+  categories:
+  - "workflow"
+  content: "Allow a dedicated Matrix sender with access to exactly one room to connect.\
+    \ Check authenticated account and device, selected room state, joined membership,\
+    \ event-specific posting rights and encryption without listing rooms, joining\
+    \ or sending messages. Distinguish denied state access, unknown rooms and missing\
+    \ membership. Require explicit plaintext consent and refuse a downgrade after\
+    \ encryption has been observed, including when reconnecting with another device.\
+    \ Preserve existing destinations and saved sessions on failure. Attempt to retire\
+    \ only a newly created password-login device."
+origin:
+  ticketId: "CA-261220-ZSRQXY"
+  exchange: "b201a2af-05b5-478d-a8dc-d29b335ddab6"
+  source: "a83d9a2625fca950757ba45a9aec4c024095b0f1"
+summary: "Matrix connection checks require access only to the selected room and preserve\
+  \ working destinations on failure."
+entryId: "ae07a779-3ee1-372c-83c6-0a00b5980621"

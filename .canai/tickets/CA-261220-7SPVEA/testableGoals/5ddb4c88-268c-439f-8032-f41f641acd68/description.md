@@ -1,0 +1,1 @@
+Existing installation and refresh actions retain their behavior and availability rules.

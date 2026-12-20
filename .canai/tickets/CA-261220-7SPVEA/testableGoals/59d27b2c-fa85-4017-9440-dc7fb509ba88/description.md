@@ -1,0 +1,1 @@
+Checking the status again updates the displayed state and commit correctly, while preserving any diagnostic messages.

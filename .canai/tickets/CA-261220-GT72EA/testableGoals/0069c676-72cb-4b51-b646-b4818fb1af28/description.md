@@ -1,0 +1,1 @@
+Replace a partial installation and verify that missing generated files are created, conflicting generated files are replaced and unrelated files remain unchanged.

@@ -1,0 +1,1 @@
+The missing configuration warning explains that independently launched Codex sessions use this configuration and that Canai-managed runs and ticket processing remain unaffected.

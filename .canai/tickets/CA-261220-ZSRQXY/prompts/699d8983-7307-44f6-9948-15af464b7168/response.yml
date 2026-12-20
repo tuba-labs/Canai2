@@ -1,0 +1,20 @@
+ticketId: "CA-261220-ZSRQXY"
+id: "699d8983-7307-44f6-9948-15af464b7168"
+successfullyCalled: true
+timestamp: "2026-12-20T17:03:52.79789Z"
+tokenUse:
+  inputTokens: 91310
+  cachedInputTokens: 74112
+  outputTokens: 383
+sessionId: "01a29468-8d3b-7ff2-8dbb-d5358005caf1"
+timing:
+  elapsedMs: 23466
+  testMs: 0
+  commandMs: 722
+  modelMs: 17272
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.18254880"

@@ -1,0 +1,1 @@
+Delete on ticket in ticket board should be a button besides ready with a popup to confirm.

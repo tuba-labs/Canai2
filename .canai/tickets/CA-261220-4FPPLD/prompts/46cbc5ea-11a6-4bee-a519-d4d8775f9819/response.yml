@@ -1,0 +1,20 @@
+ticketId: "CA-261220-4FPPLD"
+id: "46cbc5ea-11a6-4bee-a519-d4d8775f9819"
+successfullyCalled: true
+timestamp: "2026-12-20T17:07:06.1690101Z"
+tokenUse:
+  inputTokens: 18971931
+  cachedInputTokens: 18789324
+  outputTokens: 43958
+sessionId: "01a2944b-bb24-7ca2-963a-45c7706883a2"
+timing:
+  elapsedMs: 2105592
+  testMs: 718767
+  commandMs: 80373
+  modelMs: 1231657
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "10.73490560"

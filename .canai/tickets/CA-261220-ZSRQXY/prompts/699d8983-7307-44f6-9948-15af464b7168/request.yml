@@ -1,0 +1,10 @@
+ticketId: "CA-261220-ZSRQXY"
+id: "699d8983-7307-44f6-9948-15af464b7168"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-20T17:03:29.2257811Z"
+contextRevision: "544882469854a7f0dfef53685b5216cb9bf280cf"

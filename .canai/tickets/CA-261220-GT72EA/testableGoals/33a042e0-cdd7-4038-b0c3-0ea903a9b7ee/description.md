@@ -1,0 +1,1 @@
+Verify that the generated homepage displays correctly on desktop and mobile, exposes only public article information and uses working links for both project and owner Pages sites.

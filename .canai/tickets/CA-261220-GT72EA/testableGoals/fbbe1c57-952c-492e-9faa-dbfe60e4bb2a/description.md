@@ -1,0 +1,1 @@
+Verify that installation, replacement, unchanged results and repeated failures provide visible feedback, including actionable permission and branch protection errors without exposing credentials.

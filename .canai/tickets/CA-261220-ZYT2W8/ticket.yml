@@ -1,0 +1,21 @@
+id: "CA-261220-ZYT2W8"
+version: 1
+title: "Delete link should be button"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T16:41:09.0485374Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

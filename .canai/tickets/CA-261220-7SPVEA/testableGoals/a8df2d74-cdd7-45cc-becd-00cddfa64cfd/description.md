@@ -1,0 +1,1 @@
+When no revision is available, no empty commit label or previous revision remains visible.

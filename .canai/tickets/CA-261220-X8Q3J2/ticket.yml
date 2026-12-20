@@ -1,0 +1,21 @@
+id: "CA-261220-X8Q3J2"
+version: 2
+title: "Count on column header"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T16:39:38.103959Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

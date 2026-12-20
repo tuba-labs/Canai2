@@ -1,0 +1,23 @@
+entryId: "8631c3e1-2b03-32ef-a802-ef0d87bce68c"
+summary: "Verify Matrix login and delivery through a private HTTPS endpoint and a\
+  \ separate recipient device."
+content: "Exercise the JVM login adapter through a local HTTPS endpoint with a trusted\
+  \ private CA, custom port and multi-segment path prefix. Assert exact request paths\
+  \ and methods. Ktor resources can supply a relative encoded path, so concatenating\
+  \ the prefix directly can omit a separator. Test hostname mismatch, untrusted certificates\
+  \ and credential-bearing redirects independently. Assert that connection validation\
+  \ never starts sync, lists rooms, joins or posts. Check the raw encryption algorithm\
+  \ before decoding state into Trixnity models because EncryptionEventContent defaults\
+  \ an omitted algorithm to Megolm. Test missing and unsupported algorithms separately.\
+  \ After password login, confirm the device is fresh, restart the application and\
+  \ verify delivery without the password. Persist the encryption observation during\
+  \ setup and test reconnect with a different device. For encrypted delivery, inspect\
+  \ raw event types and decrypt with an independent recipient device. Verify the trust\
+  \ configuration of each transport used by setup and delivery."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-ZSRQXY"
+  exchange: "b201a2af-05b5-478d-a8dc-d29b335ddab6"
+  source: "a83d9a2625fca950757ba45a9aec4c024095b0f1"
+revision: "b201a2af-05b5-478d-a8dc-d29b335ddab6"

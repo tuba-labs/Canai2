@@ -1,0 +1,1 @@
+The revised status remains readable on desktop and narrow screens without overlapping or overflowing adjacent controls.

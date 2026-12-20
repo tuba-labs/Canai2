@@ -1,0 +1,19 @@
+id: "c3d9cb8e-7603-35b6-b06f-f0761ca2b1ff"
+sequence: 59
+ticket: "CA-261220-4FPPLD"
+proposal: !<create>
+  filename: "ba63c38c-9153-378d-816b-c13ddc2ae11c.md"
+  categories:
+  - "workflow"
+  content: "A Matrix sender's encryption identity belongs to its device. Token replacement\
+    \ on the same device preserves encryption state, trust decisions and delivery\
+    \ history across rooms. When an existing encryption store cannot be safely imported\
+    \ or recovered, retain the original credentials and state and require explicit\
+    \ reconnect with a fresh device. Never silently create replacement keys under\
+    \ an existing device ID or allow plaintext because encryption evidence disappeared."
+origin:
+  ticketId: "CA-261220-4FPPLD"
+  exchange: "46cbc5ea-11a6-4bee-a519-d4d8775f9819"
+  source: "bb57cf9cbea433340305e1d64d006369d17fbffd"
+summary: "Preserve existing Matrix sender identities during client transitions."
+entryId: "ee928ecc-ce05-31ea-9228-fdc950196917"
