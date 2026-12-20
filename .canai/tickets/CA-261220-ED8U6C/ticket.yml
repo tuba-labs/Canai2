@@ -1,10 +1,9 @@
 id: "CA-261220-ED8U6C"
-version: 5
+version: 6
 title: "Remove prerequisite content replay and allow dependent tickets to freely modify\
   \ earlier implementations"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T19:57:19.503961Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

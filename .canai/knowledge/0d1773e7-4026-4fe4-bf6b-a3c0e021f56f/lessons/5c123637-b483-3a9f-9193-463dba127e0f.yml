@@ -1,0 +1,21 @@
+entryId: "5c123637-b483-3a9f-9193-463dba127e0f"
+summary: "Test prerequisite ancestry separately from merge content verification"
+content: "Replaying a prerequisite patch against its descendants can classify legitimate\
+  \ edits, moves and deletions as rollbacks. Validate the verified checkpoint against\
+  \ its recorded testing base and current testing ancestry. Check workspace pins against\
+  \ those validated checkpoints, preserving the distinction between an outdated base,\
+  \ divergent history and unavailable evidence. Keep ordinary merge-tree verification\
+  \ at the merge and publication boundaries.\n\nUse isolated Git repositories to exercise\
+  \ modified, relocated, emptied and deleted files and external content-only reverts.\
+  \ Exercise recovery separately with a persisted implementation source, no merge\
+  \ target, intervening testing commits and preserved report and prompt exchanges.\
+  \ Confirm that the next scheduler pass reaches manual testing without another implementation.\
+  \ Verify old correction feedback and workspace selection independently from dependency\
+  \ eligibility."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-ED8U6C"
+  exchange: "0d1773e7-4026-4fe4-bf6b-a3c0e021f56f"
+  source: "7506ba34aa0b502d6180ce761d86560bf3715d96"
+revision: "0d1773e7-4026-4fe4-bf6b-a3c0e021f56f"
