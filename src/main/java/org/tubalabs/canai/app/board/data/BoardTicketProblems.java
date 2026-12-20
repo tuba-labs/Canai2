@@ -17,6 +17,8 @@ import org.tubalabs.canai.problems.ProblemProvider;
 @Component
 @RequiredArgsConstructor
 public class BoardTicketProblems implements ProblemProvider {
+  public static final String KNOWLEDGE_UNAVAILABLE = "knowledge/categories";
+
   private final BoardBaseService boards;
   private final BoardMemoryManager memories;
   private final BoardTicketManager tickets;
@@ -47,11 +49,15 @@ public class BoardTicketProblems implements ProblemProvider {
     try {
       problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
     } catch (final UncheckedIOException e) {
-      problems.add(new Problem("knowledge/categories", "Knowledge categories are unavailable.",
+      problems.add(new Problem(KNOWLEDGE_UNAVAILABLE, "Knowledge categories are unavailable.",
           ProblemLevel.WARN));
     }
     synchronization.flatMap(sync -> sync.problem(board)).ifPresent(problems::add);
     return List.copyOf(problems);
+  }
+
+  public boolean historyChecked(BoardBaseDbo board) {
+    return synchronization.map(sync -> sync.checked(board)).orElse(true);
   }
 
   private static Problem scoped(BoardBaseDbo board, Problem problem) {

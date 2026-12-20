@@ -62,7 +62,7 @@ class NotificationSettingsController {
           .addObject("selected", selected.orElse(null))
           .addObject("item", selected.map(View::destination).orElseGet(() ->
               new Destination(UUID.randomUUID(), "", "", false,
-                  new Subscriptions(false, false, false, false, false, false))));
+                  Subscriptions.builder().build())));
     } catch (final IOException failure) {
       return page.addObject("readFailed", true).addObject("notificationError",
           "Check local notification settings and storage.");
@@ -121,9 +121,20 @@ class NotificationSettingsController {
   private static Destination input(UUID id, Map<String, String> fields) {
     return new Destination(id, fields.getOrDefault("name", "").strip(),
         fields.getOrDefault("provider", ""), fields.containsKey("enabled"),
-        new Subscriptions(fields.containsKey("publication"), fields.containsKey("approval"),
-            fields.containsKey("rejection"), fields.containsKey("resubmission"),
-            fields.containsKey("withdrawal"), fields.containsKey("hookFailure")));
+        Subscriptions.builder()
+            .publication(fields.containsKey("publication"))
+            .approval(fields.containsKey("approval"))
+            .rejection(fields.containsKey("rejection"))
+            .resubmission(fields.containsKey("resubmission"))
+            .withdrawal(fields.containsKey("withdrawal"))
+            .hookFailure(fields.containsKey("hookFailure"))
+            .needsInput(fields.containsKey("needsInput"))
+            .manualTest(fields.containsKey("manualTest"))
+            .executionFailure(fields.containsKey("executionFailure"))
+            .ticketClosed(fields.containsKey("ticketClosed"))
+            .investigationAnswer(fields.containsKey("investigationAnswer"))
+            .boardProblem(fields.containsKey("boardProblem")).build(),
+        fields.getOrDefault("canaiUrl", ""));
   }
 
   private Scope scope(String id) throws IOException {

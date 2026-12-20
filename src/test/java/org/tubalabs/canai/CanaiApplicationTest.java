@@ -86,6 +86,7 @@ class CanaiApplicationTest {
     assertThat(schedule.getScheduledTasks()).extracting(Object::toString).containsExactlyInAnyOrder(
         "org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll",
         "org.tubalabs.canai.app.notification.delivery.NotificationSchedule.poll",
+        "org.tubalabs.canai.app.notification.problems.ProblemSchedule.poll",
         "org.tubalabs.canai.app.report.ReportSchedule.publish",
         "org.tubalabs.canai.app.board.data.BoardTicketMaintenance.dispatch",
         "org.tubalabs.canai.http.BoardOverviewCache.refresh",

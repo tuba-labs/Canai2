@@ -24,14 +24,17 @@ final class SlackMessage {
 
     final String title = plain(message.title(), 512);
     final String status = plain(message.status(), 80);
-    final String excerpt = plain(message.excerpt(), 240);
+    final Optional<String> canai = message.canaiLink();
+    final String excerpt = canai.isPresent() ? "" : plain(message.excerpt(), 240);
     final String text = title + " · " + status + (excerpt.isBlank() ? "" : "\n" + excerpt);
-    if (message.article().isEmpty()) {
+    final Optional<String> url = message.article().map(URI::toASCIIString).or(() -> canai);
+    if (url.isEmpty()) {
       body.put("text", text);
       return body;
     }
 
-    final String link = escape(message.article().orElseThrow().toASCIIString());
+    final String link = escape(url.orElseThrow());
+    final String action = canai.isPresent() ? "Open in Canai" : "Read the article";
     body.put("text", text + "\n" + link);
     final List<Map<String, Object>> blocks = new ArrayList<>();
     blocks.add(Map.of("type", title.length() <= 150 ? "header" : "section", "text", label(title)));
@@ -40,9 +43,9 @@ final class SlackMessage {
       blocks.add(Map.of("type", "section", "text", label(excerpt)));
     }
     blocks.add(Map.of("type", "section", "text", Map.of("type", "mrkdwn",
-        "verbatim", true, "text", "<" + link + "|Read the article>")));
-    message.screenshot().map(URI::toASCIIString).ifPresent(url -> blocks.add(Map.of(
-        "type", "image", "image_url", url, "alt_text", "Screenshot from the article")));
+        "verbatim", true, "text", "<" + link + "|" + action + ">")));
+    message.screenshot().map(URI::toASCIIString).ifPresent(image -> blocks.add(Map.of(
+        "type", "image", "image_url", image, "alt_text", "Screenshot from the article")));
     body.put("blocks", blocks);
     return body;
   }

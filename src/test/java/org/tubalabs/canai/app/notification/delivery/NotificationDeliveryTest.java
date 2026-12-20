@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.BlogAnnouncements;
 import org.tubalabs.canai.app.notification.NotificationEvents;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.delivery.RecordingProvider.Call;
 import org.tubalabs.canai.app.notification.settings.Destination;
@@ -26,7 +27,6 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
-import org.tubalabs.canai.app.report.ReportOutbox;
 import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
@@ -246,8 +246,7 @@ class NotificationDeliveryTest {
     settings.save("team", new Destination(id, "Operations", provider.id(), true, privateOnly),
         Optional.empty(), ACCESS, false);
     final NotificationQueue queue = new NotificationQueue(settings, deliveries);
-    final NotificationEvents events = new NotificationEvents(queue, listener,
-        mock(ReportOutbox.class), problems);
+    final OperationalAlerts events = new OperationalAlerts(settings, queue, problems);
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final HookProblems hooks = new HookProblems(runtime,
         new YamlSettingsStore(RepositoryYaml.builder().build()), event ->

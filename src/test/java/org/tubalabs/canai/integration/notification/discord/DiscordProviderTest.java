@@ -68,6 +68,30 @@ class DiscordProviderTest {
         .isEqualTo(POST.screenshot().orElseThrow().toString());
   }
 
+  @ParameterizedTest
+  @CsvSource({"NEEDS_INPUT,Needs human input,Needs human input",
+      "MANUAL_TEST,Ready for manual testing,Ready for manual testing · iteration 2",
+      "EXECUTION_FAILURE,Execution failure,Invalid AI reply",
+      "TICKET_CLOSED,Ticket closed,Ticket cancelled",
+      "INVESTIGATION_ANSWER,Investigation answer available,Answer available · turn 3",
+      "BOARD_PROBLEM,New board problem,Synchronization needs attention"})
+  void rendersStandaloneAlertsWithTheirSpecificOutcomeAndIntactLink(Event event, String label,
+      String status) throws IOException {
+    final String link = "https://host.example/canai_app/r/team_one/problems";
+    final Notification alert = new Notification(event, "Team board · Reference", status, link,
+        Optional.empty(), Optional.empty());
+    discord.reply(200, "{\"id\":\"1\"}");
+    assertThat(provider.send(ACCESS, KEY, alert, Optional.empty()))
+        .isEqualTo(Result.delivered("1"));
+    final JsonNode body = discord.body(0);
+    assertThat(body.has("message_reference")).isFalse();
+    final JsonNode embed = body.at("/embeds/0");
+    assertThat(embed.at("/author/name").asText()).isEqualTo("Canai · " + label);
+    assertThat(embed.path("title").asText()).isEqualTo(alert.title());
+    assertThat(embed.at("/footer/text").asText()).isEqualTo(status);
+    assertThat(embed.path("description").asText()).isEqualTo("[Open in Canai](" + link + ")");
+  }
+
   @Test
   void truncatesWithoutSplittingUnicodeOrAllowingMentions() throws IOException {
     final String mentions = "@everyone @here <@123> <@!123> <@&456> [link](https://bad.test)";

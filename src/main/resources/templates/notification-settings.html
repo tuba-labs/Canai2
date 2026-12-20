@@ -112,13 +112,59 @@
               <p class="settings-note">Announcements wait for the updated article on GitHub Pages.</p>
             </div>
           </div>
+        </section>
+        <section class="settings-group" aria-labelledby="private-alerts">
+          <h2 id="private-alerts">Private alerts</h2>
+          <p class="settings-note">
+            Use a private destination. Alerts include the board name and relevant IDs.
+            Canai sends them even when your browser is closed.
+          </p>
           <div class="settings-row">
-            <span class="settings-label">Private alerts</span>
+            <span class="settings-label">Tickets</span>
             <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="needsInput" th:checked="${item.events.needsInput}"> Needs human input
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="manualTest" th:checked="${item.events.manualTest}"> Ready for manual testing
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="executionFailure" th:checked="${item.events.executionFailure}"> Execution failed or invalid reply
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="ticketClosed" th:checked="${item.events.ticketClosed}"> Ticket closed
+              </label>
+              <p class="settings-note">Includes completed, cancelled and withdrawn tickets.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Investigations</span>
+            <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="investigationAnswer" th:checked="${item.events.investigationAnswer}"> Answer available
+              </label>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Board</span>
+            <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="boardProblem" th:checked="${item.events.boardProblem}"> New board problem
+              </label>
               <label class="settings-toggle">
                 <input type="checkbox" name="hookFailure" th:checked="${item.events.hookFailure}"> Stage hook failure
               </label>
-              <p class="settings-note">Includes board and ticket IDs. Select only for private destinations.</p>
+              <p class="settings-note">Notification delivery problems stay in Canai.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="canaiUrl">Canai URL</label>
+            <div class="settings-control">
+              <input id="canaiUrl" name="canaiUrl" type="url" maxlength="512"
+                     placeholder="https://canai.example.org" th:value="${item.canaiUrl}">
+              <p class="settings-note">
+                Optional. Use the address recipients can open, without credentials or query parameters.
+              </p>
             </div>
           </div>
         </section>

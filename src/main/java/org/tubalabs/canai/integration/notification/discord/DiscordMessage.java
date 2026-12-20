@@ -23,7 +23,8 @@ final class DiscordMessage {
 
     final ObjectNode embed = body.putArray("embeds").addObject();
     embed.put("title", plain(message.title(), 256));
-    embed.put("description", plain(message.excerpt(), 1024));
+    embed.put("description", message.canaiLink().map(url -> "[Open in Canai](" + url + ")")
+        .orElseGet(() -> plain(message.excerpt(), 1024)));
     embed.put("color", color(message.event()));
     embed.putObject("author").put("name", "Canai · " + label(message.event()));
     embed.putObject("footer").put("text", plain(message.status(), 256));
@@ -42,6 +43,12 @@ final class DiscordMessage {
       case RESUBMISSION -> "Resubmission";
       case WITHDRAWAL -> "Withdrawal";
       case HOOK_FAILURE -> "Action required";
+      case NEEDS_INPUT -> "Needs human input";
+      case MANUAL_TEST -> "Ready for manual testing";
+      case EXECUTION_FAILURE -> "Execution failure";
+      case TICKET_CLOSED -> "Ticket closed";
+      case INVESTIGATION_ANSWER -> "Investigation answer available";
+      case BOARD_PROBLEM -> "New board problem";
       case TEST -> "Connection test";
     };
   }
@@ -49,7 +56,7 @@ final class DiscordMessage {
   private static int color(Event event) {
     return switch (event) {
       case APPROVAL, TEST -> 0x23845A;
-      case REJECTION, WITHDRAWAL, HOOK_FAILURE -> 0xC64C42;
+      case REJECTION, WITHDRAWAL, HOOK_FAILURE, EXECUTION_FAILURE, BOARD_PROBLEM -> 0xC64C42;
       default -> 0x5865F2;
     };
   }

@@ -29,12 +29,24 @@ public final class NotificationQueue {
       final Optional<Notification> message = alternatives.stream()
           .filter(option -> destination.events().includes(option.event())).findFirst();
       if (destination.enabled() && message.isPresent()) {
-        final String key = String.join("/", board, source, Integer.toString(revision),
-            destination.id().toString());
-        enqueue(board, view, UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)),
-            article, revision, message.orElseThrow());
+        publish(board, view, source, article, revision, message.orElseThrow());
       }
     }
+  }
+
+  public void standalone(String board, View view, String source, Notification message)
+      throws IOException {
+    if (view.destination().enabled() && view.destination().events().includes(message.event())) {
+      publish(board, view, source, Optional.empty(), 0, message);
+    }
+  }
+
+  private void publish(String board, View view, String source, Optional<TicketId> article,
+      int revision, Notification message) throws IOException {
+    final String key = String.join("/", board, source, Integer.toString(revision),
+        view.destination().id().toString());
+    enqueue(board, view, UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)),
+        article, revision, message);
   }
 
   public void test(String board, UUID destination, UUID revision) throws IOException {

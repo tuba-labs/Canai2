@@ -11,6 +11,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.report.ReportCapture;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -28,6 +29,7 @@ public class BoardTicketManager {
   private final BoardSettingsManager settings;
   private final TicketDocuments documents;
   private final ModelPricingService pricing;
+  private final OperationalAlerts alerts;
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
   private final Map<BoardBaseDbo, TicketGitRepoStorage> opened = new ConcurrentHashMap<>();
 
@@ -58,6 +60,7 @@ public class BoardTicketManager {
         () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
             new TicketCostEstimator(pricing).estimate(requested, actual, usage));
     opened.onTestingChange(new ReportCapture(board, settings, opened));
+    opened.onWorkflowChange(change -> alerts.ticket(board, opened, change));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
     this.opened.put(board, opened);

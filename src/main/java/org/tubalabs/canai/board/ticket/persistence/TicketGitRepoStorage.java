@@ -30,6 +30,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.advice.BlockerMessages;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentService;
@@ -245,6 +246,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public void onTestingChange(Consumer<TicketId> listener) {
     board.testingListener = listener;
+  }
+
+  public void onWorkflowChange(Consumer<TicketWorkflowChange> listener) {
+    board.workflowListener = listener;
   }
 
   public UUID testingRevision() {

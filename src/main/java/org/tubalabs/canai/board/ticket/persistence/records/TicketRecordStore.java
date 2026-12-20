@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.TicketTimeLog;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
@@ -54,6 +55,9 @@ public interface TicketRecordStore {
 
   /** Called under the ticket lock after a testing change has committed. */
   void testingChanged(TicketId ticket);
+
+  /** After the journal closes, while the committed workflow evidence is still current. */
+  void workflowChanged(TicketWorkflowChange change);
 
   @FunctionalInterface
   interface DirectoryOperation<T> {

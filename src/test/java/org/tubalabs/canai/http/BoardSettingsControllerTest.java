@@ -807,16 +807,28 @@ class BoardSettingsControllerTest {
     assertThat(inherited.inherited()).isTrue();
     assertThat(inherited.destination().events().publication()).isTrue();
     assertThat(inherited.destination().events().approval()).isFalse();
+    assertThat(inherited.destination().events().needsInput()).isFalse();
     final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Public news", "Save board override", "Send test")
         .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
     mvc.perform(submit(page, boardPath).param("choice", "SAVE").param("destination", id.toString())
             .param("revision", inherited.revision().toString()).param("name", "Local")
-            .param("provider", "Simulation").param("hookFailure", "on"))
+            .param("provider", "Simulation").param("hookFailure", "on")
+            .param("needsInput", "on").param("manualTest", "on").param("executionFailure", "on")
+            .param("ticketClosed", "on").param("investigationAnswer", "on")
+            .param("boardProblem", "on").param("canaiUrl", "https://host.example/canai/"))
         .andExpect(status().is3xxRedirection());
     final View local = settings.list("team").getFirst();
     assertThat(local.destination().events().hookFailure()).isTrue();
+    assertThat(local.destination().events().needsInput()).isTrue();
+    assertThat(local.destination().events().manualTest()).isTrue();
+    assertThat(local.destination().events().executionFailure()).isTrue();
+    assertThat(local.destination().events().ticketClosed()).isTrue();
+    assertThat(local.destination().events().investigationAnswer()).isTrue();
+    assertThat(local.destination().events().boardProblem()).isTrue();
+    assertThat(local.destination().events().publication()).isFalse();
+    assertThat(local.destination().canaiUrl()).isEqualTo("https://host.example/canai");
     assertThat(local.destination().enabled()).isFalse();
     assertThat(settings.list("").getFirst().destination().enabled()).isTrue();
     assertThat(settings.target("team", id).orElseThrow().access().credential())

@@ -1,7 +1,6 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -25,15 +24,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ResponseCreator;
-import org.tubalabs.canai.app.notification.BlogAnnouncements;
-import org.tubalabs.canai.app.notification.NotificationEvents;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
-import org.tubalabs.canai.app.report.ReportOutbox;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
@@ -168,16 +165,16 @@ class SlackDeliveryTest {
         Optional.empty(), new Access("GOPS", SlackFixture.TOKEN), false);
     slack.post().andExpect(jsonPath("$.channel").value("GOPS"))
         .andExpect(jsonPath("$.thread_ts").doesNotExist())
-        .andExpect(jsonPath("$.text").value("Stage hook failed · Begin design\nteam · "
-            + TICKET + ". Open Problems for details."))
+        .andExpect(jsonPath("$.text").value("Team board · " + TICKET
+            + " · Stage hook failed · Begin design\nOpen Problems for details."))
         .andRespond(withSuccess("""
             {"ok":true,"channel":"GOPS","ts":"2.000"}
             """, MediaType.APPLICATION_JSON));
     slack.post().andExpect(jsonPath("$.channel").value("CNEWS"))
         .andExpect(jsonPath("$.thread_ts").doesNotExist()).andRespond(sent("3.000"));
 
-    new NotificationEvents(queue, new BlogAnnouncements(queue), mock(ReportOutbox.class), problems)
-        .failed(new HookFailed("team", TICKET, TicketHook.BEGIN_DESIGN, 1));
+    new OperationalAlerts(settings, queue, problems)
+        .failed(new HookFailed("team", "Team board", TICKET, TicketHook.BEGIN_DESIGN, 1));
     advance(0);
     queue.test("team", id, settings.target("team", id).orElseThrow().revision());
     advance(0);

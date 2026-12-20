@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
@@ -29,6 +30,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 @Slf4j
 final class TicketBoard implements TicketRecordStore {
   Consumer<TicketId> testingListener = ignored -> {};
+  Consumer<TicketWorkflowChange> workflowListener = ignored -> {};
   volatile UUID testingRevision = UUID.randomUUID();
   @Getter
   private final TicketFiles files;
@@ -115,6 +117,15 @@ final class TicketBoard implements TicketRecordStore {
       testingRevision = UUID.randomUUID();
     } catch (final RuntimeException e) {
       log.warn("Could not record a blog update for {}", ticket, e);
+    }
+  }
+
+  @Override
+  public void workflowChanged(TicketWorkflowChange change) {
+    try {
+      workflowListener.accept(change);
+    } catch (final RuntimeException failure) {
+      log.warn("Could not observe workflow change for {}", change.ticket());
     }
   }
 

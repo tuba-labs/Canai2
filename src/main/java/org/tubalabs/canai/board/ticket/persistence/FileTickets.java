@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
@@ -255,13 +256,13 @@ final class FileTickets implements TicketService, TicketHistoryService {
     final TicketDbo updated = input.toBuilder().version(Math.incrementExact(current.version()))
         .responseVersion(iteration).completed(completed).build();
     final Path destination = board.headers.location(updated.metadata());
+    final boolean moved = current.status() != updated.status()
+        || !current.ticketSubState().equals(updated.ticketSubState());
     try (final TicketWrite write = board.writes().begin(input.id(), directory)) {
       write.yaml("ticket.yml", updated.metadata());
       if (!description(directory).equals(updated.text())) {
         write.text("description.md", updated.text());
       }
-      final boolean moved = current.status() != updated.status()
-          || !current.ticketSubState().equals(updated.ticketSubState());
       if (moved) {
         stageTransition(write, updated, now, failedRun);
       }
@@ -274,6 +275,10 @@ final class FileTickets implements TicketService, TicketHistoryService {
     }
     board.locations.published(input.id(), destination);
     board.headers.invalidate(input.id());
+    if (moved && (updated.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE
+        || updated.releaseCandidate().isPresent() && !updated.ready())) {
+      board.workflowChanged(new TicketWorkflowChange.Transition(updated.id(), updated.version()));
+    }
     if (updated.responseVersion() > 0 && (updated.status() == TicketStatus.TEST
         || current.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE)) {
       board.testingChanged(input.id());

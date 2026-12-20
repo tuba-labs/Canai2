@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.BlogAnnouncements;
 import org.tubalabs.canai.app.notification.NotificationEvents;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
@@ -53,7 +54,6 @@ class DiscordDeliveryTest {
   private NotificationProblems problems;
   private BlogAnnouncements blog;
   private NotificationQueue queue;
-  private NotificationEvents events;
   @TempDir
   Path root;
 
@@ -72,7 +72,8 @@ class DiscordDeliveryTest {
     problems = new NotificationProblems(deliveries, settings);
     queue = new NotificationQueue(settings, deliveries);
     blog = new BlogAnnouncements(queue);
-    events = new NotificationEvents(queue, blog, mock(ReportOutbox.class), problems);
+    final NotificationEvents events = new NotificationEvents(blog, mock(ReportOutbox.class),
+        problems);
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
         (url, revision) -> true, new DeliveryAttempt(deliveries));
     schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
@@ -153,12 +154,14 @@ class DiscordDeliveryTest {
         new Subscriptions(false, false, false, false, false, true));
     settings.save("team", ops, Optional.empty(), new Access("12345", "ops-token"), false);
     discord.reply(200, "{\"id\":\"101\"}");
-    events.failed(new HookFailed("team", TICKET, TicketHook.BEGIN_DESIGN, 1));
+    new OperationalAlerts(settings, queue, problems)
+        .failed(new HookFailed("team", "Team board", TICKET, TicketHook.BEGIN_DESIGN, 1));
     schedule.dispatch(0);
     assertThat(discord.requests()).singleElement().satisfies(request ->
         assertThat(request.uri().getPath()).endsWith("/channels/12345/messages"));
-    assertThat(discord.body(0).toString()).contains("team", TICKET.value(), "Begin design",
-        "Open Problems").doesNotContain("ops-token", "message_reference");
+    assertThat(discord.body(0).toString()).contains("Team board · " + TICKET,
+        "Stage hook failed · Begin design", "Open Problems for details.")
+        .doesNotContain("ops-token", "message_reference");
     discord.reply(200, "{\"id\":\"102\"}");
     publish(1, null, Status.TESTING);
     schedule.dispatch(1);

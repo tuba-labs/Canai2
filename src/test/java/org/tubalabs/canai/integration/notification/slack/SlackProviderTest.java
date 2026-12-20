@@ -87,6 +87,22 @@ class SlackProviderTest {
     assertThat(provider.send(ACCESS, KEY, alert, PARENT).status()).isEqualTo(Status.DELIVERED);
   }
 
+  @Test
+  void keepsLongCanaiLinksIntactInStandaloneAlerts() {
+    final String link = "https://host.example/" + "a".repeat(235) + "/r/team_one/problems";
+    final Notification alert = new Notification(Event.BOARD_PROBLEM, "Team · Board history",
+        "Synchronization needs attention", link, Optional.empty(), Optional.empty());
+    slack.post().andExpect(jsonPath("$.thread_ts").doesNotExist())
+        .andExpect(jsonPath("$.text").value(alert.title() + " · " + alert.status() + "\n" + link))
+        .andExpect(jsonPath("$.blocks[2].text.verbatim").value(true))
+        .andExpect(jsonPath("$.blocks[2].text.text").value("<" + link + "|Open in Canai>"))
+        .andExpect(jsonPath("$.unfurl_links").value(false))
+        .andRespond(withSuccess("""
+            {"ok":true,"channel":"CNEWS","ts":"1.000"}
+            """, MediaType.APPLICATION_JSON));
+    assertThat(provider.send(ACCESS, KEY, alert, PARENT).status()).isEqualTo(Status.DELIVERED);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"", "xoxp-user", "https://example.test", "xoxb-test\r\nBad: header"})
   void invalidTokensNeverReachTheNetworkOrDiagnostics(String token) {

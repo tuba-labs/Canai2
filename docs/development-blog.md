@@ -76,15 +76,40 @@ Canai waits until Pages serves the announced revision or a newer one. Updates
 can reply to the original announcement. A confirmed missing original makes
 the next message the new conversation parent.
 
-Select **Stage hook failure** only for private destinations. Alerts identify
-the board, ticket and failed stage. Open **Problems** on that board for more
-information.
+### Private alerts
+
+Use a private destination for operational updates. Under **Private alerts**,
+choose any combination of interview questions, manual testing, execution
+failures, ticket closures, investigation answers, new board problems and
+stage hook failures. Leave the public blog options unchecked for a private
+alerts channel. Canai sends standalone messages while the browser is closed.
+Browser notification and sound preferences stay separate.
+
+Enter an optional **Canai URL** that recipients can reach, such as
+`https://canai.example.org`. Use a base address without credentials, query
+parameters or a fragment. Messages include the board name, relevant reference,
+event and optional link. Open Canai for questions, answers and diagnostics.
+
+Only new workflow changes trigger alerts. Each interview round and manual
+test iteration has its own alert. Editing an answer or retrying delivery
+doesn't start a new round. Execution failures and invalid replies share one
+subscription. Ticket closures distinguish completion, cancellation,
+withdrawal and other outcomes. Investigations announce completed chat
+answers only. Stopped or failed runs, compaction and ticket suggestions
+stay silent.
+
+Canai records existing board problems silently when you enable alerts and
+checks again every minute. If it can't read tickets or knowledge links, it
+keeps their previous state until a successful check. A problem can trigger
+another alert after a check confirms resolution. Delivery problems stay on
+the **Problems** page to avoid sending alerts about failed alerts.
 
 Keep the runtime `notifications` directory private and outside Git. Its
 `destinations` files include unencrypted addresses and credentials. Blank
 fields keep the saved values. Changing provider clears both values. The
-`deliveries` directory keeps independent receipts and retry state. Preserve
-it across restarts. Removing a destination, changing its address or disabling
+`deliveries` directory keeps independent receipts and retry state. The
+`problems` directory tracks current occurrences per board and destination.
+Preserve both across restarts. Removing a destination, changing its address or disabling
 a subscription prevents pending messages from going to an unintended recipient.
 
 Check **Problems → Notifications** for persistent failures. Correct the

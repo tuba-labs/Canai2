@@ -10,6 +10,7 @@ import java.util.function.UnaryOperator;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
@@ -99,7 +100,9 @@ public final class FileTicketInput implements TicketInputService {
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,
             texts.get(index), Optional.empty()));
       }
-      return writes.create(path, round, items);
+      final TicketInputDbo saved = writes.create(path, round, items);
+      board.workflowChanged(new TicketWorkflowChange.Interview(ticket, saved.id()));
+      return saved;
     });
   }
 
