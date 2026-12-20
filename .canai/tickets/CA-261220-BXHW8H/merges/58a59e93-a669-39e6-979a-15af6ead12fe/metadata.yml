@@ -1,6 +1,11 @@
 ticketId: "CA-261220-BXHW8H"
 id: "58a59e93-a669-39e6-979a-15af6ead12fe"
 source: "20d624397d9bbb0fdb40c8d431195df885e0271e"
+inputs:
+  sourceBranch: "canai/CA-261220-BXHW8H"
+  source: "20d624397d9bbb0fdb40c8d431195df885e0271e"
+  targetBranch: "test"
+  target: "6bd620f243e8ad828b53ea46f1559e64978a6dfd"
 knowledgeExchange: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
 reportExchange: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
 implementation:
