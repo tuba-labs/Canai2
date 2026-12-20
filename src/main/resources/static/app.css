@@ -1014,6 +1014,15 @@ details.dependency-review { margin-block: .6rem; }
   padding-block: clamp(1rem, 2vw, 1.65rem);
 }
 
+.settings-page:has(#caching) {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+
+#caching .settings-control { width: min(100%, 34rem); }
+#caching input[type="number"] { max-inline-size: 12rem; }
+#caching .settings-group > .settings-note { margin-bottom: .5rem; }
+
 .settings-page > h1, .settings-page > .board-heading { margin-bottom: 1rem; }
 
 .settings-shell {
@@ -2254,7 +2263,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 @media (max-width: 360px) {
   #work-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
   .ticket-advice .ticket-feedback-form-field { grid-template-columns: minmax(0, 1fr); }
-  .board-form .settings-row, .runtime-pane .settings-row { grid-template-columns: minmax(0, 1fr); }
+  #caching .settings-row, .board-form .settings-row, .runtime-pane .settings-row { grid-template-columns: minmax(0, 1fr); }
   .settings-tabs { column-gap: .35rem; }
   .settings-tabs a { padding-inline: 0; font-size: .88rem; }
   .settings-pane { scroll-margin-block-start: 5.5rem; }

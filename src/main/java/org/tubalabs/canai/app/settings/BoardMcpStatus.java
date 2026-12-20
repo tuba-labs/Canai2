@@ -2,7 +2,6 @@ package org.tubalabs.canai.app.settings;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,7 +18,6 @@ import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class BoardMcpStatus {
-  private static final Duration REFRESH = Duration.ofMinutes(5);
   private final BoardMcpInstallation installation;
   private final BoardSettingsManager settings;
   private final Clock clock;
@@ -41,12 +39,13 @@ public final class BoardMcpStatus {
   private Status check(BoardBaseDbo board, boolean refresh) {
     final Inspection inspection = inspection(board);
     synchronized (inspection) {
-      if (!refresh && clock.instant().isBefore(inspection.expires)
+      if (!refresh && inspection.checked != null && clock.instant().isBefore(
+          inspection.checked.plusSeconds(settings.cacheLifetimes(board).mcp()))
           && matches(board, inspection.status)) {
         return inspection.status;
       }
       inspection.status = installation.inspect(board);
-      inspection.expires = clock.instant().plus(REFRESH);
+      inspection.checked = clock.instant();
       return inspection.status;
     }
   }
@@ -55,11 +54,11 @@ public final class BoardMcpStatus {
     final Inspection inspection = inspection(board);
     synchronized (inspection) {
       // A rejected submission says nothing about the saved configuration.
-      inspection.expires = Instant.MIN;
+      inspection.checked = null;
       final Status status = installation.install(board, testing, deployment, revision);
       if (status.result().state() == State.CURRENT) {
         inspection.status = status;
-        inspection.expires = clock.instant().plus(REFRESH);
+        inspection.checked = clock.instant();
       }
       return status;
     }
@@ -81,6 +80,6 @@ public final class BoardMcpStatus {
 
   private static final class Inspection {
     private Status status;
-    private Instant expires = Instant.MIN;
+    private Instant checked;
   }
 }

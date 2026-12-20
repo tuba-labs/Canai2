@@ -10,10 +10,13 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -29,7 +32,11 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.memories.LessonService;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -46,16 +53,68 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   private final RestartAdmission admission = new RestartAdmission();
   private final Clock clock = mock(Clock.class);
   private final Deque<Runnable> jobs = new ArrayDeque<>();
+  private final BoardMemoryManager memories = mock(BoardMemoryManager.class);
+  private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final BoardTicketMaintenance maintenance =
-      new BoardTicketMaintenance(tickets, dependencies, hooks, admission, clock, jobs::add);
+      new BoardTicketMaintenance(tickets, dependencies, hooks, admission, memories, settings,
+          clock, jobs::add);
 
   @Override
   @BeforeEach
   protected void open() throws IOException {
     when(clock.getZone()).thenReturn(CLOCK.getZone());
     at(0);
+    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
     when(tickets.opened()).thenReturn(Map.of(board, store));
+  }
+
+  @Test
+  void fullExpiryReplacesBothIndexesEvenWhenFileStampsMatch() throws Exception {
+    final TicketDbo ticket = create();
+    final TicketDbo done = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.DONE).build());
+    admission.prepare();
+    tick(0, 2);
+    final TicketGitRepoStorage pinned = store.display();
+    for (final Path path : List.of(active(ticket.id()), archived(done.id()))) {
+      final Path text = path.resolve("description.md");
+      final FileTime stamp = Files.getLastModifiedTime(text);
+      Files.writeString(text, Files.readString(text).replace("First", "Third"));
+      Files.setLastModifiedTime(text, stamp);
+    }
+    tick(5, 1);
+    assertThat(store.display().description(ticket.id())).startsWith("First");
+    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+        .tickets(8).active(2).build());
+    tick(7, 1);
+    tick(8, 2);
+    assertThat(store.display().description(ticket.id())).startsWith("Third");
+    assertThat(store.display().description(done.id())).startsWith("Third");
+    assertThat(pinned.description(ticket.id())).startsWith("First");
+    tick(9, 0);
+  }
+
+  @Test
+  void refreshesCatalogsIndependently() throws Exception {
+    final MemoryService catalog = MemoryService.products(checkout);
+    final LessonService lessons = new LessonService(checkout, catalog);
+    when(memories.catalogs()).thenReturn(Map.of(board, catalog));
+    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+        .knowledge(2).lessons(3).build());
+    tick(0, 4);
+    final MemoryService external = MemoryService.products(checkout);
+    external.createProduct("Policy", List.of("Build"), "Approved");
+    new LessonService(checkout, external).create("Tip", "Body", List.of("Tests"),
+        Optional.empty());
+    tick(1, 0);
+    assertThat(catalog.getMemories()).isEmpty();
+    tick(2, 1);
+    assertThat(catalog.getMemories()).hasSize(1);
+    assertThat(lessons.display()).isEmpty();
+    tick(3, 1);
+    assertThat(lessons.display()).hasSize(1);
+    assertThat(catalog.listCategories()).containsExactly("Build", "Tests");
   }
 
   @Test

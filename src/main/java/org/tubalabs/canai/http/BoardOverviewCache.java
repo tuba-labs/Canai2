@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,10 +52,11 @@ class BoardOverviewCache {
     return overview;
   }
 
-  @Scheduled(fixedDelay = 5000, scheduler = "displayScheduler")
+  @Scheduled(fixedDelay = 1000, scheduler = "displayScheduler")
   void refresh() {
     published.forEach((id, previous) -> {
-      if (running.add(id)) {
+      final int seconds = settings.cacheLifetimes(previous.board()).overview();
+      if (!Instant.now().isBefore(previous.loaded().plusSeconds(seconds)) && running.add(id)) {
         admission.background().ifPresentOrElse(permit -> start(id, previous, permit),
             () -> running.remove(id));
       }
@@ -86,7 +88,7 @@ class BoardOverviewCache {
 
   private Overview load(BoardBaseDbo board) throws IOException {
     return new Overview(board, boards.list(), readiness.problems(board), preferences(board),
-        chats(board), prompts.check(board));
+        chats(board), prompts.check(board), Instant.now());
   }
 
   private Optional<List<Card>> chats(BoardBaseDbo board) {
@@ -109,6 +111,6 @@ class BoardOverviewCache {
 
   record Overview(BoardBaseDbo board, List<BoardBaseDbo> navigation, List<String> problems,
                   Optional<BoardSettingsDbo> settings, Optional<List<Card>> chats,
-                  Map<String, Boolean> notices) {
+                  Map<String, Boolean> notices, Instant loaded) {
   }
 }

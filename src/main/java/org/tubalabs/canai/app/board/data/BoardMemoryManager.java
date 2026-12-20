@@ -60,7 +60,17 @@ public class BoardMemoryManager {
   }
 
   public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
-    return memories(board, boards.boardCheckoutDirectory(board));
+    final MemoryService service = memories(board, boards.boardCheckoutDirectory(board));
+    catalogs.put(board, service);
+    return service;
+  }
+
+  Map<BoardBaseDbo, MemoryService> catalogs() {
+    return Map.copyOf(catalogs);
+  }
+
+  Map<BoardBaseDbo, MemorySuggestionService> reviewQueues() {
+    return Map.copyOf(opened);
   }
 
   public Optional<List<String>> displayCategories(BoardBaseDbo board) {

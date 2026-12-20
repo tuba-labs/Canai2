@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
@@ -28,6 +29,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 /** Board listing reads message headers only. The application serializes writes per conversation. */
 public final class InvestigationStore {
   private final Map<UUID, Card> summaries = new HashMap<>();
+  private Instant loaded = Instant.MIN;
   private final InvestigationFiles files;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
@@ -78,7 +80,15 @@ public final class InvestigationStore {
     summaries.remove(id);
   }
 
-  public synchronized List<Card> list() throws IOException {
+  public List<Card> list() throws IOException {
+    return list(CacheLifetimesDbo.DEFAULTS.investigations(), Instant.now());
+  }
+
+  public synchronized List<Card> list(int lifetimeSeconds, Instant now) throws IOException {
+    if (!now.isBefore(loaded.plusSeconds(lifetimeSeconds))) {
+      summaries.clear();
+      loaded = now;
+    }
     final List<Card> cards = new ArrayList<>();
     for (final Path dir : files.children(files.root)) {
       final UUID id = TicketFields.uuid(dir.getFileName().toString());

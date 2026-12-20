@@ -41,6 +41,17 @@ class LessonServiceTest {
   }
 
   @Test
+  void checksTheSavedRevisionEvenWhileTheDisplayIsCached(@TempDir Path root) throws IOException {
+    final LessonService service = new LessonService(root, MemoryService.products(root));
+    final LessonDbo original = service.create("Before", "Body", List.of("Build"), Optional.empty());
+    final LessonService other = new LessonService(root, MemoryService.products(root));
+    final LessonDbo updated = other.update(original.entryId(), "After", "Body", List.of("Build"));
+    assertThat(service.display()).containsExactly(original);
+    assertThat(service.find(original.entryId())).contains(updated);
+    assertThat(service.display()).containsExactly(updated);
+  }
+
+  @Test
   void refusesEmptyAndMultipleCategoriesOnCreateAndEdit(@TempDir Path root) throws IOException {
     final LessonService service = new LessonService(root, MemoryService.products(root));
     final LessonDbo saved = service.create("Tip", "Body", List.of("Build"), Optional.empty());

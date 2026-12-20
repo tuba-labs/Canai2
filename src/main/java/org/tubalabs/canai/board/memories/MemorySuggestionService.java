@@ -41,6 +41,8 @@ public interface MemorySuggestionService {
 
   List<MemoryReview> pending(TicketId ticket) throws IOException;
 
+  void refreshReviews();
+
   ReviewCounts reviewCounts() throws IOException;
 
   default Map<TicketId, Counts> counts() throws IOException {

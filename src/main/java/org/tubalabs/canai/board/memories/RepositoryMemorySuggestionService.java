@@ -118,7 +118,8 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
     return snapshot == null ? loadReviews() : snapshot;
   }
 
-  private void refreshReviews() {
+  @Override
+  public synchronized void refreshReviews() {
     try {
       reviews = readReviews();
     } catch (final IOException e) {

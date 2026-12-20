@@ -8,10 +8,13 @@ import java.util.concurrent.ConcurrentMap;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 
 @Service
@@ -37,6 +40,36 @@ public class BoardSettingsManager {
   private final ApplicationEventPublisher events;
   private final ConcurrentMap<String, Object> branchLocks = new ConcurrentHashMap<>();
 
+  private final ConcurrentMap<String, CacheLifetimesDbo> intervals = new ConcurrentHashMap<>();
+
+  @EventListener(OwnershipAcquired.class)
+  void resetIntervals() {
+    intervals.clear();
+  }
+
+  public CacheLifetimesDbo cacheLifetimes(BoardBaseDbo board) {
+    final CacheLifetimesDbo current = intervals.get(board.id());
+    if (current != null) {
+      return current;
+    }
+    try {
+      return boardOverrides(board).cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS);
+    } catch (final IOException e) {
+      // Keep maintenance available until a successful settings read replaces the fallback.
+      intervals.putIfAbsent(board.id(), CacheLifetimesDbo.DEFAULTS);
+      return CacheLifetimesDbo.DEFAULTS;
+    }
+  }
+
+  public void saveCacheLifetimes(BoardBaseDbo board, CacheLifetimesDbo values) throws IOException {
+    synchronized (branchLock(board)) {
+      final BoardSettingsDbo updated = boardOverrides(board).toBuilder()
+          .cacheSeconds(Optional.of(values)).build();
+      store.saveBoard(board, updated);
+      intervals.put(board.id(), values);
+    }
+  }
+
   public Optional<BoardSettingsDbo> loadAppSettings() throws IOException {
     return store.loadApp();
   }
@@ -54,7 +87,14 @@ public class BoardSettingsManager {
 
   /** Returns the saved settings for this board, including only its own overrides. */
   public Optional<BoardSettingsDbo> loadActualSettings(BoardBaseDbo board) throws IOException {
-    return store.loadBoard(board).map(BoardSettingsResolver::boardFields);
+    final CacheLifetimesDbo before = intervals.get(board.id());
+    final Optional<BoardSettingsDbo> saved = store.loadBoard(board)
+        .map(BoardSettingsResolver::boardFields);
+    final CacheLifetimesDbo loaded = saved.flatMap(BoardSettingsDbo::cacheSeconds)
+        .orElse(CacheLifetimesDbo.DEFAULTS);
+    // Pick up checkout changes without letting a slow read undo a concurrent save.
+    intervals.compute(board.id(), (id, current) -> current == before ? loaded : current);
+    return saved;
   }
 
   /** Save general settings without changing the registration's publishing consent. */
@@ -67,7 +107,10 @@ public class BoardSettingsManager {
         BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
       }
       resolver.validate(overrides, false);
-      store.saveBoard(board, overrides);
+      final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
+          : overrides.toBuilder().cacheSeconds(boardOverrides(board).cacheSeconds()).build();
+      store.saveBoard(board, updated);
+      intervals.put(board.id(), updated.cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS));
     }
   }
 

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 
@@ -19,6 +20,8 @@ final class TicketCache {
   private final TicketLoader loader;
   private final Clock clock;
   private volatile PublishedTickets published = PublishedTickets.empty();
+  private volatile int activeWarning = CacheLifetimesDbo.DEFAULTS.stale();
+  private volatile int archiveWarning = CacheLifetimesDbo.DEFAULTS.stale();
   private volatile Instant activeSuccess;
   private volatile Instant archivePending;
   private final Set<TicketScan> scans = new HashSet<>();
@@ -34,15 +37,20 @@ final class TicketCache {
     return published;
   }
 
+  void warningThresholds(int activeSeconds, int stalledSeconds) {
+    activeWarning = activeSeconds;
+    archiveWarning = stalledSeconds;
+  }
+
   boolean stale() {
     final Instant now = clock.instant();
-    return !now.isBefore(activeSuccess.plusSeconds(30))
+    return !now.isBefore(activeSuccess.plusSeconds(activeWarning))
         || archiveDelayed(now);
   }
 
   private boolean archiveDelayed(Instant now) {
     final Instant since = archivePending;
-    return since != null && !now.isBefore(since.plusSeconds(30));
+    return since != null && !now.isBefore(since.plusSeconds(archiveWarning));
   }
 
   void committed(TicketId id, Optional<Path> path) {
@@ -89,10 +97,18 @@ final class TicketCache {
     }
   }
 
+  void reload(boolean archive) {
+    refresh(!archive, archive, false, true);
+  }
+
   void refresh(boolean active, boolean archive, boolean force) {
+    refresh(active, archive, force, force);
+  }
+
+  private void refresh(boolean active, boolean archive, boolean force, boolean reload) {
     final TicketScan scan = board.indexed(() -> begin(archive, force));
     try {
-      scan.collect(active, archive);
+      scan.collect(active, archive, reload);
       board.indexed(() -> {
         publish(scan, active, archive);
         return null;

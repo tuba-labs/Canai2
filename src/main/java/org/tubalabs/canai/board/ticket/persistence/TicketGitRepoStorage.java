@@ -242,6 +242,15 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return board.view == null ? board.cache.stale() : stale;
   }
 
+  public void warningThresholds(int activeSeconds, int stalledSeconds) {
+    board.cache.warningThresholds(activeSeconds, stalledSeconds);
+  }
+
+  /** Reload unchanged trees too, without blocking writes during a background pass. */
+  public void reloadTickets(boolean archive) {
+    board.cache.reload(archive);
+  }
+
   public void reconcileActive() {
     board.cache.refresh(true, false, false);
   }

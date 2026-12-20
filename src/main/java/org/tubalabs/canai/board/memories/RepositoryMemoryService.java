@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
 
 /** Coordinates repository writes and updates the cache once they succeed. */
 final class RepositoryMemoryService implements MemoryService {
@@ -18,6 +19,7 @@ final class RepositoryMemoryService implements MemoryService {
   private volatile MemoryCache cache;
   private volatile Optional<List<String>> categories;
   private List<String> savedCategories;
+  private List<LessonDbo> lessons;
 
   RepositoryMemoryService(MemoryFiles files) throws IOException {
     this.files = files;
@@ -34,12 +36,18 @@ final class RepositoryMemoryService implements MemoryService {
 
   @Override
   public synchronized void refresh() throws IOException {
+    lessons = null;
+    refreshProducts();
+  }
+
+  @Override
+  public synchronized void refreshProducts() throws IOException {
     final MemoryCache loaded = new MemoryCache(files.load());
     final List<String> categories = files.loadCategories();
     instructions = instructionFiles.load();
     cache = loaded;
     savedCategories = categories;
-    refreshCategories();
+    updateCategories();
   }
 
   @Override
@@ -64,7 +72,7 @@ final class RepositoryMemoryService implements MemoryService {
       final String filename = saved.map(MemoryDbo::memoryId).orElse(input.memoryId());
       final MemoryDbo result = MemoryFile.prepare(input, filename);
       cache = cache.with(file, saved);
-      refreshCategories();
+      updateCategories();
       if (saved.filter(result::equals).isPresent()) {
         return;
       }
@@ -80,7 +88,7 @@ final class RepositoryMemoryService implements MemoryService {
   private void publish(Path file, MemoryDbo memory) throws IOException {
     files.save(file.resolveSibling(memory.memoryId()), memory);
     cache = cache.with(file, Optional.of(memory));
-    refreshCategories();
+    updateCategories();
   }
 
   @Override
@@ -111,7 +119,7 @@ final class RepositoryMemoryService implements MemoryService {
       throw new UncheckedIOException("Could not delete entry " + memory.memoryId(), e);
     }
     cache = cache.with(file, Optional.empty());
-    refreshCategories();
+    updateCategories();
   }
 
   @Override
@@ -120,7 +128,20 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
+  public synchronized List<LessonDbo> lessons() throws IOException {
+    if (lessons == null) {
+      lessons = files.lessons();
+    }
+    return lessons;
+  }
+
+  @Override
   public synchronized void refreshCategories() {
+    lessons = null;
+    updateCategories();
+  }
+
+  private void updateCategories() {
     try {
       listCategories();
     } catch (final UncheckedIOException e) {
@@ -134,7 +155,9 @@ final class RepositoryMemoryService implements MemoryService {
     try {
       final List<String> configured = instructions.values().stream()
           .map(CategoryInstructionsDbo::category).toList();
-      Stream.of(savedCategories, configured, cache.categories(), files.lessonCategories())
+      final List<String> advisory = lessons().stream()
+          .flatMap(lesson -> lesson.categories().stream()).toList();
+      Stream.of(savedCategories, configured, cache.categories(), advisory)
           .flatMap(List::stream).forEach(name ->
               categories.putIfAbsent(MemoryCategoryName.key(name), name));
     } catch (final IOException e) {
@@ -177,7 +200,7 @@ final class RepositoryMemoryService implements MemoryService {
       instructionFiles.save(entry);
       instructions.put(key, entry);
     }
-    refreshCategories();
+    updateCategories();
   }
 
   @Override
@@ -193,7 +216,7 @@ final class RepositoryMemoryService implements MemoryService {
         .sorted().toList();
     files.saveCategories(added);
     savedCategories = added;
-    refreshCategories();
+    updateCategories();
     return name;
   }
 }
