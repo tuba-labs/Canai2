@@ -8,8 +8,14 @@ public interface GitMerges {
 
   boolean includes(Path board, String tip, String commit);
 
-  /** Verify ancestry and that replaying the tested delta would leave the tip unchanged. */
+  /** Verify ancestry and check for rollback. Inconclusive evidence raises GitCheckoutException. */
   boolean retains(Path repository, String tip, String before, String verified);
+
+  enum Membership {
+    RETAINED, OUTDATED, MISSING
+  }
+
+  Membership inspect(Path board, GitTicketWorkspace.Pin pin, String before, String verified);
 
   void open(Path board, Path workspace, MergeRefs refs);
 

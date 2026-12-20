@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -37,6 +38,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
+import org.tubalabs.canai.board.memories.MemorySuggestionService.ReviewCounts;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
@@ -169,7 +171,7 @@ class BoardController {
     model.addAttribute("prerequisiteTitles", titles);
     model.addAttribute("promoting", promoting);
     model.addAttribute("manualTests", manual);
-    final Map<TicketId, Counts> reviews = reviewCounts(board, active, model);
+    final Map<TicketId, Counts> reviews = reviewCounts(board, model);
     final Map<String, Estimate> estimates = progress.forBoard(id);
     model.addAttribute("estimates", estimates);
     final TicketMetadata release = showRelease(repository, active, model);
@@ -190,16 +192,13 @@ class BoardController {
     model.addAttribute("ticketsByStatus", lanes);
   }
 
-  private Map<TicketId, Counts> reviewCounts(BoardBaseDbo board, List<TicketMetadata> active,
-      Model model) {
-    if (active.stream().noneMatch(ticket -> ticket.status() == TicketStatus.TEST)) {
-      return Map.of();
-    }
+  private Map<TicketId, Counts> reviewCounts(BoardBaseDbo board, Model model) {
     try {
-      final Map<TicketId, Counts> counts = memories.suggestionsForBoard(board).counts();
-      model.addAttribute("reviewCounts", counts);
-      return counts;
-    } catch (final IOException e) {
+      final ReviewCounts counts = memories.suggestionsForBoard(board).reviewCounts();
+      model.addAttribute("pendingCount", counts.pending());
+      model.addAttribute("reviewCounts", counts.byTicket());
+      return counts.byTicket();
+    } catch (final IOException | UncheckedIOException e) {
       log.warn("Could not load Product knowledge review counts for {}", board.id(), e);
       return Map.of();
     }

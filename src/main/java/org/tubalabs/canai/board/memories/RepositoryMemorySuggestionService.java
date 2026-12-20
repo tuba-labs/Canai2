@@ -25,7 +25,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   private final MemoryService approved;
   private volatile Reviews reviews;
 
-  private record Reviews(Map<TicketId, Counts> counts, List<MemorySuggestionDbo> pending) {
+  private record Reviews(ReviewCounts counts, List<MemorySuggestionDbo> pending) {
   }
 
   @Override
@@ -109,7 +109,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
-  public Map<TicketId, Counts> counts() throws IOException {
+  public ReviewCounts reviewCounts() throws IOException {
     return reviews().counts();
   }
 
@@ -140,8 +140,9 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
       item.ticket().ifPresent(ticket -> totals.merge(ticket,
           new Counts(item.decision().isPresent() ? 1 : 0, 1), Counts::plus));
     }
-    return new Reviews(Map.copyOf(totals),
-        all.stream().filter(item -> item.decision().isEmpty()).toList());
+    final List<MemorySuggestionDbo> pending = all.stream()
+        .filter(item -> item.decision().isEmpty()).toList();
+    return new Reviews(new ReviewCounts(pending.size(), Map.copyOf(totals)), pending);
   }
 
   @Override

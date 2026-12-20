@@ -99,8 +99,10 @@ async function observe() {
     const chat = create.headers.get("X-Canai-Location");
     if (!chat) throw new Error("Cannot create investigation: " + create.status);
     window.snapshots = 0;
-    const events = new EventSource(chat + "/events");
-    events.addEventListener("conversation", () => window.snapshots++);
+    const { watchInvestigation } = await import("/investigation-events.js");
+    window.probe = watchInvestigation("fixture", chat.split("/").at(-1), type => {
+      if (type === "conversation") window.snapshots++;
+    });
     const send = window.fetch;
     window.attempts = 0;
     window.fetch = async (url, options) => {

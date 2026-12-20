@@ -29,16 +29,17 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 
 /** Immutable formats shared by all board checkouts. Each path starts at the owning record. */
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(dependencies(), origins(), releaseMembers(), merges(), reportImages(),
-        ticketComments(), ticketAttachments(), ticketCategories(), ticketMemories(), ticketGoals(),
-        testResponses(), knowledgeContexts(), promptRequests(), promptResponses(), diagnostics(),
-        invalidReplies(), retryRequests(), workFailures(), ticketTimes(), ticketTransitions(),
-        cancellations(), interviewQuestions(), blockerMessages());
+    return List.of(dependencies(), origins(), releaseMembers(), merges(), checkoutRefreshes(),
+        reportImages(), ticketComments(), ticketAttachments(), ticketCategories(), ticketMemories(),
+        ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(), promptResponses(),
+        diagnostics(), invalidReplies(), retryRequests(), workFailures(), ticketTimes(),
+        ticketTransitions(), cancellations(), interviewQuestions(), blockerMessages());
   }
 
   @Bean
@@ -59,6 +60,11 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketMergeDbo> merges() {
     return new TicketDocument<>(TicketMergeDbo.class, "merges");
+  }
+
+  @Bean
+  public TicketDocument<TicketRefreshDbo> checkoutRefreshes() {
+    return new TicketDocument<>(TicketRefreshDbo.class, "checkoutRefreshes");
   }
 
   @Bean

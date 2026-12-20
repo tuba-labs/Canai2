@@ -38,6 +38,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.restart.StandaloneShutdown;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.path.PathTool;
@@ -69,6 +71,14 @@ class CanaiApplicationTest {
     final WebServer server = context.getWebServer();
     assertThat(server).isInstanceOf(JettyWebServer.class);
     assertThat(server.getPort()).isPositive();
+  }
+
+  @Test
+  void displayLoaderCoversEveryTicketDocument(@Autowired TicketDocuments documents,
+      @Autowired List<TicketDocument<?>> declared) {
+    // TicketLoader reads legacy and current interview headers separately.
+    assertThat(declared).filteredOn(document -> !document.equals(documents.interviewRounds()))
+        .containsExactlyInAnyOrderElementsOf(documents.children());
   }
 
   @Test

@@ -110,6 +110,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -135,6 +137,7 @@ import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.GitMerges.Membership;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.MergeRefs;
@@ -1906,6 +1909,33 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void displayUsesPublishedRefreshHistoryWithoutCheckingGitOnEachRead() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Foundation", false);
+    final TicketDbo ticket = staleCheckout(store, base);
+    final TicketRefreshDbo attempt = store.refreshes().reserve(ticket.metadata(), true,
+        base + "=" + HEAD, BASE);
+    final TicketGitRepoStorage started = store.display();
+    dependencies.verifyForDisplay(board, store);
+    assertThat(dependencies.display(board, started).forCard(ticket.metadata()).reason())
+        .contains("Unfinished refresh");
+    store.refreshes().fail(attempt, Outcome.CONFLICT);
+    final TicketGitRepoStorage failed = store.display();
+    assertThat(started.refreshes().history(ticket.id())).containsExactly(attempt);
+    assertThat(failed.refreshes().history(ticket.id())).extracting(TicketRefreshDbo::outcome)
+        .containsExactly(Outcome.CONFLICT);
+    assertThat(dependencies.display(board, failed).forCard(ticket.metadata()).reason())
+        .contains("Checking the ticket checkout");
+    dependencies.verifyForDisplay(board, store);
+    final DependencyGate.Decision decision = dependencies.display(board, failed)
+        .forCard(ticket.metadata());
+    assertThat(decision.reason()).contains("Resolve conflicting changes");
+    assertThat(decision.automatic()).isFalse();
+    verify(git).pins(any(), any(), any(), any());
+    verify(merges).inspect(any(), any(), eq(SOURCE), eq(HEAD));
+  }
+
+  @Test
   void missingAndArchivedFailuresBothExplainWhyReadyWorkIsBlocked() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId failed = dependent(store, "Failure", true);
@@ -1977,26 +2007,182 @@ class BoardTicketEngineTest {
     final TicketWorkCandidate ready = next("");
     when(git.pins(any(), any(), any(), any())).thenReturn(
         List.of(new GitTicketWorkspace.Pin(home, DEPLOYMENT)));
+    when(merges.inspect(any(), any(), eq(SOURCE), eq(HEAD))).thenReturn(Membership.OUTDATED);
     run(ready);
     assertThat(store.input().current(b).orElseThrow().readyToResume()).isTrue();
-    assertThat(eligible()).isEmpty();
     assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).stale()).isTrue();
     verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
     verify(harness, never()).start(any());
     doAnswer(call -> {
-      call.<Runnable>getArgument(5).run();
+      assertThat(store.refreshes().history(b)).extracting(TicketRefreshDbo::outcome)
+          .containsExactly(Outcome.STARTED);
+      when(git.pins(any(), any(), any(), any())).thenReturn(List.of());
+      call.<Runnable>getArgument(4).run();
       return null;
-    }).when(git).refresh(any(), any(), any(), eq(BASE), eq(true), any());
-    dependencies.refresh(board, store, b, ready.ticket().version());
+    }).when(git).refresh(any(), any(), any(), argThat(request -> request.design()
+        && request.testing().equals(BASE)), any());
+    assertThat(eligible()).isEmpty();
+    assertThat(store.refreshes().history(b)).singleElement().satisfies(attempt -> {
+      assertThat(attempt.automatic()).isTrue();
+      assertThat(attempt.outcome()).isEqualTo(Outcome.RESTARTED);
+    });
     assertThat(store.input().transcript(b)).hasSize(1);
+    assertThat(store.input().transcript(b).getFirst().questions().getFirst().answer())
+        .contains("This one.");
     assertThat(store.metadata(b).version()).isGreaterThan(running.version());
-    when(git.pins(any(), any(), any(), any())).thenReturn(List.of());
     assertThat(eligible()).containsExactly(b);
     store.testResponses().record(a, goal, 1, "human", TestResult.FAILED, "Broken");
     TestResolution.REVERT.queue(store, a, tested.version(), 1);
     assertThat(eligible()).containsExactly(a);
     assertThat(dependencies.snapshot(board, store).check(store.metadata(b)).reason())
         .contains("revert in progress");
+  }
+
+  @Test
+  void concurrentScansReserveOnlyOnceAcrossRestartUntilARequiredRevisionChanges()
+      throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Foundation", false);
+    final TicketDbo ticket = staleCheckout(store, base);
+    final TicketId id = ticket.id();
+    doThrow(new GitCheckoutException("Injected failure"))
+        .when(git).refresh(any(), any(), any(), any(), any());
+    try (final ExecutorService workers = Executors.newFixedThreadPool(2)) {
+      final Future<List<TicketId>> first = workers.submit(this::eligible);
+      final Future<List<TicketId>> second = workers.submit(this::eligible);
+      assertThat(first.get(10, TimeUnit.SECONDS)).isEmpty();
+      assertThat(second.get(10, TimeUnit.SECONDS)).isEmpty();
+    }
+    assertThat(store.metadata(id)).isEqualTo(ticket.metadata());
+    assertThat(store.refreshes().history(id)).extracting(TicketRefreshDbo::outcome)
+        .containsExactly(Outcome.FAILED);
+    final String unrelated = "1".repeat(40);
+    when(sync.refresh(any(), any(), anyString(), anyString()))
+        .thenReturn(new Heads(Optional.of(unrelated), Optional.of(DEPLOYMENT)));
+    when(merges.retains(any(), eq(unrelated), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    final TicketGitRepoStorage reopened = new TicketGitRepoStorage(store.checkout(),
+        new IdGenerator(), Clock.systemUTC(), () -> settings.loadTicketDefaults(board));
+    assertThat(dependencies.snapshot(board, reopened).check(reopened.metadata(id)).reason())
+        .contains("already attempted");
+    assertThatThrownBy(() -> dependencies.refresh(board, reopened, id, ticket.version(), true))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(eligible()).isEmpty();
+    verify(git).refresh(any(), any(), any(), any(), any());
+
+    final String correction = "2".repeat(40);
+    verified(store, base, correction);
+    when(merges.retains(any(), eq(unrelated), eq(SOURCE), eq(correction))).thenReturn(true);
+    when(merges.inspect(any(), any(), eq(SOURCE), eq(correction))).thenReturn(Membership.OUTDATED);
+    assertThat(eligible()).isEmpty();
+    assertThat(eligible()).isEmpty();
+    verify(git, times(2)).refresh(any(), any(), any(), any(), any());
+    assertThat(store.refreshes().history(id)).extracting(TicketRefreshDbo::requirements)
+        .containsExactly(base + "=" + HEAD, base + "=" + correction);
+
+    doAnswer(call -> {
+      when(git.pins(any(), any(), any(), any())).thenReturn(List.of());
+      call.<Runnable>getArgument(4).run();
+      return null;
+    }).when(git).refresh(any(), any(), any(), any(), any());
+    dependencies.refresh(board, store, id, ticket.version());
+    assertThat(store.refreshes().history(id).getLast().automatic()).isFalse();
+    assertThat(store.refreshes().history(id).getLast().outcome()).isEqualTo(Outcome.RESTARTED);
+    assertThat(eligible()).containsExactly(id);
+  }
+
+  @Test
+  void unsafeOrInconclusiveCheckoutsDoNotConsumeAnAttempt() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = staleCheckout(store, dependent(store, "Foundation", false));
+    final TicketId id = ticket.id();
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> true)).isEmpty();
+    final TicketLeaseDbo lease = store.leases().claim(ticket.metadata(), UUID.randomUUID(),
+        Instant.EPOCH).orElseThrow();
+    assertThat(eligible()).isEmpty();
+    assertThatThrownBy(() -> dependencies.refresh(board, store, id, ticket.version()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    store.leases().release(lease);
+    final TicketInputDbo input = store.input().request(id, ticket.version(), "Choose?");
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).forCard(ticket.metadata()).reason())
+        .contains("interview");
+    store.input().answer(id, input.ticketVersion(), input.id(), "Yes");
+    when(git.refreshBlocker(any())).thenReturn(Optional.of("Commit outstanding changes."));
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).forCard(ticket.metadata()).reason())
+        .contains("Commit outstanding");
+    when(git.refreshBlocker(any())).thenReturn(Optional.empty());
+    when(merges.inspect(any(), any(), eq(SOURCE), eq(HEAD))).thenReturn(Membership.MISSING);
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).forCard(ticket.metadata()).reason())
+        .contains("missing or reverted");
+    when(merges.inspect(any(), any(), eq(SOURCE), eq(HEAD)))
+        .thenThrow(new GitCheckoutException("Unavailable objects"));
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).forCard(ticket.metadata()).reason())
+        .contains("inconclusive");
+    assertThat(store.refreshes().history(id)).isEmpty();
+    verify(git, never()).refresh(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void verifiedMergeRollbackBlocksPublicationEvenWhenOtherPinsAreOutdated() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = staleCheckout(store, dependent(store, "Foundation", false));
+    final TicketId id = ticket.id();
+    final String result = "3".repeat(40);
+    final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(ticket.metadata()),
+        SOURCE, "test", BASE, Optional.empty());
+    final TicketDbo merging = store.beginIntegration(ticket.toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE, Optional.of(refs),
+            Optional.of(result)));
+    final GitTicketWorkspace.Pin verified =
+        new GitTicketWorkspace.Pin(boards.sourceCheckoutDirectory(board), result);
+    when(merges.inspect(any(), eq(verified), any(), any()))
+        .thenReturn(Membership.MISSING);
+    assertThat(dependencies.snapshot(board, store).forCard(merging.metadata()).reason())
+        .contains("missing or reverted");
+    assertThat(eligible()).isEmpty();
+    verify(git, never()).refresh(any(), any(), any(), any(), any());
+    when(merges.inspect(any(), any(), eq(SOURCE), eq(HEAD))).thenReturn(Membership.RETAINED);
+    assertThat(eligible()).containsExactly(id);
+  }
+
+  @Test
+  void interruptedRefreshBlocksEvenAfterGitAdvancedUntilManualRecovery() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Foundation", false);
+    final TicketDbo ticket = staleCheckout(store, base);
+    final TicketId id = ticket.id();
+    final TicketRefreshDbo pending = store.refreshes().reserve(ticket.metadata(), true,
+        base + "=" + HEAD, BASE);
+    when(git.pins(any(), any(), any(), any())).thenReturn(List.of());
+    assertThat(eligible()).isEmpty();
+    assertThat(dependencies.snapshot(board, store).forCard(ticket.metadata()).reason())
+        .contains("Unfinished refresh");
+    doAnswer(call -> {
+      call.<Runnable>getArgument(4).run();
+      return null;
+    }).when(git).refresh(any(), any(), any(), any(), any());
+    dependencies.refresh(board, store, id, ticket.version());
+    verify(git).recoverRefresh(any(), any(), any(),
+        argThat(item -> item.id().equals(pending.id())));
+    assertThat(store.refreshes().history(id)).extracting(TicketRefreshDbo::outcome)
+        .containsExactly(Outcome.INTERRUPTED, Outcome.RESTARTED);
+    assertThat(eligible()).containsExactly(id);
+  }
+
+  private TicketDbo staleCheckout(TicketGitRepoStorage store, TicketId base) {
+    final TicketId id = dependent(store, "Implementation", true, base);
+    verified(store, base, HEAD);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(git.pins(any(), any(), any(), any())).thenReturn(
+        List.of(new GitTicketWorkspace.Pin(home, DEPLOYMENT)));
+    when(merges.inspect(any(), any(), eq(SOURCE), eq(HEAD))).thenReturn(Membership.OUTDATED);
+    return store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.RUNNING).ready(true)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
   }
 
   private List<TicketId> eligible() throws IOException {

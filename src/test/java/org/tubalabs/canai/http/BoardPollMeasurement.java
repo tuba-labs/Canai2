@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +29,8 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService.ReviewCounts;
 import org.tubalabs.canai.board.ticket.actions.TicketActionManager;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
@@ -46,11 +49,15 @@ final class BoardPollMeasurement {
     when(startup.ready()).thenReturn(true);
     when(boards.find("demo")).thenReturn(Optional.of(board));
     when(manager.display(board)).thenAnswer(ignored -> store.display());
+    final BoardMemoryManager memories = mock(BoardMemoryManager.class);
+    final MemorySuggestionService reviews = mock(MemorySuggestionService.class);
+    when(memories.suggestionsForBoard(board)).thenReturn(reviews);
+    when(reviews.reviewCounts()).thenReturn(new ReviewCounts(0, Map.of()));
     final InvestigationManager chats = mock(InvestigationManager.class);
     final BoardOverviewCache overviews = new BoardOverviewCache(boards, mock(BoardReadiness.class),
         mock(BoardSettingsManager.class), chats, mock(PromptUpdateNotices.class),
         new RestartAdmission());
-    controller = new BoardController(boards, manager, mock(BoardMemoryManager.class), startup,
+    controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
         mock(DependencyGate.class), Optional.empty(), cards, chats);
     final ModelAndView page = page();

@@ -3,16 +3,18 @@ package org.tubalabs.canai.integration.git;
 import static org.tubalabs.canai.integration.git.GitTicketCli.ref;
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
+import org.tubalabs.canai.integration.git.GitTicketWorkspace.Refresh;
+import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
 
 /** Prepare and verify the replacement before moving the original or advancing its base. */
 record GitTicketRefresh(Path board, Path directory, String branch) {
-  void refresh(String testing, boolean design, Runnable restart) {
+  void refresh(Refresh request, Runnable restart) {
+    final String testing = request.testing();
     if (!MergeRefs.validCommit(testing) || !GitRefNames.validBranch(branch)) {
       throw new GitCheckoutException("Invalid refresh inputs.");
     }
@@ -20,10 +22,9 @@ record GitTicketRefresh(Path board, Path directory, String branch) {
     final Optional<String> base = ref(board, pin);
     final Optional<String> published = ref(board, "refs/heads/" + branch);
     final boolean exists = Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS);
-    final Optional<String> head = exists ? Optional.of(cleanHead()) : published;
-    final UUID attempt = UUID.randomUUID();
-    final Path backup = directory.resolveSibling("previous-" + attempt);
-    final Path stage = directory.resolveSibling("refresh-" + attempt);
+    final Optional<String> head = exists ? Optional.of(cleanHead(directory)) : published;
+    final GitRefreshSwap swap = new GitRefreshSwap(board, directory, branch, request);
+    final Path stage = swap.stage();
     GitTicketCli.create(board, stage, branch, testing, testing);
     if (head.isPresent()) {
       final String commit = head.get();
@@ -32,38 +33,61 @@ record GitTicketRefresh(Path board, Path directory, String branch) {
           commit + ":refs/canai/previous").require("Retain the previous ticket commit");
       published.ifPresent(saved -> run(stage, "merge-base", "--is-ancestor", saved, commit)
           .require("Check that the ticket branch did not diverge"));
-      if (!run(stage, "merge-base", "--is-ancestor", commit, testing).ok()) {
-        if (design) {
+      final Result included = run(stage, "merge-base", "--is-ancestor", commit, testing);
+      if (included.exit() == 1) {
+        if (request.design()) {
           throw new GitCheckoutException("Preserve and review unexpected design commits first.");
         }
-        run(stage, "merge", "--no-ff", "--no-edit", commit)
-            .require("Resolve conflicting changes in the previous workspace before refreshing");
+        merge(stage, commit);
+      } else {
+        included.require("Check the previous implementation");
       }
     }
-    if (exists && !head.orElseThrow().equals(cleanHead())
+    final String prepared = cleanHead(stage);
+    run(stage, "update-ref", swap.marker(), prepared).require("Mark the prepared checkout");
+    if (exists && !head.orElseThrow().equals(cleanHead(directory))
         || !published.equals(ref(board, "refs/heads/" + branch)) || !base.equals(ref(board, pin))) {
       throw new GitCheckoutException("The ticket changed while refreshing.");
     }
-    base.ifPresent(old -> run(board, "update-ref", "refs/canai/previous/" + attempt, old)
-        .require("Back up the previous base"));
-    restart.run();
+    swap.install(exists, base, prepared, restart);
+  }
+
+  private static void merge(Path stage, String commit) {
     try {
-      if (exists) {
-        Files.move(directory, backup);
+      run(stage, "merge", "--no-ff", "--no-edit", commit).require("Merge committed work");
+    } catch (final GitCommandException failure) {
+      if (!run(stage, "ls-files", "-u").require("Read conflicts").isEmpty()) {
+        throw GitRefreshException.conflict(failure);
       }
-      Files.move(stage, directory);
-      run(board, "update-ref", pin, testing, base.orElse("0".repeat(testing.length())))
-          .require("Advance the ticket base");
-    } catch (final IOException e) {
-      throw new GitCheckoutException("Inspect the preserved ticket and refresh directories.", e);
+      throw failure;
     }
   }
 
-  private String cleanHead() {
-    if (!run(directory, "status", "--porcelain").require("Inspect ticket changes").isEmpty()
-        || ref(directory, "MERGE_HEAD").isPresent()) {
-      throw new GitCheckoutException("Commit outstanding changes or resolve conflicts first.");
+  static Optional<String> blocker(Path checkout) {
+    if (Files.notExists(checkout, LinkOption.NOFOLLOW_LINKS)) {
+      return Optional.empty();
     }
-    return GitTicketCli.verifyBranch(directory, branch);
+    final Path git = checkout.resolve(".git");
+    if (!Files.isDirectory(git, LinkOption.NOFOLLOW_LINKS)) {
+      return Optional.of("Check the ticket workspace and its Git directory.");
+    }
+    for (final String operation : List.of("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD",
+        "rebase-apply", "rebase-merge", "sequencer", "index.lock")) {
+      if (Files.exists(git.resolve(operation), LinkOption.NOFOLLOW_LINKS)) {
+        return Optional.of("Resolve conflicts or finish the current Git operation first.");
+      }
+    }
+    if (!run(checkout, "status", "--porcelain", "--untracked-files=all")
+        .require("Inspect ticket changes").isEmpty()) {
+      return Optional.of("Commit outstanding changes or resolve conflicts first.");
+    }
+    return Optional.empty();
+  }
+
+  private String cleanHead(Path checkout) {
+    blocker(checkout).ifPresent(reason -> {
+      throw new GitCheckoutException(reason);
+    });
+    return GitTicketCli.verifyBranch(checkout, branch);
   }
 }

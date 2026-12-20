@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.git;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Local implementation checkout and publication of its reviewed ticket branch. */
 public interface GitTicketWorkspace {
@@ -15,10 +16,24 @@ public interface GitTicketWorkspace {
 
   List<Pin> pins(Path board, Path directory, String branch, Optional<String> reworkSource);
 
-  void refresh(Path board, Path directory, String branch, String testingCommit,
-      boolean design, Runnable restart);
+  Optional<String> refreshBlocker(Path directory);
 
-  record Pin(Path repository, String revision) {
+  void recoverRefresh(Path board, Path directory, String branch, Refresh interrupted);
+
+  void refresh(Path board, Path directory, String branch, Refresh request, Runnable restart);
+
+  record Refresh(UUID id, String testing, boolean design) {
+  }
+
+  /** Ticket work can fork from older testing. A testing base must itself be on that history. */
+  record Pin(Path repository, String revision, boolean testingBase) {
+    public Pin(Path repository, String revision) {
+      this(repository, revision, false);
+    }
+
+    public static Pin testing(Path repository, String revision) {
+      return new Pin(repository, revision, true);
+    }
   }
 
   String publish(Path board, Checkout checkout, String commitMessage);

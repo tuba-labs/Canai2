@@ -1,4 +1,5 @@
 import { mutate } from "./restart.js";
+import { watchInvestigation } from "./investigation-events.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
@@ -349,28 +350,17 @@ function show(next) {
   showPreview(chat.preview);
 }
 
-let events;
-function connect() {
-  events?.close();
-  events = new EventSource(base + "/events");
-  events.addEventListener("conversation", event => show(JSON.parse(event.data)));
-  events.addEventListener("preview", event => {
-    const update = JSON.parse(event.data);
+const events = watchInvestigation(page.dataset.board, chatId, (type, update) => {
+  if (type === "conversation") {
+    show(update);
+  } else if (type === "preview") {
     if (!update.attempt || update.attempt !== chat?.preview.attempt ||
         update.revision <= chat.preview.revision) return;
     chat.preview = update;
     showPreview(update);
-  });
-  events.addEventListener("progress", event => {
-    const update = JSON.parse(event.data);
+  } else if (type === "progress") {
     if (update.attempt && update.attempt === chat?.preview.attempt) showProgress(update);
-  });
-  events.onerror = () => showProgress({ message: "Connection lost. Reconnecting…" });
-}
-
-connect();
-window.addEventListener("canai-connected", connect);
-window.addEventListener("pagehide", () => events.close());
-window.addEventListener("pageshow", event => {
-  if (event.persisted) connect();
+  } else if (type === "offline") {
+    showProgress({ message: "Connection lost. Reconnecting…" });
+  }
 });

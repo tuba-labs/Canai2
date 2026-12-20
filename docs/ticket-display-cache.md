@@ -5,6 +5,8 @@ Its active and archived maps share unchanged entries. A move replaces both maps
 in one volatile write. The repositories reuse their normal child identity checks,
 sorting and pagination over parsed records and directory metadata. Attachments
 and report images keep only metadata. Their download routes open the live files.
+Register each new child format in `TicketDocuments.children()` as well as its
+repository. Interview headers have a separate reader for legacy formats.
 
 On open, directory names reserve IDs in both locations. Active records load first.
 History queries requiring the complete archive report temporary unavailability
@@ -16,7 +18,10 @@ notices and navigation. Each request still computes the current session's
 revision, progress and worker state. A dedicated Spring timer dispatches reads
 so a slow worker queue scan cannot delay scheduled refreshes. Dependency
 evidence is keyed by merge records and checked against the current links.
-Workers obtain fresh Git evidence before acting.
+Checkout decisions also depend on refresh history because a failed attempt
+leaves the ticket version unchanged. Workers obtain fresh Git evidence before
+acting. The board reads the pending review count and per-ticket totals from
+the same snapshot, independently of ticket scans.
 
 A successful ticket journal close publishes that ticket under the writer lock.
 Release pointers and batch receipts have separate publication hooks. Each
@@ -39,25 +44,26 @@ second during loading, both scans and search, checking for a 204 within the
 reader inside legacy ticket parsing while editing and archiving active tickets.
 
 On Windows with Temurin 21.0.13, local disk and four scan readers, cold open
-through first active cards took 2.309 seconds. The table shows one run of the
-controller and session comparison with unrelated services stubbed. Latency
-excludes network and browser time. All 533 unchanged polls returned 204.
+through first active cards took 3.396 seconds. The table shows one run of the
+controller and session comparison with unrelated services stubbed, including
+an empty review queue. Latency excludes network and browser time. All 569
+unchanged polls returned 204.
 
 | Operation | Duration | Concurrent polls | Slowest poll |
 | --- | ---: | ---: | ---: |
-| Load history | 92.091 s | 91 | 2.565 ms |
-| Check active tickets | 0.753 s | 1 | 2.003 ms |
-| Check archived tickets | 38.699 s | 39 | 1.998 ms |
-| Search both indexes without a match | 1.908 s | 2 | 0.990 ms |
+| Load history | 129.021 s | 128 | 6.536 ms |
+| Check active tickets | 0.543 s | 1 | 1.467 ms |
+| Check archived tickets | 37.819 s | 38 | 2.095 ms |
+| Search both indexes without a match | 1.820 s | 2 | 0.914 ms |
 
-The 200 polls before loading history took 0.697 ms at the median and 1.347 ms
-at p95. Another 200 after the search took 0.176 ms at the median and 0.217 ms
-at p95. An earlier development run took 1.203 s for an unchanged active scan
-and 56.862 s for an unchanged archive scan. Allow for filesystem variability.
+The 200 polls before loading history took 1.418 ms at the median and 3.285 ms
+at p95. Another 200 after the search took 0.172 ms at the median and 0.239 ms
+at p95. Earlier runs took 0.753 to 1.203 s for an unchanged active scan and
+38.699 to 56.862 s for an unchanged archive scan. Allow for filesystem variability.
 
-Used JVM heap after requested GC was 14,443,472 bytes before opening the store,
-32,592,680 with active cards and 538,342,504 with history. The increase was
-499.6 MiB. The measurement covers retained heap. Peak allocation and process
+Used JVM heap after requested GC was 13,578,776 bytes before opening the store,
+32,084,872 with active cards and 537,197,584 with history. The increase was
+499.4 MiB. The measurement covers retained heap. Peak allocation and process
 RSS were outside the measurement.
 The fixture's prompt bodies are below 64 Ki characters. Large archives with
 much longer messages could otherwise add gigabytes. Archived request and

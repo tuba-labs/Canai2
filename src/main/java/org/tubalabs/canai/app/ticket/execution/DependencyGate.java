@@ -24,7 +24,6 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.execution.DependencyEvidence.Waiting;
-import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -34,10 +33,10 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
-import org.tubalabs.canai.integration.git.GitTicketWorkspace.Pin;
 
 @Component
 @RequiredArgsConstructor
@@ -74,7 +73,8 @@ public final class DependencyGate {
     static final Proofs EMPTY = new Proofs(Map.of(), Map.of());
   }
 
-  private record Checkout(Map<TicketId, TicketMergeDbo> required, Decision result) {
+  private record Checkout(Map<TicketId, TicketMergeDbo> required, List<TicketRefreshDbo> history,
+                          Decision result) {
   }
 
   public Snapshot snapshot(BoardBaseDbo board, TicketGitRepoStorage store) {
@@ -88,36 +88,37 @@ public final class DependencyGate {
 
   public void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version)
       throws IOException {
+    refresh(board, store, id, version, false);
+  }
+
+  void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
+      boolean automatic) throws IOException {
     synchronized (store.dependencies()) {
       final TicketMetadata ticket = store.metadata(id);
       final Snapshot snapshot = snapshot(board, store);
-      if (ticket.version() != version || ticket.status() != TicketStatus.RUNNING
-          || !snapshot.check(ticket).stale()
-          || store.input().current(id).filter(round -> !round.readyToResume()).isPresent()
-          || !store.leases().idle(id, Instant.now()
-              .minus(settings.recoveryTimeout(board, settings.loadScheduling())))) {
-        throw new TicketOptimisticLockingException(
-            "Finish any interview and wait for an idle, stale attempt before refreshing.");
+      final Decision decision = snapshot.check(ticket);
+      if (ticket.version() != version || !decision.stale() || automatic && !decision.automatic()) {
+        throw new TicketOptimisticLockingException("Check current ticket and prerequisites.");
       }
-      final Source source = snapshot.source().orElseThrow();
-      final String branch = TicketBranchName.forTicket(ticket);
-      if (source.branches().testingBranch().filter(branch::equals).isPresent()
-          || source.branches().deploymentBranch().filter(branch::equals).isPresent()) {
-        throw new TicketOptimisticLockingException("Choose distinct board and ticket branches.");
-      }
-      workspace.refresh(boards.checkoutDirectory(board),
-          TicketWorkspace.directory(runtime, board, id), branch, source.commit(),
-          ticket.ticketSubState().filter(STEPS.DESIGNING::equals).isPresent(),
-          () -> store.restartAttempt(id, version));
+      final Instant cutoff = Instant.now()
+          .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
+      final DependencyCheckout checkout = snapshot.checkout(ticket);
+      final List<TicketMergeDbo> required = snapshot.verified.values().stream()
+          .flatMap(changes -> changes.values().stream()).distinct().toList();
+      store.readConsistently(id, () -> {
+        checkout.refresh(ticket, snapshot.source().orElseThrow(), required, automatic, cutoff);
+        return null;
+      });
     }
   }
 
   public record Blocker(TicketId id, String reason) {
   }
 
-  public record Decision(String reason, boolean stale, List<Blocker> blockers) {
-    private Decision(String reason, boolean stale) {
-      this(reason, stale, List.of());
+  public record Decision(String reason, boolean stale, boolean automatic,
+                         List<Blocker> blockers) {
+    Decision(String reason, boolean stale) {
+      this(reason, stale, false, List.of());
     }
 
     public boolean allowed() {
@@ -180,24 +181,34 @@ public final class DependencyGate {
         }
         if (!blockers.isEmpty()) {
           final Blocker first = blockers.getFirst();
-          return new Decision(first.id() + " · " + first.reason(), false, List.copyOf(blockers));
+          return new Decision(first.id() + " · " + first.reason(), false, false,
+              List.copyOf(blockers));
         }
         if (!required.isEmpty() && ticket.status() == TicketStatus.RUNNING) {
-          if (cached != null) {
-            final Checkout checkout = cached.pins().get(ticket);
-            return checkout != null && checkout.required().equals(required) ? checkout.result()
-                : new Decision("Checking the ticket checkout against testing.", false);
-          }
-          final Decision result = pins(ticket, required);
-          checkouts.put(ticket, new Checkout(Map.copyOf(required), result));
-          return result;
+          return checkCheckout(ticket, required);
         }
         return new Decision("", false);
       } catch (final IOException | GitCheckoutException failure) {
-        return new Decision("Cannot verify testing. Check Git access and branch settings.", false);
+        return new Decision("Checkout verification inconclusive. Check Git history, "
+            + "the ticket branch and its base.", false);
       } catch (final TicketStorageException | NoSuchElementException | IllegalArgumentException e) {
         return new Decision("Check dependency records in Problems for " + ticket.id(), false);
       }
+    }
+
+    private Decision checkCheckout(TicketMetadata ticket, Map<TicketId, TicketMergeDbo> required)
+        throws IOException {
+      // Reserving and failing a refresh leave the ticket version unchanged.
+      final List<TicketRefreshDbo> history = store.refreshes().history(ticket.id());
+      if (cached != null) {
+        final Checkout proof = cached.pins().get(ticket);
+        return proof != null && proof.required().equals(required) && proof.history().equals(history)
+            ? proof.result() : new Decision("Checking the ticket checkout against testing.", false);
+      }
+      final Decision result = checkout(ticket).check(ticket, List.copyOf(required.values()),
+          history);
+      checkouts.put(ticket, new Checkout(Map.copyOf(required), history, result));
+      return result;
     }
 
     public String reason(TicketId target) {
@@ -227,7 +238,8 @@ public final class DependencyGate {
       } catch (final NoSuchElementException missing) {
         throw new Waiting(target, "missing. Restore this ticket or change Depends on.");
       } catch (final IOException | GitCheckoutException failure) {
-        throw new Waiting(target, "cannot verify testing. Check Git access and branch settings.");
+        throw new Waiting(target, "testing verification inconclusive. "
+            + "Check Git access, history and the prerequisite diff.");
       } catch (final TicketStorageException | IllegalArgumentException failure) {
         throw new Waiting(target, "check dependency records in Problems.");
       } finally {
@@ -263,38 +275,16 @@ public final class DependencyGate {
       }
       if (!tip.get().branches().testingBranch().orElseThrow()
           .equals(merge.inputs().orElseThrow().targetBranch())
-          || !retains(new Pin(boards.checkoutDirectory(board), tip.get().commit()), merge)) {
+          || !git.retains(boards.sourceCheckoutDirectory(board), tip.get().commit(),
+              merge.inputs().orElseThrow().target(), merge.verified().orElseThrow())) {
         return "testing change missing or reverted. Review and restore it.";
       }
       return "";
     }
 
-    private Decision pins(TicketMetadata ticket, Map<TicketId, TicketMergeDbo> required)
-        throws IOException {
-      final Path repo = boards.checkoutDirectory(board);
-      final Optional<TicketMergeDbo> merge = store.merges()
-          .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
-      final Optional<String> rework = merge.filter(item -> item.reworkExchange().isPresent())
-          .map(TicketMergeDbo::source);
-      final List<Pin> pins = workspace.pins(repo,
-          TicketWorkspace.directory(runtime, board, ticket.id()), TicketBranchName.forTicket(ticket),
-          rework);
-      for (final TicketMergeDbo change : required.values()) {
-        if (pins.stream().distinct().anyMatch(pin -> !retains(pin, change))
-            || ticket.ticketSubState().filter(STEPS.MERGING::equals).isPresent()
-            && merge.filter(item -> !retains(new Pin(repo, item.source()), change)
-            || item.inputs().filter(refs -> !retains(new Pin(repo, refs.target()), change))
-                .isPresent()).isPresent()) {
-          return new Decision("Checkout predates " + change.ticketId()
-              + " or its change is missing. Refresh from testing.", true);
-        }
-      }
-      return new Decision("", false);
-    }
-
-    private boolean retains(Pin pin, TicketMergeDbo change) {
-      return git.retains(pin.repository(), pin.revision(),
-          change.inputs().orElseThrow().target(), change.verified().orElseThrow());
+    private DependencyCheckout checkout(TicketMetadata ticket) throws IOException {
+      return new DependencyCheckout(store, git, workspace, boards.sourceCheckoutDirectory(board),
+          TicketWorkspace.directory(runtime, board, ticket.id()));
     }
   }
 }
