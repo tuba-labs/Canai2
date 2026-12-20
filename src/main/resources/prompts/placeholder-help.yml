@@ -59,6 +59,7 @@ descriptions:
   operation.conflicts: The conflicts reported for the operation.
   operation.reason: The reason supplied for the operation.
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
+  operation.implementationVerification: The implementation exchange, published source revision and verification summary for a testing merge, when available.
 
 example:
   blocker: The testing branch changed before publication. Retry prepares a new merge.
@@ -133,6 +134,10 @@ example:
     conflicts: [src/board/filter.js]
     reason: The target branch also changed the filter.
     boardCheckout: /workspace/source
+    implementationVerification:
+      exchange: 1ed19876-02d9-42fb-81bc-2b83fe02ff03
+      sourceRef: a5b462c0123456789abcdef0123456789abcdef0
+      summary: Browser checks passed for restoring filters on refresh. Keyboard navigation remains untested.
 
 releaseExample:
   ticket.type: RELEASE_CANDIDATE

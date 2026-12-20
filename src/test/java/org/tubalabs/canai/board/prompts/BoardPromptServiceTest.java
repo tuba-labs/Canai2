@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.prompts.ImplementationVerification;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -106,19 +108,55 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resumed = prompts.render(PromptType.MERGE_RESUME, input).text();
 
     assertThat(List.of(initial, resumed)).allSatisfy(text -> assertThat(text)
-        .contains("no intervening testing changes", "reuse successful implementation checks",
-            "tested revision and scope", "evidence is missing or inapplicable, run focused checks",
-            "even if Git reports no conflicts", "Compile the combined code", "focused tests",
-            "automated integration scenarios", "interactions are broad or uncertain",
-            "Skip manual integration tests unless", "checks run and their results",
-            "reused evidence", "remaining verification gaps")
+        .contains("operation.implementationVerification", "merge base", "final content",
+            "edits after each check", "clean merge with unchanged testing inputs",
+            "reuse successful implementation checks without rerunning them",
+            "missing, incomplete or inapplicable, run focused checks",
+            "even if Git reports no conflicts", "focused checks for actual interactions",
+            "Compile combined Java changes and run relevant tests", "in a browser",
+            "After conflict resolution, run focused unit tests",
+            "affected automated integration scenarios",
+            "full suite only on explicit user request or for a specific broad interaction risk",
+            "introduced by intervening changes or conflict resolution",
+            "before running", "why focused checks are insufficient",
+            "unrelated CSS changes alone never justify the full suite",
+            "Full verification remains mandatory for release candidates",
+            "Skip manual integration tests unless explicitly requested by the user",
+            "reused evidence and why it applies", "newly executed checks and their results",
+            "remaining verification gaps")
         .contains("HEAD equals targetRef and MERGE_HEAD equals sourceRef",
             "Resolve only conflicted files", "parents targetRef then sourceRef",
             "outside Git's conflicted files, return build_conflict",
             "affected files in reason", "necessary implementation changes in progress")
-        .doesNotContain("mvn", "Maven"));
+        .doesNotContain("mvn", "Maven", "interactions are broad or uncertain"));
     assertThat(resumed).contains("Reassess previous check results against the current sourceRef, "
         + "targetRef and conflict resolutions");
+  }
+
+  @Test
+  void mergeOverridesCanSelectEvidenceIndependentlyOfProgress() throws IOException {
+    final String source = "a".repeat(40);
+    final ImplementationVerification evidence = new ImplementationVerification(UUID.randomUUID(),
+        source, "Verified literal ${ticket.id} in the final template.");
+    final PromptWork work = PromptWork.builder().sourceRef(Optional.of(source))
+        .progress(Optional.of("Pending conflict"))
+        .implementationVerification(Optional.of(evidence)).build();
+    final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
+    for (final PromptType type : List.of(PromptType.MERGE, PromptType.MERGE_RESUME)) {
+      final String bundled = prompts.render(type, input).text();
+      assertThat(bundled).contains("Pending conflict", "implementationVerification:",
+          evidence.exchange().toString(), evidence.summary());
+      appTemplates.save(type, "App\n${operation.implementationVerification}");
+      final String app = prompts.render(type, input).text();
+      assertThat(app).contains(source, evidence.summary()).doesNotContain("Pending conflict");
+      prompts.templates().save(type, "Board\n${operation.progress}");
+      assertThat(prompts.render(type, input).text()).contains("Pending conflict")
+          .doesNotContain(evidence.summary());
+      prompts.templates().reset(type);
+      assertThat(prompts.render(type, input).text()).isEqualTo(app);
+      appTemplates.reset(type);
+      assertThat(prompts.render(type, input).text()).isEqualTo(bundled);
+    }
   }
 
   @Test
@@ -265,6 +303,9 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
         .contains("implementation-v7", "proposedProductKnowledge", "lessons", "human review",
+            "each check or command, its result and scope", "remaining verification gaps",
+            "checks covering the final content", "checks run before later edits",
+            "which checks you reran", "published revision",
             "CANAI_REPORT_DIR", "report", "product users",
             "board filters across refreshes", "controllable clock", "Lessons are advisory",
             "explicit human instructions", "rejected product proposal", "search MCP",
