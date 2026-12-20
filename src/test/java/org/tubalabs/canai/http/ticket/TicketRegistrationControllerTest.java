@@ -443,7 +443,8 @@ class TicketRegistrationControllerTest {
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
         .containsSubsequence("id=\"running-toggle\"", "Running: 0 · Queued: 0",
             "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
-            "data-stage=\"INVESTIGATIONS\"", "action=\"/r/layout-menu/investigations\"",
+            "data-stage=\"INVESTIGATIONS\"", "Investigations (0)",
+            "action=\"/r/layout-menu/investigations\"",
             "New investigation", "View archive", "href=\"/r/layout-menu/investigations/archive\"",
             "data-select-all",
             "id=\"investigations-menu\"", "id=\"investigation-actions\"",
