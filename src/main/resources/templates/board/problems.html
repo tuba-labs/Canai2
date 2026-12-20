@@ -65,6 +65,17 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="notification-issues">
+      <h2 id="notification-issues">Notifications</h2>
+      <div class="settings-row">
+        <span class="settings-label">Delivery</span>
+        <div class="settings-control">
+          <p class="settings-note" th:if="${#lists.isEmpty(notificationProblems)}">No current problems.</p>
+          <p class="settings-note field-error" th:each="issue : ${notificationProblems}" th:text="${issue.name}"></p>
+          <a th:href="@{/r/{id}/settings/notifications(id=${board.id})}">Notification settings</a>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="hook-issues">
       <h2 id="hook-issues">Hook failure history</h2>
       <p class="settings-note" th:if="${#lists.isEmpty(hookProblems)}">No hook failures recorded.</p>

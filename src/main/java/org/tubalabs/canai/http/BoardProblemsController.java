@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
 import org.tubalabs.canai.app.settings.HookProblems;
@@ -31,6 +32,7 @@ class BoardProblemsController {
   private final HookProblems hooks;
   private final BoardReadiness readiness;
   private final BoardMcpStatus mcp;
+  private final NotificationProblems notifications;
 
   @GetMapping("/r/{id}/problems")
   ModelAndView problems(@PathVariable String id, HttpSession session) throws IOException {
@@ -45,6 +47,7 @@ class BoardProblemsController {
         .addObject("branchProblems", readiness.problems(board))
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("ticketProblems", tickets.forBoard(board))
+        .addObject("notificationProblems", notifications.list(id))
         .addObject("hookProblems", hooks.list(board));
   }
 

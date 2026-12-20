@@ -6,7 +6,10 @@
 <main class="settings-page">
   <div class="board-heading">
     <h1>App settings</h1>
-    <a class="secondary-action" th:href="@{/settings/prompts}">Prompt templates</a>
+    <div class="board-actions">
+      <a class="secondary-action" th:href="@{/settings/notifications}">Notifications</a>
+      <a class="secondary-action" th:href="@{/settings/prompts}">Prompt templates</a>
+    </div>
   </div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">

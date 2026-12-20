@@ -1463,6 +1463,16 @@ h1 {
 }
 
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
+.notification-settings { max-width: 56rem; margin-inline: auto; }
+.notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
+.notification-settings .settings-editor { border-top: 1px solid var(--line); }
+.notification-settings .settings-toggle { display: flex; min-height: 1.85rem; }
+.notification-destination { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.notification-destination > div { flex: 1 1 9rem; overflow-wrap: anywhere; }
+.notification-destination .settings-note { margin: 0; }
+@media (max-width: 42rem) {
+  .notification-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
+}
 .settings-toggle + .settings-note { margin-top: 0; padding-bottom: .25rem; }
 .engine-inputs { padding-bottom: .4rem; }
 .engine-inputs .settings-label { padding-inline-start: .8rem; color: var(--muted); }

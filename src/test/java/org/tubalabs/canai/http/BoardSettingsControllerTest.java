@@ -56,6 +56,9 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -746,6 +749,48 @@ class BoardSettingsControllerTest {
         Files.deleteIfExists(file);
       }
     }
+  }
+
+  @Test
+  void notificationsUseLocalPrivateSettingsAndExplicitBoardOverrides(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
+      throws Exception {
+    registerBoard();
+    final String path = "/settings/notifications";
+    final String boardPath = BOARD_SETTINGS + "/notifications";
+    final UUID id = UUID.randomUUID();
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(post(path).param("destination", id.toString()).param("choice", "SAVE"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Public news").param("enabled", "on").param("provider", "Simulation")
+            .param("publication", "on").param("address", "hidden-route")
+            .param("credential", "hidden-credential"))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final View inherited = settings.list("team").getFirst();
+    assertThat(inherited.inherited()).isTrue();
+    assertThat(inherited.destination().events().publication()).isTrue();
+    assertThat(inherited.destination().events().approval()).isFalse();
+    final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Public news", "Save board override", "Send test")
+        .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
+    mvc.perform(submit(page, boardPath).param("choice", "SAVE").param("destination", id.toString())
+            .param("revision", inherited.revision().toString()).param("name", "Local")
+            .param("provider", "Simulation").param("hookFailure", "on"))
+        .andExpect(status().is3xxRedirection());
+    final View local = settings.list("team").getFirst();
+    assertThat(local.destination().events().hookFailure()).isTrue();
+    assertThat(local.destination().enabled()).isFalse();
+    assertThat(settings.list("").getFirst().destination().enabled()).isTrue();
+    assertThat(settings.target("team", id).orElseThrow().access().credential())
+        .isEqualTo("hidden-credential");
+    mvc.perform(submit(page, boardPath).param("choice", "TEST").param("destination", id.toString())
+            .param("revision", local.revision().toString()))
+        .andExpect(status().is3xxRedirection());
+    assertThat(problems.testStatus("team", id)).isEqualTo("Test queued");
+    assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
+    assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
   }
 
   @Test

@@ -8,6 +8,7 @@
   <div class="board-heading">
     <h1 th:text="|${board.name} settings|">Board settings</h1>
     <div class="board-actions">
+      <a class="secondary-action" th:href="@{/r/{id}/settings/notifications(id=${board.id})}">Notifications</a>
       <a class="secondary-action" th:href="@{/r/{id}/settings/prompts(id=${board.id})}">Prompt templates</a>
       <a class="secondary-action" th:href="@{/r/{id}/settings/hooks(id=${board.id})}">Stage hooks</a>
     </div>

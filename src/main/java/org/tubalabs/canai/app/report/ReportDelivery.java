@@ -16,7 +16,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.PublicationDbo.Preview;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
+import org.tubalabs.canai.app.report.ReportSnapshot.Iteration;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -60,13 +62,23 @@ class ReportDelivery {
       final PublicationDbo next = new PublicationDbo(ticket, entry.revision(), entry.title(),
           entry.status(), previous.map(PublicationDbo::published)
               .orElseGet(() -> OffsetDateTime.now(ZoneOffset.UTC)),
-          previous.map(PublicationDbo::details).orElse(current.includeBlogDetails()));
+          previous.map(PublicationDbo::details).orElse(current.includeBlogDetails()),
+          Optional.empty());
       final ReportSnapshot snapshot = store.readSnapshot(ticket,
           () -> assembler.assemble(store, journal, entries, next, catalog));
-      journal.attempting(next);
-      confirm(board, journal, catalog, next, entry, publisher.publish(board, snapshot));
+      final PublicationDbo attempt = preview(next, snapshot.iterations().getLast());
+      journal.attempting(attempt);
+      confirm(board, journal, catalog, attempt, entry, publisher.publish(board, snapshot));
     }
     delivered.put(board.id(), revision);
+  }
+
+  private static PublicationDbo preview(PublicationDbo row, Iteration iteration) {
+    final String text = iteration.paragraphs().getFirst().strip().replaceAll("\\s+", " ");
+    final String excerpt = text.codePointCount(0, text.length()) <= 240 ? text
+        : text.substring(0, text.offsetByCodePoints(0, 239)).stripTrailing() + "…";
+    final Preview preview = new Preview(excerpt, !iteration.images().isEmpty());
+    return row.toBuilder().preview(Optional.of(preview)).build();
   }
 
   private void recover(BoardBaseDbo board, ReportJournal journal, List<PublicationDbo> catalog)
@@ -89,13 +101,22 @@ class ReportDelivery {
 
   private void confirm(BoardBaseDbo board, ReportJournal journal, List<PublicationDbo> catalog,
       PublicationDbo next, ReportEntryDbo entry, URI url) throws IOException {
-    // Mark delivered before invoking listeners so a broken listener cannot replay an event.
-    journal.confirm(next);
+    final Optional<PublicationDbo> previous = catalog.stream()
+        .filter(row -> row.ticket().equals(next.ticket())).findFirst();
+    final int priorIteration = previous.isEmpty() ? 0 : journal.entry(next.ticket(),
+        journal.entries(next.ticket()).get(previous.get().revision() - 1)).iteration();
+    final Optional<URI> image = next.preview().filter(Preview::screenshot).isPresent()
+        ? Optional.of(url.resolve(next.ticket() + "-" + entry.iteration() + "-0.png"))
+        : Optional.empty();
+    final ReportPublished event = new ReportPublished(
+        previous.isPresent() ? Type.REPUBLISHED : Type.PUBLISHED, board.id(), next.ticket(),
+        url, entry.revision(), entry.iteration(), entry.status(), entry.at(), next.title(),
+        next.preview().map(Preview::excerpt).orElse(""), image,
+        previous.map(PublicationDbo::status), priorIteration);
+    journal.confirm(next, event);
     journal.clearAttempt();
-    final boolean updated = catalog.removeIf(row -> row.ticket().equals(next.ticket()));
+    previous.ifPresent(catalog::remove);
     catalog.add(next);
-    events.publishEvent(new ReportPublished(updated ? Type.REPUBLISHED : Type.PUBLISHED,
-        board.id(), next.ticket(), url, entry.revision(), entry.iteration(), entry.status(),
-        entry.at()));
+    events.publishEvent(event);
   }
 }

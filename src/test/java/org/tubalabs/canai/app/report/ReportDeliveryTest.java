@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
@@ -215,6 +216,38 @@ class ReportDeliveryTest {
     assertThat(html(latest, another.id() + ".html")).doesNotContain("-details.html");
     assertThat(html(latest, "index.html"))
         .containsSubsequence(another.id() + ".html", id + ".html");
+  }
+
+  @Test
+  void replaysOnlyConfirmedPublicEvidenceUntilTheConsumerPersistsIt() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(store.checkout().resolveSibling("src"));
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final ReportOutbox replay = new ReportOutbox(boards);
+    ticket = submit(ticket, "Public filter");
+    fail = true;
+    assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    replay.drain(BOARD, events::add);
+    assertThat(events).isEmpty();
+    confirmedRemotely = true;
+    delivery.deliver(BOARD);
+    assertThatThrownBy(() -> replay.drain(BOARD, event -> {
+      throw new IOException("Queue unavailable");
+    })).isInstanceOf(IOException.class);
+    fail = false;
+    record(TestResult.PASSED);
+    delivery.deliver(BOARD);
+    final List<ReportPublished> recovered = new ArrayList<>();
+    new ReportOutbox(boards).drain(BOARD, recovered::add);
+    replay.drain(BOARD, recovered::add);
+    assertThat(recovered).containsExactlyElementsOf(events).hasSize(2);
+    assertThat(recovered.getFirst().title()).isEqualTo("Better <filters>");
+    assertThat(recovered.getFirst().excerpt()).isEqualTo("Public filter");
+    assertThat(recovered.getFirst().screenshot()).contains(URL.resolve(ticket.id() + "-1-0.png"));
+    assertThat(recovered.getLast().previousStatus()).contains(Status.TESTING);
+    assertThat(recovered.toString()).doesNotContain("private");
+    assertThat(html(render(), ticket.id() + ".html"))
+        .contains("name=\"canai-revision\" content=\"2\"");
   }
 
   @Test
