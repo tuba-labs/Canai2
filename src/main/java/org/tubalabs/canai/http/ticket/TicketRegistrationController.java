@@ -46,7 +46,6 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
-import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo.Choice;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -64,23 +63,6 @@ class TicketRegistrationController {
   private final HarnessRegistry harnesses;
   private final TicketSuggestionPage suggestions;
   private final DependencyGate dependencies;
-
-  @PostMapping("/{ticketId}/dependency-review")
-  String review(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
-      @RequestParam("version") long version, @RequestParam("revision") UUID revision,
-      @RequestParam("choice") Choice choice, @RequestParam("feedback") String feedback,
-      @RequestParam("ticketToken") String token, HttpSession session, RedirectAttributes redirect)
-      throws IOException {
-    FormToken.require(session, token, "Reopen the ticket.");
-    final BoardBaseDbo board = findBoard(id);
-    try {
-      dependencies.review(board, tickets.forBoard(board), TicketController.parseTicketId(ticketId),
-          version, revision, choice, feedback);
-    } catch (final TicketOptimisticLockingException e) {
-      redirect.addFlashAttribute("ticketActionError", e.getMessage());
-    }
-    return "redirect:/r/{id}/tickets/{ticketId}";
-  }
 
   @PostMapping("/{ticketId}/refresh")
   String refresh(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,

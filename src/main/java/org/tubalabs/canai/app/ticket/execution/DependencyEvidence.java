@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.git.GitMerges.Membership;
 
 record DependencyEvidence(TicketGitRepoStorage store) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
@@ -55,6 +56,16 @@ record DependencyEvidence(TicketGitRepoStorage store) {
           .filter(refs -> refs.tag().isEmpty()).isPresent()).orElseThrow(() ->
               new Waiting(id, "restore the verified testing checkpoint."));
     });
+  }
+
+  static String failure(Membership result, String location) {
+    return location + switch (result) {
+      case MISSING, OUTDATED -> " missing the verified commit. Restore the prerequisite history.";
+      case UNAVAILABLE -> " history unavailable. Check Git objects and ancestry.";
+      case INVALID -> " evidence invalid. Check dependency records and branch history.";
+      case FAILED -> " verification inconclusive. Check Git access and retry.";
+      case RETAINED -> throw new IllegalArgumentException("No verification failure.");
+    };
   }
 
   private static String closed(Closure closure) {

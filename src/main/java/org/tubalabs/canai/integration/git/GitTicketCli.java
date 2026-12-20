@@ -109,13 +109,6 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
-  public boolean published(Path board, Path directory, String branch, String source) {
-    return ref(board, "refs/heads/" + branch).filter(source::equals).isPresent()
-        && (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)
-            || verifyBranch(directory, branch).equals(source));
-  }
-
-  @Override
   public void restoreBase(Path board, Path directory, String branch) {
     final String head = verifyBranch(directory, branch);
     final String base = ref(board, GitRefNames.TICKET_BASES + branch)

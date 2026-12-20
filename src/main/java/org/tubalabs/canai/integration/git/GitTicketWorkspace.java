@@ -16,8 +16,6 @@ public interface GitTicketWorkspace {
 
   List<Pin> pins(Path board, Path directory, String branch, Optional<String> reworkSource);
 
-  boolean published(Path board, Path directory, String branch, String source);
-
   /** Restore a missing local base only from the board's durable ticket pin. */
   void restoreBase(Path board, Path directory, String branch);
 
