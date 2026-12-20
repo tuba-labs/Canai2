@@ -232,6 +232,7 @@ class MemoryControllerTest {
         .param("revision", saved.revision()).param("body", "Edited rule."))
         .andExpect(redirectedUrl(detail + "#memory-proposals"));
     mvc.perform(get("/r/review/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge (1)</a>")))
         .andExpect(content().string(containsString("Product knowledge reviewed 1/2")));
     mvc.perform(post(actions + reject + "/reject").session(session)
         .param("token", token).param("ticket", test.id().value()))
@@ -422,6 +423,34 @@ class MemoryControllerTest {
     Files.writeString(checkout.getParent().resolve("settings.yml"),
         "id: " + id + "\nname: Board " + id + "\ngitPath: fixture\n");
     return boards.find(id).orElseThrow();
+  }
+
+  @Test
+  void boardPollTracksProposalsWithoutActiveTickets(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "product");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final String path = "/r/product/";
+    final String header = "X-Canai-Board-Revision";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult empty = mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge</a>"))).andReturn();
+    final Object base = empty.getModelAndView().getModel().get("boardRevision");
+    final UUID first = reviews.submit(new MemoryProposal.Create("first.md", List.of(),
+        "First proposal"), Optional.empty());
+    reviews.submit(new MemoryProposal.Update("second.md", List.of(), List.of(), "Update"),
+        Optional.of(new TicketId("CA-261217-ABC234")));
+    final MvcResult changed = mvc.perform(get(path).session(session).header(header, base))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge (2)</a>"))).andReturn();
+    final Object current = changed.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get(path).session(session).header(header, current))
+        .andExpect(status().isNoContent());
+    reviews.reject(first);
+    mvc.perform(get(path).session(session).header(header, current)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge (1)</a>")));
   }
 
   @Test

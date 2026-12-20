@@ -88,7 +88,8 @@
         <span>Investigations</span>
         <b aria-live="polite" title="Unseen answers">0</b>
       </button>
-      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
+      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}"
+         th:text="${pendingCount > 0 ? 'Knowledge (' + pendingCount + ')' : 'Knowledge'}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
       <div class="board-project-actions">
         <a class="secondary-action" th:href="${intellijUrl}"

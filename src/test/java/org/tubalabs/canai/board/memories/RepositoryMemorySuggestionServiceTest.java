@@ -35,12 +35,15 @@ class RepositoryMemorySuggestionServiceTest {
 
     final MemorySuggestionService reloaded = MemorySuggestionService.open(boardDirectory, approved);
     assertThat(reloaded.queue().size()).isEqualTo(2);
+    assertThat(reloaded.reviewCounts().pending()).isEqualTo(2);
     assertThat(reloaded.queue().next().orElseThrow().suggestion().id()).isEqualTo(accepted);
     assertThatThrownBy(() -> reloaded.reject(rejected)).isInstanceOf(MemoryReviewConflict.class);
     reloaded.accept(accepted, "", new MemoryReview.Edit(MemoryReview.Mode.NEW, first.content(),
         false));
+    assertThat(reloaded.reviewCounts().pending()).isEqualTo(1);
     assertThat(reloaded.queue().next().orElseThrow().suggestion().id()).isEqualTo(rejected);
     reloaded.reject(rejected);
+    assertThat(reloaded.reviewCounts().pending()).isZero();
     assertThat(MemoryService.open(checkout).getMemories()).containsExactly(
         MemoryDbo.draft("build.md", List.of("Build"), "Run tests."));
     assertThat(MemorySuggestionService.open(boardDirectory, approved).queue().next()).isEmpty();
