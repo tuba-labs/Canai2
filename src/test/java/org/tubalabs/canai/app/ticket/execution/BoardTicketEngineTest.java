@@ -61,6 +61,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -216,7 +217,7 @@ class BoardTicketEngineTest {
         .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
     memories = new BoardMemoryManager(boards);
     tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments(), mock(ModelPricingService.class));
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class));
     final PromptCatalog catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN),
@@ -1416,7 +1417,8 @@ class BoardTicketEngineTest {
     store.leases().release(owner);
 
     final TicketGitRepoStorage restarted = new BoardTicketManager(boards, memories,
-        new IdGenerator(), settings, new TicketDocuments(), mock(ModelPricingService.class))
+        new IdGenerator(), settings, new TicketDocuments(), mock(ModelPricingService.class),
+        mock(OperationalAlerts.class))
         .forBoard(board);
     final TicketMergeDbo receipt = restarted.merges()
         .find(id, TicketMergeDbo.automaticReworkKey(id)).orElseThrow();
@@ -1646,7 +1648,7 @@ class BoardTicketEngineTest {
 
   private BoardTicketManager newManager() {
     return new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments(), mock(ModelPricingService.class));
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class));
   }
 
   private static TicketDiagnosticDbo diagnostic(TicketGitRepoStorage store, TicketId id) {

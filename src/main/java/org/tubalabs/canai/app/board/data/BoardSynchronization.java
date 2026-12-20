@@ -38,6 +38,7 @@ class BoardSynchronization {
   private final RestartAdmission admission;
   private final Set<String> running = ConcurrentHashMap.newKeySet();
   private final Map<String, Problem> failures = new ConcurrentHashMap<>();
+  private final Set<String> checked = ConcurrentHashMap.newKeySet();
 
   @Scheduled(fixedDelay = 30000, initialDelay = 10000)
   void poll() throws IOException {
@@ -114,6 +115,7 @@ class BoardSynchronization {
         }
       }
       failures.remove(board.id());
+      checked.add(board.id());
     } catch (final IOException | RuntimeException e) {
       warn(board, "Board synchronization paused. " + e.getMessage());
       log.warn("Could not synchronize board {}", board.id(), e);
@@ -124,6 +126,11 @@ class BoardSynchronization {
 
   private void warn(BoardBaseDbo board, String reason) {
     failures.put(board.id(), new Problem("board-history", reason, ProblemLevel.WARN));
+    checked.add(board.id());
+  }
+
+  boolean checked(BoardBaseDbo board) {
+    return checked.contains(board.id());
   }
 
   Optional<Problem> problem(BoardBaseDbo board) {

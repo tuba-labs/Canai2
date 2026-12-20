@@ -31,8 +31,8 @@ public class HookProblems {
     try {
       final String file = problem.ticketId() + "-" + problem.version() + "-" + problem.hook();
       yaml.save(directory(board).resolve(file + ".yml"), problem);
-      events.publishEvent(new HookFailed(board.id(), problem.ticketId(), problem.hook(),
-          problem.version()));
+      events.publishEvent(new HookFailed(board.id(), board.name(), problem.ticketId(),
+          problem.hook(), problem.version()));
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not save hook failure for {}", problem.ticketId(), e);
     }

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
@@ -17,9 +18,12 @@ import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 public final class NotificationSettings {
   private final DestinationRepository repository;
   private final Map<String, NotificationProvider> providers;
+  private final ApplicationEventPublisher events;
 
-  NotificationSettings(DestinationRepository repository, List<NotificationProvider> providers) {
+  NotificationSettings(DestinationRepository repository, List<NotificationProvider> providers,
+      ApplicationEventPublisher events) {
     this.repository = repository;
+    this.events = events;
     this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(
         NotificationProvider::id, Function.identity()));
   }
@@ -40,7 +44,7 @@ public final class NotificationSettings {
   public synchronized List<View> list(String board) throws IOException {
     return effective(board).values().stream()
         .map(row -> new View(row.destination(), row.route(), row.revision(),
-            !board.equals(row.board())))
+            !board.equals(row.board()), row.problemSubscription()))
         .sorted(Comparator.comparing(view -> view.destination().name(),
             String.CASE_INSENSITIVE_ORDER)).toList();
   }
@@ -75,7 +79,16 @@ public final class NotificationSettings {
         input.credential().isBlank() ? previous.credential() : input.credential());
     final UUID route = same.filter(row -> previous.address().equals(access.address()))
         .map(DestinationDbo::route).orElseGet(UUID::randomUUID);
-    repository.save(new DestinationDbo(board, destination, route, UUID.randomUUID(), access));
+    final UUID subscription = same.filter(row -> row.route().equals(route))
+        .filter(row -> row.board().equals(board) && row.destination().enabled()
+            && row.destination().events().boardProblem())
+        .map(DestinationDbo::problemSubscription).orElseGet(UUID::randomUUID);
+    repository.save(new DestinationDbo(board, destination, route, UUID.randomUUID(), access,
+        subscription));
+    if (destination.enabled() && destination.events().boardProblem()
+        && saved.map(DestinationDbo::problemSubscription).filter(subscription::equals).isEmpty()) {
+      events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
+    }
   }
 
   public synchronized void remove(String board, UUID id, UUID revision) throws IOException {
@@ -84,9 +97,16 @@ public final class NotificationSettings {
       throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
     }
     repository.remove(board, id);
+    if (!board.isEmpty()) {
+      events.publishEvent(new ProblemSubscriptionChanged(board, Optional.of(id)));
+    }
   }
 
-  public record View(Destination destination, UUID route, UUID revision, boolean inherited) {
+  public record ProblemSubscriptionChanged(String board, Optional<UUID> removedOverride) {
+  }
+
+  public record View(Destination destination, UUID route, UUID revision, boolean inherited,
+                     UUID problemSubscription) {
   }
 
   public record Target(Destination destination, UUID route, UUID revision, Access access,

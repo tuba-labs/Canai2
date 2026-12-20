@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -37,7 +38,7 @@ class BoardTicketManagerTest {
     final BoardMemoryManager memories = new BoardMemoryManager(boards);
     final BoardTicketManager manager = new BoardTicketManager(boards, memories,
         instant -> id, mock(BoardSettingsManager.class), new TicketDocuments(),
-        mock(ModelPricingService.class));
+        mock(ModelPricingService.class), mock(OperationalAlerts.class));
     final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager,
         Optional.empty());
     final TicketGitRepoStorage first = manager.forBoard(one);

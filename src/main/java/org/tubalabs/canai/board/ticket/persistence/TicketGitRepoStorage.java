@@ -198,6 +198,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     board.testingListener = listener;
   }
 
+  public void onWorkflowChange(Consumer<TicketId> listener) {
+    board.workflowListener = listener;
+  }
+
   public UUID testingRevision() {
     return board.testingRevision;
   }

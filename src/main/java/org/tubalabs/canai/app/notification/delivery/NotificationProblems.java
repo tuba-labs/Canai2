@@ -24,10 +24,20 @@ public final class NotificationProblems implements ProblemProvider {
   private final DeliveryRepository deliveries;
   private final NotificationSettings settings;
   private final Set<String> unavailable = ConcurrentHashMap.newKeySet();
+  private final Set<String> monitoring = ConcurrentHashMap.newKeySet();
 
   @EventListener(OwnershipAcquired.class)
   void reset() {
     unavailable.clear();
+    monitoring.clear();
+  }
+
+  public void monitor(String board, boolean failed) {
+    if (failed) {
+      monitoring.add(board);
+    } else {
+      monitoring.remove(board);
+    }
   }
 
   public void storage(String scope, boolean failed) {
@@ -81,6 +91,11 @@ public final class NotificationProblems implements ProblemProvider {
         || (board == null ? !unavailable.isEmpty()
         : unavailable.contains(board))) {
       results.add(storageProblem());
+    }
+    if (monitoring.contains("") || (board == null ? !monitoring.isEmpty()
+        : monitoring.contains(board))) {
+      results.add(new Problem("notifications/monitor", "Could not check for new board problems.",
+          ProblemLevel.WARN));
     }
     return List.copyOf(results);
   }

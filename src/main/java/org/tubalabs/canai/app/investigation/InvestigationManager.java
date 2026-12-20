@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
@@ -28,13 +29,16 @@ public class InvestigationManager {
   private final InvestigationRunner runner;
   private final InvestigationLogs logs;
   private final RestartAdmission admission;
+  private final OperationalAlerts alerts;
   private final Map<Path, InvestigationStore> stores = new HashMap<>();
   private final Map<Key, InvestigationRoom> rooms = new ConcurrentHashMap<>();
 
   private synchronized InvestigationStore store(BoardBaseDbo board) throws IOException {
     final Path path = boards.checkoutDirectory(board);
     if (!stores.containsKey(path)) {
-      stores.put(path, new InvestigationStore(path));
+      final InvestigationStore opened = new InvestigationStore(path);
+      opened.exchanges().onAnswer(turn -> alerts.answer(board, turn));
+      stores.put(path, opened);
     }
     return stores.get(path);
   }
