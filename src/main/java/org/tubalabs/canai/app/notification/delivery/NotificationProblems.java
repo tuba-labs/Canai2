@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemLevel;
 import org.tubalabs.canai.problems.ProblemProvider;
@@ -39,14 +40,27 @@ public final class NotificationProblems implements ProblemProvider {
   }
 
   public String testStatus(String board, UUID destination) throws IOException {
-    return deliveries.test(board, destination).map(row -> switch (row.state()) {
+    return testStatus(board, destination, settings.target(board, destination)
+        .orElseThrow().revision());
+  }
+
+  public String testStatus(String board, UUID destination, UUID revision) throws IOException {
+    return deliveries.test(board, destination)
+        .filter(row -> revision.equals(row.configuration()))
+        .filter(row -> row.state() != State.CANCELLED)
+        .map(row -> row.feedback().map(DeliveryFeedback::getMessage).orElseGet(() -> test(row)))
+        .orElse("");
+  }
+
+  private static String test(DeliveryDbo row) {
+    return switch (row.state()) {
       case DELIVERED -> "Test delivered";
       case CANCELLED -> "Test cancelled";
       case UNAVAILABLE -> "Destination unavailable";
       case UNKNOWN -> "Test delivery uncertain";
       case RETRY -> "Retrying test";
       default -> "Test queued";
-    }).orElse("");
+    };
   }
 
   @Override
@@ -70,7 +84,8 @@ public final class NotificationProblems implements ProblemProvider {
             default -> "Delivery keeps failing. Canai will retry automatically.";
           };
           final String name = names.getOrDefault(row.destination(), row.destination().toString());
-          results.add(new Problem("notification/" + row.id(), name + " · " + reason,
+          final String detail = row.feedback().map(DeliveryFeedback::getMessage).orElse(reason);
+          results.add(new Problem("notification/" + row.id(), name + " · " + detail,
               ProblemLevel.WARN));
         }
       }

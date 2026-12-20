@@ -58,9 +58,9 @@ service may still be building the site when that event arrives.
 Open **App settings → Notifications**. Add a named destination, select a
 provider and check the events to send. Enable delivery and save. Use **Send
 test** on a saved destination and refresh to check the result. Tests work
-even when subscriptions are disabled. The bundled **Simulation** provider
-acknowledges messages locally. Delivery to a messaging platform requires an
-installed provider.
+even when subscriptions are disabled. **Simulation** acknowledges messages
+locally. For rooms on a custom homeserver, follow the [Matrix setup](matrix.md)
+and select **Matrix**. Each room can subscribe to a different set of events.
 
 Open **Board settings → Notifications** to select an inherited destination
 and save a board override. Each override keeps its own copy of the settings,

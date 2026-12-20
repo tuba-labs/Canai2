@@ -1,0 +1,71 @@
+package org.tubalabs.canai.integration.notification.matrix;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.net.URI;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.integration.notification.Notification.Event;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
+import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Response;
+
+class MatrixProviderTest {
+  private static final Access ACCESS = MatrixAddress.input("https://chat.example:8448/",
+      "@bot:example", "BOT", "!news:example");
+  private static final Notification POST = new Notification(Event.APPROVAL, "New page", "Approved",
+      "Public excerpt", Optional.of(URI.create("https://example/post")),
+      Optional.of(URI.create("https://example/image.png")));
+
+  @Test
+  void keepsPrivateRouteAndSuppliesOnlyPublicFieldsForAnUpdate() {
+    final UUID transaction = UUID.randomUUID();
+    final MatrixProvider provider = new MatrixProvider(request -> {
+      assertThat(request.destination().homeserver()).isEqualTo("https://chat.example:8448");
+      assertThat(request.transaction()).isEqualTo(transaction);
+      assertThat(request.parent()).contains("$original");
+      assertThat(request.body()).contains("New page", "Approved", "Public excerpt",
+          "https://example/post", "https://example/image.png");
+      assertThat(request.toString() + request.destination() + ACCESS).doesNotContain("example");
+      return new Response("ENCRYPTED", "$reply", 0);
+    });
+    final Result sent = provider.send(ACCESS, transaction, POST, Optional.of("$original"));
+    assertThat(sent.messageId()).contains("$reply");
+    assertThat(sent.feedback()).contains(DeliveryFeedback.ENCRYPTED);
+    assertThat(provider.replies() && provider.idempotent()).isTrue();
+  }
+
+  @Test
+  void refusesUnboundAccessAndUnsafeServerUrls() {
+    for (final String url : new String[]{"http://example", "https://secret@example",
+        "https://example?key=value", "https://example/../redirect", "https://example#secret"}) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> MatrixAddress.input(url, "@sender:test", "ID", "!room"))
+          .withMessageNotContaining("secret");
+    }
+    assertThatIllegalArgumentException().isThrownBy(() -> MatrixAddress.parse(new Access("", "")));
+    assertThatIllegalArgumentException().isThrownBy(() ->
+        MatrixAddress.input("https://example", "@bot:example", "../test", "!room"));
+  }
+
+  @Test
+  void mapsOnlyConfirmedMissingParentsToReplacement() {
+    assertThat(result("PARENT").status()).isEqualTo(Status.UNAVAILABLE);
+    assertThat(result("TRUST").status()).isEqualTo(Status.UNAVAILABLE);
+    assertThat(result("MISSING_PARENT").status()).isEqualTo(Status.MISSING_PARENT);
+    assertThat(result("LIMIT").status()).isEqualTo(Status.RETRY);
+    assertThat(result("LIMIT").retryAt()).isEqualTo(123456L);
+    assertThat(result("NETWORK").status()).isEqualTo(Status.RETRY);
+    assertThat(result("PLAIN").status()).isEqualTo(Status.UNKNOWN);
+  }
+
+  private static Result result(String code) {
+    final MatrixProvider provider = new MatrixProvider(input -> new Response(code, null, 123456L));
+    return provider.send(ACCESS, UUID.randomUUID(), POST, Optional.of("$parent"));
+  }
+}

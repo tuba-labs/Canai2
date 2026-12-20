@@ -73,6 +73,7 @@ public final class NotificationSettings {
     final Access access = new Access(
         input.address().isBlank() ? previous.address() : input.address(),
         input.credential().isBlank() ? previous.credential() : input.credential());
+    providers.get(destination.provider()).validate(access);
     final UUID route = same.filter(row -> previous.address().equals(access.address()))
         .map(DestinationDbo::route).orElseGet(UUID::randomUUID);
     repository.save(new DestinationDbo(board, destination, route, UUID.randomUUID(), access));

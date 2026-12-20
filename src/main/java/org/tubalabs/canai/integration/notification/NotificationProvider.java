@@ -10,6 +10,9 @@ import java.util.UUID;
 public interface NotificationProvider {
   String id();
 
+  default void validate(Access access) {
+  }
+
   default boolean replies() {
     return false;
   }
@@ -37,13 +40,14 @@ public interface NotificationProvider {
     DELIVERED, MISSING_PARENT, RETRY, UNKNOWN, UNAVAILABLE
   }
 
-  record Result(Status status, Optional<String> messageId) {
+  record Result(Status status, Optional<String> messageId, Optional<DeliveryFeedback> feedback,
+                long retryAt) {
     public static Result delivered(String messageId) {
-      return new Result(Status.DELIVERED, Optional.ofNullable(messageId));
+      return new Result(Status.DELIVERED, Optional.ofNullable(messageId), Optional.empty(), 0);
     }
 
     public static Result failure(Status status) {
-      return new Result(status, Optional.empty());
+      return new Result(status, Optional.empty(), Optional.empty(), 0);
     }
   }
 }

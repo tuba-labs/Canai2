@@ -38,6 +38,7 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
@@ -195,6 +196,32 @@ class NotificationDeliveryTest {
     assertThat(provider.sent).hasSize(1);
     assertThat(problems.list("team")).isEmpty();
     assertThat(ACCESS.toString()).doesNotContain(ACCESS.address(), ACCESS.credential());
+  }
+
+  @Test
+  void respectsServerDelayAndReportsActionableTestFeedbackAcrossRestart() throws IOException {
+    add("News", ACCESS);
+    final View view = settings.list("").getFirst();
+    final UUID id = view.destination().id();
+    new NotificationQueue(settings, deliveries).test("", id, view.revision());
+    provider.results.add(new Result(NotificationProvider.Status.RETRY, Optional.empty(),
+        Optional.of(DeliveryFeedback.LIMIT), 70000));
+    provider.results.add(new Result(NotificationProvider.Status.UNAVAILABLE, Optional.empty(),
+        Optional.of(DeliveryFeedback.TRUST), 0));
+    schedule.dispatch(0);
+    restart();
+    schedule.dispatch(69999);
+    assertThat(provider.sent).hasSize(1);
+    assertThat(problems.testStatus("", id)).contains("rate limit");
+    schedule.dispatch(70000);
+    assertThat(provider.sent.getLast().key()).isEqualTo(provider.sent.getFirst().key());
+    assertThat(problems.testStatus("", id)).contains("trusted fingerprints");
+    assertThat(problems.problems()).singleElement().satisfies(problem ->
+        assertThat(problem.name()).contains("Verify all joined").doesNotContain("private"));
+    settings.save("", view.destination(), Optional.of(view.revision()), ACCESS, false);
+    assertThat(problems.testStatus("", id)).isEmpty();
+    schedule.dispatch(70001);
+    assertThat(problems.testStatus("", id)).isEqualTo("Test delivered");
   }
 
   @Test

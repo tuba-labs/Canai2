@@ -794,6 +794,34 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void matrixRequiresCompletePrivateRouteAndHidesItOnReopen(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings) throws Exception {
+    final String path = "/settings/notifications";
+    final UUID id = UUID.randomUUID();
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Matrix news").param("provider", "Matrix")
+            .param("homeserver", "http://example.org"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.target("", id)).isEmpty();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Matrix news").param("provider", "Matrix")
+            .param("homeserver", "https://private.test").param("sender", "@bot:private.test")
+            .param("device", "BOT123").param("room", "!room:private.test")
+            .param("credential", "ignored-secret"))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final NotificationSettings.Target target = settings.target("", id).orElseThrow();
+    assertThat(target.access().credential()).isEmpty();
+    assertThat(target.access().address()).contains("!room:private.test");
+    final String html = mvc.perform(get(path).param("edit", id.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Matrix news", "Connection untested", "Homeserver URL", "Room ID")
+        .doesNotContain("private.test", "BOT123", "ignored-secret");
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "REMOVE")
+        .param("revision", target.revision().toString())).andExpect(redirectedUrl(path));
+  }
+
+  @Test
   void rejectsWritesWithoutTheFormSession(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(MCP + "/install")).andExpect(status().isForbidden());
     mvc.perform(get("/r/unknown/settings/mcp")).andExpect(status().isNotFound());

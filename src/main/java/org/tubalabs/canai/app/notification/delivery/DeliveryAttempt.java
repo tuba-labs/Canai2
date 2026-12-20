@@ -51,7 +51,8 @@ final class DeliveryAttempt {
 
   private void finish(DeliveryDbo row, Result result, long now) throws IOException {
     if (result.status() == Status.DELIVERED) {
-      deliveries.save(row.toBuilder().state(State.DELIVERED).remoteId(result.messageId()).build());
+      deliveries.save(row.toBuilder().state(State.DELIVERED).remoteId(result.messageId())
+          .feedback(result.feedback()).build());
       return;
     }
     final State state = switch (result.status()) {
@@ -59,13 +60,17 @@ final class DeliveryAttempt {
       case RETRY -> State.RETRY;
       default -> State.UNAVAILABLE;
     };
-    defer(row, state, now);
+    defer(row.toBuilder().feedback(result.feedback()).build(), state, now, result.retryAt());
   }
 
   void defer(DeliveryDbo row, State state, long now) throws IOException {
+    defer(row.toBuilder().feedback(Optional.empty()).build(), state, now, 0);
+  }
+
+  private void defer(DeliveryDbo row, State state, long now, long retryAt) throws IOException {
     final long backoff = 5L << Math.min(8, row.attempts());
     final long delay = state == State.UNAVAILABLE ? 900 : Math.min(900, backoff);
     deliveries.save(row.toBuilder().state(state).attempts(row.attempts() + 1)
-        .due(now + delay * 1000).build());
+        .due(Math.max(now + delay * 1000, retryAt)).build());
   }
 }
