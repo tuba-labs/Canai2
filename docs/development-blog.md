@@ -117,8 +117,9 @@ The optional details page shows priority, creation date, status and measured
 agent times. Each article keeps its first publication choice through
 corrections and retests.
 
-The latest goal results are expanded. Open an earlier dated update to review
-the previous results. Missing responses and responses for outdated goal text
+Testing updates start collapsed on newly generated articles. Select any
+dated row under **Testing** to show or hide its goals and results.
+Missing responses and responses for outdated goal text
 count as **Not tested**. A failed goal shows **Rejected**. All active goals
 must pass for **Approved**. Ready for history and archival are separate
 updates. A confirmed revert shows **Withdrawn** and the replacement ticket ID
@@ -286,8 +287,10 @@ select **Publish on GitHub Pages** above the destinations and choose
 **Save publishing settings**. Each board needs its own opt-in.
 
 First publication, approval, rejection, resubmission and confirmed withdrawal
-are separate subscriptions. Each announcement uses the public article title,
-status, a short excerpt, permanent link and first screenshot when available.
+are separate subscriptions. Each announcement leads with a short description,
+article title and status, plus the current iteration’s screenshots and YouTube
+link when available. Open the reply for the public report and permanent
+article link. Very long reports may be shortened to fit the destination.
 Canai waits until Pages serves the announced revision or a newer one. Updates
 can reply to the original announcement. A confirmed missing original makes
 the next message the new conversation parent.
@@ -372,7 +375,8 @@ destinations with delivery disabled.
    destinations for public announcements and private stage hook failures.
 
 Canai posts new messages through `chat.postMessage`. Each article receipt keeps
-the Slack channel and exact parent timestamp. Replacing an expired token for
+the Slack channel and exact parent timestamp. The report and all later
+updates appear in that thread. Replacing an expired token for
 the same channel preserves the thread. A confirmed missing parent starts a
 replacement thread. No earlier messages are edited. Tests and alerts always
 stand alone.

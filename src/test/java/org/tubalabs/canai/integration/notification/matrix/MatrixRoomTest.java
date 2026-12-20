@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
@@ -58,12 +60,67 @@ class MatrixRoomTest {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     sessions = MatrixSessionFixture.sessions(runtime);
     transport = new MatrixTransport(new MatrixDeviceStorage(runtime, JsonMapper.builder().build()),
-        server.rooms());
+        server.rooms(), post -> Optional.of(new byte[]{1, 2, 3, 4}));
   }
 
   @AfterEach
   void close() {
     server.close();
+  }
+
+  @Test
+  void captionAndEncryptedPreviewPrecedeTheBodyReply() throws IOException {
+    refresh();
+    decide(phone, true);
+    final MatrixProvider provider = new MatrixProvider(transport, sessions);
+    final BlogPost post = new BlogPost("team", "First paragraph\n\nNext paragraph",
+        Optional.of(URI.create("https://www.youtube.com/watch?v=first_video")),
+        "CA-261219-ABC234-2-", 2, "digest");
+    final Notification lead = new Notification(Notification.Event.PUBLICATION, "Filter board",
+        "In testing", "Filter by date", Optional.of(URI.create("https://team.test/blog/1.html")),
+        Optional.empty(), Optional.of(post), false);
+    final UUID key = UUID.randomUUID();
+    final Result first = provider.send(route.access(), key, lead, Optional.empty());
+    assertThat(first.feedback()).contains(DeliveryFeedback.ENCRYPTED);
+    assertThat(provider.send(route.access(), key, lead, Optional.empty())).isEqualTo(first);
+    assertThat(server.getUploads()).singleElement().satisfies(bytes ->
+        assertThat(bytes).isNotEqualTo(new byte[]{1, 2, 3, 4}));
+    assertThat(server.getPosts().getFirst()).doesNotContain("Filter", "preview", "youtube");
+    assertThat(phone.decrypt(server.getShares().getFirst(), server.getPosts().getFirst()))
+        .contains("m.image", "mxc://chat.test/preview", "A256CTR", "Filter board", "Filter by date",
+            "watch?v=first_video", "ABC234-2-0.png", "ABC234-2-1.png")
+        .doesNotContain("Next paragraph", "1.html");
+    final Result reply = provider.send(route.access(), UUID.randomUUID(),
+        lead.toBuilder().bodyReply(true).build(), first.messageId());
+    assertThat(reply.feedback()).contains(DeliveryFeedback.ENCRYPTED);
+    assertThat(phone.decrypt(server.getShares().getLast(), server.getPosts().getLast()))
+        .contains("First paragraph", "Next paragraph", "https://team.test/blog/1.html")
+        .doesNotContain("youtube", ".png");
+    assertThat(server.getPosts().getLast()).contains("m.in_reply_to", "$event1");
+    assertThat(server.getUploads()).hasSize(1);
+  }
+
+  @Test
+  void plainRoomShowsCaptionAndUsesJustTextWhenThereIsNoMedia() {
+    server.setEncryption("");
+    final MatrixProvider provider = new MatrixProvider(transport, sessions);
+    final BlogPost post = new BlogPost("team", "One\n\nTwo", Optional.empty(),
+        "CA-261219-ABC234-1-", 1, "digest");
+    final Notification lead = new Notification(Notification.Event.PUBLICATION, "Title",
+        "In testing", "One", Optional.of(URI.create("https://team.test/blog/1.html")),
+        Optional.empty(), Optional.of(post), false);
+    final Result sent = provider.send(route.access(), UUID.randomUUID(), lead, Optional.empty());
+    assertThat(sent.feedback()).contains(DeliveryFeedback.PLAIN);
+    assertThat(server.getUploads().getFirst()).containsExactly(1, 2, 3, 4);
+    assertThat(server.getPosts().getFirst()).contains("m.image", "mxc://chat.test/preview",
+        "Title", "ABC234-1-0.png").doesNotContain("Two", "youtube");
+    final BlogPost text = new BlogPost("team", post.body(), Optional.empty(),
+        post.imagePrefix(), 0, "digest");
+    provider.send(route.access(), UUID.randomUUID(), lead.toBuilder().post(Optional.of(text))
+        .build(), Optional.empty());
+    assertThat(server.getPosts().getLast()).contains("m.text", "Title")
+        .doesNotContain("m.image", "Screenshot", "youtube");
+    assertThat(server.getUploads()).hasSize(1);
   }
 
   @Test

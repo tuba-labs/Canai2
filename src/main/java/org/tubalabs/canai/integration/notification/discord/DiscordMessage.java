@@ -7,6 +7,7 @@ import java.nio.ByteBuffer;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 
@@ -22,6 +23,10 @@ final class DiscordMessage {
         .put("message_id", id).put("fail_if_not_exists", true));
 
     final ObjectNode embed = body.putArray("embeds").addObject();
+    if (message.post().isPresent()) {
+      blog(message, body, embed, message.post().orElseThrow());
+      return body;
+    }
     embed.put("title", plain(message.title(), 256));
     embed.put("description", message.canaiLink().map(url -> "[Open in Canai](" + url + ")")
         .orElseGet(() -> plain(message.excerpt(), 1024)));
@@ -33,6 +38,28 @@ final class DiscordMessage {
     message.screenshot().filter(DiscordMessage::publicLink)
         .ifPresent(url -> embed.putObject("image").put("url", url.toASCIIString()));
     return body;
+  }
+
+  private static void blog(Notification message, ObjectNode body, ObjectNode embed, BlogPost post) {
+    final URI article = message.article().filter(DiscordMessage::publicLink).orElseThrow();
+    embed.put("color", color(message.event()));
+    if (message.bodyReply()) {
+      embed.put("description", plain(post.body(), 4096));
+      embed.put("title", "Read the article").put("url", article.toASCIIString());
+      return;
+    }
+    body.put("content", plain(message.excerpt(), 1024));
+    embed.put("title", plain(message.title(), 256));
+    embed.putObject("author").put("name", "Canai · " + label(message.event()));
+    embed.putObject("footer").put("text", plain(message.status(), 256));
+    post.video().filter(DiscordMessage::publicLink).ifPresent(url -> {
+      embed.put("url", url.toASCIIString());
+      embed.put("description", "[Watch on YouTube](" + url.toASCIIString() + ")");
+    });
+    for (final String image : post.images()) {
+      final ObjectNode target = embed.has("image") ? body.withArray("embeds").addObject() : embed;
+      target.putObject("image").put("url", article.resolve(image).toASCIIString());
+    }
   }
 
   private static String label(Event event) {

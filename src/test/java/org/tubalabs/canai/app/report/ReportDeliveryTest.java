@@ -68,6 +68,7 @@ import org.tubalabs.canai.integration.git.PagesBranch;
 import org.tubalabs.canai.integration.git.PagesBranch.Target;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.github.WebsiteRepository;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Channel;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Progress;
@@ -335,6 +336,12 @@ class ReportDeliveryTest {
     verify(api, times(2)).send(any(), any(), any(), anyInt());
     assertThat(events).extracting(ReportPublished::status)
         .containsExactly(Status.TESTING, Status.RESUBMITTED, Status.APPROVED);
+    assertThat(events.getFirst().post().orElseThrow().video()).isEmpty();
+    final BlogPost correction = events.get(1).post().orElseThrow();
+    assertThat(correction.video())
+        .contains(URI.create("https://www.youtube.com/watch?v=fixed_video"));
+    assertThat(correction.body()).contains("Clearing filters").doesNotContain("Using filters");
+    assertThat(correction.images()).containsExactly(ticket.id() + "-2-0.png");
   }
 
   @Test
@@ -346,7 +353,8 @@ class ReportDeliveryTest {
     assertThat(html(first, "index.html")).contains("Better &lt;filters&gt;", id + ".html");
     assertThat(html(first, id + ".html")).contains("Initial filter", "Not tested", "Filter menu",
         "Open &lt;menu&gt;", "In testing", id + "-details.html", "&lt;script&gt;")
-        .doesNotContain("<script>", "private");
+        .contains("<details class=\"update\"", "<summary")
+        .doesNotContain("<script>", "private", " open");
     assertThat(first.get(id + "-1-0.png")).isNotEmpty();
     assertThat(html(first, id + "-details.html")).contains("Resource wait", "250 ms", "5.0 s")
         .doesNotContain("private");
@@ -379,7 +387,7 @@ class ReportDeliveryTest {
         "Blocked", "Rejected", "Failed", "Sent back for correction", "Corrected filter",
         "Resubmitted for testing", "Passed", "Ready for history", "In history")
         .containsOnlyOnce("Corrected filter").contains(id + "-details.html")
-        .doesNotContain("private");
+        .doesNotContain("private", " open");
     final TicketDbo another = submit(draft(), "Next feature");
     delivery.deliver(BOARD);
     configure(true, true);
@@ -418,6 +426,18 @@ class ReportDeliveryTest {
     assertThat(recovered.getFirst().title()).isEqualTo("Better <filters>");
     assertThat(recovered.getFirst().excerpt()).isEqualTo("Public filter");
     assertThat(recovered.getFirst().screenshot()).contains(URL.resolve(ticket.id() + "-1-0.png"));
+    final BlogPost post = recovered.getFirst().post().orElseThrow();
+    assertThat(post.body()).isEqualTo("Public filter\n\nChoose <script> & save.");
+    assertThat(post.video()).isEmpty();
+    when(boards.find(BOARD.id())).thenReturn(Optional.of(BOARD));
+    final BlogScreenshots previews = new BlogScreenshots(boards);
+    final Path site = Files.createDirectories(BlogLocation.site(store.checkout(), BOARD));
+    final String name = post.images().getFirst();
+    final byte[] png = render().get(name);
+    Files.write(site.resolve(name), png);
+    assertThat(previews.png(post).orElseThrow()).isEqualTo(png);
+    Files.writeString(site.resolve(name), "changed");
+    assertThat(previews.png(post)).isEmpty();
     assertThat(recovered.getLast().previousStatus()).contains(Status.TESTING);
     assertThat(recovered.toString()).doesNotContain("private");
     assertThat(html(render(), ticket.id() + ".html"))

@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.integration.notification.BlogPreview;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceException;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceStorage;
@@ -15,6 +16,7 @@ import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityRooms
 final class MatrixTransport implements MatrixClient, MatrixDiscovery {
   private final MatrixDeviceStorage devices;
   private final TrixnityRooms rooms;
+  private final BlogPreview previews;
 
   @Override
   public Response submit(Request request) {
@@ -32,7 +34,8 @@ final class MatrixTransport implements MatrixClient, MatrixDiscovery {
       return devices.exchange(directory, address, profile -> {
         final TrixnityRooms.Result result = send.map(request ->
             rooms.send(profile, request.transaction(), request.body(),
-                request.parent().orElse(null), request.trustAllDevices()))
+                request.parent().orElse(null), request.trustAllDevices(),
+                request.preview().flatMap(previews::png).orElse(null)))
             .orElseGet(() -> rooms.refresh(profile));
         return new Response(result.getCode(), result.getEvent(), 0);
       });

@@ -49,8 +49,7 @@
         <figcaption th:text="${image.alt}"></figcaption>
       </figure>
       <h3 th:text="|Testing · Iteration ${iteration.number}|"></h3>
-      <details class="update" th:each="update, step : ${iteration.updates}"
-               th:attr="open=${step.last ? 'open' : null}">
+      <details class="update" th:each="update : ${iteration.updates}">
         <summary class="meta">
           <time th:datetime="${update.at}" th:text="${fmt.date(update.at)}"></time>
           <strong th:class="${update.status}" th:text="${fmt.status(update.status)}"></strong>

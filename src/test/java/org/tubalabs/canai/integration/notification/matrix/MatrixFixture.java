@@ -23,7 +23,8 @@ public final class MatrixFixture {
   }
 
   MatrixTransport transport(CanaiRuntimeDirectory runtime, TrixnityRooms rooms) {
-    return new MatrixTransport(new MatrixDeviceStorage(runtime, mapper), rooms);
+    return new MatrixTransport(new MatrixDeviceStorage(runtime, mapper), rooms,
+        post -> Optional.empty());
   }
 
   public NotificationProvider provider(MatrixSessions sessions) {

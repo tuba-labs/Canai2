@@ -28,6 +28,11 @@ public interface NotificationProvider {
     return false;
   }
 
+  /** Thread-only destinations can require the original conversation receipt. */
+  default String bodyParent(String root, String announcement) {
+    return announcement;
+  }
+
   /** True only when resubmitting the same key cannot create another message. */
   default boolean idempotent() {
     return false;

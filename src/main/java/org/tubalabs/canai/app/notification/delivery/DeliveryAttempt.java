@@ -17,7 +17,8 @@ final class DeliveryAttempt {
 
   void run(DeliveryDbo row, Target target, long now) throws IOException {
     final NotificationProvider provider = target.provider().orElseThrow();
-    final Optional<String> parent = row.uncertain() || row.replacement() ? row.parent()
+    final boolean bound = row.uncertain() || row.replacement() || row.message().bodyReply();
+    final Optional<String> parent = bound ? row.parent()
         : provider.replies() ? deliveries.parent(row.conversation()) : Optional.empty();
     final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent)
         .issue(Optional.empty()).feedback(Optional.empty()).advice(Optional.empty()).build();
@@ -27,9 +28,9 @@ final class DeliveryAttempt {
       final DeliveryDbo standalone = sending.toBuilder().parent(Optional.empty())
           .replacement(true).build();
       deliveries.save(standalone);
-      finish(standalone, submit(standalone, target, false), now);
+      finish(standalone, submit(standalone, target, false), provider, now);
     } else {
-      finish(sending, result, now);
+      finish(sending, result, provider, now);
     }
   }
 
@@ -50,8 +51,13 @@ final class DeliveryAttempt {
     }
   }
 
-  private void finish(DeliveryDbo row, Result result, long now) throws IOException {
+  private void finish(DeliveryDbo row, Result result, NotificationProvider provider, long now)
+      throws IOException {
     if (result.status() == Status.DELIVERED) {
+      if (row.message().post().isPresent() && !row.message().bodyReply()) {
+        queueBody(row, result, provider, now);
+        return;
+      }
       deliveries.save(row.toBuilder().state(State.DELIVERED).remoteId(result.messageId())
           .feedback(result.feedback()).build());
       return;
@@ -64,6 +70,21 @@ final class DeliveryAttempt {
     final long retryAt = Math.max(result.retryAt(), now + result.retryAfterSeconds() * 1000L);
     defer(row.toBuilder().issue(result.issue()).feedback(result.feedback())
         .advice(result.advice()).build(), state, now, retryAt);
+  }
+
+  private void queueBody(DeliveryDbo row, Result result, NotificationProvider provider, long now)
+      throws IOException {
+    if (result.messageId().isEmpty()) {
+      defer(row, State.UNKNOWN, now);
+      return;
+    }
+    final String lead = result.messageId().orElseThrow();
+    final String root = row.parent().orElse(lead);
+    // One durable transition records the lead receipt and schedules only the remaining reply.
+    deliveries.save(row.toBuilder().state(State.PENDING).attempts(0).due(now)
+        .message(row.message().toBuilder().bodyReply(true).build())
+        .threadRoot(Optional.of(root)).parent(Optional.of(provider.bodyParent(root, lead)))
+        .replacement(false).build());
   }
 
   void defer(DeliveryDbo row, State state, long now) throws IOException {

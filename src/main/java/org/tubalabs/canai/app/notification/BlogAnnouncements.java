@@ -24,7 +24,8 @@ public final class BlogAnnouncements implements ReportOutbox.Sink {
   public void accept(ReportPublished post) throws IOException {
     final List<Notification> messages = changes(post).stream()
         .map(event -> new Notification(event, post.title(), new BlogFormat().status(post.status()),
-            post.excerpt(), Optional.of(post.articleUrl()), post.screenshot())).toList();
+            post.excerpt(), Optional.of(post.articleUrl()), post.screenshot(), post.post(), false))
+        .toList();
     if (!messages.isEmpty()) {
       queue.publish(post.board(), post.ticket().value(), Optional.of(post.ticket()),
           post.revision(), messages);

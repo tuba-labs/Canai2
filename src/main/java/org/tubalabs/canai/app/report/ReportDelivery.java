@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.integration.notification.BlogPost;
 
 /** Coalesce closely spaced edits into one push while retaining every result in the article. */
 @Service
@@ -102,17 +103,21 @@ class ReportDelivery {
           Optional.empty(), videos);
       final ReportSnapshot snapshot = store.readSnapshot(ticket,
           () -> assembler.assemble(store, journal, entries, next, catalog, links));
-      final PublicationDbo attempt = preview(next, snapshot.iterations().getLast());
+      final PublicationDbo attempt = preview(board.id(), next, snapshot.iterations().getLast());
       journal.attempting(attempt);
       confirm(board, journal, catalog, attempt, entry, publisher.publish(board, snapshot));
     }
   }
 
-  private static PublicationDbo preview(PublicationDbo row, Iteration iteration) {
+  private static PublicationDbo preview(String board, PublicationDbo row, Iteration iteration) {
     final String text = iteration.paragraphs().getFirst().strip().replaceAll("\\s+", " ");
     final String excerpt = text.codePointCount(0, text.length()) <= 240 ? text
         : text.substring(0, text.offsetByCodePoints(0, 239)).stripTrailing() + "…";
-    final Preview preview = new Preview(excerpt, !iteration.images().isEmpty());
+    final BlogPost post = new BlogPost(board, String.join("\n\n", iteration.paragraphs()),
+        iteration.video().map(video -> URI.create(video.url())),
+        row.ticket() + "-" + iteration.number() + "-", iteration.images().size(),
+        BlogScreenshots.digest(iteration.images().stream().map(ReportSnapshot.Image::png)));
+    final Preview preview = new Preview(excerpt, !iteration.images().isEmpty(), Optional.of(post));
     return row.toBuilder().preview(Optional.of(preview)).build();
   }
 
@@ -155,7 +160,8 @@ class ReportDelivery {
         previous.isPresent() ? Type.REPUBLISHED : Type.PUBLISHED, board.id(), next.ticket(),
         url, entry.revision(), entry.iteration(), entry.status(), entry.at(), next.title(),
         next.preview().map(Preview::excerpt).orElse(""), image,
-        previous.map(PublicationDbo::status), priorIteration);
+        previous.map(PublicationDbo::status), priorIteration,
+        next.preview().flatMap(Preview::post));
     journal.confirm(next, event);
     journal.clearAttempt();
     previous.ifPresent(catalog::remove);

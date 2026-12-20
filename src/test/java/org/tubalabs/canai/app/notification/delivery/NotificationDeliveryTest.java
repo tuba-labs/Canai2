@@ -38,6 +38,7 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
@@ -85,7 +86,37 @@ class NotificationDeliveryTest {
   private void publish(int revision, Status before, Status after) throws IOException {
     listener.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
         "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Public title",
-        "Public excerpt", Optional.of(IMAGE), Optional.ofNullable(before), 1));
+        "Public excerpt", Optional.of(IMAGE), Optional.ofNullable(before), 1, Optional.empty()));
+  }
+
+  @Test
+  void interruptedBodyReconcilesIndependentlyAndMissingLeadReplacesTheRoot() throws IOException {
+    add("News", ACCESS);
+    final BlogPost text = new BlogPost("team", "One\n\nTwo", Optional.empty(),
+        TICKET + "-1-", 0, "digest");
+    listener.accept(new ReportPublished(Type.PUBLISHED, "team", TICKET, URL, 1, 1,
+        Status.TESTING, OffsetDateTime.now(), "Title", "One", Optional.empty(),
+        Optional.empty(), 0, Optional.of(text)));
+    schedule.dispatch(0);
+    final DeliveryDbo reply = deliveries.pending().iterator().next();
+    assertThat(reply.message().bodyReply()).isTrue();
+    assertThat(reply.parent()).contains("sent-1");
+    assertThat(reply.submissionKey()).isNotEqualTo(reply.id());
+    deliveries.save(reply.toBuilder().state(State.SENDING).build());
+    restart();
+    schedule.dispatch(1);
+    assertThat(provider.checked).containsExactly(reply.submissionKey());
+    assertThat(provider.sent).hasSize(1);
+    provider.outcome = Result.failure(NotificationProvider.Status.RETRY);
+    provider.results.add(Result.failure(NotificationProvider.Status.MISSING_PARENT));
+    schedule.dispatch(5001);
+    assertThat(provider.sent).extracting(Call::parent)
+        .containsExactly(Optional.empty(), Optional.of("sent-1"), Optional.empty());
+    assertThat(provider.sent).extracting(Call::key).doesNotHaveDuplicates();
+    restart();
+    publish(2, Status.TESTING, Status.APPROVED);
+    schedule.dispatch(5002);
+    assertThat(provider.sent.getLast().parent()).contains("sent-3");
   }
 
   @Test

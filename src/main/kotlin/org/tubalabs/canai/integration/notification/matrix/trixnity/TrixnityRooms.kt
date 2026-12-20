@@ -18,10 +18,10 @@ class TrixnityRooms(private val clients: TrixnityClients) {
 
   fun send(
     profile: MatrixDeviceProfile, transaction: UUID, body: String, parent: String?,
-    trustAllDevices: Boolean
+    trustAllDevices: Boolean, png: ByteArray?
   ): Result {
     val message = try {
-      RoomNotification(profile, transaction, body, parent)
+      RoomNotification(profile, transaction, body, parent, png)
     } catch (failure: MatrixDeviceException) {
       throw failure
     } catch (_: IOException) {
@@ -49,14 +49,18 @@ class TrixnityRooms(private val clients: TrixnityClients) {
           message?.checkParent(api, room.id, state.encrypted)
           if (!state.encrypted) {
             room.confirmPlain()
-            return@use Result("PLAIN", message?.post(api, room.id, message.content))
+            val content = message?.content(api, false) ?: return@use Result("PLAIN")
+            if (message.hasImage) room.confirmPlain()
+            return@use Result("PLAIN", message.post(api, room.id, content))
           }
           clients.open(profile.checkpoint(), address.homeserver(), address.sender(),
             address.device(), profile.accessToken()) { client ->
             val devices = RecipientQuery(client, api, profile, trustAllDevices)
             val current = devices.query(state.joined)
             if (message == null) return@open Result("ENCRYPTED")
-            val encrypted = RoomEncryption(client, current).encrypt(room.id, message.content) {
+            current.requireTrusted()
+            val content = message.content(api, true)
+            val encrypted = RoomEncryption(client, current).encrypt(room.id, content) {
               devices.recheck(room, current)
             }
             devices.recheck(room, current)

@@ -5,11 +5,12 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.BlogPost;
 
 @Builder(toBuilder = true)
 record PublicationDbo(TicketId ticket, int revision, String title, ReportSnapshot.Status status,
                       OffsetDateTime published, boolean details, Optional<Preview> preview,
                       Optional<UUID> videos) {
-  record Preview(String excerpt, boolean screenshot) {
+  record Preview(String excerpt, boolean screenshot, Optional<BlogPost> post) {
   }
 }
