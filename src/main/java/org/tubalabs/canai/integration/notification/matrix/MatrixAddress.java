@@ -16,8 +16,8 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
   public static void requireDevice(String homeserver, String sender, String device) {
     final URI base = server(homeserver);
     if (!"https".equals(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null
-        || base.getQuery() != null || base.getFragment() != null || base.getPort() > 65535
-        || !base.getRawPath().matches("(/[a-zA-Z0-9_-]+)*")) {
+        || base.getQuery() != null || base.getFragment() != null || base.getPort() == 0
+        || base.getPort() > 65535 || !base.getRawPath().matches("(/[a-zA-Z0-9_-]+)*")) {
       throw invalidServer();
     }
     if (!sender.matches("@[^:\\s]+:\\S+")) {

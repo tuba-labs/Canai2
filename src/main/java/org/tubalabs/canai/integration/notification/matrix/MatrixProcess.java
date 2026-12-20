@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
@@ -20,8 +22,9 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
 @RequiredArgsConstructor
-final class MatrixProcess implements MatrixClient {
-  private static final List<String> SCRIPTS = List.of("send.cjs", "crypto.cjs", "state.cjs");
+final class MatrixProcess implements MatrixClient, MatrixLogin {
+  private static final List<String> SCRIPTS = List.of(
+      "send.cjs", "connect.cjs", "api.cjs", "crypto.cjs", "state.cjs");
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
   private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
@@ -45,7 +48,8 @@ final class MatrixProcess implements MatrixClient {
   private Response run(Path root, Request request) {
     try {
       new RepositoryFiles(runtime.path()).requireDirectory(root);
-      return launch(root, request);
+      return launch(root, "send.cjs", request, Response.class,
+          Response.failure(DeliveryFeedback.NETWORK));
     } catch (final IOException failure) {
       return Response.failure(DeliveryFeedback.SETUP);
     } catch (final InterruptedException interrupted) {
@@ -54,7 +58,20 @@ final class MatrixProcess implements MatrixClient {
     }
   }
 
-  private Response launch(Path root, Request request) throws IOException, InterruptedException {
+  @Override
+  public Reply check(Path root, Credentials credentials) {
+    try {
+      return launch(root, "connect.cjs", credentials, Reply.class, new Reply("NETWORK", null));
+    } catch (final IOException failure) {
+      return new Reply("NODE", null);
+    } catch (final InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return new Reply("NETWORK", null);
+    }
+  }
+
+  private <T> T launch(Path root, String script, Object request, Class<T> type, T timeout)
+      throws IOException, InterruptedException {
     final Path scripts = Files.createTempDirectory(root, "client-");
     try {
       for (final String name : SCRIPTS) {
@@ -62,13 +79,13 @@ final class MatrixProcess implements MatrixClient {
           Files.copy(input, scripts.resolve(name));
         }
       }
-      final Path entry = scripts.resolve("send.cjs");
+      final Path entry = scripts.resolve(script);
       final ProcessBuilder builder = new ProcessBuilder("node", entry.toString())
           .directory(root.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
       builder.environment().keySet().removeIf(name ->
           !List.of("PATH", "SYSTEMROOT", "TMP", "TEMP", "NODE_EXTRA_CA_CERTS")
               .contains(name.toUpperCase(Locale.ROOT)));
-      return exchange(builder.start(), request);
+      return exchange(builder.start(), request, type, timeout);
     } finally {
       for (final String name : SCRIPTS) {
         Files.deleteIfExists(scripts.resolve(name));
@@ -77,21 +94,28 @@ final class MatrixProcess implements MatrixClient {
     }
   }
 
-  private Response exchange(Process process, Request request)
+  private <T> T exchange(Process process, Object request, Class<T> type, T timeout)
       throws IOException, InterruptedException {
     try {
+      // Drain stdout concurrently so a long access token cannot fill the process pipe.
+      final FutureTask<T> reply = new FutureTask<>(() -> {
+        try (final InputStream output = process.getInputStream()) {
+          return json.readValue(output, type);
+        }
+      });
+      Thread.startVirtualThread(reply);
       try (final OutputStream input = process.getOutputStream()) {
         json.writeValue(input, request);
       }
       if (!process.waitFor(90, TimeUnit.SECONDS)) {
-        return Response.failure(DeliveryFeedback.NETWORK);
+        return timeout;
       }
       if (process.exitValue() != 0) {
-        return Response.failure(DeliveryFeedback.SETUP);
+        throw new IOException("Matrix helper failed.");
       }
-      try (final InputStream output = process.getInputStream()) {
-        return json.readValue(output, Response.class);
-      }
+      return reply.get();
+    } catch (final ExecutionException failure) {
+      throw new IOException("Invalid private Matrix response.");
     } finally {
       if (process.isAlive()) {
         process.destroyForcibly().waitFor();

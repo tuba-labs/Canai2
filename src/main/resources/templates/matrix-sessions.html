@@ -17,6 +17,9 @@
         <h2 id="devices">Board sessions</h2>
         <p class="settings-note">Reuse one session for all rooms served by the same device.
           App defaults and manual device files stay separate.</p>
+        <p class="settings-note">For password sign-in, choose Matrix in
+          <a th:href="|/r/${board.id}/settings/notifications#destination-editor|">Notifications</a>.
+          Use this page to import a device token or update trust.</p>
         <div class="settings-row" th:each="item : ${devices}">
           <a class="settings-label" th:href="|${path}?edit=${item.id}|" th:text="${item.name}"
              th:attr="aria-current=${selected == item ? 'true' : null}"></a>

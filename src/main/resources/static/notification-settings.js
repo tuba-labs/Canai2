@@ -4,17 +4,29 @@ const access = form.querySelectorAll("[data-for] input");
 const matrix = [...form.querySelectorAll('[data-for="Matrix"] input')];
 const session = form.querySelector("#matrix-session");
 
+const connect = form.querySelector("#matrix-connect");
+const initial = provider.dataset.saved === "Matrix" ? session?.dataset.saved || "" : "password";
+if (session) session.value = initial;
+
 function hasSavedAccess() {
   return provider.value !== "" && provider.value === provider.dataset.saved &&
     (provider.value !== "Matrix" || !session || session.value === (session.dataset.saved || ""));
 }
 
 function updateMatrixRequirements() {
-  const required = provider.value === "Matrix" &&
-    (!hasSavedAccess() || matrix.some(input => !input.disabled && input.value.trim()));
+  const changed = matrix.some(input => !input.disabled &&
+    (input.type === "checkbox" ? input.checked : input.value.trim()));
+  const required = provider.value === "Matrix" && (!hasSavedAccess() || changed);
   for (const input of matrix) {
-    input.required = !input.disabled && required;
+    input.required = input.type !== "checkbox" && !input.disabled && required;
     if (!input.required) input.removeAttribute("aria-invalid");
+  }
+  if (connect) {
+    connect.hidden = !required || !session.value;
+    // Keep Enter mapped to Save when the connection action is hidden.
+    const button = connect.querySelector("button");
+    button.type = connect.hidden ? "button" : "submit";
+    button.disabled = connect.hidden;
   }
 }
 
@@ -28,7 +40,11 @@ function showProvider() {
   }
   if (session) {
     session.disabled = type !== "Matrix";
-    for (const row of form.querySelectorAll("[data-manual]")) row.hidden = !!session.value;
+    const mode = !session.value ? "manual" :
+      ["password", "token"].includes(session.value) ? session.value : "saved";
+    for (const row of form.querySelectorAll("[data-mode]")) {
+      row.hidden = !row.dataset.mode.split(" ").includes(mode);
+    }
   }
   for (const input of access) {
     input.disabled = !!input.closest("[hidden]");
@@ -52,10 +68,29 @@ function resetAccess(inputs) {
 }
 
 provider.addEventListener("change", () => {
-  if (session) session.value = session.dataset.saved || "";
+  if (session) session.value = initial;
   resetAccess(access);
 });
-session?.addEventListener("change", () => resetAccess(matrix));
+session?.addEventListener("change", () => {
+  const keepServer = ["password", "token"].includes(session.value);
+  resetAccess(matrix.filter(field =>
+    !keepServer || !["homeserver", "sender", "room"].includes(field.name)));
+});
+form.querySelector("#reconnect")?.addEventListener("click", () => {
+  session.value = "password";
+  resetAccess(matrix);
+  form.querySelector("#homeserver").focus();
+});
+if (session) {
+  form.querySelector("#room").addEventListener("input", () => {
+    form.querySelector("[name=allowPlain]").checked = false;
+  });
+}
+form.addEventListener("formdata", () => {
+  for (const field of matrix) {
+    if (field.type === "password") field.value = "";
+  }
+});
 for (const input of matrix) input.addEventListener("input", updateMatrixRequirements);
 form.addEventListener("invalid", event => event.target.setAttribute("aria-invalid", "true"), true);
 form.addEventListener("input", event => event.target.removeAttribute("aria-invalid"));

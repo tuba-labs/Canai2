@@ -10,14 +10,7 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
    as the sender. Give it permission to post `m.room.message` in plain rooms
    and `m.room.encrypted` in encrypted rooms. Copy the internal room ID
    beginning with `!` from the room's advanced settings.
-2. Obtain a **fresh, dedicated device session** using your homeserver's supported
-   [login flow](https://spec.matrix.org/latest/client-server-api/#post_matrixclientv3login).
-   Keep the returned full user ID, device ID and access token private. Choose
-   a session suitable for unattended use. Never reuse a device already running
-   encryption in another client. For an expiring session, provision a renewed
-   token for the same device before expiry. Canai does not store an account
-   password or refresh the token.
-3. Use a Canai runtime directory (default `~/.canai`, or `CANAI_RUNTIME_DIR`)
+2. Use a Canai runtime directory (default `~/.canai`, or `CANAI_RUNTIME_DIR`)
    outside any checkout. Canai creates `notifications/matrix` for board sessions.
    If preparing it yourself, restrict it to the service account before adding
    files. Use mode 0700 for directories and
@@ -25,32 +18,67 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
    and inherited file permissions to the service account and administrators.
    Use a protected volume and encrypted backups. Never put credentials or
    private device state in Git, prompts, command arguments or logs.
-4. Install Node.js 24 or newer on the service PATH. In that private directory,
+3. Install Node.js 24 or newer on the service PATH. In that private directory,
    run `npm install --save-exact @matrix-org/matrix-sdk-crypto-nodejs@0.8.0`
    for encrypted rooms. Allow the SDK's installation step to fetch its native
    binary. Plain rooms need only Node.js.
+4. For a private certificate authority, point the Canai service's
+   `NODE_EXTRA_CA_CERTS` at an absolute path to the trusted PEM bundle and
+   restart Canai. Use the certificate's hostname. Certificate checks stay on.
+
+## Connect a board
+
+Open **Board settings → Publishing & notifications**, name the destination
+and choose **Matrix**. Select **New sender · password**. Enter the final HTTPS client API
+base URL (for example `https://matrix.internal:8448/chat`), full sender ID,
+password and internal room ID. Each path segment may contain letters, digits,
+hyphens and underscores. Omit the `/_matrix/client/v3` suffix. Canai refuses
+redirects. Use a trusted connection to Canai.
+
+Select **Connect** to check sign-in, membership, posting rights and encryption,
+then save the destination with its subscriptions. Canai checks the server's
+[login methods](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3login)
+before sending a password. It requests a new dedicated device through
+[Matrix login](https://spec.matrix.org/latest/client-server-api/#post_matrixclientv3login)
+and keeps only the device session. If password login is unavailable, select
+**Advanced access token** and enter the device ID and access token of a fresh,
+dedicated session. Never reuse a device running encryption in another client.
+Canai checks the sender and device against the server in both cases.
+
+Leave delivery disabled until you've tested the room. For a plain room,
+explicitly select **Allow unencrypted delivery to this room**. In an encrypted
+room, use **Update token or trust** to add verified recipient fingerprints
+before testing. Select **Send test** and refresh to check the delivery result.
+Enable delivery and save when ready.
+
+For another room, add a destination and select the same saved sender, initially
+named after the first destination. Rooms share device keys, trust, synchronization
+and rate limits. Each destination keeps its own subscriptions and reply history.
 
 ## Manage a board session
 
-Open **Board settings → Publishing & notifications → Manage Matrix sessions**. Give the
-session a public name and enter the HTTPS homeserver URL, full sender ID,
-device ID and token. Use a fresh device per board, including when a manual
-device already exists. Use **Save session**. Canai generates a random store
-passphrase. It keeps the profile and encryption state together under
-`notifications/matrix/managed/board-<board>/<session UUID>/`. Protect and
-back up this whole directory. The local profile includes the token and
-passphrase in readable form. Access Canai over a trusted connection.
+Use **Reconnect** on a saved destination to sign in again with a fresh device.
+Re-enter the server, sender and room. This changes only that destination.
+Other rooms keep their previous session. A failed sign-in or room check leaves
+the saved destination intact. Canai does not refresh expiring tokens.
 
-For encrypted delivery, verify recipient devices as described below. In
-**Trusted fingerprints** enter one line per device, separating the full
-user ID, device ID and unpadded Ed25519 fingerprint with spaces. For
-deliberately unencrypted rooms enter each room ID in **Plain rooms** on
-its own line. Both lists start empty.
+Open **Board settings → Publishing & notifications → Manage Matrix sessions**
+to maintain credentials and trust or import a dedicated device before choosing
+a room. To import, give the session a public name and enter the HTTPS homeserver
+URL, full sender ID, device ID and token. Use a fresh device per board, including
+when a manual device already exists. Select **Save session**.
 
-Return to **Publishing & notifications**, choose **Matrix**, select the saved session
-and enter the room ID. Reuse the session for other rooms. The rooms share
-device keys, trust, synchronization and rate limits. Each destination keeps
-its own subscriptions and reply history.
+Canai generates a random store passphrase. It keeps the profile and encryption
+state under `notifications/matrix/managed/board-<board>/<session UUID>/`.
+Protect and back up the whole directory. The local profile includes the
+token and passphrase in readable form.
+
+In **Trusted fingerprints** enter one line per verified device, separating
+the full user ID, device ID and unpadded Ed25519 fingerprint with spaces.
+In **Plain rooms** list each room allowed to receive unencrypted messages
+on its own line. Both lists start empty when importing a device.
+Return to **Publishing & notifications**, choose **Matrix**, select the saved
+session and enter the room ID.
 
 Select a session by name to replace the token for the same device. Blank
 private fields retain their values. Supplying a list replaces that entire
@@ -152,10 +180,16 @@ A failed trust, key or encryption check stops delivery.
 
 ## Verification
 
-Offline, run `node --test src/test/js/matrix.test.cjs`. To include the real
+Offline, run `node --test src/test/js/matrix*.test.cjs`. To include the real
 two-device SDK test, install the pinned package under `target/matrix`,
 set `NODE_PATH` to the absolute `target/matrix/node_modules` directory and
 `CANAI_TEST_MATRIX_SDK=1`. All homeserver responses are fixtures in this suite.
+
+For a live connection check, use a dedicated non-production HTTPS homeserver.
+Sign in from Board settings, check that the server lists a new Canai device,
+restart Canai and send a test to a plain room with explicit permission. Confirm
+receipt in a second account. Add an encrypted room using the saved sender,
+verify the recipient device and run the following integration check.
 
 For the manual integration use a separate, non-production HTTPS homeserver,
 two test accounts, a private encrypted room and a fresh runtime prepared as

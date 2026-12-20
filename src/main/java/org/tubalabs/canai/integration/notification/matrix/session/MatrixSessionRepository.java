@@ -25,6 +25,14 @@ final class MatrixSessionRepository {
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
 
+  synchronized Path prepare(String board) throws IOException {
+    return new MatrixDirectory(runtime.path(), board, true).matrixRoot();
+  }
+
+  MatrixRoomState rooms(MatrixSessionDbo row) throws IOException {
+    return new MatrixRoomState(new MatrixDirectory(runtime.path(), row.board(), false), row);
+  }
+
   List<MatrixSessionDbo> list(String board) throws IOException {
     final MatrixDirectory directory = new MatrixDirectory(runtime.path(), board, false);
     final List<MatrixSessionDbo> sessions = new ArrayList<>();

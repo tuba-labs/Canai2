@@ -26,9 +26,65 @@ public final class MatrixSessions {
         .sorted(Comparator.comparing(View::name, String.CASE_INSENSITIVE_ORDER)).toList();
   }
 
+  public synchronized String status(MatrixRoute route) throws IOException {
+    final MatrixSessionDbo row = repository.load(route.board(), route.session());
+    if (repository.rooms(row).encrypted(route.room())) {
+      return "Encrypted room";
+    }
+    return row.plainRooms().contains(route.room())
+        ? "Unencrypted delivery allowed" : "Encryption required";
+  }
+
+  /** Called under the destination settings lock, only after network checks have completed. */
+  public synchronized boolean install(String board, MatrixConnection connection,
+      MatrixConnection.Save save) throws IOException {
+    final MatrixSessionDbo row = connection.profile();
+    final ReentrantLock lock = editLock(row.id());
+    try {
+      final MatrixRoute route = new MatrixRoute(board, row.id(), connection.room());
+      if (!board.equals(row.board())) {
+        throw new IllegalArgumentException("Choose a Matrix session on this board.");
+      }
+      if (connection.fresh()) {
+        MatrixSessionInput.checkUnique(row, repository.list(board));
+      } else {
+        current(board, row.id(), row.revision());
+        if (!connection.encrypted() && repository.rooms(row).encrypted(route.room())) {
+          throw new IllegalArgumentException("Room previously encrypted. Check encryption state.");
+        }
+      }
+      return publish(connection, route, save);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  private boolean publish(MatrixConnection connection, MatrixRoute route,
+      MatrixConnection.Save save) throws IOException {
+    final MatrixSessionDbo row = connection.profile();
+    final MatrixSessionDbo permitted = connection.permitted();
+    final boolean changed = !row.equals(permitted);
+    if (connection.fresh() || changed) {
+      repository.save(permitted, connection.fresh());
+    }
+    try {
+      if (connection.encrypted()) {
+        repository.rooms(row).remember(route.room());
+      }
+      return save.destination(route.access());
+    } catch (final IOException | RuntimeException failure) {
+      if (connection.fresh()) {
+        repository.remove(row.board(), row.id());
+      } else if (changed) {
+        repository.save(row, false);
+      }
+      throw failure;
+    }
+  }
+
   public synchronized UUID create(String board, MatrixSessionInput input) throws IOException {
     final MatrixSessionDbo row = input.create(board);
-    input.checkUnique(row, repository.list(board));
+    MatrixSessionInput.checkUnique(row, repository.list(board));
     repository.save(row, true);
     return row.id();
   }
@@ -38,7 +94,7 @@ public final class MatrixSessions {
     final ReentrantLock lock = editLock(id);
     try {
       final MatrixSessionDbo row = input.update(current(board, id, revision));
-      input.checkUnique(row, repository.list(board));
+      MatrixSessionInput.checkUnique(row, repository.list(board));
       repository.save(row, false);
     } finally {
       lock.unlock();

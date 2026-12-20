@@ -14,6 +14,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixConnection;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Service
@@ -63,8 +65,39 @@ public final class NotificationSettings {
             Optional.ofNullable(providers.get(row.destination().provider()))));
   }
 
+  public synchronized Optional<String> matrixStatus(String board, View view) throws IOException {
+    if (view.matrixSession().isEmpty()) {
+      return Optional.empty();
+    }
+    final Optional<MatrixRoute> route = target(board, view.destination().id())
+        .filter(row -> row.revision().equals(view.revision()))
+        .flatMap(row -> MatrixRoute.parse(row.access()));
+    return route.isPresent() ? Optional.of(sessions.status(route.get())) : Optional.empty();
+  }
+
+  public synchronized void connect(String board, Destination destination, Optional<UUID> revision,
+      MatrixConnection connection) throws IOException {
+    final boolean changed = sessions.install(board, connection,
+        access -> persist(board, destination, revision, access, false));
+    if (changed) {
+      events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
+    }
+  }
+
   public synchronized void save(String board, Destination destination, Optional<UUID> revision,
       Access input, boolean clear) throws IOException {
+    if (persist(board, destination, revision, input, clear)) {
+      events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
+    }
+  }
+
+  public synchronized void validateDestination(String board, Destination destination,
+      Optional<UUID> revision) throws IOException {
+    checked(board, destination, revision);
+  }
+
+  private Optional<DestinationDbo> checked(String board, Destination destination,
+      Optional<UUID> revision) throws IOException {
     final Map<UUID, DestinationDbo> rows = effective(board).rows();
     final Optional<DestinationDbo> saved = Optional.ofNullable(rows.get(destination.id()));
     if (!saved.map(DestinationDbo::revision).equals(revision)) {
@@ -76,6 +109,12 @@ public final class NotificationSettings {
             && other.name().equalsIgnoreCase(destination.name()))) {
       throw new IllegalArgumentException("Use a unique destination name of 1 to 80 characters.");
     }
+    return saved;
+  }
+
+  private boolean persist(String board, Destination destination, Optional<UUID> revision,
+      Access input, boolean clear) throws IOException {
+    final Optional<DestinationDbo> saved = checked(board, destination, revision);
     final NotificationProvider provider = providers.get(destination.provider());
     if (provider == null) {
       throw new IllegalArgumentException("Choose an installed provider.");
@@ -106,10 +145,8 @@ public final class NotificationSettings {
       throw new IllegalArgumentException("Choose a saved Matrix session on this board.");
     }
     repository.save(row);
-    if (destination.enabled() && destination.events().boardProblem()
-        && saved.map(DestinationDbo::problemSubscription).filter(subscription::equals).isEmpty()) {
-      events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
-    }
+    return destination.enabled() && destination.events().boardProblem()
+        && saved.map(DestinationDbo::problemSubscription).filter(subscription::equals).isEmpty();
   }
 
   public synchronized void removeMatrixSession(String board, UUID id, UUID revision)

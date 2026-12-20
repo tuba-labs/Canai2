@@ -57,12 +57,12 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
         .plainRooms(rooms.isBlank() && !clearRooms ? saved.plainRooms() : plainRooms()).build();
   }
 
-  void checkUnique(MatrixSessionDbo row, List<MatrixSessionDbo> sessions) {
+  static void checkUnique(MatrixSessionDbo row, List<MatrixSessionDbo> sessions) {
     for (final MatrixSessionDbo other : sessions) {
       if (other.id().equals(row.id())) {
         continue;
       }
-      if (other.name().equalsIgnoreCase(name)) {
+      if (other.name().equalsIgnoreCase(row.name())) {
         throw new IllegalArgumentException("Use a unique session name on this board.");
       }
       if (other.device().equals(row.device()) && other.sender().equals(row.sender())
