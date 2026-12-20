@@ -1,0 +1,20 @@
+id: "cbea53ab-bad6-3ede-add4-c6ba2c27c47b"
+sequence: 29
+ticket: "CA-261219-B6M4HJ"
+proposal: !<update>
+  filename: "3a4e2f77-a7ab-35fd-8215-15a56e203cd7.md"
+  addCategories: []
+  removeCategories: []
+  content: "Operators can pause new ticket runs across all boards while running workers\
+    \ finish. Show the remaining worker count and optional reason on boards. Manual\
+    \ pauses preserve ordinary editing and interactive AI requests. Resume work on\
+    \ the next start by default, or retain the pause when automatic resume is disabled.\
+    \ Deployment uses the same ticket admission check. New AI requests pause for deployment\
+    \ once workers finish. Writes continue until AI drains. Pages keep drafts and\
+    \ auto-reconnect without replaying writes."
+origin:
+  ticketId: "CA-261219-B6M4HJ"
+  exchange: "6be9e1c2-a47e-4498-99e1-d1a3e7aee4c2"
+  source: "dee73b39f98da8bafc3c2b813c62f16e6cec533f"
+summary: "Keep ordinary editing available during scheduling pauses and pending restarts."
+entryId: "81eb7df8-ccbb-360a-87c8-4ff006bab072"

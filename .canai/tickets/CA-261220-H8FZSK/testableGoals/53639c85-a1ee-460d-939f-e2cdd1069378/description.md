@@ -1,0 +1,1 @@
+Focused prompt tests confirm that the revised guidance preserves existing merge safeguards, including conflict scope and build_conflict reporting.

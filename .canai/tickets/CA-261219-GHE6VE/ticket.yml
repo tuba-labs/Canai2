@@ -1,9 +1,8 @@
 id: "CA-261219-GHE6VE"
-version: 3
+version: 6
 title: "Shared outbound notification service and GitHub Pages blog announcements"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T23:42:19.6808364Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,13 @@
+entryId: "6c5a44ab-6685-3362-861b-d4ee83fab2bd"
+summary: "Avoid form control names that shadow browser form properties"
+content: "A submit button named action shadows HTMLFormElement.action. Canai's restart-aware\
+  \ form handler then reads the control instead of the destination URL. MockMvc submissions\
+  \ can pass while browser submissions fail. Use a distinct control name such as choice\
+  \ and verify the actual browser submission and redirect."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-GHE6VE"
+  exchange: "465aad87-f17d-4c35-b53f-24eda868dd27"
+  source: "fd189f26f1ba4e46f3a0aab34ed7f073831874c8"
+revision: "465aad87-f17d-4c35-b53f-24eda868dd27"

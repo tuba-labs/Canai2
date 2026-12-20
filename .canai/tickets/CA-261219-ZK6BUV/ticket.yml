@@ -1,10 +1,9 @@
 id: "CA-261219-ZK6BUV"
-version: 4
+version: 5
 title: "In running add estimated completion time for operations based on percent and\
   \ start time to progressbar tooltip"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T23:12:54.9132195Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

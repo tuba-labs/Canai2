@@ -1,0 +1,14 @@
+entryId: "643c2d6a-767b-3fc2-b937-f304499e5e64"
+summary: "Verify deployed article revisions before announcing publication"
+content: "A confirmed publishing branch update can precede the public deployment.\
+  \ A successful HTTP response can still contain an older article. Embed a revision\
+  \ marker in the generated article and check that the deployed revision equals or\
+  \ exceeds the queued revision. Exercise unavailable, stale, current and newer responses\
+  \ independently."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-GHE6VE"
+  exchange: "465aad87-f17d-4c35-b53f-24eda868dd27"
+  source: "fd189f26f1ba4e46f3a0aab34ed7f073831874c8"
+revision: "465aad87-f17d-4c35-b53f-24eda868dd27"

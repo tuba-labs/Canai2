@@ -1,9 +1,10 @@
 id: "CA-261219-ZKMQ8C"
-version: 2
+version: 4
 title: "Generate server-side operational alerts for tickets, investigations and board\
   \ problems"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

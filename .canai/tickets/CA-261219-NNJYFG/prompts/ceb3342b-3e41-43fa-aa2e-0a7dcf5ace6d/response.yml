@@ -1,0 +1,20 @@
+ticketId: "CA-261219-NNJYFG"
+id: "ceb3342b-3e41-43fa-aa2e-0a7dcf5ace6d"
+successfullyCalled: true
+timestamp: "2026-12-20T00:47:24.1784035Z"
+tokenUse:
+  inputTokens: 10955745
+  cachedInputTokens: 10817460
+  outputTokens: 32322
+sessionId: "01a290d5-8d48-70e3-857d-f68d2c5ced47"
+timing:
+  elapsedMs: 1400263
+  testMs: 572671
+  commandMs: 35436
+  modelMs: 727452
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.72614400"

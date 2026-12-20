@@ -1,0 +1,21 @@
+id: "CA-261220-CQQJSF"
+version: 2
+title: "Knowledge button should show how many propsed knowledge entries there are"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T00:09:49.1341206Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

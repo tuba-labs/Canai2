@@ -1,0 +1,1 @@
+Manual integration tests are explicitly skipped during merge unless requested, while remaining available under the existing implementation rules.

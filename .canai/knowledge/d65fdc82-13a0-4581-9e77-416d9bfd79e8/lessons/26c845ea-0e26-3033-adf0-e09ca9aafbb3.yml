@@ -1,0 +1,14 @@
+entryId: "26c845ea-0e26-3033-adf0-e09ca9aafbb3"
+summary: "Refresh time-dependent board labels on unchanged polls"
+content: "Keep stable timestamps in board row data and calculate elapsed-time-dependent\
+  \ labels in the browser. Update labels on initial render and every successful poll,\
+  \ including HTTP 204 responses. This preserves card reuse and unchanged-view caching\
+  \ while keeping displayed estimates current. Test unchanged polls and replacement\
+  \ cards with a controlled clock."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261219-ZK6BUV"
+  exchange: "d65fdc82-13a0-4581-9e77-416d9bfd79e8"
+  source: "b3881e07a7cc01ea099febad74948dd70c7f5966"
+revision: "d65fdc82-13a0-4581-9e77-416d9bfd79e8"

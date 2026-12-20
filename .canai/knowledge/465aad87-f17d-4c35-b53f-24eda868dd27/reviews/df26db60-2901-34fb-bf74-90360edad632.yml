@@ -1,0 +1,18 @@
+id: "df26db60-2901-34fb-bf74-90360edad632"
+sequence: 30
+ticket: "CA-261219-GHE6VE"
+proposal: !<create>
+  filename: "9bc9c89c-1ba2-38ef-93bd-3dd9d3627a55.md"
+  categories:
+  - "workflow"
+  content: "Changing a destination address or provider prevents queued messages and\
+    \ saved conversation identifiers from transferring to another recipient. Disabling\
+    \ a subscription cancels its pending deliveries. Updating credentials for the\
+    \ same destination preserves conversation history and allows unavailable deliveries\
+    \ to recover. These rules protect private alerts while supporting credential rotation."
+origin:
+  ticketId: "CA-261219-GHE6VE"
+  exchange: "465aad87-f17d-4c35-b53f-24eda868dd27"
+  source: "fd189f26f1ba4e46f3a0aab34ed7f073831874c8"
+summary: "Keep queued notifications bound to their intended recipient"
+entryId: "445fd419-f3ab-3b63-b248-4b533cef28ce"
