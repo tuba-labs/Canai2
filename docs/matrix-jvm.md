@@ -25,9 +25,9 @@ startup does not initialize the driver.
 The JVM adapter's `TrixnityDevices.use` opens one bot for a managed or manual
 destination, including an inherited manual destination. Use the client only
 inside the callback. The device lock covers opening, the operation, pending
-store transactions and client shutdown. The existing notification and review
-transports still use the Node helper. Neither implementation opens the
-other's encryption store.
+store transactions and client shutdown. Fresh senders use Trixnity for review
+and notification delivery. Existing Rust stores stay on the Node helper.
+Neither implementation opens the other's encryption store.
 
 The profile remains the source of the token, passphrase, trust decisions
 and plain room permissions. Under `notifications/matrix`, the JVM client
@@ -51,6 +51,31 @@ when changing clients.
 For an offline restart check run
 `./mvnw -Pautomated-integration '-Dtest=MatrixDeviceStorageTest' test`.
 It uses a fixture homeserver with the bundled client and native driver.
+
+## Recipient checks and rotation
+
+Refresh reads the destination's state and queries the joined accounts' device
+maps. Trixnity verifies each signed device against its own Ed25519 key.
+Only an explicit matching account, device ID and fingerprint permits delivery.
+The sender's other devices go through the same checks. No timeline sync runs.
+
+For each notification, Canai supplies the live device map to Trixnity's
+Olm and Megolm services. It retains Olm sessions across restarts and
+[rotates the outbound Megolm session](https://spec.matrix.org/latest/client-server-api/#sending-encrypted-events)
+for every send, including retries. This prevents a previously included device
+from reading later notifications after removal. The outbound bot has no use
+for inbound copies of its own notification keys.
+
+Trixnity can omit devices without usable sessions. Canai holds the SDK's key
+messages until every target has one addressed to its current Curve25519 key.
+It queries membership and device keys again before sharing and before posting.
+A mismatch aborts the send. Review devices shows missing sessions after a
+failed claim. Refresh and retry after the recipient replenishes keys.
+
+Encryption observations also leave a private receipt scoped to the homeserver
+and room. This protects other senders with earlier plaintext permission.
+Plain delivery requires explicit permission, no encryption receipt and a
+separate state-key request returning Matrix `M_NOT_FOUND`.
 
 ## Distribution and scope
 

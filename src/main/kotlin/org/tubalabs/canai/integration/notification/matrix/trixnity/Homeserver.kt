@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.notification.matrix.trixnity
 
 import de.connect2x.trixnity.api.client.MatrixApiClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
@@ -36,19 +37,23 @@ internal fun <T> withClient(
     MatrixApiClient(httpClientEngine = engine) {
       followRedirects = false
       install(HttpTimeout) { requestTimeoutMillis = 15_000 }
-      // Ktor resources may supply a relative path. Keep the entire reverse proxy prefix.
-      install(createClientPlugin("Homeserver") {
-        onRequest { request, _ ->
-          val path = request.url.encodedPath.trimStart('/')
-          request.url.takeFrom("$homeserver/$path")
-        }
-      })
+      homeserver(homeserver)
       HttpResponseValidator {
         // Run before the default validator can include a private response in an exception.
         validateResponse { if (!it.status.isSuccess()) reject(it.failureCode()) }
       }
     }.use { it.operation() }
   }
+}
+
+// Ktor resources may supply a relative path. Keep the entire reverse proxy prefix.
+internal fun HttpClientConfig<*>.homeserver(server: String) {
+  install(createClientPlugin("Homeserver") {
+    onRequest { request, _ ->
+      val path = request.url.encodedPath.trimStart('/')
+      request.url.takeFrom("$server/$path")
+    }
+  })
 }
 
 private suspend fun HttpResponse.failureCode(): String {
@@ -74,7 +79,7 @@ private suspend fun HttpResponse.failureCode(): String {
   }
 }
 
-private class Rejected(val code: String) : RuntimeException()
+internal class Rejected(val code: String) : RuntimeException()
 
 internal fun reject(code: String): Nothing = throw Rejected(code)
 

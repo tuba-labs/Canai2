@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.notification.matrix.trixnity
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
@@ -22,12 +23,16 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /** GetKeys.Response drops malformed device entries. Only a complete, empty lookup permits creation. */
-internal class DeviceCheck(private val engine: HttpClientEngine?, store: TrixnityStore) {
+internal class DeviceCheck(
+  private val engine: HttpClientEngine?, rateLimit: (Long) -> Unit
+) {
   val configure: HttpClientConfig<*>.() -> Unit = {
     followRedirects = false
+    install(HttpRequestRetry) { noRetry() }
     install(HttpTimeout) { requestTimeoutMillis = 15_000 }
     HttpResponseValidator {
       validateResponse { response ->
+        if (response.status.value >= 500 || response.status.value == 408) reject("NETWORK")
         if (response.status == HttpStatusCode.Unauthorized) throw DeviceTokenRejected()
         if (response.status == HttpStatusCode.TooManyRequests) {
           val header = response.headers[HttpHeaders.RetryAfter]
@@ -37,7 +42,7 @@ internal class DeviceCheck(private val engine: HttpClientEngine?, store: Trixnit
               ?.jsonPrimitive?.longOrNull
           }.getOrNull() ?: 5000L
           val delay = millis.coerceIn(1, Long.MAX_VALUE / 2)
-          store.rateLimit(maxOf(until, System.currentTimeMillis() + delay))
+          rateLimit(maxOf(until, System.currentTimeMillis() + delay))
           error("Matrix rate limit")
         }
       }
@@ -64,7 +69,7 @@ internal class DeviceCheck(private val engine: HttpClientEngine?, store: Trixnit
         setBody(Json.encodeToString(mapOf("device_keys" to mapOf(sender to listOf(device)))))
       }
       check(response.status == HttpStatusCode.OK)
-      val result = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+      val result = Json.parseToJsonElement(response.checkedBody("ENCRYPTION")).jsonObject
       check(result["failures"]?.jsonObject.isNullOrEmpty())
       val devices = result.getValue("device_keys").jsonObject.getValue(sender).jsonObject
       if (signing == null) {

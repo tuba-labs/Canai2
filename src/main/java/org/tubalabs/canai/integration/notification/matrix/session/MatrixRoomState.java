@@ -5,8 +5,10 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 
 /** Share state.cjs's permanent encryption marker, including before the first delivery. */
@@ -15,6 +17,7 @@ final class MatrixRoomState {
   private final MatrixStorage storage;
   private final Path root;
   private final String device;
+  private final String homeserver;
 
   private Path state(boolean create) throws IOException {
     return storage.child(root.resolve("state-" + device), create);
@@ -24,9 +27,18 @@ final class MatrixRoomState {
     return "encrypted-" + (root.equals(storage.root()) ? device + "-" : "") + key(room);
   }
 
+  // A second sender may already have plaintext permission for this same room.
+  private String serverReceipt(String room) {
+    final URI uri = URI.create(homeserver);
+    final String server = uri.getHost().toLowerCase(Locale.ROOT) + ":"
+        + (uri.getPort() == -1 ? 443 : uri.getPort()) + uri.getPath();
+    return "room-encrypted-" + key(server + "\n" + room);
+  }
+
   boolean encrypted(String room) throws IOException {
     final String marker = "encrypted-" + key(room);
-    return exists(root.resolve(receipt(room)))
+    return exists(storage.root().resolve(serverReceipt(room)))
+        || exists(root.resolve(receipt(room)))
         || exists(state(false).resolve(marker))
         || exists(inventory(room));
   }
@@ -40,6 +52,7 @@ final class MatrixRoomState {
   }
 
   void remember(String room) throws IOException {
+    remember(storage.root(), serverReceipt(room));
     remember(root, receipt(room));
     remember(state(true), "encrypted-" + key(room));
   }

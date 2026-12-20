@@ -21,7 +21,7 @@ final class MatrixDirectory {
   }
 
   MatrixRoomState rooms(MatrixSessionDbo row) throws IOException {
-    return new MatrixRoomState(storage, session(row.id(), false), row.device());
+    return new MatrixRoomState(storage, session(row.id(), false), row.device(), row.homeserver());
   }
 
   List<Path> entries() throws IOException {
