@@ -93,6 +93,14 @@ test('plain text, confirmed vs ambiguous parent loss and access checks', async t
   assert.equal(f.sent.length, 2);
 });
 
+test('automatic acceptance never grants plaintext permission', async t => {
+  const f = fixture(t);
+  f.profile.plainRooms = [];
+  f.save();
+  assert.equal((await f.send({...request, trustAllDevices: true})).code, 'ROOM');
+  assert.deepEqual(f.sent, []);
+});
+
 test('blocks token redirection, device substitution and late encryption changes', async t => {
   const f = fixture(t);
   let calls = 0;
@@ -180,6 +188,78 @@ test('managed rooms share a cooldown and device but never a reflected credential
   assert.equal((await other.send()).code, 'MATRIX_STORAGE');
 });
 
+test('automatic delivery rotates and reaches a new account and a new device on the next send',
+  {skip: !process.env.CANAI_TEST_MATRIX_SDK}, async t => {
+    const lib = require('@matrix-org/matrix-sdk-crypto-nodejs');
+    const f = fixture(t, true);
+    f.profile.passphrase = randomUUID();
+    f.save();
+    f.state.push(encrypted);
+    const guest = '@guest:test';
+    const devices = {}, claims = {}, readers = [];
+    let shares;
+    function upload({device_keys: keys, one_time_keys: oneTime}) {
+      if (keys) {
+        (devices[keys.user_id] ??= {})[keys.device_id] = keys;
+        (claims[keys.user_id] ??= {})[keys.device_id] = oneTime;
+      }
+      return {one_time_key_counts: {signed_curve25519: Object.keys(oneTime ?? {}).length}};
+    }
+    async function join(user, id) {
+      const client = await lib.OlmMachine.initialize(new lib.UserId(user), new lib.DeviceId(id));
+      t.after(() => client.close());
+      for (const req of await client.outgoingRequests()) {
+        if (req.type === lib.RequestType.KeysUpload) {
+          const response = upload(JSON.parse(req.body));
+          await client.markRequestAsSent(req.id, req.type, JSON.stringify(response));
+        }
+      }
+      readers.push({client, user, id});
+    }
+    f.mock = (endpoint, payload) => {
+      if (endpoint === 'sync') return ok({next_batch: randomUUID(), to_device: {events: []}});
+      if (endpoint === 'keys/upload') return ok(upload(payload));
+      if (endpoint === 'keys/query') return ok({device_keys: devices});
+      if (endpoint === 'keys/claim') {
+        const result = {};
+        for (const [user, requested] of Object.entries(payload.one_time_keys)) {
+          for (const id of Object.keys(requested)) {
+            const [key, value] = Object.entries(claims[user][id])[0];
+            delete claims[user][id][key];
+            (result[user] ??= {})[id] = {[key]: value};
+          }
+        }
+        return ok({one_time_keys: result});
+      }
+      if (endpoint.startsWith('sendToDevice/')) {
+        shares = payload.messages;
+        return ok({});
+      }
+    };
+    async function deliver(body) {
+      const result = await f.send({...request, body, transaction: randomUUID(), trustAllDevices: true});
+      assert.equal(result.code, 'ENCRYPTED');
+      const wire = f.sent.at(-1).payload;
+      for (const {user, id, client} of readers) {
+        const share = {type: 'm.room.encrypted', sender, content: shares[user][id]};
+        await client.receiveSyncChanges(JSON.stringify([share]), new lib.DeviceLists(), {}, []);
+        const event = {type: 'm.room.encrypted', sender, content: wire, event_id: result.event,
+          origin_server_ts: 1000};
+        const clear = await client.decryptRoomEvent(JSON.stringify(event), new lib.RoomId(room));
+        assert.equal(JSON.parse(clear.event).content.body, body);
+      }
+    }
+    await join(recipient, 'R');
+    await deliver('First');
+    f.state.push(member(guest));
+    await join(guest, 'LAPTOP');
+    await join(recipient, 'TABLET');
+    await deliver('Second');
+    assert.notEqual(f.sent[0].payload.session_id, f.sent[1].payload.session_id);
+    assert.equal((await f.send()).code, 'TRUST');
+    assert.equal(f.sent.length, 2);
+  });
+
 for (const managed of [false, true]) {
   test(`two SDK devices decrypt after reopening a ${managed ? 'managed' : 'manual'} session`,
     {skip: !process.env.CANAI_TEST_MATRIX_SDK}, async t => {
@@ -234,13 +314,15 @@ for (const managed of [false, true]) {
     assert.equal((await f.send()).code, 'TRUST');
     assert.deepEqual(inbox, []);
     assert.deepEqual(f.sent, []);
-    f.profile.trusted = {[recipient]: {R: reader.identityKeys.ed25519.toBase64()}};
+    // Use the same live SDK with automatic acceptance and with saved fingerprints.
+    const trustAllDevices = !managed;
+    if (!trustAllDevices) f.profile.trusted = {[recipient]: {R: reader.identityKeys.ed25519.toBase64()}};
     f.save();
     const originalKey = keys[sender][device].keys['ed25519:CANAI'];
     const normal = f.mock;
     f.mock = (endpoint, payload, url) => endpoint.startsWith('sendToDevice/')
       ? Response.json({}, {status: 503}) : normal(endpoint, payload, url);
-    assert.equal((await f.send()).code, 'NETWORK');
+    assert.equal((await f.send({...request, trustAllDevices})).code, 'NETWORK');
     assert.deepEqual(f.sent, []);
     f.mock = normal;
     for (const input of [request, {...request, parent: '$1', transaction: randomUUID()}]) {
@@ -248,7 +330,7 @@ for (const managed of [false, true]) {
         f.profile.accessToken = 'renewed';
         f.save();
       }
-      assert.equal((await f.send(input)).code, 'ENCRYPTED');
+      assert.equal((await f.send({...input, trustAllDevices})).code, 'ENCRYPTED');
       const {endpoint, payload} = f.sent.at(-1);
       assert.match(endpoint, /send\/m.room.encrypted\//);
       assert.equal(JSON.stringify(payload).includes(input.body), false);
@@ -290,6 +372,13 @@ for (const managed of [false, true]) {
       assert.deepEqual([...accepted], ['rooms/' + room + '/send/m.room.encrypted/' + reply.transaction]);
       assert.equal(parentLookups, 1);
       f.mock = normal;
+    }
+    if (trustAllDevices) {
+      assert.equal((await f.send()).code, 'TRUST');
+      const normalKeys = keys[recipient].R;
+      keys[recipient].R = {...normalKeys, signatures: {}};
+      assert.equal((await f.send({...request, trustAllDevices})).code, 'KEYS');
+      keys[recipient].R = normalKeys;
     }
     delete keys[recipient];
     assert.equal((await f.send()).code, 'KEYS');

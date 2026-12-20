@@ -33,6 +33,8 @@ public final class MatrixLiveScenario {
   private final MatrixTransport transport = new MatrixFixture().transport(runtime,
       new TrixnityRooms(new TrixnityClients()));
   private final NotificationProvider provider = new MatrixProvider(transport, sessions);
+  private final boolean trustAllDevices =
+      Boolean.parseBoolean(System.getenv("CANAI_MATRIX_TEST_TRUST_ALL_DEVICES"));
 
   public static void main(String[] args) throws Exception {
     if (args.length == 0) {
@@ -72,12 +74,15 @@ public final class MatrixLiveScenario {
     final MatrixRoute route = route();
     final DeliveryFeedback review = sessions.use(route, transport::refresh);
     require(review == DeliveryFeedback.ENCRYPTED, "Device review failed " + review);
-    sessions.trust(route, new MatrixTrust(sessions.review(route).revision(), reader.getUser(),
-        reader.getId(), reader.getFingerprint(), true));
+    if (!trustAllDevices) {
+      sessions.trust(route, new MatrixTrust(sessions.review(route).revision(), reader.getUser(),
+          reader.getId(), reader.getFingerprint(), true));
+    }
+    final Access access = access(route);
     final Notification test = new Notification(Event.TEST, "Canai test notification", "Test",
         "Encrypted delivery check", Optional.empty(), Optional.empty());
-    verified(provider.send(route.access(), UUID.randomUUID(), test, Optional.empty()));
-    final Result post = provider.send(route.access(), transaction, POST, Optional.empty());
+    verified(provider.send(access, UUID.randomUUID(), test, Optional.empty()));
+    final Result post = provider.send(access, transaction, POST, Optional.empty());
     if (Boolean.parseBoolean(System.getenv("CANAI_MATRIX_TEST_LOST_ACK"))) {
       require(post.status() == Status.RETRY && post.feedback().orElseThrow()
           == DeliveryFeedback.NETWORK, "Expected an interrupted publication response");
@@ -87,13 +92,20 @@ public final class MatrixLiveScenario {
   }
 
   private void resume(UUID transaction) throws Exception {
-    final Access access = route().access();
+    final Access access = access(route());
     final String event = verified(provider.send(access, transaction, POST, Optional.empty()));
     final Notification approval = new Notification(Event.APPROVAL, "Canai sample", "Approved",
         "Public excerpt", LINK, Optional.empty());
     final String reply = verified(provider.send(access, UUID.randomUUID(), approval,
         Optional.of(event)));
     require(!event.equals(reply), "Missing approval");
+    if (trustAllDevices) {
+      require(sessions.list(BOARD).getFirst().devices() == 0, "Unexpected saved fingerprint");
+    }
+  }
+
+  private Access access(MatrixRoute route) {
+    return route.access().toBuilder().trustAllDevices(trustAllDevices).build();
   }
 
   private MatrixRoute route() throws Exception {

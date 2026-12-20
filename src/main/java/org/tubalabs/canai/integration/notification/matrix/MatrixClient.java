@@ -11,7 +11,7 @@ interface MatrixClient {
   Response submit(Request request);
 
   record Request(MatrixAddress destination, UUID transaction, String body, Optional<String> parent,
-                 @JsonIgnore Optional<Path> directory) {
+                 @JsonIgnore Optional<Path> directory, boolean trustAllDevices) {
     @JsonProperty("managed")
     boolean managed() {
       return directory.isPresent();

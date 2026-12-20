@@ -1,7 +1,8 @@
 const provider = document.querySelector("#provider");
 const form = provider.form;
 const access = form.querySelectorAll("[data-for] input");
-const matrix = [...form.querySelectorAll('[data-for="Matrix"] input')];
+const matrix = [...form.querySelectorAll('[data-for="Matrix"] input')]
+  .filter(input => input.name !== "trustAllDevices");
 const session = form.querySelector("#matrix-session");
 
 const connect = form.querySelector("#matrix-connect");

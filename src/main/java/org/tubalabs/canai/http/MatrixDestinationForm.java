@@ -27,7 +27,8 @@ final class MatrixDestinationForm {
     if (connect || !session.isEmpty() && !room.isEmpty()) {
       return connect(board, item, revision, fields, session);
     }
-    final Access access = retainedOrManual(board, item.id(), fields);
+    final Access access = retainedOrManual(board, item.id(), fields).toBuilder()
+        .trustAllDevices("on".equals(fields.get("trustAllDevices"))).build();
     settings.save(board, item, revision, access, fields.containsKey("clear"));
     return "Destination saved.";
   }
@@ -55,8 +56,9 @@ final class MatrixDestinationForm {
           plain);
     }
     try (connection) {
-      settings.connect(board, item, revision, connection);
-      return connection.notice();
+      final boolean trustAllDevices = "on".equals(fields.get("trustAllDevices"));
+      settings.connect(board, item, revision, connection, trustAllDevices);
+      return connection.notice(trustAllDevices);
     }
   }
 

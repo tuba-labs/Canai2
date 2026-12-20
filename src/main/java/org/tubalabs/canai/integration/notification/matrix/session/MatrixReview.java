@@ -14,7 +14,7 @@ public record MatrixReview(UUID revision, String sender, String device, String i
                            String checked, boolean encrypted, boolean plainAllowed,
                            Map<String, List<Recipient>> accounts) {
   static MatrixReview from(MatrixSessionDbo row, String room, boolean encrypted,
-      Optional<MatrixInventoryDbo> snapshot) {
+      boolean trustAllDevices, Optional<MatrixInventoryDbo> snapshot) {
     final Map<String, List<Recipient>> accounts = new TreeMap<>();
     for (final MatrixInventoryDbo.Key key : snapshot.map(MatrixInventoryDbo::devices)
         .orElse(List.of())) {
@@ -23,8 +23,10 @@ public record MatrixReview(UUID revision, String sender, String device, String i
       if (key.absent() && saved.isEmpty()) {
         continue;
       }
+      final boolean automatic = trustAllDevices && saved.isEmpty() && !key.fingerprint().isEmpty();
       accounts.computeIfAbsent(key.account(), ignored -> new ArrayList<>())
-          .add(new Recipient(key.device(), key.fingerprint(), saved, key.missingSession()));
+          .add(new Recipient(key.device(), key.fingerprint(), saved, key.missingSession(),
+              automatic));
     }
     return new MatrixReview(row.revision(), row.sender(), row.device(),
         snapshot.map(MatrixInventoryDbo::identity).orElse(""),
@@ -44,11 +46,23 @@ public record MatrixReview(UUID revision, String sender, String device, String i
     return encrypted && !accounts.isEmpty() && blockers().isEmpty();
   }
 
+  public boolean canTest(boolean trustAllDevices) {
+    return plainAllowed || ready() || encrypted && trustAllDevices && identity.isEmpty();
+  }
+
+  public long verifiedCount() {
+    return accounts.values().stream().flatMap(List::stream).filter(Recipient::trusted).count();
+  }
+
+  public long automaticCount() {
+    return accounts.values().stream().flatMap(List::stream).filter(Recipient::automatic).count();
+  }
+
   public List<String> blockers() {
     final List<String> result = new ArrayList<>();
     accounts.forEach((account, recipients) -> {
       for (final Recipient recipient : recipients) {
-        if (!recipient.trusted() || recipient.missingSession()) {
+        if (!recipient.ready()) {
           result.add(account + " · " + recipient.label() + " · " + recipient.status());
         }
       }
@@ -56,7 +70,8 @@ public record MatrixReview(UUID revision, String sender, String device, String i
     return result;
   }
 
-  public record Recipient(String device, String fingerprint, String saved, boolean missingSession) {
+  public record Recipient(String device, String fingerprint, String saved, boolean missingSession,
+                          boolean automatic) {
     public String label() {
       return device.isEmpty() ? "No device keys" : device;
     }
@@ -65,14 +80,21 @@ public record MatrixReview(UUID revision, String sender, String device, String i
       return !fingerprint.isEmpty() && fingerprint.equals(saved);
     }
 
+    public boolean ready() {
+      return (trusted() || automatic) && !missingSession;
+    }
+
     public String status() {
-      if (missingSession && trusted()) {
+      if (missingSession && (trusted() || automatic)) {
         return "Missing session keys";
       }
       if (fingerprint.isEmpty()) {
         return "Missing";
       }
-      return trusted() ? "Trusted" : saved.isEmpty() ? "Unverified" : "Changed";
+      if (automatic) {
+        return "Automatically accepted";
+      }
+      return trusted() ? "Trusted · Manually verified" : saved.isEmpty() ? "Unverified" : "Changed";
     }
 
     @Override

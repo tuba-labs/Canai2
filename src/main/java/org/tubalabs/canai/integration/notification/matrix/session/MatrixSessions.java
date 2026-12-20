@@ -29,15 +29,20 @@ public final class MatrixSessions {
   }
 
   public MatrixReview review(MatrixRoute route) throws IOException {
+    return review(route, false);
+  }
+
+  public MatrixReview review(MatrixRoute route, boolean trustAllDevices) throws IOException {
     final MatrixSessionDbo row = repository.load(route.board(), route.session());
-    return repository.review(row, route.room());
+    return repository.review(row, route.room(), trustAllDevices);
   }
 
   public synchronized void trust(MatrixRoute route, MatrixTrust decision) throws IOException {
     final ReentrantLock lock = editLock(route.session());
     try {
       final MatrixSessionDbo row = current(route.board(), route.session(), decision.revision());
-      repository.save(decision.apply(row, repository.review(row, route.room())), false);
+      final MatrixReview review = repository.review(row, route.room(), false);
+      repository.save(decision.apply(row, review), false);
     } finally {
       lock.unlock();
     }

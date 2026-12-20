@@ -14,9 +14,12 @@ import org.tubalabs.canai.integration.notification.matrix.session.MatrixDevicePr
 class TrixnityRooms(private val clients: TrixnityClients) {
   class Result(val code: String, val event: String? = null)
 
-  fun refresh(profile: MatrixDeviceProfile) = exchange(profile, null)
+  fun refresh(profile: MatrixDeviceProfile) = exchange(profile, null, false)
 
-  fun send(profile: MatrixDeviceProfile, transaction: UUID, body: String, parent: String?): Result {
+  fun send(
+    profile: MatrixDeviceProfile, transaction: UUID, body: String, parent: String?,
+    trustAllDevices: Boolean
+  ): Result {
     val message = try {
       RoomNotification(profile, transaction, body, parent)
     } catch (failure: MatrixDeviceException) {
@@ -25,10 +28,12 @@ class TrixnityRooms(private val clients: TrixnityClients) {
       return Result("MATRIX_STORAGE")
     }
     // A crash after the PUT but before Canai saved DELIVERED must not start a new conversation.
-    return message.receipt() ?: exchange(profile, message)
+    return message.receipt() ?: exchange(profile, message, trustAllDevices)
   }
 
-  private fun exchange(profile: MatrixDeviceProfile, message: RoomNotification?): Result {
+  private fun exchange(
+    profile: MatrixDeviceProfile, message: RoomNotification?, trustAllDevices: Boolean
+  ): Result {
     val address = profile.address()
     val remote = DeviceCheck(clients.engine, profile::rateLimit)
     return try {
@@ -48,7 +53,7 @@ class TrixnityRooms(private val clients: TrixnityClients) {
           }
           clients.open(profile.checkpoint(), address.homeserver(), address.sender(),
             address.device(), profile.accessToken()) { client ->
-            val devices = RecipientQuery(client, api, profile)
+            val devices = RecipientQuery(client, api, profile, trustAllDevices)
             val current = devices.query(state.joined)
             if (message == null) return@open Result("ENCRYPTED")
             val encrypted = RoomEncryption(client, current).encrypt(room.id, message.content) {

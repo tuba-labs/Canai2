@@ -100,8 +100,7 @@ class NotificationSettingsController {
       if (selected.isPresent() && selected.get().matrixSession().isPresent()) {
         try {
           final MatrixReview review = devices.review(id, selected.get());
-          page.addObject("matrixStatus", review.protection())
-              .addObject("matrixBlockers", review.blockers());
+          page.addObject("matrixReview", review);
         } catch (final IOException | IllegalArgumentException missing) {
           page.addObject("matrixError", DeliveryFeedback.MATRIX_STORAGE.getMessage());
         }

@@ -20,7 +20,8 @@ public final class MatrixDeviceSettings {
   private final MatrixDiscovery discovery;
 
   public MatrixReview review(String board, View view) throws IOException {
-    return sessions.review(settings.matrixRoute(board, view.destination().id(), view.revision()));
+    final MatrixRoute route = settings.matrixRoute(board, view.destination().id(), view.revision());
+    return sessions.review(route, view.trustAllDevices());
   }
 
   public DeliveryFeedback refresh(String board, UUID destination, UUID revision) throws IOException {
