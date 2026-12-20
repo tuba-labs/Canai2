@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Issue;
 
@@ -14,7 +15,12 @@ record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID con
                    Optional<TicketId> article, int revision, Notification message,
                    long created, State state, int attempts, long due,
                    Optional<String> parent, boolean replacement, Optional<String> remoteId,
-                   Optional<Issue> issue) {
+                   Optional<Issue> issue, Optional<DeliveryFeedback> feedback) {
+
+  DeliveryDbo {
+    issue = issue == null ? Optional.empty() : issue;
+    feedback = feedback == null ? Optional.empty() : feedback;
+  }
 
   enum State {
     PENDING, PAGES, SENDING, RETRY, UNKNOWN, UNAVAILABLE, DELIVERED, CANCELLED

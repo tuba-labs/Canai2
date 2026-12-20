@@ -34,7 +34,8 @@
               <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
               <p class="settings-note" th:if="${board != null}"
                  th:text="${view.inherited ? 'App default' : 'Board setting'}"></p>
-              <p class="settings-note" th:text="${tests[dest.id]}"></p>
+              <p class="settings-note" th:text="${dest.provider == 'Matrix' and tests[dest.id].isEmpty()
+                  ? 'Connection untested. Send a test to check access.' : tests[dest.id]}"></p>
             </div>
             <button type="submit" class="secondary-action" name="choice" value="TEST"
                     th:attr="aria-label=|Send test to ${dest.name}|">Send test</button>
@@ -61,9 +62,11 @@
             <label class="settings-label" for="provider">Provider</label>
             <div class="settings-control">
               <select id="provider" name="provider" required>
+                <option value="" disabled th:selected="${item.provider.isEmpty()}">Choose a provider</option>
                 <option th:each="provider : ${providers}" th:value="${provider}"
                         th:selected="${item.provider == provider}" th:text="${provider}"></option>
               </select>
+              <p class="settings-note matrix-access">Matrix sends ordinary text messages to a room.</p>
               <p class="settings-note" data-for="Simulation">Simulation runs locally and sends nothing.</p>
               <p class="settings-note" data-for="Slack">
                 Grant the Slack app the <code>chat:write</code> bot scope, install it in your
@@ -111,7 +114,40 @@
             </div>
           </div>
         </section>
-        <section class="settings-group" aria-labelledby="access">
+        <section class="settings-group matrix-access" aria-labelledby="matrix-access">
+          <h2 id="matrix-access">Matrix access</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="homeserver">Homeserver URL</label>
+            <div class="settings-control">
+              <input id="homeserver" type="text" name="homeserver" placeholder="https://matrix.example.org">
+              <p class="settings-note">Enter all four fields together. Leave all blank to keep saved access.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="sender">Sender account</label>
+            <div class="settings-control">
+              <input id="sender" type="text" name="sender" placeholder="@canai:example.org">
+              <p class="settings-note">Use a dedicated account. Matrix suppresses push alerts for your own messages.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="device">Device ID</label>
+            <div class="settings-control">
+              <input id="device" type="text" name="device" spellcheck="false">
+              <p class="settings-note">Use the ID from your private Matrix device file. Keep the token there.
+                For encrypted rooms, verify recipient devices before sending.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="room">Room ID</label>
+            <div class="settings-control">
+              <input id="room" type="text" name="room" placeholder="!room:example.org" spellcheck="false">
+              <p class="settings-note">Invite the sender, accept the invitation and grant posting permission.
+                Save, then use Send test and refresh to check the result.</p>
+            </div>
+          </div>
+        </section>
+        <section class="settings-group provider-access" aria-labelledby="access">
           <h2 id="access">Provider access</h2>
           <div class="settings-row">
             <label class="settings-label" for="address">

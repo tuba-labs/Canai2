@@ -1466,6 +1466,10 @@ h1 {
 .notification-settings { max-width: 56rem; margin-inline: auto; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
+.notification-settings .settings-editor:not(:has(#provider option[value="Matrix"]:checked)) .matrix-access,
+.notification-settings .settings-editor:has(#provider option[value="Matrix"]:checked) .provider-access {
+  display: none;
+}
 .notification-settings .settings-toggle { display: flex; min-height: 1.85rem; }
 .settings-editor:not(:has(#provider option[value="Slack"]:checked)) [data-for="Slack"],
 .settings-editor:not(:has(#provider option[value="Simulation"]:checked)) [data-for="Simulation"],

@@ -27,6 +27,7 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 
 @Controller
 @RequestMapping({"/settings/notifications", "/r/{id}/settings/notifications"})
@@ -50,7 +51,7 @@ class NotificationSettingsController {
       final Map<UUID, String> tests = new LinkedHashMap<>();
       for (final View view : destinations) {
         final UUID key = view.destination().id();
-        tests.put(key, problems.testStatus(scope.id(), key));
+        tests.put(key, problems.testStatus(scope.id(), key, view.revision()));
       }
       final Optional<View> selected = destinations.stream()
           .filter(view -> edit.filter(view.destination().id()::equals).isPresent()).findFirst();
@@ -79,9 +80,14 @@ class NotificationSettingsController {
     try {
       final String notice = switch (choice) {
         case SAVE -> {
-          settings.save(scope.id(), input(destination, fields), revision,
-              new Access(fields.getOrDefault("address", ""),
-                  fields.getOrDefault("credential", "")), fields.containsKey("clear"));
+          final Destination item = input(destination, fields);
+          final Access access = item.provider().equals(MatrixAddress.PROVIDER)
+              ? MatrixAddress.input(fields.getOrDefault("homeserver", ""),
+                  fields.getOrDefault("sender", ""), fields.getOrDefault("device", ""),
+                  fields.getOrDefault("room", ""))
+              : new Access(fields.getOrDefault("address", ""),
+                  fields.getOrDefault("credential", ""));
+          settings.save(scope.id(), item, revision, access, fields.containsKey("clear"));
           yield "Destination saved.";
         }
         case REMOVE -> {

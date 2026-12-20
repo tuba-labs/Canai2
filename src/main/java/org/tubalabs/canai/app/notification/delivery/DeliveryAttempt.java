@@ -20,7 +20,7 @@ final class DeliveryAttempt {
     final Optional<String> parent = row.uncertain() || row.replacement() ? row.parent()
         : provider.replies() ? deliveries.parent(row.conversation()) : Optional.empty();
     final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent)
-        .issue(Optional.empty()).build();
+        .issue(Optional.empty()).feedback(Optional.empty()).build();
     deliveries.save(sending);
     final Result result = submit(sending, target, row.uncertain());
     if (result.status() == Status.MISSING_PARENT && parent.isPresent()) {
@@ -52,7 +52,8 @@ final class DeliveryAttempt {
 
   private void finish(DeliveryDbo row, Result result, long now) throws IOException {
     if (result.status() == Status.DELIVERED) {
-      deliveries.save(row.toBuilder().state(State.DELIVERED).remoteId(result.messageId()).build());
+      deliveries.save(row.toBuilder().state(State.DELIVERED).remoteId(result.messageId())
+          .feedback(result.feedback()).build());
       return;
     }
     final State state = switch (result.status()) {
@@ -60,18 +61,19 @@ final class DeliveryAttempt {
       case RETRY -> State.RETRY;
       default -> State.UNAVAILABLE;
     };
-    defer(row.toBuilder().issue(result.issue()).build(), state, now, result.retryAfterSeconds());
+    final long retryAt = Math.max(result.retryAt(), now + result.retryAfterSeconds() * 1000L);
+    defer(row.toBuilder().issue(result.issue()).feedback(result.feedback()).build(),
+        state, now, retryAt);
   }
 
   void defer(DeliveryDbo row, State state, long now) throws IOException {
-    defer(row, state, now, 0);
+    defer(row.toBuilder().feedback(Optional.empty()).build(), state, now, 0);
   }
 
-  private void defer(DeliveryDbo row, State state, long now, int retryAfter) throws IOException {
+  private void defer(DeliveryDbo row, State state, long now, long retryAt) throws IOException {
     final long backoff = 5L << Math.min(8, row.attempts());
-    final long delay = state == State.UNAVAILABLE ? 900
-        : Math.max(retryAfter, Math.min(900, backoff));
+    final long delay = state == State.UNAVAILABLE ? 900 : Math.min(900, backoff);
     deliveries.save(row.toBuilder().state(state).attempts(row.attempts() + 1)
-        .due(now + delay * 1000).build());
+        .due(Math.max(now + delay * 1000, retryAt)).build());
   }
 }

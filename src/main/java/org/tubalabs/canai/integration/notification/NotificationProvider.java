@@ -45,8 +45,13 @@ public interface NotificationProvider {
     CREDENTIAL, PERMISSION, CHANNEL
   }
 
-  record Result(Status status, Optional<String> messageId, Optional<Issue> issue,
-                int retryAfterSeconds) {
+  record Result(Status status, Optional<String> messageId, Optional<DeliveryFeedback> feedback,
+                long retryAt, Optional<Issue> issue, int retryAfterSeconds) {
+    public Result(Status status, Optional<String> messageId, Optional<DeliveryFeedback> feedback,
+        long retryAt) {
+      this(status, messageId, feedback, retryAt, Optional.empty(), 0);
+    }
+
     public Result(Status status, Optional<String> messageId) {
       this(status, messageId, Optional.empty(), 0);
     }
@@ -60,11 +65,13 @@ public interface NotificationProvider {
     }
 
     public static Result unavailable(Issue issue) {
-      return new Result(Status.UNAVAILABLE, Optional.empty(), Optional.of(issue), 0);
+      return new Result(Status.UNAVAILABLE, Optional.empty(), Optional.empty(), 0,
+          Optional.of(issue), 0);
     }
 
     public static Result retryAfter(int seconds) {
-      return new Result(Status.RETRY, Optional.empty(), Optional.empty(), seconds);
+      return new Result(Status.RETRY, Optional.empty(), Optional.empty(), 0,
+          Optional.empty(), seconds);
     }
   }
 }
