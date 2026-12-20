@@ -1,0 +1,1 @@
+New information from design or interview answers can add a relevant category before implementation, and the implementation prompt reflects that addition.

@@ -1,0 +1,20 @@
+id: "CA-261220-8HA7E3"
+version: 1
+title: "Automatically categorize tickets before design and implementation to improve\
+  \ AI context"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+created: "2026-12-20T12:29:11.9529901Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

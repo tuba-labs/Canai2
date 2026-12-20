@@ -1,0 +1,1 @@
+Unchanged classification inputs do not cause redundant AI calls during normal progression, retries or recovery.
