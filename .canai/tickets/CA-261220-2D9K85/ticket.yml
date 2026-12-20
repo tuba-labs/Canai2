@@ -1,9 +1,8 @@
 id: "CA-261220-2D9K85"
-version: 5
+version: 6
 title: "Add a general Fix it for me action for technical blockers in Needs input"
 priority: "LOW"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T01:32:23.9477026Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

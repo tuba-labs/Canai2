@@ -1,0 +1,11 @@
+ticketId: "CA-261220-2D9K85"
+id: "c2044f07-a75e-3086-ba0f-e1a588846714"
+source: "b07cebbaf2c3d4ced04f9f6532e9274f9dd4e5d0"
+inputs:
+  sourceBranch: "canai/CA-261220-2D9K85"
+  source: "b07cebbaf2c3d4ced04f9f6532e9274f9dd4e5d0"
+  targetBranch: "test"
+  target: "3575e9d1ba67970b589af6dc11fe9541c124ab54"
+verified: "742874728fd9f988437a85b4cf36705bb541971c"
+knowledgeExchange: "dd326270-a51a-4cb2-8556-d844d5f8ac27"
+reportExchange: "dd326270-a51a-4cb2-8556-d844d5f8ac27"
