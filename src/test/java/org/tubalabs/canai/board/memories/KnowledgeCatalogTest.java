@@ -45,6 +45,8 @@ class KnowledgeCatalogTest {
     assertThat(reviews.queue().size()).isZero();
     assertThat(lessons.list()).isEmpty();
     published.publish(batch);
+    // This fixture writes the marker outside the catalog, just like an incoming checkout.
+    catalog.refresh();
     assertThat(reviews.queue().size()).isOne();
     assertThat(lessons.list()).containsExactly(lesson);
     assertThat(catalog.listCategories()).containsExactly("Timing");
@@ -64,6 +66,30 @@ class KnowledgeCatalogTest {
         .isEqualTo(new MemorySuggestionService.Counts(1, 1));
     assertThat(reviews.history()).isEqualTo(history);
     assertThat(catalog.find(suggestion.entryId())).contains(accepted);
+  }
+
+  @Test
+  void interruptedDecisionStaysPendingUntilItsSavedResultIsConfirmed() throws IOException {
+    final MemoryService catalog = MemoryService.products(checkout);
+    final MemorySuggestionService reviews = MemorySuggestionService.open(checkout, catalog);
+    final UUID id = reviews.submit(new MemoryProposal.Create("test.md", List.of("QA"), "Advice"),
+        Optional.empty());
+    final MemoryReview.Edit edit = new MemoryReview.Edit(MemoryReview.Mode.NEW, "Approved", false);
+    reviews.accept(id, "", edit);
+    final MemorySuggestionDbo accepted = reviews.history().getFirst();
+    // Simulate a restart after the product was saved but before the decision was recorded.
+    final MemorySuggestionDbo interrupted = accepted.toBuilder().decision(Optional.empty()).build();
+    new MemorySuggestionFiles(checkout).save(interrupted);
+    final MemoryService restarted = MemoryService.products(checkout);
+    final MemorySuggestionService pending = MemorySuggestionService.open(checkout, restarted);
+    assertThat(pending.queue().size()).isOne();
+    assertThat(restarted.current().snapshot().products()).isEmpty();
+    assertThat(restarted.listCategories()).isEmpty();
+    assertThatThrownBy(() -> pending.reject(id)).isInstanceOf(MemoryReviewConflict.class);
+    pending.accept(id, "", new MemoryReview.Edit(MemoryReview.Mode.NEW, "Ignored", false));
+    assertThat(restarted.current().snapshot().products().values()).extracting(MemoryDbo::memory)
+        .containsExactly("Approved");
+    assertThat(pending.queue().size()).isZero();
   }
 
   @Test

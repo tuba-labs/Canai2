@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 
 @Component
@@ -26,11 +27,12 @@ class LessonPage {
   ModelAndView view(BoardBaseDbo board, HttpSession session, String filter, String lesson) {
     final ModelAndView view = page.view(board, session, "lessons");
     try {
-      final List<String> catalog = knowledge.forBoard(board).listCategories();
+      final LessonService.View snapshot = knowledge.lessonsForBoard(board).view();
+      final List<String> catalog = snapshot.categories();
       final String key = MemoryCategoryName.key(filter);
       final String category = catalog.stream().filter(item -> MemoryCategoryName.key(item)
           .equals(key)).findFirst().orElse(filter);
-      final List<LessonDbo> all = knowledge.lessonsForBoard(board).list();
+      final List<LessonDbo> all = snapshot.lessons();
       final List<LessonDbo> matching = all.stream()
           .filter(item -> key.isEmpty() || matches(item, key))
           .sorted(Comparator.comparing(LessonDbo::summary, String.CASE_INSENSITIVE_ORDER)).toList();

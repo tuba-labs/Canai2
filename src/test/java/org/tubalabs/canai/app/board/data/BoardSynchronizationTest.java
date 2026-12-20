@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,6 +26,8 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -35,6 +38,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.git.BoardHistory;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 
 class BoardSynchronizationTest {
@@ -76,6 +80,52 @@ class BoardSynchronizationTest {
     assertThat(store.display().metadata(move.id()).status()).isEqualTo(TicketStatus.DONE);
     assertThat(store.display().tickets().find(remove.id())).isEmpty();
     assertThat(previous.tickets().find(remove.id())).contains(remove);
+  }
+
+  @Test
+  void retriesFailedCatalogRebuildBeforeCheckpointWithoutAnotherAdvance(@TempDir Path home)
+      throws IOException {
+    final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
+    final BoardBaseDbo board = register(boards, "retry", "source");
+    final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
+    final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
+        mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
+        mock(OperationalAlerts.class));
+    final BoardHistory history = mock(BoardHistory.class);
+    final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
+        new RestartAdmission());
+    final Path data = tickets.forBoard(board).checkout();
+    Files.writeString(data.resolveSibling("share-board-history.txt"), board.gitPath());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final Path broken = data.resolve(CanaiDirectory.NAME).resolve("memories/.categories.yml");
+    when(history.checkpoint(data, board.gitPath())).thenReturn("local", "incoming");
+    when(history.synchronize(eq(data), any(), eq("local"))).thenReturn(Optional.of("incoming"));
+    when(history.synchronize(eq(data), any(), eq("incoming"))).thenReturn(Optional.empty());
+    doAnswer(call -> {
+      final BoardMemoryManager incoming = new BoardMemoryManager(boards);
+      incoming.forBoard(board).createProduct("Policy", List.of("UI"), "Rule");
+      incoming.lessonsForBoard(board).create("Advice", "Test", List.of("QA"), Optional.empty());
+      incoming.suggestionsForBoard(board).submit(new MemoryProposal.Create("new.md",
+          List.of("Other"), "Proposal"), Optional.empty());
+      Files.writeString(broken, "[");
+      return null;
+    }).when(history).advance(data, "local", "incoming");
+    sync.synchronize(board);
+    assertThat(sync.problem(board)).isPresent();
+    assertThat(catalog.listCategories()).isEmpty();
+    assertThat(knowledge.lessonsForBoard(board).list()).isEmpty();
+    assertThat(knowledge.suggestionsForBoard(board).queue().size()).isZero();
+    sync.synchronize(board);
+    assertThat(sync.problem(board)).isPresent();
+    verify(history).checkpoint(data, board.gitPath());
+    Files.writeString(broken, "categories: [Empty]\n");
+    sync.synchronize(board);
+    verify(history).advance(data, "local", "incoming");
+    verify(history).synchronize(eq(data), any(), eq("incoming"));
+    assertThat(sync.problem(board)).isEmpty();
+    assertThat(catalog.listCategories()).containsExactly("Empty", "QA", "UI");
+    assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
+    assertThat(knowledge.suggestionsForBoard(board).queue().size()).isOne();
   }
 
   @Test

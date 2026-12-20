@@ -2,7 +2,6 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,22 +11,29 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 
 /** Advisory content only. Manual edits retain the provenance of the published Lesson. */
 public final class LessonService {
-  private final KnowledgeFiles published;
   private final LessonFiles edits;
-  private final MemoryService catalog;
+  private final RepositoryMemoryService catalog;
 
   public LessonService(Path checkout, MemoryService catalog) throws IOException {
-    this.catalog = catalog;
-    published = new KnowledgeFiles(checkout);
+    this.catalog = RepositoryMemoryService.forCheckout(catalog, checkout);
     edits = new LessonFiles(checkout);
   }
 
+  /** Pin the filter options and rows to the same publication. */
+  public View view() {
+    final MemoryCache current = catalog.cache();
+    return new View(current.categories(), current.lessons().list());
+  }
+
+  public record View(List<String> categories, List<LessonDbo> lessons) {
+  }
+
   public List<LessonDbo> list() throws IOException {
-    return published.lessons().stream().sorted(Comparator.comparing(LessonDbo::entryId)).toList();
+    return catalog.cache().lessons().list();
   }
 
   public Optional<LessonDbo> find(UUID id) throws IOException {
-    return list().stream().filter(item -> id.equals(item.entryId())).findFirst();
+    return Optional.ofNullable(catalog.cache().lessons().visible().get(id));
   }
 
   public List<LessonDbo> byCategory(String name) throws IOException {
@@ -44,8 +50,7 @@ public final class LessonService {
     synchronized (catalog) {
       final LessonDbo entry = new LessonDbo(UUID.randomUUID(), summary, body, names(categories),
           origin.orElse(null), UUID.randomUUID());
-      edits.save(entry, Optional.empty(), false);
-      catalog.refreshCategories();
+      save(entry, false);
       return entry;
     }
   }
@@ -56,22 +61,23 @@ public final class LessonService {
       final LessonDbo current = find(id).orElseThrow();
       final LessonDbo next = new LessonDbo(id, summary, body, names(categories), current.origin(),
           UUID.randomUUID());
-      edits.save(next, base(id), false);
-      catalog.refreshCategories();
+      save(next, false);
       return next;
     }
   }
 
   public void delete(UUID id) throws IOException {
     synchronized (catalog) {
-      edits.save(find(id).orElseThrow(), base(id), true);
-      catalog.refreshCategories();
+      save(find(id).orElseThrow(), true);
     }
   }
 
-  private Optional<UUID> base(UUID id) throws IOException {
-    return published.publishedLessons().stream().filter(item -> id.equals(item.entryId()))
-        .map(LessonDbo::revision).reduce((first, last) -> last);
+  private void save(LessonDbo entry, boolean deleted) throws IOException {
+    catalog.requireWritable();
+    final MemoryCache current = catalog.cache();
+    final LessonCache lessons = current.lessons();
+    edits.save(entry, lessons.base(entry.entryId()), deleted);
+    catalog.publish(current.toBuilder().lessons(lessons.edited(entry, deleted)).build());
   }
 
   private static List<String> names(List<String> categories) {

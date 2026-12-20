@@ -71,8 +71,7 @@ public class BoardTicketManager {
   public void refresh(BoardBaseDbo board) throws IOException {
     final TicketGitRepoStorage store = forBoard(board);
     store.refresh();
-    memories.forBoard(board).refresh();
-    memories.suggestionsForBoard(board).recover(store);
+    memories.suggestionsForBoard(board).refresh(store);
   }
 
 }

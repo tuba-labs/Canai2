@@ -36,13 +36,9 @@ final class KnowledgeFiles {
     files.writeText(folder.resolve(lesson.entryId() + ".yml"), YAML.writeValueAsString(lesson));
   }
 
-  List<LessonDbo> lessons() throws IOException {
-    return edits.apply(publishedLessons());
-  }
-
-  List<LessonDbo> publishedLessons() throws IOException {
+  LessonCache lessons(List<KnowledgePublicationDbo> publications) throws IOException {
     final List<LessonDbo> result = new ArrayList<>();
-    for (final KnowledgePublicationDbo published : publications(true)) {
+    for (final KnowledgePublicationDbo published : publications) {
       final Path folder = directory(published.origin().exchange()).resolve("lessons");
       for (final Path file : files.entries(folder)) {
         if (file.getFileName().toString().endsWith(".yml")) {
@@ -55,7 +51,7 @@ final class KnowledgeFiles {
         }
       }
     }
-    return List.copyOf(result);
+    return LessonCache.load(result, edits.apply(result));
   }
 
   List<KnowledgePublicationDbo> publications(boolean published) throws IOException {
