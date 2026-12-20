@@ -111,6 +111,12 @@
       <scope>runtime</scope>
     </dependency>
     <dependency>
+      <groupId>io.ktor</groupId>
+      <artifactId>ktor-client-mock-jvm</artifactId>
+      <version>${ktor.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
@@ -130,6 +136,35 @@
 
   <build>
     <plugins>
+      <!-- Only the adapter implements Trixnity's suspending, context-bound repository API. -->
+      <plugin>
+        <groupId>org.jetbrains.kotlin</groupId>
+        <artifactId>kotlin-maven-plugin</artifactId>
+        <configuration>
+          <jvmTarget>${java.version}</jvmTarget>
+          <args>
+            <arg>-Xcontext-parameters</arg>
+          </args>
+        </configuration>
+        <executions>
+          <execution>
+            <id>matrix-adapter</id>
+            <phase>process-sources</phase>
+            <goals><goal>compile</goal></goals>
+            <configuration>
+              <sourceDirs><sourceDir>src/main/kotlin</sourceDir></sourceDirs>
+            </configuration>
+          </execution>
+          <execution>
+            <id>matrix-fixtures</id>
+            <phase>process-test-sources</phase>
+            <goals><goal>test-compile</goal></goals>
+            <configuration>
+              <sourceDirs><sourceDir>src/test/kotlin</sourceDir></sourceDirs>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

@@ -4,19 +4,21 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.BiFunction;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 
 @Service
 @RequiredArgsConstructor
 public final class MatrixSessions {
+  private static final List<ReentrantLock> LOCKS =
+      Stream.generate(ReentrantLock::new).limit(64).toList();
   private final MatrixSessionRepository repository;
-  private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
 
   public synchronized List<View> list(String board) throws IOException {
     return repository.list(board).stream()
@@ -125,8 +127,19 @@ public final class MatrixSessions {
     return saved;
   }
 
-  /** Hold the device lock until the helper has closed the SDK store, across all rooms. */
-  public <T> T use(MatrixRoute route, BiFunction<Path, MatrixAddress, T> send) throws IOException {
+  public <T> T encrypted(Access access, MatrixDeviceStorage.ClientOperation<T> operation)
+      throws IOException {
+    final Optional<MatrixRoute> route = MatrixRoute.parse(access);
+    final MatrixDeviceStorage devices = repository.devices();
+    if (route.isEmpty()) {
+      return devices.encrypted(Optional.empty(), MatrixAddress.parse(access), operation);
+    }
+    return use(route.get(), (root, address) ->
+        devices.encrypted(Optional.of(root), address, operation));
+  }
+
+  /** Hold the device lock until the client has closed the SDK store, across all rooms. */
+  public <T> T use(MatrixRoute route, Operation<T> send) throws IOException {
     final ReentrantLock lock = lock(route.session());
     lock.lock();
     try {
@@ -141,7 +154,7 @@ public final class MatrixSessions {
 
   private ReentrantLock editLock(UUID id) {
     final ReentrantLock lock = lock(id);
-    if (!lock.tryLock()) {
+    if (lock.isHeldByCurrentThread() || !lock.tryLock()) {
       throw new IllegalArgumentException("Matrix device busy. Retry after the current check "
           + "or delivery finishes.");
     }
@@ -149,7 +162,12 @@ public final class MatrixSessions {
   }
 
   private ReentrantLock lock(UUID id) {
-    return locks.get(Math.floorMod(id.hashCode(), locks.size()));
+    return LOCKS.get(Math.floorMod(id.hashCode(), LOCKS.size()));
+  }
+
+  @FunctionalInterface
+  public interface Operation<T> {
+    T apply(Path root, MatrixAddress address) throws IOException;
   }
 
   public record View(UUID id, UUID revision, String name, int devices, int rooms) {

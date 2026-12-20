@@ -42,9 +42,10 @@ class DeviceState {
     // An independent receipt survives the loss of the whole SDK state directory.
     fs.mkdirSync(this.dir, {recursive: true, mode: 0o700});
     checkPrivate(this.dir);
-    this.pinned = managed && fs.existsSync(path.join(root, 'identity'));
+    this.pinFile = managed ? 'identity' : 'identity-' + device;
+    this.pinned = fs.existsSync(path.join(root, this.pinFile));
     if (this.pinned) {
-      const pinned = this.read('identity', root);
+      const pinned = this.read(this.pinFile, root);
       ensure(pinned && this.read('identity') === pinned, 'ENCRYPTION');
     }
     const account = [homeserver, sender, device];
@@ -72,7 +73,7 @@ class DeviceState {
   }
 
   pin(identity) {
-    if (this.managed && !this.pinned) this.save('identity', identity, path.dirname(this.dir));
+    if (!this.pinned) this.save(this.pinFile, identity, path.dirname(this.dir));
   }
 
   read(name, dir = this.dir) {
@@ -95,15 +96,16 @@ class DeviceState {
   room(room, encryption) {
     const key = createHash('sha256').update(room).digest('hex');
     const marker = 'encrypted-' + key;
+    const backup = this.managed ? marker : 'encrypted-' + this.profile.device + '-' + key;
     this.inventory = 'devices-' + key;
     if (encryption) {
-      if (this.managed) this.save(marker, true, path.dirname(this.dir));
+      this.save(backup, true, path.dirname(this.dir));
       this.save(marker, true);
       ensure(encryption.content?.algorithm === 'm.megolm.v1.aes-sha2', 'ENCRYPTION');
     } else {
       ensure(!fs.existsSync(path.join(this.dir, marker))
         && !fs.existsSync(path.join(this.dir, this.inventory))
-        && !(this.managed && fs.existsSync(path.join(path.dirname(this.dir), marker)))
+        && !fs.existsSync(path.join(path.dirname(this.dir), backup))
         && Array.isArray(this.profile.plainRooms)
         && this.profile.plainRooms.includes(room), 'ROOM');
     }

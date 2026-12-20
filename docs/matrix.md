@@ -176,7 +176,7 @@ encryption state. Retire the old device separately on the homeserver.
 
 ## Manual devices and app defaults
 
-Existing manual devices and inherited destinations need no migration.
+Existing manual devices and inherited destinations keep their settings.
 To set up a manual device, create UTF-8 `device-CANAI.json` in
 `notifications/matrix`, substituting the actual device ID
 for `CANAI` in both the filename and content. Use letters, digits, underscores
@@ -239,6 +239,25 @@ encrypted event and [reply relation](https://spec.matrix.org/latest/client-serve
 including the parent event ID. Message text and links stay encrypted.
 
 ## Operation and recovery
+
+Back up the complete private `notifications/matrix` directory together with
+`notifications/deliveries`. Stop Canai before copying or restoring files.
+Keep the sibling identity receipts, room protection markers and device files
+together. For a token change on the same device, update **Manage Matrix
+sessions** or replace only `accessToken` in the manual file. Keep the
+passphrase and device ID. This preserves subscriptions and reply history.
+
+The [JVM client store](matrix-jvm.md#persistent-senders) cannot import an
+encrypted Rust SDK device. Existing working senders continue with the
+current helper. If a device needs replacing, keep the original profile,
+trust records and store. Choose **Reconnect** on the existing destination
+with a password or a fresh dedicated device ID and token. For manual access,
+create a separate device file and edit the existing destination where it
+was defined, including App settings for an inherited default. Check the
+room, verify fingerprints again and send a test before enabling delivery.
+Repeat for each destination that needs the new sender. A device change
+starts a new delivery route. Previous receipts remain on disk. Pending
+transactions and reply parents stay bound to their original route.
 
 The Java 21 application bundles a one-shot Node helper. The
 [Matrix Rust SDK binding](https://matrix-org.github.io/matrix-rust-sdk-crypto-nodejs/)
