@@ -1,0 +1,10 @@
+ticketId: "CA-261219-XHEXCL"
+id: "f063609e-9815-4ce0-92ad-3478873e7cf8"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T02:40:26.389074Z"
+contextRevision: "7bd2fb44bce736fa4e9ad72cb50ddc94aa66d687"

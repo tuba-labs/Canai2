@@ -1,5 +1,5 @@
 id: "CA-261219-XHEXCL"
-version: 6
+version: 7
 title: "Deliver Canai alerts and encrypted blog announcements to custom Matrix homeservers"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T23:42:41.0971254Z"
 responseVersion: 0

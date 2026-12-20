@@ -1,0 +1,19 @@
+id: "f1a66dee-bab7-368b-bfa9-d5a2508892dd"
+sequence: 33
+ticket: "CA-261219-GE32EE"
+proposal: !<create>
+  filename: "cb989e34-dc8c-340f-b40a-595f0f3e8e52.md"
+  categories:
+  - "workflow"
+  content: "Slack destinations need permission to post in their selected channels.\
+    \ Canai preserves conversation history using saved delivery receipts without reading\
+    \ channel history. If delivery may have succeeded but no reliable receipt is available,\
+    \ pause that article’s conversation and report the uncertainty in Problems. Only\
+    \ a confirmed missing parent permits a replacement announcement."
+origin:
+  ticketId: "CA-261219-GE32EE"
+  exchange: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
+  source: "1c74dedf2f8116fa20d531f3d0ead2c3713c2ec5"
+summary: "Keep Slack delivery write-only and prevent duplicate announcements after\
+  \ uncertain outcomes."
+entryId: "768b1fe9-2d52-3629-ae79-a93914fcf26d"

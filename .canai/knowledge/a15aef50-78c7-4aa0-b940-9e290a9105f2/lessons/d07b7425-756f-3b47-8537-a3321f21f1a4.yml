@@ -1,0 +1,17 @@
+entryId: "d07b7425-756f-3b47-8537-a3321f21f1a4"
+summary: "Test Slack transport failures separately from API-level errors and missing\
+  \ thread parents."
+content: "Exercise HTTP 200 responses with ok=false alongside HTTP failures. Slack’\
+  s [chat.postMessage error documentation](https://docs.slack.dev/reference/methods/chat.postMessage/)\
+  \ allows partial success for internal_error and fatal_error. Treat those outcomes\
+  \ and malformed success receipts as uncertain. Verify that neither triggers a standalone\
+  \ fallback. Preserve channel IDs and timestamps as strings, including trailing zeroes,\
+  \ and reload persisted receipts between original, replacement and subsequent reply\
+  \ tests."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-GE32EE"
+  exchange: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
+  source: "1c74dedf2f8116fa20d531f3d0ead2c3713c2ec5"
+revision: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
