@@ -1,5 +1,5 @@
 id: "CA-261220-4WLQTN"
-version: 2
+version: 3
 title: "Put all cache lifetimes in board settings under a caching tab"
 priority: "HIGH"
 status: "TODO"
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T18:33:56.4021985Z"
 responseVersion: 0
