@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision.State;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -30,14 +30,43 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
                           Path repo, Path directory) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
-  Decision check(TicketMetadata ticket, List<TicketMergeDbo> required) {
+  Decision check(TicketMetadata ticket, List<TicketMergeDbo> required, Source source) {
     final TicketId id = ticket.id();
-    final List<TicketRefreshDbo> history = store.refreshes().history(id);
-    if (history.stream().anyMatch(item -> item.outcome() == Outcome.STARTED)) {
-      return new Decision("Unfinished refresh. Inspect the preserved checkout and use "
-          + "Refresh from testing to recover.", true);
+    final CheckoutRecoveryHistory history =
+        new CheckoutRecoveryHistory(store.refreshes().history(id), required);
+    final Optional<TicketRefreshDbo> unfinished = history.unfinished();
+    if (unfinished.isPresent()) {
+      final String reason = "Unfinished refresh for " + history.prerequisites() + ". "
+          + (unfinished.get().automatic() ? "Automatic" : "Manual") + " refresh was interrupted.";
+      return recovery(ticket, source, history, List.of(), reason, false);
     }
     final Optional<TicketMergeDbo> merge = store.merges().find(id, TicketMergeDbo.key(id));
+    final List<TicketRefreshDbo> matching = history.matching();
+    final String summary = CheckoutRecoveryHistory.summary(matching);
+    final List<Pin> pins;
+    try {
+      pins = pins(ticket, merge);
+    } catch (final GitCheckoutException failure) {
+      return new Decision("Checkout verification inconclusive for " + history.prerequisites()
+          + ". Check the ticket branch and its base." + summary, State.MANUAL);
+    }
+    final Decision decision = inspect(pins, required);
+    if (decision.allowed()) {
+      return decision;
+    }
+    final String reason = decision.reason() + summary;
+    if (!decision.stale()) {
+      return new Decision(reason, State.MANUAL);
+    }
+    if (merge.flatMap(TicketMergeDbo::verified).isPresent()
+        && ticket.ticketSubState().filter(STEPS.MERGING::equals).isPresent()) {
+      return new Decision(reason + " Check the verified merge and publication before retrying.",
+          State.MANUAL);
+    }
+    return recovery(ticket, source, history, pins, reason, matching.isEmpty());
+  }
+
+  private List<Pin> pins(TicketMetadata ticket, Optional<TicketMergeDbo> merge) {
     final Optional<String> rework = merge.filter(item -> item.reworkExchange().isPresent())
         .map(TicketMergeDbo::source);
     final List<Pin> pins = new ArrayList<>(workspace.pins(repo, directory,
@@ -49,47 +78,51 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
         item.verified().ifPresent(head -> pins.add(new Pin(repo, head)));
       });
     }
-    final Decision decision = inspect(pins, required);
-    if (!decision.stale()) {
-      return decision;
+    return pins;
+  }
+
+  private Decision recovery(TicketMetadata ticket, Source source, CheckoutRecoveryHistory history,
+      List<Pin> pins, String reason, boolean automatic) {
+    if (!refreshable(ticket, source)) {
+      return new Decision(reason + " Check the ticket branch and current workflow step.",
+          State.MANUAL);
     }
-    final String reason = decision.reason() + " ";
-    if (merge.flatMap(TicketMergeDbo::verified).isPresent()
-        && ticket.ticketSubState().filter(STEPS.MERGING::equals).isPresent()) {
-      return new Decision(reason + "Check the verified merge and publication before retrying.",
-          false);
-    }
-    final Optional<String> blocker = blocker(id);
+    final Optional<String> blocker = blocker(ticket.id());
     if (blocker.isPresent()) {
-      return new Decision(reason + blocker.get(), false);
+      return new Decision(reason + " " + blocker.get(), State.MANUAL);
     }
-    final String key = requirements(required);
-    final List<TicketRefreshDbo> matching = history.stream()
-        .filter(item -> item.requirements().equals(key)).toList();
-    if (matching.stream().anyMatch(TicketRefreshDbo::automatic)) {
-      final String advice = switch (matching.getLast().outcome()) {
-        case CONFLICT -> "Resolve conflicting changes in the ticket workspace.";
-        case FAILED -> "Refresh failed. Check the preserved checkout and Git refs.";
-        default -> "Review the preserved checkout.";
-      };
-      return new Decision(reason + "Automatic refresh already attempted. " + advice
-          + " Use Refresh from testing.", true);
-    }
-    return new Decision(reason + "Refresh from testing when idle.", true, true, List.of());
+    return new Decision(reason + (automatic ? " Automatic refresh available when idle."
+        : " Use Refresh from testing."), automatic ? State.AUTOMATIC : State.REFRESH,
+        List.of(), Optional.of(history.revision(source, pins)));
+  }
+
+  private static boolean refreshable(TicketMetadata ticket, Source source) {
+    final String branch = TicketBranchName.forTicket(ticket);
+    return ticket.status() == TicketStatus.RUNNING && ticket.ticketSubState()
+        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING
+            || step == STEPS.MERGING).isPresent()
+        && source.branches().testingBranch().filter(branch::equals).isEmpty()
+        && source.branches().deploymentBranch().filter(branch::equals).isEmpty();
   }
 
   private Decision inspect(List<Pin> pins, List<TicketMergeDbo> required) {
-    Decision result = new Decision("", false);
+    Decision result = new Decision("", State.ALLOWED);
     for (final Pin pin : pins.stream().distinct().toList()) {
       for (final TicketMergeDbo change : required) {
-        final Membership membership = git.inspect(repo, pin, change.inputs().orElseThrow().target(),
-            change.verified().orElseThrow());
+        final Membership membership;
+        try {
+          membership = git.inspect(repo, pin, change.inputs().orElseThrow().target(),
+              change.verified().orElseThrow());
+        } catch (final GitCheckoutException failure) {
+          return new Decision("Checkout verification inconclusive for " + change.ticketId()
+              + ". Check Git history and the prerequisite diff.", State.MANUAL);
+        }
         if (membership == Membership.MISSING) {
           return new Decision("Checkout is missing or reverted " + change.ticketId()
-              + ". Review the diff and restore the required change.", false);
+              + ". Review the diff and restore the required change.", State.MANUAL);
         }
         if (membership == Membership.OUTDATED) {
-          result = new Decision("Checkout predates " + change.ticketId() + ".", true);
+          result = new Decision("Checkout predates " + change.ticketId() + ".", State.REFRESH);
         }
       }
     }
@@ -107,21 +140,12 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
     return workspace.refreshBlocker(directory);
   }
 
-  private static String requirements(List<TicketMergeDbo> required) {
-    return required.stream()
-        .map(change -> change.ticketId() + "=" + change.verified().orElseThrow())
-        .sorted().collect(Collectors.joining(","));
-  }
-
   void refresh(TicketMetadata ticket, Source source, List<TicketMergeDbo> required,
       boolean automatic, Instant cutoff) {
     final TicketId id = ticket.id();
     final String branch = TicketBranchName.forTicket(ticket);
     if (ticket.version() != store.metadata(id).version()
-        || ticket.ticketSubState().filter(step -> step == STEPS.DESIGNING
-            || step == STEPS.IMPLEMENTING || step == STEPS.MERGING).isEmpty()
-        || source.branches().testingBranch().filter(branch::equals).isPresent()
-        || source.branches().deploymentBranch().filter(branch::equals).isPresent()
+        || !refreshable(ticket, source)
         || !store.leases().idle(id, cutoff)) {
       throw new TicketOptimisticLockingException("Check ticket branches and wait for idle work.");
     }
@@ -139,7 +163,7 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
       }
     }
     final TicketRefreshDbo attempt = store.refreshes().reserve(ticket, automatic,
-        requirements(required), source.commit());
+        CheckoutRecoveryHistory.requirements(required), source.commit());
     new CheckoutRefresh(store, workspace, repo, directory, branch).run(attempt, design, () -> {
       final List<Pin> pins = workspace.pins(repo, directory, branch, Optional.empty());
       if (!inspect(pins, required).allowed()) {

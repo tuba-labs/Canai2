@@ -106,9 +106,11 @@ import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
 @Tag("automated-integration")
@@ -129,6 +131,12 @@ class TicketRegistrationControllerTest {
 
   @MockitoBean
   GitMerges merges;
+
+  @MockitoBean
+  GitBranchSync sync;
+
+  @MockitoBean
+  GitTicketWorkspace workspace;
 
   @MockitoBean
   TicketProgress progress;
@@ -1367,6 +1375,86 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void pollsCheckoutAttentionAndRevalidatesRefreshWithoutEditingTheTicket(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("checkout", "Development", true);
+    final BoardBaseDbo board = boards.find("checkout").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("Update keyboard shortcuts", "",
+        TicketPriority.MEDIUM, true, engine, engine);
+    final TicketDbo prerequisite = store.tickets().createTicket(draft);
+    final String before = "a".repeat(40);
+    final String tip = "b".repeat(40);
+    final MergeRefs refs = new MergeRefs("feature", tip, "test", before, Optional.empty());
+    store.beginManualTest(store.beginIntegration(prerequisite.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(prerequisite.id(), TicketMergeDbo.key(prerequisite.id()), tip,
+            Optional.of(refs), Optional.of(tip))));
+    final TicketDbo child = store.register(draft.toBuilder().title("Document keyboard shortcuts")
+        .build(), List.of(), List.of(), List.of(), "Tester", List.of(), Optional.empty(),
+        List.of(prerequisite.id()));
+    final TicketDbo running = store.tickets().saveTicket(child.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    when(sync.refresh(any(), any(), eq("test"), eq("main")))
+        .thenReturn(new GitBranchSync.Heads(Optional.of(tip), Optional.of(before)));
+    when(merges.retains(any(), eq(tip), eq(before), eq(tip))).thenReturn(true);
+    when(workspace.pins(any(), any(), any(), any()))
+        .thenReturn(List.of(new GitTicketWorkspace.Pin(runtime, before)));
+    when(merges.inspect(any(), any(), any(), any())).thenReturn(GitMerges.Membership.OUTDATED);
+
+    final String boardPath = "/r/checkout/";
+    final String detail = boardPath + "tickets/" + child.id();
+    final String header = "X-Canai-Board-Revision";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult automatic = mvc.perform(get(boardPath).session(session))
+        .andExpect(content().string(containsString("Needs input (0)"))).andReturn();
+    final TicketRefreshDbo attempt = store.refreshes().reserve(running.metadata(), true,
+        prerequisite.id() + "=" + tip, tip);
+    store.refreshes().fail(attempt, Outcome.FAILED);
+    final MvcResult blocked = mvc.perform(get(boardPath).session(session).header(header,
+            automatic.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(content().string(containsString("Needs input (1)")))
+        .andExpect(content().string(containsString("Automatic refresh already attempted.")))
+        .andExpect(content().string(containsString("Refresh from testing</button>")))
+        .andExpect(content().string(not(containsString("Waiting for implementation")))).andReturn();
+    final Object revision = blocked.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get(boardPath).session(session).header(header, revision))
+        .andExpect(status().isNoContent());
+    when(workers.activeTickets(board.id())).thenReturn(Set.of(child.id()));
+    mvc.perform(get(boardPath).session(session).header(header, revision))
+        .andExpect(content().string(containsString("Needs input (0)")))
+        .andExpect(content().string(containsString("Running: 1")))
+        .andExpect(content().string(not(containsString("Refresh from testing</button>"))));
+    when(workers.activeTickets(board.id())).thenReturn(Set.of());
+    final MvcResult page = mvc.perform(get(detail)).andExpect(content().string(
+        containsString("Checkout predates " + prerequisite.id())))
+        .andExpect(content().string(containsString("Refresh failed."))).andReturn();
+    final String html = page.getResponse().getContentAsString();
+    final Matcher refresh = Pattern.compile("name=\"revision\" value=\"([^\"]+)\"").matcher(html);
+    assertThat(refresh.find()).isTrue();
+    when(workspace.refreshBlocker(any())).thenReturn(Optional.of("Commit outstanding changes."));
+    mvc.perform(get(boardPath).session(session).header(header, revision))
+        .andExpect(content().string(containsString("Commit outstanding changes.")))
+        .andExpect(content().string(not(containsString("Refresh from testing</button>"))));
+    final MvcResult rejected = mvc.perform(withToken(post(detail + "/refresh"), page)
+            .param("version", Long.toString(running.version())).param("revision", refresh.group(1)))
+        .andExpect(redirectedUrl(detail)).andReturn();
+    assertThat(rejected.getFlashMap().get("ticketActionError")).isNotNull();
+    when(merges.inspect(any(), any(), any(), any())).thenReturn(GitMerges.Membership.RETAINED);
+    mvc.perform(get(boardPath).session(session).header(header, revision))
+        .andExpect(content().string(containsString("Needs input (0)")))
+        .andExpect(content().string(containsString("Waiting for implementation")));
+    assertThat(store.metadata(child.id())).isEqualTo(running.metadata());
+    assertThat(store.refreshes().history(child.id())).hasSize(1);
+  }
+
+  @Test
   void showsAllOutstandingPrerequisitesAndKeepsReadyWhenLinksChange(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
@@ -1406,6 +1494,25 @@ class TicketRegistrationControllerTest {
         .andExpect(redirectedUrl(path + id));
     assertThat(store.dependencies().list(id)).containsExactly(second);
     assertThat(store.metadata(id).ready()).isTrue();
+
+    final TicketDbo dependent = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketDbo parent = store.tickets().saveTicket(store.tickets().find(second).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).ready(false)
+        .build());
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult waiting = mvc.perform(get("/r/links/").session(session))
+        .andExpect(content().string(containsString("Waiting for prerequisite")))
+        .andExpect(content().string(containsString("Needs input (0)"))).andReturn();
+    store.input().request(second, parent.version(), "Choose a shortcut");
+    mvc.perform(get("/r/links/").session(session).header("X-Canai-Board-Revision",
+            waiting.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(content().string(containsString("Needs input (2)")))
+        .andExpect(content().string(containsString("answer the interview")))
+        .andExpect(content().string(containsString("Review dependency")));
+    assertThat(store.metadata(id)).isEqualTo(dependent.metadata());
   }
 
   @Test

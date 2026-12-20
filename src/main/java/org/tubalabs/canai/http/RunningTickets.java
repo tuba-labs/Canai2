@@ -5,17 +5,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 
 /** A single board refresh, after separating tickets that need attention and the release. */
 record RunningTickets(List<TicketMetadata> tickets, Map<TicketId, String> queued) {
-  static RunningTickets forLane(List<TicketMetadata> running, Set<TicketId> workers) {
+  static RunningTickets forLane(List<TicketMetadata> running, Set<TicketId> workers,
+      Map<TicketId, Decision> dependencies) {
     final Map<TicketId, String> queued = new HashMap<>();
     for (final TicketMetadata ticket : running) {
       if (!workers.contains(ticket.id())) {
-        queued.put(ticket.id(), waitingLabel(ticket));
+        queued.put(ticket.id(), waitingLabel(ticket, dependencies.get(ticket.id())));
       }
     }
     // Stable sort retains the board's newest-first order within each group.
@@ -28,7 +30,10 @@ record RunningTickets(List<TicketMetadata> tickets, Map<TicketId, String> queued
     return tickets.size() - queued.size();
   }
 
-  private static String waitingLabel(TicketMetadata ticket) {
+  private static String waitingLabel(TicketMetadata ticket, Decision decision) {
+    if (decision != null) {
+      return decision.automatic() ? "Waiting for checkout refresh" : "Waiting for prerequisite";
+    }
     return switch (ticket.ticketSubState().map(TicketSubState::name).orElse("")) {
       case "DESIGNING" -> "Waiting for design";
       case "IMPLEMENTING" -> "Waiting for implementation";

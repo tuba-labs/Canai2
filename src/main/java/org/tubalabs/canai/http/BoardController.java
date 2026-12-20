@@ -135,17 +135,22 @@ class BoardController {
     active.forEach(ticket -> titles.put(ticket.id(), ticket.title()));
     final List<TicketId> promoting = new ArrayList<>();
     final Map<TicketId, TicketAttentionView> attention = new HashMap<>();
+    final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
+        .orElseGet(Set::of);
     final Map<TicketId, ManualTestCard> manual = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
       card.attention().ifPresent(view -> attention.put(ticket.id(), view));
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
-      if (!card.checkDependencies()) {
+      if (!card.checkDependencies() || workers.contains(ticket.id())) {
         continue;
       }
       final DependencyGate.Decision decision = snapshot.forCard(ticket);
       if (!decision.allowed()) {
         waiting.put(ticket.id(), decision);
+        if (ticket.status() == TicketStatus.RUNNING && decision.needsInput()) {
+          attention.putIfAbsent(ticket.id(), TicketAttentionView.dependency(ticket));
+        }
         for (final DependencyGate.Blocker blocker : decision.blockers()) {
           try {
             titles.computeIfAbsent(blocker.id(), key -> repository.metadata(key).title());
@@ -168,8 +173,6 @@ class BoardController {
     final Map<String, Estimate> estimates = progress.forBoard(id);
     model.addAttribute("estimates", estimates);
     final TicketMetadata release = showRelease(repository, active, model);
-    final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
-        .orElseGet(Set::of);
     model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
     final Map<String, List<TicketMetadata>> lanes = active.stream()
         .filter(ticket -> release == null || !ticket.id().equals(release.id()))
@@ -178,7 +181,7 @@ class BoardController {
         .collect(Collectors.groupingBy(ticket ->
             attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name()));
     final RunningTickets running = RunningTickets.forLane(
-        lanes.getOrDefault("RUNNING", List.of()), workers);
+        lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
         waiting, titles, promoting));

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
@@ -20,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.execution.DependencyEvidence.Waiting;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision.State;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -28,6 +30,8 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
@@ -53,43 +57,66 @@ public final class DependencyGate {
         .check(execution.ticket().metadata()).allowed();
   }
 
-  public void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version)
-      throws IOException {
-    refresh(board, store, id, version, false);
+  public void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
+      UUID revision) throws IOException {
+    refresh(board, store, id, version, Optional.of(revision));
   }
 
-  void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
-      boolean automatic) throws IOException {
+  void refreshAutomatically(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id,
+      long version) throws IOException {
+    refresh(board, store, id, version, Optional.empty());
+  }
+
+  private void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
+      Optional<UUID> revision) throws IOException {
+    final boolean automatic = revision.isEmpty();
     synchronized (store.dependencies()) {
-      final TicketMetadata ticket = store.metadata(id);
-      final Snapshot snapshot = snapshot(board, store);
-      final Decision decision = snapshot.check(ticket);
-      if (ticket.version() != version || !decision.stale() || automatic && !decision.automatic()) {
-        throw new TicketOptimisticLockingException("Check current ticket and prerequisites.");
-      }
       final Instant cutoff = Instant.now()
           .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
-      final DependencyCheckout checkout = snapshot.checkout(ticket);
-      final List<TicketMergeDbo> required = snapshot.verified.values().stream()
-          .flatMap(changes -> changes.values().stream()).distinct().toList();
       store.readConsistently(id, () -> {
-        checkout.refresh(ticket, snapshot.source().orElseThrow(), required, automatic, cutoff);
+        final TicketMetadata ticket = store.metadata(id);
+        final Snapshot snapshot = snapshot(board, store);
+        final Decision decision = snapshot.check(ticket);
+        if (ticket.version() != version || !decision.stale()
+            || (automatic ? !decision.automatic() : !revision.equals(decision.refreshRevision()))) {
+          throw new TicketOptimisticLockingException("Check current ticket and prerequisites.");
+        }
+        final List<TicketMergeDbo> required = snapshot.verified.values().stream()
+            .flatMap(changes -> changes.values().stream()).distinct().toList();
+        snapshot.checkout(ticket).refresh(ticket, snapshot.source().orElseThrow(), required,
+            automatic, cutoff);
         return null;
       });
     }
   }
 
-  public record Blocker(TicketId id, String reason) {
+  public record Blocker(TicketId id, String reason, boolean needsInput) {
   }
 
-  public record Decision(String reason, boolean stale, boolean automatic,
-                         List<Blocker> blockers) {
-    Decision(String reason, boolean stale) {
-      this(reason, stale, false, List.of());
+  public record Decision(String reason, State state, List<Blocker> blockers,
+                         Optional<UUID> refreshRevision) {
+    public enum State {
+      ALLOWED, WAITING, MANUAL, REFRESH, AUTOMATIC
+    }
+
+    Decision(String reason, State state) {
+      this(reason, state, List.of(), Optional.empty());
     }
 
     public boolean allowed() {
-      return reason.isEmpty();
+      return state == State.ALLOWED;
+    }
+
+    public boolean needsInput() {
+      return state == State.MANUAL || state == State.REFRESH;
+    }
+
+    public boolean automatic() {
+      return state == State.AUTOMATIC;
+    }
+
+    public boolean stale() {
+      return automatic() || state == State.REFRESH;
     }
   }
 
@@ -124,12 +151,15 @@ public final class DependencyGate {
     private Decision check(TicketMetadata ticket, boolean allBlockers) {
       if (ticket.type() != TicketType.IMPLEMENTATION || ticket.ticketSubState()
           .filter(step -> step == STEPS.CANCELING || step == STEPS.REVERTING).isPresent()) {
-        return new Decision("", false);
+        return new Decision("", State.ALLOWED);
       }
       try {
+        if (allBlockers && ticket.status() == TicketStatus.RUNNING && busy(ticket.id())) {
+          return new Decision("", State.ALLOWED);
+        }
         final Optional<String> pending = store.batches().pending(ticket.id());
         if (pending.isPresent()) {
-          return new Decision(pending.get(), false);
+          return new Decision(pending.get(), State.MANUAL);
         }
         final Map<TicketId, TicketMergeDbo> required = new LinkedHashMap<>();
         final List<Blocker> blockers = new ArrayList<>();
@@ -137,27 +167,42 @@ public final class DependencyGate {
           try {
             required.putAll(verify(target, new HashSet<>(Set.of(ticket.id()))));
           } catch (final Waiting wait) {
-            blockers.add(new Blocker(target, wait.reasonFor(target)));
+            blockers.add(new Blocker(target, wait.reasonFor(target), wait.needsInput()));
             if (!allBlockers) {
               break;
             }
           }
         }
         if (!blockers.isEmpty()) {
-          final Blocker first = blockers.getFirst();
-          return new Decision(first.id() + " · " + first.reason(), false, false,
-              List.copyOf(blockers));
+          final Blocker first = blockers.stream().filter(Blocker::needsInput).findFirst()
+              .orElse(blockers.getFirst());
+          return new Decision(first.id() + " · " + first.reason(),
+              first.needsInput() ? State.MANUAL : State.WAITING, List.copyOf(blockers),
+              Optional.empty());
         }
         if (!required.isEmpty() && ticket.status() == TicketStatus.RUNNING) {
-          return checkout(ticket).check(ticket, List.copyOf(required.values()));
+          return checkout(ticket).check(ticket, List.copyOf(required.values()),
+              source().orElseThrow());
         }
-        return new Decision("", false);
+        return new Decision("", State.ALLOWED);
       } catch (final IOException | GitCheckoutException failure) {
         return new Decision("Checkout verification inconclusive. Check Git history, "
-            + "the ticket branch and its base.", false);
+            + "the ticket branch and its base.", State.MANUAL);
       } catch (final TicketStorageException | NoSuchElementException | IllegalArgumentException e) {
-        return new Decision("Check dependency records in Problems for " + ticket.id(), false);
+        return new Decision("Check dependency records in Problems for " + ticket.id(),
+            State.MANUAL);
       }
+    }
+
+    private boolean busy(TicketId id) throws IOException {
+      final Optional<TicketLeaseDbo> lease = store.leases().current(id);
+      if (lease.isEmpty()) {
+        return false;
+      }
+      final Instant cutoff = Instant.now()
+          .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
+      return lease.get().heartbeat().isAfter(cutoff)
+          || lease.get().child().filter(ChildProcess::alive).isPresent();
     }
 
     public String reason(TicketId target) {

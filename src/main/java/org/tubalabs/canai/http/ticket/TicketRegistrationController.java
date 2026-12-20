@@ -7,6 +7,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -65,13 +66,14 @@ class TicketRegistrationController {
 
   @PostMapping("/{ticketId}/refresh")
   String refresh(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
-      @RequestParam("version") long version, @RequestParam("ticketToken") String token,
+      @RequestParam("version") long version, @RequestParam("revision") UUID revision,
+      @RequestParam("ticketToken") String token,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen the ticket.");
     final BoardBaseDbo board = findBoard(id);
     try {
       dependencies.refresh(board, tickets.forBoard(board), TicketController.parseTicketId(ticketId),
-          version);
+          version, revision);
     } catch (final TicketOptimisticLockingException e) {
       redirect.addFlashAttribute("ticketActionError", e.getMessage());
     } catch (final GitCheckoutException e) {

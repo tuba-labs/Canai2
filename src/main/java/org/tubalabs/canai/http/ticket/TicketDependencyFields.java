@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -24,6 +26,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 final class TicketDependencyFields {
   private final BoardTicketManager tickets;
   private final DependencyGate dependencies;
+  private final Optional<TicketWorkerActivity> activity;
 
   ModelAndView render(ModelAndView view, BoardBaseDbo board, List<String> links,
       TicketMetadata owner) {
@@ -48,7 +51,10 @@ final class TicketDependencyFields {
         }
       }
       if (owner != null) {
-        view.addObject("dependencyDecision", snapshot.check(owner));
+        if (activity.filter(engine -> engine.activeTickets(board.id()).contains(owner.id()))
+            .isEmpty()) {
+          view.addObject("dependencyDecision", snapshot.forCard(owner));
+        }
         if (owner.status() != TicketStatus.TODO
             || store.batches().pending(owner.id()).isPresent()) {
           return view.addObject("writeProtected", true);

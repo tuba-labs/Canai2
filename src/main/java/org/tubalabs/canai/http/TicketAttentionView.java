@@ -75,6 +75,12 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
         ready, Optional.empty(), job.exchange(), "");
   }
 
+  static TicketAttentionView dependency(TicketMetadata ticket) {
+    return new TicketAttentionView(type(ticket, "Processing"), "Prerequisite needs attention",
+        "waiting", "ticket-dependencies", "Review dependency", false, Optional.empty(),
+        Optional.empty(), "");
+  }
+
   public static TicketAttentionView unreadable(TicketMetadata ticket) {
     return new TicketAttentionView(type(ticket, "Processing"), "Cannot read ticket", "error",
         "ticket-action-error", "Review problem", false, Optional.empty(), Optional.empty(), "");

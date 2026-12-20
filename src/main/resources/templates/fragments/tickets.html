@@ -73,6 +73,7 @@
   <li class="ticket-card" th:unless="${reuse}"
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
+               dependency=${dependencyBlocks?.get(ticket.id)},
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
@@ -93,28 +94,18 @@
       <code th:text="${ticket.id.value}"></code>
       <span th:if="${waiting != null or step != null}" th:text="${waiting ?: step}"></span>
     </div>
-    <div class="settings-note ticket-blockers"
-         th:if="${dependencyBlocks != null && dependencyBlocks.containsKey(ticket.id)}"
-         th:with="decision=${dependencyBlocks.get(ticket.id)}">
-      <span th:if="${decision.blockers.isEmpty()}" th:text="${decision.reason}"></span>
-      <th:block th:unless="${decision.blockers.isEmpty()}">
-        Waiting for
-        <ul>
-          <li th:each="blocker : ${decision.blockers}" th:with="name=${prerequisiteTitles.get(blocker.id)}">
-            <a th:if="${name != null}" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${blocker.id.value})}"
-               th:text="|${name} · ${blocker.id.value}|"></a>
-            <code th:unless="${name != null}" th:text="${blocker.id.value}"></code>
-            <span th:text="|· ${blocker.reason}|"></span>
-          </li>
-        </ul>
-      </th:block>
-    </div>
+    <th:block th:if="${attention == null && dependency != null}">
+      <div th:replace="~{fragments/tickets :: dependencyBlock(${ticket}, ${dependency})}"></div>
+    </th:block>
     <section class="ticket-input-preview" th:if="${attention != null}">
       <div class="ticket-halt">
         <h4 th:text="${attention.heading()}"></h4>
         <span class="ticket-ready-label" th:if="${attention.ready}">Ready</span>
       </div>
       <p th:unless="${#strings.isEmpty(attention.preview)}" th:text="${attention.preview}"></p>
+      <th:block th:if="${dependency != null}">
+        <div th:replace="~{fragments/tickets :: dependencyBlock(${ticket}, ${dependency})}"></div>
+      </th:block>
       <div class="ticket-feedback-actions">
         <a class="secondary-action"
            th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
@@ -174,6 +165,31 @@
   </li>
   </th:block>
 </ul>
+<div class="settings-note ticket-blockers"
+     th:fragment="dependencyBlock(ticket, decision)">
+  <span th:if="${decision.blockers.isEmpty()}" th:text="${decision.reason}"></span>
+  <th:block th:unless="${decision.blockers.isEmpty()}">
+    <span th:text="${decision.needsInput() && ticket.status.name() == 'RUNNING' ? 'Prerequisites' : 'Waiting for'}"></span>
+    <ul>
+      <li th:each="blocker : ${decision.blockers}" th:with="name=${prerequisiteTitles.get(blocker.id)}">
+        <a th:if="${name != null}" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${blocker.id.value})}"
+           th:text="|${name} · ${blocker.id.value}|"></a>
+        <code th:unless="${name != null}" th:text="${blocker.id.value}"></code>
+        <span th:text="|· ${blocker.reason}|"></span>
+      </li>
+    </ul>
+  </th:block>
+  <th:block th:if="${decision.refreshRevision.isPresent()}">
+    <form th:replace="~{fragments/tickets :: refresh(${ticket}, ${decision})}"></form>
+  </th:block>
+</div>
+<form method="post" th:fragment="refresh(ticket, decision)"
+      th:action="@{/r/{id}/tickets/{key}/refresh(id=${board.id},key=${ticket.id.value})}">
+  <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+  <input type="hidden" name="version" th:value="${ticket.version}">
+  <input type="hidden" name="revision" th:value="${decision.refreshRevision.orElseThrow()}">
+  <button class="secondary-action" type="submit">Refresh from testing</button>
+</form>
 <th:block th:fragment="priority(ticket, from)">
   <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}"
            th:id="|priority-${ticket.id.value}|">
