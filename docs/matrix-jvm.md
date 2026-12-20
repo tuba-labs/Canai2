@@ -77,6 +77,59 @@ and room. This protects other senders with earlier plaintext permission.
 Plain delivery requires explicit permission, no encryption receipt and a
 separate state-key request returning Matrix `M_NOT_FOUND`.
 
+## Live delivery and restart
+
+Use a disposable HTTPS homeserver and a fresh private encrypted room with
+two joined test accounts. Start with no other devices publishing keys and
+no messages. Use a dedicated recipient login that has never uploaded keys.
+The test generates its keys in memory and compares its fingerprint directly
+with the sender's review. Discard both accounts and the test runtime afterward.
+
+Set these environment variables privately for the test process. Keep
+passwords and tokens out of command lines and logs.
+
+| Variable | Value |
+| --- | --- |
+| `CANAI_MATRIX_TEST_RUNTIME` | Empty private directory outside Git |
+| `CANAI_MATRIX_TEST_SERVER` | Final HTTPS client API base, including any proxy prefix |
+| `CANAI_MATRIX_TEST_ROOM` | Internal encrypted room ID |
+| `CANAI_MATRIX_TEST_SENDER` | Full sender account ID |
+| `CANAI_MATRIX_TEST_PASSWORD` | Disposable sender password |
+| `CANAI_MATRIX_TEST_READER_TOKEN` | Fresh recipient device access token |
+
+Run `./mvnw -Pmanual-integration '-Dtest=MatrixIT#encryptedTestPublicationAndReply' test`
+for a live check with a reopened provider. Use `.\mvnw.cmd` on Windows.
+For a separate JVM restart, build with `./mvnw package` and use new fixtures.
+Run this command from the checkout with only the Java 21 bin directory on PATH.
+For a private CA, include `-Djavax.net.ssl.trustStore` with the path to a
+test trust store before `-cp`. Keep certificate and hostname verification enabled.
+
+```shell
+java "-Dloader.path=target/test-classes" "-Dloader.main=org.tubalabs.canai.integration.notification.matrix.MatrixLiveScenario" -cp target/Canai-1.0-SNAPSHOT.jar org.springframework.boot.loader.launch.PropertiesLauncher
+```
+
+The Spring Boot launcher loads a test entry point and the packaged Canai
+classes and libraries. The sender signs in, verifies the reader, sends a test
+and posts a sample publication. A second JVM reopens the saved sender without
+the password, recovers the publication and posts an approval. The reader checks
+the three decrypted bodies, the visible reply relation and the raw encrypted
+events. The application never needs to sync the room timeline.
+
+To exercise a lost acknowledgement, put a local HTTPS proxy in front of the
+test server. Forward the second successful room event PUT, keep its receipt
+private and return HTTP 502 to Canai instead. Set `CANAI_MATRIX_TEST_LOST_ACK=true`
+only for this setup. Verify that the next PUT uses the same path, including
+event type and transaction ID, and returns the same event ID. Expect four
+PUTs and three visible messages.
+
+On 2026-12-20 the same packaged JAR passed this lost acknowledgement
+scenario on Windows x64 and Azure Linux 3.0 x64 under WSL2. Each run
+used Java 21, a fresh runtime and disposable Synapse 1.167.1 behind an
+HTTPS proxy with a private trust store. The repeated publication PUT
+returned the original event ID. The separate device decrypted exactly
+the test, publication and approval, with the approval linked to the
+publication. The proxy saw no message text or links in the encrypted events.
+
 ## Distribution and scope
 
 The Java adapter loads Trixnity's bot modules and Vodozemac driver in a local

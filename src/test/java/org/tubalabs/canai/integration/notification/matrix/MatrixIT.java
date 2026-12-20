@@ -25,7 +25,11 @@ import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityRooms
 @Tag("manual-integration")
 class MatrixIT {
   @Test
-  void encryptedTestPublicationAndReply() {
+  void encryptedTestPublicationAndReply() throws Exception {
+    if (System.getenv("CANAI_MATRIX_TEST_READER_TOKEN") != null) {
+      MatrixLiveScenario.run(false);
+      return;
+    }
     final String runtime = System.getenv("CANAI_MATRIX_TEST_RUNTIME");
     assertThat(runtime).as("Dedicated non-production runtime required").isNotBlank();
     final CanaiRuntimeDirectory directory = new CanaiRuntimeDirectory("", runtime);

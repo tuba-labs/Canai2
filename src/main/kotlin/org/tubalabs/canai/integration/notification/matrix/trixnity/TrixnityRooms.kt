@@ -3,9 +3,6 @@ package org.tubalabs.canai.integration.notification.matrix.trixnity
 import de.connect2x.trixnity.api.client.MatrixApiClient
 import de.connect2x.trixnity.clientserverapi.model.authentication.WhoAmI
 import de.connect2x.trixnity.core.MatrixServerException
-import de.connect2x.trixnity.core.model.EventId
-import de.connect2x.trixnity.core.model.events.m.RelatesTo
-import de.connect2x.trixnity.core.model.events.m.room.RoomMessageEventContent.TextBased.Text
 import io.ktor.client.request.bearerAuth
 import java.io.IOException
 import java.util.UUID
@@ -20,11 +17,18 @@ class TrixnityRooms(private val clients: TrixnityClients) {
   fun refresh(profile: MatrixDeviceProfile) = exchange(profile, null)
 
   fun send(profile: MatrixDeviceProfile, transaction: UUID, body: String, parent: String?): Result {
-    val reply = parent?.let { RelatesTo.Reply(RelatesTo.ReplyTo(EventId(it))) }
-    return exchange(profile, Notification(transaction, Text(body, relatesTo = reply), parent))
+    val message = try {
+      RoomNotification(profile, transaction, body, parent)
+    } catch (failure: MatrixDeviceException) {
+      throw failure
+    } catch (_: IOException) {
+      return Result("MATRIX_STORAGE")
+    }
+    // A crash after the PUT but before Canai saved DELIVERED must not start a new conversation.
+    return message.receipt() ?: exchange(profile, message)
   }
 
-  private fun exchange(profile: MatrixDeviceProfile, message: Notification?): Result {
+  private fun exchange(profile: MatrixDeviceProfile, message: RoomNotification?): Result {
     val address = profile.address()
     val remote = DeviceCheck(clients.engine, profile::rateLimit)
     return try {
@@ -37,10 +41,10 @@ class TrixnityRooms(private val clients: TrixnityClients) {
           if (owner.userId.full != address.sender() || owner.deviceId != address.device()) reject("AUTH")
           val room = DestinationRoom(api, profile)
           val state = room.inspect()
-          if (message != null) room.checkAttempt(message, state)
+          message?.checkParent(api, room.id, state.encrypted)
           if (!state.encrypted) {
             room.confirmPlain()
-            return@use Result("PLAIN", message?.let { room.post(it, it.content) })
+            return@use Result("PLAIN", message?.post(api, room.id, message.content))
           }
           clients.open(profile.checkpoint(), address.homeserver(), address.sender(),
             address.device(), profile.accessToken()) { client ->
@@ -51,14 +55,22 @@ class TrixnityRooms(private val clients: TrixnityClients) {
               devices.recheck(room, current)
             }
             devices.recheck(room, current)
-            Result("ENCRYPTED", room.post(message, encrypted))
+            Result("ENCRYPTED", message.post(api, room.id, encrypted))
           }
         }
       }
     } catch (failure: Rejected) {
       Result(failure.code)
+    } catch (failure: Refused) {
+      Result(if (failure.status == 403) "PERMISSION" else "REJECTED")
     } catch (failure: MatrixServerException) {
-      Result(if (failure.statusCode.value == 403) "PERMISSION" else "REJECTED")
+      // The bot's authentication plugin may handle a 401 before the response validator.
+      when (failure.statusCode.value) {
+        401 -> Result("AUTH")
+        403 -> Result("PERMISSION")
+        408, in 500..599 -> Result("NETWORK")
+        else -> Result("REJECTED")
+      }
     } catch (failure: MatrixDeviceException) {
       throw failure
     } catch (_: IOException) {
@@ -66,5 +78,3 @@ class TrixnityRooms(private val clients: TrixnityClients) {
     }
   }
 }
-
-internal class Notification(val transaction: UUID, val content: Text, val parent: String?)

@@ -45,6 +45,10 @@ class RecipientDevice(val user: String, val id: String) : AutoCloseable {
   fun decrypt(share: String, post: String): String {
     val message = Json.parseToJsonElement(share).jsonObject.getValue("messages").jsonObject
       .getValue(user).jsonObject.getValue(id).jsonObject
+    return decryptPost(roomKey(message), Json.parseToJsonElement(post).jsonObject)
+  }
+
+  internal fun roomKey(message: JsonObject): JsonObject {
     val cipher = message.getValue("ciphertext").jsonObject.getValue(curve).jsonObject
     val payload = driver.olm.message.preKey(cipher.text("body")).use { key ->
       session?.decrypt(key) ?: driver.key.curve25519PublicKey(message.text("sender_key")).use {
@@ -55,8 +59,10 @@ class RecipientDevice(val user: String, val id: String) : AutoCloseable {
     }
     val event = Json.parseToJsonElement(payload).jsonObject
     check(event.text("type") == "m.room_key" && event.text("recipient") == user)
-    val content = event.getValue("content").jsonObject
-    val encrypted = Json.parseToJsonElement(post).jsonObject
+    return event.getValue("content").jsonObject
+  }
+
+  internal fun decryptPost(content: JsonObject, encrypted: JsonObject): String {
     check(encrypted.text("algorithm") == "m.megolm.v1.aes-sha2")
     return driver.megolm.sessionKey(content.text("session_key")).use { key ->
       driver.megolm.inboundGroupSession(key).use { inbound ->

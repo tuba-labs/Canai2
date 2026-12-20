@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 
@@ -122,6 +123,15 @@ final class MatrixDeviceFiles {
 
   MatrixDeviceProfile profile() {
     return new MatrixDeviceProfile(address, profile, rooms(), this, files, state);
+  }
+
+  MatrixTransaction transaction(UUID id, String parent) throws IOException {
+    final Path directory;
+    synchronized (MatrixDeviceFiles.class) {
+      directory = storage.child(storage.root().resolve("transactions"), true);
+    }
+    return new MatrixTransaction(files, directory.resolve(id + ".json"),
+        state.resolve("attempt-" + id), address, parent);
   }
 
   private MatrixRoomState rooms() {

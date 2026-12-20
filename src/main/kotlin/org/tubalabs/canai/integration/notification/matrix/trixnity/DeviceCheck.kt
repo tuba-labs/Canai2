@@ -9,22 +9,23 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /** GetKeys.Response drops malformed device entries. Only a complete, empty lookup permits creation. */
 internal class DeviceCheck(
-  private val engine: HttpClientEngine?, rateLimit: (Long) -> Unit
+  private val engine: HttpClientEngine?, private val rateLimit: (Long) -> Unit
 ) {
   val configure: HttpClientConfig<*>.() -> Unit = {
     followRedirects = false
@@ -32,21 +33,34 @@ internal class DeviceCheck(
     install(HttpTimeout) { requestTimeoutMillis = 15_000 }
     HttpResponseValidator {
       validateResponse { response ->
-        if (response.status.value >= 500 || response.status.value == 408) reject("NETWORK")
-        if (response.status == HttpStatusCode.Unauthorized) throw DeviceTokenRejected()
-        if (response.status == HttpStatusCode.TooManyRequests) {
-          val header = response.headers[HttpHeaders.RetryAfter]
-          val until = header?.let { retryAt(it) } ?: 0L
-          val millis = runCatching {
-            Json.parseToJsonElement(response.bodyAsText()).jsonObject["retry_after_ms"]
-              ?.jsonPrimitive?.longOrNull
-          }.getOrNull() ?: 5000L
-          val delay = millis.coerceIn(1, Long.MAX_VALUE / 2)
-          rateLimit(maxOf(until, System.currentTimeMillis() + delay))
-          error("Matrix rate limit")
-        }
+        if (!response.status.isSuccess()) failure(response)
       }
     }
+  }
+
+  private suspend fun failure(response: HttpResponse): Nothing {
+    val status = response.status.value
+    if (status == 401) throw DeviceTokenRejected()
+    if (status == 408 || status >= 500) reject("NETWORK")
+    if (status !in 400..499) reject("REJECTED")
+    val body = try {
+      Json.parseToJsonElement(response.checkedBody("REJECTED")) as? JsonObject
+    } catch (_: Rejected) {
+      null
+    }
+    val code = body?.get("errcode")
+    if (status == 429 || code == JsonPrimitive("M_LIMIT_EXCEEDED")) {
+      val until = response.headers[HttpHeaders.RetryAfter]?.let { retryAt(it) } ?: 0L
+      val millis = (body?.get("retry_after_ms") as? JsonPrimitive)?.longOrNull ?: 5000L
+      val retry = maxOf(until, System.currentTimeMillis() + millis.coerceIn(1, Long.MAX_VALUE / 2))
+      rateLimit(retry)
+      throw RateLimited(retry)
+    }
+    if (code == JsonPrimitive("M_UNKNOWN_TOKEN") || code == JsonPrimitive("M_MISSING_TOKEN")) {
+      throw DeviceTokenRejected()
+    }
+    throw Refused(status, status == 404 && code == JsonPrimitive("M_NOT_FOUND")
+      && "event_id" !in body.orEmpty())
   }
 
   private fun retryAt(header: String): Long {

@@ -6,6 +6,7 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -31,6 +32,19 @@ class RoomServer : AutoCloseable {
   val shares = mutableListOf<String>()
   val posts = mutableListOf<String>()
   val queries = mutableListOf<String>()
+  val accepted = linkedMapOf<String, String>()
+  var loseReply = false
+  var receipt: String? = null
+  private var intercept = ""
+  private var status = 0
+  private var response = ""
+
+  fun intercept(endpoint: String, code: Int, value: String) {
+    intercept = endpoint
+    status = code
+    response = value
+  }
+
   private val engine = MockEngine { request ->
     val path = request.url.encodedPath
     val body = request.body.toByteArray().decodeToString()
@@ -40,6 +54,11 @@ class RoomServer : AutoCloseable {
     check(path.startsWith(prefix)) { path }
     if (!path.contains("/profile/")) check(request.headers[HttpHeaders.Authorization] == "Bearer fixture-token")
     val endpoint = path.removePrefix(prefix)
+    if (intercept.isNotEmpty() && intercept in endpoint) {
+      return@MockEngine respond(response, HttpStatusCode.fromValue(status), headersOf(
+        HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.RetryAfter to listOf("120")
+      ))
+    }
     val answer = when {
       endpoint == "account/whoami" -> """{"user_id":"@bot:test","device_id":"BOT"}"""
       endpoint == "rooms/!news:test/state" -> {
@@ -81,9 +100,24 @@ class RoomServer : AutoCloseable {
         afterShare.run()
         "{}"
       }
-      endpoint.startsWith("rooms/!news:test/send/") -> {
-        posts.add(body)
-        "{\"event_id\":\"\$event\"}"
+      endpoint.startsWith("rooms/!news:test/event/") -> {
+        val event = endpoint.substringAfter("/event/")
+        val target = accepted.entries.single { it.value == event }
+        val type = target.key.substringAfter("/send/").substringBefore("/")
+        val original = posts[accepted.keys.indexOf(target.key)]
+        """{"event_id":"$event","room_id":"!news:test","sender":"@bot:test",
+          "type":"$type","content":$original}"""
+      }
+      endpoint.startsWith("rooms/!news:test/send/") && request.method.value == "PUT" -> {
+        val event = accepted.getOrPut(endpoint) {
+          posts.add(body)
+          "\$event" + posts.size
+        }
+        if (loseReply) {
+          loseReply = false
+          throw IOException("Lost acknowledgement")
+        }
+        receipt ?: """{"event_id":"$event"}"""
       }
       else -> error("Unexpected endpoint $endpoint")
     }

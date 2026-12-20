@@ -20,6 +20,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceStorage;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixReview;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
@@ -238,6 +240,131 @@ class MatrixRoomTest {
     assertThat(server.getSender()).isEmpty();
   }
 
+  @Test
+  void missingRequiresAnExplicitMatrixMissOrMatchingRedaction() {
+    server.setEncryption("");
+    final UUID id = UUID.randomUUID();
+    final String base = """
+        {"room_id":"!news:test","event_id":"$article","type":"m.room.message",
+         "sender":"@bot:test","content":{},"unsigned":{"redacted_because":%s}}
+        """;
+    for (final String malformed : new String[]{"{}", "{\"errcode\":\"M_FORBIDDEN\"}",
+        "{\"errcode\":\"other\",\"errcode\":\"M_NOT_FOUND\"}"}) {
+      server.intercept("/event/", 404, malformed);
+      assertThat(reply(id).feedback()).contains(DeliveryFeedback.PARENT);
+    }
+    server.intercept("/event/", 200, base.formatted("{}"));
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.PARENT);
+    final String redaction = """
+        {"type":"m.room.redaction","content":{"redacts":"$article"}}
+        """;
+    server.intercept("/event/", 200, base.formatted(redaction.replace("article", "wrong")));
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.PARENT);
+    server.intercept("/event/", 200, base.formatted(redaction));
+    assertThat(reply(id).status()).isEqualTo(Status.MISSING_PARENT);
+    server.intercept("/event/", 503, "{}");
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.NETWORK);
+    assertThat(server.getPosts()).isEmpty();
+  }
+
+  @Test
+  void unknownPutKeepsScopeThroughRefusalRestartAndRoomUpgrade() {
+    final String encryption = server.getEncryption();
+    server.setEncryption("");
+    final UUID id = UUID.randomUUID();
+    server.intercept("/event/", 200, """
+        {"event_id":"$article","room_id":"!news:test","sender":"@bot:test",
+         "type":"m.room.message","content":{"body":"Story"}}
+        """);
+    server.setReceipt("{\"event_id\":\"$one\",\"event_id\":\"$two\"}");
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.NETWORK);
+    restart();
+    server.intercept("/send/", 403, "{\"errcode\":\"M_FORBIDDEN\"}");
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.PERMISSION);
+    server.intercept("/event/", 404, "{\"errcode\":\"M_NOT_FOUND\"}");
+    server.setReceipt(null);
+    server.setEncryption(encryption);
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.ROOM);
+    assertThat(server.getCalls()).filteredOn(call -> call.contains("/event/")).hasSize(1);
+    assertThat(server.getAccepted()).hasSize(1);
+    assertThat(server.getShares()).isEmpty();
+  }
+
+  @Test
+  void recoversConfirmedReplyAfterCrashBeforeQueueSaveWithoutInspectingParent() {
+    server.setEncryption("");
+    final UUID id = UUID.randomUUID();
+    server.intercept("/event/", 200, """
+        {"event_id":"$article","room_id":"!news:test","sender":"@bot:test",
+         "type":"m.room.message","content":{"body":"Original"}}
+        """);
+    final Result sent = reply(id);
+    assertThat(sent.status()).isEqualTo(Status.DELIVERED);
+    final int calls = server.getCalls().size();
+    restart();
+    server.intercept("/event/", 404, "{\"errcode\":\"M_NOT_FOUND\"}");
+    assertThat(reply(id)).isEqualTo(sent);
+    route = new MatrixRoute("team", route.session(), "!other:test");
+    assertThat(reply(id).feedback()).contains(DeliveryFeedback.ROOM);
+    assertThat(server.getCalls()).hasSize(calls);
+  }
+
+  @Test
+  void rateLimitSurvivesRestartAcrossRoomsAndHonorsBothHints() {
+    server.setEncryption("");
+    server.intercept("/send/", 429, "{\"retry_after_ms\":60000}");
+    final long start = System.currentTimeMillis();
+    final Result result = send();
+    assertThat(result.feedback()).contains(DeliveryFeedback.LIMIT);
+    assertThat(result.retryAt()).isGreaterThanOrEqualTo(start + 120_000);
+    final int calls = server.getCalls().size();
+    restart();
+    route = new MatrixRoute("team", route.session(), "!other:test");
+    assertThat(send()).isEqualTo(result);
+    assertThat(server.getCalls()).hasSize(calls);
+  }
+
+  @Test
+  void freshRefusalAllowsParentRecheckAndReflectedCredentialsCannotBecomeReceipts() {
+    server.setEncryption("");
+    final UUID id = UUID.randomUUID();
+    send(DeliveryFeedback.PLAIN);
+    final Notification approval = new Notification(Notification.Event.APPROVAL, "Story",
+        "Approved", "Excerpt", Optional.empty(), Optional.empty());
+    final MatrixProvider provider = new MatrixProvider(transport, sessions);
+    server.intercept("/send/", 403, "{}");
+    assertThat(provider.send(route.access(), id, approval, Optional.of("$event1")).feedback())
+        .contains(DeliveryFeedback.PERMISSION);
+    server.intercept("/event/", 404, "{\"errcode\":\"M_NOT_FOUND\"}");
+    assertThat(provider.send(route.access(), id, approval, Optional.of("$event1")).status())
+        .isEqualTo(Status.MISSING_PARENT);
+    server.setReceipt("{\"event_id\":\"$fixture-token\"}");
+    final Result reflected = send();
+    assertThat(reflected.feedback()).contains(DeliveryFeedback.NETWORK);
+    assertThat(reflected.toString()).doesNotContain("fixture-token");
+  }
+
+  @Test
+  void temporaryClaimFailureAndInvalidTokenRemainDistinctFromMissingKeys() throws IOException {
+    refresh();
+    decide(phone, true);
+    server.intercept("keys/claim", 502, "{}");
+    send(DeliveryFeedback.NETWORK);
+    server.intercept("keys/claim", 401, "{}");
+    send(DeliveryFeedback.AUTH);
+    server.intercept("account/whoami", 403, "{\"errcode\":\"M_UNKNOWN_TOKEN\"}");
+    send(DeliveryFeedback.AUTH);
+    assertThat(server.getShares()).isEmpty();
+    assertThat(server.getPosts()).isEmpty();
+  }
+
+  private Result reply(UUID id) {
+    final Notification approval = new Notification(Notification.Event.APPROVAL, "Approval",
+        "Approved", "Excerpt", Optional.empty(), Optional.empty());
+    return new MatrixProvider(transport, sessions).send(route.access(), id, approval,
+        Optional.of("$article"));
+  }
+
   private void addTablet() {
     server.setKeys("\"PHONE\":" + phone.getKeys() + ",\"TABLET\":" + tablet.getKeys());
   }
@@ -259,10 +386,13 @@ class MatrixRoomTest {
   }
 
   private void send(DeliveryFeedback expected) {
+    assertThat(send().feedback()).as("Requests %s", server.getCalls()).contains(expected);
+  }
+
+  private Result send() {
     final Notification notification = new Notification(Notification.Event.TEST, "Private notification",
         "Test", "Encrypted text", Optional.empty(), Optional.empty());
     final MatrixProvider provider = new MatrixProvider(transport, sessions);
-    assertThat(provider.send(route.access(), UUID.randomUUID(), notification, Optional.empty())
-        .feedback()).as("Requests %s", server.getCalls()).contains(expected);
+    return provider.send(route.access(), UUID.randomUUID(), notification, Optional.empty());
   }
 }
