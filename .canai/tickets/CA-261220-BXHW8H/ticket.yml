@@ -1,9 +1,9 @@
 id: "CA-261220-BXHW8H"
-version: 3
+version: 4
 title: "Deliver Matrix notifications, tests and publication replies through Trixnity"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T16:03:31.8976196Z"
 responseVersion: 0

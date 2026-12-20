@@ -1,0 +1,20 @@
+id: "CA-261220-PP5KBM"
+version: 2
+title: "Add an optional whip to Running tickets with humorous, task-specific Codex\
+  \ reactions"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-sol"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+created: "2026-12-20T17:58:57.5945377Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

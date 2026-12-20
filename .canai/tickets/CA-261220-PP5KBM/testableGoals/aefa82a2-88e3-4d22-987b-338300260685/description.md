@@ -1,0 +1,1 @@
+Existing percentage-only progress reports, investigation and rewrite progress messages, and final ticket response validation continue to work. Missing or malformed reactions do not cause the ticket execution to fail.
