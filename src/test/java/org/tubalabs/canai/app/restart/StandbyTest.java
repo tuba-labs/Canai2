@@ -48,6 +48,7 @@ class StandbyTest {
     mvc.perform(post("/markdown/preview")).andExpect(status().isServiceUnavailable());
     mvc.perform(get("/settings")).andExpect(status().isServiceUnavailable());
     assertThat(admission.background()).isEmpty();
+    assertThat(admission.reconciliation()).isEmpty();
     assertThat(admission.worker()).isEmpty();
     assertThatThrownBy(() -> admission.interactive(RestartAdmission.Operation.REWRITE))
         .isInstanceOf(RestartPendingException.class);
@@ -61,13 +62,24 @@ class StandbyTest {
     assertThat(usage.trackingStarted()).isPresent();
     assertThat(home.resolve("runtime/mcp-usage/tracking.yml")).isRegularFile();
     assertThat(admission.write()).isEmpty();
+    assertThat(admission.reconciliation()).isEmpty();
     lifecycle.commit();
+    admission.reconciliation().orElseThrow().close();
     assertThat(boards.find("new").orElseThrow().name()).isEqualTo("New board");
     mvc.perform(get("/restart/session")).andExpect(status().isOk());
     mvc.perform(post("/markdown/preview").contentType("text/plain").content("ok"))
         .andExpect(status().isOk());
     lifecycle.prepare();
+    lifecycle.resume();
+    admission.reconciliation().orElseThrow().close();
+    lifecycle.prepare();
+    lifecycle.relinquish();
+    assertThat(admission.reconciliation()).isEmpty();
+    lifecycle.resume();
+    admission.reconciliation().orElseThrow().close();
+    lifecycle.prepare();
     lifecycle.relinquish();
     lifecycle.retire();
+    assertThat(admission.reconciliation()).isEmpty();
   }
 }

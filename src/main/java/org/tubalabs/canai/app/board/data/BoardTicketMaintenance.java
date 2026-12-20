@@ -1,11 +1,15 @@
 package org.tubalabs.canai.app.board.data;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,7 +28,15 @@ final class BoardTicketMaintenance {
   private final BoardTicketManager tickets;
   private final DependencyGate dependencies;
   private final RestartAdmission admission;
+  private final Clock clock;
+  private final Executor executor;
   private final Map<Task, Instant> next = new ConcurrentHashMap<>();
+
+  @Autowired
+  BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
+      RestartAdmission admission) {
+    this(tickets, dependencies, admission, Clock.systemUTC(), Thread::startVirtualThread);
+  }
 
   @EventListener(OwnershipAcquired.class)
   void reset() {
@@ -41,33 +53,44 @@ final class BoardTicketMaintenance {
 
   @Scheduled(fixedDelay = 1000, scheduler = "displayScheduler")
   void dispatch() {
-    tickets.opened().forEach((board, store) -> {
-      schedule(new Task(store.checkout(), Job.ACTIVE), store::reconcileActive);
-      schedule(new Task(store.checkout(), Job.ARCHIVE), store::reconcileArchive);
-      schedule(new Task(store.checkout(), Job.DEPENDENCIES),
-          () -> dependencies.verifyForDisplay(board, store));
-    });
+    // Keep the snapshot of opened stores within one period of ownership.
+    final Optional<Permit> dispatch = admission.reconciliation();
+    if (dispatch.isEmpty()) {
+      return;
+    }
+    try (final Permit permit = dispatch.orElseThrow()) {
+      tickets.opened().forEach((board, store) -> {
+        schedule(new Task(store.checkout(), Job.ACTIVE), store::reconcileActive);
+        schedule(new Task(store.checkout(), Job.ARCHIVE), store::reconcileArchive);
+        schedule(new Task(store.checkout(), Job.DEPENDENCIES),
+            () -> dependencies.verifyForDisplay(board, store));
+      });
+    }
   }
 
   private void schedule(Task task, Runnable action) {
     final Instant due = next.getOrDefault(task, Instant.MIN);
-    if (due.isAfter(Instant.now())) {
+    if (due.isAfter(clock.instant())) {
       return;
     }
-    admission.background().ifPresent(permit -> start(task, action, permit));
+    final Optional<Permit> permit = switch (task.job()) {
+      case ACTIVE, ARCHIVE -> admission.reconciliation();
+      case DEPENDENCIES -> admission.background();
+    };
+    permit.ifPresent(granted -> start(task, action, granted));
   }
 
   private void start(Task task, Runnable action, Permit permit) {
     next.put(task, Instant.MAX);
     try {
-      Thread.startVirtualThread(() -> {
+      executor.execute(() -> {
         try (permit) {
           try {
             action.run();
           } catch (final RuntimeException e) {
             log.warn("Ticket maintenance failed for {}", task.job(), e);
           } finally {
-            next.put(task, Instant.now().plusSeconds(task.job().seconds));
+            next.put(task, clock.instant().plusSeconds(task.job().seconds));
           }
         }
       });
