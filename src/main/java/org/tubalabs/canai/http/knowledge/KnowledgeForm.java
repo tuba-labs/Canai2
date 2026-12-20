@@ -1,6 +1,5 @@
 package org.tubalabs.canai.http.knowledge;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -17,11 +16,13 @@ record KnowledgeForm(String title, String summary, String categories, String bod
   }
 
   KnowledgeForm(MemoryDbo entry) {
-    this(entry.title(), entry.memorySummary(), String.join(", ", entry.category()), entry.memory());
+    this(entry.title(), entry.memorySummary(), MemoryCategoryName.assigned(entry.category())
+        .orElse(""), entry.memory());
   }
 
   KnowledgeForm(LessonDbo lesson) {
-    this("", lesson.summary(), String.join(", ", lesson.categories()), lesson.content());
+    this("", lesson.summary(), MemoryCategoryName.assigned(lesson.categories()).orElse(""),
+        lesson.content());
   }
 
   List<String> validate(boolean product, List<String> catalog) {
@@ -34,16 +35,11 @@ record KnowledgeForm(String title, String summary, String categories, String bod
     if (body.isBlank()) {
       throw new Invalid("body", product ? "Enter the entry text." : "Enter the lesson text.");
     }
-    if (categories.isBlank()) {
-      return List.of();
-    }
     try {
-      final List<String> names = Arrays.stream(categories.split(",", -1))
-          .map(MemoryCategoryName::normalize).map(name -> catalog.stream()
-              .filter(item -> MemoryCategoryName.key(item).equals(MemoryCategoryName.key(name)))
-              .findFirst().orElse(name)).toList();
-      MemoryCategoryName.keys(names);
-      return names;
+      final String name = MemoryCategoryName.normalize(categories);
+      final String key = MemoryCategoryName.key(name);
+      return List.of(catalog.stream().filter(item -> MemoryCategoryName.key(item).equals(key))
+          .findFirst().orElse(name));
     } catch (final IllegalArgumentException e) {
       throw new Invalid("categories", e);
     }

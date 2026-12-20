@@ -172,10 +172,10 @@ class BoardTicketEngineTest {
       {"outcome":"implemented","summary":"Saved the region. Unit tests passed.",
        "report":{"paragraphs":["Your region is saved.","Choose a region to use it."],"images":[]},
        "proposedProductKnowledge":[{"operation":"create","summary":"Tenant region",
-         "categories":["Regions"],
+         "category":"Regions",
          "content":"Infer the region from the tenant because operators work across borders."}],
        "lessons":[{"operation":"create","summary":"Multi-region fixtures",
-         "categories":["Regions"],"content":"Test with two tenants in different regions."}]}
+         "category":"Regions","content":"Test with two tenants in different regions."}]}
       """;
 
   private static final String MERGED = """
@@ -190,7 +190,7 @@ class BoardTicketEngineTest {
       """;
   private static final String UPDATE = """
       {"operation":"update","entryId":"%s","summary":"%s",
-       "content":"%s","addCategories":["Testing"],"removeCategories":["regions"]}""";
+       "content":"%s","category":"Testing"}""";
   private static final String SOURCE = "a".repeat(40);
   private static final String BASE = "b".repeat(40);
   private static final String HEAD = "c".repeat(40);
@@ -1060,6 +1060,24 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void ticketUsesKnowledgeAndLessonsFromEachOfItsCategories() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    for (final String category : List.of("Regions", "Testing", "Other")) {
+      memories.forBoard(board).createProduct(category, List.of(category), category + " policy");
+      memories.lessonsForBoard(board).create(category + " advice", "Details", List.of(category),
+          Optional.empty());
+    }
+    store.categories().add(id, "Regions", "Tester");
+    store.categories().add(id, "Testing", "Tester");
+    final RenderedPrompt request = prompts.forBoard(board).render(PromptType.IMPLEMENTATION,
+        new PromptInput.Saved(id));
+    assertThat(request.text()).contains("Regions policy", "Regions advice", "Testing policy",
+        "Testing advice").doesNotContain("Other policy", "Other advice");
+    assertThat(store.categories().list(id)).hasSize(2);
+  }
+
+  @Test
   void publishesOnlyAfterTestingAndUpdatesBothStableIdsAfterRestart() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -1133,13 +1151,13 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
-    final MemoryDbo product = MemoryDbo.draft("old.md", List.of(), "Original");
+    final MemoryDbo product = MemoryDbo.draft("old.md", List.of("Regions"), "Original");
     memories.forBoard(board).saveMemory(product);
     final String wrongKind = """
         {"outcome":"implemented","summary":"Done",
          "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "proposedProductKnowledge":[{"operation":"create","summary":"New",
-         "categories":[],"content":"New rule."}],"lessons":[%s]}
+         "category":"Regions","content":"New rule."}],"lessons":[%s]}
         """.formatted(UPDATE.formatted(product.entryId(), "Lesson", "Technique"));
     when(harness.start(any())).thenReturn(completed(wrongKind), completed(EMPTY),
         completed(MERGED));
@@ -1167,7 +1185,7 @@ class BoardTicketEngineTest {
         {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[%s],
          "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "lessons":[{"operation":"create","summary":"Time","content":"Use a fixed clock.",
-         "categories":[]}]}
+         "category":"Testing"}]}
         """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."));
     when(harness.start(any())).thenAnswer(call -> {
       memories.forBoard(board).saveMemory(product.toBuilder().memory("First edit").build());
@@ -1220,7 +1238,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
-    final UUID rejected = reviews.submit(new MemoryProposal.Create("region.md", List.of(),
+    final UUID rejected = reviews.submit(new MemoryProposal.Create("region.md", List.of("Regions"),
         "TEST with two tenants in different regions."), Optional.of(id));
     reviews.reject(rejected);
     final String failure = """
@@ -1262,6 +1280,12 @@ class BoardTicketEngineTest {
     final PromptReply.Implementation work = (PromptReply.Implementation) prompt
         .validateReply(previous);
     final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
+    for (final MemoryProposal proposal : work.proposedMemories()) {
+      if (proposal instanceof MemoryProposal.Update update) {
+        memories.forBoard(board).saveMemory(MemoryDbo.draft(update.filename(),
+            List.of("Board"), "Previous text."));
+      }
+    }
     final List<UUID> proposals = suggestions.submitAll(work.proposedMemories(), Optional.of(id));
     for (final UUID proposal : proposals) {
       suggestions.reject(proposal);
@@ -1361,7 +1385,7 @@ class BoardTicketEngineTest {
 
     assertThat(sent.get(2).workspace()).isEqualTo(sent.get(1).workspace());
     assertThat(sent.get(2).prompt()).contains("Found the settings.", "Europe",
-        "implementation-v7");
+        "implementation-v8");
     assertThat(sent.get(1).reportDirectory().orElseThrow())
         .isNotEqualTo(sent.get(2).reportDirectory().orElseThrow());
     assertThat(sent.getFirst().reportDirectory()).isEmpty();
@@ -2337,7 +2361,7 @@ class BoardTicketEngineTest {
     store.retryExecution(id, store.metadata(id).version(), launch.id());
     run(next(""));
     final TicketDiagnosticDbo invalid = diagnostic(store, id);
-    assertThat(invalid.contract()).contains("implementation-v7");
+    assertThat(invalid.contract()).contains("implementation-v8");
     assertThat(invalid.observed()).contains("Missing proposedProductKnowledge", "Unexpected field",
         "summary failed type");
     assertThat(invalid.expected()).contains("implemented", "lessons", "summary (string)");

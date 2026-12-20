@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo;
@@ -21,7 +22,9 @@ public record KnowledgeSnapshot(Map<UUID, MemoryDbo> products, Map<UUID, LessonD
   public static KnowledgeSnapshot of(MemoryService approved, List<LessonDbo> published) {
     final Map<UUID, LessonDbo> current = new HashMap<>();
     published.forEach(lesson -> current.put(lesson.entryId(), lesson));
+    current.values().removeIf(lesson -> MemoryCategoryName.assigned(lesson.categories()).isEmpty());
     return new KnowledgeSnapshot(approved.getMemories().stream()
+        .filter(product -> MemoryCategoryName.assigned(product.category()).isPresent())
         .collect(Collectors.toMap(MemoryDbo::entryId, Function.identity())), current);
   }
 

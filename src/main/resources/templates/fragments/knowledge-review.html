@@ -29,7 +29,7 @@
     <strong th:text="${proposal.categories().isEmpty() ? 'no categories' : #strings.listJoin(proposal.categories(), ', ')}"></strong>.
     This entry uses
     <strong th:text="${saved.category().isEmpty() ? 'no categories' : #strings.listJoin(saved.category(), ', ')}"></strong>.
-    Saving the text uses the saved categories.
+    Saving the text keeps the current category.
   </p>
   <p class="knowledge-warning" th:if="${review.missingTarget() and publication == null}">
     This proposal targets an entry that is missing from the board.
@@ -65,18 +65,14 @@
         <span hidden data-knowledge-appended th:text="${review.appendedBody()}"></span>
       </div>
       <div class="settings-row" th:if="${saved == null or categoryChange != null}">
-        <span class="settings-label">Categories</span>
+        <span class="settings-label">Category</span>
         <div class="settings-control">
           <p th:text="${review.categories(false).isEmpty() ? 'None' : #strings.listJoin(review.categories(false), ', ')}"></p>
           <div th:if="${categoryChange != null}" class="knowledge-warning">
-            <p th:unless="${categoryChange.addCategories().isEmpty()}"
-               th:text="|Requested additions · ${#strings.listJoin(categoryChange.addCategories(), ', ')}|"></p>
-            <p th:unless="${categoryChange.removeCategories().isEmpty()}"
-               th:text="|Requested removals · ${#strings.listJoin(categoryChange.removeCategories(), ', ')}|"></p>
             <label class="settings-toggle">
               <input type="checkbox" name="applyCategories" value="true"
                      th:checked="${edit != null and edit.applyCategories()}">
-              <span>Apply these category changes</span>
+              <span th:text="|Change category to ${categoryChange}|"></span>
             </label>
           </div>
         </div>

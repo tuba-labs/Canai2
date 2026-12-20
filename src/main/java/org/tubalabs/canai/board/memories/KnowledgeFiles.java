@@ -31,6 +31,7 @@ final class KnowledgeFiles {
   }
 
   void save(LessonDbo lesson) throws IOException {
+    MemoryCategoryName.single(lesson.categories());
     final Path folder = directory(lesson.origin().exchange()).resolve("lessons");
     files.writeText(folder.resolve(lesson.entryId() + ".yml"), YAML.writeValueAsString(lesson));
   }

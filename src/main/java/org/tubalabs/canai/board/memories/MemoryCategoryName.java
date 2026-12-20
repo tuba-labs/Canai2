@@ -3,9 +3,11 @@ package org.tubalabs.canai.board.memories;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.tools.MetadataText;
 
 public final class MemoryCategoryName {
@@ -14,12 +16,34 @@ public final class MemoryCategoryName {
   private MemoryCategoryName() {
   }
 
+  /** Older revisions and review history can still contain category lists. */
+  public static String single(List<String> names) {
+    return assigned(names).orElseThrow(() -> new KnowledgeConflict("Choose exactly one category."));
+  }
+
+  /** Old entries remain editable, but an ambiguous assignment cannot match a ticket. */
+  public static Optional<String> assigned(List<String> names) {
+    if (names.size() != 1) {
+      return Optional.empty();
+    }
+    final String name = names.getFirst();
+    return valid(name) ? Optional.of(name) : Optional.empty();
+  }
+
   public static String require(String name) {
-    if (name == null || name.isBlank() || name.length() > MAX_LENGTH
-        || !name.equals(name.strip()) || !MetadataText.singleLine(name) || name.contains(",")) {
+    if (!valid(name)) {
       throw invalidName();
     }
     return name;
+  }
+
+  private static boolean valid(String name) {
+    if (name == null || name.isBlank() || name.length() > MAX_LENGTH
+        || !name.equals(name.strip()) || !MetadataText.singleLine(name)) {
+      return false;
+    }
+    final String normalized = normalizedName(name);
+    return !normalized.isEmpty() && !normalized.contains(",");
   }
 
   public static String normalize(String input) {

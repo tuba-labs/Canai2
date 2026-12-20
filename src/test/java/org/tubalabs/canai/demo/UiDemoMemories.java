@@ -24,15 +24,14 @@ final class UiDemoMemories {
       {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
        "report":{"paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
        "lessons":[],"proposedProductKnowledge":[
-         {"operation":"create","summary":"Shared screens","categories":["Board"],
+         {"operation":"create","summary":"Shared screens","category":"Board",
           "content":"Clear personal filters when signing out on shared screens."},
-         {"operation":"create","summary":"Global filters","categories":["Board","Testing"],
+         {"operation":"create","summary":"Global filters","category":"Board",
           "content":"Apply each filter to every open board."},
          {"operation":"update","entryId":"%s","summary":"Per-tab filters",
-          "addCategories":["Testing"],
-          "removeCategories":[],
+          "category":"Testing",
           "content":"Keep filters independent across tabs so operators can compare queues."},
-         {"operation":"create","summary":"Clear focus","categories":["Board","Accessibility"],
+         {"operation":"create","summary":"Clear focus","category":"Accessibility",
           "content":"Keep focus on Clear after resetting filters for keyboard-only operators."}
        ]}
       """.formatted(MemoryDbo.entryId("board-filters.md"));
@@ -49,7 +48,7 @@ final class UiDemoMemories {
         "Board filters belong to the current board and persist across reloads.")
         .toBuilder().title("Saved board filters").build());
     memories.saveMemory(MemoryDbo.draft("keyboard-focus.md",
-        List.of(UiDemoTickets.CATEGORY, "Accessibility"),
+        List.of("Accessibility"),
         "When a dialog closes, return focus to the control that opened it.")
         .toBuilder().title("Focus after closing dialogs").build());
     memories.saveMemory(MemoryDbo.draft("filter-checklist.md", List.of("Testing"), """
@@ -67,7 +66,7 @@ final class UiDemoMemories {
         "a5b462c0123456789abcdef0123456789abcdef0");
     lessons.create("Check filter changes during a refresh",
         "Delay the first response until the second filter has loaded. Verify the newer selection.",
-        List.of("Testing", "Concurrency"), Optional.of(origin));
+        List.of("Testing"), Optional.of(origin));
     lessons.create("Verify keyboard focus after closing a dialog",
         "Use Escape to close the dialog, then press Tab to check the next control.",
         List.of("Accessibility"), Optional.empty());

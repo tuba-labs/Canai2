@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.knowledge;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.text.Normalizer;
@@ -22,8 +24,11 @@ public sealed interface KnowledgeChange {
 
   String content();
 
-  record Create(String summary, String content, List<String> categories)
-      implements KnowledgeChange {
+  // Earlier saved contracts used arrays. New replies supply one category string.
+  record Create(String summary, String content,
+                @JsonAlias("category")
+                @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+                List<String> categories) implements KnowledgeChange {
     public Create {
       requireText(summary, content);
       categories = List.copyOf(categories);
@@ -31,13 +36,31 @@ public sealed interface KnowledgeChange {
     }
   }
 
-  record Update(UUID entryId, String summary, String content, List<String> addCategories,
-                List<String> removeCategories) implements KnowledgeChange {
+  record Update(UUID entryId, String summary, String content, String category,
+                List<String> addCategories, List<String> removeCategories)
+      implements KnowledgeChange {
     public Update {
       requireText(summary, content);
-      addCategories = List.copyOf(addCategories);
-      removeCategories = List.copyOf(removeCategories);
-      MemoryCategoryName.validateChanges(addCategories, removeCategories);
+      if (category != null) {
+        MemoryCategoryName.require(category);
+        addCategories = List.of();
+        removeCategories = List.of();
+      } else {
+        addCategories = List.copyOf(addCategories);
+        removeCategories = List.copyOf(removeCategories);
+        MemoryCategoryName.validateChanges(addCategories, removeCategories);
+      }
+    }
+
+    List<String> assignment(List<String> current) {
+      if (category == null) {
+        return MemoryCategoryName.apply(current, addCategories, removeCategories);
+      }
+      if (current.size() == 1 && MemoryCategoryName.key(current.getFirst())
+          .equals(MemoryCategoryName.key(category))) {
+        return current;
+      }
+      return List.of(category);
     }
   }
 

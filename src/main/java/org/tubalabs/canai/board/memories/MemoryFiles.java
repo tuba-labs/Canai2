@@ -117,7 +117,7 @@ final class MemoryFiles {
         return ProductHeader.read(text);
       }
       final MemoryDbo legacy = MemoryFile.read(filename, text);
-      if (products) {
+      if (products && MemoryCategoryName.assigned(legacy.category()).isPresent()) {
         write(file, ProductHeader.write(legacy));
       }
       return legacy;

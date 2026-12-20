@@ -22,6 +22,7 @@ record KnowledgePublisher(MemorySuggestionFiles files, MemoryService approved) {
   KnowledgePlan validate(KnowledgeBatch batch, KnowledgeHistory history) throws IOException {
     approved.refresh();
     history.checkLessons(batch);
+    batch.legacy().forEach(proposal -> proposal.validateAssignment(approved));
     return batch.resolve(KnowledgeSnapshot.of(approved, history.lessons()));
   }
 

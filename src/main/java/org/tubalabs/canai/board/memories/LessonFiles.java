@@ -15,7 +15,7 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
-/** Publish a single revision pointer after the Lesson body and its category records. */
+/** Publish a single revision pointer after the Lesson body and its category. */
 final class LessonFiles {
   private static final YAMLMapper YAML = RepositoryYaml.builder().build();
   private final RepositoryFiles files;
@@ -30,12 +30,11 @@ final class LessonFiles {
     final Path folder = root.resolve(lesson.entryId().toString());
     final Path version = folder.resolve(lesson.revision().toString());
     if (!deleted) {
+      final Category category = new Category(lesson.entryId(),
+          MemoryCategoryName.single(lesson.categories()));
       files.writeText(version.resolve("body.md"), lesson.content());
-      for (int i = 0; i < lesson.categories().size(); i++) {
-        final Category category = new Category(lesson.entryId(), lesson.categories().get(i));
-        files.writeText(version.resolve("categories").resolve(i + ".yml"),
-            YAML.writeValueAsString(category));
-      }
+      files.writeText(version.resolve("categories").resolve("0.yml"),
+          YAML.writeValueAsString(category));
     }
     final Header header = new Header(lesson.entryId(), lesson.revision(), base, deleted,
         lesson.summary(), lesson.categories().size(), Optional.ofNullable(lesson.origin()));

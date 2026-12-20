@@ -19,12 +19,10 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
         && !keys(create.categories()).equals(keys(saved.orElseThrow().category()));
   }
 
-  public Optional<MemoryProposal.Update> categoryRequest() {
-    if (suggestion.proposal() instanceof MemoryProposal.Update update
-        && (!update.addCategories().isEmpty() || !update.removeCategories().isEmpty())) {
-      return Optional.of(update);
-    }
-    return Optional.empty();
+  public Optional<String> categoryRequest() {
+    final List<String> requested = categories(true);
+    return saved.isPresent() && requested.size() == 1 && !requested.equals(categories(false))
+        ? Optional.of(requested.getFirst()) : Optional.empty();
   }
 
   public String appendedBody() {
@@ -72,8 +70,10 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
           ? create.categories() : List.of();
     }
     final List<String> current = saved.orElseThrow().category();
-    return applyChanges ? categoryRequest().map(change -> MemoryCategoryName.apply(current,
-        change.addCategories(), change.removeCategories())).orElse(current) : current;
+    if (applyChanges && suggestion.proposal() instanceof MemoryProposal.Update update) {
+      return MemoryCategoryName.apply(current, update.addCategories(), update.removeCategories());
+    }
+    return current;
   }
 
   private static Set<String> keys(List<String> categories) {

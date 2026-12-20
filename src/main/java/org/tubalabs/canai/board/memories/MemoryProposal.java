@@ -17,6 +17,19 @@ public sealed interface MemoryProposal {
 
   String content();
 
+  default void validateAssignment(MemoryService approved) {
+    validateCategories();
+    switch (this) {
+      case Create create -> MemoryCategoryName.single(create.categories());
+      case Update update -> {
+        final List<String> current = approved.find(filename()).map(MemoryDbo::category)
+            .orElse(List.of());
+        MemoryCategoryName.single(MemoryCategoryName.apply(current, update.addCategories(),
+            update.removeCategories()));
+      }
+    }
+  }
+
   default void validateCategories() {
     switch (this) {
       case Create create -> MemoryCategoryName.keys(create.categories());

@@ -65,7 +65,7 @@ class MemoryControllerTest {
         """);
     final BoardBaseDbo board = boards.find("team").orElseThrow();
     final MemoryService catalog = memories.forBoard(board);
-    final MemoryDbo saved = MemoryDbo.draft("setup.md", List.of("X", "Y", "Z"), "Original text.");
+    final MemoryDbo saved = MemoryDbo.draft("setup.md", List.of("Y"), "Original text.");
     catalog.saveMemory(saved);
     final String proposed = "Summary visible to the AI.\n" + "details ".repeat(26);
     final UUID id = memories.suggestionsForBoard(board).submit(

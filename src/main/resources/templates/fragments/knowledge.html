@@ -41,15 +41,15 @@
     </div>
   </div>
   <div class="settings-row">
-    <label class="settings-label" for="knowledge-categories">Categories</label>
+    <label class="settings-label" for="knowledge-category">Category</label>
     <div class="settings-control">
-      <input id="knowledge-categories" name="categories" type="text" th:value="${draft.categories()}"
-             list="knowledge-catalog"
+      <input id="knowledge-category" name="categories" type="text" th:value="${draft.categories()}"
+             list="knowledge-catalog" required maxlength="256" pattern="[^,]*[^,\s][^,]*"
              th:attr="aria-invalid=${field == 'categories'},aria-describedby=${field == 'categories' ? 'knowledge-error' : 'categories-help'}">
       <datalist id="knowledge-catalog">
         <option th:each="name : ${catalog}" th:value="${name}"></option>
       </datalist>
-      <p class="settings-note" id="categories-help">Separate names with commas.</p>
+      <p class="settings-note" id="categories-help">Choose one category or enter a new name.</p>
     </div>
   </div>
   <div class="settings-row" th:if="${advice}">
@@ -70,7 +70,7 @@
 </form>
 
 <div class="settings-row knowledge-editor" th:fragment="text(label, body, summary, suffix, invalid)"
-     th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).draft('preview', {}, body)},
+     th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).preview(body)},
               fact=${preview.fitsFact(factLimit)}">
   <label class="settings-label" th:for="|knowledge-body${suffix}|" th:text="${label}"></label>
   <div class="settings-control">

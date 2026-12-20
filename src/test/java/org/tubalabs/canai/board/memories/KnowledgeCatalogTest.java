@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.memories;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,7 +11,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
+import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 
@@ -48,7 +53,7 @@ class KnowledgeCatalogTest {
     final MemoryDbo accepted = catalog.find(suggestion.entryId()).orElseThrow();
     assertThat(accepted.memorySummary()).isEqualTo("Refresh behaviour");
     final List<MemorySuggestionDbo> history = reviews.history();
-    lessons.update(lesson.entryId(), "Clock", "Set a fixed clock.", List.of("Testing", "ui"));
+    lessons.update(lesson.entryId(), "Clock", "Set a fixed clock.", List.of("Testing"));
     assertThat(new LessonService(checkout, catalog).find(lesson.entryId()).orElseThrow().origin())
         .isEqualTo(origin);
     assertThat(catalog.listCategories()).containsExactly("Testing", "UI");
@@ -59,6 +64,33 @@ class KnowledgeCatalogTest {
         .isEqualTo(new MemorySuggestionService.Counts(1, 1));
     assertThat(reviews.history()).isEqualTo(history);
     assertThat(catalog.find(suggestion.entryId())).contains(accepted);
+  }
+
+  @Test
+  void legacyAssignmentsStayOutOfNewPromptsAndCannotBeRepublished() throws IOException {
+    final Path folder = Files.createDirectories(checkout.resolve(".canai/memories"));
+    Files.writeString(folder.resolve("legacy.md"), "UI, Timing\nLegacy rule.");
+    final MemoryService catalog = MemoryService.products(checkout);
+    final KnowledgeOrigin origin = new KnowledgeOrigin(new TicketId("CA-261218-ABC234"),
+        UUID.randomUUID(), "a".repeat(40));
+    final LessonDbo lesson = new LessonDbo(UUID.randomUUID(), "Clock", "Control time.",
+        List.of("Timing"), origin);
+    final LessonDbo legacy = new LessonDbo(UUID.randomUUID(), "Old", "Advice", List.of(), origin);
+    final KnowledgeSnapshot snapshot = KnowledgeSnapshot.of(catalog, List.of(legacy, lesson));
+    assertThat(snapshot.products()).isEmpty();
+    assertThat(snapshot.lessons()).containsOnlyKeys(lesson.entryId());
+    assertThat(catalog.find("legacy.md")).isPresent();
+
+    final KnowledgeChange create = new KnowledgeChange.Create("New", "Rule", List.of("UI"));
+    for (final KnowledgeChange invalid : List.of(
+        new KnowledgeChange.Create("Old", "Body", List.of("UI", "Timing")),
+        new KnowledgeChange.Update(lesson.entryId(), "New", "Body", null, List.of("UI"), List.of()),
+        new KnowledgeChange.Update(lesson.entryId(), "New", "Body", null, List.of(),
+            List.of("Timing")))) {
+      final KnowledgeBatch batch = new KnowledgeBatch(origin.ticketId(), origin.exchange(),
+          snapshot.revisions(), List.of(create), List.of(invalid), List.of());
+      assertThatThrownBy(() -> batch.resolve(snapshot)).isInstanceOf(KnowledgeConflict.class);
+    }
   }
 
   @Test
