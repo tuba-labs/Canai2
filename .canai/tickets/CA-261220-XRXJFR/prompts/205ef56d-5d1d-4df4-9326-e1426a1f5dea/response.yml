@@ -1,0 +1,20 @@
+ticketId: "CA-261220-XRXJFR"
+id: "205ef56d-5d1d-4df4-9326-e1426a1f5dea"
+successfullyCalled: true
+timestamp: "2026-12-20T23:05:42.9834183Z"
+tokenUse:
+  inputTokens: 599600
+  cachedInputTokens: 572240
+  outputTokens: 2568
+sessionId: "01a295b2-4e68-75c0-a859-4fa873896e96"
+timing:
+  elapsedMs: 122780
+  testMs: 304
+  commandMs: 8168
+  modelMs: 101769
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.55049600"

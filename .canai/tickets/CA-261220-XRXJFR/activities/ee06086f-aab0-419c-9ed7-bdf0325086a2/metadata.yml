@@ -1,0 +1,10 @@
+ticketId: "CA-261220-XRXJFR"
+id: "ee06086f-aab0-419c-9ed7-bdf0325086a2"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "205ef56d-5d1d-4df4-9326-e1426a1f5dea"
+interval:
+  startMs: 44472
+  endMs: 47220
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
