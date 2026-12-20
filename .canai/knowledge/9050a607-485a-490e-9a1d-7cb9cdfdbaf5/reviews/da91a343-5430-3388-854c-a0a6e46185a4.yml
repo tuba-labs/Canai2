@@ -1,0 +1,21 @@
+id: "da91a343-5430-3388-854c-a0a6e46185a4"
+sequence: 57
+ticket: "CA-261220-YZGEES"
+proposal: !<create>
+  filename: "a35aa276-ec68-306f-95ae-93651317ab50.md"
+  categories:
+  - "workflow"
+  content: "Offer Install with Codex before Matrix credentials or connection. Reuse\
+    \ compatible prerequisites or provision a private runtime without changing system\
+    \ installations. Share one installation and its progress across boards. Verify\
+    \ replacements independently before activation and retain working dependencies\
+    \ on failure. Installation must leave credentials, sessions, encryption keys,\
+    \ destinations and subscriptions untouched. Connecting remains an explicit separate\
+    \ action."
+origin:
+  ticketId: "CA-261220-YZGEES"
+  exchange: "9050a607-485a-490e-9a1d-7cb9cdfdbaf5"
+  source: "1a3da99d827b2aa0766c341eb982bd76a1eacccb"
+summary: "Matrix dependency installation is independent of connection and shared across\
+  \ boards."
+entryId: "a891d6d6-bc0b-37bb-9436-29a8592f1743"

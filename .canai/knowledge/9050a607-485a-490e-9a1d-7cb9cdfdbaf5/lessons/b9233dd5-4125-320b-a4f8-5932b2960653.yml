@@ -1,0 +1,26 @@
+entryId: "b9233dd5-4125-320b-a4f8-5932b2960653"
+summary: "Verify installer sandbox execution and independently authenticate native\
+  \ dependencies before activation."
+content: "Use an isolated staging workspace with restricted filesystem reads and writes.\
+  \ Ordinary workspace-write permissions can expose unrelated private files. Test\
+  \ the effective [Codex permission profile](https://developers.openai.com/codex/permissions)\
+  \ through a synthetic provider that actually executes commands. Passing --sandbox\
+  \ overrides named profiles, and domain rules require the network proxy. On Windows,\
+  \ the legacy elevated sandbox rejected a restricted-read profile because it required\
+  \ root reads. [MXC](https://developers.openai.com/codex/windows/) successfully executed\
+  \ Node and npm while denying reads of synthetic private files. Test official downloads\
+  \ separately. Windows curl encountered a certificate revocation lookup failure,\
+  \ while Node's proxy-aware fetch succeeded with TLS verification enabled. Precreating\
+  \ the package directory and extracting only required release files avoided archive\
+  \ extraction errors. Promote only independently authenticated bytes into private\
+  \ storage. Verify portable runtime archives before extraction and exercise the native\
+  \ loader in a separate helper process, which releases Windows native file locks\
+  \ before replacement or cleanup."
+categories:
+- "workflow"
+- "prompts"
+origin:
+  ticketId: "CA-261220-YZGEES"
+  exchange: "9050a607-485a-490e-9a1d-7cb9cdfdbaf5"
+  source: "1a3da99d827b2aa0766c341eb982bd76a1eacccb"
+revision: "9050a607-485a-490e-9a1d-7cb9cdfdbaf5"
