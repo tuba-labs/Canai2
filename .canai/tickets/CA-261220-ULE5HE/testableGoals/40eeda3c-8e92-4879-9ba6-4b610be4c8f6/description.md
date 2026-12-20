@@ -1,0 +1,1 @@
+No Matrix installation endpoint, polling request, installer-specific restart operation, harness access mode or Codex sandbox configuration remains.

@@ -1,0 +1,1 @@
+The packaged application initializes the Trixnity encryption driver and creates a temporary encryption session on clean Windows x64 and Linux x64 environments without separately installed Matrix or Node.js tooling.

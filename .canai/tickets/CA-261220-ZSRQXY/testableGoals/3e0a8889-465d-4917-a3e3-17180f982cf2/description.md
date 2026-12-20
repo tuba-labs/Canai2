@@ -1,0 +1,1 @@
+A sender with access to exactly one room can authenticate and validate that room using password login, a dedicated access token or a saved session.

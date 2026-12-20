@@ -1,0 +1,1 @@
+A verification report identifies the native libraries actually packaged, the tested OS and CPU combinations and any unsupported or unverified combinations, including macOS and ARM.

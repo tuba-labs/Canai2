@@ -1,0 +1,1 @@
+Missing, replaced or corrupted encryption state blocks unsafe delivery and never causes silent identity regeneration or plaintext fallback.

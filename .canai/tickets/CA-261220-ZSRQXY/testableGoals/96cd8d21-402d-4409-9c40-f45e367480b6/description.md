@@ -1,0 +1,1 @@
+Failed reconnects leave the existing destination and session intact, and only newly created failed password-login sessions are retired.

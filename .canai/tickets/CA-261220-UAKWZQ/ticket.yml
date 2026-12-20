@@ -1,0 +1,21 @@
+id: "CA-261220-UAKWZQ"
+version: 3
+title: "Bundle Trixnity and Vodozemac with Canai for encrypted Matrix support on the\
+  \ JVM"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+created: "2026-12-20T16:03:11.0523361Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

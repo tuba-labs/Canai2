@@ -1,0 +1,1 @@
+Unsupported password login, incorrect credentials, sender or device mismatches, denied room access, unknown rooms, missing membership and insufficient posting rights produce appropriate safe feedback.

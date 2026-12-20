@@ -1,0 +1,1 @@
+Packaged Windows and Linux verification demonstrates authentication, encrypted delivery, restart recovery and replies without Node.js, npm or a separate Matrix client installation.

@@ -1,0 +1,1 @@
+Verification succeeds only for the current matching fingerprint, and stale decisions or changed keys cannot inherit trust.

@@ -1,0 +1,11 @@
+Make the embedded Trixnity integration the only Matrix implementation exposed and used by Canai. Remove all obsolete client and installation machinery so users and future developers encounter one clear Matrix workflow.
+
+Remove MatrixProcess and its JavaScript helpers, the Node.js encryption binding, native release manifests, SDK verification and promotion services, installation staging, installer prompts, installation results and exceptions, manual package fallback and obsolete runtime selection mechanisms. Include the portable Node.js distribution, probing, extraction, persisted executable selection and automatic installer retry functionality present in testing commit 8a77bd2.
+
+Remove Matrix-specific Codex sandbox configuration, network permissions, harness access modes, NodeTools request plumbing, restart admission operations and notices. Remove the installation controller, status and start endpoints, special error headers, polling, progress handling and installer-specific event hooks. Delete shared plumbing that becomes unused while preserving unrelated Codex, restart and notification behavior.
+
+Remove Local dependencies, Install with Codex, installation progress, retry-install guidance, related styling and scripts from settings. Keep the existing compact settings layout and preserve sender configuration, Connect, Reconnect, Review devices and Send test. Use the ui-design skill for settings changes.
+
+Remove obsolete installer and JavaScript tests, fixtures, environment switches, build references, comments, troubleshooting instructions and documentation. Preserve meaningful behavioral coverage through JVM tests. Rewrite Matrix setup and recovery documentation around the supported embedded client without retaining historical installation recipes or alternative-client instructions.
+
+Audit the tracked repository and built distribution for remnants. Existing generated installer artifacts must be inert and unnecessary. Keep cleanup confined to obsolete Matrix implementation and installation material. Preserve user credentials, device identities, encryption evidence, board sessions, notification history, unrelated Node.js tooling and general coding-agent functionality. Do not introduce permanent legacy client fallback or a second installation workflow.

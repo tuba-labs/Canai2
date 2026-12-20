@@ -1,0 +1,1 @@
+Browser checks cover Matrix configuration, validation failures, reconnect, device review and test delivery, including narrow layouts and switching between notification providers.

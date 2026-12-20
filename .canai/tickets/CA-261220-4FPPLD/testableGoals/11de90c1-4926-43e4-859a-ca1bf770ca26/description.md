@@ -1,0 +1,1 @@
+A managed sender retains its device identity and can reopen its encrypted state across application restarts.

@@ -1,0 +1,1 @@
+The full Maven verification suite passes, including architecture checks, and the remaining Matrix integration tests exercise the embedded implementation.

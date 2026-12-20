@@ -1,0 +1,7 @@
+Implement encrypted room discovery, recipient device synchronization, fingerprint review and room encryption using Trixnity and Vodozemac.
+
+Integrate with the existing Review devices, Refresh devices, verification, trust removal and Problems workflows. Keep the sender identity visible for comparison and preserve explicit trust decisions bound to the exact account, device and fingerprint. Refreshing the device list must never send a room message or automatically grant trust.
+
+Use the SDK’s supported encryption and session management facilities. Preserve the existing recipient protection guarantees, including blocking changed, missing, unverified or unusable devices and rechecking recipients before encrypted delivery. Ensure previously encrypted rooms remain protected even if later room-state information is incomplete or inconsistent.
+
+Investigate supported session rotation and recipient changes without weakening existing trust enforcement. Changing trust policy or relaxing verification for large rooms is outside scope. Limit synchronization to what notification delivery and device management require. Canai remains an outbound notification integration and must not begin processing chat messages or commands.

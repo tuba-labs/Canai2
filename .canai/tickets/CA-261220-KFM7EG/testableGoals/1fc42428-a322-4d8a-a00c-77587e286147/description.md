@@ -1,0 +1,1 @@
+An independently initialized recipient device can decrypt a notification produced through Trixnity, including after the sender store is reopened.

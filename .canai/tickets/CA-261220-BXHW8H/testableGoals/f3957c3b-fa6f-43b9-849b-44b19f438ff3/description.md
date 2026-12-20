@@ -1,0 +1,1 @@
+Rate limits and temporary network failures retry correctly, while authentication, trust and encryption failures prevent unsafe delivery.
