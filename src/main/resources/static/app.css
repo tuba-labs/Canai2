@@ -307,6 +307,18 @@ h1 {
 .active-release code { font-size: .86rem; }
 .active-release .ticket-feedback-actions { margin: 0; }
 .board-toolbar { justify-content: flex-start; }
+.board-filter:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .65rem;
+  margin-bottom: .75rem;
+}
+.board-filter label { font-weight: 650; }
+.board-filter .settings-control { flex: 1 1 16rem; max-width: 32rem; }
+#filter-hint { color: var(--muted); font-size: .93rem; }
+#filter-status { color: var(--green); font-weight: 600; }
+.board-filter:has([aria-invalid="true"]) #filter-status { color: var(--error); }
 .board-project-actions {
   display: flex;
   flex-wrap: wrap;

@@ -3,6 +3,7 @@ import { setupTestApproval } from "./test-approval.js";
 import { setupRunningToggle } from "./board-layout.js";
 import { updateProgressTitles } from "./board-progress.js";
 import { setupTicketSelection } from "./board-selection.js";
+import { setupTicketFilter } from "./board-filter.js";
 import { investigationColumn } from "./investigation-visibility.js";
 import { boardNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
@@ -10,7 +11,7 @@ import { setupSounds } from "./notification-sounds.js";
 const board = document.querySelector("main[data-board-id]");
 updateProgressTitles(board);
 const applyRunningVisibility = setupRunningToggle(board);
-const applyTicketSelection = setupTicketSelection(board);
+const applyTicketFilter = setupTicketFilter(board, setupTicketSelection(board));
 setupTestApproval(board, mutate);
 const column = investigationColumn(board);
 column.render(board);
@@ -61,10 +62,12 @@ function restoreCards(next) {
   }
 }
 
-function updateBoard(html) {
+async function updateBoard(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
-  if (frozen() || page.getElementById("restart-notice")?.dataset.instance !==
-      document.getElementById("restart-notice").dataset.instance) return;
+  const instance = page.getElementById("restart-notice")?.dataset.instance;
+  const currentInstance = () => !frozen() &&
+    instance === document.getElementById("restart-notice").dataset.instance;
+  if (!currentInstance()) return;
   const next = page.querySelector("main[data-board-id]");
   const regions = ["#board-overview", ".board-running", ".lanes"];
   if (next?.dataset.boardId !== board.dataset.boardId ||
@@ -75,8 +78,8 @@ function updateBoard(html) {
   }
 
   restoreCards(next);
+  if (!await applyTicketFilter(next, currentInstance)) return;
   applyRunningVisibility(next);
-  applyTicketSelection(next);
   const focused = document.activeElement.id;
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
@@ -116,7 +119,7 @@ async function refresh() {
     if (response.status === 204) {
       if (!frozen()) successfulRead();
     } else {
-      updateBoard(await response.text());
+      await updateBoard(await response.text());
     }
   } catch {
     warning.hidden = lastRead !== null && Date.now() - lastRead < 30000;

@@ -13,15 +13,17 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
-record BoardCard(TicketMetadata ticket, List<TicketMemoryCategoryDbo> categories,
+record BoardCard(TicketMetadata ticket, String description,
+                 List<TicketMemoryCategoryDbo> categories,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
                  boolean checkDependencies, TicketRepairView repair, Optional<String> mergeRetry) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
-    return new BoardCard(ticket, store.categories().list(ticket.id()), attention(store, ticket),
-        manual(store, ticket, estimator), ManualTestHookCoverage.tested(store, ticket),
-        needsCheck(store, ticket),
+    return new BoardCard(ticket, store.description(ticket.id()),
+        store.categories().list(ticket.id()), attention(store, ticket),
+        manual(store, ticket, estimator),
+        ManualTestHookCoverage.tested(store, ticket), needsCheck(store, ticket),
         TicketRepairView.read(store, ticket), new MergeRetries(store).progress(ticket));
   }
 

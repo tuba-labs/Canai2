@@ -1,5 +1,5 @@
 const selection = 'input[type="checkbox"][name="selected"]';
-const checkbox = selection + ":enabled";
+const checkbox = selection + ":enabled:not([data-board-card][hidden] *)";
 
 // Only To do keeps selection across edits. Tests and investigations use the displayed revision.
 function selectionKey(box) {
@@ -31,7 +31,7 @@ export function setupTicketSelection(board) {
     let restored = 0;
     for (const box of root.querySelectorAll(selection)) {
       box.hidden = false;
-      box.checked = !box.disabled && selected.has(selectionKey(box));
+      box.checked = box.matches(checkbox) && selected.has(selectionKey(box));
       if (box.checked) restored++;
     }
     if (restored !== selected.size) save(root);
@@ -63,7 +63,6 @@ export function setupTicketSelection(board) {
       event.preventDefault();
     }
   });
-  restore(board);
   return restore;
 }
 
