@@ -49,13 +49,19 @@
     <section th:replace="~{fragments/maintenance :: history}"></section>
   </th:block>
   <div id="ticket-dependencies" class="ticket-notice ticket-blockers" th:if="${dependencyDecision != null && !dependencyDecision.allowed()}">
-    <span th:text="${dependencyDecision.reason}"></span>
+    <span th:if="${dependencyDecision.review.isEmpty()}" th:text="${dependencyDecision.reason}"></span>
+    <th:block th:if="${dependencyDecision.review.isPresent()}">
+      <section th:replace="~{fragments/dependency-review :: review(${dependencyDecision.review.orElseThrow()})}"></section>
+    </th:block>
     <th:block th:if="${dependencyDecision.refreshRevision.isPresent()}">
       <p class="settings-note">Refresh preserves the previous checkout and starts a new attempt
         with the current testing changes.</p>
       <form th:replace="~{fragments/tickets :: refresh(${editorTicket}, ${dependencyDecision})}"></form>
     </th:block>
   </div>
+  <th:block th:if="${dependencyReviews != null && !dependencyReviews.isEmpty()}">
+    <details th:replace="~{fragments/dependency-review :: history}"></details>
+  </th:block>
   <form id="ticket-editor" class="settings-shell settings-pane settings-editor"
         method="post" enctype="multipart/form-data"
         th:classappend="${writeProtected == true ? 'ticket-editor-readonly' : null}"

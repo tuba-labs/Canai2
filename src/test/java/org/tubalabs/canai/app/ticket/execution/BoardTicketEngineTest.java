@@ -119,6 +119,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo.Choice;
 import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -594,18 +595,21 @@ class BoardTicketEngineTest {
     final TicketId a = dependent(store, "Base", true);
     final TicketId b = dependent(store, "Feature", true, a);
     verified(store, a, HEAD);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     when(harness.start(any())).thenReturn(completed("invalid"), completed(QUESTION));
     run(next(""));
     final UUID failed = store.blocker(b).orElseThrow().reference();
     store.retryInvalidReply(b, store.metadata(b).version(), failed);
     final TicketWorkCandidate retry = next("");
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(false);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.MISSING);
     run(retry);
     assertThat(store.currentRetry(b).orElseThrow().id()).isEqualTo(failed);
     assertThat(store.leases().current(b)).isEmpty();
     verify(harness, times(1)).start(any());
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     run(next(""));
     assertThat(store.input().current(b)).isPresent();
     verify(harness, times(2)).start(any());
@@ -2588,9 +2592,10 @@ class BoardTicketEngineTest {
     final String left = "2".repeat(40);
     final String right = "3".repeat(40);
     final TicketDbo tested = verified(store, a, foundation);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(foundation))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(foundation)))
+        .thenReturn(Membership.RETAINED);
     assertThat(eligible()).containsExactlyInAnyOrder(b, sibling, unrelated);
-    verify(merges, times(1)).retains(any(), eq(BASE), eq(SOURCE), eq(foundation));
+    verify(merges, times(1)).testing(any(), eq(BASE), eq(SOURCE), eq(foundation));
     store.tickets().saveTicket(tested.toBuilder().status(TicketStatus.DONE).build());
     tickets.refresh(board);
     final TicketWorkCandidate candidate = queue.scan(settings.loadScheduling(), Instant.now(),
@@ -2602,13 +2607,16 @@ class BoardTicketEngineTest {
     assertThat(store.input().current(b)).isPresent();
     assertThat(eligible()).containsExactlyInAnyOrder(sibling, unrelated);
     verified(store, sibling, right);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(right))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(right)))
+        .thenReturn(Membership.RETAINED);
     assertThat(eligible()).containsExactly(unrelated);
     verified(store, b, left);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(left))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(left)))
+        .thenReturn(Membership.RETAINED);
     assertThat(eligible()).containsExactlyInAnyOrder(join, unrelated);
 
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(foundation))).thenReturn(false);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(foundation)))
+        .thenReturn(Membership.MISSING);
     assertThat(eligible()).containsExactly(unrelated);
     assertThat(dependencies.snapshot(board, store).check(store.metadata(join)).reason())
         .contains(a.value(), "reverted");
@@ -2621,12 +2629,14 @@ class BoardTicketEngineTest {
     final TicketId base = dependent(store, "Base", true);
     final TicketId child = dependent(store, "Child", true, base);
     verified(store, base, HEAD);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     final TicketGitRepoStorage view = store.display();
     assertThat(dependencies.display(board, view).forCard(view.metadata(child)).allowed()).isFalse();
-    verify(merges, never()).retains(any(), any(), any(), any());
+    verify(merges, never()).testing(any(), any(), any(), any());
     dependencies.verifyForDisplay(board, store);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(false);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.MISSING);
     assertThat(dependencies.display(board, view).forCard(view.metadata(child)).allowed()).isTrue();
     assertThat(dependencies.snapshot(board, store).check(store.metadata(child)).allowed()).isFalse();
     dependencies.verifyForDisplay(board, store);
@@ -2695,7 +2705,8 @@ class BoardTicketEngineTest {
     final TicketId unrelated = dependent(store, "Independent", true);
     assertThat(eligible()).containsExactlyInAnyOrder(base, unrelated);
     verified(store, base, HEAD);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     final TicketWorkCandidate urgent = next("");
     assertThat(urgent.ticket().id()).isEqualTo(child);
     final TicketLeaseDbo lease = workflow.claim(urgent, UUID.randomUUID()).orElseThrow();
@@ -2716,7 +2727,8 @@ class BoardTicketEngineTest {
     final TicketId a = dependent(store, "Foundation", false);
     final TicketId b = dependent(store, "Design", false, a);
     final TicketDbo tested = verified(store, a, HEAD);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     final TicketWorkCandidate scanned = next("");
     final UUID goal = store.goals().add(a, 0, "human", "Works").id();
     store.testResponses().record(a, goal, 1, "human", TestResult.FAILED, "Broken");
@@ -2785,7 +2797,8 @@ class BoardTicketEngineTest {
     final String unrelated = "1".repeat(40);
     when(sync.refresh(any(), any(), anyString(), anyString()))
         .thenReturn(new Heads(Optional.of(unrelated), Optional.of(DEPLOYMENT)));
-    when(merges.retains(any(), eq(unrelated), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(unrelated), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     final TicketGitRepoStorage reopened = new TicketGitRepoStorage(store.checkout(),
         new IdGenerator(), Clock.systemUTC(), () -> settings.loadTicketDefaults(board));
     assertThat(dependencies.snapshot(board, reopened).check(reopened.metadata(id)).reason())
@@ -2800,7 +2813,8 @@ class BoardTicketEngineTest {
         .refreshRevision().orElseThrow();
     final String correction = "2".repeat(40);
     verified(store, base, correction);
-    when(merges.retains(any(), eq(unrelated), eq(SOURCE), eq(correction))).thenReturn(true);
+    when(merges.testing(any(), eq(unrelated), eq(SOURCE), eq(correction)))
+        .thenReturn(Membership.RETAINED);
     when(merges.inspect(any(), any(), eq(SOURCE), eq(correction))).thenReturn(Membership.OUTDATED);
     assertThat(eligible()).isEmpty();
     assertThat(eligible()).isEmpty();
@@ -2912,10 +2926,172 @@ class BoardTicketEngineTest {
     assertThat(eligible()).containsExactly(id);
   }
 
+  private static final Membership DISPUTED = new Membership(Membership.Status.AMBIGUOUS,
+      "DeviceTokenRejected.kt\nRequestDeclined.kt",
+      "+class DeviceTokenRejected : RequestDeclined()");
+  private static final String FOUNDATION = "1".repeat(40);
+  private static final String INTERMEDIATE = "2".repeat(40);
+
+  private TicketId stranded(TicketGitRepoStorage store) throws IOException {
+    final TicketId base = dependent(store, "CA-261220-4FPPLD", true);
+    final TicketId parent = dependent(store, "Intervening prerequisite", true, base);
+    final TicketId id = dependent(store, "CA-261220-BXHW8H", true, parent);
+    verified(store, base, FOUNDATION);
+    verified(store, parent, INTERMEDIATE);
+    when(merges.testing(any(), any(), any(), any()))
+        .thenReturn(Membership.RETAINED);
+    when(merges.inspect(any(), any(), any(), any())).thenReturn(Membership.RETAINED);
+    when(merges.inspect(any(), any(), any(), eq(FOUNDATION))).thenAnswer(call -> {
+      final GitTicketWorkspace.Pin pin = call.getArgument(1);
+      return pin.revision().equals(SOURCE) || pin.revision().equals(HEAD)
+          ? DISPUTED : Membership.RETAINED;
+    });
+    when(git.published(any(), any(), any(), eq(SOURCE))).thenReturn(true);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    run(next(""));
+    final TicketMergeDbo checkpoint = store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow();
+    assertThat(checkpoint.source()).isEqualTo(SOURCE);
+    assertThat(checkpoint.inputs()).isEmpty();
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MERGING);
+    assertThat(eligible()).isEmpty();
+    assertThat(store.prompts().history(id)).hasSize(1);
+    when(git.pins(any(), any(), any(), any()))
+        .thenReturn(List.of(new GitTicketWorkspace.Pin(home, SOURCE)));
+    return id;
+  }
+
+  @Test
+  void approvesBxhw8hOnceAndRecognizesPublishedChangeForUle5he() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = stranded(store);
+    final long version = store.metadata(id).version();
+    dependencies.verifyForDisplay(board, store);
+    final DependencyReview review = dependencies.display(board, store.display())
+        .forCard(store.metadata(id)).review().orElseThrow();
+    assertThat(review.reviewed()).isEqualTo(SOURCE);
+    assertThat(review.verified()).isEqualTo(FOUNDATION);
+    assertThat(review.correctable()).isTrue();
+    dependencies.review(board, store, id, version, review.revision(), Choice.APPROVE, "Moved");
+    assertThatThrownBy(() -> dependencies.review(board, store, id, version, review.revision(),
+        Choice.CORRECT, "Late")).isInstanceOf(TicketOptimisticLockingException.class);
+    when(merges.includes(any(), eq(HEAD), eq(SOURCE))).thenReturn(true);
+    run(next(""));
+    verify(merges).verify(any(), any(), any(), eq(List.of()));
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.tested(id, 1).orElseThrow().source()).isEqualTo(SOURCE);
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE);
+    final TicketId later = dependent(store, "CA-261220-ULE5HE", true, id);
+    final String unrelated = "4".repeat(40);
+    when(sync.refresh(any(), any(), anyString(), anyString()))
+        .thenReturn(new Heads(Optional.of(unrelated), Optional.of(DEPLOYMENT)));
+    when(merges.testing(any(), eq(unrelated), any(), eq(FOUNDATION))).thenReturn(DISPUTED);
+    when(merges.includes(any(), eq(unrelated), eq(SOURCE))).thenReturn(true);
+    final TicketGitRepoStorage reopened = new TicketGitRepoStorage(store.checkout(),
+        new IdGenerator(), Clock.systemUTC(), () -> settings.loadTicketDefaults(board));
+    assertThat(reopened.reviews().history(id)).singleElement().satisfies(item -> {
+      assertThat(item.diff()).isEqualTo(DISPUTED.diff());
+      assertThat(item.feedback()).isEqualTo("Moved");
+    });
+    assertThat(dependencies.snapshot(board, reopened).check(reopened.metadata(later)).allowed())
+        .isTrue();
+    when(merges.testing(any(), eq(unrelated), any(), eq(FOUNDATION))).thenReturn(
+        new Membership(Membership.Status.AMBIGUOUS, DISPUTED.files(), "Changed destination"));
+    assertThat(dependencies.snapshot(board, reopened).check(reopened.metadata(later)).review())
+        .isPresent();
+    when(merges.testing(any(), eq(unrelated), any(), eq(FOUNDATION)))
+        .thenReturn(Membership.MISSING);
+    final DependencyGate.Decision rollback =
+        dependencies.snapshot(board, reopened).check(reopened.metadata(later));
+    assertThat(rollback.review()).isEmpty();
+    assertThat(rollback.reason()).contains("reverted");
+  }
+
+  @Test
+  void returnsThePreservedWorkWithFeedbackAndRechecksBeforePublication() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = stranded(store);
+    final DependencyReview review = dependencies.snapshot(board, store).check(store.metadata(id))
+        .review().orElseThrow();
+    dependencies.review(board, store, id, store.metadata(id).version(), review.revision(),
+        Choice.CORRECT, "Restore the rejection handling");
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    when(git.open(any(), any(), any(), any(), eq(false))).thenAnswer(call ->
+        new Checkout(call.getArgument(1), call.getArgument(2), SOURCE, BASE));
+    when(harness.start(any())).thenReturn(completed(EMPTY));
+    run(next(""));
+    final List<TicketPromptExchange> exchanges = store.prompts().history(id);
+    assertThat(exchanges).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME);
+    assertThat(store.prompts().find(id, exchanges.getLast().request().id()).orElseThrow().message())
+        .contains(SOURCE, FOUNDATION, "Restore the rejection handling", "RequestDeclined.kt");
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(id)).review()).isPresent();
+    verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
+  void conflictingReviewsConsumeOneComparisonOnlyOnce() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = stranded(store);
+    final long version = store.metadata(id).version();
+    final UUID revision = dependencies.snapshot(board, store).check(store.metadata(id))
+        .review().orElseThrow().revision();
+    final CountDownLatch start = new CountDownLatch(1);
+    final List<Future<Boolean>> outcomes = new ArrayList<>();
+    try (final ExecutorService pool = Executors.newFixedThreadPool(2)) {
+      for (final Choice choice : Choice.values()) {
+        outcomes.add(pool.submit(() -> {
+          start.await();
+          try {
+            dependencies.review(board, store, id, version, revision, choice, "Review");
+            return true;
+          } catch (final TicketOptimisticLockingException stale) {
+            return false;
+          }
+        }));
+      }
+      start.countDown();
+      assertThat(List.of(outcomes.getFirst().get(), outcomes.getLast().get()))
+          .containsExactlyInAnyOrder(true, false);
+    }
+    assertThat(store.reviews().history(id)).hasSize(1);
+    assertThat(eligible()).containsExactly(id);
+  }
+
+  @Test
+  void refusesChangedCheckoutUnavailableEvidenceAndFailedTestsDuringReview() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = stranded(store);
+    final long version = store.metadata(id).version();
+    final DependencyReview review = dependencies.snapshot(board, store).check(store.metadata(id))
+        .review().orElseThrow();
+    when(git.pins(any(), any(), any(), any()))
+        .thenReturn(List.of(new GitTicketWorkspace.Pin(home, "4".repeat(40))));
+    assertThatThrownBy(() -> dependencies.review(board, store, id, version, review.revision(),
+        Choice.APPROVE, "")).isInstanceOf(TicketOptimisticLockingException.class);
+    when(git.pins(any(), any(), any(), any()))
+        .thenReturn(List.of(new GitTicketWorkspace.Pin(home, SOURCE)));
+    when(merges.testing(any(), any(), any(), eq(FOUNDATION))).thenReturn(Membership.UNAVAILABLE);
+    assertThatThrownBy(() -> dependencies.review(board, store, id, version, review.revision(),
+        Choice.CORRECT, "")).isInstanceOf(TicketOptimisticLockingException.class);
+    when(merges.testing(any(), any(), any(), eq(FOUNDATION)))
+        .thenReturn(Membership.RETAINED);
+    final TicketId base = review.prerequisite();
+    final UUID goal = store.goals().add(base, 0, "human", "Valid").id();
+    store.testResponses().record(base, goal, 1, "human", TestResult.FAILED, "Not working");
+    assertThatThrownBy(() -> dependencies.review(board, store, id, version, review.revision(),
+        Choice.APPROVE, "")).isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.reviews().history(id)).isEmpty();
+  }
+
   private TicketDbo staleCheckout(TicketGitRepoStorage store, TicketId base) {
     final TicketId id = dependent(store, "Implementation", true, base);
     verified(store, base, HEAD);
-    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    when(merges.testing(any(), eq(BASE), eq(SOURCE), eq(HEAD)))
+        .thenReturn(Membership.RETAINED);
     when(git.pins(any(), any(), any(), any())).thenReturn(
         List.of(new GitTicketWorkspace.Pin(home, DEPLOYMENT)));
     when(merges.inspect(any(), any(), eq(SOURCE), eq(HEAD))).thenReturn(Membership.OUTDATED);

@@ -16,6 +16,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -46,12 +47,16 @@ class TicketImplementation {
     final Optional<UUID> rework = checkout.reworkTarget().flatMap(target -> execution.store()
         .merges().find(ticket.id(), TicketMergeDbo.key(ticket.id()))
         .flatMap(TicketMergeDbo::reworkExchange));
-    final boolean resuming = rework.isPresent() || ticket.responseVersion() > 0
-        || TicketStepHistory.hasAttempts(execution, ticket);
+    final Optional<DependencyReviewDbo> review =
+        execution.store().reviews().correction(ticket.id());
+    final boolean resuming = review.isPresent() || rework.isPresent()
+        || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder().progress(history.progress(execution, ticket))
         .targetRef(checkout.reworkTarget())
-        .reason(rework.flatMap(id -> execution.store().executionExplanation(ticket.id(), id)))
+        .reason(review.map(DependencyReviewDbo::correction)
+            .or(() -> rework.flatMap(id ->
+                execution.store().executionExplanation(ticket.id(), id))))
         .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .sourceRef(Optional.of(checkout.head()))
         .build();

@@ -812,6 +812,45 @@ h1 {
 .ticket-card-header h3 a:hover { text-decoration: underline; }
 .ticket-card-header h1 { overflow-wrap: anywhere; }
 .ticket-blockers { overflow-wrap: anywhere; }
+#ticket-dependencies { scroll-margin-block-start: 4rem; }
+.dependency-review { color: var(--ink); overflow-wrap: anywhere; }
+details.dependency-review { margin-block: .6rem; }
+.dependency-review summary { cursor: pointer; color: var(--green); }
+.dependency-review h2 { margin-bottom: .25rem; font-size: 1.15rem; }
+.dependency-review dl {
+  display: grid;
+  grid-template-columns: var(--settings-label-width) minmax(0, 1fr);
+  gap: .2rem var(--settings-gap);
+  margin-block: .6rem;
+}
+.dependency-review dt { color: var(--muted); }
+.dependency-review dd { margin: 0; white-space: pre-wrap; }
+.dependency-review pre {
+  max-height: 35vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: .95rem/1.5 Consolas, monospace;
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+  padding: .6rem;
+  margin: .5rem 0;
+}
+.dependency-review textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--control-line);
+  border-radius: .35rem;
+  font: inherit;
+  padding: .4rem;
+  resize: vertical;
+}
+.dependency-review .settings-note { margin-top: .5rem; text-align: end; }
+.dependency-review .ticket-registration-buttons { margin-top: .5rem; }
+@media (max-width: 36rem) {
+  .dependency-review dl { grid-template-columns: minmax(0, 1fr); }
+  .dependency-review button { width: 100%; justify-content: center; }
+  .dependency-review .settings-note { text-align: start; }
+}
 .ticket-blockers ul { margin: .2rem 0; padding-left: 1.1rem; }
 .ticket-blockers li + li { margin-top: .25rem; }
 .selection-menu, .ticket-priority-menu { position: relative; flex: none; }

@@ -34,13 +34,18 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
+import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo.Choice;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.GitMerges.Membership;
+import org.tubalabs.canai.integration.git.GitMerges.Membership.Status;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
+import org.tubalabs.canai.integration.git.GitTicketWorkspace.Pin;
 
 @Component
 @RequiredArgsConstructor
@@ -73,12 +78,13 @@ public final class DependencyGate {
     latest.put(view.checkout(), new Proofs(Map.copyOf(scan.evidence), Map.copyOf(scan.checkouts)));
   }
 
-  private record Proofs(Map<TicketMergeDbo, String> evidence, Map<TicketMetadata, Checkout> pins) {
+  private record Proofs(Map<TicketMergeDbo, Membership> evidence,
+                        Map<TicketMetadata, Checkout> pins) {
     static final Proofs EMPTY = new Proofs(Map.of(), Map.of());
   }
 
   private record Checkout(Map<TicketId, TicketMergeDbo> required, List<TicketRefreshDbo> history,
-                          Decision result) {
+                          List<DependencyReviewDbo> reviews, Decision result) {
   }
 
   public Snapshot snapshot(BoardBaseDbo board, TicketGitRepoStorage store) {
@@ -88,6 +94,27 @@ public final class DependencyGate {
   boolean allows(TicketExecution execution) {
     return snapshot(execution.board(), execution.store())
         .check(execution.ticket().metadata()).allowed();
+  }
+
+  public void review(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
+      UUID revision, Choice choice, String feedback) throws IOException {
+    synchronized (store.dependencies()) {
+      final Instant cutoff = Instant.now()
+          .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
+      store.readConsistently(id, () -> {
+        final TicketMetadata ticket = store.metadata(id);
+        if (ticket.version() != version || !store.leases().idle(id, cutoff)) {
+          throw new TicketOptimisticLockingException("Ticket changed or busy. Reopen the review.");
+        }
+        final DependencyReview review = snapshot(board, store).check(ticket).review()
+            .filter(item -> item.revision().equals(revision))
+            .filter(item -> choice == Choice.APPROVE || item.correctable())
+            .orElseThrow(() -> new TicketOptimisticLockingException(
+                "Prerequisite or checkout changed. Review the current changes."));
+        store.reviews().record(review.decide(ticket, store.timeLog().now(), choice, feedback));
+        return null;
+      });
+    }
   }
 
   public void refresh(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
@@ -127,7 +154,11 @@ public final class DependencyGate {
   }
 
   public record Decision(String reason, State state, List<Blocker> blockers,
-                         Optional<UUID> refreshRevision) {
+                         Optional<UUID> refreshRevision, Optional<DependencyReview> review) {
+    Decision(String reason, State state, List<Blocker> blockers, Optional<UUID> refreshRevision) {
+      this(reason, state, blockers, refreshRevision, Optional.empty());
+    }
+
     public enum State {
       ALLOWED, WAITING, MANUAL, REFRESH, AUTOMATIC
     }
@@ -159,7 +190,7 @@ public final class DependencyGate {
     private final BoardBaseDbo board;
     private final TicketGitRepoStorage store;
     private final Proofs cached;
-    private final Map<TicketMergeDbo, String> evidence = new HashMap<>();
+    private final Map<TicketMergeDbo, Membership> evidence = new HashMap<>();
     private final Map<TicketMetadata, Checkout> checkouts = new HashMap<>();
     private final Map<TicketId, Map<TicketId, TicketMergeDbo>> verified = new HashMap<>();
     private final Map<TicketId, Waiting> blocked = new HashMap<>();
@@ -216,8 +247,13 @@ public final class DependencyGate {
               first.needsInput() ? State.MANUAL : State.WAITING, List.copyOf(blockers),
               Optional.empty());
         }
+        final boolean disputed = required.values().stream()
+            .anyMatch(change -> evidence.get(change).status() == Status.AMBIGUOUS);
+        if (disputed && ticket.type() != TicketType.IMPLEMENTATION) {
+          return new Decision("Review prerequisite changes on testing.", State.MANUAL);
+        }
         if (!required.isEmpty() && ticket.type() == TicketType.IMPLEMENTATION
-            && ticket.status() == TicketStatus.RUNNING) {
+            && (ticket.status() == TicketStatus.RUNNING || disputed)) {
           return checkCheckout(ticket, required);
         }
         return new Decision("", State.ALLOWED);
@@ -244,14 +280,15 @@ public final class DependencyGate {
     private Decision checkCheckout(TicketMetadata ticket, Map<TicketId, TicketMergeDbo> required) {
       // Reserving and failing a refresh leave the ticket version unchanged.
       final List<TicketRefreshDbo> history = store.refreshes().history(ticket.id());
+      final List<DependencyReviewDbo> reviews = store.reviews().history(ticket.id());
       if (cached != null) {
         final Checkout proof = cached.pins().get(ticket);
         return proof != null && proof.required().equals(required) && proof.history().equals(history)
-            ? proof.result() : new Decision("Checking the ticket checkout against testing.",
-                State.WAITING);
+            && proof.reviews().equals(reviews) ? proof.result()
+            : new Decision("Checking the ticket checkout against testing.", State.WAITING);
       }
       final Decision result = verifyCheckout(ticket, List.copyOf(required.values()), history);
-      checkouts.put(ticket, new Checkout(Map.copyOf(required), history, result));
+      checkouts.put(ticket, new Checkout(Map.copyOf(required), history, reviews, result));
       return result;
     }
 
@@ -272,7 +309,12 @@ public final class DependencyGate {
 
     public String reason(TicketId target) {
       try {
-        verify(target, new HashSet<>());
+        final Map<TicketId, TicketMergeDbo> closure = verify(target, new HashSet<>());
+        for (final TicketMergeDbo merge : closure.values()) {
+          if (evidence.get(merge).status() == Status.AMBIGUOUS) {
+            return merge.ticketId() + " changes need review.";
+          }
+        }
         return store.metadata(target).type() == TicketType.MAINTENANCE
             ? "Maintenance accepted" : "Verified on testing";
       } catch (final Waiting wait) {
@@ -327,35 +369,43 @@ public final class DependencyGate {
       if (cached != null && !cached.evidence().containsKey(merge)) {
         throw new Waiting(target, "checking the change on testing.", false);
       }
-      final String issue = cached == null ? verifyTesting(merge) : cached.evidence().get(merge);
-      evidence.put(merge, issue);
-      if (!issue.isEmpty()) {
-        throw new Waiting(target, issue);
+      final Membership result = cached == null
+          ? verifyTesting(merge) : cached.evidence().get(merge);
+      evidence.put(merge, result);
+      if (result.status() != Status.RETAINED && result.status() != Status.AMBIGUOUS) {
+        throw new Waiting(target, DependencyVerification.failure(result, "testing"));
       }
       return merge;
     }
 
-    private String verifyTesting(TicketMergeDbo merge) {
+    private Membership verifyTesting(TicketMergeDbo merge) {
       final Optional<Source> tip = source();
       if (tip.isEmpty()) {
-        return "cannot fetch testing. Check branch settings and access.";
+        return Membership.UNAVAILABLE;
       }
       try {
         if (!tip.get().branches().testingBranch().orElseThrow()
-            .equals(merge.inputs().orElseThrow().targetBranch())
-            || !git.retains(boards.sourceCheckoutDirectory(board), tip.get().commit(),
-                merge.inputs().orElseThrow().target(), merge.verified().orElseThrow())) {
-          return "testing change missing or reverted. Review and restore it.";
+            .equals(merge.inputs().orElseThrow().targetBranch())) {
+          return Membership.INVALID;
         }
-        return "";
+        final Path repo = boards.sourceCheckoutDirectory(board);
+        final String head = tip.get().commit();
+        final Membership result = git.testing(repo, head, merge.inputs().orElseThrow().target(),
+            merge.verified().orElseThrow());
+        if (result.status() == Status.AMBIGUOUS && new DependencyVerification(store, git, repo,
+            evidence).approved(Pin.testing(repo, head), merge, result)) {
+          return Membership.RETAINED;
+        }
+        return result;
       } catch (final IOException | GitCheckoutException failure) {
-        return "testing verification inconclusive. Check Git access, history and the "
-            + "prerequisite diff.";
+        return Membership.FAILED;
       }
     }
 
     private DependencyCheckout checkout(TicketMetadata ticket) throws IOException {
-      return new DependencyCheckout(store, git, workspace, boards.sourceCheckoutDirectory(board),
+      final Path repo = boards.sourceCheckoutDirectory(board);
+      return new DependencyCheckout(store, new DependencyVerification(store, git, repo, evidence),
+          workspace, repo,
           TicketWorkspace.directory(runtime, board, ticket.id()));
     }
   }

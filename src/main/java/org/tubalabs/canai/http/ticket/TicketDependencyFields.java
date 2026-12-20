@@ -56,6 +56,7 @@ final class TicketDependencyFields {
         }
       }
       if (owner != null) {
+        view.addObject("dependencyReviews", store.reviews().history(owner.id()).reversed());
         if (activity.filter(engine -> engine.activeTickets(board.id()).contains(owner.id()))
             .isEmpty()) {
           view.addObject("dependencyDecision", snapshot.forCard(owner));
