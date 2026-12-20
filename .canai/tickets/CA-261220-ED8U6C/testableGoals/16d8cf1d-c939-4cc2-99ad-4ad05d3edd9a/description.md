@@ -1,0 +1,1 @@
+The BXHW8H exception relocation scenario proceeds through ordinary merge and manual testing without dependency review.

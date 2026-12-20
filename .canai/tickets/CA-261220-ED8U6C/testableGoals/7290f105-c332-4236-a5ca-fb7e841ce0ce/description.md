@@ -1,0 +1,1 @@
+An external content-only revert that retains the verified prerequisite commit in Git history does not trigger prerequisite replay or block scheduling solely because of changed contents.

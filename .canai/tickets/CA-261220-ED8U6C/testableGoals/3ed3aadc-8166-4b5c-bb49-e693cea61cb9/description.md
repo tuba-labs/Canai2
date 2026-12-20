@@ -1,0 +1,1 @@
+Scheduling, board reporting and publication perform no prerequisite patch replay, file relocation detection or declaration matching.
