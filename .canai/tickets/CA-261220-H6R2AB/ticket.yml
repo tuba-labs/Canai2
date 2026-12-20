@@ -1,0 +1,22 @@
+id: "CA-261220-H6R2AB"
+version: 2
+title: "The data posted to matrix etc should be more visual"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T21:44:28.7729745Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
