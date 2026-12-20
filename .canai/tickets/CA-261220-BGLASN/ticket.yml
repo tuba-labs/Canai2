@@ -1,5 +1,5 @@
 id: "CA-261220-BGLASN"
-version: 4
+version: 5
 title: "Fix false prerequisite failures after refactoring and allow reviewed recovery\
   \ of blocked tickets"
 priority: "MEDIUM"
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T18:21:57.6844469Z"
 responseVersion: 0

@@ -1,0 +1,20 @@
+ticketId: "CA-261220-BGLASN"
+id: "360fad0e-1ef3-4670-9f54-b6518444d23c"
+successfullyCalled: true
+timestamp: "2026-12-20T18:57:13.5127756Z"
+tokenUse:
+  inputTokens: 92107
+  cachedInputTokens: 74862
+  outputTokens: 427
+sessionId: "01a294d0-5acd-7f23-849d-de44848f951f"
+timing:
+  elapsedMs: 21405
+  testMs: 0
+  commandMs: 875
+  modelMs: 15695
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.18498480"
