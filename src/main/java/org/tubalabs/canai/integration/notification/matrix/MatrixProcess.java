@@ -8,16 +8,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceException;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceStorage;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixNodeSelection;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
@@ -29,28 +30,28 @@ final class MatrixProcess implements MatrixClient, MatrixDiscovery, MatrixSdkVer
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
   private final MatrixNodeSelection selection;
-  private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
 
   @Override
   public Response submit(Request request) {
-    if (request.managed()) {
-      // MatrixSessions holds this device's lock through process shutdown.
-      return run(request.directory().orElseThrow(), request);
-    }
-    final int hash = request.destination().device().toLowerCase(Locale.ROOT).hashCode();
-    final ReentrantLock lock = locks.get(Math.floorMod(hash, locks.size()));
-    lock.lock();
-    try {
-      return run(runtime.path().resolve("notifications/matrix"), request);
-    } finally {
-      lock.unlock();
-    }
+    return guarded(request.directory(), request.destination(), request);
   }
 
   @Override
   public DeliveryFeedback refresh(Path directory, MatrixAddress destination) {
-    final Response result = run(directory, new Review(destination, true, true));
+    final Response result = guarded(Optional.of(directory), destination,
+        new Review(destination, true, true));
     return DeliveryFeedback.valueOf(result.code());
+  }
+
+  private Response guarded(Optional<Path> session, MatrixAddress address, Object request) {
+    try {
+      return new MatrixDeviceStorage(runtime, json).legacy(session, address, () ->
+          run(session.orElseGet(() -> runtime.path().resolve("notifications/matrix")), request));
+    } catch (final MatrixDeviceException rejected) {
+      return new Response(rejected.getFeedback().name(), null, rejected.getRetryAt());
+    } catch (final IOException unavailable) {
+      return Response.failure(DeliveryFeedback.MATRIX_STORAGE);
+    }
   }
 
   private record Review(MatrixAddress destination, boolean managed, boolean review) {

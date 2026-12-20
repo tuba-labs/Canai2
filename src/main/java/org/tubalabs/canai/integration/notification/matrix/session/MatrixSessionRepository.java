@@ -26,12 +26,16 @@ final class MatrixSessionRepository {
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
 
+  MatrixDeviceStorage devices() {
+    return new MatrixDeviceStorage(runtime, json);
+  }
+
   synchronized Path prepare(String board) throws IOException {
     return new MatrixDirectory(runtime.path(), board, true).matrixRoot();
   }
 
   MatrixRoomState rooms(MatrixSessionDbo row) throws IOException {
-    return new MatrixRoomState(new MatrixDirectory(runtime.path(), row.board(), false), row);
+    return new MatrixDirectory(runtime.path(), row.board(), false).rooms(row);
   }
 
   MatrixReview review(MatrixSessionDbo row, String room) throws IOException {

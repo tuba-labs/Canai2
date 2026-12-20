@@ -20,6 +20,38 @@ private to the service account that allows native code to load. Retry in a new
 JVM. Windows can retain temporary DLLs after the JVM exits. Normal Canai
 startup does not initialize the driver.
 
+## Persistent senders
+
+The JVM adapter's `TrixnityDevices.use` opens one bot for a managed or manual
+destination, including an inherited manual destination. Use the client only
+inside the callback. The device lock covers opening, the operation, pending
+store transactions and client shutdown. The existing notification and review
+transports still use the Node helper. Neither implementation opens the
+other's encryption store.
+
+The profile remains the source of the token, passphrase, trust decisions
+and plain room permissions. Under `notifications/matrix`, the JVM client
+keeps a device binding beside the profile and two alternating encrypted
+checkpoints in `state-<device>`. Each checkpoint includes the Trixnity
+account, sync cursor, Olm keys and sessions, Megolm sessions, replay
+indices and cached device keys. Authentication, media, timelines and
+outgoing messages are excluded. The private `identities` directory binds
+each sender to its owning profile, both public keys and the last committed
+checkpoint. A failed integrity check stops the operation. Never substitute
+the other checkpoint or recreate missing files by hand.
+
+The [Rust Node binding](https://matrix-org.github.io/matrix-rust-sdk-crypto-nodejs/classes/OlmMachine.html)
+exports room keys and cross-signing secrets. Neither provides the original
+Olm device account with its active sessions and sync position. No supported
+import of the Rust SQLite database was found in the
+[Trixnity 5.13.0 client](https://repo.maven.apache.org/maven2/de/connect2x/trixnity/trixnity-client-jvm/5.13.0/).
+Keep the original files and follow the [reconnect steps](matrix.md#operation-and-recovery)
+when changing clients.
+
+For an offline restart check run
+`./mvnw -Pautomated-integration '-Dtest=MatrixDeviceStorageTest' test`.
+It uses a fixture homeserver with the bundled client and native driver.
+
 ## Distribution and scope
 
 The Java adapter loads Trixnity's bot modules and Vodozemac driver in a local

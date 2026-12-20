@@ -7,21 +7,27 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import lombok.RequiredArgsConstructor;
 
 /** Share state.cjs's permanent encryption marker, including before the first delivery. */
 @RequiredArgsConstructor
 final class MatrixRoomState {
-  private final MatrixDirectory directory;
-  private final MatrixSessionDbo row;
+  private final MatrixStorage storage;
+  private final Path root;
+  private final String device;
+
+  private Path state(boolean create) throws IOException {
+    return storage.child(root.resolve("state-" + device), create);
+  }
+
+  private String receipt(String room) {
+    return "encrypted-" + (root.equals(storage.root()) ? device + "-" : "") + key(room);
+  }
 
   boolean encrypted(String room) throws IOException {
     final String marker = "encrypted-" + key(room);
-    return exists(directory.session(row.id(), false).resolve(marker))
-        || exists(directory.deviceState(row, false).resolve(marker))
+    return exists(root.resolve(receipt(room)))
+        || exists(state(false).resolve(marker))
         || exists(inventory(room));
   }
 
@@ -29,21 +35,20 @@ final class MatrixRoomState {
     if (Files.notExists(path, NOFOLLOW_LINKS)) {
       return false;
     }
-    directory.checkFile(path);
+    storage.checkFile(path);
     return true;
   }
 
   void remember(String room) throws IOException {
-    final String marker = "encrypted-" + key(room);
-    remember(directory.session(row.id(), false), marker);
-    remember(directory.deviceState(row, true), marker);
+    remember(root, receipt(room));
+    remember(state(true), "encrypted-" + key(room));
   }
 
   private void remember(Path root, String marker) throws IOException {
     if (!exists(root.resolve(marker))) {
       final Path temp = Files.createTempFile(root, ".encrypted-", ".tmp");
       try {
-        directory.checkFile(temp);
+        storage.checkFile(temp);
         Files.writeString(temp, "true", NOFOLLOW_LINKS);
         Files.move(temp, root.resolve(marker), ATOMIC_MOVE);
       } finally {
@@ -53,19 +58,14 @@ final class MatrixRoomState {
   }
 
   Path inventory(String room) throws IOException {
-    final Path file = directory.deviceState(row, false).resolve("devices-" + key(room));
+    final Path file = state(false).resolve("devices-" + key(room));
     if (!Files.notExists(file, NOFOLLOW_LINKS)) {
-      directory.checkFile(file);
+      storage.checkFile(file);
     }
     return file;
   }
 
   private static String key(String room) {
-    try {
-      final byte[] digest = MessageDigest.getInstance("SHA-256").digest(room.getBytes(UTF_8));
-      return HexFormat.of().formatHex(digest);
-    } catch (final NoSuchAlgorithmException failure) {
-      throw new IllegalStateException(failure);
-    }
+    return MatrixStoreCipher.digest(room.getBytes(UTF_8));
   }
 }

@@ -20,8 +20,8 @@ final class MatrixDirectory {
     return storage.root();
   }
 
-  Path deviceState(MatrixSessionDbo row, boolean create) throws IOException {
-    return storage.child(session(row.id(), false).resolve("state-" + row.device()), create);
+  MatrixRoomState rooms(MatrixSessionDbo row) throws IOException {
+    return new MatrixRoomState(storage, session(row.id(), false), row.device());
   }
 
   List<Path> entries() throws IOException {

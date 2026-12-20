@@ -115,6 +115,12 @@
       <version>${ktor.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.ktor</groupId>
+      <artifactId>ktor-client-mock-jvm</artifactId>
+      <version>${ktor.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
@@ -140,20 +146,35 @@
 
   <build>
     <plugins>
-      <!-- Trixnity exposes reified suspend requests. Keep Kotlin inside the Matrix adapter. -->
+      <!-- Keep Kotlin inside the Matrix adapter for Trixnity requests and repositories. -->
       <plugin>
         <groupId>org.jetbrains.kotlin</groupId>
         <artifactId>kotlin-maven-plugin</artifactId>
+        <configuration>
+          <useDaemon>false</useDaemon>
+          <jvmTarget>${java.version}</jvmTarget>
+          <args>
+            <arg>-Xcontext-parameters</arg>
+          </args>
+        </configuration>
         <executions>
           <execution>
             <id>compile</id>
             <phase>process-sources</phase>
+            <goals><goal>compile</goal></goals>
             <configuration>
-              <useDaemon>false</useDaemon>
               <sourceDirs>
                 <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
                 <sourceDir>${project.basedir}/src/main/java</sourceDir>
               </sourceDirs>
+            </configuration>
+          </execution>
+          <execution>
+            <id>matrix-fixtures</id>
+            <phase>process-test-sources</phase>
+            <goals><goal>test-compile</goal></goals>
+            <configuration>
+              <sourceDirs><sourceDir>src/test/kotlin</sourceDir></sourceDirs>
             </configuration>
           </execution>
         </executions>

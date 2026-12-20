@@ -61,7 +61,7 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
         address.room), "");
   }
 
-  static MatrixAddress parse(Access access) {
+  public static MatrixAddress parse(Access access) {
     final String[] parts = access.address().split(" ", -1);
     if (parts.length != 4) {
       throw new IllegalArgumentException("Set the Matrix homeserver, sender, device and room.");

@@ -126,17 +126,19 @@ test('rate limits survive restart and fail closed on unclear encryption state', 
   assert.deepEqual(await f.send(), result);
 });
 
-test('review sends nothing and preserves encryption if the device directory is lost', async t => {
-  const f = fixture(t, true);
-  const review = {destination, review: true};
-  assert.deepEqual(await f.send(review), {code: 'PLAIN'});
-  f.state.push({type: 'm.room.encryption', content: {}});
-  assert.equal((await f.send(review)).code, 'ENCRYPTION');
-  f.state.pop();
-  fs.renameSync(f.directory, f.directory + '-lost');
-  assert.equal((await f.send()).code, 'ROOM');
-  assert.deepEqual(f.sent, []);
-});
+for (const managed of [false, true]) {
+  test(`review preserves encryption after losing ${managed ? 'managed' : 'manual'} state`, async t => {
+    const f = fixture(t, managed);
+    const review = {destination, review: true};
+    assert.deepEqual(await f.send(review), {code: 'PLAIN'});
+    f.state.push({type: 'm.room.encryption', content: {}});
+    assert.equal((await f.send(review)).code, 'ENCRYPTION');
+    f.state.pop();
+    fs.renameSync(f.directory, f.directory + '-lost');
+    assert.equal((await f.send()).code, 'ROOM');
+    assert.deepEqual(f.sent, []);
+  });
+}
 
 test('lost acknowledgement retries same transaction even after parent disappears', async t => {
   const f = fixture(t);
@@ -294,7 +296,13 @@ for (const managed of [false, true]) {
     f.profile.passphrase = randomUUID();
     f.save();
     assert.equal((await f.send()).code, 'ENCRYPTION');
-    if (managed) {
+    if (!managed) {
+      const lost = fixture(t);
+      fs.copyFileSync(path.join(path.dirname(f.directory), 'identity-' + device),
+        path.join(path.dirname(lost.directory), 'identity-' + device));
+      assert.equal((await lost.send()).code, 'ENCRYPTION');
+      assert.deepEqual(lost.sent, []);
+    } else {
       const lost = fixture(t, true);
       const original = path.dirname(f.directory);
       const restored = path.join(path.dirname(path.dirname(lost.directory)), f.profile.id);
