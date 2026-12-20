@@ -1,0 +1,10 @@
+ticketId: "CA-261220-ULE5HE"
+id: "c52993ff-deb9-47ff-9a1d-abece315d667"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-20T20:45:39.7501419Z"
+contextRevision: "ae351a8f85e2d376f6ff47f76172a860f63018bc"

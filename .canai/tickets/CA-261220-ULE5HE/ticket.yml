@@ -1,5 +1,5 @@
 id: "CA-261220-ULE5HE"
-version: 4
+version: 5
 title: "Make Trixnity the sole Matrix client and completely remove Install with Codex\
   \ and the obsolete Matrix runtime"
 priority: "MEDIUM"
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T16:03:35.0862832Z"
 responseVersion: 0

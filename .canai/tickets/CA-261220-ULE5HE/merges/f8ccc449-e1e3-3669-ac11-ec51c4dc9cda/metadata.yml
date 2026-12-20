@@ -1,6 +1,11 @@
 ticketId: "CA-261220-ULE5HE"
 id: "f8ccc449-e1e3-3669-ac11-ec51c4dc9cda"
 source: "a746fb66ad940d6c225435108370db105012794d"
+inputs:
+  sourceBranch: "canai/CA-261220-ULE5HE"
+  source: "a746fb66ad940d6c225435108370db105012794d"
+  targetBranch: "test"
+  target: "351e8ae8e736ed85670f6ff91ba5ef4be47b5684"
 knowledgeExchange: "15b14306-713a-4725-905e-5b4026d52f89"
 reportExchange: "15b14306-713a-4725-905e-5b4026d52f89"
 implementation:
