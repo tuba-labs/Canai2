@@ -22,6 +22,8 @@ import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
 class TicketHistoryTest extends TicketRepositoryFixture {
@@ -30,6 +32,32 @@ class TicketHistoryTest extends TicketRepositoryFixture {
   private static final String TARGET = "b".repeat(40);
   private static final String TESTED = "c".repeat(40);
   private static final String FIX = "d".repeat(40);
+
+  @Test
+  void recordsAttemptsSeparatelyFromCommittedRestarts() {
+    final TicketDbo ticket = step(create(), STEPS.IMPLEMENTING);
+    final TicketId id = ticket.id();
+    final String requirement = "CA-261219-GHE6VE=" + TESTED;
+    final TicketRefreshDbo automatic = store.refreshes().reserve(ticket.metadata(), true,
+        requirement, TARGET);
+    assertThat(history(id).refreshes()).singleElement().satisfies(item -> {
+      assertThat(item.automatic()).isTrue();
+      assertThat(item.outcome()).isEqualTo(Outcome.STARTED);
+      assertThat(item.finished()).isEmpty();
+    });
+    store.refreshes().fail(automatic, Outcome.CONFLICT);
+    assertThat(history(id).transitions().getLast().version()).isEqualTo(ticket.version());
+    final TicketRefreshDbo manual = store.refreshes().reserve(ticket.metadata(), false,
+        requirement, TARGET);
+    store.restartAttempt(manual);
+    assertThat(history(id).transitions().getLast().version()).isEqualTo(ticket.version() + 1);
+    assertThat(history(id).refreshes()).hasSize(2).allSatisfy(item -> {
+      assertThat(item.outcome())
+          .isEqualTo(item.automatic() ? Outcome.CONFLICT : Outcome.RESTARTED);
+      assertThat(item.requirements()).isEqualTo(requirement);
+      assertThat(item.finished()).isPresent();
+    });
+  }
 
   @Test
   void distinguishesVerificationTestingArchivalAndTagging() throws IOException {

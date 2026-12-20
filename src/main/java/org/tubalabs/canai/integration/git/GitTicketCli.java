@@ -13,7 +13,7 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
 final class GitTicketCli implements GitTicketWorkspace {
-  private static final String BASE = "refs/canai/base";
+  static final String BASE = "refs/canai/base";
 
   @Override
   public Checkout open(Path board, Path directory, String branch, String testingCommit,
@@ -81,24 +81,47 @@ final class GitTicketCli implements GitTicketWorkspace {
   @Override
   public List<Pin> pins(Path board, Path directory, String branch, Optional<String> reworkSource) {
     final List<Pin> pins = new ArrayList<>();
-    ref(board, GitRefNames.TICKET_BASES + branch).ifPresent(base -> pins.add(new Pin(board, base)));
+    final Optional<String> saved = ref(board, GitRefNames.TICKET_BASES + branch);
+    saved.ifPresent(base -> pins.add(Pin.testing(board, base)));
     if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
       final String base = ref(directory, BASE).orElseThrow(() ->
           new GitCheckoutException("Missing workspace base."));
-      pins.add(new Pin(directory, base));
-      pins.add(new Pin(directory, verifyBranch(directory, branch)));
+      if (saved.isPresent() && !saved.get().equals(base)) {
+        throw GitFailure.BASE_CHANGED.mismatch(saved.get(), base);
+      }
+      if (saved.isEmpty()) {
+        pins.add(Pin.testing(directory, base));
+      }
+      final String head = verifyBranch(directory, branch);
+      LocalGitCommand.run(directory, "merge-base", "--is-ancestor", base, head)
+          .require("Check the workspace still contains its base");
+      if (!head.equals(base)) {
+        pins.add(new Pin(directory, head));
+      }
       reworkSource.flatMap(id -> ref(directory, "refs/canai/rework/" + id))
-          .ifPresent(target -> pins.add(new Pin(directory, target)));
-    } else {
+          .ifPresent(target -> pins.add(Pin.testing(directory, target)));
+    } else if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
       ref(board, "refs/heads/" + branch).ifPresent(head -> pins.add(new Pin(board, head)));
+    } else {
+      throw new GitCheckoutException("Cannot read the ticket workspace.");
     }
     return List.copyOf(pins);
   }
 
   @Override
-  public void refresh(Path board, Path directory, String branch, String testingCommit,
-      boolean design, Runnable restart) {
-    new GitTicketRefresh(board, directory, branch).refresh(testingCommit, design, restart);
+  public Optional<String> refreshBlocker(Path directory) {
+    return GitTicketRefresh.blocker(directory);
+  }
+
+  @Override
+  public void recoverRefresh(Path board, Path directory, String branch, Refresh interrupted) {
+    new GitRefreshSwap(board, directory, branch, interrupted).recover();
+  }
+
+  @Override
+  public void refresh(Path board, Path directory, String branch, Refresh request,
+      Runnable restart) {
+    new GitTicketRefresh(board, directory, branch).refresh(request, restart);
   }
 
   @Override
@@ -175,6 +198,9 @@ final class GitTicketCli implements GitTicketWorkspace {
   static Optional<String> ref(Path directory, String ref) {
     final Result result = LocalGitCommand.run(directory, "rev-parse", "--verify", "--quiet",
         ref + "^{commit}");
+    if (result.exit() != 1) {
+      result.require("Read ticket reference");
+    }
     return result.ok() ? Optional.of(result.output()) : Optional.empty();
   }
 }

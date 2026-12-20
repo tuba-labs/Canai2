@@ -81,6 +81,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.problems.Problem;
@@ -126,6 +127,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
   private final ChildRecords<TicketMergeDbo> merges;
+  private final TicketRefreshes refreshes;
   private final ReportImages reportImages;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
@@ -156,6 +158,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
     merges = new ChildRecords<>(board, documents.merges());
+    refreshes = new TicketRefreshes(new ChildRecords<>(board, documents.checkoutRefreshes()));
     reportImages = new ReportImages(new ChildRecords<>(board, documents.reportImages()));
     knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());
     attachments = new FileAttachments(board, documents.ticketAttachments());
@@ -372,6 +375,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public void restartAttempt(TicketId id, long version) {
+    restartAttempt(id, version, Optional.empty());
+  }
+
+  public void restartAttempt(TicketRefreshDbo attempt) {
+    restartAttempt(attempt.ticketId(), attempt.ticketVersion(), Optional.of(attempt));
+  }
+
+  private void restartAttempt(TicketId id, long version, Optional<TicketRefreshDbo> attempt) {
     board.at(id, dir -> {
       final TicketDbo ticket = core.find(id).orElseThrow();
       if (ticket.version() != version || ticket.status() != TicketStatus.RUNNING
@@ -382,7 +393,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         throw new TicketOptimisticLockingException("Check the current ticket before refreshing.");
       }
       final Optional<TicketMergeDbo> previous = merges.find(id, TicketMergeDbo.key(id));
+      attempt.ifPresent(refreshes::requirePending);
       core.restart(ticket, (saved, write) -> {
+        if (attempt.isPresent()) {
+          refreshes.stageRestart(write, attempt.orElseThrow());
+        }
         if (previous.flatMap(TicketMergeDbo::reworkExchange).isPresent()) {
           merges.stage(write, previous.get().toBuilder().reworkExchange(Optional.empty()).build(),
               previous);
