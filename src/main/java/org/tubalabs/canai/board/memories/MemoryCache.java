@@ -32,8 +32,8 @@ record MemoryCache(Map<Path, MemoryDbo> memories) {
     final Set<String> selected = categories.stream().map(MemoryCategoryName::key)
         .collect(Collectors.toSet());
     return memories.values().stream()
-        .filter(memory -> memory.category().stream().map(MemoryCategoryName::key)
-            .anyMatch(selected::contains))
+        .filter(memory -> MemoryCategoryName.assigned(memory.category())
+            .map(MemoryCategoryName::key).filter(selected::contains).isPresent())
         .collect(Collectors.toUnmodifiableSet());
   }
 

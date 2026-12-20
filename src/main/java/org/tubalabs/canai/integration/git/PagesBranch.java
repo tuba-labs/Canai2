@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 
 public interface PagesBranch {
+  String SITE_MARKER = "Canai GitHub Pages site v1";
+
   enum Target {
     STANDALONE("gh-pages", "blog-attempt"), INTEGRATED("canai-blog", "integrated-attempt");
 
@@ -30,6 +32,13 @@ public interface PagesBranch {
 
   boolean published(Path directory, GitRemote remote, Target target, String message)
       throws IOException;
+
+  /** Install a static homepage on gh-pages, keeping any existing owner edits. */
+  boolean installHomepage(Path directory, GitRemote remote, Map<String, String> files)
+      throws IOException;
+
+  /** Returns false for an externally managed site that still needs a build dispatch. */
+  boolean updateHomepage(Path directory, GitRemote remote, String revision) throws IOException;
 
   Optional<String> pendingBuild(Path directory);
 

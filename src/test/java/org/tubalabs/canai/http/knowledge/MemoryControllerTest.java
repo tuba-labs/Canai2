@@ -152,7 +152,7 @@ class MemoryControllerTest {
         """);
     final BoardBaseDbo board = boards.find("team").orElseThrow();
     final MemoryService catalog = memories.forBoard(board);
-    final MemoryDbo saved = MemoryDbo.draft("setup.md", List.of("X", "Y", "Z"), "Original text.");
+    final MemoryDbo saved = MemoryDbo.draft("setup.md", List.of("Build"), "Original text.");
     catalog.saveMemory(saved);
     final String proposed = "Summary visible to the AI.\n" + "details ".repeat(26);
     final UUID id = memories.suggestionsForBoard(board).submit(
@@ -164,8 +164,8 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("✓ Fact")));
     final MvcResult review = mvc.perform(get(KNOWLEDGE + "/proposals")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Replace and Merge overwrite")))
-        .andExpect(content().string(containsString("X, Y, Z")))
-        .andExpect(content().string(containsString("Saving the text uses the saved categories.")))
+        .andExpect(content().string(containsString("Build")))
+        .andExpect(content().string(containsString("Saving the text keeps the current category.")))
         .andExpect(content().string(containsString("Summary visible to the AI.")))
         .andReturn();
     final MockHttpSession session = (MockHttpSession) review.getRequest().getSession(false);
@@ -201,10 +201,10 @@ class MemoryControllerTest {
     final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
     final MemoryDbo saved = MemoryDbo.draft("filters.md", List.of("UI"), "Existing text.");
     memories.forBoard(board).saveMemory(saved);
-    final UUID reject = suggestions.submit(new MemoryProposal.Create("notes.md", List.of(),
+    final UUID reject = suggestions.submit(new MemoryProposal.Create("notes.md", List.of("UI"),
         "One-off note."), origin);
     final UUID accept = suggestions.submit(new MemoryProposal.Update("filters.md",
-        List.of("UX"), List.of(), "Proposed <filter> rule."), origin);
+        List.of("UX"), List.of("UI"), "Proposed <filter> rule."), origin);
     final String detail = "/r/review/tickets/" + test.id();
     final String library = "/r/review/knowledge";
     final String actions = library + "/proposals/";
@@ -213,7 +213,8 @@ class MemoryControllerTest {
     final String html = mvc.perform(get(detail).session(session)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Product knowledge reviewed 0/2", "One-off note.", "Existing text.",
-        "Proposed &lt;filter&gt; rule.", "knowledge-body-" + reject, "knowledge-body-" + accept,
+        "Proposed &lt;filter&gt; rule.", "Change category to UX", "knowledge-body-" + reject,
+        "knowledge-body-" + accept,
         "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"",
         "data-rewrite-url=\"" + actions + accept + "/rewrite\"", "Rewrite to fact");
     doReturn(true).when(harness).enabled();
@@ -266,19 +267,22 @@ class MemoryControllerTest {
     assertThat(html.indexOf("class=\"board-back-link\"")).isLessThan(html.indexOf("<h1>Knowledge"));
     mvc.perform(get(path + "/new")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Create entry")));
-    mvc.perform(post(path + "/new").session(session).param("token", token)
-        .param("title", "Board refresh").param("categories", " UI, ui ")
-        .param("body", "Draft text.")).andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("aria-invalid=\"true\"")))
-        .andExpect(content().string(containsString("Draft text.")));
+    for (final String invalid : List.of("", " UI, ui ", "UI, Board")) {
+      mvc.perform(post(path + "/new").session(session).param("token", token)
+          .param("title", "Board refresh").param("categories", invalid)
+          .param("body", "Draft text.")).andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("aria-invalid=\"true\"")))
+          .andExpect(content().string(containsString("Draft text.")));
+    }
+    assertThat(catalog.getMemories()).isEmpty();
     final String fact = "📝".repeat(199);
     final MvcResult created = mvc.perform(post(path + "/new").session(session)
         .param("token", token).param("title", "Board refresh").param("summary", "Keep filters")
-        .param("categories", " UI, Board ").param("body", fact)).andReturn();
+        .param("categories", " UI ").param("body", fact)).andReturn();
     final MemoryDbo entry = catalog.getMemories().iterator().next();
     final String url = path + "?entry=" + entry.entryId();
     assertThat(created.getResponse().getRedirectedUrl()).isEqualTo(url);
-    assertThat(entry.category()).containsExactly("UI", "Board");
+    assertThat(entry.category()).containsExactly("UI");
     assertThat(entry.isFact()).isTrue();
     mvc.perform(get(url).flashAttrs(created.getFlashMap()))
         .andExpect(content().string(containsString("199 characters")))
@@ -290,11 +294,13 @@ class MemoryControllerTest {
     catalog.refresh();
     final MemoryDbo edited = catalog.find(entry.entryId()).orElseThrow();
     assertThat(edited.title()).isEqualTo("Renamed");
+    assertThat(edited.category()).containsExactly("Board");
     assertThat(edited.memorySummary()).isEqualTo("Filter persistence");
     assertThat(edited.isFact()).isFalse();
     mvc.perform(post(path).session(session).param("token", token)
         .param("entry", entry.entryId().toString()).param("revision", entry.revision())
-        .param("title", "Earlier draft").param("body", "Do not lose this."))
+        .param("title", "Earlier draft").param("categories", "UI")
+        .param("body", "Do not lose this."))
         .andExpect(status().isConflict())
         .andExpect(content().string(containsString("Do not lose this.")))
         .andExpect(content().string(containsString("Renamed")));
@@ -306,7 +312,7 @@ class MemoryControllerTest {
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
     final MemoryService catalog = knowledge.forBoard(register(boards, "old"));
-    final MemoryDbo legacy = MemoryDbo.draft("board.md", List.of(), "Keep selections.");
+    final MemoryDbo legacy = MemoryDbo.draft("board.md", List.of("Board"), "Keep selections.");
     catalog.saveMemory(legacy);
     catalog.rename(legacy.entryId(), "Filter choices");
     catalog.refresh();
@@ -373,7 +379,7 @@ class MemoryControllerTest {
     service.create("Another lesson", "Use a mock.", List.of("HTTP"), Optional.empty());
     knowledge.forBoard(board).createCategory("Empty");
     final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
-    reviews.submit(new MemoryProposal.Create("filter.md", List.of(), "Keep filters."),
+    reviews.submit(new MemoryProposal.Create("filter.md", List.of("UI"), "Keep filters."),
         Optional.of(ticket.id()));
     final MemorySuggestionService.Queue queue = reviews.queue();
     mvc.perform(get(path + "/new")).andExpect(content().string(containsString("Timing")))
@@ -392,15 +398,23 @@ class MemoryControllerTest {
     final String action = lessons + "/" + lesson.entryId();
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
+    for (final String invalid : List.of(" ", "Timing, HTTP")) {
+      mvc.perform(post(action + "/save").session(session).param("token", token)
+          .param("revision", lesson.revision().toString()).param("summary", "Updated advice")
+          .param("body", "Delay the first response.").param("categories", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("Delay the first response.")));
+    }
+    assertThat(service.find(lesson.entryId())).contains(lesson);
     mvc.perform(post(action + "/save").session(session).param("token", token)
         .param("revision", lesson.revision().toString()).param("summary", "Updated advice")
-        .param("body", "Delay the first response.").param("categories", "timing, HTTP")
+        .param("body", "Delay the first response.").param("categories", "timing")
         .param("category", "Timing")).andExpect(redirectedUrl(
             lessons + "?lesson=" + lesson.entryId() + "&category=Timing"));
     final LessonDbo edited = service.find(lesson.entryId()).orElseThrow();
     assertThat(edited.origin()).isEqualTo(origin);
     assertThat(edited.summary()).isEqualTo("Updated advice");
-    assertThat(edited.categories()).containsExactly("Timing", "HTTP");
+    assertThat(edited.categories()).containsExactly("Timing");
     assertThat(edited.content()).isEqualTo("Delay the first response.");
     mvc.perform(post(action + "/delete").session(session).param("token", token)
         .param("revision", edited.revision().toString())).andExpect(status().isBadRequest());
@@ -478,9 +492,9 @@ class MemoryControllerTest {
     final MvcResult empty = mvc.perform(get(path).session(session)).andExpect(status().isOk())
         .andExpect(content().string(containsString(">Knowledge</a>"))).andReturn();
     final Object base = empty.getModelAndView().getModel().get("boardRevision");
-    final UUID first = reviews.submit(new MemoryProposal.Create("first.md", List.of(),
+    final UUID first = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
         "First proposal"), Optional.empty());
-    reviews.submit(new MemoryProposal.Update("second.md", List.of(), List.of(), "Update"),
+    reviews.submit(new MemoryProposal.Create("second.md", List.of("UI"), "Second"),
         Optional.of(new TicketId("CA-261217-ABC234")));
     final MvcResult changed = mvc.perform(get(path).session(session).header(header, base))
         .andExpect(status().isOk())
@@ -499,10 +513,13 @@ class MemoryControllerTest {
       throws Exception {
     final BoardBaseDbo board = register(boards, "queue");
     final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
-    final UUID suggestion = reviews.submit(new MemoryProposal.Create("first.md", List.of(),
+    final UUID suggestion = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
         "Original suggestion"), Optional.empty());
-    reviews.submit(new MemoryProposal.Update("lost.md", List.of(), List.of(), "Second suggestion"),
-        Optional.empty());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo lost = catalog.createProduct("Lost", List.of("UI"), "Original");
+    reviews.submit(new MemoryProposal.Update(lost.memoryId(), List.of(), List.of(),
+        "Second suggestion"), Optional.empty());
+    catalog.deleteMemory(lost);
     final String path = "/r/queue/knowledge/proposals";
     final MockHttpSession session = new MockHttpSession();
     final String accept = path + "/" + suggestion + "/accept";
@@ -527,7 +544,7 @@ class MemoryControllerTest {
     final LessonService service = knowledge.lessonsForBoard(board);
     final KnowledgeOrigin origin = new KnowledgeOrigin(new TicketId("CA-261218-ABC234"),
         UUID.randomUUID(), "4".repeat(40));
-    final LessonDbo lesson = service.create("Missing ticket", "Original", List.of(),
+    final LessonDbo lesson = service.create("Missing ticket", "Original", List.of("UI"),
         Optional.of(origin));
     final String path = "/r/one/knowledge/lessons";
     final String other = "/r/two/knowledge/lessons";

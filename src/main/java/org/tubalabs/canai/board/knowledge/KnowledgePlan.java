@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange.Create;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange.Update;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
@@ -22,8 +23,8 @@ public final class KnowledgePlan {
     this.batch = batch;
     this.snapshot = snapshot;
     revisions = snapshot.revisions();
-    validateTargets(batch.products(), snapshot.products());
-    validateTargets(batch.lessons(), snapshot.lessons());
+    validateTargets(batch.products(), snapshot.products(), MemoryDbo::category);
+    validateTargets(batch.lessons(), snapshot.lessons(), LessonDbo::categories);
   }
 
   public List<Product> products() {
@@ -41,8 +42,10 @@ public final class KnowledgePlan {
           create.categories(), create.content());
       case Update update -> {
         final MemoryDbo target = snapshot.products().get(update.entryId());
-        yield new MemoryProposal.Update(target.memoryId(), update.addCategories(),
-            update.removeCategories(), update.content());
+        final List<String> next = update.assignment(target.category());
+        final boolean changed = !next.equals(target.category());
+        yield new MemoryProposal.Update(target.memoryId(), changed ? next : List.of(),
+            changed ? target.category() : List.of(), update.content());
       }
     };
   }
@@ -60,19 +63,22 @@ public final class KnowledgePlan {
       case Update update -> {
         final LessonDbo target = snapshot.lessons().get(update.entryId());
         yield new LessonDbo(target.entryId(), update.summary(), update.content(),
-            MemoryCategoryName.apply(target.categories(), update.addCategories(),
-                update.removeCategories()), origin);
+            update.assignment(target.categories()), origin);
       }
     };
   }
 
-  private void validateTargets(List<KnowledgeChange> changes, Map<UUID, ?> entries) {
+  private <T> void validateTargets(List<KnowledgeChange> changes, Map<UUID, T> entries,
+      Function<T, List<String>> categories) {
     for (final KnowledgeChange change : changes) {
-      if (change instanceof Update update) {
+      if (change instanceof Create create) {
+        MemoryCategoryName.single(create.categories());
+      } else if (change instanceof Update update) {
         final UUID id = update.entryId();
         if (!entries.containsKey(id) || !revisions.get(id).equals(batch.revisions().get(id))) {
           throw new KnowledgeConflict("Missing, wrong-kind or stale knowledge entry " + id);
         }
+        MemoryCategoryName.single(update.assignment(categories.apply(entries.get(id))));
       }
     }
   }

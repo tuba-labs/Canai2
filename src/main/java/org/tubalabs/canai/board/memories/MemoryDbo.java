@@ -39,6 +39,10 @@ public record MemoryDbo(
     return MemoryFile.prepare(new MemoryDbo(filename, false, categories, "", body), filename);
   }
 
+  public static MemoryDbo preview(String body) {
+    return MemoryFile.preview(body);
+  }
+
   public int characterCount() {
     return memory.codePointCount(0, memory.length());
   }
@@ -54,7 +58,8 @@ public record MemoryDbo(
   }
 
   public String revision() {
-    final String text = memoryId + "\0" + MemoryFile.write(this)
+    // Retain the original revision format, including for legacy headers awaiting repair.
+    final String text = memoryId + "\0" + String.join(", ", category) + "\n" + memory
         + (title.equals(memoryId) ? "" : "\0" + title)
         + (memorySummary.equals(MemoryFile.summary(memory)) ? "" : "\0summary\0" + memorySummary);
     try {

@@ -28,15 +28,4 @@ final class GitHubWebsite implements WebsiteRepository {
       throw new GitHubAppException("Could not confirm the website build request.", failure);
     }
   }
-
-  @Override
-  public boolean install(GitHubRepository repository, Map<String, String> sources) {
-    final GitHubInstallationToken access = app.authorizeHomepage(repository);
-    try {
-      return new HomepageCommit(app.api(), repository, access).install(sources);
-    } catch (final RestClientException failure) {
-      throw new GitHubAppException("Could not confirm setup. Retry to check existing files.",
-          failure);
-    }
-  }
 }

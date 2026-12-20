@@ -53,6 +53,7 @@ class LessonPage {
   }
 
   static boolean matches(LessonDbo item, String key) {
-    return item.categories().stream().map(MemoryCategoryName::key).anyMatch(key::equals);
+    return MemoryCategoryName.assigned(item.categories()).map(MemoryCategoryName::key)
+        .filter(key::equals).isPresent();
   }
 }

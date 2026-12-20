@@ -1,38 +1,12 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<section class="dependency-review" th:fragment="review(item)">
-  <h2>Review prerequisite
-    <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${item.prerequisite.value})}"
-       th:text="${item.prerequisite.value}"></a>
-  </h2>
-  <p>Git would restore some earlier changes. Later edits may have moved or replaced them.
-    Check that the required behaviour still works before approving.</p>
-  <div th:replace="~{fragments/dependency-review :: evidence(${item})}"></div>
-  <form method="post"
-        th:action="@{/r/{id}/tickets/{key}/dependency-review(id=${board.id},key=${editorTicket.id.value})}">
-    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <input type="hidden" name="version" th:value="${editorTicket.version}">
-    <input type="hidden" name="revision" th:value="${item.revision}">
-    <label class="settings-row">
-      <span class="settings-label">Review feedback</span>
-      <textarea name="feedback" rows="2" placeholder="Optional notes for the ticket history"></textarea>
-    </label>
-    <div class="ticket-registration-buttons">
-      <button class="secondary-action" type="submit" name="choice" value="CORRECT"
-              th:if="${item.correctable}">Return to implementation</button>
-      <button class="primary-action" type="submit" name="choice" value="APPROVE">Approve changes and continue</button>
-    </div>
-    <p class="settings-note" th:if="${item.correctable}">Returning keeps your work and sends the diff
-      and feedback to the implementation agent. Approval applies only to these changes.</p>
-  </form>
-</section>
 <div th:fragment="evidence(item)">
   <dl>
     <dt>Original base</dt><dd><code th:text="${item.baseline}"></code></dd>
     <dt>Prerequisite</dt><dd><code th:text="${item.verified}"></code></dd>
     <dt>Testing</dt><dd><code th:text="${item.testing}"></code></dd>
-    <dt>Under review</dt><dd><code th:text="${item.reviewed}"></code></dd>
+    <dt>Reviewed commit</dt><dd><code th:text="${item.reviewed}"></code></dd>
     <dt>Changed files</dt><dd><code th:text="${item.files}"></code></dd>
   </dl>
   <pre tabindex="0" aria-label="Changes since the verified prerequisite" th:text="${item.diff}"></pre>

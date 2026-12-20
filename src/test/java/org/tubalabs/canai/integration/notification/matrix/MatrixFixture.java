@@ -29,12 +29,12 @@ public final class MatrixFixture {
   public NotificationProvider provider(MatrixSessions sessions) {
     return new MatrixProvider(request -> {
       calls.add(new Call(request.directory(), request.parent(), request.transaction(),
-          request.body()));
+          request.body(), request.trustAllDevices()));
       return new Response("ENCRYPTED", "$event" + calls.size(), 0);
     }, sessions);
   }
 
   public record Call(Optional<Path> directory, Optional<String> parent, UUID transaction,
-                     String body) {
+                     String body, boolean trustAllDevices) {
   }
 }

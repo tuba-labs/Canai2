@@ -16,7 +16,7 @@ class RepositoryMemoryServiceTest {
   Path checkout;
 
   @Test
-  void loadsTheFirstLineAsCategoriesAndReturnsEachMatchingMemoryOnce() throws IOException {
+  void keepsLegacyHeadersEditableButMatchesOnlySingleAssignments() throws IOException {
     final Path directory = Files.createDirectories(checkout.resolve(".canai/memories"));
     final String detail = "First line\r\n" + "a".repeat(189);
     Files.writeString(directory.resolve("workflow.md"), "Git, UI\r\n" + detail);
@@ -28,12 +28,15 @@ class RepositoryMemoryServiceTest {
 
     final MemoryDbo regular = new MemoryDbo("workflow.md", false, List.of("Git", "UI"),
         "First line", detail.replace("\r\n", "\n"));
-    assertThat(service.getMemoriesByCategory(List.of("Git", "UI", "Git"))).containsExactly(regular);
+    assertThat(service.getMemoriesByCategory(List.of("Git", "UI", "Git"))).isEmpty();
     assertThat(service.getMemoriesByCategory(List.of())).isEmpty();
     assertThat(service.listCategories()).containsExactly("Build", "Git", "UI");
     assertThat(service.getMemories()).containsExactlyInAnyOrder(regular,
         new MemoryDbo("build.md", true, List.of("Build"), "Run tests.", "Run tests."),
         new MemoryDbo("uncategorized", true, List.of(), "General note.", "General note."));
+    final MemoryDbo fixed = regular.toBuilder().category(List.of("UI")).build();
+    service.saveReviewed(fixed, regular.revision());
+    assertThat(service.getMemoriesByCategory(List.of("Git", "UI", "UI"))).containsExactly(fixed);
   }
 
   @Test
@@ -41,11 +44,11 @@ class RepositoryMemoryServiceTest {
     final MemoryService service = MemoryService.open(checkout);
     final Path file = checkout.resolve(".canai/memories/build.md");
     final String fact = "\uD83D\uDCDD".repeat(199);
-    final MemoryDbo draft = new MemoryDbo("build.md", false, List.of("Build", "Java"), "", fact);
+    final MemoryDbo draft = new MemoryDbo("build.md", false, List.of("Build"), "", fact);
 
     service.saveMemory(draft);
 
-    assertThat(Files.readString(file)).isEqualTo("Build, Java\n" + fact);
+    assertThat(Files.readString(file)).isEqualTo("Build\n" + fact);
     assertThat(service.getMemories()).containsExactly(
         draft.toBuilder().isFact(true).memorySummary(fact).build());
 
@@ -64,6 +67,24 @@ class RepositoryMemoryServiceTest {
     assertThat(file).doesNotExist();
     assertThat(service.getMemories()).isEmpty();
     assertThat(MemoryService.open(checkout).getMemories()).isEmpty();
+  }
+
+  @Test
+  void rejectsInvalidAssignmentsBeforeSavingOrReplacingAProduct() throws IOException {
+    final MemoryService catalog = MemoryService.products(checkout);
+    final MemoryDbo saved = catalog.createProduct("Rules", List.of("UI"), "Original");
+    for (final List<String> invalid : List.of(List.<String>of(), List.of("UI", "Build"),
+        List.of("UI", "UI"), List.of("UI, Build"), List.of(" "))) {
+      final MemoryDbo edit = saved.toBuilder().category(invalid).build();
+      assertThatThrownBy(() -> catalog.createProduct("Other", invalid, "Draft"))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> catalog.saveMemory(edit))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> catalog.saveReviewed(edit, saved.revision()))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    catalog.refresh();
+    assertThat(catalog.getMemories()).containsExactly(saved);
   }
 
   @Test

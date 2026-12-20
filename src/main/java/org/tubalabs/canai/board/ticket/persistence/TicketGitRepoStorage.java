@@ -185,8 +185,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     history = core;
     maintenanceEvents = new ChildRecords<>(board, documents.maintenanceEvents());
     merges = new ChildRecords<>(board, documents.merges());
-    reviews = new DependencyReviews(board, core, new ChildRecords<>(board,
-        documents.dependencyReviews()), merges);
+    reviews = new DependencyReviews(core, new ChildRecords<>(board, documents.dependencyReviews()));
     refreshes = new TicketRefreshes(new ChildRecords<>(board, documents.checkoutRefreshes()));
     reportImages = new ReportImages(new ChildRecords<>(board, documents.reportImages()));
     knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());

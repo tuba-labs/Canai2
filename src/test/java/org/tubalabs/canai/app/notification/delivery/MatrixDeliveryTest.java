@@ -77,6 +77,37 @@ class MatrixDeliveryTest {
   }
 
   @Test
+  void policyFollowsDestinationAcrossRestartWithoutChangingRouteOrSession() throws IOException {
+    final UUID id = create("BOT");
+    final MatrixSessions.View original = sessions.list("team").getFirst();
+    bind(id, ROOM);
+    final NotificationSettings.View strict = settings.list("team").getFirst();
+    final Path config = root.resolve("notifications/destinations/boards/team/")
+        .resolve(NEWS.id() + ".yml");
+    assertThat(Files.readString(config)).doesNotContain("trustAllDevices");
+    assertThat(strict.trustAllDevices()).isFalse();
+    delivery.advance(queue(1), 0);
+    final DeliveryDbo reply = queue(2);
+    settings.save("team", NEWS, Optional.of(strict.revision()), new Access("", "", true), false);
+    final Destination other = NEWS.toBuilder().id(UUID.randomUUID()).name("Strict").build();
+    settings.save("team", other, Optional.empty(), new MatrixRoute("team", id, ROOM).access(),
+        false);
+    restart();
+    final NotificationSettings.View enabled = settings.list("team").getFirst();
+    assertThat(enabled.trustAllDevices()).isTrue();
+    assertThat(enabled.route()).isEqualTo(strict.route());
+    assertThat(settings.list("team").getLast().trustAllDevices()).isFalse();
+    delivery.advance(reply, 0);
+    assertThat(fixture.calls).extracting(MatrixFixture.Call::trustAllDevices)
+        .containsExactly(false, true);
+    assertThat(fixture.calls.getLast().parent()).contains("$event1");
+    settings.save("team", NEWS, Optional.of(enabled.revision()), new Access("", ""), false);
+    restart();
+    assertThat(settings.list("team")).noneMatch(NotificationSettings.View::trustAllDevices);
+    assertThat(sessions.list("team")).containsExactly(original);
+  }
+
+  @Test
   void rotationKeepsHistoryAndQueuedTransactionButNewRoomsAndDevicesCancel() throws IOException {
     final UUID id = create("BOT");
     bind(id, ROOM);

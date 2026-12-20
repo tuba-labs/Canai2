@@ -20,15 +20,16 @@ test("switching providers clears access, including shared bot inputs and pending
   const channel = group("Discord Slack other");
   const saved = group(null, true);
   const matrix = Array.from({ length: 4 }, () => field(room));
+  const policy = Object.assign(field(room), {type: "checkbox", name: "trustAllDevices"});
   const address = field(channel);
   const credential = field(channel);
   const clear = Object.assign(field(channel, saved), { type: "checkbox" });
-  const inputs = [...matrix, address, credential, clear];
+  const inputs = [...matrix, policy, address, credential, clear];
   const form = Object.assign(new EventTarget(), {
     querySelector: selector => ({ "#address": address, "#credential": credential })[selector],
     querySelectorAll: selector => ({
       "[data-for] input": inputs,
-      '[data-for="Matrix"] input': matrix,
+      '[data-for="Matrix"] input': [...matrix, policy],
       "[data-for], [data-saved-only]": [room, channel, saved]
     })[selector]
   });
@@ -57,6 +58,12 @@ test("switching providers clears access, including shared bot inputs and pending
   assert.ok(address.disabled && credential.disabled && clear.disabled);
   assert.equal(credential.value, "");
   assert.ok(matrix.every(input => !input.disabled && input.required));
+  provider.dataset.saved = "Matrix";
+  policy.checked = true;
+  policy.dispatchEvent(new Event("input"));
+  matrix[0].dispatchEvent(new Event("input"));
+  assert.ok(matrix.every(input => !input.required));
+  provider.dataset.saved = "Slack";
   for (const input of matrix) input.value = "private";
   select("Simulation");
   assert.ok(inputs.every(input => input.disabled && !input.value));

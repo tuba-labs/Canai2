@@ -11,22 +11,28 @@ final class MemoryFile {
   private MemoryFile() {
   }
 
+  static MemoryDbo preview(String body) {
+    final String text = normalizeLineEndings(body);
+    return new MemoryDbo("preview", isFact(text), List.of(), summary(text), text);
+  }
+
   static MemoryDbo read(String filename, String text) {
     final String normalized = normalizeLineEndings(text);
     final int endOfHeader = normalized.indexOf('\n');
     final String header = endOfHeader < 0 ? normalized : normalized.substring(0, endOfHeader);
     final String content = endOfHeader < 0 ? "" : normalized.substring(endOfHeader + 1);
+    // Keep legacy headers readable so an operator can reassign the entry.
     final List<String> categories = header.isBlank() ? List.of()
-        : categories(Arrays.asList(header.split(",", -1)));
+        : Arrays.stream(header.split(",", -1)).map(MemoryFile::category).distinct().toList();
     return new MemoryDbo(filename, isFact(content), categories, summary(content), content);
   }
 
   static MemoryDbo prepare(MemoryDbo memory, String filename) {
+    MemoryCategoryName.single(memory.category());
     final String content = normalizeLineEndings(memory.memory());
     return memory.toBuilder()
         .memoryId(filename)
         .isFact(isFact(content))
-        .category(categories(memory.category()))
         .memorySummary(memory.memorySummary().isBlank()
             ? summary(content) : memory.memorySummary())
         .memory(content)
@@ -34,11 +40,7 @@ final class MemoryFile {
   }
 
   static String write(MemoryDbo memory) {
-    return String.join(", ", memory.category()) + "\n" + memory.memory();
-  }
-
-  private static List<String> categories(List<String> categories) {
-    return categories.stream().map(MemoryFile::category).distinct().toList();
+    return MemoryCategoryName.single(memory.category()) + "\n" + memory.memory();
   }
 
   private static String category(String category) {

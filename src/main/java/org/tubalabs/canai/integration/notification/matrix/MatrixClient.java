@@ -9,7 +9,7 @@ interface MatrixClient {
   Response submit(Request request);
 
   record Request(MatrixAddress destination, UUID transaction, String body, Optional<String> parent,
-                 Optional<Path> directory) {
+                 Optional<Path> directory, boolean trustAllDevices) {
     @Override
     public String toString() {
       return "[private Matrix request]";

@@ -10,7 +10,10 @@ import org.tubalabs.canai.integration.notification.matrix.session.MatrixInventor
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixInventoryDbo.Key
 
 /** One live query. The saved inventory is only for review and never authorizes a share. */
-internal class Recipients(private val client: MatrixClient, private val profile: MatrixDeviceProfile) {
+internal class Recipients(
+  private val client: MatrixClient, private val profile: MatrixDeviceProfile,
+  private val trustAllDevices: Boolean
+) {
   private val identity = client.signingKey.value.value
   private val rows = mutableListOf<Key>()
   val keys = mutableMapOf<UserId, MutableMap<String, SignedDeviceKeys>>()
@@ -53,11 +56,17 @@ internal class Recipients(private val client: MatrixClient, private val profile:
     profile.inventory(MatrixInventoryDbo(identity, System.currentTimeMillis(), devices))
   }
 
+  // Recheck both public keys even when the signing fingerprint has no saved pin.
+  fun sameDevices(other: Recipients) =
+    targets == other.targets && rows.toSet() == other.rows.toSet()
+
   fun requireTrusted() {
     for (key in rows) {
       if (key.absent()) reject("TRUST")
       if (key.fingerprint().isEmpty()) reject("KEYS")
-      if (profile.trusted()[key.account()]?.get(key.device()) != key.fingerprint()) reject("TRUST")
+      val saved = profile.trusted()[key.account()].orEmpty()
+      if (trustAllDevices && key.device() !in saved) continue
+      if (saved[key.device()] != key.fingerprint()) reject("TRUST")
     }
     if (targets.isEmpty() || duplicateCurves.isNotEmpty()) reject("KEYS")
   }

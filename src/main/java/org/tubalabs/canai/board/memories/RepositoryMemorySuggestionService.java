@@ -69,7 +69,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   @Override
   public synchronized List<UUID> submitAll(List<MemoryProposal> proposals,
       Optional<TicketId> ticket) throws IOException {
-    proposals.forEach(MemoryProposal::validateCategories);
+    proposals.forEach(proposal -> proposal.validateAssignment(approved));
     final List<MemorySuggestionDbo> all = files.list();
     final Map<MemoryProposal, UUID> existing = new HashMap<>();
     // A retry may have a new exchange ID. Include both pending and completed reviews.

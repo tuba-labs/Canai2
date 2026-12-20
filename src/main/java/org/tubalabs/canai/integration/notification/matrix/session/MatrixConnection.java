@@ -43,10 +43,17 @@ public final class MatrixConnection implements AutoCloseable {
     return profile.toBuilder().plainRooms(rooms).revision(UUID.randomUUID()).build();
   }
 
-  public String notice() {
-    return "Connected. Sender joined and can post. " + (encrypted
-        ? "Encrypted room. Open Review devices to compare fingerprints before testing."
-        : "Unencrypted room. Delivery allowed for this room.") + " Destination saved.";
+  public String notice(boolean trustAllDevices) {
+    final String guidance;
+    if (!encrypted) {
+      guidance = "Unencrypted room. Delivery allowed for this room.";
+    } else if (trustAllDevices) {
+      guidance = "Encrypted room. This destination accepts valid devices automatically. "
+          + "Use Send test to check delivery.";
+    } else {
+      guidance = "Encrypted room. Open Review devices to compare fingerprints before testing.";
+    }
+    return "Connected. Sender joined and can post. " + guidance + " Destination saved.";
   }
 
   @Override

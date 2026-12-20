@@ -221,7 +221,7 @@ class ReportDeliveryTest {
     assertThat(publishing.status(BOARD)).contains("published", "unconfirmed");
     publishing.deliver(BOARD);
     publishing.deliver(BOARD);
-    assertThat(publishing.status(BOARD)).contains("accepted", "Check GitHub Actions");
+    assertThat(publishing.status(BOARD)).contains("gh-pages", "custom website build");
     verify(git).publish(any(), any(), eq(Target.INTEGRATED), any(), any());
     verify(website, times(2)).requestBuild(any(), eq("article"));
     verify(git).requested(any(), eq("article"));
@@ -229,6 +229,26 @@ class ReportDeliveryTest {
     assertThat(events.getFirst().articleUrl()).isEqualTo(URI.create(base + ticket.id() + ".html"));
     assertThat(events.getFirst().screenshot())
         .contains(URI.create(base + ticket.id() + "-1-0.png"));
+  }
+
+  @Test
+  void confirmsManagedPagesOnlyAfterTheWebsiteUpdateSucceeds() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final PagesBranch git = mock(PagesBranch.class);
+    final WebsiteRepository website = mock(WebsiteRepository.class);
+    final GitHubPagesPublisher publisher =
+        new GitHubPagesPublisher(boards, settings, git, renderer, website);
+    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
+        true, Optional.empty()));
+    when(git.pendingBuild(any())).thenReturn(Optional.of("article"));
+    when(git.updateHomepage(any(), any(), eq("article")))
+        .thenThrow(new IOException("push failed")).thenReturn(true);
+    assertThatThrownBy(() -> publisher.requestBuild(BOARD)).isInstanceOf(IOException.class);
+    verify(git, times(0)).requested(any(), any());
+    publisher.requestBuild(BOARD);
+    verify(git).requested(any(), eq("article"));
+    verify(website, times(0)).requestBuild(any(), any());
   }
 
   @Test

@@ -20,6 +20,10 @@ public final class BlogLocation {
     return checkout.resolveSibling(".blog-" + repository);
   }
 
+  public static Path site(Path checkout, BoardBaseDbo board) {
+    return directory(checkout, board).resolve("site");
+  }
+
   public static URI url(BlogSettingsDbo settings, TicketId ticket) {
     return base(settings).resolve(ticket + ".html");
   }

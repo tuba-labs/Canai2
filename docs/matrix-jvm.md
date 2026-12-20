@@ -48,7 +48,10 @@ It uses a fixture homeserver with the bundled client and native driver.
 
 Refresh reads the destination's state and queries the joined accounts' device
 maps. Trixnity verifies each signed device against its own Ed25519 key.
-Only an explicit matching account, device ID and fingerprint permits delivery.
+By default, delivery requires a matching account, device ID and saved fingerprint.
+[Trust all devices in this room](matrix.md#encrypted-delivery) allows valid
+devices without a saved fingerprint for one destination. An existing fingerprint
+must still match. The destination choice stays outside the shared device store.
 The sender's other devices go through the same checks. No timeline sync runs.
 
 For each notification, Canai supplies the live device map to Trixnity's
@@ -91,6 +94,9 @@ passwords and tokens out of command lines and logs.
 
 Run `./mvnw -Pmanual-integration '-Dtest=MatrixIT#encryptedTestPublicationAndReply' test`
 for a live check with a reopened provider. Use `.\mvnw.cmd` on Windows.
+To exercise automatic acceptance with this disposable reader, set
+`CANAI_MATRIX_TEST_TRUST_ALL_DEVICES=true`. The check skips manual verification
+and confirms that the sender still has no saved fingerprints after the reply.
 For a separate JVM restart, build with `./mvnw package` and use new fixtures.
 Run this command from the checkout with only the Java 21 bin directory on PATH.
 For a private CA, include `-Djavax.net.ssl.trustStore` with the path to a

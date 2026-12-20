@@ -5,8 +5,20 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const status = {};
   const publishBlog = { name: "publishBlog", defaultChecked: false, checked: false };
   const includeBlogDetails = { name: "includeBlogDetails", defaultChecked: false, checked: false };
+  const publicUrl = { value: "", defaultValue: "" };
+  const delivery = { querySelector: () => ({}) };
+  const button = { disabled: true };
+  const notice = {};
+  const homepage = Object.assign(new EventTarget(), {
+    dataset: {},
+    querySelector: selector => ({
+      button, "#homepage-enable": {}, "#homepage-status": notice
+    })[selector]
+  });
   const form = Object.assign(new EventTarget(), {
-    elements: { publishBlog, includeBlogDetails }, dataset: {}, querySelector: () => status
+    elements: { publishBlog, includeBlogDetails, publicUrl }, dataset: {},
+    querySelector: selector => selector === "#blog-delivery" ? delivery : status,
+    querySelectorAll: () => [publishBlog, includeBlogDetails]
   });
   const saved = {};
   const warning = {};
@@ -16,7 +28,7 @@ test("announcement warnings use saved publishing consent and keep destination ed
   });
   globalThis.document = {
     querySelector: selector => ({
-      "#publishing": form, "#saved-announcements": saved,
+      "#publishing": form, "#homepage": homepage, "#saved-announcements": saved,
       "#announcement-choices": choices, "#announcement-warning": warning
     })[selector]
   };
@@ -29,7 +41,7 @@ test("announcement warnings use saved publishing consent and keep destination ed
   choices.dispatchEvent(new Event("change"));
   assert.equal(warning.hidden, false);
   publishBlog.checked = true;
-  form.dispatchEvent(new Event("change"));
+  form.dispatchEvent(new Event("input"));
   assert.equal(status.textContent, "Unsaved changes");
   assert.equal(warning.hidden, false);
   form.dispatchEvent(new CustomEvent("canai-saved", {
@@ -38,15 +50,19 @@ test("announcement warnings use saved publishing consent and keep destination ed
   assert.equal(saved.hidden, true);
   assert.equal(warning.hidden, true);
   assert.equal(draft.checked, true);
+  assert.equal(button.disabled, false);
+  homepage.dispatchEvent(new Event("canai-saved"));
+  assert.match(notice.textContent, /gh-pages/);
 
   publishBlog.checked = false;
-  form.dispatchEvent(new Event("change"));
+  form.dispatchEvent(new Event("input"));
   assert.equal(status.textContent, "Unsaved changes");
   publishBlog.checked = true;
-  form.dispatchEvent(new Event("change"));
+  form.dispatchEvent(new Event("input"));
   assert.equal(status.textContent, "");
   publishBlog.checked = false;
   form.dispatchEvent(new CustomEvent("canai-saved", { detail: new URLSearchParams() }));
+  assert.equal(button.disabled, true);
   assert.equal(saved.hidden, false);
   assert.equal(warning.hidden, false);
   draft.checked = false;

@@ -68,16 +68,24 @@ final class GitPagesBranch implements PagesBranch {
   private void push(Path directory, GitRemote remote, Target target, String message,
       Optional<String> parent) throws IOException {
     final String tree = run(directory, "write-tree").require("Build blog tree");
-    final List<String> command = new ArrayList<>(List.of("-c", "user.name=Canai", "-c",
-        "user.email=canai@localhost", "commit-tree", tree, "-m", message));
-    parent.ifPresent(value -> command.addAll(List.of("-p", value)));
-    final String commit = run(directory, command.toArray(String[]::new)).require("Commit blog");
+    final String commit = commit(directory, tree, message, parent);
     run(directory, "update-ref", target.attempt, commit).require("Record blog attempt");
-    remote.run(directory, List.of("push", "--no-follow-tags", "--recurse-submodules=no", "--",
-        remote.url(), commit + ":" + target.ref), "Publish development blog");
+    push(directory, remote, target, commit);
     if (!published(directory, remote, target, message)) {
       throw new GitCheckoutException("Cannot confirm publication to " + target.ref);
     }
+  }
+
+  static String commit(Path directory, String tree, String message, Optional<String> parent) {
+    final List<String> command = new ArrayList<>(List.of("-c", "user.name=Canai", "-c",
+        "user.email=canai@localhost", "commit-tree", tree, "-m", message));
+    parent.ifPresent(value -> command.addAll(List.of("-p", value)));
+    return run(directory, command.toArray(String[]::new)).require("Commit blog");
+  }
+
+  static void push(Path directory, GitRemote remote, Target target, String commit) {
+    remote.run(directory, List.of("push", "--no-follow-tags", "--recurse-submodules=no", "--",
+        remote.url(), commit + ":" + target.ref), "Publish development blog");
   }
 
   private static void stage(Path directory, Map<String, byte[]> files) throws IOException {
@@ -85,8 +93,7 @@ final class GitPagesBranch implements PagesBranch {
         "add", "-f", "--"));
     for (final Map.Entry<String, byte[]> file : files.entrySet()) {
       final String name = file.getKey();
-      if (!name.matches("index\\.html|blog\\.css|\\.nojekyll|CA-[A-Z0-9-]+"
-          + "(-details)?\\.(html|png)")) {
+      if (!asset(name)) {
         throw new IOException("Unexpected blog asset.");
       }
       final Path path = directory.resolve(name);
@@ -95,6 +102,23 @@ final class GitPagesBranch implements PagesBranch {
       arguments.add(name);
     }
     run(directory, arguments.toArray(String[]::new)).require("Stage generated blog files");
+  }
+
+  static boolean asset(String name) {
+    return name.matches("index\\.html|blog\\.css|\\.nojekyll|CA-[A-Z0-9-]+"
+        + "(-details)?\\.(html|png)");
+  }
+
+  @Override
+  public boolean installHomepage(Path directory, GitRemote remote, Map<String, String> files)
+      throws IOException {
+    return new ProjectPages(directory, remote).install(files);
+  }
+
+  @Override
+  public boolean updateHomepage(Path directory, GitRemote remote, String revision)
+      throws IOException {
+    return new ProjectPages(directory, remote).update(revision);
   }
 
   @Override
@@ -125,7 +149,7 @@ final class GitPagesBranch implements PagesBranch {
     run(directory, "update-ref", REQUESTED, commit).require("Record website request");
   }
 
-  private static Optional<String> verifiedHead(Path directory, GitRemote remote, Target target) {
+  static Optional<String> verifiedHead(Path directory, GitRemote remote, Target target) {
     final Optional<String> parent = head(directory, remote, target);
     if (!parent.equals(GitTicketCli.ref(directory, target.ref))) {
       throw new GitCheckoutException("Review the existing or diverged " + target.ref + ".");
@@ -133,7 +157,7 @@ final class GitPagesBranch implements PagesBranch {
     return parent;
   }
 
-  private static Optional<String> head(Path directory, GitRemote remote, Target target) {
+  static Optional<String> head(Path directory, GitRemote remote, Target target) {
     final String result = remote.run(directory, List.of("ls-remote", "--refs", "--",
         remote.url(), target.ref), "Check blog branch");
     if (result.isBlank()) {

@@ -15,6 +15,8 @@ class RoomServer : AutoCloseable {
   val phone = RecipientDevice("@reader:test", "PHONE")
   val tablet = RecipientDevice("@reader:test", "TABLET")
   val replacement = RecipientDevice("@reader:test", "PHONE")
+  val guest = RecipientDevice("@guest:test", "LAPTOP")
+  var guestJoined = false
   var keys = """"PHONE":${phone.keys}"""
   var sender = ""
   var encryption = """,{"type":"m.room.encryption","state_key":"",
@@ -64,8 +66,9 @@ class RoomServer : AutoCloseable {
       endpoint == "rooms/!news:test/state" -> {
         if (unavailable) return@MockEngine respond("{}", HttpStatusCode.ServiceUnavailable, headers)
         val reader = if (member) join("@reader:test") else ""
+        val visitor = if (guestJoined) join(guest.user) else ""
         """[{"type":"m.room.create","state_key":"","content":{}}
-          ${join("@bot:test")}$reader$encryption]"""
+          ${join("@bot:test")}$reader$visitor$encryption]"""
       }
       endpoint.startsWith("rooms/!news:test/state/m.room.encryption") -> {
         if (!independentState) return@MockEngine respond(
@@ -82,9 +85,10 @@ class RoomServer : AutoCloseable {
       endpoint == "keys/query" -> {
         val bot = if (sender.isEmpty()) "" else """"BOT":$sender"""
         val readers = if ("@reader:test" in body) ""","@reader:test":{$keys}""" else ""
+        val visitor = if (guest.user in body) ""","@guest:test":{"LAPTOP":${guest.keys}}""" else ""
         queries.add(body)
         val failed = if (failures && readers.isNotEmpty()) ""","failures":{"test":{}}""" else ""
-        """{"device_keys":{"@bot:test":{$bot}$readers}$failed}"""
+        """{"device_keys":{"@bot:test":{$bot}$readers$visitor}$failed}"""
       }
       endpoint == "keys/claim" -> {
         if (limitClaim) return@MockEngine respond(
@@ -93,7 +97,9 @@ class RoomServer : AutoCloseable {
         afterClaim.run()
         val entry = if (provideKeys) """"PHONE":{"signed_curve25519:1":${phone.claim()}}""" else ""
         val extra = if (provideTablet) ""","TABLET":{"signed_curve25519:2":${tablet.claim()}}""" else ""
-        """{"one_time_keys":{"@reader:test":{$entry$extra}}}"""
+        val visitor = if (guest.user in body)
+          ""","@guest:test":{"LAPTOP":{"signed_curve25519:3":${guest.claim()}}}""" else ""
+        """{"one_time_keys":{"@reader:test":{$entry$extra}$visitor}}"""
       }
       endpoint.startsWith("sendToDevice/m.room.encrypted/") -> {
         shares.add(body)
@@ -134,5 +140,6 @@ class RoomServer : AutoCloseable {
     phone.close()
     tablet.close()
     replacement.close()
+    guest.close()
   }
 }

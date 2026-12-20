@@ -48,10 +48,6 @@ public class GitHubApp {
     return authorize(repository, Map.of("contents", "write"));
   }
 
-  GitHubInstallationToken authorizeHomepage(GitHubRepository repository) {
-    return authorize(repository, Map.of("contents", "write", "workflows", "write"));
-  }
-
   RestClient api() {
     return api;
   }
@@ -74,10 +70,7 @@ public class GitHubApp {
           .contentType(MediaType.APPLICATION_JSON)
           .body(Map.of("repositories", List.of(repository.name()),
               "permissions", permissions)).retrieve(),
-          permissions.containsKey("workflows")
-              ? "Approve Contents and Workflows write access for this GitHub App installation "
-                  + "or download the setup files."
-              : "Review this repository's access and the app's Contents permission on GitHub.");
+          "Review this repository's access and the app's Contents permission on GitHub.");
       final String token = access.path("token").textValue();
       if (token == null || token.isBlank()) {
         throw new GitHubAppException("GitHub did not return an installation access token.");

@@ -38,7 +38,7 @@ form.addEventListener("canai-saved", ({ detail }) => {
   homepage.querySelector("button").disabled = !enabled;
   homepage.querySelector("#homepage-enable").hidden = enabled;
   delivery.hidden = !enabled;
-  delivery.querySelector("p").textContent = "Refresh to check publication and build requests.";
+  delivery.querySelector("p").textContent = "Refresh to check publishing status.";
   status.textContent = "Publishing settings saved.";
   updateWarnings();
 });
@@ -48,7 +48,7 @@ homepage.addEventListener("submit", () => {
 });
 homepage.addEventListener("canai-saved", async () => {
   const notice = homepage.querySelector("#homepage-status");
-  notice.textContent = "Setup checked. See GitHub Actions for deployment.";
+  notice.textContent = "Setup checked. See the gh-pages deployment on GitHub.";
   try {
     const response = await fetch(location.pathname, { cache: "no-store" });
     const page = new DOMParser().parseFromString(await response.text(), "text/html");

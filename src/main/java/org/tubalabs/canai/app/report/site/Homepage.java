@@ -12,16 +12,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.integration.git.PagesBranch;
 import org.tubalabs.canai.integration.github.GitHubRepository;
-import org.tubalabs.canai.integration.github.WebsiteRepository;
 
 @Service
 @RequiredArgsConstructor
 public class Homepage {
   private final BoardSettingsManager settings;
-  private final WebsiteRepository website;
+  private final BoardBaseService boards;
+  private final PagesBranch pages;
 
   public boolean create(BoardBaseDbo board) throws IOException {
     final BlogSettingsDbo blog = settings.blog(board);
@@ -29,7 +32,8 @@ public class Homepage {
       throw new IllegalArgumentException("Enable integrated publishing and save first.");
     }
     final GitHubRepository repository = repository(board);
-    return website.install(repository, sources(repository));
+    return pages.installHomepage(BlogLocation.site(boards.boardCheckoutDirectory(board), board),
+        boards.publicationRemote(board), sources(repository));
   }
 
   public byte[] download(BoardBaseDbo board) throws IOException {
@@ -51,14 +55,14 @@ public class Homepage {
 
   static Map<String, String> sources(GitHubRepository repository) throws IOException {
     final Map<String, String> files = new LinkedHashMap<>();
-    for (final String name : List.of("index.html", "style.css", "build.mjs", "canai-site.txt",
-        "canai-pages.yml")) {
-      final String path = name.endsWith(".yml") ? ".github/workflows/" : "website/";
+    for (final String name : List.of("index.html", "style.css")) {
       final String template = new ClassPathResource("homepage/" + name)
           .getContentAsString(StandardCharsets.UTF_8);
-      files.put(path + name, template.replace("@owner@", repository.owner())
+      files.put(name, template.replace("@owner@", repository.owner())
           .replace("@project@", repository.name()));
     }
+    files.put("canai-site.txt", PagesBranch.SITE_MARKER + "\n");
+    files.put(".nojekyll", "");
     return files;
   }
 }

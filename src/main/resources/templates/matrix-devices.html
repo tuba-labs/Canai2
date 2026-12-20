@@ -34,11 +34,23 @@
             <th:block th:if="${review != null and !review.identity.isEmpty()}">
               <p class="settings-note">Last device check · <time th:text="${review.checked}"></time></p>
               <p class="settings-note field-error" th:if="${!review.ready() and !review.accounts.isEmpty()}">
-                Delivery blocked. Resolve each unverified, changed or missing device below.</p>
+                Delivery blocked. Resolve the device issues below and refresh.</p>
               <p class="settings-note field-error" th:if="${review.accounts.isEmpty()}">
                 No recipients. Invite a recipient and ask them to join and publish device keys.</p>
-              <p class="settings-note" th:if="${review.ready() and matrixError == null}">All listed devices trusted. Canai checks again before sending.</p>
+              <p class="settings-note" th:if="${review.ready() and matrixError == null}">All listed devices can receive notifications. Canai checks again before sending.</p>
             </th:block>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Encrypted delivery</span>
+          <div class="settings-control">
+            <strong th:text="${view.trustAllDevices ? 'Trust all devices in this room' : 'Require manually verified fingerprints'}"></strong>
+            <p class="settings-note" th:if="${view.trustAllDevices}">
+              This destination automatically accepts valid devices of current and future joined members.
+              Saved fingerprints still have to match. Removing trust lets this destination accept
+              that device automatically.</p>
+            <p class="settings-note" th:unless="${view.trustAllDevices}">
+              Verify every recipient device before sending. Edit the destination to change this policy.</p>
           </div>
         </div>
         <div class="settings-row" th:if="${review != null}">
@@ -55,16 +67,16 @@
       <section class="settings-group" aria-labelledby="recipients"
                th:if="${review != null and !review.accounts.isEmpty()}">
         <h2 id="recipients">Recipient devices</h2>
-        <p class="settings-note">Call the owner on a known number or meet in person. Compare the account,
+        <p class="settings-note">To verify manually, call the owner on a known number or meet in person. Compare the account,
           device ID and full Ed25519 fingerprint with their client. Never rely on this room alone.
-          Trust changes apply to all rooms using this sender.</p>
+          Manual trust changes apply to all rooms using this sender.</p>
         <div class="settings-row" th:each="account : ${review.accounts}">
           <strong class="settings-label" dir="auto" th:text="${account.key}"></strong>
           <div class="settings-control">
             <div class="matrix-recipient" th:each="recipient : ${account.value}">
               <div class="matrix-device-line">
                 <bdi th:text="${recipient.label()}"></bdi>
-                <strong th:class="${recipient.trusted() and !recipient.missingSession ? 'device-trusted' : 'field-error'}"
+                <strong th:class="${recipient.ready() ? 'device-trusted' : 'field-error'}"
                         th:text="${recipient.status()}"></strong>
               </div>
               <code th:if="${!recipient.fingerprint.isEmpty()}" th:text="${recipient.fingerprint}"></code>
@@ -110,7 +122,7 @@
             <input type="hidden" name="destination" th:value="${view.destination.id}">
             <input type="hidden" name="revision" th:value="${view.revision}">
             <button type="submit" class="primary-action" name="choice" value="TEST"
-                    th:disabled="${matrixError != null or review == null or (!review.ready() and !review.plainAllowed)}">Send test</button>
+                    th:disabled="${matrixError != null or review == null or !review.canTest(view.trustAllDevices)}">Send test</button>
             <p class="settings-note" th:if="${matrixError != null}">Refresh after resolving the issue to check the room again.</p>
             <p class="settings-note" th:if="${lastTest != null and !lastTest.isEmpty()}" th:text="|Last test · ${lastTest}|"></p>
           </form>

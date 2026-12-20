@@ -142,7 +142,7 @@ class PromptContractsTest {
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v7");
+    assertThat(current.version()).isEqualTo("implementation-v8");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -174,10 +174,14 @@ class PromptContractsTest {
     final String video = contracts.preview(ReplyKind.IMPLEMENTATION).examples().getFirst();
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     assertThat(old.version()).isEqualTo("implementation-v6");
-    assertThat(current.validate(image)).isEqualTo(old.validate(image));
+    final ReplySchema previous = ReplySchema.read("implementation-v7")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
+    final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (implementation-v7)\n" + previous.json());
+    assertThat(saved.validate(image)).isEqualTo(old.validate(image));
     assertThat(((PromptReply.Implementation) current.validate(video)).report().orElseThrow()
         .video()).contains("Watch filters persist across navigation");
-    rejects(old, video);
+    rejects(old, previous.examples().getFirst(), video);
   }
 
   @Test
@@ -213,12 +217,12 @@ class PromptContractsTest {
   void rejectsInvalidProposalFieldsAndDuplicateItems() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String create = """
-        {"operation":"create","summary":"Focus","content":"Preserve focus.","categories":["UI"]}
+        {"operation":"create","summary":"Focus","content":"Preserve focus.","category":"UI"}
         """;
     final String proposal = """
         {"operation":"update","entryId":"1b9c3425-0c19-4d25-9646-4f03c3f27c89",
          "summary":"Verify keyboard focus","content":"Inspect document.activeElement.",
-         "addCategories":["UI"],"removeCategories":[]}""";
+         "category":"Testing"}""";
     final String reply = """
         {"outcome":"implemented","summary":"Verified",
          "report":{"paragraphs":["Filters persist.","Refresh the board."],"images":[]},
@@ -227,23 +231,32 @@ class PromptContractsTest {
     final PromptReply.Implementation parsed = (PromptReply.Implementation) current.validate(valid);
     assertThat(parsed.proposedProductKnowledge()).containsExactly(
         new KnowledgeChange.Create("Focus", "Preserve focus.", List.of("UI")));
-    assertThat(parsed.lessons().getFirst()).isInstanceOf(KnowledgeChange.Update.class);
+    assertThat(((KnowledgeChange.Update) parsed.lessons().getFirst()).category())
+        .isEqualTo("Testing");
     assertThat(current.validate(reply.formatted(proposal, create)))
         .isInstanceOf(PromptReply.Implementation.class);
     rejects(current, valid.replace("entryId", "filename"),
         valid.replace("create", "delete"), valid.replace("Focus", " "),
         valid.replace("Preserve focus.", " "), valid.replace("UI", "a,b"),
-        valid.replace("\"categories\"", "\"filename\":\"a.md\",\"categories\""),
-        valid.replace("\"categories\"", "\"entryId\":\"abc\",\"categories\""),
-        valid.replace("[\"UI\"]", "[\"UI\",\"ui\"]"), valid.replace("[]", "[\"ui\"]"),
+        valid.replace("\"category\"", "\"filename\":\"a.md\",\"category\""),
+        valid.replace("\"category\"", "\"entryId\":\"abc\",\"category\""),
+        valid.replace("\"category\":\"UI\"", "\"categories\":[\"UI\"]"),
+        valid.replace("\"category\":\"Testing\"", "\"addCategories\":[],\"removeCategories\":[]"),
         reply.formatted(proposal, proposal.replace("Inspect", "Check")),
         reply.formatted(create, create), reply.formatted("", proposal + "," + proposal));
+    for (final String invalid : List.of("null", "\"\"", "\" \"", "\"UI, QA\"", "\"UI，QA\"",
+        "[]", "[\"UI\",\"QA\"]", "\"UI\\nQA\"")) {
+      rejects(current, valid.replace("\"UI\"", invalid), valid.replace("\"Testing\"", invalid));
+    }
+    rejects(current, valid.replace(",\"category\":\"UI\"", ""),
+        valid.replace("\"category\":\"Testing\"", "\"missing\":true"));
   }
 
   @Test
   void recoversSavedImplementationsBeforeAndAfterProposalsWereRemoved() throws IOException {
     for (final String version : List.of("implementation-v1", "implementation-v2",
-        "implementation-v3", "implementation-v4", "implementation-v5")) {
+        "implementation-v3", "implementation-v4", "implementation-v5", "implementation-v6",
+        "implementation-v7")) {
       final ReplySchema schema = ReplySchema.read(version)
           .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
       final String prompt = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
@@ -256,13 +269,14 @@ class PromptContractsTest {
           .isEqualTo(reply);
       assertThat(reply.proposedMemories()).hasSize(switch (version) {
         case "implementation-v1" -> 1;
-        case "implementation-v3", "implementation-v5" -> 0;
+        case "implementation-v3", "implementation-v5", "implementation-v6", "implementation-v7" -> 0;
         default -> 2;
       });
       assertThat(reply.proposedTestableGoals()).hasSize(
           version.endsWith("v1") || version.endsWith("v2") ? 1 : 0);
-      assertThat(reply.report()).isEmpty();
-      final int changes = version.equals("implementation-v5") ? 1 : 0;
+      final boolean hasReport = version.endsWith("v6") || version.endsWith("v7");
+      assertThat(reply.report().isPresent()).isEqualTo(hasReport);
+      final int changes = version.endsWith("v5") || hasReport ? 1 : 0;
       assertThat(reply.proposedProductKnowledge()).hasSize(changes);
       assertThat(reply.lessons()).hasSize(changes);
       assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);

@@ -80,6 +80,9 @@ final class MemorySuggestionFiles {
   private void importLegacy(MemoryFiles legacy) throws IOException {
     final List<LegacySuggestion> previous = new ArrayList<>();
     for (final Map.Entry<Path, MemoryDbo> entry : legacy.load().entrySet()) {
+      if (MemoryCategoryName.assigned(entry.getValue().category()).isEmpty()) {
+        continue;
+      }
       previous.add(new LegacySuggestion(entry.getKey(), entry.getValue(),
           legacy.modified(entry.getKey())));
     }

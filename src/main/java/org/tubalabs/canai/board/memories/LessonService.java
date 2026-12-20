@@ -32,8 +32,8 @@ public final class LessonService {
 
   public List<LessonDbo> byCategory(String name) throws IOException {
     final String key = MemoryCategoryName.key(name);
-    return list().stream().filter(item -> MemoryCategoryName.keys(item.categories()).contains(key))
-        .toList();
+    return list().stream().filter(item -> MemoryCategoryName.assigned(item.categories())
+        .map(MemoryCategoryName::key).filter(key::equals).isPresent()).toList();
   }
 
   public LessonDbo create(String summary, String body, List<String> categories,
@@ -75,8 +75,6 @@ public final class LessonService {
   }
 
   private static List<String> names(List<String> categories) {
-    final List<String> names = categories.stream().map(MemoryCategoryName::normalize).toList();
-    MemoryCategoryName.keys(names);
-    return names;
+    return categories.stream().map(MemoryCategoryName::normalize).toList();
   }
 }

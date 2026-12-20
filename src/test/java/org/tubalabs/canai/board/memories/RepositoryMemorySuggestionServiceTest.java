@@ -56,8 +56,8 @@ class RepositoryMemorySuggestionServiceTest {
     final TicketId ticket = new TicketId("CA-261217-ABC234");
     final Optional<TicketId> origin = Optional.of(ticket);
     final Optional<TicketId> other = Optional.of(new TicketId("CA-261217-ABC235"));
-    final MemoryProposal first = new MemoryProposal.Create("setup.md", List.of(), "Original.");
-    final MemoryProposal second = new MemoryProposal.Create("build.md", List.of(), "Reject.");
+    final MemoryProposal first = new MemoryProposal.Create("setup.md", List.of("UI"), "Original.");
+    final MemoryProposal second = new MemoryProposal.Create("build.md", List.of("QA"), "Reject.");
     final MemorySuggestionService initial = MemorySuggestionService.open(boardDirectory, approved);
     final UUID accept = initial.submit(first, origin);
     final MemorySuggestionService resumed = MemorySuggestionService.open(boardDirectory, approved);
@@ -75,7 +75,7 @@ class RepositoryMemorySuggestionServiceTest {
     resumed.accept(accept, origin, "", new MemoryReview.Edit(MemoryReview.Mode.NEW,
         "Edited.", false));
     assertThat(approved.find("setup.md").orElseThrow().memory()).isEqualTo("Edited.");
-    approved.saveMemory(MemoryDbo.draft("setup.md", List.of(), "Later revision."));
+    approved.saveMemory(MemoryDbo.draft("setup.md", List.of("UI"), "Later revision."));
 
     final MemorySuggestionService replay = MemorySuggestionService.open(boardDirectory, approved);
     assertThat(replay.submit(first, origin)).isEqualTo(accept);
@@ -137,7 +137,7 @@ class RepositoryMemorySuggestionServiceTest {
         .resolve("build.md");
     Files.writeString(legacy, "X\nProposed memory.");
     final MemoryService approved = MemoryService.open(checkout);
-    approved.saveMemory(MemoryDbo.draft("build.md", List.of("X", "Y", "Z"), "Saved memory."));
+    approved.saveMemory(MemoryDbo.draft("build.md", List.of("Y"), "Saved memory."));
     final MemorySuggestionService pending = MemorySuggestionService.open(boardDirectory, approved);
     final MemoryReview review = pending.queue().next().orElseThrow();
     assertThat(review.categoryMismatch()).isTrue();
@@ -146,14 +146,14 @@ class RepositoryMemorySuggestionServiceTest {
     pending.accept(review.suggestion().id(), review.revision(),
         new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "", true));
     assertThat(approved.find("build.md")).contains(
-        MemoryDbo.draft("build.md", List.of("X", "Y", "Z"), "Proposed memory."));
+        MemoryDbo.draft("build.md", List.of("Y"), "Proposed memory."));
   }
 
   @Test
   void changesCategoriesOnlyWhenTheReviewerApprovesTheRequestedDelta() throws IOException {
     final Path checkout = Files.createDirectory(boardDirectory.resolve("checkout"));
     final MemoryService approved = MemoryService.open(checkout);
-    approved.saveMemory(MemoryDbo.draft("build.md", List.of("X", "Y", "Z"), "Saved memory."));
+    approved.saveMemory(MemoryDbo.draft("build.md", List.of("Y"), "Saved memory."));
     final MemorySuggestionService pending = MemorySuggestionService.open(boardDirectory, approved);
     final MemoryProposal.Update proposal = new MemoryProposal.Update("build.md", List.of("A"),
         List.of("Y"), "Suggested text.");
@@ -163,11 +163,38 @@ class RepositoryMemorySuggestionServiceTest {
     pending.accept(append, first.revision(), new MemoryReview.Edit(MemoryReview.Mode.APPEND, "",
         false));
     assertThat(approved.find("build.md")).contains(MemoryDbo.draft("build.md",
-        List.of("X", "Y", "Z"), "Saved memory.\n\nSuggested text."));
+        List.of("Y"), "Saved memory.\n\nSuggested text."));
     final MemoryReview second = pending.queue().next().orElseThrow();
     pending.accept(merge, second.revision(),
         new MemoryReview.Edit(MemoryReview.Mode.MERGE, "Merged text.", true));
     assertThat(approved.find("build.md")).contains(
-        MemoryDbo.draft("build.md", List.of("X", "Z", "A"), "Merged text."));
+        MemoryDbo.draft("build.md", List.of("A"), "Merged text."));
+  }
+
+  @Test
+  void validatesTheWholeQueueSubmissionAndRechecksTheResultAtReview() throws IOException {
+    final MemoryService approved = MemoryService.open(boardDirectory);
+    final MemoryDbo saved = approved.createProduct("Rules", List.of("UI"), "Before");
+    final String key = saved.memoryId();
+    final MemorySuggestionService reviews = MemorySuggestionService.open(boardDirectory, approved);
+    final MemoryProposal change = new MemoryProposal.Update(key, List.of("QA"), List.of("UI"),
+        "After");
+    for (final MemoryProposal invalid : List.of(
+        new MemoryProposal.Create("empty.md", List.of(), "Empty"),
+        new MemoryProposal.Create("both.md", List.of("UI", "QA"), "Both"),
+        new MemoryProposal.Update(key, List.of("QA"), List.of(), "Extra"),
+        new MemoryProposal.Update(key, List.of(), List.of("UI"), "None"))) {
+      assertThatThrownBy(() -> reviews.submitAll(List.of(change, invalid), Optional.empty()))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(reviews.queue().size()).isZero();
+    }
+    final UUID id = reviews.submit(change, Optional.empty());
+    final MemoryDbo moved = saved.toBuilder().category(List.of("Build")).build();
+    approved.saveMemory(moved);
+    final MemoryReview.Edit edit = new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "", true);
+    assertThatThrownBy(() -> reviews.accept(id, moved.revision(), edit))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(reviews.queue().next().orElseThrow().suggestion().publication()).isEmpty();
+    assertThat(approved.find(key)).contains(moved);
   }
 }
