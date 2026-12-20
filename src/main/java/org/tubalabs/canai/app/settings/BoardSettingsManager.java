@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.integration.github.GitHubRepository;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -56,11 +57,26 @@ public class BoardSettingsManager {
     return store.loadBoard(board).map(BoardSettingsResolver::boardFields);
   }
 
+  /** Save general settings without changing the registration's publishing consent. */
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
-    final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings);
-    resolver.validate(overrides, false);
     synchronized (branchLock(board)) {
+      final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings).toBuilder()
+          .publishBlog(store.blog(board).map(BlogSettingsDbo::publish).orElse(false)).build();
+      resolver.validate(overrides, false);
       store.saveBoard(board, overrides);
+    }
+  }
+
+  public void savePublishing(BoardBaseDbo board, boolean publish, boolean details)
+      throws IOException {
+    synchronized (branchLock(board)) {
+      if (publish) {
+        if (board.gitPath() == null || GitHubRepository.fromCloneUrl(board.gitPath()).isEmpty()) {
+          throw new IllegalArgumentException("Publishing requires a registered GitHub repository.");
+        }
+        BoardSettingsResolver.validateBlogBranches(boardOverrides(board));
+      }
+      store.saveBlog(board, new BlogSettingsDbo(board.gitPath(), publish, details));
     }
   }
 

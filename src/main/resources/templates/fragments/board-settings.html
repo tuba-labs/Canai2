@@ -64,44 +64,6 @@
       </div>
       <div th:replace="~{fragments/mcp-catalog :: catalog(${mcpCatalog})}"></div>
     </section>
-    <section class="settings-group" aria-labelledby="blog-title" th:if="${boardOverrides}">
-      <h2 id="blog-title">Development blog</h2>
-      <div class="settings-row">
-        <label class="settings-label" for="publishBlog">Publish on GitHub Pages</label>
-        <div class="settings-control">
-          <div class="settings-toggle">
-            <input type="checkbox" id="publishBlog" th:field="*{publishBlog}"
-                   aria-describedby="blog-help">
-          </div>
-          <p class="settings-note" id="blog-help">
-            Make ticket titles, reports, screenshots, goals and results public from manual
-            testing onward. Use a dedicated <code>gh-pages</code> branch and select its root
-            in GitHub Pages. Turning this off pauses updates and keeps published posts online.
-          </p>
-        </div>
-      </div>
-      <div class="settings-row">
-        <label class="settings-label" for="includeBlogDetails">Include ticket details and timing in blog posts</label>
-        <div class="settings-control">
-          <div class="settings-toggle">
-            <input type="checkbox" id="includeBlogDetails" th:field="*{includeBlogDetails}"
-                   aria-describedby="blog-details-help">
-          </div>
-          <p class="settings-note" id="blog-details-help">
-            Link to a separate page with ticket information and recorded agent time.
-            Each post keeps the choice made at first publication.
-          </p>
-        </div>
-      </div>
-      <div class="settings-row">
-        <span class="settings-label">YouTube</span>
-        <div class="settings-control">
-          <a class="secondary-action" th:href="@{/r/{id}/settings/youtube(id=${board.id})}">Manage video uploads</a>
-          <p class="settings-note">Optional automatic publication at manual testing. Off by default.
-            Save changes to GitHub Pages before connecting a channel.</p>
-        </div>
-      </div>
-    </section>
     <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
       <h2 id="layout-title">Board layout</h2>
       <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">

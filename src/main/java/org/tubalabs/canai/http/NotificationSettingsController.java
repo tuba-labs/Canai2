@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
@@ -27,6 +26,7 @@ import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
@@ -34,24 +34,34 @@ import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Controller
-@RequestMapping({"/settings/notifications", "/r/{id}/settings/notifications"})
 @RequiredArgsConstructor
 class NotificationSettingsController {
+  private static final String APP = "/settings/notifications";
+  private static final String BOARD = "/r/{id}" + APP;
+
   private final BoardBaseService boards;
+  private final BoardSettingsManager boardSettings;
   private final NotificationSettings settings;
   private final NotificationQueue queue;
   private final NotificationProblems problems;
   private final MatrixSessions sessions;
 
-  @GetMapping
+  @GetMapping({APP, BOARD})
   ModelAndView open(@PathVariable(required = false) String id,
       @RequestParam Optional<UUID> edit, HttpSession session) throws IOException {
     final Scope scope = scope(id);
     final ModelAndView page = new ModelAndView("notification-settings")
+        .addObject("title", id == null ? "Notifications" : "Publishing & notifications")
         .addObject("board", scope.board()).addObject("settingsPath", scope.path())
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("providers", settings.providers());
     if (scope.board() != null) {
+      try {
+        page.addObject("publishing", boardSettings.boardOverrides(scope.board()));
+      } catch (final IOException failure) {
+        page.addObject("publishingError", "Could not load publishing preferences. "
+            + "Check Board settings and the local checkout.");
+      }
       try {
         page.addObject("matrixSessions", sessions.list(id));
       } catch (final IOException failure) {
@@ -72,6 +82,8 @@ class NotificationSettingsController {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown destination");
       }
       return page.addObject("destinations", destinations).addObject("tests", tests)
+          .addObject("hasAnnouncements", destinations.stream()
+              .anyMatch(view -> view.destination().events().blogAnnouncements()))
           .addObject("savedSession", selected.flatMap(View::matrixSession).orElse(null))
           .addObject("selected", selected.orElse(null))
           .addObject("item", selected.map(View::destination).orElseGet(() ->
@@ -83,7 +95,32 @@ class NotificationSettingsController {
     }
   }
 
-  @PostMapping
+  @PostMapping(BOARD + "/publishing")
+  ModelAndView savePublishing(@PathVariable String id, HttpSession session,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "false") boolean publishBlog,
+      @RequestParam(defaultValue = "false") boolean includeBlogDetails) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Publishing & notifications.");
+    final Scope scope = scope(id);
+    try {
+      boardSettings.savePublishing(scope.board(), publishBlog, includeBlogDetails);
+    } catch (final IllegalArgumentException invalid) {
+      return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage());
+    } catch (final IOException failure) {
+      return publishingError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not save publishing preferences. Check the board’s local settings.");
+    }
+    return new ModelAndView("redirect:" + BOARD);
+  }
+
+  private ModelAndView publishingError(String id, HttpSession session, HttpStatus status,
+      String message) throws IOException {
+    final ModelAndView page = open(id, Optional.empty(), session);
+    page.setStatus(status);
+    return page.addObject("publishingError", message);
+  }
+
+  @PostMapping({APP, BOARD})
   ModelAndView apply(@PathVariable(required = false) String id,
       @RequestParam(defaultValue = "") String settingsToken, @RequestParam UUID destination,
       @RequestParam Optional<UUID> revision, @RequestParam Action choice,

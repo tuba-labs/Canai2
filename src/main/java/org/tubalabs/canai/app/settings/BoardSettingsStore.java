@@ -12,7 +12,6 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
@@ -36,17 +35,17 @@ class BoardSettingsStore {
   Optional<BoardSettingsDbo> loadBoard(BoardBaseDbo board) throws IOException {
     final Optional<BoardSettingsDbo> saved = yaml.load(boardSettingsFile(board),
         BoardSettingsDbo.class);
-    if (saved.isEmpty()) {
-      return saved;
-    }
     // A checkout, including a cloned settings file, cannot opt a project into publication.
     final Optional<BlogSettingsDbo> blog = blog(board);
-    return saved.map(value -> value.toBuilder()
+    if (saved.isEmpty() && blog.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(saved.orElseGet(() -> BoardSettingsDbo.builder().build()).toBuilder()
         .publishBlog(blog.map(BlogSettingsDbo::publish).orElse(false))
         .includeBlogDetails(blog.map(BlogSettingsDbo::details).orElse(false)).build());
   }
 
-  private Optional<BlogSettingsDbo> blog(BoardBaseDbo board) {
+  Optional<BlogSettingsDbo> blog(BoardBaseDbo board) {
     try {
       return yaml.load(blogFile(board), BlogSettingsDbo.class)
           .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()));
@@ -57,18 +56,12 @@ class BoardSettingsStore {
   }
 
   void saveBoard(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
-    if (settings.publishBlog() && (board.gitPath() == null
-        || GitHubRepository.fromCloneUrl(board.gitPath()).isEmpty())) {
-      throw new IllegalArgumentException("Publishing requires a registered GitHub repository.");
-    }
     yaml.save(boardSettingsFile(board), settings.toBuilder()
         .publishBlog(false).includeBlogDetails(false).build());
-    final Path local = blogFile(board);
-    if (settings.publishBlog() || settings.includeBlogDetails()
-        || Files.exists(local, LinkOption.NOFOLLOW_LINKS)) {
-      yaml.save(local, new BlogSettingsDbo(board.gitPath(), settings.publishBlog(),
-          settings.includeBlogDetails()));
-    }
+  }
+
+  void saveBlog(BoardBaseDbo board, BlogSettingsDbo settings) throws IOException {
+    yaml.save(blogFile(board), settings);
   }
 
   private Path blogFile(BoardBaseDbo board) throws IOException {

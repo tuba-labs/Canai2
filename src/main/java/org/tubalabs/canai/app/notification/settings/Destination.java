@@ -51,6 +51,10 @@ public record Destination(UUID id, String name, String provider, boolean enabled
           false, false, false, false, false, false);
     }
 
+    public boolean blogAnnouncements() {
+      return publication || approval || rejection || resubmission || withdrawal;
+    }
+
     public boolean includes(Event event) {
       return switch (event) {
         case PUBLICATION -> publication;

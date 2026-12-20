@@ -1,31 +1,41 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Notifications')}"></head>
+<head th:replace="~{layout :: head(${title})}"></head>
 <body>
 <header th:replace="~{layout :: nav(${board == null ? 'settings' : 'board'})}"></header>
 <main class="settings-page notification-settings" th:with="path=${settingsPath + '/notifications'}">
   <th:block th:if="${board != null}"><a th:replace="~{layout :: boardBackLink}"></a></th:block>
   <div class="board-heading">
-    <h1>Notifications</h1>
+    <h1 th:text="${title}">Notifications</h1>
     <a class="secondary-action" th:href="${settingsPath}"
        th:text="${board == null ? 'App settings' : 'Board settings'}"></a>
   </div>
   <div class="settings-shell settings-pane">
+    <th:block th:if="${board != null}">
+      <section th:replace="~{fragments/publishing :: blog}"></section>
+    </th:block>
     <p th:fragment="error" class="board-form-error" role="alert"
        th:if="${notificationError}" th:text="${notificationError}"></p>
     <p class="settings-saved" role="status" th:if="${notificationNotice}" th:text="${notificationNotice}"></p>
     <th:block th:unless="${readFailed}">
       <section class="settings-group" aria-labelledby="destinations">
         <div class="board-heading">
-          <h2 id="destinations" th:text="${board == null ? 'App defaults' : 'Board destinations'}"></h2>
+          <h2 id="destinations" th:text="${board == null ? 'App defaults' : 'Notification destinations'}"></h2>
           <a th:if="${!destinations.isEmpty()}" th:href="|${path}#destination-editor|">Add destination</a>
         </div>
         <p class="settings-note" th:if="${board == null}">
-          All boards inherit these destinations. Override individual destinations in Board settings.
+          All boards inherit these destinations. Override them in Board settings → Publishing &amp;
+          notifications. Each board must enable GitHub Pages separately for public announcements.
         </p>
         <p class="settings-note" th:if="${board != null}">
           New destinations apply only to this board. Select an app default to override it here.
           <a th:href="|${path}/matrix|">Manage Matrix sessions</a>
+        </p>
+        <p class="publishing-warning" id="saved-announcements" role="status"
+           th:if="${publishing != null and hasAnnouncements}" th:hidden="${publishing.publishBlog}">
+          <strong>Blog publishing is off.</strong> Destinations with public subscriptions won’t
+          receive announcements for new posts. Select <a href="#publishBlog">Publish on GitHub Pages</a>
+          above and save publishing settings. Private alerts still work.
         </p>
         <p class="board-form-error" role="alert" th:if="${matrixError}" th:text="${matrixError}"></p>
         <p class="settings-note" th:if="${destinations.isEmpty()}">No destinations configured.</p>
@@ -218,7 +228,7 @@
           <div class="settings-row" role="group" aria-labelledby="public-blog" aria-describedby="blog-help">
             <span class="settings-label" id="public-blog">Public blog announcements</span>
             <div class="settings-control">
-              <div class="event-choices">
+              <div class="event-choices" id="announcement-choices">
                 <label class="settings-toggle">
                   <input type="checkbox" name="publication" th:checked="${item.events.publication}"> First publication
                 </label>
@@ -237,6 +247,13 @@
               </div>
               <p class="settings-note" id="blog-help">
                 Announcements wait for the article on GitHub Pages. Updates reply to the original announcement.
+              </p>
+              <p class="publishing-warning" id="announcement-warning" role="status"
+                 th:if="${publishing != null}"
+                 th:hidden="${publishing.publishBlog or !item.events.blogAnnouncements()}">
+                <strong>Blog publishing is off.</strong> You can save these subscriptions now.
+                To announce new posts, select <a href="#publishBlog">Publish on GitHub Pages</a>
+                above and save publishing settings. Private alerts still work.
               </p>
             </div>
           </div>

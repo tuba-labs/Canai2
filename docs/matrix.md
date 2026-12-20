@@ -32,7 +32,7 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
 
 ## Manage a board session
 
-Open **Board settings → Notifications → Manage Matrix sessions**. Give the
+Open **Board settings → Publishing & notifications → Manage Matrix sessions**. Give the
 session a public name and enter the HTTPS homeserver URL, full sender ID,
 device ID and token. Use a fresh device per board, including when a manual
 device already exists. Use **Save session**. Canai generates a random store
@@ -47,7 +47,7 @@ user ID, device ID and unpadded Ed25519 fingerprint with spaces. For
 deliberately unencrypted rooms enter each room ID in **Plain rooms** on
 its own line. Both lists start empty.
 
-Return to **Notifications**, choose **Matrix**, select the saved session
+Return to **Publishing & notifications**, choose **Matrix**, select the saved session
 and enter the room ID. Reuse the session for other rooms. The rooms share
 device keys, trust, synchronization and rate limits. Each destination keeps
 its own subscriptions and reply history.
@@ -105,7 +105,7 @@ listed or encryption state later disappears.
 
 ## Configure delivery
 
-Open **Board settings → Notifications** for one board or **App settings →
+Open **Board settings → Publishing & notifications** for one board or **App settings →
 Notifications** for a shared default. Name the destination and choose **Matrix**.
 Select a board session or use **Manual device file**. For manual access, enter
 the matching homeserver, sender and device. Enter the room ID in either case.
