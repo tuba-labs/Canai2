@@ -1,0 +1,9 @@
+ticketId: "CA-261220-CQQJSF"
+id: "a0af25d1-91a1-3dae-93c8-3e04d682417f"
+source: "13f7a4c2f7070eb9d6f3915697a3ba5dfb0801f6"
+inputs:
+  sourceBranch: "canai/CA-261220-CQQJSF"
+  source: "13f7a4c2f7070eb9d6f3915697a3ba5dfb0801f6"
+  targetBranch: "test"
+  target: "29c594a51a29c1710aae4b98ee458e5e513a808b"
+reportExchange: "97b72d60-6ed6-44c9-a087-6cfba9ae40b1"
