@@ -20,6 +20,7 @@ public final class RestartAdmission {
   private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
   private int workers;
   private int background;
+  private int reconciliations;
   private int readers;
 
   @PostConstruct
@@ -76,6 +77,15 @@ public final class RestartAdmission {
     }
     background++;
     return Optional.of(new Permit(() -> background--));
+  }
+
+  /** Ticket scans can run throughout preparation. Only the final request drains them. */
+  public synchronized Optional<Permit> reconciliation() {
+    if (gate != Gate.OPEN && gate != Gate.PREPARING) {
+      return Optional.empty();
+    }
+    reconciliations++;
+    return Optional.of(new Permit(() -> reconciliations--));
   }
 
   public synchronized Optional<Permit> read() {
@@ -141,7 +151,8 @@ public final class RestartAdmission {
   }
 
   public synchronized void awaitIdle() throws InterruptedException {
-    while (phase() != Phase.RESTARTING || !writes.isEmpty() || background > 0) {
+    while (phase() != Phase.RESTARTING || !writes.isEmpty() || background > 0
+        || reconciliations > 0) {
       wait();
     }
   }

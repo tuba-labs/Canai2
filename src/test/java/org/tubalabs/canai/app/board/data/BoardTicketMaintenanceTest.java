@@ -1,0 +1,181 @@
+package org.tubalabs.canai.app.board.data;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.tools.IdGenerator;
+
+@Tag("automated-integration")
+@Timeout(15)
+class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
+  private final BoardBaseDbo board = new BoardBaseDbo("team", "Team", "git", null);
+  private final BoardTicketManager tickets = mock(BoardTicketManager.class);
+  private final DependencyGate dependencies = mock(DependencyGate.class);
+  private final RestartAdmission admission = new RestartAdmission();
+  private final Clock clock = mock(Clock.class);
+  private final Deque<Runnable> jobs = new ArrayDeque<>();
+  private final BoardTicketMaintenance maintenance =
+      new BoardTicketMaintenance(tickets, dependencies, admission, clock, jobs::add);
+
+  @Override
+  @BeforeEach
+  protected void open() throws IOException {
+    when(clock.getZone()).thenReturn(CLOCK.getZone());
+    at(0);
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
+    when(tickets.opened()).thenReturn(Map.of(board, store));
+  }
+
+  @Test
+  void refreshesActiveAndArchivedTicketsWhileAWorkerDelaysPreparation() throws Exception {
+    final TicketDbo ticket = create();
+    final TicketDbo done = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.DONE).build());
+    try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> preparing;
+      try (final Permit worker = admission.worker().orElseThrow()) {
+        preparing = executor.submit(() -> {
+          admission.prepare();
+          return null;
+        });
+        await().until(() -> admission.status().phase() == Phase.TICKETS);
+        assertThat(admission.worker()).isEmpty();
+        assertThat(admission.background()).isEmpty();
+        tick(0, 2);
+        Files.writeString(active(ticket.id()).resolve("description.md"), "External active edit");
+        Files.writeString(archived(done.id()).resolve("description.md"), "Archive edit");
+        tick(4, 0);
+        for (int second = 5; second < 300; second += 5) {
+          tick(second, 1);
+          assertThat(store.display().description(ticket.id())).isEqualTo("External active edit");
+          assertThat(store.display().displayStale()).isFalse();
+        }
+        assertThat(store.display().description(done.id())).isEqualTo(done.text());
+        assertThat(preparing.isDone()).isFalse();
+        at(300);
+        maintenance.dispatch();
+      }
+      try {
+        // Neither outstanding scan should keep preparation waiting after the worker exits.
+        preparing.get(2, TimeUnit.SECONDS);
+        maintenance.dispatch();
+        assertThat(jobs).hasSize(2);
+      } finally {
+        finishJobs();
+      }
+      assertThat(store.display().description(done.id())).isEqualTo("Archive edit");
+      tick(305, 1);
+      verifyNoInteractions(dependencies);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void finalRequestWaitsForEitherOutstandingScan(boolean finishActiveFirst) throws Exception {
+    admission.prepare();
+    maintenance.dispatch();
+    assertThat(jobs).hasSize(2);
+    admission.request();
+    (finishActiveFirst ? jobs.removeFirst() : jobs.removeLast()).run();
+    at(300);
+    maintenance.dispatch();
+    assertThat(jobs).hasSize(1);
+    final FutureTask<Void> idle = new FutureTask<>(() -> {
+      admission.awaitIdle();
+      return null;
+    });
+    final Thread waiter = Thread.startVirtualThread(idle);
+    try {
+      await().until(() -> idle.isDone() || waiter.getState() == Thread.State.WAITING);
+      assertThat(idle.isDone()).isFalse();
+    } finally {
+      finishJobs();
+    }
+    idle.get(2, TimeUnit.SECONDS);
+    tick(600, 0);
+  }
+
+  @Test
+  void failedScansStillWarnAtThirtySecondsAndClearOnSuccessfulRetry() throws Exception {
+    final TicketDbo ticket = create();
+    final Path metadata = active(ticket.id()).resolve("ticket.yml");
+    admission.prepare();
+    tick(0, 2);
+    final byte[] original = Files.readAllBytes(metadata);
+    Files.writeString(metadata, "broken");
+    for (int second = 5; second < 30; second += 5) {
+      tick(second, 1);
+    }
+    tick(29, 0);
+    assertThat(store.display().displayStale()).isFalse();
+    tick(30, 1);
+    assertThat(store.display().displayStale()).isTrue();
+    assertThat(store.display().tickets().find(ticket.id())).contains(ticket);
+    Files.write(metadata, original);
+    tick(35, 1);
+    assertThat(store.display().displayStale()).isFalse();
+  }
+
+  @Test
+  void schedulesEachJobOncePerCheckoutAfterOwnershipIsAcquired() throws Exception {
+    tick(0, 3);
+    maintenance.reset();
+    open();
+    maintenance.dispatch();
+    maintenance.dispatch();
+    assertThat(jobs).hasSize(3);
+    finishJobs();
+    verify(dependencies).verifyForDisplay(board, store);
+    tick(4, 0);
+    tick(5, 1);
+    tick(15, 2);
+  }
+
+  private void at(int second) {
+    when(clock.instant()).thenReturn(CLOCK.instant().plusSeconds(second));
+  }
+
+  private void tick(int second, int expected) {
+    at(second);
+    maintenance.dispatch();
+    assertThat(jobs).hasSize(expected);
+    finishJobs();
+  }
+
+  private void finishJobs() {
+    while (!jobs.isEmpty()) {
+      jobs.remove().run();
+    }
+  }
+}
