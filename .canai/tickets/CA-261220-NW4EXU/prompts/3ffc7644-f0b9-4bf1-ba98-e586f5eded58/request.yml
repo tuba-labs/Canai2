@@ -1,0 +1,9 @@
+ticketId: "CA-261220-NW4EXU"
+id: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-20T22:13:50.706319Z"
+contextRevision: "c109df561729c8974c262628b8bf6ce511fc82cf"

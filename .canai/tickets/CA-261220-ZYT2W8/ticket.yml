@@ -1,8 +1,9 @@
 id: "CA-261220-ZYT2W8"
-version: 1
+version: 3
 title: "Delete link should be button"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

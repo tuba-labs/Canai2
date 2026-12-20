@@ -1,0 +1,9 @@
+ticketId: "CA-261220-4KUGQM"
+id: "0f691a06-5071-4299-afb6-bbf248a99e48"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-20T22:13:32.8744936Z"
+contextRevision: "c109df561729c8974c262628b8bf6ce511fc82cf"

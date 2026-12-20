@@ -1,8 +1,9 @@
 id: "CA-261220-NW4EXU"
-version: 1
+version: 3
 title: "Record ticket time as a hierarchy and show agent work by activity"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
