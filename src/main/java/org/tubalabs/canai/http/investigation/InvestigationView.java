@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http.investigation;
 
 import java.io.IOException;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +18,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
+import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -86,7 +86,7 @@ class InvestigationView {
     if (engine.isPresent() && engine.get().mode() != null) {
       try {
         return pricing.cost(engine.get().harness(), model)
-            .map(cost -> tokens + " · ~$" + cost.estimate(usage).setScale(4, RoundingMode.HALF_UP))
+            .map(cost -> tokens + " · ~" + TicketCost.total(cost.estimate(usage)))
             .orElse(tokens);
       } catch (final IOException | IllegalArgumentException unavailable) {
         return tokens;
