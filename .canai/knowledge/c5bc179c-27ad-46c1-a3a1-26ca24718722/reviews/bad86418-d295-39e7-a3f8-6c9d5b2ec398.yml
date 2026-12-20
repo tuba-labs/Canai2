@@ -1,0 +1,20 @@
+id: "bad86418-d295-39e7-a3f8-6c9d5b2ec398"
+sequence: 54
+ticket: "CA-261220-KXPR6Z"
+proposal: !<create>
+  filename: "9393d299-8fbe-32a4-acf0-9b149a1eb2c9.md"
+  categories:
+  - "workflow"
+  content: "Install encryption support only after an explicit user action. Share the\
+    \ verified SDK across boards without sharing sender credentials or device state.\
+    \ Installing the dependency must preserve existing notification settings and sessions.\
+    \ Require a separate connection retry after verification so installation never\
+    \ silently submits credentials or saves a destination. Plain rooms remain independent\
+    \ of the encryption SDK."
+origin:
+  ticketId: "CA-261220-KXPR6Z"
+  exchange: "c5bc179c-27ad-46c1-a3a1-26ca24718722"
+  source: "3e5fc813bbc4d0d9b250faa4b5548caef39f6fbf"
+summary: "Matrix encryption support is shared across boards while connection retries\
+  \ remain explicit."
+entryId: "4b32b1e4-7863-36a0-ae27-43a18d989d57"

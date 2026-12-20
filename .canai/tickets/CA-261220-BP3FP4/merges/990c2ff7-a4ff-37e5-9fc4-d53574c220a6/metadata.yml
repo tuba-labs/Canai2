@@ -1,0 +1,14 @@
+ticketId: "CA-261220-BP3FP4"
+id: "990c2ff7-a4ff-37e5-9fc4-d53574c220a6"
+source: "cbbcba8c2d13e4e55cb82a1c6e6a3044b28cdf2c"
+inputs:
+  sourceBranch: "canai/CA-261220-BP3FP4"
+  source: "cbbcba8c2d13e4e55cb82a1c6e6a3044b28cdf2c"
+  targetBranch: "test"
+  target: "7eee11dad485cbbfe1e12dad066f2fcb6781467b"
+verified: "338cc72bf6daac4471188731995d427034f96a44"
+knowledgeExchange: "1dc66d1d-6516-4153-8e13-8b384562f566"
+reportExchange: "1dc66d1d-6516-4153-8e13-8b384562f566"
+implementation:
+  exchange: "1dc66d1d-6516-4153-8e13-8b384562f566"
+  source: "cbbcba8c2d13e4e55cb82a1c6e6a3044b28cdf2c"

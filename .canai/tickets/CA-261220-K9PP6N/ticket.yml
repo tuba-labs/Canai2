@@ -1,0 +1,21 @@
+id: "CA-261220-K9PP6N"
+version: 1
+title: "Use icons on column functions"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T13:56:35.0954364Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

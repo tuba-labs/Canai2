@@ -1,0 +1,20 @@
+id: "570921f1-1e82-30cd-89dc-2609e96cd1c9"
+sequence: 56
+ticket: "CA-261220-5KRAMT"
+proposal: !<create>
+  filename: "dfa081b2-9fc0-3be0-bf34-119133630295.md"
+  categories:
+  - "workflow"
+  content: "Maintenance agents inspect resources read-only. Canai performs only structured\
+    \ operations within the reviewed scope. Approval is local to the running instance,\
+    \ expires after one hour or restart and authorizes one attempt. Synchronizing\
+    \ ticket history transfers evidence without transferring authorization. Changed\
+    \ targets, altered plans, expanded privileges and interrupted execution require\
+    \ renewed review. Permanent deletion and administrator operations require separate\
+    \ explicit consent."
+origin:
+  ticketId: "CA-261220-5KRAMT"
+  exchange: "66afaeda-3aa7-4897-b5be-df8590adeac7"
+  source: "498009e4f7450e8c57cc8eef8ce291823d4cea4a"
+summary: "Maintenance authorization stays local and applies to one reviewed attempt"
+entryId: "fa1fb170-b5aa-3f6b-846e-ade84547bee7"

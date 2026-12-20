@@ -1,0 +1,16 @@
+entryId: "3730ca89-7cc9-3ad8-ac4d-dc4fae0319fe"
+summary: "Track website build requests separately from confirmed Git publication."
+content: "Keep the last acknowledged website build request in a separate local Git\
+  \ ref. Compare it with the confirmed generated branch head after publication and\
+  \ recovery, including empty initialization and video-only updates. A failed dispatch\
+  \ can then retry without republishing articles or repeating announcements. Test\
+  \ accepted Git updates followed by failed dispatch, restart, and an already acknowledged\
+  \ revision. A successful repository_dispatch response confirms event acceptance\
+  \ only. Verify public article revisions independently before announcing them."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-BP3FP4"
+  exchange: "1dc66d1d-6516-4153-8e13-8b384562f566"
+  source: "cbbcba8c2d13e4e55cb82a1c6e6a3044b28cdf2c"
+revision: "1dc66d1d-6516-4153-8e13-8b384562f566"

@@ -1,0 +1,1 @@
+A harness that finishes during handover has its result collected and validated by the active Canai instance. Its response, supplied telemetry and execution evidence are recorded once, and the ticket advances through the expected workflow.

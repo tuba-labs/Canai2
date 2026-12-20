@@ -1,0 +1,1 @@
+Human acceptance archives the ticket independently of a release. Failed acceptance retains previous evidence and supports rework through a new plan and approval cycle.

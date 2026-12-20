@@ -1,0 +1,18 @@
+id: "6eddaabb-b0c0-3929-ad54-86d2c67e49db"
+sequence: 53
+ticket: "CA-261220-BP3FP4"
+proposal: !<create>
+  filename: "1411734b-4b4c-3272-a17f-266543920dc1.md"
+  categories:
+  - "workflow"
+  content: "Enabling integrated publishing creates an empty development log on canai-blog\
+    \ without installing website sources or workflows. Homepage installation requires\
+    \ a separate explicit action. Owners can customize the generated website or consume\
+    \ the blog through their own build. Existing standalone installations retain gh-pages\
+    \ and their public URLs until the owner explicitly switches."
+origin:
+  ticketId: "CA-261220-BP3FP4"
+  exchange: "1dc66d1d-6516-4153-8e13-8b384562f566"
+  source: "cbbcba8c2d13e4e55cb82a1c6e6a3044b28cdf2c"
+summary: "Keep development blog publishing and project homepage ownership separate."
+entryId: "911a51a4-87bb-38cd-a7d0-5b630ec2f148"

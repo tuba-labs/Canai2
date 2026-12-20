@@ -1,0 +1,1 @@
+Offline automated tests cover handover, result retention, duplicate prevention, failure recovery and resource lease continuity. The managed deployment integration scenario demonstrates application replacement before a blocked harness is allowed to finish.

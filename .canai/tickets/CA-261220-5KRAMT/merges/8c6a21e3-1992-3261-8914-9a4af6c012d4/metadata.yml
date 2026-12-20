@@ -1,0 +1,14 @@
+ticketId: "CA-261220-5KRAMT"
+id: "8c6a21e3-1992-3261-8914-9a4af6c012d4"
+source: "498009e4f7450e8c57cc8eef8ce291823d4cea4a"
+inputs:
+  sourceBranch: "canai/CA-261220-5KRAMT"
+  source: "498009e4f7450e8c57cc8eef8ce291823d4cea4a"
+  targetBranch: "test"
+  target: "6ad41cfee5386e77ab31e8b5fd7a15fddde66ac8"
+verified: "fbf1e796b55b0e95d16c8b19c2f03a0f73daf618"
+knowledgeExchange: "66afaeda-3aa7-4897-b5be-df8590adeac7"
+reportExchange: "66afaeda-3aa7-4897-b5be-df8590adeac7"
+implementation:
+  exchange: "66afaeda-3aa7-4897-b5be-df8590adeac7"
+  source: "498009e4f7450e8c57cc8eef8ce291823d4cea4a"

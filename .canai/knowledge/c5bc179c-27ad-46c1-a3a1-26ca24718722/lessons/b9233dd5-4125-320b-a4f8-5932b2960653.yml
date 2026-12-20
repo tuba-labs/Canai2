@@ -1,0 +1,19 @@
+entryId: "b9233dd5-4125-320b-a4f8-5932b2960653"
+summary: "Verify agent-installed native dependencies before loading them with application\
+  \ privileges."
+content: "Use a fresh staging workspace with restricted filesystem reads and writes.\
+  \ Ordinary workspace-write permissions can expose unrelated private files. For Codex,\
+  \ check the effective [permission profile](https://developers.openai.com/codex/permissions)\
+  \ with a synthetic provider. Passing --sandbox overrides named profiles, and domain\
+  \ rules require the network proxy. Promote only independently authenticated release\
+  \ files into private runtime storage. Exercise the actual native loader in a separate\
+  \ helper process, which also releases Windows native file locks before replacement\
+  \ or cleanup."
+categories:
+- "workflow"
+- "prompts"
+origin:
+  ticketId: "CA-261220-KXPR6Z"
+  exchange: "c5bc179c-27ad-46c1-a3a1-26ca24718722"
+  source: "3e5fc813bbc4d0d9b250faa4b5548caef39f6fbf"
+revision: "c5bc179c-27ad-46c1-a3a1-26ca24718722"
