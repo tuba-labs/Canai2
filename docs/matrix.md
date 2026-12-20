@@ -77,13 +77,41 @@ Canai attempts to sign out a newly created device if setup fails.
 
 Leave delivery disabled until you've tested the room. For a plain room,
 explicitly select **Allow unencrypted delivery to this room**. In an encrypted
-room, open **Review devices** beside the saved destination.
-Select **Send test** after verification and refresh to check the delivery result.
+room, [choose how to accept devices](#encrypted-delivery) and open
+**Review devices** beside the saved destination.
+Select **Send test** and refresh to check the delivery result.
 Enable delivery and save when ready.
 
 For another room, add a destination and select the same saved sender, initially
-named after the first destination. Rooms share device keys, trust, synchronization
-and rate limits. Each destination keeps its own subscriptions and reply history.
+named after the first destination. Rooms share device keys, manually verified
+fingerprints, synchronization and rate limits. Each destination keeps its own
+device policy, subscriptions and reply history.
+
+## Encrypted delivery
+
+**Trust all devices in this room** is off by default for new and existing
+destinations. In strict mode a single unverified recipient device blocks
+the whole message. [Verify fingerprints](#verify-an-encrypted-room) first.
+
+For routine notifications, select **Trust all devices in this room** under
+**Encrypted delivery**. To change a saved destination, leave its sender
+selected and the room and access fields blank. Toggle the checkbox and
+choose **Save destination**. No reconnect is needed. The choice applies
+only to that destination, including tests, subscriptions and replies, on
+both the JVM client and the legacy Node helper. For an inherited app
+destination, save a board override to change the policy on just one board.
+
+When enabled, Canai includes all current and future joined members and
+their valid devices automatically, including new devices on existing accounts.
+**An unauthorized device added to a member’s account could receive these
+notifications. Leave this off for sensitive alerts.** Messages stay
+end-to-end encrypted. This option never grants permission to send plaintext.
+
+Canai still checks sender identity, device signatures and saved fingerprints.
+Missing or invalid keys, unavailable sessions and changed or missing verified
+devices still block delivery. Automatic acceptance never changes the sender’s
+saved fingerprints. Turn it off and save to require manual verification again
+on the next send. Other destinations using that sender keep their own policies.
 
 ## Legacy installation requirements and recovery
 
@@ -128,10 +156,14 @@ with the owner’s device details in their Matrix client. Meet in person or use
 a known phone number. Never rely on a message in the room being verified.
 Ignore spaces added by the client for readability.
 
-- **Unverified** blocks delivery. After a match, check **I compared the full
+- **Unverified** blocks strict delivery. After a match, check **I compared the full
   fingerprint** and choose **Verify fingerprint**. Canai checks the key again.
-- **Trusted** applies to that account, device ID and key across this sender’s
-  rooms. **Remove trust** revokes it. A device still present then blocks delivery.
+- **Automatically accepted** applies only to this destination. You can still
+  compare and verify a fingerprint to save it for the sender.
+- **Trusted · Manually verified** applies to that account, device ID and key
+  across this sender’s rooms. **Remove trust** revokes the saved fingerprint.
+  A valid device still present then blocks strict delivery and remains eligible
+  for automatic acceptance.
 - **Changed** shows the previous and current fingerprints. Confirm why it
   changed before verifying again. Prefer a fresh device ID for replacements.
 - **Missing** means a trusted device disappeared or a joined account or
@@ -205,7 +237,7 @@ slash and any query, credentials or fragment.
 ```
 
 For encrypted rooms, use a random store passphrase of at least 24 characters.
-Verify each joined user's devices with their owner over an independent
+In strict mode, verify each joined user's devices with their owner over an independent
 trusted channel. Compare the device ID and full Ed25519 fingerprint shown
 in their client's device details. Record the fingerprint without spaces
 under that account and device in `trusted`. Include other active devices
@@ -260,7 +292,8 @@ trust records and store. Choose **Reconnect** on the existing destination
 with a password or a fresh dedicated device ID and token. For manual access,
 create a separate device file and edit the existing destination where it
 was defined, including App settings for an inherited default. Check the
-room, verify fingerprints again and send a test before enabling delivery.
+room and device policy, verify fingerprints in strict mode and send a test
+before enabling delivery.
 Repeat for each destination that needs the new sender. A device change
 starts a new delivery route. Previous receipts remain on disk. Pending
 transactions and reply parents stay bound to their original route.

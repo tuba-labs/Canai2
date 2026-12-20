@@ -144,13 +144,11 @@
                   <span th:if="${savedSession != null}" data-saved-only hidden>Leave the room blank to keep it.</span>
                 </p>
                 <p class="settings-note" th:if="${savedSession != null}" data-saved-only hidden>
-                  Session saved · <span th:text="${matrixStatus ?: 'Check room access'}"></span>.
+                  Session saved · <span th:text="${matrixReview?.protection() ?: 'Check room access'}"></span>.
                   <a th:href="|${path}/matrix/devices/${item.id}|">Review devices</a> ·
                   <a th:href="|${path}/matrix?edit=${savedSession}|">Update token</a>
                   <button id="reconnect" type="button" class="secondary-action">Reconnect</button>
                 </p>
-                <p class="settings-note field-error" th:each="blocker : ${matrixBlockers}"
-                   data-saved-only hidden th:text="|Delivery blocked · ${blocker}|"></p>
                 <p class="settings-note" data-mode="password token" hidden>
                   Canai names the dedicated device session after this destination.
                   <span th:if="${savedSession != null}">Reconnecting only changes this destination.</span>
@@ -196,7 +194,6 @@
                 <p class="settings-note" id="device-help">
                   <span data-mode="manual">Use the ID from your private Matrix device file. Keep the token there.</span>
                   <span data-mode="token" hidden>Use a fresh device dedicated to this board.</span>
-                  For encrypted rooms, verify recipient devices before sending.
                 </p>
               </div>
             </div>
@@ -224,8 +221,37 @@
                   Allow unencrypted delivery to this room
                 </label>
                 <p class="settings-note" th:if="${board != null}" data-mode="password token saved" hidden>
-                  Encrypted rooms require the Matrix SDK and verified devices.
+                  Only for rooms without encryption. Enter the room ID to grant permission.
                 </p>
+              </div>
+            </div>
+            <div class="settings-row">
+              <span class="settings-label">Encrypted delivery</span>
+              <div class="settings-control">
+                <label class="settings-toggle">
+                  <input type="checkbox" name="trustAllDevices" aria-describedby="device-policy-help"
+                         th:checked="${selected != null and selected.trustAllDevices}" disabled>
+                  Trust all devices in this room
+                </label>
+                <p class="settings-note" id="device-policy-help">
+                  For this destination only, send encrypted notifications to all current and future
+                  joined members and their devices without manual fingerprint verification.
+                  An unauthorized device added to a member’s account could also receive notifications.
+                  Leave this off for sensitive alerts.
+                </p>
+                <div th:if="${matrixReview != null and matrixReview.encrypted}" data-saved-only hidden>
+                  <p class="settings-note" th:if="${matrixReview.identity.isEmpty()}">
+                    <a th:href="|${path}/matrix/devices/${item.id}|">Review devices</a>
+                    <span th:text="${selected.trustAllDevices ? 'to check device keys.' : 'to verify fingerprints before testing.'}"></span>
+                  </p>
+                  <th:block th:if="${!matrixReview.identity.isEmpty()}">
+                    <p class="settings-note" th:text="|Last check · Manually verified ${matrixReview.verifiedCount()} · Automatically accepted ${matrixReview.automaticCount()}|"></p>
+                    <p class="settings-note field-error" th:if="${matrixReview.accounts.isEmpty()}">
+                      No recipients. Invite a recipient and refresh devices.</p>
+                    <p class="settings-note field-error" th:each="blocker : ${matrixReview.blockers()}"
+                       th:text="|Delivery blocked · ${blocker}|"></p>
+                  </th:block>
+                </div>
               </div>
             </div>
           </div>

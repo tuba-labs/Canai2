@@ -99,17 +99,60 @@ class MatrixRoomTest {
   }
 
   @Test
+  void automaticDeliveryIncludesNewMembersAndDevicesWithoutSavingTrust() throws IOException {
+    final UUID original = refresh().revision();
+    assertThat(sessions.review(route, true).ready()).isTrue();
+    sendAutomatic(DeliveryFeedback.ENCRYPTED);
+    decrypt(0);
+    restart();
+    addTablet();
+    server.setProvideTablet(true);
+    server.setGuestJoined(true);
+    sendAutomatic(DeliveryFeedback.ENCRYPTED);
+    decrypt(1);
+    for (final RecipientDevice recipient : new RecipientDevice[]{tablet, server.getGuest()}) {
+      assertThat(recipient.decrypt(server.getShares().getLast(), server.getPosts().getLast()))
+          .contains("Private notification", "m.room.message", ROOM);
+    }
+    final MatrixReview review = sessions.review(route, true);
+    assertThat(review.revision()).isEqualTo(original);
+    assertThat(review.automaticCount()).isEqualTo(3);
+    assertThat(review.verifiedCount()).isZero();
+    send(DeliveryFeedback.TRUST);
+    assertThat(sessions.review(route).blockers()).hasSize(3);
+    assertThat(server.getShares()).hasSize(2);
+    assertThat(server.getPosts()).hasSize(2);
+  }
+
+  @Test
+  void automaticDeliveryRejectsMissingSessionsAndChangingInventory() throws IOException {
+    addTablet();
+    sendAutomatic(DeliveryFeedback.KEYS);
+    assertThat(sessions.review(route, true).blockers())
+        .containsExactly(READER + " · TABLET · Missing session keys");
+    server.setProvideTablet(true);
+    server.setAfterClaim(() -> server.setGuestJoined(true));
+    sendAutomatic(DeliveryFeedback.TRUST);
+    assertThat(server.getShares()).isEmpty();
+    assertThat(server.getPosts()).isEmpty();
+  }
+
+  @Test
   void changedInvalidAndMissingKeysNeverInheritTrust() throws IOException {
     refresh();
     decide(phone, true);
     server.setKeys("\"PHONE\":" + server.getReplacement().getKeys());
     send(DeliveryFeedback.TRUST);
+    sendAutomatic(DeliveryFeedback.TRUST);
+    assertThat(sessions.review(route, true).ready()).isFalse();
     assertThat(refresh().blockers()).containsExactly(READER + " · PHONE · Changed");
     assertThatIllegalArgumentException().isThrownBy(() -> decide(phone, true));
     server.setKeys("\"PHONE\":" + phone.getKeys().replace(phone.getCurve(), tablet.getCurve()));
     send(DeliveryFeedback.KEYS);
+    sendAutomatic(DeliveryFeedback.KEYS);
     assertThat(refresh().blockers()).containsExactly(READER + " · PHONE · Missing");
     server.setKeys("");
+    sendAutomatic(DeliveryFeedback.KEYS);
     assertThat(refresh().blockers()).contains(READER + " · PHONE · Missing",
         READER + " · No device keys · Missing");
     send(DeliveryFeedback.KEYS);
@@ -212,6 +255,7 @@ class MatrixRoomTest {
     assertThat(sessions.review(second).plainAllowed()).isFalse();
     server.setEncryption("");
     send(DeliveryFeedback.ROOM);
+    sendAutomatic(DeliveryFeedback.ROOM);
     assertThat(server.getPosts()).isEmpty();
   }
 
@@ -390,9 +434,18 @@ class MatrixRoomTest {
   }
 
   private Result send() {
+    return send(false);
+  }
+
+  private void sendAutomatic(DeliveryFeedback expected) {
+    assertThat(send(true).feedback()).as("Requests %s", server.getCalls()).contains(expected);
+  }
+
+  private Result send(boolean trustAllDevices) {
     final Notification notification = new Notification(Notification.Event.TEST, "Private notification",
         "Test", "Encrypted text", Optional.empty(), Optional.empty());
     final MatrixProvider provider = new MatrixProvider(transport, sessions);
-    return provider.send(route.access(), UUID.randomUUID(), notification, Optional.empty());
+    return provider.send(route.access().toBuilder().trustAllDevices(trustAllDevices).build(),
+        UUID.randomUUID(), notification, Optional.empty());
   }
 }

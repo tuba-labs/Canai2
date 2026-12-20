@@ -1,5 +1,6 @@
 'use strict';
 
+const {createPublicKey, verify} = require('node:crypto');
 const {Failure, ensure} = require('./state.cjs');
 
 function safe(value, profile) {
@@ -12,6 +13,29 @@ function stored(profile, account) {
   return Object.hasOwn(profile.trusted ?? {}, account) ? profile.trusted[account] : {};
 }
 
+// getDevice can return a cached device after the SDK rejects a new signature.
+// Verify the live signed JSON as well, excluding the two unsigned top-level fields.
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  const names = Object.keys(value).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  return '{' + names.map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
+}
+
+function signedDevice(data, ed, curve) {
+  const {signatures, unsigned, ...signed} = data;
+  const signature = signatures?.[data.user_id]?.['ed25519:' + data.device_id];
+  if (data.device_id === '*' || data.dehydrated || !Array.isArray(data.algorithms)
+      || !data.algorithms.includes('m.olm.v1.curve25519-aes-sha2')
+      || !data.algorithms.includes('m.megolm.v1.aes-sha2')
+      || typeof signature !== 'string' || !/^[A-Za-z0-9+/]{86}$/.test(signature)
+      || ![ed, curve].every(key => typeof key === 'string' && /^[A-Za-z0-9+/]{43}$/.test(key)
+        && Buffer.from(key, 'base64').toString('base64') === key + '=')) return false;
+  const key = createPublicKey({format: 'jwk', key: {kty: 'OKP', crv: 'Ed25519',
+    x: Buffer.from(ed, 'base64').toString('base64url')}});
+  return verify(null, Buffer.from(canonical(signed)), key, Buffer.from(signature, 'base64'));
+}
+
 // Only the signed device keys are relevant. Never copy server display names, errors or
 // arbitrary key-query responses into settings. The cache is for display, never authorization.
 async function inventory(state, machine, lib, users, keys) {
@@ -20,6 +44,7 @@ async function inventory(state, machine, lib, users, keys) {
   const identity = machine.identityKeys.ed25519.toBase64();
   const devices = [];
   const targets = new Map();
+  const curves = new Map();
   for (const user of users) {
     const account = user.toString();
     ensure(safe(account, profile) && /^@[^:\s]+:\S+$/.test(account), 'KEYS');
@@ -31,16 +56,24 @@ async function inventory(state, machine, lib, users, keys) {
       ensure(safe(id, profile), 'KEYS');
       const ed = data?.keys?.['ed25519:' + id];
       const curve = data?.keys?.['curve25519:' + id];
-      const valid = data?.user_id === account && data.device_id === id && curve
-        && safe(ed, profile) && /^[A-Za-z0-9+/]{43}$/.test(ed);
+      const valid = data?.user_id === account && data.device_id === id
+        && safe(ed, profile) && signedDevice(data, ed, curve);
       if (account === sender && id === device) {
         ensure(valid && ed === identity && curve === machine.identityKeys.curve25519.toBase64(),
           'ENCRYPTION');
         continue;
       }
       const known = valid && await machine.getDevice(user, new lib.DeviceId(id), 0);
-      devices.push({account, device: id, fingerprint: known ? ed : ''});
-      if (known) targets.set(JSON.stringify([account, id]), curve);
+      const entry = {account, device: id, fingerprint: known ? ed : ''};
+      devices.push(entry);
+      if (known) {
+        if (curves.has(curve) || curve === machine.identityKeys.curve25519.toBase64()) {
+          entry.fingerprint = '';
+          if (curves.has(curve)) curves.get(curve).fingerprint = '';
+        }
+        curves.set(curve, entry);
+        targets.set(JSON.stringify([account, id]), curve);
+      }
     }
     for (const id of Object.keys(saved)) {
       if (!Object.hasOwn(current, id)) {
@@ -63,12 +96,13 @@ function missingSessions(state, {identity, devices}, missing) {
   throw new Failure('KEYS');
 }
 
-function trustedRecipients(profile, {devices, targets}) {
+function trustedRecipients(profile, {devices, targets}, trustAllDevices) {
   for (const {account, device, fingerprint, absent} of devices) {
     ensure(!absent, 'TRUST');
     ensure(fingerprint, 'KEYS');
     const saved = stored(profile, account);
-    ensure(Object.hasOwn(saved, device) && saved[device] === fingerprint, 'TRUST');
+    if (Object.hasOwn(saved, device)) ensure(saved[device] === fingerprint, 'TRUST');
+    else ensure(trustAllDevices === true, 'TRUST');
   }
   ensure(targets.size, 'KEYS');
   return targets;

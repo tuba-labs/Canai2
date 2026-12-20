@@ -29,7 +29,7 @@ import org.tubalabs.canai.integration.notification.matrix.session.MatrixDevicePr
 /** Use the raw account/device maps. GetKeys.Response silently skips malformed devices. */
 internal class RecipientQuery(
   private val client: MatrixClient, private val api: MatrixApiClient,
-  private val profile: MatrixDeviceProfile
+  private val profile: MatrixDeviceProfile, private val trustAllDevices: Boolean
 ) {
   private val signing = client.di.get<SignService>()
   private val driver = client.di.get<CryptoDriver>()
@@ -46,7 +46,7 @@ internal class RecipientQuery(
     val data = api.json.decodeFromString<JsonObject>(response.checkedBody("KEYS"))
     if (!data["failures"]?.jsonObject.isNullOrEmpty()) reject("KEYS")
     val accounts = data["device_keys"] as? JsonObject ?: reject("KEYS")
-    val recipients = Recipients(client, profile)
+    val recipients = Recipients(client, profile, trustAllDevices)
     for (user in joined) {
       val devices = accounts[user.full]?.jsonObject.orEmpty()
       profile.trusted()[user.full].orEmpty().keys.forEach(::requireSafe)
@@ -65,7 +65,7 @@ internal class RecipientQuery(
     if (!state.encrypted) reject("ROOM")
     val current = query(state.joined)
     current.requireTrusted()
-    if (previous.targets != current.targets) reject("TRUST")
+    if (!previous.sameDevices(current)) reject("TRUST")
   }
 
   private fun requireSafe(value: String) {

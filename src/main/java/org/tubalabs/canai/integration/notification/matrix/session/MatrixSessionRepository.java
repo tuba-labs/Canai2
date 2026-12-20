@@ -38,12 +38,13 @@ final class MatrixSessionRepository {
     return new MatrixDirectory(runtime.path(), row.board(), false).rooms(row);
   }
 
-  MatrixReview review(MatrixSessionDbo row, String room) throws IOException {
+  MatrixReview review(MatrixSessionDbo row, String room, boolean trustAllDevices)
+      throws IOException {
     final MatrixRoomState state = rooms(row);
     final boolean encrypted = state.encrypted(room);
     final Path path = state.inventory(room);
     if (Files.notExists(path, NOFOLLOW_LINKS)) {
-      return MatrixReview.from(row, room, encrypted, Optional.empty());
+      return MatrixReview.from(row, room, encrypted, trustAllDevices, Optional.empty());
     }
     try (final InputStream input = Files.newInputStream(path, NOFOLLOW_LINKS)) {
       final MatrixInventoryDbo data = json.readValue(input, MatrixInventoryDbo.class);
@@ -59,7 +60,7 @@ final class MatrixSessionRepository {
           throw new IOException("Invalid Matrix device key.");
         }
       }
-      return MatrixReview.from(row, room, encrypted, Optional.of(data));
+      return MatrixReview.from(row, room, encrypted, trustAllDevices, Optional.of(data));
     } catch (final JsonProcessingException invalid) {
       throw new IOException("Invalid Matrix device list.");
     }

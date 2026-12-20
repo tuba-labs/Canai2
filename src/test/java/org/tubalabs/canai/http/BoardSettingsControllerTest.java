@@ -1087,6 +1087,70 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void matrixPolicySavesWithoutReconnectingAndOnlyAcceptsUnpinnedDevices(@Autowired MockMvc mvc,
+      @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    final UUID destination = UUID.randomUUID();
+    final String inspect = path + "/matrix/devices/" + destination;
+    final String editor = path + "?edit=" + destination;
+    final String name = "Release news";
+    doReturn(new MatrixLogin.Reply("ENCRYPTED", "fixture-token")).when(matrix).check(any(), any());
+    mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
+        .param("destination", destination.toString()).param("name", name)
+        .param("homeserver", "https://example.test").param("sender", "@news:test")
+        .param("matrixSession", "password").param("matrixPassword", "fixture-password")
+        .param("room", "!news:test").param("trustAllDevices", "on"))
+        .andExpect(redirectedUrl(editor)).andExpect(result ->
+            assertThat(result.getFlashMap().get("notificationNotice").toString())
+                .contains("accepts valid devices automatically"));
+    final View room = settings.list("team").stream()
+        .filter(view -> view.destination().id().equals(destination)).findFirst().orElseThrow();
+    final UUID sender = room.matrixSession().orElseThrow();
+    final Path state = sessions.use(settings.matrixRoute("team", destination, room.revision()),
+        (root, address) -> root.resolve("state-" + address.device()));
+    final Path inventory;
+    try (final Stream<Path> files = Files.list(state)) {
+      inventory = state.resolve(files.findFirst().orElseThrow().getFileName().toString()
+          .replace("encrypted-", "devices-"));
+    }
+    Files.move(Files.createTempFile(state, "query", ".tmp"), inventory);
+    Files.writeString(inventory, """
+        {"checked":1234567,"identity":"%s","devices":[
+          {"account":"@reader:test","device":"PHONE","fingerprint":"%s"}]}
+        """.formatted("A".repeat(43), "B".repeat(43)));
+    for (final boolean enabled : new boolean[]{false, true}) {
+      final UUID revision = settings.target("team", destination).orElseThrow().revision();
+      final MockHttpServletRequestBuilder save = submit(page, path)
+          .param("choice", "SAVE").param("provider", "Matrix").param("name", name)
+          .param("destination", destination.toString()).param("revision", revision.toString())
+          .param("matrixSession", sender.toString());
+      if (enabled) {
+        save.param("trustAllDevices", "on");
+      }
+      mvc.perform(save).andExpect(redirectedUrl(editor));
+      final String form = mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()
+          .getResponse().getContentAsString();
+      final String review = mvc.perform(get(inspect)).andExpect(status().isOk()).andReturn()
+          .getResponse().getContentAsString();
+      assertThat(form).contains("Trust all devices in this room", "unauthorized device");
+      assertThat(form.contains("Delivery blocked")).isEqualTo(!enabled);
+      assertThat(review).contains("Verify fingerprint",
+          enabled ? "Automatically accepted" : "Unverified");
+      assertThat(review.contains("disabled=\"disabled\">Send test")).isEqualTo(!enabled);
+    }
+    verify(matrix, times(1)).check(any(), any());
+    final UUID revision = settings.target("team", destination).orElseThrow().revision();
+    settings.remove("team", destination, revision);
+    final MatrixSessions.View last = sessions.list("team").stream()
+        .filter(view -> view.id().equals(sender)).findFirst().orElseThrow();
+    assertThat(last.devices()).isZero();
+    settings.removeMatrixSession("team", sender, last.revision());
+  }
+
+  @Test
   void reviewsOnlyFreshKeysAndRevokesTrustWithoutChangingTheDestination(@Autowired MockMvc mvc,
       @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
       throws Exception {

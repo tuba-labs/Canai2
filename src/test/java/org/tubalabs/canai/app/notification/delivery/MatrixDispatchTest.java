@@ -18,7 +18,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
@@ -55,16 +55,18 @@ class MatrixDispatchTest {
   private NotificationDelivery delivery;
   private NotificationQueue queue;
 
-  private void inherit(boolean encrypted) throws IOException {
+  private void inherit(boolean encrypted, boolean trustAllDevices) throws IOException {
     if (!encrypted) {
       server.setEncryption("");
     }
-    final String trust = "@reader:test PHONE " + server.getPhone().getFingerprint();
+    final String trust = trustAllDevices ? "" : "@reader:test PHONE "
+        + server.getPhone().getFingerprint();
     MatrixSessionFixture.manual(runtime(), new MatrixSessionInput("Sender", SERVER, "@bot:test",
         "BOT", "fixture-token", trust, false, ROOM, false));
     restart();
     settings.save("", news, Optional.empty(),
-        MatrixAddress.input(SERVER, "@bot:test", "BOT", ROOM), false);
+        MatrixAddress.input(SERVER, "@bot:test", "BOT", ROOM).toBuilder()
+            .trustAllDevices(trustAllDevices).build(), false);
   }
 
   private CanaiRuntimeDirectory runtime() {
@@ -105,9 +107,10 @@ class MatrixDispatchTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void inheritedManualRouteUsesOneQueueAndRecoversLostReply(boolean encrypted) throws IOException {
-    inherit(encrypted);
+  @CsvSource({"true, false", "true, true", "false, false"})
+  void inheritedManualRouteUsesOneQueueAndRecoversLostReply(boolean encrypted,
+      boolean trustAllDevices) throws IOException {
+    inherit(encrypted, trustAllDevices);
     final NotificationSettings.View view = settings.list("team").getFirst();
     queue.test("team", news.id(), view.revision());
     delivery.advance(pending(), 0);
@@ -161,7 +164,7 @@ class MatrixDispatchTest {
 
   @Test
   void refusedParentStaysPendingUntilConfirmedLossAndReplacementSurvivesRestart() throws IOException {
-    inherit(false);
+    inherit(false, false);
     delivery.advance(publication(1), 0);
     server.intercept("/event/", 403, "{\"errcode\":\"M_FORBIDDEN\"}");
     delivery.advance(publication(2), 0);

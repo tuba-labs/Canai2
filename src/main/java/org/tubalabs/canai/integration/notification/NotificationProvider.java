@@ -1,7 +1,9 @@
 package org.tubalabs.canai.integration.notification;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 
 /**
  * Send a new message with bounded network timeouts. Keep authentication, escaping and
@@ -38,7 +40,13 @@ public interface NotificationProvider {
     return Result.failure(Status.UNKNOWN);
   }
 
-  record Access(String address, String credential) {
+  @Builder(toBuilder = true)
+  record Access(String address, String credential,
+                @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean trustAllDevices) {
+    public Access(String address, String credential) {
+      this(address, credential, false);
+    }
+
     @Override
     public String toString() {
       return "[private destination]";

@@ -51,13 +51,14 @@ final class MatrixProvider implements NotificationProvider {
     if (route.isPresent()) {
       try {
         response = sessions.use(route.get(), (directory, address) ->
-            client.submit(new Request(address, key, body, parent, Optional.of(directory))));
+            client.submit(new Request(address, key, body, parent, Optional.of(directory),
+                access.trustAllDevices())));
       } catch (final IOException failure) {
         return result(Response.failure(DeliveryFeedback.MATRIX_STORAGE), parent);
       }
     } else {
       response = client.submit(new Request(MatrixAddress.parse(access), key, body, parent,
-          Optional.empty()));
+          Optional.empty(), access.trustAllDevices()));
     }
     return result(response, parent);
   }

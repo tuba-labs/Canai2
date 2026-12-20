@@ -34,7 +34,8 @@ final class MatrixTransport implements MatrixClient, MatrixDiscovery {
           profile -> {
             final TrixnityRooms.Result result = send.map(request ->
                 rooms.send(profile, request.transaction(), request.body(),
-                    request.parent().orElse(null))).orElseGet(() -> rooms.refresh(profile));
+                    request.parent().orElse(null), request.trustAllDevices()))
+                .orElseGet(() -> rooms.refresh(profile));
             return new Response(result.getCode(), result.getEvent(), 0);
           });
     } catch (final MatrixDeviceException rejected) {

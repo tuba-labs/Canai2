@@ -13,7 +13,7 @@ async function checkParent(api, base, parent, {room, sender}) {
   ensure(event.content?.body || event.content?.ciphertext, 'PARENT');
 }
 
-async function send({destination, transaction, body, parent, review}, state, transport) {
+async function send({destination, transaction, body, parent, review, trustAllDevices}, state, transport) {
   const api = client(state, transport);
   const base = 'rooms/' + encodeURIComponent(destination.room);
   const {type, members} = await inspect(api, state, destination, base);
@@ -38,7 +38,8 @@ async function send({destination, transaction, body, parent, review}, state, tra
   const content = {msgtype: 'm.text', body};
   if (parent) content['m.relates_to'] = {'m.in_reply_to': {event_id: parent}};
   if (!encrypted) await confirmPlain(api, state, destination, base);
-  const payload = encrypted ? await encryptedRoom(api, state, destination, members, content) : content;
+  const payload = encrypted
+    ? await encryptedRoom(api, state, destination, members, content, trustAllDevices) : content;
   state.save(marker, type);
   let result;
   try {

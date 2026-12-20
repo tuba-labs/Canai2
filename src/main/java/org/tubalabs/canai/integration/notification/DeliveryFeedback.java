@@ -17,8 +17,8 @@ public enum DeliveryFeedback {
   AUTH("Matrix session expired or invalid. Reconnect or replace the device token."),
   MEMBERSHIP("Check the room ID. Invite the Matrix sender and accept the invitation."),
   PERMISSION("Grant the Matrix sender permission to post in this room."),
-  TRUST("Encrypted delivery blocked. Verify all joined devices and update trusted fingerprints. "
-      + "For a board sender, open Review devices and refresh. Remove trust for retired devices."),
+  TRUST("Encrypted delivery blocked. Open Review devices and refresh. Check trusted fingerprints "
+      + "and remove trust for retired devices. Verify all joined devices in strict mode."),
   KEYS("Open Review devices. Reconnect recipients to publish device and one-time keys, "
       + "then refresh. Use a fresh device ID for a replaced device."),
   ENCRYPTION("Check room encryption. Restore the original Matrix store, identity and "

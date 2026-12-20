@@ -55,7 +55,8 @@ public final class NotificationSettings {
         .map(row -> new View(row.destination(), row.route(), row.revision(),
             !board.equals(row.board()), !row.board().isEmpty()
                 && destinations.defaults().contains(row.destination().id()),
-            !row.access().address().isBlank(), row.problemSubscription(), row.matrixSession()))
+            !row.access().address().isBlank(), row.problemSubscription(), row.matrixSession(),
+            row.access().trustAllDevices()))
         .sorted(Comparator.comparing(view -> view.destination().name(),
             String.CASE_INSENSITIVE_ORDER)).toList();
   }
@@ -82,9 +83,10 @@ public final class NotificationSettings {
   }
 
   public synchronized void connect(String board, Destination destination, Optional<UUID> revision,
-      MatrixConnection connection) throws IOException {
+      MatrixConnection connection, boolean trustAllDevices) throws IOException {
     final boolean changed = sessions.install(board, connection,
-        access -> persist(board, destination, revision, access, false));
+        access -> persist(board, destination, revision,
+            access.toBuilder().trustAllDevices(trustAllDevices).build(), false));
     if (changed) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
     }
@@ -128,9 +130,10 @@ public final class NotificationSettings {
     final Optional<DestinationDbo> same = saved.filter(row -> !clear
         && row.destination().provider().equals(destination.provider()));
     final Access previous = same.map(DestinationDbo::access).orElse(new Access("", ""));
-    final Access access = new Access(
-        input.address().isBlank() ? previous.address() : input.address(),
-        input.credential().isBlank() ? previous.credential() : input.credential());
+    final Access access = input.toBuilder()
+        .address(input.address().isBlank() ? previous.address() : input.address())
+        .credential(input.credential().isBlank() ? previous.credential() : input.credential())
+        .build();
     final boolean cleared = clear && access.address().isEmpty() && access.credential().isEmpty();
     if (cleared && destination.enabled() && provider.validationError(access).isPresent()) {
       throw new IllegalArgumentException("Disable notifications before clearing access.");
@@ -182,7 +185,7 @@ public final class NotificationSettings {
 
   public record View(Destination destination, UUID route, UUID revision, boolean inherited,
                      boolean overridesDefault, boolean hasAccess, UUID problemSubscription,
-                     Optional<UUID> matrixSession) {
+                     Optional<UUID> matrixSession, boolean trustAllDevices) {
   }
 
   public record Target(Destination destination, UUID route, UUID revision, Access access,

@@ -55,8 +55,8 @@ async function exchange(api, machine, request, endpoint, method = 'POST') {
   return response;
 }
 
-async function share(api, machine, lib, room, users, state, recipients) {
-  const expected = trustedRecipients(state.profile, recipients);
+async function share(api, machine, lib, room, users, state, recipients, trustAllDevices) {
+  const expected = trustedRecipients(state.profile, recipients, trustAllDevices);
   const claim = await machine.getMissingSessions(users);
   if (claim) await exchange(api, machine, claim, 'keys/claim');
   const settings = new lib.EncryptionSettings();
@@ -87,7 +87,7 @@ async function share(api, machine, lib, room, users, state, recipients) {
   }
 }
 
-async function encryptedRoom(api, state, destination, members, content) {
+async function encryptedRoom(api, state, destination, members, content, trustAllDevices) {
   const lib = sdk();
   const {sender, device, room} = destination;
   const {passphrase} = state.profile;
@@ -115,7 +115,7 @@ async function encryptedRoom(api, state, destination, members, content) {
     const recipients = await inventory(state, machine, lib, users, keys.device_keys);
     if (!content) return;
     const roomId = new lib.RoomId(room);
-    await share(api, machine, lib, roomId, users, state, recipients);
+    await share(api, machine, lib, roomId, users, state, recipients, trustAllDevices);
     const payload = JSON.parse(await machine.encryptRoomEvent(roomId, 'm.room.message',
       JSON.stringify(content)));
     ensure(payload.algorithm === 'm.megolm.v1.aes-sha2' && payload.ciphertext, 'ENCRYPTION');
