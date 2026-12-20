@@ -146,6 +146,12 @@
          th:with="estimate=${estimates.get(ticket.id.value)}">
       <span class="resource-wait" role="status" th:if="${estimate?.queuePosition != null}"
             th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
+      <div class="live-activity" th:if="${estimate?.activity != null and estimate.queuePosition == null}"
+           th:with="activity=${estimate.activity}">
+        <strong th:text="${activity.label}"></strong>
+        <span th:attr="data-activity-start-ms=${activity.startedAtMs}"></span>
+        <span th:if="${activity.status != null}" th:text="${activity.status}"></span>
+      </div>
       <progress th:if="${estimate?.queuePosition == null}" max="100"
                 th:attr="value=${estimate?.percent},data-step-start-ms=${estimate?.startedAtMs},
                 aria-label=|${ticket.id.value} ${retry ?: (step ?: 'Running')} progress|"

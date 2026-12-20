@@ -13,9 +13,12 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Live attempts only. Progress updates never change persisted ticket state or activity. */
@@ -58,9 +61,13 @@ public final class TicketProgress {
   }
 
   public Optional<RunTiming> timing(String board, TicketId ticket, UUID exchange) {
+    return measurement(board, ticket, exchange).map(RunMeasurement::timing);
+  }
+
+  public Optional<RunMeasurement> measurement(String board, TicketId ticket, UUID exchange) {
     final Attempt attempt = active.get(new Key(board, ticket));
     return attempt != null && attempt.exchange().equals(exchange)
-        ? attempt.run().timing() : Optional.empty();
+        ? RunMeasurement.read(attempt.run()) : Optional.empty();
   }
 
   public Map<String, Estimate> forBoard(String board) {
@@ -73,7 +80,8 @@ public final class TicketProgress {
         final String retry = mergeRetries.get(key);
         if ((position != null || value.isPresent() || retry != null) && active.get(key) == attempt) {
           estimates.put(key.ticketId().value(), new Estimate(attempt.type(),
-              value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs(), retry));
+              value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs(), retry,
+              position == null ? attempt.run().activity().map(Activity::from).orElse(null) : null));
         }
       }
     });
@@ -92,11 +100,18 @@ public final class TicketProgress {
     }
   }
 
+  public record Activity(String label, long startedAtMs, String status) {
+    static Activity from(LiveActivity live) {
+      return new Activity(live.activity().label(), live.startedAtMs(),
+          live.status().filter(text -> EvidenceText.safe(text).equals(text)).orElse(null));
+    }
+  }
+
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Estimate(PromptType step, Integer percent, Integer queuePosition,
-                         @JsonIgnore long startedAtMs, String mergeRetry) {
+                         @JsonIgnore long startedAtMs, String mergeRetry, Activity activity) {
     public Estimate(PromptType step, Integer percent, Integer queuePosition, long startedAtMs) {
-      this(step, percent, queuePosition, startedAtMs, null);
+      this(step, percent, queuePosition, startedAtMs, null, null);
     }
   }
 }

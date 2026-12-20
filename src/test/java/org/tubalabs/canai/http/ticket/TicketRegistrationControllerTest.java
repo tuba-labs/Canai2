@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -87,6 +88,8 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -117,6 +120,9 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
+import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
@@ -761,6 +767,73 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void totalsActivitiesAcrossStagesWithoutOpeningRuns(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("activities", "Activities", true);
+    final BoardBaseDbo board = boards.find("activities").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ready = at(store, 0).tickets().createTicket(new TicketDraft("Export", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketId id = ready.id();
+    final TicketGitRepoStorage design = at(store, 10);
+    final TicketDbo designing = design.tickets().saveTicket(ready.toBuilder().ready(false)
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    attempt(design, id, PromptType.DESIGN, List.of(
+        new ActivityInterval(0, 130000, AgentActivity.RESEARCHING, Source.REPORTED)), 0, 0);
+    final TicketDbo queued = at(store, 140).finishDesign(designing, "Export the selection.");
+    final TicketGitRepoStorage implementation = at(store, 145);
+    implementation.timeLog().record(queued, TicketTimeDbo.Phase.WORKING);
+    attempt(implementation, id, PromptType.IMPLEMENTATION, List.of(
+        new ActivityInterval(0, 340000, AgentActivity.CODING, Source.REPORTED),
+        new ActivityInterval(350000, 500000, AgentActivity.RUNNING_TESTS, Source.MEASURED)),
+        150000, 10000);
+    final TicketDbo merging = at(store, 645).tickets().saveTicket(queued.toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build());
+    final TicketGitRepoStorage merge = at(store, 665);
+    merge.timeLog().record(merging, TicketTimeDbo.Phase.WORKING);
+    attempt(merge, id, PromptType.MERGE, List.of(
+        new ActivityInterval(0, 60000, AgentActivity.REVIEWING_CHANGES, Source.REPORTED)), 0, 0);
+    final TicketGitRepoStorage test = at(store, 725);
+    test.tickets().saveTicket(merging.toBuilder().ready(false).status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+    final TicketTimeDbo arrival = test.timeLog().history(id).getLast();
+    test.manualHooks().create(id, () -> new ManualHookDbo(id, arrival.id(),
+        Optional.of(arrival.at().plusSeconds(3)), Optional.of(arrival.at().plusSeconds(11)),
+        ManualHookDbo.Outcome.SUCCEEDED));
+    all.refresh(board);
+    final String html = mvc.perform(get("/r/activities/tickets/" + id)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("Activity", "Time", "Share", "Researching", "2m 10s",
+        "19%", "Coding", "5m 40s", "50%", "Running tests", "2m 30s", "22%",
+        "Reviewing changes", "1m 0s", "9%", "Total agent work", "11m 20s", "100%")
+        .contains("Design agent activity", "Implementation agent activity", "Merge agent activity")
+        .containsSubsequence("Ready to first Manual test", "12m 5s", "Iteration 1",
+            "Implementation", "8m 25s", "8m 10s", "15s", "Merge", "1m 20s", "1m 0s",
+            "20s", "Begin manual test hook", "3s", "8s", "Succeeded");
+  }
+
+  private static TicketGitRepoStorage at(TicketGitRepoStorage store, int seconds)
+      throws IOException {
+    return new TicketGitRepoStorage(store.checkout(), date -> new TicketId("CA-261220-ABC234"),
+        Clock.fixed(Instant.parse("2026-12-20T12:00:00Z").plusSeconds(seconds), ZoneOffset.UTC),
+        store::ticketDefaults);
+  }
+
+  private static void attempt(TicketGitRepoStorage store, TicketId id, PromptType type,
+      List<ActivityInterval> intervals, long tests, long waiting) {
+    final TicketPromptRequestDbo request = store.prompts().create(id, type,
+        new EngineChoice("codex", null, null), "Prompt", Optional.empty());
+    final long elapsed = intervals.getLast().endMs();
+    final RunTiming timing = new RunTiming(elapsed, tests, 0, OptionalLong.empty(),
+        OptionalLong.empty(), OptionalLong.of(waiting));
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "Reply",
+        request.timestamp().plusNanos(elapsed * 1000000), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.of(timing)), Optional.empty(), intervals);
+  }
+
+  @Test
   void exposesOnlyLiveStepEstimatesAndShowsValidatedReportsForTesters(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("progress", "Progress", true);
@@ -815,10 +888,12 @@ class TicketRegistrationControllerTest {
     assertThat(store.tickets().find(ticket.id())).contains(running);
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55, null, STEP_START_MS)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55, null, STEP_START_MS, null,
+            new TicketProgress.Activity("Coding", STEP_START_MS + 10000, "Updating the view"))));
     final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(estimated).contains("<span>Implementing</span>", "title=\"Estimated 55%\"")
+    assertThat(estimated).contains("<span>Implementing</span>", "title=\"Estimated 55%\"",
+            "Coding", "Updating the view", "data-activity-start-ms=\"" + (STEP_START_MS + 10000))
         .containsPattern("<progress [^>]*value=\"55\"")
         .containsPattern("<progress [^>]*data-step-start-ms=\"" + STEP_START_MS + "\"")
         .containsOnlyOnce("55%")
@@ -854,6 +929,8 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
         .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
         .andExpect(content().string(containsString("Resolved style conflict.")))
+        .andExpect(content().string(containsString("Activity reports unavailable")))
+        .andExpect(content().string(containsString("Other or unreported")))
         .andExpect(content().string(containsString("Timing log")))
         .andExpect(content().string(containsString("Merge queue")))
         .andExpect(content().string(containsString("Resource wait")))

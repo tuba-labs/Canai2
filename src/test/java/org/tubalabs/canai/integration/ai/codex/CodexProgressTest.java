@@ -15,6 +15,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
+import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 class CodexProgressTest {
@@ -81,6 +84,33 @@ class CodexProgressTest {
     assertThat(updates).containsExactly(new HarnessProgress(OptionalInt.of(0), "Reading"),
         new HarnessProgress(OptionalInt.empty(), "Reading"),
         new HarnessProgress(OptionalInt.of(99), "Reading"));
+  }
+
+  @Test
+  void samePercentageCanSwitchActivityWithoutResettingOnStatusOrNumericUpdates()
+      throws IOException {
+    final CodexTiming timing = new CodexTiming();
+    report(timing, 10, "{\"progress\":55,\"activity\":\"researching\"}");
+    report(timing, 20, "{\"progress\":55,\"activity\":\"coding\"}");
+    final long start = timing.current().orElseThrow().startedAtMs();
+    report(timing, 25, "{\"progress\":55,\"activity\":\"coding\",\"status\":\"Editing tests\"}");
+    report(timing, 26, "{\"progress\":56}");
+    report(timing, 27, "{\"progress\":88,\"activity\":\"bogus\"}");
+    report(timing, 28, "{\"progress\":99,\"activity\":\"planning\",\"raw\":\"no\"}");
+    assertThat(progress.latest()).hasValue(56);
+    assertThat(updates).isEmpty();
+    assertThat(timing.current().orElseThrow().startedAtMs()).isEqualTo(start);
+    assertThat(timing.current().orElseThrow().status()).contains("Editing tests");
+    assertThat(timing.measure(30, false).intervals()).containsExactly(
+        new ActivityInterval(0, 10, AgentActivity.OTHER, Source.UNREPORTED),
+        new ActivityInterval(10, 20, AgentActivity.RESEARCHING, Source.REPORTED),
+        new ActivityInterval(20, 30, AgentActivity.CODING, Source.REPORTED));
+    report(timing, 31, "{\"progress\":56,\"activity\":\"coding\",\"status\":\"token=hidden\"}");
+    assertThat(timing.current().orElseThrow().status()).isEmpty();
+  }
+
+  private void report(CodexTiming timing, long time, String update) throws IOException {
+    progress.accept(json.readTree(message(update)), json.reader(), timing, time);
   }
 
   private void capture(String log) throws IOException {

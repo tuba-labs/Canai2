@@ -1,10 +1,12 @@
 package org.tubalabs.canai.board.ticket.prompts;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 
 public interface TicketPromptResponseService {
   /** Capture the rate when a rewrite finishes, even before its ticket is registered. */
@@ -22,8 +24,12 @@ public interface TicketPromptResponseService {
     record(response, Optional.empty());
   }
 
-  void record(TicketPromptResponseDbo response,
-      Optional<TicketDiagnosticDbo> diagnostic);
+  default void record(TicketPromptResponseDbo response, Optional<TicketDiagnosticDbo> diagnostic) {
+    record(response, diagnostic, List.of());
+  }
+
+  void record(TicketPromptResponseDbo response, Optional<TicketDiagnosticDbo> diagnostic,
+      List<ActivityInterval> intervals);
 
   Optional<TicketPromptResponseDbo> find(TicketId ticket, UUID exchange);
 }

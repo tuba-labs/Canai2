@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -11,6 +12,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 
 record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease) {
   TicketId id() {
@@ -37,8 +39,13 @@ record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLea
   }
 
   void record(TicketPromptResponseDbo response, Optional<TicketDiagnosticDbo> diagnostic) {
+    record(response, diagnostic, List.of());
+  }
+
+  void record(TicketPromptResponseDbo response, Optional<TicketDiagnosticDbo> diagnostic,
+      List<ActivityInterval> intervals) {
     owned(() -> {
-      store.promptResponses().record(response, diagnostic);
+      store.promptResponses().record(response, diagnostic, intervals);
       return null;
     });
   }

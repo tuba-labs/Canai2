@@ -10,6 +10,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.tubalabs.canai.integration.ai.McpConnection.ResourceWait;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.codex.timing.TimingIntervals.Activity;
 
 /** Correlates monotonic stdout arrival times with Codex's Unix sampling timestamps. */
@@ -20,6 +23,7 @@ public final class CodexTiming {
   private final long epochMs = System.currentTimeMillis();
   private final long origin = System.nanoTime();
   private OptionalLong inference = OptionalLong.empty();
+  private Optional<LiveActivity> current = Optional.empty();
 
   public CodexTiming() {
     this(Optional.empty());
@@ -31,6 +35,19 @@ public final class CodexTiming {
 
   public long elapsedMs() {
     return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin);
+  }
+
+  public synchronized void report(AgentActivity activity, Optional<String> status, long time) {
+    final Optional<LiveActivity> same = current.filter(value -> value.activity() == activity);
+    if (same.isEmpty()) {
+      intervals.report(time, activity);
+    }
+    current = Optional.of(new LiveActivity(activity,
+        same.map(LiveActivity::startedAtMs).orElse(epochMs + time), status));
+  }
+
+  public synchronized Optional<LiveActivity> current() {
+    return current;
   }
 
   public synchronized void command(JsonNode event, long time) {
@@ -70,25 +87,27 @@ public final class CodexTiming {
   }
 
   /** A clean exit with a missing completion event leaves that command's duration unknown. */
-  public synchronized RunTiming completed(long elapsed) {
-    return measure(new TimingIntervals(intervals), elapsed);
+  public RunTiming completed(long elapsed) {
+    return measure(elapsed, false).timing();
   }
 
-  public synchronized RunTiming snapshot(long elapsed) {
-    // Cancellation and timeouts can interrupt a command before item.completed arrives.
+  public RunTiming snapshot(long elapsed) {
+    return measure(elapsed, true).timing();
+  }
+
+  public synchronized RunMeasurement measure(long elapsed, boolean includeRunning) {
     final TimingIntervals snapshot = new TimingIntervals(intervals);
-    for (final Command command : running.values()) {
-      snapshot.add(command.activity(), command.time(), elapsed);
+    if (includeRunning) {
+      // Cancellation and timeouts can interrupt a command before item.completed arrives.
+      for (final Command command : running.values()) {
+        snapshot.add(command.activity(), command.time(), elapsed);
+      }
     }
-    return measure(snapshot, elapsed);
-  }
-
-  private RunTiming measure(TimingIntervals snapshot, long elapsed) {
     for (final ResourceWait wait : waits.map(Supplier::get).orElseGet(List::of)) {
       snapshot.add(Activity.RESOURCE, wait.start().toEpochMilli() - epochMs,
           wait.end().toEpochMilli() - epochMs);
     }
-    return snapshot.measure(elapsed, inference, waits.isPresent());
+    return snapshot.partition(elapsed, inference, waits.isPresent());
   }
 
   private record Command(long time, Activity activity) {

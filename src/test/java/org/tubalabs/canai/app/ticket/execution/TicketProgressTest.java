@@ -28,6 +28,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Timeout(10)
@@ -111,6 +113,22 @@ class TicketProgressTest {
       assertThat(progress.forBoard(BOARD)).containsEntry(TICKET,
           new Estimate(STEP, 0, null, restart.toInstant().toEpochMilli()));
     }
+  }
+
+  @Test
+  void keepsOnlySafeStatusOnTheLiveAttempt() {
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.progress()).thenReturn(OptionalInt.of(55));
+    when(run.activity()).thenReturn(Optional.of(
+        new LiveActivity(AgentActivity.CODING, 123, Optional.of("Updating the view"))));
+    progress.start(BOARD, request, run);
+    assertThat(progress.forBoard(BOARD).get(TICKET).activity())
+        .isEqualTo(new TicketProgress.Activity("Coding", 123, "Updating the view"));
+    when(run.activity()).thenReturn(Optional.of(
+        new LiveActivity(AgentActivity.CODING, 123, Optional.of("Bearer example"))));
+    assertThat(progress.forBoard(BOARD).get(TICKET).activity().status()).isNull();
+    progress.stop(BOARD, request, run);
+    assertThat(progress.forBoard(BOARD)).isEmpty();
   }
 
   private Run open(String board, UUID exchange) {

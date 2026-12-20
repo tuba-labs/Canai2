@@ -9,6 +9,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 
 public interface HarnessRun {
   /** Completes after execution and output capture, with an AgentException on execution failure. */
@@ -47,6 +49,14 @@ public interface HarnessRun {
 
   /** Measured time through completion or the caller's timeout, when supported. */
   default Optional<RunTiming> timing() {
+    return Optional.empty();
+  }
+
+  default Optional<LiveActivity> activity() {
+    return Optional.empty();
+  }
+
+  default Optional<RunMeasurement> measurement() {
     return Optional.empty();
   }
 

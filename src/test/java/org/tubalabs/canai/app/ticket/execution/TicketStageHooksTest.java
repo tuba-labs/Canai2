@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,8 @@ import org.tubalabs.canai.app.ticket.execution.TicketStageHooks.Outcome;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.TicketTimeLog;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 
 class TicketStageHooksTest {
@@ -47,6 +50,11 @@ class TicketStageHooksTest {
   void prepare() throws IOException {
     final BoardSettingsManager settings = mock(BoardSettingsManager.class);
     when(settings.hookTimeout()).thenReturn(Duration.ofSeconds(5));
+    final TicketGitRepoStorage store = mock(TicketGitRepoStorage.class);
+    final TicketTimeLog clock = mock(TicketTimeLog.class);
+    when(clock.now()).thenReturn(OffsetDateTime.parse("2026-12-20T10:00:00Z"));
+    when(store.timeLog()).thenReturn(clock);
+    when(execution.store()).thenReturn(store);
     when(execution.board()).thenReturn(board);
     when(execution.id()).thenReturn(new TicketId("CA-261220-ABC234"));
     when(execution.owned(any())).thenReturn(Map.of());

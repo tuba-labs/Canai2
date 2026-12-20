@@ -939,6 +939,20 @@ details.dependency-review { margin-block: .6rem; }
   padding-top: .45rem;
   border-top: 1px solid var(--line);
 }
+.live-activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: .4rem;
+  margin-bottom: .25rem;
+  color: var(--green);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.live-activity span:last-child:not([data-activity-start-ms]) {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
 .ticket-card-progress .resource-wait {
   color: var(--green);
   font-size: .85rem;
@@ -1958,6 +1972,66 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ticket-timing { font-size: .93rem; font-variant-numeric: tabular-nums; }
 .ticket-timing .settings-row { align-items: center; }
+.ticket-timing { --time-width: min(100%, calc(var(--settings-label-width) + var(--settings-gap) + 32rem)); }
+.work-table, .time-facts, .stage-activity, .ticket-timing .settings-note { width: var(--time-width); }
+.work-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.work-table :is(th, td) {
+  padding: .32rem .35rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.work-table th:first-child { text-align: left; padding-left: 0; }
+.work-table :is(th, td):last-child { padding-right: 0; }
+.work-table th { font-weight: 600; }
+.work-table thead { color: var(--muted); font-size: .88rem; border-bottom: 1px solid var(--line); }
+.work-table tbody tr + tr { border-top: 1px solid var(--divider); }
+.work-table tfoot { font-weight: 700; border-top: 1px solid var(--line); }
+.work-table .iteration th {
+  padding: .2rem .4rem;
+  background: var(--lane);
+  font-size: .84rem;
+  color: var(--muted);
+}
+.stages thead th:first-child { width: 34%; }
+.activities thead th:first-child { width: 46%; }
+.activities thead th:last-child { width: 32%; }
+.activities meter { width: calc(100% - 3.6rem); height: .9rem; }
+.activities td span { display: inline-block; width: 3rem; }
+.ticket-timing .activities details { margin: 0; }
+.activity-run, .time-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: .15rem .6rem;
+}
+.activity-run {
+  flex-wrap: wrap;
+  font-size: .86rem;
+  font-weight: 400;
+  color: var(--muted);
+  padding: .2rem 0 .1rem 1rem;
+}
+.ticket-timing .stage-activity { margin-top: .2rem; border-top: 1px solid var(--divider); }
+.stage-activity > summary { padding-block: .4rem; }
+.stage-activity > summary span + span { float: right; }
+.stage-activity[open] { padding-bottom: .5rem; }
+.time-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: .3rem 2rem;
+  margin: .6rem 0;
+}
+.time-facts dd { margin: 0; font-weight: 600; text-align: right; }
+@media (max-width: 32rem) {
+  .activities thead th:first-child { width: 50%; }
+  .activities thead th:last-child { width: 20%; }
+  .activities meter { display: none; }
+  .work-table :is(th, td) { padding-inline: .15rem; }
+}
 .ticket-timing .settings-label { padding-block: 0; }
 .timing-entry {
   display: flex;

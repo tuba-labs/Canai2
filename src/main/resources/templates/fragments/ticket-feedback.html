@@ -34,8 +34,14 @@
       <section th:replace="~{fragments/knowledge-review :: review}"></section>
     </th:block>
   </section>
+  <th:block th:if="${activityView != null}">
+    <section th:replace="~{fragments/ticket-timing :: activities}"></section>
+  </th:block>
   <th:block th:if="${ticketTime != null}">
     <section th:replace="~{fragments/ticket-timing :: elapsed}"></section>
+  </th:block>
+  <th:block th:if="${hookTimes != null and !#lists.isEmpty(hookTimes)}">
+    <section th:replace="~{fragments/ticket-timing :: hooks}"></section>
   </th:block>
   <th:block th:if="${runTimes != null}">
     <section th:replace="~{fragments/ticket-timing :: timing}"></section>

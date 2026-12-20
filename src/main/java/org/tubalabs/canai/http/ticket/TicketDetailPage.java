@@ -34,8 +34,11 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
+import org.tubalabs.canai.board.ticket.history.AgentAttempt;
 import org.tubalabs.canai.board.ticket.history.TicketElapsed;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
@@ -119,27 +122,36 @@ class TicketDetailPage {
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
         .addObject("ticketTime", snapshot.time())
+        .addObject("activityView", snapshot.activity())
+        .addObject("hookTimes", snapshot.hooks())
         .addObject("runTimes", TicketRunTimes.from(new TicketCostEstimator(pricing)
             .estimateRuns(snapshot.history())).orElse(null));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
                           List<TicketWorkReports.Report> reports,
-                          List<TicketPromptExchange> history, TicketTimeView time) {
+                          List<TicketPromptExchange> history, TicketTimeView time,
+                          ActivityView activity, List<HookView> hooks) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports,
         TicketProgress progress, String board) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
       final List<TicketPromptExchange> history = store.prompts().history(key);
       try {
+        final List<TicketTransitionDbo> changes = store.history().transitions(key);
+        final WorkflowHistory workflow = new WorkflowHistory(ticket.responseVersion(), changes);
+        final List<TicketTimeDbo> events = store.timeLog().history(key);
+        final List<AgentAttempt> attempts = AgentAttempt.collect(history,
+            store.activities().list(key), workflow, id -> progress.measurement(board, key, id));
         final OffsetDateTime now = store.timeLog().now();
-        final TicketTimeView time = TicketElapsed.measure(store.timeLog().history(key), now,
-            history, exchange -> progress.timing(board, key, exchange))
-            .map(value -> TicketTimeView.from(value, now)).orElse(null);
-        return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket, history), history, time);
+        final TicketTimeView time = TicketElapsed.measure(events, now, attempts)
+            .map(value -> TicketTimeView.from(value, now, workflow)).orElse(null);
+        return new Snapshot(ticket, children, Feedback.read(store, ticket, children, changes),
+            reports.read(store, ticket, history), history, time,
+            attempts.isEmpty() && ticket.responseVersion() == 0 ? null : ActivityView.from(attempts),
+            HookView.from(ticket.responseVersion(), events, workflow, store.manualHooks().list(key)));
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), history, null);
+        return new Snapshot(ticket, children, null, List.of(), history, null, null, List.of());
       }
     }
   }
@@ -151,12 +163,12 @@ class TicketDetailPage {
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
-    static Feedback read(TicketGitRepoStorage store, TicketDbo ticket, Children children) {
+    static Feedback read(TicketGitRepoStorage store, TicketDbo ticket, Children children,
+        List<TicketTransitionDbo> changes) {
       final TicketId key = ticket.id();
       final List<Round> rounds = store.input().transcript(key);
       final Round current = store.input().current(key).flatMap(header -> rounds.stream()
           .filter(round -> round.header().id().equals(header.id())).findFirst()).orElse(null);
-      final List<TicketTransitionDbo> changes = store.history().transitions(key);
       final TicketInvalidReplyView invalid = current == null
           ? TicketInvalidReplyView.find(store, ticket, changes).orElse(null) : null;
       final TicketAttentionView attention = TicketAttentionView.read(store, ticket.metadata())
