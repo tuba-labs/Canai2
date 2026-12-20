@@ -1,0 +1,1 @@
+A board owner can configure, authorize and disable automatic YouTube publication from Development blog settings. It is disabled by default and cannot be enabled through cloned repository content.

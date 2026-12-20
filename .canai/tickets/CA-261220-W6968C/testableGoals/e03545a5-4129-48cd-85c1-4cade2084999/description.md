@@ -1,0 +1,1 @@
+An implementation agent can supply a video demonstrating its work or omit video entirely. Existing text and screenshot reports and historical implementation replies remain usable.

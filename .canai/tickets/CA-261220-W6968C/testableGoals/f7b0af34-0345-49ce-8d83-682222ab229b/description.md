@@ -1,0 +1,1 @@
+An interrupted upload or application restart can be recovered without blindly duplicating videos. A delayed successful upload updates the article without requiring another ticket change or repeating existing announcements.

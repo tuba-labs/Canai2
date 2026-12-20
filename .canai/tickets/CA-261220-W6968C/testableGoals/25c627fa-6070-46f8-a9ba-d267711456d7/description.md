@@ -1,0 +1,1 @@
+Offline automated tests cover optional video reports, publication eligibility, upload recovery, corrections, disabled settings and failure isolation. Setup and recovery documentation is available.

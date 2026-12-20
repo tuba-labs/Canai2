@@ -1,0 +1,1 @@
+Disabling publication prevents further automatic uploads, and changing the configured channel cannot silently redirect previously queued recordings.

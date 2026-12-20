@@ -1,0 +1,1 @@
+An implementation without video follows the existing workflow without additional video-generation model calls or recording requirements.
