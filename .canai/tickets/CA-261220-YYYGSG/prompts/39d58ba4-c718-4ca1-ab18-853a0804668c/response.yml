@@ -1,0 +1,20 @@
+ticketId: "CA-261220-YYYGSG"
+id: "39d58ba4-c718-4ca1-ab18-853a0804668c"
+successfullyCalled: true
+timestamp: "2026-12-20T01:43:52.6176095Z"
+tokenUse:
+  inputTokens: 2665551
+  cachedInputTokens: 2590398
+  outputTokens: 7683
+sessionId: "01a29118-bcb0-7102-8c5c-8031df2f928a"
+timing:
+  elapsedMs: 385610
+  testMs: 0
+  commandMs: 133898
+  modelMs: 228727
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.94470320"

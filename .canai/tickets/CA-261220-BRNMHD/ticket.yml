@@ -1,9 +1,8 @@
 id: "CA-261220-BRNMHD"
-version: 3
+version: 6
 title: "Fix false dependency failures and safely refresh stale ticket checkouts"
 priority: "HIGH"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T01:32:03.726369Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,20 @@
+ticketId: "CA-261220-RGKG4G"
+id: "3e436576-a9cf-4019-bd28-bb1a1c8de3cf"
+successfullyCalled: true
+timestamp: "2026-12-20T02:35:17.19454Z"
+tokenUse:
+  inputTokens: 2305313
+  cachedInputTokens: 2232764
+  outputTokens: 4778
+sessionId: "01a29147-b85f-7800-b02f-a2326a85a5e0"
+timing:
+  elapsedMs: 391050
+  testMs: 293474
+  commandMs: 2758
+  modelMs: 82460
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.66461760"

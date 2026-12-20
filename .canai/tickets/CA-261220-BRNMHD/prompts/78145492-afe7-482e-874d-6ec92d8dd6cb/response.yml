@@ -1,0 +1,20 @@
+ticketId: "CA-261220-BRNMHD"
+id: "78145492-afe7-482e-874d-6ec92d8dd6cb"
+successfullyCalled: true
+timestamp: "2026-12-20T02:08:11.2331914Z"
+tokenUse:
+  inputTokens: 1485519
+  cachedInputTokens: 1446148
+  outputTokens: 3253
+sessionId: "01a2912d-3a57-79c1-bdb1-e85c95a8ccde"
+timing:
+  elapsedMs: 501397
+  testMs: 399284
+  commandMs: 4219
+  modelMs: 87712
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.02354720"

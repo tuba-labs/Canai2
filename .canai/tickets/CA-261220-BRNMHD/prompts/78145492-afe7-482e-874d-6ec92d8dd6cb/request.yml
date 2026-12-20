@@ -1,0 +1,10 @@
+ticketId: "CA-261220-BRNMHD"
+id: "78145492-afe7-482e-874d-6ec92d8dd6cb"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T01:59:49.7513437Z"
+contextRevision: "64d65c8fae2ebe54462d90a00f0f97c609df674f"

@@ -1,5 +1,5 @@
 id: "CA-261219-ZKMQ8C"
-version: 6
+version: 7
 title: "Generate server-side operational alerts for tickets, investigations and board\
   \ problems"
 priority: "MEDIUM"
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T23:42:32.1477792Z"
 responseVersion: 0

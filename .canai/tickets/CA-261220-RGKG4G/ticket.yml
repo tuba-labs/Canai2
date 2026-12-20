@@ -1,5 +1,5 @@
 id: "CA-261220-RGKG4G"
-version: 3
+version: 7
 title: "Serve board and ticket history from separate in-memory caches with immediate\
   \ updates and background reconciliation"
 priority: "MEDIUM"

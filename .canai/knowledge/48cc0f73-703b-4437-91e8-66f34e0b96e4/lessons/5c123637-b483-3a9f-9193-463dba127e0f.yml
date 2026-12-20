@@ -1,0 +1,16 @@
+entryId: "5c123637-b483-3a9f-9193-463dba127e0f"
+summary: "Distinguish overlapping Git edits from prerequisite rollback during replay"
+content: "Replaying a verified merge against a descendant with the original testing\
+  \ base can produce add/add conflicts when the descendant edits a file introduced\
+  \ by that merge. Check ancestry first. Inspect conflict paths separately from cleanly\
+  \ replayable differences and verify that overlapping paths survive as modified files.\
+  \ Treat mixed rollback evidence as inconclusive. Exercise introduced-file edits,\
+  \ overlapping existing-file edits, external reverts and divergent testing bases\
+  \ with isolated Git repositories."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-BRNMHD"
+  exchange: "48cc0f73-703b-4437-91e8-66f34e0b96e4"
+  source: "1a18ead50b22d702a468388fdc834db57ee63b08"
+revision: "48cc0f73-703b-4437-91e8-66f34e0b96e4"

@@ -1,5 +1,5 @@
 id: "CA-261219-NNJYFG"
-version: 5
+version: 6
 title: "Deliver Canai alerts and threaded blog announcements to Discord"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-19T23:42:28.1862112Z"
 responseVersion: 0

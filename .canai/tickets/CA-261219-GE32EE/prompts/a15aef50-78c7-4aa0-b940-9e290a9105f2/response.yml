@@ -1,0 +1,20 @@
+ticketId: "CA-261219-GE32EE"
+id: "a15aef50-78c7-4aa0-b940-9e290a9105f2"
+successfullyCalled: true
+timestamp: "2026-12-20T01:56:33.665268Z"
+tokenUse:
+  inputTokens: 9513372
+  cachedInputTokens: 9386375
+  outputTokens: 29126
+sessionId: "01a29115-602e-77e2-bd40-4913a5cea854"
+timing:
+  elapsedMs: 1366913
+  testMs: 562942
+  commandMs: 51161
+  modelMs: 689839
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "5.93556600"
