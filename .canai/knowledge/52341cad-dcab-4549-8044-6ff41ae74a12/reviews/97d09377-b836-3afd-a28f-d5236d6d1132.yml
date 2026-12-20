@@ -1,0 +1,19 @@
+id: "97d09377-b836-3afd-a28f-d5236d6d1132"
+sequence: 42
+ticket: "CA-261220-KUW7U6"
+proposal: !<create>
+  filename: "286ff59e-ed93-3d5c-ab9f-f1dac41c1c72.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Board-specific destinations apply only to their board. An override copies\
+    \ the inherited destination’s settings and access without changing the app default.\
+    \ Restoring inheritance removes that copy. Each destination independently selects\
+    \ public announcements and private operational alerts. Private alerts contain\
+    \ board and workflow identifiers and should go to private destinations."
+origin:
+  ticketId: "CA-261220-KUW7U6"
+  exchange: "52341cad-dcab-4549-8044-6ff41ae74a12"
+  source: "8fc5592944803e45dbc1a0395a20467d85df0620"
+summary: "Keep notification subscriptions and access independent per destination."
+entryId: "87c67e49-01c8-35ee-8ff2-7dc28363a227"

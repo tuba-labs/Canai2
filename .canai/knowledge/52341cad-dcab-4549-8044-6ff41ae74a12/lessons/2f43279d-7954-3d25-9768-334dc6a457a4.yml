@@ -1,0 +1,15 @@
+entryId: "2f43279d-7954-3d25-9768-334dc6a457a4"
+summary: "Verify conditional settings controls through rendered visibility and submitted\
+  \ form data."
+content: "A CSS display rule can override the hidden attribute, and hidden controls\
+  \ can still submit values. Check rendered visibility and FormData independently\
+  \ in a browser. When providers share credential inputs, switch directly between\
+  \ them and verify that unsaved values and pending access removal are cleared. Include\
+  \ the provider with no connection fields and an edit with saved access."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261220-KUW7U6"
+  exchange: "52341cad-dcab-4549-8044-6ff41ae74a12"
+  source: "8fc5592944803e45dbc1a0395a20467d85df0620"
+revision: "52341cad-dcab-4549-8044-6ff41ae74a12"
