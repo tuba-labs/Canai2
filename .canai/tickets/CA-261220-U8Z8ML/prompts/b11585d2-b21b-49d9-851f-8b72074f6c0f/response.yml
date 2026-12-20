@@ -1,0 +1,20 @@
+ticketId: "CA-261220-U8Z8ML"
+id: "b11585d2-b21b-49d9-851f-8b72074f6c0f"
+successfullyCalled: true
+timestamp: "2026-12-20T03:37:32.9137125Z"
+tokenUse:
+  inputTokens: 7774638
+  cachedInputTokens: 7680814
+  outputTokens: 13377
+sessionId: "01a29176-1513-7b53-ba96-1975f2a684a2"
+timing:
+  elapsedMs: 1088388
+  testMs: 791448
+  commandMs: 21041
+  modelMs: 251878
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "4.35799760"
