@@ -103,32 +103,44 @@
           </div>
           <div data-for="Matrix" hidden>
             <div class="settings-row" th:if="${board != null}">
-              <label class="settings-label" for="matrix-session">Device session</label>
+              <label class="settings-label" for="matrix-session">Matrix sender</label>
               <div class="settings-control">
                 <select id="matrix-session" name="matrixSession" aria-describedby="session-help"
                         th:attr="data-saved=${savedSession}" disabled>
+                  <option value="password">New sender · password</option>
+                  <option value="token">Advanced access token</option>
                   <option value="">Manual device file</option>
                   <option th:each="device : ${matrixSessions}" th:value="${device.id}"
                           th:selected="${device.id == savedSession}" th:text="${device.name}"></option>
                 </select>
                 <p class="settings-note" id="session-help">
-                  <a th:href="|${path}/matrix|">Manage Matrix sessions</a> to use one device for several rooms.
+                  Select a saved sender to add another room.
+                  <a th:href="|${path}/matrix|">Manage Matrix sessions</a>
                   <span th:if="${savedSession != null}" data-saved-only hidden>Leave the room blank to keep it.</span>
+                </p>
+                <p class="settings-note" th:if="${savedSession != null}" data-saved-only hidden>
+                  Session saved · <span th:text="${matrixStatus ?: 'Check room access'}"></span>.
+                  <a th:href="|${path}/matrix?edit=${savedSession}|">Update token or trust</a>
+                  <button id="reconnect" type="button" class="secondary-action">Reconnect</button>
+                </p>
+                <p class="settings-note" data-mode="password token" hidden>
+                  Canai names the dedicated device session after this destination.
+                  <span th:if="${savedSession != null}">Reconnecting only changes this destination.</span>
                 </p>
               </div>
             </div>
-            <div class="settings-row" data-manual>
+            <div class="settings-row" data-mode="manual password token">
               <label class="settings-label" for="homeserver">Homeserver URL</label>
               <div class="settings-control">
                 <input id="homeserver" type="url" name="homeserver" placeholder="https://matrix.example.org"
                        aria-describedby="homeserver-help" disabled>
                 <p class="settings-note" id="homeserver-help">
-                  Use HTTPS without credentials or query parameters. Enter all four fields together.
+                  Enter the final HTTPS URL, including any port and path prefix. Redirects are refused.
                   <span data-saved-only hidden>Leave all blank to keep saved access.</span>
                 </p>
               </div>
             </div>
-            <div class="settings-row" data-manual>
+            <div class="settings-row" data-mode="manual password token">
               <label class="settings-label" for="sender">Sender account</label>
               <div class="settings-control">
                 <input id="sender" type="text" name="sender" placeholder="@canai:example.org"
@@ -138,14 +150,35 @@
                 </p>
               </div>
             </div>
-            <div class="settings-row" data-manual>
+            <div class="settings-row" th:if="${board != null}" data-mode="password" hidden>
+              <label class="settings-label" for="matrix-password">Password</label>
+              <div class="settings-control">
+                <input id="matrix-password" type="password" name="matrixPassword" disabled
+                       autocomplete="off" aria-describedby="password-help">
+                <p class="settings-note" id="password-help">
+                  Used only to sign in. Canai keeps the device token in its private runtime outside Git.
+                </p>
+              </div>
+            </div>
+            <div class="settings-row" data-mode="manual token">
               <label class="settings-label" for="device">Device ID</label>
               <div class="settings-control">
                 <input id="device" type="text" name="device" spellcheck="false"
                        aria-describedby="device-help" disabled>
                 <p class="settings-note" id="device-help">
-                  Use the ID from your private Matrix device file. Keep the token there.
+                  <span data-mode="manual">Use the ID from your private Matrix device file. Keep the token there.</span>
+                  <span data-mode="token" hidden>Use a fresh device dedicated to this board.</span>
                   For encrypted rooms, verify recipient devices before sending.
+                </p>
+              </div>
+            </div>
+            <div class="settings-row" th:if="${board != null}" data-mode="token" hidden>
+              <label class="settings-label" for="matrix-token">Access token</label>
+              <div class="settings-control">
+                <input id="matrix-token" type="password" name="accessToken" disabled
+                       autocomplete="new-password" aria-describedby="token-help">
+                <p class="settings-note" id="token-help">
+                  Use a dedicated device token when the server requires another sign-in method.
                 </p>
               </div>
             </div>
@@ -155,7 +188,15 @@
                 <input id="room" type="text" name="room" placeholder="!room:example.org" spellcheck="false"
                        aria-describedby="room-help" disabled>
                 <p class="settings-note" id="room-help">
-                  Invite the sender, accept the invitation and grant posting permission.
+                  In your Matrix client, invite the full sender ID, accept as the sender and grant posting permission.
+                  Copy the internal ID from room settings.
+                </p>
+                <label class="settings-toggle" th:if="${board != null}" data-mode="password token saved" hidden>
+                  <input type="checkbox" name="allowPlain" disabled>
+                  Allow unencrypted delivery to this room
+                </label>
+                <p class="settings-note" th:if="${board != null}" data-mode="password token saved" hidden>
+                  Requires Node.js 24+. Encrypted rooms also require the Matrix SDK and verified devices.
                 </p>
               </div>
             </div>
@@ -198,6 +239,13 @@
                   <input type="checkbox" name="clear" disabled> Clear saved access
                 </label>
               </div>
+            </div>
+          </div>
+          <div class="settings-row" id="matrix-connect" th:if="${board != null}" hidden>
+            <span class="settings-label">Connection</span>
+            <div class="settings-control">
+              <button type="submit" class="primary-action" name="choice" value="CONNECT" disabled>Connect</button>
+              <p class="settings-note">Checks sign-in and room access, then saves the destination and subscriptions.</p>
             </div>
           </div>
           <div class="settings-row">

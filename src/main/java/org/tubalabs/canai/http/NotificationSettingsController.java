@@ -30,7 +30,6 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
-import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Controller
@@ -42,6 +41,7 @@ class NotificationSettingsController {
   private final NotificationQueue queue;
   private final NotificationProblems problems;
   private final MatrixSessions sessions;
+  private final MatrixDestinationForm matrix;
 
   @GetMapping
   ModelAndView open(@PathVariable(required = false) String id,
@@ -71,6 +71,14 @@ class NotificationSettingsController {
       if (edit.isPresent() && selected.isEmpty()) {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown destination");
       }
+      if (selected.isPresent() && selected.get().matrixSession().isPresent()) {
+        try {
+          settings.matrixStatus(id, selected.get())
+              .ifPresent(status -> page.addObject("matrixStatus", status));
+        } catch (final IOException missing) {
+          page.addObject("matrixError", DeliveryFeedback.MATRIX_STORAGE.getMessage());
+        }
+      }
       return page.addObject("destinations", destinations).addObject("tests", tests)
           .addObject("savedSession", selected.flatMap(View::matrixSession).orElse(null))
           .addObject("selected", selected.orElse(null))
@@ -94,12 +102,13 @@ class NotificationSettingsController {
     final Scope scope = scope(id);
     try {
       final String notice = switch (choice) {
-        case SAVE -> {
+        case SAVE, CONNECT -> {
           final Destination item = input(destination, fields);
-          final Access access = item.provider().equals(MatrixAddress.PROVIDER)
-              ? matrixAccess(scope.id(), destination, fields)
-              : new Access(fields.getOrDefault("address", ""),
-                  fields.getOrDefault("credential", ""));
+          if (choice == Action.CONNECT || item.provider().equals(MatrixAddress.PROVIDER)) {
+            yield matrix.save(scope.id(), item, revision, fields, choice == Action.CONNECT);
+          }
+          final Access access = new Access(fields.getOrDefault("address", ""),
+              fields.getOrDefault("credential", ""));
           settings.save(scope.id(), item, revision, access, fields.containsKey("clear"));
           yield "Destination saved.";
         }
@@ -138,29 +147,6 @@ class NotificationSettingsController {
     return new ModelAndView("redirect:" + scope.path() + "/notifications");
   }
 
-  private Access matrixAccess(String board, UUID destination, Map<String, String> fields)
-      throws IOException {
-    final String session = fields.getOrDefault("matrixSession", "");
-    final String room = fields.getOrDefault("room", "").strip();
-    if (session.isEmpty()) {
-      final Access manual = MatrixAddress.input(fields.getOrDefault("homeserver", ""),
-          fields.getOrDefault("sender", ""), fields.getOrDefault("device", ""), room);
-      if (manual.address().isEmpty() && fields.containsKey("matrixSession")
-          && settings.list(board).stream().anyMatch(view ->
-              view.destination().id().equals(destination) && view.matrixSession().isPresent())) {
-        throw new IllegalArgumentException("Enter the full route to switch to a manual device.");
-      }
-      return manual;
-    }
-    final UUID id = MatrixRoute.identifier(session);
-    if (room.isEmpty() && settings.list(board).stream()
-        .anyMatch(view -> view.destination().id().equals(destination)
-            && view.matrixSession().filter(id::equals).isPresent())) {
-      return new Access("", "");
-    }
-    return new MatrixRoute(board, id, room).access();
-  }
-
   private static Destination input(UUID id, Map<String, String> fields) {
     return new Destination(id, fields.getOrDefault("name", "").strip(),
         fields.getOrDefault("provider", ""), fields.containsKey("enabled"),
@@ -190,7 +176,7 @@ class NotificationSettingsController {
   }
 
   private enum Action {
-    SAVE, REMOVE, TEST
+    SAVE, CONNECT, REMOVE, TEST
   }
 
   private record Scope(String id, BoardBaseDbo board, String path) {

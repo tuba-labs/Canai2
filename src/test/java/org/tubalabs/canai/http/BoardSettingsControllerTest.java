@@ -87,6 +87,7 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.tools.CanaiDirectory;
@@ -121,6 +122,9 @@ class BoardSettingsControllerTest {
 
   @MockitoSpyBean
   CodexHarness harness;
+
+  @MockitoSpyBean
+  MatrixLogin matrix;
 
   @MockitoBean
   HarnessQuotaCache quotas;
@@ -949,6 +953,9 @@ class BoardSettingsControllerTest {
       throws Exception {
     registerBoard();
     final String path = BOARD_SETTINGS + "/notifications";
+    doReturn(new MatrixLogin.Reply("IDENTIFIED", null),
+        new MatrixLogin.Reply("ENCRYPTED", null),
+        new MatrixLogin.Reply("IDENTIFIED", null)).when(matrix).check(any(), any());
     final String manage = path + "/matrix";
     final MvcResult page = mvc.perform(get(manage)).andExpect(status().isOk()).andReturn();
     mvc.perform(post(manage).param("choice", "CREATE")).andExpect(status().isForbidden());
@@ -984,6 +991,48 @@ class BoardSettingsControllerTest {
     assertThat(sessions.list("team")).isEmpty();
     assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
     assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
+  }
+
+  @Test
+  void connectsBoardSenderAndPreservesWorkingRouteOnFailure(@Autowired MockMvc mvc,
+      @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final UUID destination = UUID.randomUUID();
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    doReturn(new MatrixLogin.Reply("PLAIN", "device-secret"),
+        new MatrixLogin.Reply("IDENTITY", null),
+        new MatrixLogin.Reply("AUTH", null)).when(matrix).check(any(), any());
+    mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
+        .param("destination", destination.toString()).param("name", "Announcements")
+        .param("homeserver", "https://intranet:9443/chat/").param("sender", "@bot:private")
+        .param("matrixSession", "password").param("matrixPassword", "secret-password")
+        .param("room", "!one:private").param("allowPlain", "on"))
+        .andExpect(redirectedUrl(path + "?edit=" + destination));
+    final MatrixSessions.View sender = sessions.list("team").getFirst();
+    assertThat(sender.rooms()).isOne();
+    final NotificationSettings.Target saved = settings.target("team", destination).orElseThrow();
+    final String html = mvc.perform(get(path).param("edit", destination.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Reconnect", "Unencrypted delivery allowed", "Send test")
+        .doesNotContain("secret-password", "device-secret", "intranet", "!one:private");
+    mvc.perform(submit(page, path).header("X-Canai-Form", "1").param("choice", "CONNECT")
+        .param("destination", destination.toString()).param("name", "Replacement")
+        .param("provider", "Matrix").param("revision", saved.revision().toString())
+        .param("homeserver", "https://intranet:9443/chat").param("sender", "@bot:private")
+        .param("matrixSession", "token").param("accessToken", "wrong-secret")
+        .param("device", "OTHER").param("room", "!two:private"))
+        .andExpect(status().isBadRequest()).andExpect(content().string(containsString("mismatch")))
+        .andExpect(content().string(not(containsString("wrong-secret"))));
+    mvc.perform(submit(page, path + "/matrix").param("choice", "UPDATE")
+        .param("deviceSession", sender.id().toString()).param("name", "Announcements")
+        .param("revision", sender.revision().toString()).param("accessToken", "expired"))
+        .andExpect(redirectedUrl(path + "/matrix"));
+    assertThat(settings.target("team", destination)).contains(saved);
+    assertThat(sessions.list("team")).containsExactly(sender);
+    settings.remove("team", destination, saved.revision());
+    settings.removeMatrixSession("team", sender.id(), sender.revision());
   }
 
   @Test

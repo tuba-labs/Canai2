@@ -53,6 +53,14 @@ final class MatrixDirectory {
     return path;
   }
 
+  Path matrixRoot() {
+    return directory.getParent().getParent();
+  }
+
+  Path deviceState(MatrixSessionDbo row, boolean create) throws IOException {
+    return child(session(row.id(), false).resolve("state-" + row.device()), create);
+  }
+
   List<Path> entries() throws IOException {
     return files.entries(directory);
   }

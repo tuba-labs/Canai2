@@ -9,11 +9,12 @@ import lombok.RequiredArgsConstructor;
 public enum DeliveryFeedback {
   ENCRYPTED("Delivered with end-to-end encryption."),
   PLAIN("Delivered to an unencrypted room."),
-  SETUP("Check Node.js 24+, the Matrix SDK and private device file."),
+  SETUP("Check Node.js 24+, the private session or device file and, for encrypted rooms, "
+      + "@matrix-org/matrix-sdk-crypto-nodejs@0.8.0 in notifications/matrix."),
   MATRIX_STORAGE("Check the board session under notifications/matrix. Keep it outside Git, "
       + "remove links and restrict access to the service account and administrators "
       + "(0700 directories, 0600 files on Unix)."),
-  AUTH("Check the Matrix access token, homeserver, sender and device ID."),
+  AUTH("Matrix session expired or invalid. Reconnect or replace the device token."),
   MEMBERSHIP("Check the room ID. Invite the Matrix sender and accept the invitation."),
   PERMISSION("Grant the Matrix sender permission to post in this room."),
   TRUST("Verify all joined Matrix devices and update the trusted fingerprints."),

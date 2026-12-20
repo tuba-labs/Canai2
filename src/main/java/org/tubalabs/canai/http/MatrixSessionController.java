@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixConnections;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessionInput;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions.View;
@@ -31,6 +32,7 @@ import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions
 final class MatrixSessionController {
   private final BoardBaseService boards;
   private final MatrixSessions sessions;
+  private final MatrixConnections connections;
   private final NotificationSettings settings;
 
   @GetMapping
@@ -67,10 +69,14 @@ final class MatrixSessionController {
     board(id);
     try {
       if (choice == Action.CREATE && deviceSession.isEmpty() && revision.isEmpty()) {
-        sessions.create(id, input(fields));
+        final MatrixSessionInput input = input(fields);
+        connections.verifyToken(id, input);
+        sessions.create(id, input);
         redirect.addFlashAttribute("matrixNotice", "Session saved. Select it in Notifications.");
       } else if (choice == Action.UPDATE && deviceSession.isPresent() && revision.isPresent()) {
-        sessions.update(id, deviceSession.get(), revision.get(), input(fields));
+        final MatrixSessionInput input = input(fields);
+        connections.verifyReplacement(id, deviceSession.get(), input);
+        sessions.update(id, deviceSession.get(), revision.get(), input);
         redirect.addFlashAttribute("matrixNotice", "Session updated for all linked rooms.");
       } else if (choice == Action.REMOVE && deviceSession.isPresent() && revision.isPresent()
           && fields.containsKey("confirm")) {

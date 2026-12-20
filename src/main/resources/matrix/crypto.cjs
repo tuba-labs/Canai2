@@ -130,4 +130,4 @@ async function encrypt(api, state, destination, members, content) {
   }
 }
 
-module.exports = {encrypt};
+module.exports = {encrypt, sdk};
