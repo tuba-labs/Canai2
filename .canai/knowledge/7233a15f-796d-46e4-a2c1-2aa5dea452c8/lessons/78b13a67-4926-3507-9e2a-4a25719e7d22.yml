@@ -1,0 +1,18 @@
+entryId: "78b13a67-4926-3507-9e2a-4a25719e7d22"
+summary: "Track recurring reconciliation separately from work that must finish during\
+  \ restart preparation."
+content: "Recurring scans admitted during preparation can keep a shared background-work\
+  \ counter occupied indefinitely. Track them separately and close their admission\
+  \ under the same monitor used by the final drain. Reserve a permit before capturing\
+  \ opened stores so a suspended dispatcher cannot carry stale repository references\
+  \ across ownership changes. Reserve each asynchronous scan before submission and\
+  \ release it after completion or submission failure. A controlled clock and queued\
+  \ executor let tests advance through refresh intervals and hold either scan across\
+  \ the cutoff without real-time sleeps."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-BCXDXE"
+  exchange: "7233a15f-796d-46e4-a2c1-2aa5dea452c8"
+  source: "7b4ae81ca4d097dc6eb36aed2a6daa3481dc76a6"
+revision: "7233a15f-796d-46e4-a2c1-2aa5dea452c8"

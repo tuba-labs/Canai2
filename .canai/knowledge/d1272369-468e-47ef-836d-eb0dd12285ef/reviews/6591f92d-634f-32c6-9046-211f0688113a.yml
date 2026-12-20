@@ -1,0 +1,20 @@
+id: "6591f92d-634f-32c6-9046-211f0688113a"
+sequence: 46
+ticket: "CA-261220-6X7YXX"
+proposal: !<create>
+  filename: "cae0b847-2f76-33a1-9484-4567adb7c787.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "Publishing preferences belong to the local board registration and its\
+    \ registered repository. Application defaults, cloned checkouts and notification\
+    \ subscriptions cannot enable public publishing. Keep publishing and destination\
+    \ saves independent. Warn when public announcements are selected or inherited\
+    \ while publishing is off, while allowing subscriptions to remain saved and private\
+    \ operational alerts to continue."
+origin:
+  ticketId: "CA-261220-6X7YXX"
+  exchange: "d1272369-468e-47ef-836d-eb0dd12285ef"
+  source: "32c697f40f32837d4370890c77ce21b78ee29deb"
+summary: "Public blog publishing requires separate consent for each board."
+entryId: "2b84dbb3-35de-3376-b010-8e210b6a6f32"

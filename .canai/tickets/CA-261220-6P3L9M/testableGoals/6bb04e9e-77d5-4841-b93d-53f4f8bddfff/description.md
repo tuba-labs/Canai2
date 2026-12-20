@@ -1,0 +1,1 @@
+The indicator is accessible, clearly communicates hook success without claiming deployment success, and leaves existing Manual test controls and selection usable on desktop and narrow screens.

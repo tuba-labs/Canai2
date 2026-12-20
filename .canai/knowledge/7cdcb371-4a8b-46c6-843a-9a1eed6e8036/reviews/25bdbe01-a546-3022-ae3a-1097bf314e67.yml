@@ -1,0 +1,22 @@
+id: "25bdbe01-a546-3022-ae3a-1097bf314e67"
+sequence: 48
+ticket: "CA-261220-H47CF6"
+proposal: !<create>
+  filename: "192eb379-5844-3c8b-8fd0-89f351f24165.md"
+  categories:
+  - "workflow"
+  - "Board layout"
+  content: "Boards can reuse a dedicated Matrix sender across multiple rooms. Validate\
+    \ the sender, device, membership, posting permission and room encryption before\
+    \ saving a new connection. Require explicit permission for unencrypted delivery.\
+    \ Password reconnect creates a fresh device for the selected destination and leaves\
+    \ other linked rooms unchanged. Replacing the token of an existing device affects\
+    \ every room using that device. Failed connection checks preserve the previous\
+    \ configuration."
+origin:
+  ticketId: "CA-261220-H47CF6"
+  exchange: "7cdcb371-4a8b-46c6-843a-9a1eed6e8036"
+  source: "70467caa340e67b69ba6878de12038d64a36a666"
+summary: "Keep Matrix sender sessions board-scoped and preserve working destinations\
+  \ during reconnect."
+entryId: "9c1cf3ec-8217-3cb8-abfe-f7cd82e5e615"

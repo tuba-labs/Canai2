@@ -1,0 +1,15 @@
+entryId: "6fc9874e-2992-3a76-ad46-1dc592ba4fb9"
+summary: "Run Matrix settings browser fixtures outside Git checkouts."
+content: "MatrixDirectory checks every ancestor of the runtime directory for Git metadata.\
+  \ An isolated demo runtime under a Git-ignored target directory still triggers the\
+  \ Matrix storage warning. Create the fixture runtime in a temporary directory outside\
+  \ the checkout and verify that no storage warning appears before testing provider\
+  \ controls or capturing screenshots."
+categories:
+- "Board layout"
+- "workflow"
+origin:
+  ticketId: "CA-261220-6X7YXX"
+  exchange: "d1272369-468e-47ef-836d-eb0dd12285ef"
+  source: "32c697f40f32837d4370890c77ce21b78ee29deb"
+revision: "d1272369-468e-47ef-836d-eb0dd12285ef"

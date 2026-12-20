@@ -1,0 +1,10 @@
+ticketId: "CA-261220-FM7JLE"
+id: "af7f82d0-9fbd-3235-8517-88c8e4a57c24"
+source: "db0e149c62fc56b0c1e848ec660f48e94fee59d0"
+inputs:
+  sourceBranch: "canai/CA-261220-FM7JLE"
+  source: "db0e149c62fc56b0c1e848ec660f48e94fee59d0"
+  targetBranch: "test"
+  target: "6321eb8aacca5d4b1d815a61fb80628ea2527128"
+verified: "ad17435d6e1032e2631c96ecfc80df32e5b4a158"
+reportExchange: "54d2f226-2a0c-48e7-8843-43a2322f95c9"

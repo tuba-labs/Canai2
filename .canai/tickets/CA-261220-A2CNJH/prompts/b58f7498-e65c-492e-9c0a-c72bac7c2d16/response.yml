@@ -1,0 +1,20 @@
+ticketId: "CA-261220-A2CNJH"
+id: "b58f7498-e65c-492e-9c0a-c72bac7c2d16"
+successfullyCalled: true
+timestamp: "2026-12-20T12:13:13.4416379Z"
+tokenUse:
+  inputTokens: 1330761
+  cachedInputTokens: 1287631
+  outputTokens: 2219
+sessionId: "01a29359-a69f-75a0-bee0-00bfbcb83a76"
+timing:
+  elapsedMs: 337804
+  testMs: 250927
+  commandMs: 6364
+  modelMs: 69672
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.94885240"

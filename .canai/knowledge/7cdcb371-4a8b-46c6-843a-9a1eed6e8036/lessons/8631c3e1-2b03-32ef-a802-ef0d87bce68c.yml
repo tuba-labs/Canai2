@@ -1,0 +1,17 @@
+entryId: "8631c3e1-2b03-32ef-a802-ef0d87bce68c"
+summary: "Verify Matrix login and delivery through a private HTTPS endpoint and a\
+  \ separate recipient device."
+content: "Exercise the bundled Node helper through an HTTPS endpoint with a trusted\
+  \ private CA, custom port and path prefix. Check hostname mismatch and credential-bearing\
+  \ redirects separately. After password login, confirm the device is fresh, restart\
+  \ the application and verify delivery without the password. For encrypted rooms,\
+  \ inspect raw event types and decrypt with an independent recipient device. Persist\
+  \ the encryption observation during setup so a later missing state event cannot\
+  \ permit plaintext before the first send."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-H47CF6"
+  exchange: "7cdcb371-4a8b-46c6-843a-9a1eed6e8036"
+  source: "70467caa340e67b69ba6878de12038d64a36a666"
+revision: "7cdcb371-4a8b-46c6-843a-9a1eed6e8036"

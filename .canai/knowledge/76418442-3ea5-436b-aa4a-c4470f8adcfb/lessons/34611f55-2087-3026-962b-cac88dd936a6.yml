@@ -1,0 +1,16 @@
+entryId: "34611f55-2087-3026-962b-cac88dd936a6"
+summary: "Validate recovered implementation evidence against the original reply contract"
+content: "Resolve verification evidence through the exact exchange and published revision\
+  \ recorded at implementation completion. Validate the stored response against its\
+  \ saved request using BoardPromptManager.validateSaved(request, response). Older\
+  \ valid implementation contracts can omit reports required by newer contracts. Exercise\
+  \ report-free replies, missing checkpoints, changed targets and superseded revisions\
+  \ separately with offline fixtures."
+categories:
+- "workflow"
+- "prompts"
+origin:
+  ticketId: "CA-261220-A2CNJH"
+  exchange: "76418442-3ea5-436b-aa4a-c4470f8adcfb"
+  source: "be90ea1cd9ced0cd48566e45c0a5185f1cd06fd2"
+revision: "76418442-3ea5-436b-aa4a-c4470f8adcfb"

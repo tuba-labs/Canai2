@@ -1,0 +1,20 @@
+ticketId: "CA-261220-BCXDXE"
+id: "3ccd301f-0dec-4e42-901c-7539f31aedb0"
+successfullyCalled: true
+timestamp: "2026-12-20T11:58:11.8724607Z"
+tokenUse:
+  inputTokens: 518382
+  cachedInputTokens: 488555
+  outputTokens: 1329
+sessionId: "01a2934f-55f0-78b1-a613-db33620fe770"
+timing:
+  elapsedMs: 112332
+  testMs: 42782
+  commandMs: 1540
+  modelMs: 59651
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.48719800"

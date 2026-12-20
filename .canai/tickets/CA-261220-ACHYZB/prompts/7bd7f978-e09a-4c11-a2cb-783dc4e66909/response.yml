@@ -1,0 +1,20 @@
+ticketId: "CA-261220-ACHYZB"
+id: "7bd7f978-e09a-4c11-a2cb-783dc4e66909"
+successfullyCalled: true
+timestamp: "2026-12-20T11:51:01.5169742Z"
+tokenUse:
+  inputTokens: 1457476
+  cachedInputTokens: 1412186
+  outputTokens: 4754
+sessionId: "01a29344-85bb-7731-b796-e71edf0d7256"
+timing:
+  elapsedMs: 390636
+  testMs: 93151
+  commandMs: 32581
+  modelMs: 243979
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.11735440"

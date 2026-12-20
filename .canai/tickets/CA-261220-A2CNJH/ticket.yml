@@ -1,10 +1,9 @@
 id: "CA-261220-A2CNJH"
-version: 3
+version: 6
 title: "Reuse implementation verification during merge and avoid unnecessary full\
   \ test suites"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T11:32:25.3139302Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

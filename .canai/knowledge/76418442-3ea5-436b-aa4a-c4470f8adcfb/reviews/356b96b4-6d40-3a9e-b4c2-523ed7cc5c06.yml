@@ -1,0 +1,21 @@
+id: "356b96b4-6d40-3a9e-b4c2-523ed7cc5c06"
+sequence: 49
+ticket: "CA-261220-A2CNJH"
+proposal: !<create>
+  filename: "fdb24ab1-ccf2-3c9e-85f2-03e87f8492e7.md"
+  categories:
+  - "workflow"
+  - "prompts"
+  content: "Testing merges reuse successful implementation checks that cover the published\
+    \ revision and merged content. Reassess coverage after target changes, retries\
+    \ and conflict resolution. Missing evidence calls for focused checks. Run full\
+    \ verification during ordinary merges only on explicit user request or when a\
+    \ specific broad interaction risk introduced by intervening changes or conflict\
+    \ resolution cannot be covered adequately by focused checks. Explain that risk\
+    \ before running the suite. Release candidates always require full verification."
+origin:
+  ticketId: "CA-261220-A2CNJH"
+  exchange: "76418442-3ea5-436b-aa4a-c4470f8adcfb"
+  source: "be90ea1cd9ced0cd48566e45c0a5185f1cd06fd2"
+summary: "Reuse applicable implementation checks during testing merges"
+entryId: "5130aef3-4454-3c6c-a569-7d282020fe3e"

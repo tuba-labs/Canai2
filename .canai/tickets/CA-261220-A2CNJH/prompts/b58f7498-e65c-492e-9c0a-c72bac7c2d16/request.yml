@@ -1,0 +1,10 @@
+ticketId: "CA-261220-A2CNJH"
+id: "b58f7498-e65c-492e-9c0a-c72bac7c2d16"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T12:07:35.5599817Z"
+contextRevision: "4db00265567e57e8cc82f4747fcc65df0fb3e6b2"

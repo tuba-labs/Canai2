@@ -1,9 +1,8 @@
 id: "CA-261220-BCXDXE"
-version: 5
+version: 7
 title: "Keep ticket refreshes running while a restart is pending"
 priority: "HIGH"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -12,9 +11,9 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T10:52:07.6541419Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
