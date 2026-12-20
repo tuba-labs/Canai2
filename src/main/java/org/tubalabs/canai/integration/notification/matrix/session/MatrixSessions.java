@@ -1,0 +1,94 @@
+package org.tubalabs.canai.integration.notification.matrix.session;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
+
+@Service
+@RequiredArgsConstructor
+public final class MatrixSessions {
+  private final MatrixSessionRepository repository;
+  private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
+
+  public synchronized List<View> list(String board) throws IOException {
+    return repository.list(board).stream()
+        .map(row -> new View(row.id(), row.revision(), row.name(),
+            row.trusted().values().stream().mapToInt(devices -> devices.size()).sum(),
+            row.plainRooms().size()))
+        .sorted(Comparator.comparing(View::name, String.CASE_INSENSITIVE_ORDER)).toList();
+  }
+
+  public synchronized UUID create(String board, MatrixSessionInput input) throws IOException {
+    final MatrixSessionDbo row = input.create(board);
+    input.checkUnique(row, repository.list(board));
+    repository.save(row, true);
+    return row.id();
+  }
+
+  public synchronized void update(String board, UUID id, UUID revision, MatrixSessionInput input)
+      throws IOException {
+    final ReentrantLock lock = editLock(id);
+    try {
+      final MatrixSessionDbo row = input.update(current(board, id, revision));
+      input.checkUnique(row, repository.list(board));
+      repository.save(row, false);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  public synchronized void remove(String board, UUID id, UUID revision) throws IOException {
+    final ReentrantLock lock = editLock(id);
+    try {
+      current(board, id, revision);
+      repository.remove(board, id);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  private MatrixSessionDbo current(String board, UUID id, UUID revision) throws IOException {
+    final MatrixSessionDbo saved = repository.load(board, id);
+    if (!saved.revision().equals(revision)) {
+      throw new IllegalArgumentException("Session changed. Reopen Matrix sessions.");
+    }
+    return saved;
+  }
+
+  /** Hold the device lock until the helper has closed the SDK store, across all rooms. */
+  public <T> T use(MatrixRoute route, BiFunction<Path, MatrixAddress, T> send) throws IOException {
+    final ReentrantLock lock = lock(route.session());
+    lock.lock();
+    try {
+      final MatrixSessionDbo row = repository.load(route.board(), route.session());
+      final MatrixAddress address = new MatrixAddress(row.homeserver(), row.sender(),
+          row.device(), route.room());
+      return send.apply(repository.checkedStore(row), address);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  private ReentrantLock editLock(UUID id) {
+    final ReentrantLock lock = lock(id);
+    if (!lock.tryLock()) {
+      throw new IllegalArgumentException("Matrix delivery in progress. Retry after it finishes.");
+    }
+    return lock;
+  }
+
+  private ReentrantLock lock(UUID id) {
+    return locks.get(Math.floorMod(id.hashCode(), locks.size()));
+  }
+
+  public record View(UUID id, UUID revision, String name, int devices, int rooms) {
+  }
+}

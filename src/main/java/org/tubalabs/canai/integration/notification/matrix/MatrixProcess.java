@@ -28,11 +28,22 @@ final class MatrixProcess implements MatrixClient {
 
   @Override
   public Response submit(Request request) {
+    if (request.managed()) {
+      // MatrixSessions holds this device's lock through process shutdown.
+      return run(request.directory().orElseThrow(), request);
+    }
     final int hash = request.destination().device().toLowerCase(Locale.ROOT).hashCode();
     final ReentrantLock lock = locks.get(Math.floorMod(hash, locks.size()));
     lock.lock();
     try {
-      final Path root = runtime.path().resolve("notifications/matrix");
+      return run(runtime.path().resolve("notifications/matrix"), request);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  private Response run(Path root, Request request) {
+    try {
       new RepositoryFiles(runtime.path()).requireDirectory(root);
       return launch(root, request);
     } catch (final IOException failure) {
@@ -40,8 +51,6 @@ final class MatrixProcess implements MatrixClient {
     } catch (final InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       return Response.failure(DeliveryFeedback.NETWORK);
-    } finally {
-      lock.unlock();
     }
   }
 

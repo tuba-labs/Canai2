@@ -357,7 +357,7 @@ h1 {
 .add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
 
-.settings-control > input, .settings-control > select {
+.settings-control > input, .settings-control > select, .notification-settings textarea {
   width: 100%;
   min-height: 2.45rem;
   padding: .4rem .55rem;
@@ -1475,6 +1475,7 @@ h1 {
 .notification-settings .settings-group > .settings-note { margin-bottom: .4rem; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
+.notification-settings textarea { display: block; resize: vertical; font-size: .93rem; }
 .notification-settings .settings-toggle:not([hidden]) { display: flex; min-height: 1.85rem; }
 .event-choices {
   display: grid;

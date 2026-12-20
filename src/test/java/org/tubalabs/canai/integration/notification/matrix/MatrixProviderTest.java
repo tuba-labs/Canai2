@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.notification.matrix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.mockito.Mockito.mock;
 
 import java.net.URI;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
 import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Response;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 class MatrixProviderTest {
   private static final Access ACCESS = MatrixAddress.input("https://chat.example:8448/",
@@ -33,7 +35,7 @@ class MatrixProviderTest {
           "https://example/post", "https://example/image.png");
       assertThat(request.toString() + request.destination() + ACCESS).doesNotContain("example");
       return new Response("ENCRYPTED", "$reply", 0);
-    });
+    }, mock(MatrixSessions.class));
     final Result sent = provider.send(ACCESS, transaction, POST, Optional.of("$original"));
     assertThat(sent.messageId()).contains("$reply");
     assertThat(sent.feedback()).contains(DeliveryFeedback.ENCRYPTED);
@@ -65,7 +67,8 @@ class MatrixProviderTest {
   }
 
   private static Result result(String code) {
-    final MatrixProvider provider = new MatrixProvider(input -> new Response(code, null, 123456L));
+    final MatrixProvider provider = new MatrixProvider(input -> new Response(code, null, 123456L),
+        mock(MatrixSessions.class));
     return provider.send(ACCESS, UUID.randomUUID(), POST, Optional.of("$parent"));
   }
 }

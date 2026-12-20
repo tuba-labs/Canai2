@@ -4,6 +4,8 @@ import java.util.List;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessionFixture;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 public final class NotificationFixture {
   private NotificationFixture() {
@@ -12,6 +14,12 @@ public final class NotificationFixture {
   public static NotificationSettings settings(CanaiRuntimeDirectory runtime, YamlSettingsStore yaml,
       NotificationProvider... providers) {
     return new NotificationSettings(new DestinationRepository(runtime, yaml), List.of(providers),
-        ignored -> {});
+        ignored -> {}, MatrixSessionFixture.sessions(runtime));
+  }
+
+  public static NotificationSettings settings(CanaiRuntimeDirectory runtime, YamlSettingsStore yaml,
+      NotificationProvider provider, MatrixSessions sessions) {
+    return new NotificationSettings(new DestinationRepository(runtime, yaml), List.of(provider),
+        ignored -> {}, sessions);
   }
 }

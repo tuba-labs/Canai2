@@ -17,9 +17,10 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
    encryption in another client. For an expiring session, provision a renewed
    token for the same device before expiry. Canai does not store an account
    password or refresh the token.
-3. Under the Canai runtime directory (default `~/.canai`, or `CANAI_RUNTIME_DIR`),
-   create `notifications/matrix` outside any checkout. Restrict it to the Canai
-   service account before adding files. Use mode 0700 for directories and
+3. Use a Canai runtime directory (default `~/.canai`, or `CANAI_RUNTIME_DIR`)
+   outside any checkout. Canai creates `notifications/matrix` for board sessions.
+   If preparing it yourself, restrict it to the service account before adding
+   files. Use mode 0700 for directories and
    0600 for credential files on Unix. On Windows restrict the directory ACL
    and inherited file permissions to the service account and administrators.
    Use a protected volume and encrypted backups. Never put credentials or
@@ -27,9 +28,43 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
 4. Install Node.js 24 or newer on the service PATH. In that private directory,
    run `npm install --save-exact @matrix-org/matrix-sdk-crypto-nodejs@0.8.0`
    for encrypted rooms. Allow the SDK's installation step to fetch its native
-   binary. Plain rooms need only Node.js and the device file.
+   binary. Plain rooms need only Node.js.
 
-Create UTF-8 `device-CANAI.json` there, substituting the actual device ID
+## Manage a board session
+
+Open **Board settings → Notifications → Manage Matrix sessions**. Give the
+session a public name and enter the HTTPS homeserver URL, full sender ID,
+device ID and token. Use a fresh device per board, including when a manual
+device already exists. Use **Save session**. Canai generates a random store
+passphrase. It keeps the profile and encryption state together under
+`notifications/matrix/managed/board-<board>/<session UUID>/`. Protect and
+back up this whole directory. The local profile includes the token and
+passphrase in readable form. Access Canai over a trusted connection.
+
+For encrypted delivery, verify recipient devices as described below. In
+**Trusted fingerprints** enter one line per device, separating the full
+user ID, device ID and unpadded Ed25519 fingerprint with spaces. For
+deliberately unencrypted rooms enter each room ID in **Plain rooms** on
+its own line. Both lists start empty.
+
+Return to **Notifications**, choose **Matrix**, select the saved session
+and enter the room ID. Reuse the session for other rooms. The rooms share
+device keys, trust, synchronization and rate limits. Each destination keeps
+its own subscriptions and reply history.
+
+Select a session by name to replace the token for the same device. Blank
+private fields retain their values. Supplying a list replaces that entire
+list. Use the checkboxes to clear a list. Test the linked destinations
+again after changes. To change devices, create a new session, then select
+it and re-enter the room on each destination. To remove a session, first
+unlink all destinations, then confirm deletion of local credentials and
+encryption state. Retire the old device separately on the homeserver.
+
+## Manual devices and app defaults
+
+Existing manual devices and inherited destinations need no migration.
+To set up a manual device, create UTF-8 `device-CANAI.json` in
+`notifications/matrix`, substituting the actual device ID
 for `CANAI` in both the filename and content. Use letters, digits, underscores
 or hyphens for that ID. Use a unique ID per account and homeserver in this
 runtime. The server URL may include a port and path prefix. Omit a trailing
@@ -72,12 +107,13 @@ listed or encryption state later disappears.
 
 Open **Board settings → Notifications** for one board or **App settings →
 Notifications** for a shared default. Name the destination and choose **Matrix**.
-Fill in the matching homeserver, sender and device, then the room ID.
+Select a board session or use **Manual device file**. For manual access, enter
+the matching homeserver, sender and device. Enter the room ID in either case.
 Choose subscriptions. Use **Private alerts** only for private rooms because
 they include the board name and workflow identifiers.
 Save with delivery disabled, select **Send test**, refresh and check the result
-and the recipient's client. Enable notifications and save. Leave all four
-fields blank to retain access. To change rooms, provide the full route again.
+and the recipient's client. Enable notifications and save. Leave manual access
+fields blank to retain access. To change manual rooms, provide the full route again.
 Each destination has its own subscriptions and article history.
 
 Announcements include the published title, status, excerpt, permanent link
@@ -126,6 +162,9 @@ two test accounts, a private encrypted room and a fresh runtime prepared as
 above. Keep the recipient signed in. Set `CANAI_MATRIX_TEST_RUNTIME`,
 `CANAI_MATRIX_TEST_SERVER`, `CANAI_MATRIX_TEST_SENDER`, `CANAI_MATRIX_TEST_DEVICE`
 and `CANAI_MATRIX_TEST_ROOM` to the runtime root and the four route fields.
+For a managed session, set the runtime and room, then set `CANAI_MATRIX_TEST_BOARD`
+and `CANAI_MATRIX_TEST_SESSION` to the board ID and session UUID in place of
+the other three route fields.
 Run `./mvnw -Pmanual-integration '-Dtest=MatrixIT#encryptedTestPublicationAndReply' test`
 (use `.\mvnw.cmd` on Windows). The scenario sends real sample messages.
 Check for exactly three readable events in the recipient account, with

@@ -27,8 +27,11 @@ import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Controller
 @RequestMapping({"/settings/notifications", "/r/{id}/settings/notifications"})
@@ -38,6 +41,7 @@ class NotificationSettingsController {
   private final NotificationSettings settings;
   private final NotificationQueue queue;
   private final NotificationProblems problems;
+  private final MatrixSessions sessions;
 
   @GetMapping
   ModelAndView open(@PathVariable(required = false) String id,
@@ -47,6 +51,14 @@ class NotificationSettingsController {
         .addObject("board", scope.board()).addObject("settingsPath", scope.path())
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("providers", settings.providers());
+    if (scope.board() != null) {
+      try {
+        page.addObject("matrixSessions", sessions.list(id));
+      } catch (final IOException failure) {
+        page.addObject("matrixSessions", List.of())
+            .addObject("matrixError", DeliveryFeedback.MATRIX_STORAGE.getMessage());
+      }
+    }
     try {
       final List<View> destinations = settings.list(scope.id());
       final Map<UUID, String> tests = new LinkedHashMap<>();
@@ -60,6 +72,7 @@ class NotificationSettingsController {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown destination");
       }
       return page.addObject("destinations", destinations).addObject("tests", tests)
+          .addObject("savedSession", selected.flatMap(View::matrixSession).orElse(null))
           .addObject("selected", selected.orElse(null))
           .addObject("item", selected.map(View::destination).orElseGet(() ->
               new Destination(UUID.randomUUID(), "", "", false,
@@ -84,9 +97,7 @@ class NotificationSettingsController {
         case SAVE -> {
           final Destination item = input(destination, fields);
           final Access access = item.provider().equals(MatrixAddress.PROVIDER)
-              ? MatrixAddress.input(fields.getOrDefault("homeserver", ""),
-                  fields.getOrDefault("sender", ""), fields.getOrDefault("device", ""),
-                  fields.getOrDefault("room", ""))
+              ? matrixAccess(scope.id(), destination, fields)
               : new Access(fields.getOrDefault("address", ""),
                   fields.getOrDefault("credential", ""));
           settings.save(scope.id(), item, revision, access, fields.containsKey("clear"));
@@ -120,9 +131,34 @@ class NotificationSettingsController {
       }
       redirect.addFlashAttribute("notificationError", invalid.getMessage());
     } catch (final IOException failure) {
-      redirect.addFlashAttribute("notificationError", "Could not update notification storage.");
+      redirect.addFlashAttribute("notificationError", MatrixAddress.PROVIDER.equals(
+          fields.get("provider")) && !fields.getOrDefault("matrixSession", "").isEmpty()
+          ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.");
     }
     return new ModelAndView("redirect:" + scope.path() + "/notifications");
+  }
+
+  private Access matrixAccess(String board, UUID destination, Map<String, String> fields)
+      throws IOException {
+    final String session = fields.getOrDefault("matrixSession", "");
+    final String room = fields.getOrDefault("room", "").strip();
+    if (session.isEmpty()) {
+      final Access manual = MatrixAddress.input(fields.getOrDefault("homeserver", ""),
+          fields.getOrDefault("sender", ""), fields.getOrDefault("device", ""), room);
+      if (manual.address().isEmpty() && fields.containsKey("matrixSession")
+          && settings.list(board).stream().anyMatch(view ->
+              view.destination().id().equals(destination) && view.matrixSession().isPresent())) {
+        throw new IllegalArgumentException("Enter the full route to switch to a manual device.");
+      }
+      return manual;
+    }
+    final UUID id = MatrixRoute.identifier(session);
+    if (room.isEmpty() && settings.list(board).stream()
+        .anyMatch(view -> view.destination().id().equals(destination)
+            && view.matrixSession().filter(id::equals).isPresent())) {
+      return new Access("", "");
+    }
+    return new MatrixRoute(board, id, room).access();
   }
 
   private static Destination input(UUID id, Map<String, String> fields) {

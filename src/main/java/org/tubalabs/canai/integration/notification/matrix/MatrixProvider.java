@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.notification.matrix;
 
+import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -9,11 +10,14 @@ import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Request;
 import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Response;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Component
 @RequiredArgsConstructor
 final class MatrixProvider implements NotificationProvider {
   private final MatrixClient client;
+  private final MatrixSessions sessions;
 
   @Override
   public String id() {
@@ -32,16 +36,33 @@ final class MatrixProvider implements NotificationProvider {
 
   @Override
   public void validate(Access access) {
-    MatrixAddress.parse(access);
+    if (MatrixRoute.parse(access).isEmpty()) {
+      MatrixAddress.parse(access);
+    }
   }
 
   @Override
   public Result send(Access access, UUID key, Notification message, Optional<String> parent) {
-    final MatrixAddress destination = MatrixAddress.parse(access);
     final String body = message.title() + " · " + message.status() + "\n" + message.excerpt()
         + message.article().map(url -> "\n" + url).orElse("")
         + message.screenshot().map(url -> "\nScreenshot: " + url).orElse("");
-    final Response response = client.submit(new Request(destination, key, body, parent));
+    final Optional<MatrixRoute> route = MatrixRoute.parse(access);
+    final Response response;
+    if (route.isPresent()) {
+      try {
+        response = sessions.use(route.get(), (directory, address) ->
+            client.submit(new Request(address, key, body, parent, Optional.of(directory))));
+      } catch (final IOException failure) {
+        return result(Response.failure(DeliveryFeedback.MATRIX_STORAGE), parent);
+      }
+    } else {
+      response = client.submit(new Request(MatrixAddress.parse(access), key, body, parent,
+          Optional.empty()));
+    }
+    return result(response, parent);
+  }
+
+  private static Result result(Response response, Optional<String> parent) {
     if ("MISSING_PARENT".equals(response.code()) && parent.isPresent()) {
       return Result.failure(Status.MISSING_PARENT);
     }

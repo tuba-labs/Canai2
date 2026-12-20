@@ -85,6 +85,7 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
@@ -934,6 +935,49 @@ class BoardSettingsControllerTest {
     } finally {
       settings.remove("", id, revision);
     }
+  }
+
+  @Test
+  void boardMatrixSessionsKeepSecretsOutOfFormsAndRequireExplicitRemoval(@Autowired MockMvc mvc,
+      @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final String manage = path + "/matrix";
+    final MvcResult page = mvc.perform(get(manage)).andExpect(status().isOk()).andReturn();
+    mvc.perform(post(manage).param("choice", "CREATE")).andExpect(status().isForbidden());
+    final String fingerprint = "B".repeat(43);
+    mvc.perform(submit(page, manage).param("choice", "CREATE").param("name", "Bulletins")
+        .param("homeserver", "https://private.test").param("sender", "@bot:private.test")
+        .param("device", "PRIVATE123").param("accessToken", "private-token")
+        .param("fingerprints", "@reader:private.test ID " + fingerprint))
+        .andExpect(redirectedUrl(manage));
+    final MatrixSessions.View device = sessions.list("team").getFirst();
+    final String id = device.id().toString();
+    final UUID destination = UUID.randomUUID();
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("provider", "Matrix")
+        .param("destination", destination.toString()).param("name", "Bulletin room")
+        .param("room", "!news:private.test").param("matrixSession", id))
+        .andExpect(redirectedUrl(path + "?edit=" + destination));
+    for (final String url : List.of(manage + "?edit=" + id, path + "?edit=" + destination)) {
+      final String html = mvc.perform(get(url)).andExpect(status().isOk()).andReturn()
+          .getResponse().getContentAsString();
+      assertThat(html).contains("Bulletins", "Bulletin room")
+          .doesNotContain("private.test", "private-token", fingerprint, "PRIVATE123");
+    }
+    mvc.perform(submit(page, manage).param("choice", "UPDATE").param("name", "Bulletins")
+        .param("deviceSession", id).param("revision", device.revision().toString())
+        .param("accessToken", "replacement-token")).andExpect(redirectedUrl(manage));
+    final MatrixSessions.View updated = sessions.list("team").getFirst();
+    assertThat(updated.devices()).isOne();
+    settings.remove("team", destination, settings.target("team", destination)
+        .orElseThrow().revision());
+    mvc.perform(submit(page, manage).param("choice", "REMOVE").param("deviceSession", id)
+        .param("revision", updated.revision().toString()).param("confirm", "on"))
+        .andExpect(redirectedUrl(manage));
+    assertThat(sessions.list("team")).isEmpty();
+    assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
+    assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
   }
 
   @Test

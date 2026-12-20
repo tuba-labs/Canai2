@@ -25,7 +25,9 @@
         </p>
         <p class="settings-note" th:if="${board != null}">
           New destinations apply only to this board. Select an app default to override it here.
+          <a th:href="|${path}/matrix|">Manage Matrix sessions</a>
         </p>
+        <p class="board-form-error" role="alert" th:if="${matrixError}" th:text="${matrixError}"></p>
         <p class="settings-note" th:if="${destinations.isEmpty()}">No destinations configured.</p>
         <div class="settings-row destination-row" th:each="view : ${destinations}"
              th:with="dest=${view.destination}">
@@ -86,9 +88,6 @@
               </select>
               <div id="provider-help">
                 <p class="settings-note" data-for="Simulation" hidden>Simulation runs locally and sends nothing.</p>
-                <p class="settings-note" data-for="Matrix" hidden>
-                  Enter all four fields together. <span data-saved-only>Leave all blank to keep saved access.</span>
-                </p>
                 <p class="settings-note" data-for="Slack" hidden>
                   Grant the bot <code>chat:write</code>, install the app in your workspace and invite it to
                   the channel. No history access is needed.
@@ -103,15 +102,33 @@
             </div>
           </div>
           <div data-for="Matrix" hidden>
-            <div class="settings-row">
+            <div class="settings-row" th:if="${board != null}">
+              <label class="settings-label" for="matrix-session">Device session</label>
+              <div class="settings-control">
+                <select id="matrix-session" name="matrixSession" aria-describedby="session-help"
+                        th:attr="data-saved=${savedSession}" disabled>
+                  <option value="">Manual device file</option>
+                  <option th:each="device : ${matrixSessions}" th:value="${device.id}"
+                          th:selected="${device.id == savedSession}" th:text="${device.name}"></option>
+                </select>
+                <p class="settings-note" id="session-help">
+                  <a th:href="|${path}/matrix|">Manage Matrix sessions</a> to use one device for several rooms.
+                  <span th:if="${savedSession != null}" data-saved-only hidden>Leave the room blank to keep it.</span>
+                </p>
+              </div>
+            </div>
+            <div class="settings-row" data-manual>
               <label class="settings-label" for="homeserver">Homeserver URL</label>
               <div class="settings-control">
                 <input id="homeserver" type="url" name="homeserver" placeholder="https://matrix.example.org"
                        aria-describedby="homeserver-help" disabled>
-                <p class="settings-note" id="homeserver-help">Use HTTPS without credentials or query parameters.</p>
+                <p class="settings-note" id="homeserver-help">
+                  Use HTTPS without credentials or query parameters. Enter all four fields together.
+                  <span data-saved-only hidden>Leave all blank to keep saved access.</span>
+                </p>
               </div>
             </div>
-            <div class="settings-row">
+            <div class="settings-row" data-manual>
               <label class="settings-label" for="sender">Sender account</label>
               <div class="settings-control">
                 <input id="sender" type="text" name="sender" placeholder="@canai:example.org"
@@ -121,7 +138,7 @@
                 </p>
               </div>
             </div>
-            <div class="settings-row">
+            <div class="settings-row" data-manual>
               <label class="settings-label" for="device">Device ID</label>
               <div class="settings-control">
                 <input id="device" type="text" name="device" spellcheck="false"
