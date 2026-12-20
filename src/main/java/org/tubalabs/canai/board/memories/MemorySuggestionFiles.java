@@ -30,23 +30,34 @@ final class MemorySuggestionFiles {
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
   private final RepositoryFiles files;
   private final Path queue;
+  private final Path board;
   private final KnowledgeFiles knowledge;
 
   MemorySuggestionFiles(Path boardDirectory) throws IOException {
     files = new RepositoryFiles(boardDirectory);
     knowledge = new KnowledgeFiles(boardDirectory);
-    queue = boardDirectory.toAbsolutePath().normalize().resolve(DIRECTORY).resolve(".queue");
-    importLegacy(new MemoryFiles(boardDirectory, DIRECTORY));
+    board = boardDirectory.toAbsolutePath().normalize();
+    queue = board.resolve(DIRECTORY).resolve(".queue");
   }
 
-  List<MemorySuggestionDbo> list() throws IOException {
+  boolean at(Path directory) {
+    return board.equals(directory.toAbsolutePath().normalize());
+  }
+
+  ReviewCache load(List<KnowledgePublicationDbo> publications) throws IOException {
+    final List<MemorySuggestionDbo> suggestions = list(publications);
+    importLegacy(new MemoryFiles(board, DIRECTORY), suggestions);
+    return new ReviewCache(suggestions);
+  }
+
+  private List<MemorySuggestionDbo> list(List<KnowledgePublicationDbo> publications)
+      throws IOException {
     final List<MemorySuggestionDbo> suggestions = new ArrayList<>();
     read(queue, suggestions);
-    for (final KnowledgePublicationDbo published : knowledge.publications(true)) {
+    for (final KnowledgePublicationDbo published : publications) {
       read(knowledge.reviews(published.origin().exchange()), suggestions);
     }
-    return suggestions.stream().sorted(Comparator.comparingLong(MemorySuggestionDbo::sequence)
-        .thenComparing(MemorySuggestionDbo::id)).toList();
+    return suggestions;
   }
 
   KnowledgeFiles knowledge() {
@@ -77,7 +88,8 @@ final class MemorySuggestionFiles {
         .orElse(queue).resolve(suggestion.id() + ".yml");
   }
 
-  private void importLegacy(MemoryFiles legacy) throws IOException {
+  private void importLegacy(MemoryFiles legacy, List<MemorySuggestionDbo> suggestions)
+      throws IOException {
     final List<LegacySuggestion> previous = new ArrayList<>();
     for (final Map.Entry<Path, MemoryDbo> entry : legacy.load().entrySet()) {
       if (MemoryCategoryName.assigned(entry.getValue().category()).isEmpty()) {
@@ -91,15 +103,18 @@ final class MemorySuggestionFiles {
     }
     previous.sort(Comparator.comparing(LegacySuggestion::modified)
         .thenComparing(LegacySuggestion::file));
-    long sequence = list().stream().mapToLong(MemorySuggestionDbo::sequence).max().orElse(0);
+    long sequence = suggestions.stream().mapToLong(MemorySuggestionDbo::sequence).max().orElse(0);
     for (final LegacySuggestion old : previous) {
       final MemoryDbo memory = old.memory();
       final UUID id = UUID.nameUUIDFromBytes(("legacy:" + memory.revision()).getBytes(UTF_8));
       if (!files.regular(queue.resolve(id + ".yml"))) {
         sequence = Math.incrementExact(sequence);
-        save(new MemorySuggestionDbo(id, sequence, Optional.empty(), new MemoryProposal.Create(
-            memory.memoryId(), memory.category(), memory.memory()), Optional.empty(),
-            Optional.empty()));
+        final MemoryProposal proposal = new MemoryProposal.Create(memory.memoryId(),
+            memory.category(), memory.memory());
+        final MemorySuggestionDbo item = new MemorySuggestionDbo(id, sequence, Optional.empty(),
+            proposal, Optional.empty(), Optional.empty());
+        save(item);
+        suggestions.add(item);
       }
       legacy.delete(old.file());
     }

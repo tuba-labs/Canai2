@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.knowledge;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +21,14 @@ public record KnowledgeSnapshot(Map<UUID, MemoryDbo> products, Map<UUID, LessonD
   }
 
   public static KnowledgeSnapshot of(MemoryService approved, List<LessonDbo> published) {
+    return of(approved.getMemories(), published);
+  }
+
+  public static KnowledgeSnapshot of(Collection<MemoryDbo> approved, List<LessonDbo> published) {
     final Map<UUID, LessonDbo> current = new HashMap<>();
     published.forEach(lesson -> current.put(lesson.entryId(), lesson));
     current.values().removeIf(lesson -> MemoryCategoryName.assigned(lesson.categories()).isEmpty());
-    return new KnowledgeSnapshot(approved.getMemories().stream()
+    return new KnowledgeSnapshot(approved.stream()
         .filter(product -> MemoryCategoryName.assigned(product.category()).isPresent())
         .collect(Collectors.toMap(MemoryDbo::entryId, Function.identity())), current);
   }

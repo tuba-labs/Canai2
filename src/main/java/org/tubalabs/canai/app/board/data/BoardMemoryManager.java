@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,12 +14,9 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
-import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
-import org.tubalabs.canai.board.memories.MemorySuggestionDbo;
-import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
 /** Board-scoped Product knowledge catalog and human review queue. */
@@ -29,18 +25,14 @@ import org.tubalabs.canai.board.memories.MemorySuggestionService;
 @Slf4j
 public class BoardMemoryManager {
   private final BoardBaseService boards;
-  private final Map<Path, MemoryService> services = new HashMap<>();
-  private final Map<Path, MemorySuggestionService> suggestions = new HashMap<>();
-  private final Map<BoardBaseDbo, MemorySuggestionService> opened = new ConcurrentHashMap<>();
-  private final Map<BoardBaseDbo, MemoryService> catalogs = new ConcurrentHashMap<>();
+  private final Map<Path, Catalog> services = new HashMap<>();
+  private final Map<BoardBaseDbo, Catalog> opened = new ConcurrentHashMap<>();
 
   @EventListener
   synchronized void loadRegisteredBoards(OwnershipAcquired event) {
+    opened.clear();
+    services.clear();
     if (!event.standalone()) {
-      services.clear();
-      suggestions.clear();
-      opened.clear();
-      catalogs.clear();
       return;
     }
     final List<BoardBaseDbo> registered;
@@ -53,46 +45,35 @@ public class BoardMemoryManager {
     for (final BoardBaseDbo board : registered) {
       try {
         forBoard(board);
-      } catch (final IOException e) {
+      } catch (final IOException | RuntimeException e) {
         log.warn("Could not load Product knowledge for board {}", board.id(), e);
       }
     }
   }
 
-  public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
-    final MemoryService service = memories(board, boards.boardCheckoutDirectory(board));
-    catalogs.put(board, service);
-    return service;
+  public MemoryService forBoard(BoardBaseDbo board) throws IOException {
+    return catalog(board).products();
   }
 
   Map<BoardBaseDbo, MemoryService> catalogs() {
-    return Map.copyOf(catalogs);
+    final Map<BoardBaseDbo, MemoryService> result = new HashMap<>();
+    opened.forEach((board, catalog) -> result.put(board, catalog.products()));
+    return Map.copyOf(result);
   }
 
   Map<BoardBaseDbo, MemorySuggestionService> reviewQueues() {
-    return Map.copyOf(opened);
+    final Map<BoardBaseDbo, MemorySuggestionService> result = new HashMap<>();
+    opened.forEach((board, catalog) -> result.put(board, catalog.reviews()));
+    return Map.copyOf(result);
   }
 
   public Optional<List<String>> displayCategories(BoardBaseDbo board) {
-    return Optional.ofNullable(catalogs.get(board)).flatMap(MemoryService::displayCategories);
+    return Optional.ofNullable(opened.get(board)).map(Catalog::products)
+        .flatMap(MemoryService::displayCategories);
   }
 
   public KnowledgeVersion current(BoardBaseDbo board) throws IOException {
-    final Path data = boards.boardCheckoutDirectory(board);
-    final MemoryService products = forBoard(board);
-    final MemorySuggestionService reviews = suggestionsForBoard(board);
-    synchronized (reviews) {
-      synchronized (products) {
-        final Map<UUID, KnowledgeOrigin> origins = new HashMap<>();
-        for (final MemorySuggestionDbo suggestion : reviews.history()) {
-          if (suggestion.decision().filter(item -> item.outcome() == Outcome.ACCEPTED).isPresent()
-              && products.find(suggestion.entryId()).isPresent()) {
-            suggestion.origin().ifPresent(origin -> origins.put(suggestion.entryId(), origin));
-          }
-        }
-        return KnowledgeVersion.capture(data, reviews.snapshot(), products.listCategories(), origins);
-      }
-    }
+    return forBoard(board).current();
   }
 
   public KnowledgeVersion revision(BoardBaseDbo board, String revision) throws IOException {
@@ -100,39 +81,33 @@ public class BoardMemoryManager {
   }
 
   public LessonService lessonsForBoard(BoardBaseDbo board) throws IOException {
-    return new LessonService(boards.boardCheckoutDirectory(board), forBoard(board));
+    return catalog(board).lessons();
   }
 
   public MemorySuggestionService suggestionsForBoard(BoardBaseDbo board) throws IOException {
-    final MemorySuggestionService cached = opened.get(board);
-    return cached == null ? openSuggestions(board) : cached;
+    return catalog(board).reviews();
   }
 
-  private synchronized MemorySuggestionService openSuggestions(BoardBaseDbo board)
-      throws IOException {
+  private Catalog catalog(BoardBaseDbo board) throws IOException {
+    final Catalog cached = opened.get(board);
+    return cached == null ? open(board) : cached;
+  }
+
+  private synchronized Catalog open(BoardBaseDbo board) throws IOException {
     final Path checkout = boards.boardCheckoutDirectory(board);
-    final MemoryService catalog = memories(board, checkout);
-    catalogs.put(board, catalog);
-    final MemorySuggestionService existing = suggestions.get(checkout);
-    if (existing != null) {
-      opened.put(board, existing);
-      return existing;
+    Catalog catalog = services.get(checkout);
+    if (catalog == null) {
+      new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).knowledge();
+      final MemoryService products = MemoryService.products(checkout);
+      catalog = new Catalog(products, new LessonService(checkout, products),
+          MemorySuggestionService.open(checkout, products));
+      services.put(checkout, catalog);
     }
-    final MemorySuggestionService loaded =
-        MemorySuggestionService.open(checkout, catalog);
-    suggestions.put(checkout, loaded);
-    opened.put(board, loaded);
-    return loaded;
+    opened.put(board, catalog);
+    return catalog;
   }
 
-  private MemoryService memories(BoardBaseDbo board, Path checkout) throws IOException {
-    final MemoryService existing = services.get(checkout);
-    if (existing != null) {
-      return existing;
-    }
-    new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).knowledge();
-    final MemoryService loaded = MemoryService.products(checkout);
-    services.put(checkout, loaded);
-    return loaded;
+  private record Catalog(MemoryService products, LessonService lessons,
+                         MemorySuggestionService reviews) {
   }
 }

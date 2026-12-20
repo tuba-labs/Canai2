@@ -17,8 +17,7 @@ public interface MemorySuggestionService {
 
   static MemorySuggestionService open(Path boardDirectory, MemoryService approved)
       throws IOException {
-    return new RepositoryMemorySuggestionService(new MemorySuggestionFiles(boardDirectory),
-        approved);
+    return approved.suggestions(boardDirectory);
   }
 
   default UUID submit(MemoryProposal proposal, Optional<TicketId> ticket) throws IOException {
@@ -34,6 +33,8 @@ public interface MemorySuggestionService {
 
   TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket, KnowledgeBatch batch)
       throws IOException;
+
+  void refresh(TicketGitRepoStorage store) throws IOException;
 
   void recover(TicketGitRepoStorage store) throws IOException;
 

@@ -2,40 +2,63 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
 /** Advisory content only. Manual edits retain the provenance of the published Lesson. */
 public final class LessonService {
-  private final KnowledgeFiles published;
+  // Independent handles may edit the same checkout. Keep display reads pinned until refresh.
+  private static final Map<LessonService, Path> OPEN = Collections.synchronizedMap(
+      new WeakHashMap<>());
+  private final AtomicBoolean stale = new AtomicBoolean();
+  private final Path root;
   private final LessonFiles edits;
-  private final MemoryService catalog;
+  private final RepositoryMemoryService catalog;
 
   public LessonService(Path checkout, MemoryService catalog) throws IOException {
-    this.catalog = catalog;
-    published = new KnowledgeFiles(checkout);
+    this.catalog = RepositoryMemoryService.forCheckout(catalog, checkout);
     edits = new LessonFiles(checkout);
+    root = checkout.toAbsolutePath().normalize();
+    OPEN.put(this, root);
   }
 
-  /** Explicit reads and revision checks must see newly published revisions immediately. */
+  /** Pin the filter options and rows to the same publication. */
+  public View view() {
+    final MemoryCache current = catalog.cache();
+    return new View(current.categories(), current.lessons().list());
+  }
+
+  public record View(List<String> categories, List<LessonDbo> lessons) {
+  }
+
   public List<LessonDbo> list() throws IOException {
-    synchronized (catalog) {
-      catalog.refreshCategories();
-      return display();
-    }
+    return display();
   }
 
-  public List<LessonDbo> display() throws IOException {
-    return catalog.lessons().stream().sorted(Comparator.comparing(LessonDbo::entryId)).toList();
+  public List<LessonDbo> display() {
+    return catalog.cache().lessons().list();
   }
 
   public Optional<LessonDbo> find(UUID id) throws IOException {
-    return list().stream().filter(item -> id.equals(item.entryId())).findFirst();
+    synchronized (catalog) {
+      if (stale.getAndSet(false)) {
+        try {
+          catalog.refreshCategories();
+        } catch (final IOException | RuntimeException e) {
+          stale.set(true);
+          throw e;
+        }
+      }
+      return Optional.ofNullable(catalog.cache().lessons().visible().get(id));
+    }
   }
 
   public List<LessonDbo> byCategory(String name) throws IOException {
@@ -52,8 +75,7 @@ public final class LessonService {
     synchronized (catalog) {
       final LessonDbo entry = new LessonDbo(UUID.randomUUID(), summary, body, names(categories),
           origin.orElse(null), UUID.randomUUID());
-      edits.save(entry, Optional.empty(), false);
-      catalog.refreshCategories();
+      save(entry, false);
       return entry;
     }
   }
@@ -64,22 +86,28 @@ public final class LessonService {
       final LessonDbo current = find(id).orElseThrow();
       final LessonDbo next = new LessonDbo(id, summary, body, names(categories), current.origin(),
           UUID.randomUUID());
-      edits.save(next, base(id), false);
-      catalog.refreshCategories();
+      save(next, false);
       return next;
     }
   }
 
   public void delete(UUID id) throws IOException {
     synchronized (catalog) {
-      edits.save(find(id).orElseThrow(), base(id), true);
-      catalog.refreshCategories();
+      save(find(id).orElseThrow(), true);
     }
   }
 
-  private Optional<UUID> base(UUID id) throws IOException {
-    return published.publishedLessons().stream().filter(item -> id.equals(item.entryId()))
-        .map(LessonDbo::revision).reduce((first, last) -> last);
+  private void save(LessonDbo entry, boolean deleted) throws IOException {
+    catalog.requireWritable();
+    final MemoryCache current = catalog.cache();
+    final LessonCache lessons = current.lessons();
+    edits.save(entry, lessons.base(entry.entryId()), deleted);
+    catalog.publish(current.toBuilder().lessons(lessons.edited(entry, deleted)).build());
+    OPEN.forEach((service, path) -> {
+      if (catalog != service.catalog && root.equals(path)) {
+        service.stale.set(true);
+      }
+    });
   }
 
   private static List<String> names(List<String> categories) {

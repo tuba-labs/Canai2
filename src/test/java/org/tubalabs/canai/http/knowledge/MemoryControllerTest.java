@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -62,6 +63,7 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
@@ -533,6 +535,27 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Second suggestion")));
     assertThat(knowledge.forBoard(board).find("first.md").orElseThrow().memory())
         .isEqualTo("Human edit.");
+  }
+
+  @Test
+  void opensAndFiltersCachedLessonsWithTheCatalogUnavailableOnDisk(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "cached");
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    lessons.create("Build advice", "Run tests", List.of("Build"), Optional.empty());
+    lessons.create("Layout advice", "Check spacing", List.of("UI"), Optional.empty());
+    final Path data = boards.boardCheckoutDirectory(board);
+    final Path directory = data.resolve(CanaiDirectory.NAME).resolve("lessons");
+    Files.move(directory, data.resolve("offline"));
+    final String path = "/r/cached/knowledge/lessons";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Build advice")))
+        .andExpect(content().string(containsString("Layout advice")));
+    final String filtered = mvc.perform(get(path).param("category", "build"))
+        .andExpect(status().isOk()).andExpect(model().attribute("catalog", List.of("Build", "UI")))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(filtered).contains("Build advice").doesNotContain("Layout advice");
   }
 
   @Test

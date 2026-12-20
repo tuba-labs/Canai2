@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 
 /** Product knowledge and compatibility access for existing memory links. */
 public interface MemoryService {
@@ -69,12 +69,9 @@ public interface MemoryService {
     return Optional.of(listCategories());
   }
 
-  List<LessonDbo> lessons() throws IOException;
+  MemorySuggestionService suggestions(Path board) throws IOException;
 
-  void refreshProducts() throws IOException;
-
-  default void refreshCategories() {
-  }
+  KnowledgeVersion current() throws IOException;
 
   /** Creates a board category or returns the existing category with a matching name. */
   String createCategory(String name) throws IOException;
@@ -85,6 +82,15 @@ public interface MemoryService {
   void saveCategoryInstructions(String category, String markdown, String expectedRevision)
       throws IOException;
 
-  /** Reloads the approved catalog after an external change to the source checkout. */
+  /** Prevent stale writes until the entire checkout has been successfully reloaded. */
+  void invalidate();
+
+  boolean refreshRequired();
+
+  /** Reloads the catalog after an external change to the board checkout. */
   void refresh() throws IOException;
+
+  void refreshProducts() throws IOException;
+
+  void refreshCategories() throws IOException;
 }

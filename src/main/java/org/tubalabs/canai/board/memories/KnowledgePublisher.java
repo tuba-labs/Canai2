@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.memories;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,16 +19,17 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Called with the review and approved catalog locks held, in that order. */
-record KnowledgePublisher(MemorySuggestionFiles files, MemoryService approved) {
+record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService approved) {
   KnowledgePlan validate(KnowledgeBatch batch, KnowledgeHistory history) throws IOException {
-    approved.refresh();
+    approved.requireWritable();
     history.checkLessons(batch);
     batch.legacy().forEach(proposal -> proposal.validateAssignment(approved));
     return batch.resolve(KnowledgeSnapshot.of(approved, history.lessons()));
   }
 
-  KnowledgeHistory history() throws IOException {
-    return new KnowledgeHistory(files.list(), files.knowledge().lessons());
+  KnowledgeHistory history() {
+    final MemoryCache cache = approved.cache();
+    return new KnowledgeHistory(cache.reviews().all(), cache.lessons().list());
   }
 
   TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket, KnowledgeBatch batch)
@@ -39,7 +41,8 @@ record KnowledgePublisher(MemorySuggestionFiles files, MemoryService approved) {
     final KnowledgeOrigin origin = new KnowledgeOrigin(ticket.id(), batch.exchange(),
         merge.source());
     final KnowledgeFiles knowledge = files.knowledge();
-    final List<KnowledgePublicationDbo> published = knowledge.publications(true);
+    final MemoryCache cache = approved.cache();
+    final List<KnowledgePublicationDbo> published = new ArrayList<>(cache.publications());
     if (published.stream().anyMatch(item -> item.origin().exchange().equals(batch.exchange()))) {
       throw new KnowledgeConflict("This implementation exchange has already been published.");
     }
@@ -48,23 +51,30 @@ record KnowledgePublisher(MemorySuggestionFiles files, MemoryService approved) {
     final long order = published.isEmpty() ? 1 : Math.incrementExact(published.getLast().order());
     final KnowledgePublicationDbo publication = new KnowledgePublicationDbo(origin,
         ticket.responseVersion() + 1, merge.verified().orElseThrow(), order);
-    saveReviews(plan, history, origin);
+    final List<MemorySuggestionDbo> reviews = saveReviews(plan, history, origin);
+    final List<LessonDbo> lessons = new ArrayList<>();
     for (final LessonDbo lesson : plan.lessons(origin)) {
       if (!history.submitted(lesson)) {
         knowledge.save(lesson);
+        lessons.add(lesson);
       }
     }
+    published.add(publication);
+    final MemoryCache replacement = cache.toBuilder().publications(published)
+        .reviews(new ReviewCache(reviews)).lessons(cache.lessons().published(lessons)).build();
     knowledge.prepare(publication);
     final TicketDbo saved = store.beginManualTest(ticket);
     if (!publication.eligible(store)) {
       throw new KnowledgeConflict("The tested implementation changed before publication.");
     }
     knowledge.publish(publication);
+    approved.publish(replacement);
     return saved;
   }
 
-  private void saveReviews(KnowledgePlan plan, KnowledgeHistory history, KnowledgeOrigin origin)
-      throws IOException {
+  private List<MemorySuggestionDbo> saveReviews(KnowledgePlan plan, KnowledgeHistory history,
+      KnowledgeOrigin origin) throws IOException {
+    final List<MemorySuggestionDbo> reviews = new ArrayList<>(history.reviews());
     long sequence = history.reviews().isEmpty() ? 0 : history.reviews().getLast().sequence();
     int index = 0;
     for (final KnowledgePlan.Product item : plan.products()) {
@@ -72,10 +82,14 @@ record KnowledgePublisher(MemorySuggestionFiles files, MemoryService approved) {
       if (!history.submitted(origin.ticketId(), item)) {
         final UUID id = UUID.nameUUIDFromBytes(key.getBytes(UTF_8));
         sequence = Math.incrementExact(sequence);
-        files.save(new MemorySuggestionDbo(id, sequence, Optional.of(origin.ticketId()),
+        final MemorySuggestionDbo suggestion = new MemorySuggestionDbo(id, sequence,
+            Optional.of(origin.ticketId()),
             item.proposal(), Optional.empty(), Optional.empty(), Optional.of(origin),
-            item.summary(), item.entryId()));
+            item.summary(), item.entryId());
+        files.save(suggestion);
+        reviews.add(suggestion);
       }
     }
+    return reviews;
   }
 }

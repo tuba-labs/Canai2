@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.PortableFilename;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -70,14 +69,21 @@ final class MemoryFiles {
     return directory.resolve(filename);
   }
 
-  Optional<String> relativePath(String filename) throws IOException {
-    try {
-      final Path key = path(filename);
-      final Path file = physical.getOrDefault(key, key);
-      return Optional.of(new RepositoryFiles(root).checkoutRelative(file));
-    } catch (final NoSuchFileException missing) {
-      return Optional.empty();
-    }
+  Path root() {
+    return root;
+  }
+
+  boolean products() {
+    return products;
+  }
+
+  MemoryFiles fresh() {
+    return products ? products(root) : new MemoryFiles(root);
+  }
+
+  Optional<String> relativePath(String filename) {
+    return Optional.ofNullable(physical.get(path(filename)))
+        .map(file -> root.relativize(file).toString().replace('\\', '/'));
   }
 
   Map<Path, MemoryDbo> load() throws IOException {
@@ -180,10 +186,6 @@ final class MemoryFiles {
     } catch (final IOException e) {
       throw new IOException("Could not read categories from " + file, e);
     }
-  }
-
-  List<LessonDbo> lessons() throws IOException {
-    return List.copyOf(new KnowledgeFiles(root).lessons());
   }
 
   void saveCategories(List<String> categories) throws IOException {

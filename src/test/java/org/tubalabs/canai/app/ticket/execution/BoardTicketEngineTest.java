@@ -1130,7 +1130,10 @@ class BoardTicketEngineTest {
       return completed(update);
     }).thenReturn(completed(MERGED));
     run(next(""));
-    final KnowledgeSnapshot updated = restarted.snapshot();
+    final KnowledgeSnapshot updated = reviews.snapshot();
+    // The second manager observes another owner's writes only after refresh or reopen.
+    restarted.refresh(store);
+    assertThat(restarted.snapshot()).isEqualTo(updated);
     assertThat(updated.lessons()).hasSize(1);
     assertThat(updated.lessons().get(lesson.entryId()).categories()).containsExactly("Testing");
     assertThat(updated.lessons().get(lesson.entryId()).content())

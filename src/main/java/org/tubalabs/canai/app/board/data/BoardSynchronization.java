@@ -77,6 +77,10 @@ class BoardSynchronization {
       final MemoryService products = knowledge.forBoard(board);
       final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
       final Path data = store.checkout();
+      // A prior advance may have moved HEAD even though loading the new catalog failed.
+      if (products.refreshRequired() && !refresh(store, products, reviews, Optional.empty())) {
+        return;
+      }
       final AtomicReference<String> local = new AtomicReference<>();
       synchronized (reviews) {
         synchronized (products) {
@@ -97,22 +101,9 @@ class BoardSynchronization {
       }
       final Optional<String> next = history.synchronize(data, boards.publicationRemote(board),
           local.get());
-      if (next.isPresent()) {
-        synchronized (store.dependencies()) {
-          synchronized (reviews) {
-            synchronized (products) {
-              if (!store.checkpoint(() -> {
-                history.advance(data, local.get(), next.orElseThrow());
-                store.refresh();
-                products.refresh();
-                reviews.recover(store);
-                return true;
-              })) {
-                return;
-              }
-            }
-          }
-        }
+      final Optional<Advance> advance = next.map(head -> new Advance(local.get(), head));
+      if (advance.isPresent() && !refresh(store, products, reviews, advance)) {
+        return;
       }
       failures.remove(board.id());
       checked.add(board.id());
@@ -122,6 +113,29 @@ class BoardSynchronization {
     } finally {
       running.remove(board.id());
     }
+  }
+
+  private boolean refresh(TicketGitRepoStorage store, MemoryService products,
+      MemorySuggestionService reviews, Optional<Advance> advance) throws IOException {
+    synchronized (store.dependencies()) {
+      synchronized (reviews) {
+        synchronized (products) {
+          return store.checkpoint(() -> {
+            if (advance.isPresent()) {
+              final Advance refs = advance.orElseThrow();
+              products.invalidate();
+              history.advance(store.checkout(), refs.local(), refs.incoming());
+            }
+            store.refresh();
+            reviews.refresh(store);
+            return true;
+          });
+        }
+      }
+    }
+  }
+
+  private record Advance(String local, String incoming) {
   }
 
   private void warn(BoardBaseDbo board, String reason) {
