@@ -10,6 +10,23 @@ proposal: !<create>
     \ at the column’s left edge before the page content. Its position varies with\
     \ the page width. Keep global navigation full width and preserve existing gutters\
     \ and usable content widths on narrow screens."
+publication:
+  revision: ""
+  result:
+    memoryId: "e1c869dd-ce83-35ab-b14d-4054cd50f73f.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Center width-constrained pages and align Back to board with their\
+      \ content"
+    memory: "Center width-constrained pages horizontally as one column. Place Back\
+      \ to board at the column’s left edge before the page content.  Keep global navigation\
+      \ full width."
+    entryId: "b4661ee1-690d-3a6d-92a0-bb802f78beaf"
+    title: "Center width-constrained pages and align Back to board with their content"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-20T18:24:17.026103800Z"
 origin:
   ticketId: "CA-261219-MXY8TV"
   exchange: "2ce36939-5070-4ab5-a5a2-5cd6a6467303"

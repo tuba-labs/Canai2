@@ -10,6 +10,9 @@ proposal: !<create>
     \ an unconfirmed publication so operators can assess repository state before recovery.\
     \ Keep sensitive execution details out of diagnostics and preserve existing recovery\
     \ actions for older tickets."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-20T18:24:31.327184700Z"
 origin:
   ticketId: "CA-261219-Z25EUV"
   exchange: "c5dabe3a-fe67-496f-aefc-ee3cfa2e834e"
