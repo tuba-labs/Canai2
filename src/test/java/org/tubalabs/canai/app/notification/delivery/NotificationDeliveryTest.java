@@ -1,0 +1,258 @@
+package org.tubalabs.canai.app.notification.delivery;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.BlogAnnouncements;
+import org.tubalabs.canai.app.notification.NotificationEvents;
+import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
+import org.tubalabs.canai.app.notification.delivery.RecordingProvider.Call;
+import org.tubalabs.canai.app.notification.settings.Destination;
+import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
+import org.tubalabs.canai.app.notification.settings.NotificationFixture;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.report.ReportOutbox;
+import org.tubalabs.canai.app.report.ReportPublished;
+import org.tubalabs.canai.app.report.ReportPublished.Type;
+import org.tubalabs.canai.app.report.ReportSnapshot.Status;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.HookFailed;
+import org.tubalabs.canai.app.settings.HookProblemDbo;
+import org.tubalabs.canai.app.settings.HookProblems;
+import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.integration.notification.Notification.Event;
+import org.tubalabs.canai.integration.notification.NotificationProvider;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
+import org.tubalabs.canai.tools.RepositoryYaml;
+
+@Tag("automated-integration")
+class NotificationDeliveryTest {
+  private static final TicketId TICKET = new TicketId("CA-261219-ABC234");
+  private static final URI URL = URI.create("https://team.github.io/app/" + TICKET + ".html");
+  private static final URI IMAGE = URL.resolve(TICKET + "-1-0.png");
+  private static final Access ACCESS = new Access("private-address", "private-key");
+  private static final Subscriptions ALL = new Subscriptions(true, true, true, true, true, false);
+  private final RecordingProvider provider = new RecordingProvider();
+  private NotificationSettings settings;
+  private NotificationSchedule schedule;
+  private NotificationProblems problems;
+  private DeliveryRepository deliveries;
+  private BlogAnnouncements listener;
+  private boolean live = true;
+  @TempDir
+  Path root;
+
+  @BeforeEach
+  void restart() {
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
+    final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
+    settings = NotificationFixture.settings(runtime, yaml, provider);
+    deliveries = new DeliveryRepository(runtime, yaml);
+    problems = new NotificationProblems(deliveries, settings);
+    listener = new BlogAnnouncements(new NotificationQueue(settings, deliveries));
+    final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
+        (url, revision) -> live, new DeliveryAttempt(deliveries));
+    schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
+        mock(NotificationEvents.class), deliveries, delivery, problems);
+  }
+
+  private void add(String name, Access access) throws IOException {
+    settings.save("", new Destination(UUID.randomUUID(), name, provider.id(), true, ALL),
+        Optional.empty(), access, false);
+  }
+
+  private void publish(int revision, Status before, Status after) throws IOException {
+    listener.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
+        "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Public title",
+        "Public excerpt", Optional.of(IMAGE), Optional.ofNullable(before), 1));
+  }
+
+  @Test
+  void coalescedFirstDecisionReachesBothAudiencesOnce() throws IOException {
+    add("All events", ACCESS);
+    final Subscriptions approvals = new Subscriptions(false, true, false, false, false, false);
+    settings.save("", new Destination(UUID.randomUUID(), "Approvals", provider.id(), true,
+        approvals), Optional.empty(), ACCESS, false);
+    publish(1, null, Status.APPROVED);
+    schedule.dispatch(0);
+    restart();
+    publish(1, null, Status.APPROVED);
+    schedule.dispatch(1);
+    assertThat(provider.sent).extracting(call -> call.message().event())
+        .containsExactlyInAnyOrder(Event.PUBLICATION, Event.APPROVAL);
+  }
+
+  @Test
+  void deploymentLagAndRestartKeepMessagesOrderedAndReplaySafe() throws IOException {
+    add("News", ACCESS);
+    live = false;
+    publish(1, null, Status.TESTING);
+    publish(2, Status.TESTING, Status.APPROVED);
+    schedule.dispatch(0);
+    assertThat(provider.sent).isEmpty();
+    restart();
+    live = true;
+    schedule.dispatch(4999);
+    assertThat(provider.sent).isEmpty();
+    schedule.dispatch(5000);
+    assertThat(provider.sent).singleElement().satisfies(call -> {
+      assertThat(call.message()).isEqualTo(new Notification(Event.PUBLICATION, "Public title",
+          "In testing", "Public excerpt", Optional.of(URL), Optional.of(IMAGE)));
+      assertThat(call.parent()).isEmpty();
+    });
+    restart();
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(6000);
+    assertThat(provider.sent).hasSize(2);
+    assertThat(provider.sent.getLast().parent()).contains("sent-1");
+    try (final Stream<Path> records = Files.list(root.resolve("notifications/deliveries"))) {
+      for (final Path path : records.toList()) {
+        assertThat(Files.readString(path)).doesNotContain("private-key", "private-address");
+      }
+    }
+  }
+
+  @Test
+  void explicitMissingParentReplacesRootEvenAfterStandaloneRetryAndRestart() throws IOException {
+    add("News", ACCESS);
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    publish(2, Status.TESTING, Status.REJECTED);
+    provider.results.add(Result.failure(NotificationProvider.Status.MISSING_PARENT));
+    provider.results.add(Result.failure(NotificationProvider.Status.RETRY));
+    schedule.dispatch(1);
+    restart();
+    schedule.dispatch(5001);
+    restart();
+    publish(3, Status.REJECTED, Status.APPROVED);
+    schedule.dispatch(6000);
+    assertThat(provider.sent).extracting(Call::parent).containsExactly(Optional.empty(),
+        Optional.of("sent-1"), Optional.empty(), Optional.empty(), Optional.of("sent-4"));
+    assertThat(provider.sent.get(2).key()).isEqualTo(provider.sent.get(3).key());
+    assertThat(provider.sent).allSatisfy(call ->
+        assertThat(call.message().article()).contains(URL));
+  }
+
+  @Test
+  void retriesOnlyFailingDestinationAndRecoversAfterConfigurationChange() throws IOException {
+    add("Fast", ACCESS);
+    add("Slow", new Access("unreliable", ""));
+    add("Expired", new Access("other", "expired"));
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    assertThat(provider.sent).hasSize(3);
+    assertThat(problems.list("team")).hasSize(1);
+    assertThat(problems.list("other")).isEmpty();
+    final View expired = settings.list("").getFirst();
+    settings.save("", expired.destination(), Optional.of(expired.revision()),
+        new Access("", "new-key"), false);
+    schedule.dispatch(1);
+    assertThat(problems.list("team")).isEmpty();
+    schedule.dispatch(5000);
+    schedule.dispatch(14999);
+    assertThat(provider.sent).hasSize(5);
+    schedule.dispatch(15000);
+    assertThat(provider.sent).hasSize(6);
+    assertThat(problems.list("team")).singleElement()
+        .satisfies(issue -> assertThat(issue.name()).contains("Slow", "retry"));
+    assertThat(deliveries.pending()).singleElement().satisfies(row ->
+        assertThat(row.due()).isEqualTo(35000));
+  }
+
+  @Test
+  void uncertainSendReconcilesWithoutDuplicateOrLeakingProviderFailures() throws IOException {
+    add("News", new Access("private-address", "lost-ack"));
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    restart();
+    schedule.dispatch(5000);
+    assertThat(provider.sent).hasSize(1);
+    assertThat(problems.list("team").toString()).contains("uncertain")
+        .doesNotContain("secret transport details", "private-address", "lost-ack");
+    provider.outcome = Result.delivered("recovered");
+    schedule.dispatch(15000);
+    assertThat(provider.checked).containsOnly(provider.sent.getFirst().key());
+    assertThat(provider.sent).hasSize(1);
+    assertThat(problems.list("team")).isEmpty();
+    assertThat(ACCESS.toString()).doesNotContain(ACCESS.address(), ACCESS.credential());
+  }
+
+  @Test
+  void interruptedSubmissionUsesSameIdempotencyKey() throws IOException {
+    add("News", ACCESS);
+    publish(1, null, Status.TESTING);
+    final DeliveryDbo row = deliveries.pending().iterator().next();
+    deliveries.save(row.toBuilder().state(State.SENDING).build());
+    restart();
+    provider.idempotent = true;
+    schedule.dispatch(0);
+    assertThat(provider.checked).containsExactly(row.id());
+    assertThat(provider.sent).extracting(Call::key).containsExactly(row.id());
+    assertThat(deliveries.pending()).isEmpty();
+  }
+
+  @Test
+  void testsAndHookAlertsStaySeparateFromPublicBlogSubscriptions() throws IOException {
+    add("News", ACCESS);
+    final Subscriptions privateOnly = new Subscriptions(false, false, false, false, false, true);
+    final UUID id = UUID.randomUUID();
+    settings.save("team", new Destination(id, "Operations", provider.id(), true, privateOnly),
+        Optional.empty(), ACCESS, false);
+    final NotificationQueue queue = new NotificationQueue(settings, deliveries);
+    final NotificationEvents events = new NotificationEvents(queue, listener,
+        mock(ReportOutbox.class), problems);
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
+    final HookProblems hooks = new HookProblems(runtime,
+        new YamlSettingsStore(RepositoryYaml.builder().build()), event ->
+            events.failed((HookFailed) event));
+    final BoardBaseDbo board = new BoardBaseDbo("team", "Team", "local", null);
+    hooks.record(board, new HookProblemDbo(TICKET, TicketHook.BEGIN_DESIGN, 4, 0, "private log"));
+    final View view = settings.list("team").getLast();
+    queue.test("team", id, view.revision());
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    assertThat(provider.sent).extracting(call -> call.message().event())
+        .containsExactlyInAnyOrder(Event.PUBLICATION, Event.HOOK_FAILURE, Event.TEST);
+    assertThat(problems.testStatus("team", id)).isEqualTo("Test delivered");
+    assertThat(provider.sent.toString()).doesNotContain("private log");
+  }
+
+  @Test
+  void boardOverridesCanOptOutAndCannotRedirectPrivateQueuedWork() throws IOException {
+    add("News", ACCESS);
+    final View view = settings.list("team").getFirst();
+    final UUID id = view.destination().id();
+    final Destination off = new Destination(id, "Local", provider.id(), false, ALL);
+    settings.save("team", off, Optional.of(view.revision()), new Access("", ""), false);
+    publish(1, null, Status.TESTING);
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(settings.list("other").getFirst().destination().enabled()).isTrue();
+    settings.remove("team", id, settings.list("team").getFirst().revision());
+    publish(2, Status.TESTING, Status.REJECTED);
+    settings.save("team", view.destination(), Optional.of(view.revision()),
+        new Access("new-address", ""), false);
+    schedule.dispatch(0);
+    assertThat(provider.sent).isEmpty();
+    assertThat(deliveries.pending()).isEmpty();
+  }
+}

@@ -1,0 +1,41 @@
+package org.tubalabs.canai.app.notification.delivery;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.Builder;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.Notification;
+
+/** SENDING is durable before remote I/O. A crash there requires reconciliation. */
+@Builder(toBuilder = true)
+record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID configuration,
+                   Optional<TicketId> article, int revision, Notification message,
+                   long created, State state, int attempts, long due,
+                   Optional<String> parent, boolean replacement, Optional<String> remoteId) {
+
+  enum State {
+    PENDING, PAGES, SENDING, RETRY, UNKNOWN, UNAVAILABLE, DELIVERED, CANCELLED
+  }
+
+  boolean uncertain() {
+    return state == State.UNKNOWN || state == State.SENDING;
+  }
+
+  boolean complete() {
+    return state == State.DELIVERED || state == State.CANCELLED;
+  }
+
+  UUID submissionKey() {
+    return replacement
+        ? UUID.nameUUIDFromBytes((id + "/replacement").getBytes(StandardCharsets.UTF_8)) : id;
+  }
+
+  Conversation conversation() {
+    return new Conversation(board, destination, route, article.map(TicketId::value)
+        .orElseGet(id::toString));
+  }
+
+  record Conversation(String board, UUID destination, UUID route, String topic) {
+  }
+}

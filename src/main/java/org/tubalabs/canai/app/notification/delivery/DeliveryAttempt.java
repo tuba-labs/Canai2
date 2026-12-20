@@ -1,0 +1,71 @@
+package org.tubalabs.canai.app.notification.delivery;
+
+import java.io.IOException;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.Target;
+import org.tubalabs.canai.integration.notification.NotificationProvider;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
+
+@Component
+@RequiredArgsConstructor
+final class DeliveryAttempt {
+  private final DeliveryRepository deliveries;
+
+  void run(DeliveryDbo row, Target target, long now) throws IOException {
+    final NotificationProvider provider = target.provider().orElseThrow();
+    final Optional<String> parent = row.uncertain() || row.replacement() ? row.parent()
+        : provider.replies() ? deliveries.parent(row.conversation()) : Optional.empty();
+    final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent).build();
+    deliveries.save(sending);
+    final Result result = submit(sending, target, row.uncertain());
+    if (result.status() == Status.MISSING_PARENT && parent.isPresent()) {
+      final DeliveryDbo standalone = sending.toBuilder().parent(Optional.empty())
+          .replacement(true).build();
+      deliveries.save(standalone);
+      finish(standalone, submit(standalone, target, false), now);
+    } else {
+      finish(sending, result, now);
+    }
+  }
+
+  private static Result submit(DeliveryDbo row, Target target, boolean uncertain) {
+    final NotificationProvider provider = target.provider().orElseThrow();
+    try {
+      if (uncertain) {
+        final Result found = provider.reconcile(target.access(), row.submissionKey());
+        if (found.status() != Status.RETRY
+            && !(found.status() == Status.UNKNOWN && provider.idempotent())) {
+          return found.status() == Status.UNAVAILABLE ? Result.failure(Status.UNKNOWN) : found;
+        }
+      }
+      return provider.send(target.access(), row.submissionKey(), row.message(), row.parent());
+    } catch (final RuntimeException failure) {
+      // Transport exceptions may contain credentials. Submission may already have succeeded.
+      return Result.failure(Status.UNKNOWN);
+    }
+  }
+
+  private void finish(DeliveryDbo row, Result result, long now) throws IOException {
+    if (result.status() == Status.DELIVERED) {
+      deliveries.save(row.toBuilder().state(State.DELIVERED).remoteId(result.messageId()).build());
+      return;
+    }
+    final State state = switch (result.status()) {
+      case UNKNOWN -> State.UNKNOWN;
+      case RETRY -> State.RETRY;
+      default -> State.UNAVAILABLE;
+    };
+    defer(row, state, now);
+  }
+
+  void defer(DeliveryDbo row, State state, long now) throws IOException {
+    final long backoff = 5L << Math.min(8, row.attempts());
+    final long delay = state == State.UNAVAILABLE ? 900 : Math.min(900, backoff);
+    deliveries.save(row.toBuilder().state(state).attempts(row.attempts() + 1)
+        .due(now + delay * 1000).build());
+  }
+}

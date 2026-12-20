@@ -1,0 +1,133 @@
+package org.tubalabs.canai.http;
+
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
+import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
+import org.tubalabs.canai.app.notification.settings.Destination;
+import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+
+@Controller
+@RequestMapping({"/settings/notifications", "/r/{id}/settings/notifications"})
+@RequiredArgsConstructor
+class NotificationSettingsController {
+  private final BoardBaseService boards;
+  private final NotificationSettings settings;
+  private final NotificationQueue queue;
+  private final NotificationProblems problems;
+
+  @GetMapping
+  ModelAndView open(@PathVariable(required = false) String id,
+      @RequestParam Optional<UUID> edit, HttpSession session) throws IOException {
+    final Scope scope = scope(id);
+    final ModelAndView page = new ModelAndView("notification-settings")
+        .addObject("board", scope.board()).addObject("settingsPath", scope.path())
+        .addObject("settingsToken", FormToken.forSession(session))
+        .addObject("providers", settings.providers());
+    try {
+      final List<View> destinations = settings.list(scope.id());
+      final Map<UUID, String> tests = new LinkedHashMap<>();
+      for (final View view : destinations) {
+        final UUID key = view.destination().id();
+        tests.put(key, problems.testStatus(scope.id(), key));
+      }
+      final Optional<View> selected = destinations.stream()
+          .filter(view -> edit.filter(view.destination().id()::equals).isPresent()).findFirst();
+      if (edit.isPresent() && selected.isEmpty()) {
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown destination");
+      }
+      return page.addObject("destinations", destinations).addObject("tests", tests)
+          .addObject("selected", selected.orElse(null))
+          .addObject("item", selected.map(View::destination).orElseGet(() ->
+              new Destination(UUID.randomUUID(), "", "", false,
+                  new Subscriptions(false, false, false, false, false, false))));
+    } catch (final IOException failure) {
+      return page.addObject("readFailed", true).addObject("notificationError",
+          "Check local notification settings and storage.");
+    }
+  }
+
+  @PostMapping
+  ModelAndView apply(@PathVariable(required = false) String id,
+      @RequestParam(defaultValue = "") String settingsToken, @RequestParam UUID destination,
+      @RequestParam Optional<UUID> revision, @RequestParam Action choice,
+      @RequestParam Map<String, String> fields, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen notification settings.");
+    final Scope scope = scope(id);
+    try {
+      final String notice = switch (choice) {
+        case SAVE -> {
+          settings.save(scope.id(), input(destination, fields), revision,
+              new Access(fields.getOrDefault("address", ""),
+                  fields.getOrDefault("credential", "")), fields.containsKey("clear"));
+          yield "Destination saved.";
+        }
+        case REMOVE -> {
+          settings.remove(scope.id(), destination, revision.orElseThrow(
+              () -> new IllegalArgumentException("Select a saved destination.")));
+          yield "Local settings removed.";
+        }
+        case TEST -> {
+          queue.test(scope.id(), destination, revision.orElseThrow(
+              () -> new IllegalArgumentException("Select a saved destination.")));
+          yield "Test queued. Refresh to check delivery.";
+        }
+      };
+      redirect.addFlashAttribute("notificationNotice", notice);
+      if (choice != Action.REMOVE) {
+        redirect.addAttribute("edit", destination);
+      }
+    } catch (final IllegalArgumentException invalid) {
+      redirect.addFlashAttribute("notificationError", invalid.getMessage());
+    } catch (final IOException failure) {
+      redirect.addFlashAttribute("notificationError", "Could not update notification storage.");
+    }
+    return new ModelAndView("redirect:" + scope.path() + "/notifications");
+  }
+
+  private static Destination input(UUID id, Map<String, String> fields) {
+    return new Destination(id, fields.getOrDefault("name", "").strip(),
+        fields.getOrDefault("provider", ""), fields.containsKey("enabled"),
+        new Subscriptions(fields.containsKey("publication"), fields.containsKey("approval"),
+            fields.containsKey("rejection"), fields.containsKey("resubmission"),
+            fields.containsKey("withdrawal"), fields.containsKey("hookFailure")));
+  }
+
+  private Scope scope(String id) throws IOException {
+    if (id == null) {
+      return new Scope("", null, "/settings");
+    }
+    final BoardBaseDbo board = boards.find(id).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    return new Scope(id, board, "/r/" + id + "/settings");
+  }
+
+  private enum Action {
+    SAVE, REMOVE, TEST
+  }
+
+  private record Scope(String id, BoardBaseDbo board, String path) {
+  }
+}

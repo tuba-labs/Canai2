@@ -75,6 +75,7 @@ class CanaiApplicationTest {
   void registersTheTicketEngineSchedule(@Autowired ScheduledTaskHolder schedule) {
     assertThat(schedule.getScheduledTasks()).extracting(Object::toString).containsExactlyInAnyOrder(
         "org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll",
+        "org.tubalabs.canai.app.notification.delivery.NotificationSchedule.poll",
         "org.tubalabs.canai.app.report.ReportSchedule.publish",
         "org.tubalabs.canai.app.board.data.BoardSynchronization.poll");
   }

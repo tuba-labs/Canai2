@@ -52,3 +52,41 @@ one minute. An unexpected remote head stops publication until the local
 publishing history and remote are reconciled. Preserve both histories.
 A confirmed branch update emits a Spring `ReportPublished` event. The hosting
 service may still be building the site when that event arrives.
+
+## Notifications
+
+Open **App settings → Notifications**. Add a named destination, select a
+provider and check the events to send. Enable delivery and save. Use **Send
+test** on a saved destination and refresh to check the result. Tests work
+even when subscriptions are disabled. The bundled **Simulation** provider
+acknowledges messages locally. Delivery to a messaging platform requires an
+installed provider.
+
+Open **Board settings → Notifications** to select an inherited destination
+and save a board override. Each override keeps its own copy of the settings,
+including access. Remove the board setting to resume inheritance. Adding a
+destination here limits it to this board.
+
+First publication, approval, rejection, resubmission and confirmed withdrawal
+are separate subscriptions. Each announcement uses the public article title,
+status, a short excerpt, permanent link and first screenshot when available.
+Canai waits until Pages serves the announced revision or a newer one. Updates
+can reply to the original announcement. A confirmed missing original makes
+the next message the new conversation parent.
+
+Select **Stage hook failure** only for private destinations. Alerts identify
+the board, ticket and failed stage. Open **Problems** on that board for more
+information.
+
+Keep the runtime `notifications` directory private and outside Git. Its
+`destinations` files include unencrypted addresses and credentials. Blank
+fields keep the saved values. Changing provider clears both values. The
+`deliveries` directory keeps independent receipts and retry state. Preserve
+it across restarts. Removing a destination, changing its address or disabling
+a subscription prevents pending messages from going to an unintended recipient.
+
+Check **Problems → Notifications** for persistent failures. Correct the
+credential and save to retry an unavailable destination. Temporary failures
+retry with increasing delays up to 15 minutes. For an uncertain result Canai
+checks with the provider before resending. If the provider cannot confirm the
+outcome or guarantee idempotency, delivery stays pending to avoid duplicates.

@@ -90,9 +90,40 @@ final class ReportJournal {
     return List.copyOf(articles);
   }
 
-  void confirm(PublicationDbo article) throws IOException {
+  void confirm(PublicationDbo article, ReportPublished event) throws IOException {
+    // Stage replay evidence first. Only the published watermark makes it visible.
+    files.writeText(announcement(event), new String(TicketYaml.bytes(event),
+        StandardCharsets.UTF_8));
     final Path path = root.resolve("published").resolve(article.ticket().value() + ".yml");
     files.writeText(path, new String(TicketYaml.bytes(article), StandardCharsets.UTF_8));
+  }
+
+  private Path announcement(ReportPublished event) {
+    return root.resolve("announcements").resolve(String.format(Locale.ROOT,
+        "%s-%010d.yml", event.ticket(), event.revision()));
+  }
+
+  List<ReportPublished> pending() throws IOException {
+    final List<ReportPublished> results = new ArrayList<>();
+    for (final Path path : files.entries(root.resolve("announcements"))) {
+      if (path.getFileName().toString().endsWith(".yml")) {
+        final ReportPublished event = TicketYaml.read(files, path, ReportPublished.class);
+        final Path watermark = root.resolve("published").resolve(event.ticket() + ".yml");
+        if (announcement(event).equals(path) && files.regular(watermark)
+            && TicketYaml.read(files, watermark, PublicationDbo.class).revision()
+            >= event.revision()) {
+          results.add(event);
+        }
+      }
+    }
+    return results;
+  }
+
+  void acknowledge(ReportPublished event) throws IOException {
+    final Path path = announcement(event);
+    if (files.regular(path)) {
+      Files.deleteIfExists(path);
+    }
   }
 
   void attempting(PublicationDbo article) throws IOException {

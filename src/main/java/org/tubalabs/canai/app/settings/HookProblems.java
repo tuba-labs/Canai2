@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
@@ -20,6 +21,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 public class HookProblems {
   private final CanaiRuntimeDirectory runtime;
   private final YamlSettingsStore yaml;
+  private final ApplicationEventPublisher events;
 
   private Path directory(BoardBaseDbo board) {
     return runtime.path().resolve("runs").resolve(board.id()).resolve("hook-problems");
@@ -29,6 +31,8 @@ public class HookProblems {
     try {
       final String file = problem.ticketId() + "-" + problem.version() + "-" + problem.hook();
       yaml.save(directory(board).resolve(file + ".yml"), problem);
+      events.publishEvent(new HookFailed(board.id(), problem.ticketId(), problem.hook(),
+          problem.version()));
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not save hook failure for {}", problem.ticketId(), e);
     }

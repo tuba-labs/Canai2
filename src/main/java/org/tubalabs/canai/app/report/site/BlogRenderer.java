@@ -33,6 +33,7 @@ public final class BlogRenderer {
     context.setVariable("iterations", report.iterations());
     context.setVariable("details", report.details().orElse(null));
     context.setVariable("id", id);
+    context.setVariable("revision", report.revision());
     files.put(".nojekyll", new byte[0]);
     files.put("blog.css", new ClassPathResource("blog/blog.css").getContentAsByteArray());
     files.put("index.html", page(context, "index", "Development log"));

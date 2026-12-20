@@ -1,0 +1,95 @@
+package org.tubalabs.canai.app.notification.settings;
+
+import java.io.IOException;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.integration.notification.NotificationProvider;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+
+@Service
+public final class NotificationSettings {
+  private final DestinationRepository repository;
+  private final Map<String, NotificationProvider> providers;
+
+  NotificationSettings(DestinationRepository repository, List<NotificationProvider> providers) {
+    this.repository = repository;
+    this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(
+        NotificationProvider::id, Function.identity()));
+  }
+
+  public List<String> providers() {
+    return providers.keySet().stream().sorted().toList();
+  }
+
+  private Map<UUID, DestinationDbo> effective(String board) throws IOException {
+    final Map<UUID, DestinationDbo> rows = new LinkedHashMap<>();
+    repository.load("", rows);
+    if (!board.isEmpty()) {
+      repository.load(board, rows);
+    }
+    return rows;
+  }
+
+  public synchronized List<View> list(String board) throws IOException {
+    return effective(board).values().stream()
+        .map(row -> new View(row.destination(), row.route(), row.revision(),
+            !board.equals(row.board())))
+        .sorted(Comparator.comparing(view -> view.destination().name(),
+            String.CASE_INSENSITIVE_ORDER)).toList();
+  }
+
+  public synchronized Optional<Target> target(String board, UUID id) throws IOException {
+    return Optional.ofNullable(effective(board).get(id))
+        .map(row -> new Target(row.destination(), row.route(), row.revision(), row.access(),
+            Optional.ofNullable(providers.get(row.destination().provider()))));
+  }
+
+  public synchronized void save(String board, Destination destination, Optional<UUID> revision,
+      Access input, boolean clear) throws IOException {
+    final Map<UUID, DestinationDbo> rows = effective(board);
+    final Optional<DestinationDbo> saved = Optional.ofNullable(rows.get(destination.id()));
+    if (!saved.map(DestinationDbo::revision).equals(revision)) {
+      throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
+    }
+    if (destination.name().isBlank() || destination.name().length() > 80
+        || rows.values().stream().map(DestinationDbo::destination)
+        .anyMatch(other -> !other.id().equals(destination.id())
+            && other.name().equalsIgnoreCase(destination.name()))) {
+      throw new IllegalArgumentException("Use a unique destination name of 1 to 80 characters.");
+    }
+    if (!providers.containsKey(destination.provider())) {
+      throw new IllegalArgumentException("Choose an installed provider.");
+    }
+    final Optional<DestinationDbo> same = saved.filter(row -> !clear
+        && row.destination().provider().equals(destination.provider()));
+    final Access previous = same.map(DestinationDbo::access).orElse(new Access("", ""));
+    final Access access = new Access(
+        input.address().isBlank() ? previous.address() : input.address(),
+        input.credential().isBlank() ? previous.credential() : input.credential());
+    final UUID route = same.filter(row -> previous.address().equals(access.address()))
+        .map(DestinationDbo::route).orElseGet(UUID::randomUUID);
+    repository.save(new DestinationDbo(board, destination, route, UUID.randomUUID(), access));
+  }
+
+  public synchronized void remove(String board, UUID id, UUID revision) throws IOException {
+    final DestinationDbo row = effective(board).get(id);
+    if (row == null || !board.equals(row.board()) || !revision.equals(row.revision())) {
+      throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
+    }
+    repository.remove(board, id);
+  }
+
+  public record View(Destination destination, UUID route, UUID revision, boolean inherited) {
+  }
+
+  public record Target(Destination destination, UUID route, UUID revision, Access access,
+                       Optional<NotificationProvider> provider) {
+  }
+}

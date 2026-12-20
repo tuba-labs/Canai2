@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Notifications')}"></head>
+<body>
+<header th:replace="~{layout :: nav(${board == null ? 'settings' : 'board'})}"></header>
+<main class="settings-page notification-settings" th:with="path=${settingsPath + '/notifications'}">
+  <th:block th:if="${board != null}"><a th:replace="~{layout :: boardBackLink}"></a></th:block>
+  <div class="board-heading">
+    <h1>Notifications</h1>
+    <a class="secondary-action" th:href="${settingsPath}"
+       th:text="${board == null ? 'App settings' : 'Board settings'}"></a>
+  </div>
+  <div class="settings-shell settings-pane">
+    <p class="board-form-error" role="alert" th:if="${notificationError}" th:text="${notificationError}"></p>
+    <p class="settings-saved" role="status" th:if="${notificationNotice}" th:text="${notificationNotice}"></p>
+    <th:block th:unless="${readFailed}">
+      <section class="settings-group" aria-labelledby="destinations">
+        <h2 id="destinations" th:text="${board == null ? 'App defaults' : 'Board destinations'}"></h2>
+        <p class="settings-note" th:if="${board == null}">
+          All boards inherit these destinations. Override individual destinations in Board settings.
+        </p>
+        <p class="settings-note" th:if="${board != null}">
+          Save an app default here to override it for this board. New destinations apply only to this board.
+        </p>
+        <p class="settings-note" th:if="${destinations.isEmpty()}">No destinations configured.</p>
+        <div class="settings-row" th:each="view : ${destinations}" th:with="dest=${view.destination}">
+          <a class="settings-label" th:href="|${path}?edit=${dest.id}|" th:text="${dest.name}"
+             th:attr="aria-current=${dest.id == item.id ? 'true' : null}"></a>
+          <form class="settings-control notification-destination" method="post" th:action="${path}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <input type="hidden" name="destination" th:value="${dest.id}">
+            <input type="hidden" name="revision" th:value="${view.revision}">
+            <div>
+              <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
+              <p class="settings-note" th:if="${board != null}"
+                 th:text="${view.inherited ? 'App default' : 'Board setting'}"></p>
+              <p class="settings-note" th:text="${tests[dest.id]}"></p>
+            </div>
+            <button type="submit" class="secondary-action" name="choice" value="TEST"
+                    th:attr="aria-label=|Send test to ${dest.name}|">Send test</button>
+          </form>
+        </div>
+      </section>
+      <form class="settings-editor" method="post" th:action="${path}" autocomplete="off">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="destination" th:value="${item.id}">
+        <input type="hidden" name="revision" th:if="${selected != null}" th:value="${selected.revision}">
+        <section class="settings-group" aria-labelledby="destination-editor">
+          <div class="board-heading">
+            <h2 id="destination-editor" th:text="${selected == null ? 'New destination' : 'Edit destination'}"></h2>
+            <a th:if="${selected != null}" th:href="${path}">Add destination</a>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="name">Display name</label>
+            <div class="settings-control">
+              <input id="name" type="text" name="name" th:value="${item.name}" required maxlength="80">
+              <p class="settings-note">Use a label without private addresses or tokens.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="provider">Provider</label>
+            <div class="settings-control">
+              <select id="provider" name="provider" required>
+                <option th:each="provider : ${providers}" th:value="${provider}"
+                        th:selected="${item.provider == provider}" th:text="${provider}"></option>
+              </select>
+              <p class="settings-note">Simulation runs locally and sends nothing to a messaging platform.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Delivery</span>
+            <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="enabled" th:checked="${item.enabled}"> Enable notifications
+              </label>
+              <p class="settings-note">Send test uses saved settings, even while disabled.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Public blog</span>
+            <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="publication" th:checked="${item.events.publication}"> First publication
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="approval" th:checked="${item.events.approval}"> Approval
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="rejection" th:checked="${item.events.rejection}"> Rejection
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="resubmission" th:checked="${item.events.resubmission}"> Resubmission
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" name="withdrawal" th:checked="${item.events.withdrawal}"> Confirmed withdrawal
+              </label>
+              <p class="settings-note">Announcements wait for the updated article on GitHub Pages.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Private alerts</span>
+            <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="hookFailure" th:checked="${item.events.hookFailure}"> Stage hook failure
+              </label>
+              <p class="settings-note">Includes board and ticket IDs. Select only for private destinations.</p>
+            </div>
+          </div>
+        </section>
+        <section class="settings-group" aria-labelledby="access">
+          <h2 id="access">Provider access</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="address">Destination address</label>
+            <div class="settings-control">
+              <input id="address" type="password" name="address" autocomplete="new-password">
+              <p class="settings-note">Simulation needs no address or credential.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="credential">Credential</label>
+            <div class="settings-control">
+              <input id="credential" type="password" name="credential" autocomplete="new-password">
+              <p class="settings-note">
+                Stored locally in Canai’s runtime directory. Leave either field blank to keep its saved value.
+                Changing provider clears both saved values.
+              </p>
+              <label class="settings-toggle" th:if="${selected != null}">
+                <input type="checkbox" name="clear"> Clear saved address and credential
+              </label>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit" name="choice" value="SAVE"
+                  th:text="${selected != null and selected.inherited ? 'Save board override' : 'Save destination'}"></button>
+          <button class="secondary-action" type="submit" name="choice" value="REMOVE"
+                  th:if="${selected != null and !selected.inherited}" formnovalidate
+                  th:text="${board == null ? 'Remove destination' : 'Remove board setting'}"></button>
+        </div>
+      </form>
+    </th:block>
+  </div>
+</main>
+</body>
+</html>

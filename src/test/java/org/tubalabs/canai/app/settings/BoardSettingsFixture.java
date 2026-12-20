@@ -17,7 +17,8 @@ public final class BoardSettingsFixture {
   }
 
   public static HookProblems hookProblems(CanaiRuntimeDirectory runtime) {
-    return new HookProblems(runtime, new YamlSettingsStore(RepositoryYaml.builder().build()));
+    return new HookProblems(runtime, new YamlSettingsStore(RepositoryYaml.builder().build()),
+        event -> {});
   }
 
   public static BoardHookSettings createHookSettings(BoardBaseService boards) {
