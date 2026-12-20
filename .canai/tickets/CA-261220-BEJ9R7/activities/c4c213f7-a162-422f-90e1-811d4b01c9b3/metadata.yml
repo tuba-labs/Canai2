@@ -1,0 +1,10 @@
+ticketId: "CA-261220-BEJ9R7"
+id: "c4c213f7-a162-422f-90e1-811d4b01c9b3"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0f0c99c1-cd7e-4417-89e9-b78ea3e63a55"
+interval:
+  startMs: 87734
+  endMs: 88454
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

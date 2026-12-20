@@ -1,0 +1,10 @@
+ticketId: "CA-261220-BEJ9R7"
+id: "5e8a8cde-9629-4c45-a2b0-70e9b524156c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0f0c99c1-cd7e-4417-89e9-b78ea3e63a55"
+interval:
+  startMs: 174045
+  endMs: 226705
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"
