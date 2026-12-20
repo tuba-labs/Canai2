@@ -57,12 +57,14 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -938,6 +940,79 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(path).session(session).header(header, current)).andExpect(status().isOk())
         .andExpect(content().string(not(containsString(first.id().value()))))
         .andExpect(content().string(containsString("data-reuse-card=\"" + second.id() + "\"")));
+  }
+
+  @Test
+  void pollsHookCoverageWithoutEditingTicketsOrRecheckingUnchangedHistory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings, @Autowired ManualTestHookSuccesses successes,
+      @Autowired ManualTestHookCoverage coverage) throws Exception {
+    registerBoard("exports", "Exports", true);
+    final BoardBaseDbo board = boards.find("exports").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final String included = "a".repeat(40);
+    final String excluded = "b".repeat(40);
+    final String head = "c".repeat(40);
+    final TicketDbo first = manualTicket(store, "Keep column headings in exported files");
+    final TicketDbo other = manualTicket(store, "Remember the last export folder");
+    final TicketDbo last = manualTicket(store, "Export filtered results as CSV");
+    testedMerge(store, first, included);
+    testedMerge(store, other, excluded);
+    testedMerge(store, last, head);
+    final Map<TicketId, UUID> revisions = store.activeRevisions();
+    final String path = "/r/exports/";
+    final String header = "X-Canai-Board-Revision";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get(path).session(session))
+        .andExpect(content().string(not(containsString("Hook succeeded")))).andReturn();
+    final Object base = initial.getModelAndView().getModel().get("boardRevision");
+    when(merges.includes(source, head, included)).thenReturn(true);
+    when(merges.includes(source, head, head)).thenReturn(true);
+    successes.record(board, "test", head);
+    coverage.verifyForDisplay(board, store);
+    final MvcResult changed = mvc.perform(get(path).session(session).header(header, base))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-reuse-card=\"" + other.id() + "\"")))
+        .andReturn();
+    final String html = changed.getResponse().getContentAsString();
+    assertThat(html).contains("aria-describedby=\"hook-tip-" + first.id() + "\"",
+        "aria-describedby=\"hook-tip-" + last.id() + "\"", "The Begin manual test hook",
+        "role=\"tooltip\"", "Ready for history", "Select ticket " + first.id());
+    final Object current = changed.getModelAndView().getModel().get("boardRevision");
+    coverage.verifyForDisplay(board, store);
+    mvc.perform(get(path).session(session).header(header, current))
+        .andExpect(status().isNoContent());
+    verify(merges).includes(source, head, included);
+    verify(merges).includes(source, head, excluded);
+    verify(merges).includes(source, head, head);
+    assertThat(store.activeRevisions()).isEqualTo(revisions);
+
+    final TicketDbo running = store.tickets().saveTicket(first.toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    final TicketDbo corrected = store.tickets().saveTicket(running.toBuilder()
+        .status(TicketStatus.TEST).build());
+    final String fix = "d".repeat(40);
+    testedMerge(store, corrected, fix);
+    mvc.perform(get(path).session(session).header(header, current))
+        .andExpect(content().string(containsString("data-response-version=\"2\"")))
+        .andExpect(content().string(not(containsString("Hook succeeded"))));
+    coverage.verifyForDisplay(board, store);
+    verify(merges).includes(source, head, fix);
+    when(merges.includes(source, fix, fix)).thenReturn(true);
+    successes.record(board, "test", fix);
+    coverage.verifyForDisplay(board, store);
+    mvc.perform(get(path)).andExpect(content().string(containsString("hook-tip-" + first.id())));
+  }
+
+  private static void testedMerge(TicketGitRepoStorage store, TicketDbo ticket, String commit) {
+    final MergeRefs refs = new MergeRefs("feature", "1".repeat(40), "test", "2".repeat(40),
+        Optional.empty());
+    store.merges().create(ticket.id(), () -> new TicketMergeDbo(ticket.id(),
+        TicketMergeDbo.testedKey(ticket.id(), ticket.responseVersion()), refs.source(),
+        Optional.of(refs), Optional.of(commit)));
   }
 
   @Test

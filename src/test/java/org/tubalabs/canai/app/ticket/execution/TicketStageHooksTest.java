@@ -1,0 +1,109 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
+import static org.tubalabs.canai.board.hooks.TicketHook.BEGIN_MANUAL_TEST;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedConstruction;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HookProblems;
+import org.tubalabs.canai.app.ticket.execution.TicketStageHooks.Outcome;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+
+class TicketStageHooksTest {
+  @TempDir
+  Path directory;
+  private final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "local", null);
+  private final BoardHookSettings commands = mock(BoardHookSettings.class);
+  private final HookProblems problems = mock(HookProblems.class);
+  private final TicketExecution execution = mock(TicketExecution.class);
+  private final Process process = mock(Process.class);
+  private TicketStageHooks hooks;
+
+  @BeforeEach
+  void prepare() throws IOException {
+    final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+    when(settings.hookTimeout()).thenReturn(Duration.ofSeconds(5));
+    when(execution.board()).thenReturn(board);
+    when(execution.id()).thenReturn(new TicketId("CA-261220-ABC234"));
+    when(execution.owned(any())).thenReturn(Map.of());
+    when(process.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
+    hooks = new TicketStageHooks(commands, settings,
+        new CanaiRuntimeDirectory("", directory.toString()), problems);
+    when(commands.load(board)).thenReturn(new BoardHookSettingsDbo(
+        Map.of(BEGIN_MANUAL_TEST, new Hook(true, "fixture"))));
+  }
+
+  @Test
+  void skipsMissingAndDisabledCommandsWithoutClaimingTheInvocation() throws Exception {
+    when(commands.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of()),
+        new BoardHookSettingsDbo(Map.of(BEGIN_MANUAL_TEST, new Hook(false, "fixture"))),
+        new BoardHookSettingsDbo(Map.of(BEGIN_MANUAL_TEST, new Hook(true, "queue"))));
+    when(process.waitFor(5, TimeUnit.SECONDS)).thenReturn(true);
+    when(process.exitValue()).thenReturn(0);
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    assertThat(run()).isEqualTo(Outcome.SUCCEEDED);
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    verify(process).waitFor(5, TimeUnit.SECONDS);
+    verifyNoInteractions(problems);
+  }
+
+  @Test
+  void failureLogCannotEstablishSuccessOnResume() throws Exception {
+    when(process.waitFor(5, TimeUnit.SECONDS)).thenReturn(true);
+    when(process.exitValue()).thenReturn(17);
+    assertThat(run()).isEqualTo(Outcome.FAILED);
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    verify(problems).record(eq(board), any());
+  }
+
+  @Test
+  void timeoutIsNotSuccessEvenIfTheProcessExitsDuringCleanup() {
+    assertThat(run()).isEqualTo(Outcome.FAILED);
+    verify(problems).record(eq(board), any());
+  }
+
+  @Test
+  void restoresInterruptionAndReportsFailure() throws Exception {
+    when(process.waitFor(5, TimeUnit.SECONDS)).thenThrow(new InterruptedException());
+    try {
+      assertThat(run()).isEqualTo(Outcome.FAILED);
+      assertThat(Thread.currentThread().isInterrupted()).isTrue();
+    } finally {
+      Thread.interrupted();
+    }
+    verify(problems).record(eq(board), any());
+  }
+
+  private Outcome run() {
+    try (final MockedConstruction<ProcessBuilder> builders = mockConstruction(ProcessBuilder.class,
+        withSettings().defaultAnswer(RETURNS_SELF),
+        (builder, context) -> when(builder.start()).thenReturn(process))) {
+      return hooks.run(execution, BEGIN_MANUAL_TEST, 3, directory, PromptWork.empty());
+    }
+  }
+}

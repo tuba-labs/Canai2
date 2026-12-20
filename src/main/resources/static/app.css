@@ -914,6 +914,34 @@ h1 {
   overflow-wrap: anywhere;
 }
 .manual-cost { max-width: 40%; padding-block: .25rem; text-align: end; }
+.manual-summary { position: relative; align-items: center; }
+.manual-summary a { color: inherit; }
+.manual-hook {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  padding: .1rem .5rem .1rem .3rem;
+  border-radius: 1rem;
+  background: var(--green);
+  color: var(--surface);
+  font-weight: 600;
+  cursor: help;
+}
+.manual-hook [role="tooltip"] {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  inset-inline-start: 0;
+  max-width: min(100%, 24rem);
+  padding: .45rem .65rem;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .9rem;
+  font-weight: 400;
+}
+.manual-hook:is(:hover, :focus):not(.dismissed) [role="tooltip"] { display: block; }
 .ticket-card-footer, .manual-selection {
   display: flex;
   align-items: center;

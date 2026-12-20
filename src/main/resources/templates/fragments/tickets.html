@@ -139,10 +139,23 @@
     <th:block th:unless="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
     </th:block>
-    <a class="ticket-card-meta" th:if="${manual and reviewCounts != null}"
-       th:with="counts=${reviewCounts.get(ticket.id)}"
-       th:href="@{/r/{id}/tickets/{key}#memory-proposals(id=${board.id},key=${ticket.id.value})}"
-       th:text="|Product knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
+    <div class="ticket-card-meta manual-summary"
+         th:if="${manual and (reviewCounts != null or hookSucceeded.contains(ticket.id))}">
+      <span class="manual-hook" th:if="${hookSucceeded.contains(ticket.id)}"
+            tabindex="0" role="note" aria-label="Hook succeeded"
+            th:attr="aria-describedby=|hook-tip-${ticket.id.value}|">
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        Hook succeeded
+        <span role="tooltip" th:id="|hook-tip-${ticket.id.value}|">The Begin manual test hook
+          exited successfully on a testing revision that includes this ticket’s current merge.
+          Any work it queued may still be running.</span>
+      </span>
+      <a th:if="${reviewCounts != null}" th:with="counts=${reviewCounts.get(ticket.id)}"
+         th:href="@{/r/{id}/tickets/{key}#memory-proposals(id=${board.id},key=${ticket.id.value})}"
+         th:text="|Product knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
+    </div>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
       <div class="manual-selection" th:if="${manual}">

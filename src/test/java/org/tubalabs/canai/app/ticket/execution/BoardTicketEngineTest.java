@@ -55,6 +55,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
@@ -72,6 +73,7 @@ import org.tubalabs.canai.app.restart.WorkSettingsDbo;
 import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -208,6 +210,7 @@ class BoardTicketEngineTest {
   private GitTicketWorkspace git;
   private Harness harness;
   private TicketStageHooks hooks;
+  private final ManualTestHookSuccesses successes = mock(ManualTestHookSuccesses.class);
   private GitMerges merges;
   private GitBranchSync sync;
   private BoardReadiness readiness;
@@ -272,7 +275,8 @@ class BoardTicketEngineTest {
         new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
-            new MergeVerification(prompts), hooks, runtime, knowledge, dependencies, progress),
+            new MergeVerification(prompts), hooks, successes, runtime, knowledge, dependencies,
+            progress),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
         new TicketWorkspace(runtime, git, attempts), dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
@@ -578,6 +582,27 @@ class BoardTicketEngineTest {
         .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE);
     assertThat(store.design().getDesignDocument(id)).isEmpty();
     assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+  }
+
+  @ParameterizedTest
+  @EnumSource(TicketStageHooks.Outcome.class)
+  void onlySuccessfulManualTestHooksRecordTheVerifiedPublication(TicketStageHooks.Outcome outcome)
+      throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.MEDIUM).id();
+    when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
+        completed(MERGED));
+    doReturn(outcome).when(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(),
+        any(), any());
+
+    run(next(""));
+    run(next(""));
+
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), eq(store.metadata(id).version()),
+        any(), argThat(work -> work.targetRef().equals(Optional.of(HEAD))));
+    verify(successes, times(outcome == TicketStageHooks.Outcome.SUCCEEDED ? 1 : 0))
+        .record(board, "test", HEAD);
   }
 
   @Test

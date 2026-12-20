@@ -42,11 +42,12 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   private final BoardBaseDbo board = new BoardBaseDbo("team", "Team", "git", null);
   private final BoardTicketManager tickets = mock(BoardTicketManager.class);
   private final DependencyGate dependencies = mock(DependencyGate.class);
+  private final ManualTestHookCoverage hooks = mock(ManualTestHookCoverage.class);
   private final RestartAdmission admission = new RestartAdmission();
   private final Clock clock = mock(Clock.class);
   private final Deque<Runnable> jobs = new ArrayDeque<>();
   private final BoardTicketMaintenance maintenance =
-      new BoardTicketMaintenance(tickets, dependencies, admission, clock, jobs::add);
+      new BoardTicketMaintenance(tickets, dependencies, hooks, admission, clock, jobs::add);
 
   @Override
   @BeforeEach
@@ -96,7 +97,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
       }
       assertThat(store.display().description(done.id())).isEqualTo("Archive edit");
       tick(305, 1);
-      verifyNoInteractions(dependencies);
+      verifyNoInteractions(dependencies, hooks);
     }
   }
 
@@ -149,17 +150,18 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
 
   @Test
   void schedulesEachJobOncePerCheckoutAfterOwnershipIsAcquired() throws Exception {
-    tick(0, 3);
+    tick(0, 4);
     maintenance.reset();
     open();
     maintenance.dispatch();
     maintenance.dispatch();
-    assertThat(jobs).hasSize(3);
+    assertThat(jobs).hasSize(4);
     finishJobs();
     verify(dependencies).verifyForDisplay(board, store);
+    verify(hooks).verifyForDisplay(board, store);
     tick(4, 0);
-    tick(5, 1);
-    tick(15, 2);
+    tick(5, 2);
+    tick(15, 3);
   }
 
   private void at(int second) {
