@@ -90,6 +90,7 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.node.NodeProbe;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
@@ -130,6 +131,9 @@ class BoardSettingsControllerTest {
 
   @MockitoSpyBean
   MatrixLogin matrix;
+
+  @MockitoBean
+  NodeProbe nodeProbe;
 
   @MockitoBean
   HarnessQuotaCache quotas;
@@ -1173,15 +1177,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Install with Codex"))).andReturn();
     final List<View> destinations = settings.list("team");
     final List<MatrixSessions.View> before = sessions.list("team");
-    doReturn(new MatrixLogin.Reply("SDK", null)).when(matrix).check(any(), any());
-    mvc.perform(submit(page, path).header("X-Canai-Form", "1").param("choice", "CONNECT")
-            .param("provider", "Matrix").param("destination", UUID.randomUUID().toString())
-            .param("name", "Encrypted").param("homeserver", "https://example.test")
-            .param("sender", "@bot:private").param("matrixSession", "password")
-            .param("matrixPassword", "secret-password").param("room", "!one:private"))
-        .andExpect(status().isBadRequest()).andExpect(header().string("X-Canai-Error", "matrix-sdk"))
-        .andExpect(content().string(containsString("0.8.0")))
-        .andExpect(content().string(not(containsString("secret-password"))));
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html.indexOf("Install with Codex")).isLessThan(html.indexOf("id=\"matrix-session\""));
     final String revision = installation.status().revision().toString();
     mvc.perform(post(sdk).param("revision", revision)).andExpect(status().isForbidden());
     mvc.perform(get(sdk.replace("/team/", "/missing/"))).andExpect(status().isNotFound());
@@ -1192,7 +1189,8 @@ class BoardSettingsControllerTest {
     when(run.completion()).thenReturn(done);
     doAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
-      assertThat(request.prompt()).contains("@matrix-org/matrix-sdk-crypto-nodejs@0.8.0")
+      assertThat(request.prompt()).contains("@matrix-org/matrix-sdk-crypto-nodejs@0.8.0",
+              "nodejs.org/dist/", "SHA-256", "diagnose failures", "Never contact a homeserver")
           .doesNotContain("@bot:private", "secret-password", "injected", "example.test");
       assertThat(request.workspace().startsWith(runtime)).isFalse();
       assertThat(request.mcp()).isEmpty();
@@ -1210,15 +1208,28 @@ class BoardSettingsControllerTest {
       mvc.perform(submit(page, second).param("revision",
           installation.status().revision().toString())).andExpect(jsonPath("$.running").value(true));
     } finally {
-      done.complete(new HarnessResult("INSTALLED", Optional.empty(), Optional.empty()));
+      done.complete(new HarnessResult("{\"status\":\"staged\"}", Optional.empty(), Optional.empty()));
     }
     await().until(() -> !installation.status().running());
     mvc.perform(submit(page, sdk).param("revision", revision))
         .andExpect(jsonPath("$.ready").value(false))
         .andExpect(content().string(containsString("verification failed")));
-    verify(harness).start(any());
+    verify(harness, times(2)).start(any());
+    verify(matrix, never()).check(any(), any());
     assertThat(settings.list("team")).isEqualTo(destinations);
     assertThat(sessions.list("team")).isEqualTo(before);
+    for (final String code : List.of("SDK", "NODE")) {
+      doReturn(new MatrixLogin.Reply(code, null)).when(matrix).check(any(), any());
+      mvc.perform(submit(page, path).header("X-Canai-Form", "1").param("choice", "CONNECT")
+              .param("provider", "Matrix").param("destination", UUID.randomUUID().toString())
+              .param("name", "Encrypted").param("homeserver", "https://example.test")
+              .param("sender", "@bot:private").param("matrixSession", "password")
+              .param("matrixPassword", "secret-password").param("room", "!one:private"))
+          .andExpect(status().isBadRequest())
+          .andExpect(header().string("X-Canai-Error", "matrix-sdk"))
+          .andExpect(content().string(containsString(code.equals("SDK") ? "0.8.0" : "Node.js")))
+          .andExpect(content().string(not(containsString("secret-password"))));
+    }
   }
 
   @Test

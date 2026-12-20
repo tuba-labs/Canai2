@@ -21,6 +21,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.node.NodeTools;
 
 class CodexCliTest {
   @Test
@@ -37,12 +38,23 @@ class CodexCliTest {
         "permissions.matrix.filesystem={':minimal'='read',':workspace_roots'='write'}")
         .doesNotContain("--sandbox", "--approve-for-me", "--add-dir");
     assertThat(process.command().toString()).contains("registry.npmjs.org", "github.com",
-        "release-assets.githubusercontent.com").doesNotContain(":root", "'*'='allow'");
+        "release-assets.githubusercontent.com", "nodejs.org", "api.github.com",
+        "windows.sandbox='mxc'").doesNotContain(":root", "'*'='allow'");
     process.environment().put("CANAI_MATRIX_TOKEN", "secret");
     process.environment().put("NODE_OPTIONS", "secret");
-    CodexSdkSandbox.isolate(process);
+    CodexSdkSandbox.isolate(process, request);
     assertThat(process.environment()).doesNotContainKeys("CANAI_MATRIX_TOKEN", "NODE_OPTIONS",
         "CANAI_RUNTIME_DIR", McpConnection.TOKEN_ENV, "CANAI_REPORT_DIR");
+    final NodeTools tools = new NodeTools(directory.resolve("tools/node"),
+        directory.resolve("tools/npm/bin/npm-cli.js"));
+    final ProcessBuilder reuse = cli.process(request.toBuilder().nodeTools(Optional.of(tools))
+        .build(), directory.resolve("reply"), List.of());
+    assertThat(reuse.environment()).containsEntry("CANAI_NODE", tools.executable().toString())
+        .containsEntry("CANAI_NPM_CLI", tools.npmCli().toString())
+        .containsEntry("TEMP", request.workspace().toString());
+    assertThat(reuse.command().toString()).contains("'" + tools.executable() + "'='read'",
+            "'" + directory.resolve("tools/npm") + "'='read'")
+        .doesNotContain("'" + directory.resolve("tools") + "'=", ":root");
     assertThatThrownBy(() -> request.withMcp(new McpConnection(
         URI.create("http://localhost/mcp"), "secret", () -> {})))
         .isInstanceOf(IllegalArgumentException.class);

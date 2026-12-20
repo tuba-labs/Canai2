@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.tubalabs.canai.app.notification.matrix.MatrixSdkMaintenance.Result;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
@@ -32,41 +31,40 @@ public final class MatrixSdkInstallation {
       return status;
     }
     final Permit permit = admission.interactive(Operation.MATRIX_SDK);
-    status = new Status(UUID.randomUUID(), true, false, 0, "Starting Codex…");
+    status = new Status(UUID.randomUUID(), true, false, 0, "Checking Node.js and npm…");
     try {
       Thread.startVirtualThread(() -> run(permit));
       return status;
     } catch (final RuntimeException failure) {
       permit.close();
-      return finish(Result.FAILED);
+      return finish(MatrixInstallResult.FAILED);
     }
   }
 
   private void run(Permit permit) {
-    Result result = Result.FAILED;
+    MatrixInstallResult result = MatrixInstallResult.FAILED;
     try {
       result = maintenance.install(this::progress);
     } catch (final IOException failure) {
-      result = Result.STORAGE;
+      result = MatrixInstallResult.STORAGE;
     } catch (final RuntimeException failure) {
       // Never propagate private diagnostics to the log or the settings page.
-      result = Result.FAILED;
+      result = MatrixInstallResult.FAILED;
     } finally {
       finish(result);
       permit.close();
     }
   }
 
-  private synchronized void progress(int percent) {
-    if (percent >= status.percent() && percent <= 100) {
-      status = new Status(status.revision(), true, false, Math.min(percent, 99),
-          percent == 100 ? "Verifying the SDK and native binary…" : "Installing with Codex…");
+  private synchronized void progress(int percent, String message) {
+    if (status.running() && percent >= status.percent() && percent < 100) {
+      status = new Status(status.revision(), true, false, percent, message);
     }
   }
 
-  private synchronized Status finish(Result result) {
-    final boolean ready = result == Result.READY;
-    status = new Status(status.revision(), false, ready, ready ? 100 : 0, result.getMessage());
+  private synchronized Status finish(MatrixInstallResult result) {
+    final boolean ready = result.ready();
+    status = new Status(status.revision(), false, ready, ready ? 100 : 0, result.message());
     return status;
   }
 

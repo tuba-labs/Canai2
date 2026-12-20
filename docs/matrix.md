@@ -4,6 +4,24 @@ Canai posts to rooms on your HTTPS homeserver. Use a dedicated sender account.
 Matrix normally suppresses push notifications for messages from your own account.
 Canai sends ordinary `m.text` messages and never interprets chat or accepts commands.
 
+## Install local dependencies
+
+Open **Board settings → Publishing & notifications**, choose **Matrix** as
+the destination provider and select **Install with Codex** under **Local
+dependencies**. You can do this before creating a sender or entering any
+credentials. Leave the form open to follow progress, or choose Matrix on
+another board to see the same installation. No account or homeserver is
+needed. Installation never connects, sends messages or saves the form.
+
+Canai checks for Node.js 24 or newer and a working npm. It reuses a
+compatible pair or has Codex download a portable Node.js distribution with
+npm. It leaves system installations and the service PATH unchanged.
+Codex prepares `@matrix-org/matrix-sdk-crypto-nodejs@0.8.0` and the matching
+native binary. Canai checks release hashes, extracts any verified Node.js
+archive itself and runs the native loader before switching installations.
+The private runtime keeps the selected executable across restarts. All boards
+can use it immediately for connection, device review and delivery.
+
 ## Prepare a sender
 
 1. Create the account and invite it to each destination. Accept each invitation
@@ -18,9 +36,8 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
    and inherited file permissions to the service account and administrators.
    Use a protected volume and encrypted backups. Never put credentials or
    private device state in Git, prompts, command arguments or logs.
-3. Install Node.js 24 or newer on the service PATH. Plain rooms need only
-   Node.js. For encrypted rooms, have npm and a signed-in Codex CLI available
-   to the Canai service, or provide the SDK manually as described below.
+3. If you skipped installation, plain rooms require Node.js 24+ on the
+   service PATH. For encrypted rooms see the manual option below.
 4. For a private certificate authority, point the Canai service's
    `NODE_EXTRA_CA_CERTS` at an absolute path to the trusted PEM bundle and
    restart Canai. Use the certificate's hostname. Certificate checks stay on.
@@ -44,8 +61,8 @@ and keeps only the device session. If password login is unavailable, select
 dedicated session. Never reuse a device running encryption in another client.
 Canai checks the sender and device against the server in both cases.
 
-If Canai cannot load the required SDK for an encrypted room, choose
-**Install with Codex** below the connection error. Follow progress on the page.
+If Canai cannot run Node.js or load the required SDK for an encrypted room,
+choose **Install with Codex** below the connection error. Follow progress on the page.
 After verification, re-enter the password or access token if prompted and
 choose **Retry connection**. A saved sender needs no new credentials.
 Installation alone never submits your connection or changes a destination.
@@ -60,26 +77,29 @@ For another room, add a destination and select the same saved sender, initially
 named after the first destination. Rooms share device keys, trust, synchronization
 and rate limits. Each destination keeps its own subscriptions and reply history.
 
-## Install encryption support
+## Installation requirements and recovery
 
-One installation serves every board in this Canai runtime. Only an explicit
-click starts a Codex run. Other boards seeing the SDK error can follow the
-same installation. The operation uses the configured Codex executable and
-timeout, without opening a ticket or working in a repository.
-
-Codex installs `@matrix-org/matrix-sdk-crypto-nodejs@0.8.0` and its native
-binary in an isolated temporary workspace. Use a current CLI with
+Use a signed-in Codex CLI available to the Canai service with
 [permission profiles and the network proxy](https://developers.openai.com/codex/permissions).
-The service needs a temporary directory outside Git and the Canai runtime.
-Allow downloads from the npm registry, GitHub and its release asset hosts.
-The workspace excludes Matrix credentials, keys and device state.
-Canai checks the release file hashes, loads the SDK and native binary with
-the Matrix Node helper, then makes the verified files available under
-`notifications/matrix/sdk`. No restart is needed.
+On Windows use a CLI and system supporting the
+[MXC sandbox](https://developers.openai.com/codex/windows/).
+Allow HTTPS downloads from nodejs.org, the npm registry, GitHub, its API
+and release asset hosts. Keep the service temporary directory outside Git
+and the Canai runtime. Portable installs use the system tar tool. The pinned
+Node.js 24.24.0 archives cover Windows and macOS x64 and ARM64, Linux x64,
+ARM64 and s390x, and Linux x64 with musl.
 
-If installation fails, follow the message and select **Install with Codex**
-again. Check the Codex sign-in, service PATH, platform support and download
-access. Keep the private directory permissions in place. For manual setup
+Codex uses an isolated workspace and the configured run timeout. It can
+inspect tools and retry downloads there. It has no board connection or
+access to Matrix credentials, device state or keys. Canai publishes
+verified files and its Node.js selection together in
+`notifications/matrix/sdk`. Managed Node.js distributions live in sibling
+`node-<UUID>` directories. Preserve them when backing up the runtime.
+
+If verification fails, Canai can ask Codex to try a correction once during
+the same installation. A failed check leaves the previous installation
+in place. Follow the operation-specific advice, then select **Install with
+Codex** again. For manual setup with Node.js 24+ and npm
 without Codex, run `npm install --save-exact @matrix-org/matrix-sdk-crypto-nodejs@0.8.0`
 in the private `notifications/matrix` directory. Allow the postinstall step
 to download its native binary. Existing manual installations in `node_modules`
@@ -251,6 +271,11 @@ With the same package in place, run
 `./mvnw -Pmanual-integration '-Dtest=MatrixSdkIT#promotesAndLoadsPinnedRuntimeWithoutChangingSessions' test`
 to exercise release verification, replacement and session preservation in
 a temporary runtime without connecting to a homeserver or invoking Codex.
+To also test managed installation, put the unmodified archive for this
+platform from [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) in
+`target/matrix` with its original name (ZIP on Windows, tar.gz elsewhere).
+Run `./mvnw -Pmanual-integration '-Dtest=MatrixSdkIT' test`. This also
+checks runtime selection after reopening and a rejected replacement.
 
 For a live connection check, use a dedicated non-production HTTPS homeserver.
 Sign in from Board settings, check that the server lists a new Canai device,

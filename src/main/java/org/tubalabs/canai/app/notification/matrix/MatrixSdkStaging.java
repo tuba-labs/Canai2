@@ -9,10 +9,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 
 /** Run logs stay beside the command workspace. Never follow a staged link during cleanup. */
 record MatrixSdkStaging(Path directory) implements AutoCloseable {
-  Path createWorkspace() throws IOException {
-    return Files.createDirectory(directory.resolve("workspace"));
-  }
-
   @Override
   public void close() throws IOException {
     Files.walkFileTree(directory, new SimpleFileVisitor<>() {
