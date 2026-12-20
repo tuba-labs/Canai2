@@ -146,7 +146,7 @@ class TicketRegistrationController {
     final String savedBranchSuffix;
     if (editing != null) {
       final TicketDbo current = editing.tickets().find(key)
-          .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION)
+          .filter(ticket -> ticket.type() != TicketType.RELEASE_CANDIDATE)
           .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket"));
       if (editing.batches().pending(key).isPresent()) {
         redirect.addFlashAttribute("ticketActionError", editing.batches().pending(key).get());

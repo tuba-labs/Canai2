@@ -41,6 +41,9 @@ public class BoardTicketDeletion {
   }
 
   private Optional<String> branchBlocker(BoardBaseDbo board, TicketMetadata ticket) {
+    if (ticket.maintenance().isPresent()) {
+      return Optional.empty();
+    }
     final Set<String> shared = ticket.releaseCandidate()
         .map(release -> Set.of(release.sourceBranch(), release.targetBranch())).orElseGet(Set::of);
     try {

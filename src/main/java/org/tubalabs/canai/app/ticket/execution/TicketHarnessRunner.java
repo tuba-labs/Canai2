@@ -78,8 +78,9 @@ public class TicketHarnessRunner {
       Access access, Path workspace,
       BiConsumer<TicketPromptResponseDbo, Optional<HarnessFailure>> record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
-    if (request.type() == PromptType.REPAIR && access != Access.READ_ONLY) {
-      throw new AgentException("Repairs require a read-only harness.");
+    if ((request.type() == PromptType.REPAIR || request.type().maintenance())
+        && access != Access.READ_ONLY) {
+      throw new AgentException("Repairs and maintenance require a read-only harness.");
     }
     final HarnessResult result;
     Optional<RunTiming> timing = Optional.empty();
@@ -120,12 +121,26 @@ public class TicketHarnessRunner {
       throw e;
     }
     final String message = prompt.type() == PromptType.REPAIR
-        ? repairResponse(prompt, result.response()) : result.response();
+        ? repairResponse(prompt, result.response())
+        : prompt.type().maintenance() ? maintenanceResponse(prompt, result.response())
+        : result.response();
     sessions.record(board.id(), request, result);
     record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         message, OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
         result.threadId().map(UUID::toString), timing), Optional.empty());
     return prompt.validateReply(message);
+  }
+
+  private static String maintenanceResponse(RenderedPrompt prompt, String message) {
+    try {
+      final PromptReply reply = prompt.validateReply(message);
+      if (reply.toString().equals(RepairEvidence.safe(reply.toString()))) {
+        return message;
+      }
+      return "Sensitive maintenance response withheld.";
+    } catch (final InvalidPromptReplyException invalid) {
+      return "Invalid maintenance response withheld.";
+    }
   }
 
   private static String repairResponse(RenderedPrompt prompt, String message) {

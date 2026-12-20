@@ -188,13 +188,16 @@ final class FileTickets implements TicketService, TicketHistoryService {
   TicketDbo edit(TicketId id, long version, TicketDraft draft, EditChildren children) {
     return board.at(id, directory -> {
       final TicketMetadata current = board.headers.read(directory);
-      requireEditable(current, version, TicketType.IMPLEMENTATION);
+      if (draft.type() == TicketType.RELEASE_CANDIDATE) {
+        throw new IllegalArgumentException("Use the release editor.");
+      }
+      requireEditable(current, version, draft.type());
       final TicketDbo previous = current.withDescription(draft.text());
       final String branchName = draft.branchSuffix().equals(TicketBranchName.suffix(previous))
           ? previous.branchName() : TicketBranchName.fromSuffix(id, draft.branchSuffix());
       final TicketDbo input = previous.toBuilder().version(version)
           .title(draft.title()).priority(draft.priority()).ready(draft.ready())
-          .skipDesign(draft.skipDesign()).branchName(branchName)
+          .maintenance(draft.maintenance()).skipDesign(draft.skipDesign()).branchName(branchName)
           .suggestedDesignEngine(draft.designEngine())
           .suggestedImplementationEngine(draft.implementationEngine()).build();
       return save(directory, input, current, children.prepare(), Optional.empty());
@@ -230,6 +233,8 @@ final class FileTickets implements TicketService, TicketHistoryService {
     final Optional<String> sourceBranch = input.releaseCandidate()
         .map(ReleaseCandidate::sourceBranch);
     if (input.type() != current.type()
+        || current.status() != TicketStatus.TODO
+        && !input.maintenance().equals(current.maintenance())
         || !sourceBranch.equals(current.releaseCandidate().map(ReleaseCandidate::sourceBranch))) {
       throw new IllegalArgumentException("The ticket type and release source are fixed.");
     }

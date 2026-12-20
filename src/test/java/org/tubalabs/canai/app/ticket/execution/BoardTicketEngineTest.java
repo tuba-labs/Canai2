@@ -64,6 +64,8 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
+import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
@@ -90,6 +92,7 @@ import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
@@ -202,6 +205,8 @@ class BoardTicketEngineTest {
   private BoardPromptManager prompts;
   private BoardTicketQueue queue;
   private BoardTicketWorkflow workflow;
+  private MaintenanceApproval approvals;
+  private MaintenanceOperations operations;
   private DependencyGate dependencies;
   private final RestartAdmission admission = new RestartAdmission();
   private HarnessRunManager runs;
@@ -234,6 +239,9 @@ class BoardTicketEngineTest {
     final PromptCatalog catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR),
+        new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN),
+        new PromptDefinition(PromptType.MAINTENANCE_EXECUTE, ReplyKind.MAINTENANCE_EXECUTE),
+        new PromptDefinition(PromptType.MAINTENANCE_VERIFY, ReplyKind.MAINTENANCE_VERIFY),
         new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN),
         new PromptDefinition(PromptType.MERGE, ReplyKind.MERGE),
         new PromptDefinition(PromptType.MERGE_RESUME, ReplyKind.MERGE),
@@ -271,7 +279,10 @@ class BoardTicketEngineTest {
     when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD);
     final TicketKnowledge knowledge = new TicketKnowledge(memories, prompts);
     dependencies = new DependencyGate(boards, readiness, merges, git, runtime, settings);
-    workflow = new BoardTicketWorkflow(boards, new TicketDesign(attempts, history, hooks),
+    operations = spy(new MaintenanceOperations(runtime, null));
+    approvals = new MaintenanceApproval(prompts, operations);
+    workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
+        new TicketDesign(attempts, history, hooks),
         new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
@@ -283,6 +294,265 @@ class BoardTicketEngineTest {
             new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)));
     queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
         dependencies);
+  }
+
+  private static final String PLAN = """
+      {"outcome":"planned","operation":"INSPECT","inspection":"Checked requested scope",
+       "effects":"Read only","verification":"Check the resources again"}
+      """;
+
+  @Test
+  void maintenanceRequiresReviewedPlanAndHumanAcceptanceBeforeUnblocking() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    final TicketId waiting = dependent(store, "Next", false, id);
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      sent.add(call.getArgument(0));
+      return completed(PLAN);
+    });
+    run(next(""));
+    assertThat(store.input().current(id)).isPresent();
+    assertThat(eligible()).isEmpty();
+    review(store, id, MaintenanceApproval.Decision.REQUEST_CHANGES, "Inspect the backup");
+    run(next(""));
+    assertThat(sent.getLast().prompt()).contains("Inspect the backup");
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(confirm(plan), completed("""
+        {"outcome":"verified","evidence":"Backup present."}
+        """));
+    run(next(""));
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.tested(id, 1)).isEmpty();
+    assertThat(eligible()).isEmpty();
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Reviewer", TestResult.FAILED, "Wrong location");
+    TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
+    when(harness.start(any())).thenReturn(completed(PLAN));
+    run(next(""));
+    final UUID revised = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(confirm(revised), completed("""
+        {"outcome":"verified","evidence":"Backup in correct location."}
+        """));
+    run(next(""));
+    run(next(""));
+    assertThatThrownBy(() -> TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 2))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    store.testResponses().record(id, goal, 2, "Reviewer", TestResult.PASSED, "Confirmed");
+    TestResolution.ACCEPT.queue(store, id, store.metadata(id).version(), 2);
+    assertThat(reopened().metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.maintenanceEvents().list(id)).extracting(event -> event.detail())
+        .contains("Backup present.", "Backup in correct location.");
+    assertThat(eligible()).containsExactly(waiting);
+    verify(git, never()).open(any(), any(), any(), any(), anyBoolean());
+    verify(git, never()).publish(any(), any(), any());
+    verify(merges, never()).verify(any(), any(), any(), any());
+    verify(harness, times(7)).start(argThat(request -> request.access() == Access.READ_ONLY));
+  }
+
+  @Test
+  void maintenanceCleanupOnlyDeletesTheReviewedFile(@TempDir Path local) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Path selected = Files.writeString(local.resolve("selected.txt"), "old");
+    final Path keep = Files.writeString(local.resolve("other.txt"), "keep");
+    final TicketId id = maintenance(store,
+        new Maintenance(Maintenance.Scope.LOCAL_FILESYSTEM, selected.toString()));
+    when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", "DELETE_FILE")));
+    run(next(""));
+    assertThat(selected).exists();
+    final UUID first = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    Files.writeString(selected, "new");
+    when(harness.start(any())).thenReturn(confirm(first),
+        completed(PLAN.replace("INSPECT", "DELETE_FILE")));
+    run(next(""));
+    assertThat(selected).hasContent("new");
+    run(next(""));
+    final UUID second = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(confirm(second));
+    run(next(""));
+    assertThat(selected).doesNotExist();
+    assertThat(keep).hasContent("keep");
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY);
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"verified","evidence":"Confirmed removal."}
+        """), completed(PLAN));
+    run(next(""));
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Reviewer", TestResult.FAILED, "Check other file");
+    TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
+    run(next(""));
+    assertThat(store.input().current(id).orElseThrow().maintenanceScope())
+        .contains(Maintenance.Scope.READ_ONLY);
+    final UUID recheck = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    Files.writeString(selected, "replacement");
+    when(harness.start(any())).thenReturn(confirm(recheck));
+    run(next(""));
+    assertThat(selected).hasContent("replacement");
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+  }
+
+  @Test
+  void maintenancePreservesUncertainResultsAcrossRestart(@TempDir Path local) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Path file = Files.writeString(local.resolve("cleanup.txt"), "old");
+    final TicketId id = maintenance(store,
+        new Maintenance(Maintenance.Scope.LOCAL_FILESYSTEM, file.toString()));
+    when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", "DELETE_FILE")));
+    run(next(""));
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    doAnswer(call -> {
+      call.callRealMethod();
+      throw new IOException("Uncertain result");
+    }).when(operations).execute(any(), any(), any());
+    when(harness.start(any())).thenReturn(confirm(plan));
+    run(next(""));
+    assertThat(file).doesNotExist();
+    final TicketGitRepoStorage recovered = reopened();
+    assertThat(recovered.maintenanceEvents().list(id))
+        .anyMatch(event -> event.detail().contains("Attempt started"))
+        .anyMatch(event -> event.detail().contains("Target absent"));
+    assertThat(recovered.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+    Files.writeString(file, "new");
+    when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", "DELETE_FILE")));
+    run(next(""));
+    assertThat(store.input().current(id)).isPresent();
+    assertThat(file).hasContent("new");
+    verify(operations).execute(any(), any(), any());
+  }
+
+  @Test
+  void maintenanceAdministratorInstallationNeedsSeparateLocalConsent() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Maintenance request = new Maintenance(Maintenance.Scope.ADMINISTRATOR, "");
+    final TicketId id = maintenance(store, request);
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final MaintenanceOperation install =
+        new MaintenanceOperation(request.scope(), home.resolve("apache-maven-3.9.11"), "");
+    doReturn(install).when(operations).inspect(source, request, false);
+    doReturn("Verified installed files").when(operations).execute(source, request, install);
+    when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", "INSTALL_MAVEN")));
+    run(next(""));
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final String text = store.inputQuestions().list(id, round.id()).getFirst().question();
+    assertThat(text).contains("3.9.11", "https://repo.maven.apache.org/", "Administrator",
+        "all users");
+    assertThatThrownBy(() -> review(store, id, MaintenanceApproval.Decision.APPROVE, ""))
+        .isInstanceOf(IllegalArgumentException.class);
+    verify(operations, never()).execute(any(), any(), any());
+    final MaintenanceApproval.Review authorized = new MaintenanceApproval.Review(
+        round.ticketVersion(), round.id(), MaintenanceApproval.digest(text),
+        MaintenanceApproval.Decision.APPROVE, "", false, true);
+    approvals.decide(store, id, source, authorized);
+    assertThatThrownBy(() -> approvals.decide(store, id, source, authorized))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    when(harness.start(any())).thenReturn(confirm(round.originatingExchange().orElseThrow()),
+        completed("""
+            {"outcome":"verified","evidence":"Confirmed installation."}
+            """));
+    run(next(""));
+    run(next(""));
+    verify(operations).execute(source, request, install);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void maintenanceBlocksConflictingWorkersAcrossBoards() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    final TicketId other = implementationTicket(tickets.forBoard(secondBoard()));
+    final CountDownLatch finish = new CountDownLatch(1);
+    when(harness.start(any())).thenAnswer(call -> {
+      finish.await(10, TimeUnit.SECONDS);
+      return completed(PLAN);
+    });
+    final TicketWorkers workers = new TicketWorkers(workflow, admission);
+    final List<TicketWorkCandidate> candidates = queue.scan(settings.loadScheduling(),
+        Instant.now(), key -> false);
+    try {
+      assertThat(workers.start(candidates.stream().filter(c -> c.ticket().id().equals(id))
+          .findFirst().orElseThrow())).isTrue();
+      assertThat(workers.start(candidates.stream().filter(c -> c.ticket().id().equals(other))
+          .findFirst().orElseThrow())).isFalse();
+    } finally {
+      finish.countDown();
+      workers.beginDrain();
+      workers.awaitIdle();
+    }
+    assertThat(store.input().current(id)).isPresent();
+  }
+
+  @Test
+  void maintenanceRejectsStalePrivilegesAndGenericInterviewAnswers() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    when(harness.start(any())).thenReturn(completed(PLAN));
+    run(next(""));
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final String text = store.inputQuestions().list(id, round.id()).getFirst().question();
+    final Path source = boards.sourceCheckoutDirectory(board);
+    assertThatThrownBy(() -> store.input().answer(id, round.ticketVersion(), round.id(), "APPROVE"))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> approvals.decide(store, id, source, new MaintenanceApproval.Review(
+        round.ticketVersion(), round.id(), MaintenanceApproval.digest(text),
+        MaintenanceApproval.Decision.APPROVE, "", false, true)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> approvals.decide(store, id, source, new MaintenanceApproval.Review(
+        round.ticketVersion(), round.id(), "stale", MaintenanceApproval.Decision.APPROVE, "",
+        false, false))).isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(eligible()).isEmpty();
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(confirm(UUID.randomUUID()));
+    run(next(""));
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+  }
+
+  @Test
+  void importedApprovalCannotExecuteAndRejectionArchives() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = maintenance(store, new Maintenance(Maintenance.Scope.READ_ONLY, ""));
+    when(harness.start(any())).thenReturn(completed(PLAN));
+    run(next(""));
+    review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    final TicketGitRepoStorage copy = reopened();
+    final TicketWorkCandidate queued = next("");
+    run(new TicketWorkCandidate(board, copy, copy.metadata(id), queued.tier(), queued.cutoff(),
+        Instant.MAX));
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN);
+    run(next(""));
+    review(store, id, MaintenanceApproval.Decision.REJECT, "No longer needed");
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.prompts().history(id)).hasSize(2);
+  }
+
+  private static TicketId maintenance(TicketGitRepoStorage store, Maintenance request) {
+    final TicketDraft draft = new TicketDraft("Inspection", "Inspect the backup",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder()
+        .maintenance(Optional.of(request)).build();
+    return store.register(draft, List.of(), List.of("Verified"), List.of(), "Tester", List.of(),
+        Optional.empty(), List.of()).id();
+  }
+
+  private UUID review(TicketGitRepoStorage store, TicketId id, MaintenanceApproval.Decision choice,
+      String feedback) throws IOException {
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final String text = store.inputQuestions().list(id, round.id()).getFirst().question();
+    final MaintenanceApproval.Review review = new MaintenanceApproval.Review(round.ticketVersion(),
+        round.id(), MaintenanceApproval.digest(text), choice, feedback,
+        text.contains("DELETE_FILE"), false);
+    approvals.decide(store, id, boards.sourceCheckoutDirectory(board), review);
+    return round.originatingExchange().orElseThrow();
+  }
+
+  private static HarnessRun confirm(UUID plan) {
+    return completed("""
+        {"outcome":"confirmed","planId":"%s"}
+        """.formatted(plan));
   }
 
   @Test

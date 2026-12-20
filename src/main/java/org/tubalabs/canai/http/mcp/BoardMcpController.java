@@ -8,11 +8,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.http.LocalRequest;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @RestController
@@ -34,7 +32,7 @@ final class BoardMcpController {
   @PostMapping(McpEndpoint.BOARD_PATH + "{boardId}")
   void serve(@PathVariable String boardId, HttpServletRequest request, HttpServletResponse response)
       throws IOException, ServletException {
-    final Optional<Scope> scope = local(request)
+    final Optional<Scope> scope = LocalRequest.direct(request)
         ? access.authorize(boardId, request.getHeader("Authorization")) : Optional.empty();
     response.setHeader("Cache-Control", "no-store");
     if (scope.isEmpty()) {
@@ -49,19 +47,6 @@ final class BoardMcpController {
 
   static Optional<Scope> scope(McpTransportContext context) {
     return context.get(SCOPE) instanceof Scope scope ? Optional.of(scope) : Optional.empty();
-  }
-
-  private static boolean local(HttpServletRequest request) {
-    final String host = request.getHeader("Host");
-    final String origin = request.getHeader("Origin");
-    final String port = ":" + request.getLocalPort();
-    return Set.of("127.0.0.1", "::1", "0:0:0:0:0:0:0:1").contains(request.getRemoteAddr())
-        && host != null && Set.of("127.0.0.1" + port, "localhost" + port, "[::1]" + port)
-            .contains(host.toLowerCase(Locale.ROOT))
-        && (origin == null || origin.equals("http://" + host))
-        && Collections.list(request.getHeaderNames()).stream().noneMatch(name ->
-            name.equalsIgnoreCase("Forwarded")
-                || name.toLowerCase(Locale.ROOT).startsWith("x-forwarded-"));
   }
 
   private Endpoint create(BoardBaseDbo board) {

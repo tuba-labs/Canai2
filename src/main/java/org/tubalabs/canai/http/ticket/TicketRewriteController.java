@@ -109,7 +109,7 @@ class TicketRewriteController {
       final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
       final Optional<TicketDbo> current = key == null
           ? Optional.empty() : store.tickets().find(key)
-              .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION);
+              .filter(ticket -> ticket.type() != TicketType.RELEASE_CANDIDATE);
       if (key != null && current.isEmpty()) {
         return ResponseEntity.notFound().build();
       }

@@ -4,7 +4,7 @@
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page ticket-registration"
-      th:attr="aria-label=${editorTicket == null ? 'Implementation ticket registration' : editorTicket.title}">
+      th:attr="aria-label=${editorTicket == null ? 'Ticket registration' : editorTicket.title}">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <p class="ticket-card-meta ticket-editor-id" th:if="${suggestion != null}">
     <a th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${suggestion.investigation})}">Source investigation</a>
@@ -30,7 +30,12 @@
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
   <th:block th:if="${feedback != null && feedback.current != null}">
-    <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
+    <th:block th:if="${planDigest != null}">
+      <section th:replace="~{fragments/maintenance :: review}"></section>
+    </th:block>
+    <th:block th:unless="${planDigest != null}">
+      <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
+    </th:block>
   </th:block>
   <th:block th:if="${feedback != null}">
     <th:block th:if="${feedback.invalidReply != null && !feedback.invalidReply.archived}">
@@ -39,6 +44,9 @@
     <section th:replace="~{fragments/repair :: history(${feedback.repair})}"></section>
     <section th:replace="~{fragments/ticket-feedback :: executionError}"></section>
     <section th:replace="~{fragments/ticket-feedback :: cancellation}"></section>
+  </th:block>
+  <th:block th:if="${maintenanceEvents != null && !maintenanceEvents.isEmpty()}">
+    <section th:replace="~{fragments/maintenance :: history}"></section>
   </th:block>
   <div id="ticket-dependencies" class="ticket-notice ticket-blockers" th:if="${dependencyDecision != null && !dependencyDecision.allowed()}">
     <span th:text="${dependencyDecision.reason}"></span>
@@ -77,6 +85,7 @@
     <div class="ticket-editor-layout">
       <fieldset class="ticket-editor-main ticket-editor-fields" th:disabled="${writeProtected == true}">
         <div class="settings-group ticket-fields">
+          <div th:replace="~{fragments/maintenance :: settings}"></div>
           <div class="settings-row" th:with="invalid=${#fields.hasErrors('title')}">
             <label class="settings-label" for="ticket-title">Title</label>
             <div class="settings-control ticket-wide-control">
@@ -339,8 +348,8 @@
               </div>
             </div>
             <p class="settings-note" role="status" data-match-count></p>
-            <p class="settings-note">Ready tickets wait until every prerequisite reaches Manual test
-              on the testing branch. A failed test blocks new work.</p>
+            <p class="settings-note">Ready tickets wait for verified changes on testing and accepted
+              maintenance. A failed test blocks new work.</p>
           </div>
         </div>
       </div>
@@ -349,7 +358,8 @@
              th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">
       <summary>Technicals</summary>
       <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
-      <div class="settings-row" th:with="invalid=${#fields.hasErrors('branchSuffix')}">
+      <div class="settings-row" data-implementation-only th:hidden="${form.ticketType == 'MAINTENANCE'}"
+           th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
           <th:block th:unless="${writeProtected}">
@@ -390,7 +400,7 @@
             <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
             Mark ready
           </label>
-          <label class="settings-toggle">
+          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType == 'MAINTENANCE'}">
             <input type="checkbox" name="skipDesign" value="true"
                    th:checked="${form.skipDesign == 'true'}">
             Skip design
@@ -444,6 +454,7 @@
 <script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/knowledge-editor.js}" th:if="${productReviews != null}"></script>
 <script type="module" th:src="@{/ticket-dependencies.js}" th:unless="${writeProtected}"></script>
+<script type="module" th:src="@{/ticket-maintenance.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>

@@ -90,6 +90,10 @@ class BoardTicketEngine implements TicketWorkerActivity {
     while (slots > 0 && !waiting.isEmpty()) {
       final TicketWorkCandidate candidate =
           TicketWorkOrder.next(waiting, afterBoard).orElseThrow();
+      // Drain occupied slots once maintenance wins priority so incoming work cannot starve it.
+      if (candidate.ticket().maintenance().isPresent() && workers.activeCount() > 0) {
+        return;
+      }
       waiting.remove(candidate);
       if (workers.start(candidate)) {
         slots--;

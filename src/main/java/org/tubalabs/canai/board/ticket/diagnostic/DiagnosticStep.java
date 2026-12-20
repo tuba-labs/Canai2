@@ -9,6 +9,9 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 enum DiagnosticStep {
+  MAINTENANCE("Canai inspects and verifies maintenance with read-only agents.",
+      "retry the read-only step. A consumed approval requires a new plan.",
+      "Review the recorded operations before approving any further changes."),
   DESIGN("Canai asks the AI for a design before implementation.",
       "request a new design reply.",
       "The ticket is saved. Canai has not accepted a design from this attempt."),
@@ -38,6 +41,7 @@ enum DiagnosticStep {
       return RELEASE;
     }
     return switch (ticket.ticketSubState().orElseThrow().name()) {
+      case "MAINTENANCE_PLAN", "MAINTENANCE_EXECUTE", "MAINTENANCE_VERIFY" -> MAINTENANCE;
       case "DESIGNING" -> DESIGN;
       case "IMPLEMENTING" -> IMPLEMENTATION;
       case "MERGING" -> MERGE;

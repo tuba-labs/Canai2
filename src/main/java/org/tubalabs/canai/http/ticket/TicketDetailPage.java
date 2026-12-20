@@ -6,6 +6,7 @@ import static java.util.stream.Collectors.toMap;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -21,6 +22,7 @@ import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
@@ -43,6 +45,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 import org.tubalabs.canai.http.TicketRepairView;
@@ -88,8 +91,22 @@ class TicketDetailPage {
             }
           }
         });
+    if (ticket.maintenance().isPresent() && snapshot.feedback() != null) {
+      final Round round = snapshot.feedback().current();
+      if (round != null && round.header().maintenanceReview()) {
+        view.addObject("reviewScope", round.header().maintenanceScope().orElseThrow().name());
+        view.addObject("planDigest",
+            MaintenanceApproval.digest(round.questions().getFirst().question()));
+      }
+      view.addObject("maintenanceEvents", store.maintenanceEvents().list(key).stream()
+          .sorted(Comparator.comparingLong(MaintenanceEventDbo::version)).toList());
+      view.addObject("canAcceptMaintenance", !snapshot.feedback().goals().isEmpty()
+          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
+    }
     if (ticket.status() == TicketStatus.TEST) {
-      reviews.ticketReviews(view, board, key);
+      if (ticket.maintenance().isEmpty()) {
+        reviews.ticketReviews(view, board, key);
+      }
       view.addObject("failedTest", snapshot.feedback() != null
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
       store.merges().find(key, TicketMergeDbo.key(key))
@@ -211,6 +228,11 @@ class TicketDetailPage {
   }
 
   record TestGoal(TicketTestableGoalDbo goal, TicketTestableGoalTestDbo result) {
+    boolean passed() {
+      return result != null && result.result() == TicketTestableGoalTestDbo.TestResult.PASSED
+          && goal.text().equals(result.testedGoalText());
+    }
+
     boolean failed() {
       return result != null && result.result() == TicketTestableGoalTestDbo.TestResult.FAILED
           && goal.text().equals(result.testedGoalText());

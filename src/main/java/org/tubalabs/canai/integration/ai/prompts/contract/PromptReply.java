@@ -23,6 +23,16 @@ public sealed interface PromptReply {
     }
   }
 
+  record MaintenancePlan(String outcome, String operation, String inspection,
+                         String effects, String verification) implements PromptReply {
+  }
+
+  record MaintenanceExecution(String outcome, String planId) implements PromptReply {
+  }
+
+  record MaintenanceVerification(String outcome, String evidence) implements PromptReply {
+  }
+
   record Fact(String fact) implements PromptReply {
   }
 

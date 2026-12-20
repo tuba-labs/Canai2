@@ -22,10 +22,12 @@ public record TicketDraft(
     @NonNull String branchSuffix,
     Optional<TicketId> candidateId,
     Optional<ReleaseCandidate> releaseCandidate,
-    Optional<Instant> releaseTagSuggestedAt) {
+    Optional<Instant> releaseTagSuggestedAt,
+    Optional<Maintenance> maintenance) {
 
   public TicketDraft {
     candidateId = Objects.requireNonNullElse(candidateId, Optional.empty());
+    maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
     releaseTagSuggestedAt = Objects.requireNonNullElse(releaseTagSuggestedAt, Optional.empty());
   }
@@ -34,7 +36,7 @@ public record TicketDraft(
       EngineChoice designEngine, EngineChoice implementationEngine, String branchSuffix,
       Optional<TicketId> candidateId) {
     this(title, text, priority, ready, false, designEngine, implementationEngine, branchSuffix,
-        candidateId, Optional.empty(), Optional.empty());
+        candidateId, Optional.empty(), Optional.empty(), Optional.empty());
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
@@ -54,10 +56,14 @@ public record TicketDraft(
         .equals(ReleaseCandidate.suggestTag(openedAt, candidateId))
         ? Optional.of(openedAt) : Optional.empty();
     return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, false, design,
-        implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt);
+        implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt,
+        Optional.empty());
   }
 
   public TicketType type() {
+    if (maintenance.isPresent()) {
+      return TicketType.MAINTENANCE;
+    }
     return releaseCandidate.isPresent() ? TicketType.RELEASE_CANDIDATE : TicketType.IMPLEMENTATION;
   }
 
@@ -68,6 +74,6 @@ public record TicketDraft(
     return new TicketDbo(id, 1, release.map(ReleaseCandidate::title).orElse(title), text, priority,
         TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, skipDesign,
         created, Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix), type(),
-        release);
+        release, maintenance);
   }
 }

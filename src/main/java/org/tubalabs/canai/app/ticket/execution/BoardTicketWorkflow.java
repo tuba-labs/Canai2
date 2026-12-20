@@ -23,6 +23,7 @@ class BoardTicketWorkflow {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
   private final BoardBaseService boards;
+  private final TicketMaintenance maintenance;
   private final TicketDesign design;
   private final TicketImplementation implementation;
   private final BoardTicketCancellation cancellation;
@@ -71,7 +72,9 @@ class BoardTicketWorkflow {
       checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
           expected.status() == TicketStatus.TODO) : Optional.empty();
     }
-    if (ticket.ticketSubState().filter(step -> step == STEPS.CANCELING).isPresent()) {
+    if (ticket.maintenance().isPresent()) {
+      maintenance.run(execution, board, ticket);
+    } else if (ticket.ticketSubState().filter(step -> step == STEPS.CANCELING).isPresent()) {
       cancellation.process(execution, board);
     } else if (ticket.ticketSubState().filter(step -> step == STEPS.PREPARING_RELEASE
         || step == STEPS.RELEASING || step == STEPS.ARCHIVING).isPresent()) {

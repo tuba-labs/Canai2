@@ -15,6 +15,22 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 record DependencyEvidence(TicketGitRepoStorage store) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
+  void requireAccepted(TicketId id) {
+    store.readConsistently(id, () -> {
+      final TicketMetadata ticket = store.metadata(id);
+      if (ticket.status() != TicketStatus.DONE) {
+        final boolean attention = store.blocker(id).isPresent()
+            || ManualTestResults.read(store, ticket).failed();
+        throw new Waiting(id, "waiting for maintenance verification and acceptance.", attention);
+      }
+      final Closure closure = TicketLifecycle.read(store, ticket).closure();
+      if (closure != Closure.COMPLETED) {
+        throw new Waiting(id, "maintenance canceled or acceptance evidence missing.");
+      }
+      return true;
+    });
+  }
+
   TicketMergeDbo checkpoint(TicketId id) {
     return store.readConsistently(id, () -> {
       final TicketMetadata ticket = store.metadata(id);

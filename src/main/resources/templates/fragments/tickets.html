@@ -78,7 +78,7 @@
                retry=${stage == 'RUNNING' && dependency == null ? mergeRetries?.get(ticket.id) : null},
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
-                   ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
+                   ? #strings.capitalize(#strings.toLowerCase(#strings.replace(ticket.ticketSubState.get().name(), '_', ' '))) : null}"
       th:attr="data-board-card=${ticket.id.value},
                data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)},
                data-ticket-id=${manual || attention != null ? ticket.id.value : null},
@@ -87,6 +87,7 @@
     <header class="ticket-card-header">
       <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
              th:text="${manual ? ticket.id.value + ' · ' + ticket.title : ticket.title}"></a></h3>
+      <span class="ticket-card-meta" th:if="${ticket.maintenance.isPresent()}">Maintenance</span>
       <span class="manual-cost" th:if="${manual}"
             th:title="${card == null ? 'Estimate unavailable' : card.tooltip}"
             th:text="${card == null ? '—' : card.cost}"></span>
@@ -120,7 +121,7 @@
            th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})} + '#' + ${attention.anchor}"
            th:text="${attention.action}"></a>
         <a class="ticket-cancel-link"
-           th:if="${ticket.responseVersion == 0 && attention.cancelReference.isPresent()}"
+           th:if="${ticket.responseVersion == 0 && ticket.maintenance.isEmpty() && attention.cancelReference.isPresent()}"
            th:href="@{/r/{id}/tickets/{key}#cancel-ticket(id=${board.id},key=${ticket.id.value})}">
           Cancel ticket
         </a>

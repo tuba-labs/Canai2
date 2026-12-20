@@ -43,6 +43,8 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionService;
 import org.tubalabs.canai.board.ticket.input.TicketInputService;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
@@ -81,6 +83,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -135,6 +138,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileTicketDeletion deletion;
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
+  private final ChildRecords<MaintenanceEventDbo> maintenanceEvents;
   private final ChildRecords<TicketMergeDbo> merges;
   private final TicketRefreshes refreshes;
   private final TicketRepairs repairs;
@@ -178,6 +182,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     core = new FileTickets(board, ids, batches,
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
+    maintenanceEvents = new ChildRecords<>(board, documents.maintenanceEvents());
     merges = new ChildRecords<>(board, documents.merges());
     refreshes = new TicketRefreshes(new ChildRecords<>(board, documents.checkoutRefreshes()));
     reportImages = new ReportImages(new ChildRecords<>(board, documents.reportImages()));
@@ -526,6 +531,46 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .filter(merge -> merge.verified().isPresent());
   }
 
+  public TicketDbo decideMaintenance(TicketDbo next, UUID round, MaintenanceEventDbo.Phase phase,
+      String answer) {
+    return board.at(next.id(), directory -> {
+      final TicketInputDbo review = input.current(next.id())
+          .filter(item -> item.maintenanceReview() && item.id().equals(round)
+              && item.ticketVersion() == next.version() && !item.readyToResume())
+          .orElseThrow(() -> new TicketOptimisticLockingException("Plan review changed."));
+      final TicketInputQuestionDbo question = inputQuestions.list(next.id(), round).getFirst();
+      return saveMaintenance(next, review.originatingExchange().orElseThrow(), phase, answer,
+          (saved, write) -> {
+            final TicketInputDbo resumed = review.toBuilder().ticketVersion(saved.version())
+                .state(TicketInputDbo.State.RESUMED).resumedAt(Optional.of(board.now())).build();
+            final TicketWrite.Staged header =
+                write.child(documents.interviewRounds().folder(), round);
+            documents.interviewRounds().stage(header, resumed, Optional.of(review));
+            final Path folder = directory.resolve(documents.interviewRounds().folder())
+                .resolve(round.toString()).resolve(documents.interviewQuestions().folder())
+                .resolve(question.id().toString());
+            documents.interviewQuestions().stage(write.at(folder),
+                question.toBuilder().answer(Optional.of(answer)).build(), Optional.of(question));
+          });
+    });
+  }
+
+  public TicketDbo advanceMaintenance(TicketDbo next, UUID plan,
+      MaintenanceEventDbo.Phase phase, String detail) {
+    return saveMaintenance(next, plan, phase, detail, (ticket, write) -> {});
+  }
+
+  private TicketDbo saveMaintenance(TicketDbo next, UUID plan, MaintenanceEventDbo.Phase phase,
+      String detail, FileTickets.InitialChildren related) {
+    next.maintenance().orElseThrow();
+    return core.saveWithChildren(next, (saved, write) -> {
+      final MaintenanceEventDbo event = new MaintenanceEventDbo(saved.id(), UUID.randomUUID(),
+          plan, saved.version(), saved.responseVersion(), board.now(), phase, detail);
+      maintenanceEvents.stage(write, event, Optional.empty());
+      related.stage(saved, write);
+    });
+  }
+
   public TicketDbo beginManualTest(TicketDbo current) {
     final TicketId id = current.id();
     final TicketMergeDbo verified = merges.find(id, TicketMergeDbo.key(id))
@@ -588,7 +633,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       throw new IllegalArgumentException("Promoted tickets must start unready.");
     }
     if (draft.releaseCandidate().isPresent() && !dependsOn.isEmpty()) {
-      throw new IllegalArgumentException("Only implementation tickets support Depends on.");
+      throw new IllegalArgumentException("Release candidates cannot have prerequisites.");
     }
     synchronized (dependencies) {
       return core.createTicket(draft, (ticket, write) -> {

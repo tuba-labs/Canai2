@@ -39,7 +39,7 @@ final class TicketPromptFacts {
       case "type" -> NODES.textNode(type().name());
       case "releaseCandidate" -> PromptYaml.YAML.valueToTree(
           draft == null ? header().releaseCandidate() : draft.releaseCandidate());
-      case "branchName" -> type() == TicketType.RELEASE_CANDIDATE
+      case "branchName" -> type() != TicketType.IMPLEMENTATION
           ? NODES.nullNode() : NODES.textNode(branchName());
       case "createdAgo" -> store != null
           ? NODES.textNode(PromptYaml.age(header().created(), now)) : NODES.nullNode();

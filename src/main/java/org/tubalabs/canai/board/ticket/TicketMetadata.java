@@ -30,13 +30,16 @@ public record TicketMetadata(
     int responseVersion,
     String branchName,
     TicketType type,
-    Optional<ReleaseCandidate> releaseCandidate) {
+    Optional<ReleaseCandidate> releaseCandidate,
+    Optional<Maintenance> maintenance) {
 
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
     TicketFields.release(type, releaseCandidate, branchName);
+    TicketFields.maintenance(type, maintenance, branchName, skipDesign, ticketSubState);
     TicketFields.core(title, version, responseVersion, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine);
     if ((status == TicketStatus.DONE) != completed.isPresent()
@@ -48,6 +51,6 @@ public record TicketMetadata(
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, created,
-        completed, responseVersion, branchName, type, releaseCandidate);
+        completed, responseVersion, branchName, type, releaseCandidate, maintenance);
   }
 }

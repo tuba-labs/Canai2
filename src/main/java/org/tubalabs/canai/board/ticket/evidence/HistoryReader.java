@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Cancellation;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Checkpoint;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Delivery;
+import org.tubalabs.canai.board.ticket.evidence.TicketHistory.MaintenanceEvent;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Member;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Refresh;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Release;
@@ -28,7 +29,7 @@ final class HistoryReader {
 
   TicketHistory read(TicketId id) {
     final Snapshot origin = snapshot(id);
-    if (origin.testing().isEmpty()) {
+    if (origin.testing().isEmpty() || origin.lifecycle().ticket().maintenance().isPresent()) {
       return origin.view(List.of(), false);
     }
 
@@ -76,12 +77,17 @@ final class HistoryReader {
           .map(item -> new Refresh(item.ticketVersion(), item.automatic(), item.testing(),
               EvidenceText.safe(item.requirements()), item.started(), item.finished(),
               item.outcome())).toList();
-      return new Snapshot(lifecycle, testing, members, refreshes);
+      final List<MaintenanceEvent> maintenance = lifecycle.ticket().maintenance().isEmpty()
+          ? List.of() : store.maintenanceEvents().list(id).stream()
+              .map(item -> new MaintenanceEvent(item.planId(), item.version(), item.iteration(),
+                  item.time(), item.phase(), EvidenceText.safe(item.detail())))
+              .sorted(Comparator.comparingLong(MaintenanceEvent::version)).toList();
+      return new Snapshot(lifecycle, testing, members, refreshes, maintenance);
     });
   }
 
   private record Snapshot(TicketLifecycle lifecycle, List<Tested> testing, List<Member> members,
-                          List<Refresh> refreshes) {
+                          List<Refresh> refreshes, List<MaintenanceEvent> maintenance) {
     TicketHistory view(List<Release> releases, boolean incomplete) {
       final Closure closure = lifecycle.closure();
       final List<Release> current = releases.stream().filter(Release::accepted)
@@ -96,7 +102,7 @@ final class HistoryReader {
           lifecycle.cancellations().stream().map(job -> new Cancellation(job.ticketVersion(),
               job.state(), job.stoppedStep(), job.requestedAt())).toList(),
           lifecycle.merge().map(Checkpoint::from), testing, members, releases, incomplete,
-          refreshes);
+          refreshes, maintenance);
     }
   }
 }

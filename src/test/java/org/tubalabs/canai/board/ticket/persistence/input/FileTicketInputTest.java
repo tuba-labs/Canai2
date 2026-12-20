@@ -39,6 +39,19 @@ class FileTicketInputTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void readsRoundsWrittenBeforeMaintenanceWithoutRewritingThem() throws IOException {
+    final TicketInputDbo first = ask("Which format?");
+    final Path header = active(ticket).resolve("input").resolve(first.id().toString())
+        .resolve("metadata.yml");
+    final String old = Files.readString(header).replaceAll("(?m)^maintenanceScope:.*$", "");
+    assertThat(old).doesNotContain("maintenanceScope");
+    Files.writeString(header, old);
+    open();
+    assertThat(store.input().current(ticket)).contains(first);
+    assertThat(Files.readString(header)).isEqualTo(old);
+  }
+
+  @Test
   void keepsOrderedPairsAndRoundHistoryAcrossFollowupsRestartAndArchive() throws IOException {
     final String question = "Which format?\r\n\nInclude an example.\n";
     final TicketInputDbo first = ask(question, "Who receives it?");

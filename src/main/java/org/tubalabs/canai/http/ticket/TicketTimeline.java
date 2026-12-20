@@ -74,6 +74,9 @@ final class TicketTimeline {
 
   static String step(TicketSubState step) {
     return switch (step.name()) {
+      case "MAINTENANCE_PLAN" -> "Planning maintenance";
+      case "MAINTENANCE_EXECUTE" -> "Performing maintenance";
+      case "MAINTENANCE_VERIFY" -> "Verifying maintenance";
       case "DESIGNING" -> "Designing";
       case "IMPLEMENTING" -> "Implementing";
       case "MERGING" -> "Merging";

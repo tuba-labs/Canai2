@@ -21,11 +21,14 @@ final class TicketWorkEligibility {
 
   static boolean canInspect(TicketMetadata ticket) {
     return ticket.status() == TicketStatus.RUNNING
-        || (ticket.type() == TicketType.IMPLEMENTATION && ticket.status() == TicketStatus.TODO
+        || (ticket.type() != TicketType.RELEASE_CANDIDATE && ticket.status() == TicketStatus.TODO
             && ticket.ready());
   }
 
   static boolean needsWorkspace(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.MAINTENANCE) {
+      return false;
+    }
     return ticket.status() == TicketStatus.TODO || ticket.ticketSubState()
         .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING).isPresent();
   }
@@ -36,14 +39,18 @@ final class TicketWorkEligibility {
   }
 
   static TicketSubState initialStep(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.MAINTENANCE) {
+      return STEPS.MAINTENANCE_PLAN;
+    }
     return ticket.skipDesign() ? STEPS.IMPLEMENTING : STEPS.DESIGNING;
   }
 
   static boolean canContinue(TicketMetadata ticket, TicketSubState step, Set<String> available) {
-    if (step == STEPS.DESIGNING) {
+    if (step == STEPS.DESIGNING || step == STEPS.MAINTENANCE_PLAN) {
       return available.contains(ticket.suggestedDesignEngine().harness());
     }
-    return step == STEPS.IMPLEMENTING
+    return (step == STEPS.IMPLEMENTING || step == STEPS.MAINTENANCE_EXECUTE
+        || step == STEPS.MAINTENANCE_VERIFY)
         && available.contains(ticket.suggestedImplementationEngine().harness());
   }
 
