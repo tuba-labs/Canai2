@@ -6,8 +6,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 /**
@@ -17,20 +18,21 @@ public final class TicketTransactions {
   private final TicketFiles files;
   private final Clock clock;
   private final Path work;
-  private final Consumer<TicketId> invalidate;
+  private final BiConsumer<TicketId, Optional<Path>> published;
 
   public TicketTransactions(TicketFiles files) {
     this(files, Clock.systemUTC());
   }
 
   public TicketTransactions(TicketFiles files, Clock clock) {
-    this(files, clock, id -> {});
+    this(files, clock, (id, path) -> {});
   }
 
-  public TicketTransactions(TicketFiles files, Clock clock, Consumer<TicketId> invalidate) {
+  public TicketTransactions(TicketFiles files, Clock clock,
+      BiConsumer<TicketId, Optional<Path>> published) {
     this.files = files;
     this.clock = clock;
-    this.invalidate = invalidate;
+    this.published = published;
     work = files.root().resolve(".ticket-work");
   }
 
@@ -44,11 +46,9 @@ public final class TicketTransactions {
 
   public TicketWrite begin(TicketId id, Path entity) throws IOException {
     files.requireTicketPath(id, entity);
-    // The writer owns the exclusive lock. A cache miss waits for publication or recovery.
-    invalidate.accept(id);
     files.prepareIgnoredDirectory(work);
     final Path pending = Files.createDirectory(pending(id));
-    return new TicketWrite(files, id, pending, entity, clock);
+    return new TicketWrite(files, id, pending, entity, clock, published);
   }
 
   /**

@@ -752,6 +752,42 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void discordValidatesMergedAccessAndNeverEchoesIt(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings) throws Exception {
+    final String path = "/settings/notifications";
+    final UUID id = UUID.randomUUID();
+    final String channel = "987654321012345678";
+    final String credential = "sensitive-bot-token";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("Discord", "Channel ID",
+        "Bot token", "Copy Channel ID");
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("destination", id.toString())
+            .param("provider", "Discord").param("name", "Announcements")
+            .param("address", "wrong-channel").param("credential", credential))
+        .andExpect(status().isBadRequest()).andExpect(content().string(containsString("channel ID")))
+        .andExpect(content().string(not(containsString(credential))))
+        .andExpect(content().string(not(containsString("wrong-channel"))));
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("destination", id.toString())
+            .param("provider", "Discord").param("name", "Announcements").param("address", channel))
+        .andExpect(status().isBadRequest()).andExpect(content().string(containsString("bot token")));
+    assertThat(settings.target("", id)).isEmpty();
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("destination", id.toString())
+            .param("provider", "Discord").param("name", "Announcements")
+            .param("address", channel).param("credential", credential))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final UUID revision = settings.target("", id).orElseThrow().revision();
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("destination", id.toString())
+            .param("revision", revision.toString()).param("provider", "Discord")
+            .param("name", "Announcements").param("enabled", "on").param("publication", "on"))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    assertThat(settings.target("", id).orElseThrow().access().credential()).isEqualTo(credential);
+    final String html = mvc.perform(get(path).param("edit", id.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Announcements", "Send test").doesNotContain(channel, credential);
+    settings.remove("", id, settings.target("", id).orElseThrow().revision());
+  }
+
+  @Test
   void notificationsUseLocalPrivateSettingsAndExplicitBoardOverrides(@Autowired MockMvc mvc,
       @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
       throws Exception {
@@ -788,9 +824,74 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, boardPath).param("choice", "TEST").param("destination", id.toString())
             .param("revision", local.revision().toString()))
         .andExpect(status().is3xxRedirection());
-    assertThat(problems.testStatus("team", id)).isEqualTo("Test queued");
+    assertThat(problems.testStatus("team", local)).isEqualTo("Test queued");
     assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
     assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
+  }
+
+  @Test
+  void slackSettingsValidatePrivatelyAndTestTheSavedDestination(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
+      throws Exception {
+    final String path = "/settings/notifications";
+    final UUID id = UUID.randomUUID();
+    final String token = "xoxb-private-fixture";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("Slack", "chat:write",
+        "Channel ID", "Bot User OAuth Token", "No history access");
+    final MvcResult invalid = mvc.perform(submit(page, path)
+            .param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Slack news").param("provider", "Slack")
+            .param("address", "#private").param("credential", token))
+        .andExpect(redirectedUrl(path)).andReturn();
+    assertThat(invalid.getFlashMap().toString()).contains("channel ID")
+        .doesNotContain("#private", token);
+    assertThat(settings.target("", id)).isEmpty();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Slack news").param("provider", "Slack").param("approval", "on")
+            .param("address", "CNEWS").param("credential", token))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final UUID revision = settings.target("", id).orElseThrow().revision();
+    try {
+      final String html = mvc.perform(get(path).param("edit", id.toString()))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+      assertThat(html).contains("Slack news", "Send test", "Disabled")
+          .doesNotContain(token, "CNEWS");
+      mvc.perform(submit(page, path).param("choice", "TEST").param("destination", id.toString())
+              .param("revision", revision.toString()))
+          .andExpect(redirectedUrl(path + "?edit=" + id));
+      assertThat(problems.testStatus("", id)).isEqualTo("Test queued");
+    } finally {
+      settings.remove("", id, revision);
+    }
+  }
+
+  @Test
+  void matrixRequiresCompletePrivateRouteAndHidesItOnReopen(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings) throws Exception {
+    final String path = "/settings/notifications";
+    final UUID id = UUID.randomUUID();
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Matrix news").param("provider", "Matrix")
+            .param("homeserver", "http://example.org"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.target("", id)).isEmpty();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Matrix news").param("provider", "Matrix")
+            .param("homeserver", "https://private.test").param("sender", "@bot:private.test")
+            .param("device", "BOT123").param("room", "!room:private.test")
+            .param("credential", "ignored-secret"))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final NotificationSettings.Target target = settings.target("", id).orElseThrow();
+    assertThat(target.access().credential()).isEmpty();
+    assertThat(target.access().address()).contains("!room:private.test");
+    final String html = mvc.perform(get(path).param("edit", id.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Matrix news", "Connection untested", "Homeserver URL", "Room ID")
+        .doesNotContain("private.test", "BOT123", "ignored-secret");
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "REMOVE")
+        .param("revision", target.revision().toString())).andExpect(redirectedUrl(path));
   }
 
   @Test

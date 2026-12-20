@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +32,10 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +54,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -59,6 +65,7 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -731,6 +738,44 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void pollsAndOpensHistoryUnderTheSynchronizationLocks(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
+      @Autowired BoardMemoryManager knowledge) throws Exception {
+    registerBoard("locked", "Locked", true);
+    final BoardBaseDbo board = boards.find("locked").orElseThrow();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = manualTicket(store, "Available while synchronizing");
+    final String path = "/r/locked/";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get(path).session(session))
+        .andExpect(status().isOk()).andReturn();
+    final Object revision = initial.getModelAndView().getModel().get("boardRevision");
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      synchronized (store.dependencies()) {
+        synchronized (knowledge.suggestionsForBoard(board)) {
+          synchronized (knowledge.forBoard(board)) {
+            assertThat(store.checkpoint(() -> {
+              final Future<?> request = pool.submit(() -> {
+                mvc.perform(get(path).session(session).header("X-Canai-Board-Revision", revision))
+                    .andExpect(status().isNoContent());
+                mvc.perform(get(path + "tickets/" + ticket.id())).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Available while synchronizing")));
+                return null;
+              });
+              try {
+                request.get(4, TimeUnit.SECONDS);
+              } catch (final Exception e) {
+                throw new AssertionError(e);
+              }
+              return true;
+            })).isTrue();
+          }
+        }
+      }
+    }
+  }
+
+  @Test
   void pollsOnlyChangedCardsIncludingGoalResponsesAndRemovals(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("changes", "Changes", true);
@@ -988,6 +1033,7 @@ class TicketRegistrationControllerTest {
     legacy.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "reply",
         request.timestamp(), Optional.empty(),
         Optional.of(new TokenUsage(1, OptionalLong.empty(), 0)), Optional.empty()));
+    store.reconcileActive();
     final String rows = mvc.perform(get("/r/legacy-price/tickets/" + id + "/ai-history"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(rows).contains("Retrospective estimate at current rates", "1 input",
@@ -1377,7 +1423,8 @@ class TicketRegistrationControllerTest {
   @Test
   void pollsCheckoutAttentionAndRevalidatesRefreshWithoutEditingTheTicket(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
-      @Autowired BoardSettingsManager settings) throws Exception {
+      @Autowired BoardSettingsManager settings, @Autowired DependencyGate dependencies)
+      throws Exception {
     registerBoard("checkout", "Development", true);
     final BoardBaseDbo board = boards.find("checkout").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
@@ -1403,7 +1450,8 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     when(sync.refresh(any(), any(), eq("test"), eq("main")))
         .thenReturn(new GitBranchSync.Heads(Optional.of(tip), Optional.of(before)));
-    when(merges.retains(any(), eq(tip), eq(before), eq(tip))).thenReturn(true);
+    when(merges.retains(any(), eq(tip), eq(before), eq(tip)))
+        .thenThrow(new GitCheckoutException("Cannot verify prerequisite"));
     when(workspace.pins(any(), any(), any(), any()))
         .thenReturn(List.of(new GitTicketWorkspace.Pin(runtime, before)));
     when(merges.inspect(any(), any(), any(), any())).thenReturn(GitMerges.Membership.OUTDATED);
@@ -1412,11 +1460,23 @@ class TicketRegistrationControllerTest {
     final String detail = boardPath + "tickets/" + child.id();
     final String header = "X-Canai-Board-Revision";
     final MockHttpSession session = new MockHttpSession();
-    final MvcResult automatic = mvc.perform(get(boardPath).session(session))
-        .andExpect(content().string(containsString("Needs input (0)"))).andReturn();
+    mvc.perform(get(boardPath).session(session))
+        .andExpect(content().string(containsString("Needs input (0)")));
+    dependencies.verifyForDisplay(board, store);
+    final MvcResult inconclusive = mvc.perform(get(boardPath).session(session))
+        .andExpect(content().string(containsString("Needs input (1)")))
+        .andExpect(content().string(containsString("testing verification inconclusive")))
+        .andExpect(content().string(containsString(prerequisite.id().value()))).andReturn();
+    doReturn(true).when(merges).retains(any(), eq(tip), eq(before), eq(tip));
+    dependencies.verifyForDisplay(board, store);
+    final MvcResult automatic = mvc.perform(get(boardPath).session(session).header(header,
+            inconclusive.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(content().string(containsString("Needs input (0)")))
+        .andExpect(content().string(containsString("Automatic refresh available"))).andReturn();
     final TicketRefreshDbo attempt = store.refreshes().reserve(running.metadata(), true,
         prerequisite.id() + "=" + tip, tip);
     store.refreshes().fail(attempt, Outcome.FAILED);
+    dependencies.verifyForDisplay(board, store);
     final MvcResult blocked = mvc.perform(get(boardPath).session(session).header(header,
             automatic.getModelAndView().getModel().get("boardRevision")))
         .andExpect(content().string(containsString("Needs input (1)")))
@@ -1439,14 +1499,16 @@ class TicketRegistrationControllerTest {
     final Matcher refresh = Pattern.compile("name=\"revision\" value=\"([^\"]+)\"").matcher(html);
     assertThat(refresh.find()).isTrue();
     when(workspace.refreshBlocker(any())).thenReturn(Optional.of("Commit outstanding changes."));
-    mvc.perform(get(boardPath).session(session).header(header, revision))
-        .andExpect(content().string(containsString("Commit outstanding changes.")))
-        .andExpect(content().string(not(containsString("Refresh from testing</button>"))));
     final MvcResult rejected = mvc.perform(withToken(post(detail + "/refresh"), page)
             .param("version", Long.toString(running.version())).param("revision", refresh.group(1)))
         .andExpect(redirectedUrl(detail)).andReturn();
     assertThat(rejected.getFlashMap().get("ticketActionError")).isNotNull();
+    dependencies.verifyForDisplay(board, store);
+    mvc.perform(get(boardPath).session(session).header(header, revision))
+        .andExpect(content().string(containsString("Commit outstanding changes.")))
+        .andExpect(content().string(not(containsString("Refresh from testing</button>"))));
     when(merges.inspect(any(), any(), any(), any())).thenReturn(GitMerges.Membership.RETAINED);
+    dependencies.verifyForDisplay(board, store);
     mvc.perform(get(boardPath).session(session).header(header, revision))
         .andExpect(content().string(containsString("Needs input (0)")))
         .andExpect(content().string(containsString("Waiting for implementation")));
@@ -1608,6 +1670,7 @@ class TicketRegistrationControllerTest {
     final Path metadata = runtime.resolve("boards/branches/board/.canai/tickets")
         .resolve(original.id().value()).resolve("ticket.yml");
     Files.write(metadata, TicketYaml.bytes(original.metadata()));
+    all.refresh(boards.find("branches").orElseThrow());
     final String path = "/r/branches/tickets/" + original.id();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("value=\"" + suffix + "\""))).andReturn();

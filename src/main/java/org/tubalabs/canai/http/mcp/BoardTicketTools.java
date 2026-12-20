@@ -36,7 +36,7 @@ final class BoardTicketTools implements BoardToolSet {
       return error("INVALID_INPUT");
     }
     try {
-      final TicketGitRepoStorage store = boards.forBoard(board);
+      final TicketGitRepoStorage store = boards.display(board);
       final TicketPages pages = new TicketPages(board.id(), tool, args);
       if (tool == TicketTool.SEARCH_TICKETS) {
         return pages.search(new TicketSearch(store));

@@ -13,7 +13,8 @@ import java.util.stream.Stream;
 /** Coordinates repository writes and updates the cache once they succeed. */
 final class RepositoryMemoryService implements MemoryService {
   private final MemoryFiles files;
-  private MemoryCache cache;
+  private volatile MemoryCache cache;
+  private volatile Optional<List<String>> categories;
   private List<String> savedCategories;
 
   RepositoryMemoryService(MemoryFiles files) throws IOException {
@@ -22,8 +23,9 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
-  public synchronized Optional<MemoryDbo> find(String memoryId) {
-    return cache.find(files.path(memoryId)).or(() -> cache.all().stream()
+  public Optional<MemoryDbo> find(String memoryId) {
+    final MemoryCache published = cache;
+    return published.find(files.path(memoryId)).or(() -> published.all().stream()
         .filter(entry -> entry.entryId().toString().equals(memoryId)).findFirst());
   }
 
@@ -33,6 +35,7 @@ final class RepositoryMemoryService implements MemoryService {
     final List<String> categories = files.loadCategories();
     cache = loaded;
     savedCategories = categories;
+    refreshCategories();
   }
 
   @Override
@@ -56,7 +59,8 @@ final class RepositoryMemoryService implements MemoryService {
       final Optional<MemoryDbo> saved = files.find(file);
       final String filename = saved.map(MemoryDbo::memoryId).orElse(input.memoryId());
       final MemoryDbo result = MemoryFile.prepare(input, filename);
-      saved.ifPresentOrElse(memory -> cache.put(file, memory), () -> cache.remove(file));
+      cache = cache.with(file, saved);
+      refreshCategories();
       if (saved.filter(result::equals).isPresent()) {
         return;
       }
@@ -71,7 +75,8 @@ final class RepositoryMemoryService implements MemoryService {
 
   private void publish(Path file, MemoryDbo memory) throws IOException {
     files.save(file.resolveSibling(memory.memoryId()), memory);
-    cache.put(file, memory);
+    cache = cache.with(file, Optional.of(memory));
+    refreshCategories();
   }
 
   @Override
@@ -101,7 +106,22 @@ final class RepositoryMemoryService implements MemoryService {
     } catch (final IOException e) {
       throw new UncheckedIOException("Could not delete entry " + memory.memoryId(), e);
     }
-    cache.remove(file);
+    cache = cache.with(file, Optional.empty());
+    refreshCategories();
+  }
+
+  @Override
+  public Optional<List<String>> displayCategories() {
+    return categories;
+  }
+
+  @Override
+  public synchronized void refreshCategories() {
+    try {
+      listCategories();
+    } catch (final UncheckedIOException e) {
+      categories = Optional.empty();
+    }
   }
 
   @Override
@@ -114,7 +134,9 @@ final class RepositoryMemoryService implements MemoryService {
     } catch (final IOException e) {
       throw new UncheckedIOException("Cannot load Lesson categories.", e);
     }
-    return categories.values().stream().sorted().toList();
+    final List<String> names = categories.values().stream().sorted().toList();
+    this.categories = Optional.of(names);
+    return names;
   }
 
   @Override
@@ -130,6 +152,7 @@ final class RepositoryMemoryService implements MemoryService {
         .sorted().toList();
     files.saveCategories(added);
     savedCategories = added;
+    refreshCategories();
     return name;
   }
 }

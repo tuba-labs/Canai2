@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
@@ -23,6 +24,7 @@ final class TicketLocations {
   private final Path active;
   private final Path archive;
   private final Map<TicketId, List<Path>> locations = new ConcurrentHashMap<>();
+  private final Set<TicketId> activeIndex = ConcurrentHashMap.newKeySet();
   private boolean complete;
 
   TicketLocations(TicketFiles files, TicketProblems problems) {
@@ -45,6 +47,7 @@ final class TicketLocations {
 
   void refresh(TicketTransactions transactions) {
     locations.clear();
+    activeIndex.clear();
     problems.clear();
     complete = true;
     scanTickets(active);
@@ -78,6 +81,9 @@ final class TicketLocations {
       if (id.isPresent()) {
         final List<Path> paths = locations.computeIfAbsent(id.get(), key -> new ArrayList<>());
         paths.add(dir);
+        if (parent.equals(active)) {
+          activeIndex.add(id.get());
+        }
         if (paths.size() > 1) {
           problems.invalid(dir, "Duplicate ticket ID at " + paths, null);
         }
@@ -112,13 +118,19 @@ final class TicketLocations {
 
   void published(TicketId id, Path directory) {
     locations.put(id, List.of(directory));
+    if (directory.getParent().equals(active)) {
+      activeIndex.add(id);
+    } else {
+      activeIndex.remove(id);
+    }
   }
 
   void deleted(TicketId id) {
     locations.remove(id);
+    activeIndex.remove(id);
   }
 
-  private static YearMonth parseMonth(Path directory) {
+  static YearMonth parseMonth(Path directory) {
     final String name = directory.getFileName().toString();
     if (!name.matches("[0-9]{4}-[0-9]{2}")) {
       throw new IllegalArgumentException("Expected yyyy-MM.");
@@ -133,7 +145,11 @@ final class TicketLocations {
   }
 
   List<TicketId> activeIds() {
-    return ids(active);
+    return activeIndex.stream().sorted(Comparator.comparing(TicketId::value)).toList();
+  }
+
+  boolean hasArchive() {
+    return !complete || locations.size() > activeIndex.size();
   }
 
   List<TicketId> allIds() {

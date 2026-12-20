@@ -77,7 +77,7 @@ record DependencyEvidence(TicketGitRepoStorage store) {
       this(id, reason, true);
     }
 
-    private Waiting(TicketId id, String reason, boolean needsInput) {
+    Waiting(TicketId id, String reason, boolean needsInput) {
       super(id + " · " + reason);
       this.id = id;
       this.reason = reason;

@@ -30,10 +30,10 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
                           Path repo, Path directory) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
-  Decision check(TicketMetadata ticket, List<TicketMergeDbo> required, Source source) {
+  Decision check(TicketMetadata ticket, List<TicketMergeDbo> required, Source source,
+      List<TicketRefreshDbo> attempts) {
     final TicketId id = ticket.id();
-    final CheckoutRecoveryHistory history =
-        new CheckoutRecoveryHistory(store.refreshes().history(id), required);
+    final CheckoutRecoveryHistory history = new CheckoutRecoveryHistory(attempts, required);
     final Optional<TicketRefreshDbo> unfinished = history.unfinished();
     if (unfinished.isPresent()) {
       final String reason = "Unfinished refresh for " + history.prerequisites() + ". "

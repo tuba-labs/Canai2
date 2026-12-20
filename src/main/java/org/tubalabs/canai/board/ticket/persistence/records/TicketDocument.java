@@ -86,6 +86,10 @@ public record TicketDocument<T>(Class<T> type, String folder, String metadata,
   }
 
   public T read(TicketFiles files, Path directory) throws IOException {
+    return files.record(directory.resolve(metadata), type, () -> load(files, directory));
+  }
+
+  private T load(TicketFiles files, Path directory) throws IOException {
     if (content.isEmpty()) {
       return TicketYaml.read(files, directory.resolve(metadata), type);
     }
@@ -100,6 +104,12 @@ public record TicketDocument<T>(Class<T> type, String folder, String metadata,
   }
 
   public <M> M metadata(TicketFiles files, Path directory, Class<M> metadataType)
+      throws IOException {
+    return files.record(directory.resolve(metadata), metadataType,
+        () -> loadMetadata(files, directory, metadataType));
+  }
+
+  private <M> M loadMetadata(TicketFiles files, Path directory, Class<M> metadataType)
       throws IOException {
     final ObjectNode fields = fields(files, directory);
     for (final Map.Entry<String, String> part : content.entrySet()) {

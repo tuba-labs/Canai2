@@ -45,6 +45,7 @@ public final class LessonService {
       final LessonDbo entry = new LessonDbo(UUID.randomUUID(), summary, body, names(categories),
           origin.orElse(null), UUID.randomUUID());
       edits.save(entry, Optional.empty(), false);
+      catalog.refreshCategories();
       return entry;
     }
   }
@@ -56,6 +57,7 @@ public final class LessonService {
       final LessonDbo next = new LessonDbo(id, summary, body, names(categories), current.origin(),
           UUID.randomUUID());
       edits.save(next, base(id), false);
+      catalog.refreshCategories();
       return next;
     }
   }
@@ -63,6 +65,7 @@ public final class LessonService {
   public void delete(UUID id) throws IOException {
     synchronized (catalog) {
       edits.save(find(id).orElseThrow(), base(id), true);
+      catalog.refreshCategories();
     }
   }
 

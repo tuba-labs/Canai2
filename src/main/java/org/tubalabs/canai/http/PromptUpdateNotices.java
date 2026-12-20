@@ -1,6 +1,8 @@
 package org.tubalabs.canai.http;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -17,18 +19,24 @@ class PromptUpdateNotices {
   private final BoardPromptManager boards;
 
   void addTo(ModelAndView page) {
+    page.addAllObjects(check((BoardBaseDbo) page.getModel().get("board")));
+  }
+
+  Map<String, Boolean> check(BoardBaseDbo board) {
+    final Map<String, Boolean> notices = new HashMap<>();
     try {
-      page.addObject("appPromptUpdate", !app.updates().isEmpty());
+      notices.put("appPromptUpdate", !app.updates().isEmpty());
     } catch (final IOException e) {
       log.warn("Could not check app prompts for updates", e);
     }
-    if (page.getModel().get("board") instanceof BoardBaseDbo board) {
+    if (board != null) {
       try {
         final boolean hasUpdates = !boards.forBoard(board).templates().updates().isEmpty();
-        page.addObject("boardPromptUpdate", hasUpdates);
+        notices.put("boardPromptUpdate", hasUpdates);
       } catch (final IOException e) {
         log.warn("Could not check prompts for board {}", board.id(), e);
       }
     }
+    return Map.copyOf(notices);
   }
 }

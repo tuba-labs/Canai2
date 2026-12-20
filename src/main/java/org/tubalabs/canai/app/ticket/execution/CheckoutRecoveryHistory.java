@@ -54,7 +54,7 @@ record CheckoutRecoveryHistory(List<TicketRefreshDbo> attempts, List<TicketMerge
 
   private static String outcome(TicketRefreshDbo attempt) {
     return switch (attempt.outcome()) {
-      case CONFLICT -> "Conflicting changes. Review the ticket workspace.";
+      case CONFLICT -> "Resolve conflicting changes in the ticket workspace.";
       case FAILED -> "Refresh failed. Check the preserved checkout and Git refs.";
       case INTERRUPTED, STARTED -> "Refresh interrupted. Inspect the preserved checkout.";
       case RESTARTED -> "Checkout restarted.";

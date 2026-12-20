@@ -1464,9 +1464,19 @@ h1 {
 
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
 .notification-settings { max-width: 56rem; margin-inline: auto; }
+.notification-settings [hidden] { display: none; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
+.notification-settings .settings-editor:not(:has(#provider option[value="Matrix"]:checked)) .matrix-access,
+.notification-settings .settings-editor:has(#provider option[value="Matrix"]:checked) .provider-access {
+  display: none;
+}
 .notification-settings .settings-toggle { display: flex; min-height: 1.85rem; }
+.settings-editor:not(:has(#provider option[value="Slack"]:checked)) [data-for="Slack"],
+.settings-editor:not(:has(#provider option[value="Simulation"]:checked)) [data-for="Simulation"],
+.settings-editor:has(#provider option[value="Slack"]:checked) [data-for="other"] {
+  display: none;
+}
 .notification-destination { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .notification-destination > div { flex: 1 1 9rem; overflow-wrap: anywhere; }
 .notification-destination .settings-note { margin: 0; }

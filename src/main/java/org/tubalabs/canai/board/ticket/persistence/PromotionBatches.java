@@ -33,6 +33,9 @@ public final class PromotionBatches {
   }
 
   public boolean complete(UUID batch) {
+    if (board.view != null) {
+      return board.view.pointers().batches().contains(batch);
+    }
     final Path file = receipt(batch);
     return board.read(file, () -> board.files().regular(file)
         && board.files().text(file).strip().equals(batch.toString()));
@@ -46,6 +49,7 @@ public final class PromotionBatches {
         throw new IOException("Conflicting promotion batch receipt.");
       }
       board.files().writeText(file, batch + "\n");
+      board.pointersChanged();
       return null;
     });
   }

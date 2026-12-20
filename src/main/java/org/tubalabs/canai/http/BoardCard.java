@@ -21,7 +21,7 @@ record BoardCard(TicketMetadata ticket, List<TicketMemoryCategoryDbo> categories
 
   private static boolean needsCheck(TicketGitRepoStorage store, TicketMetadata ticket) {
     try {
-      return store.batches().pending(ticket.id()).isPresent()
+      return store.origins().requireAll(ticket.id()).stream().anyMatch(o -> o.batch().isPresent())
           || !store.dependencies().list(ticket.id()).isEmpty();
     } catch (final TicketDataException e) {
       // Let DependencyGate report invalid links on the card.

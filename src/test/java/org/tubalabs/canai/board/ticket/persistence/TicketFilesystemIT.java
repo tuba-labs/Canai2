@@ -90,6 +90,8 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
           .status(TicketStatus.DONE).text("Proposed edit").build()))
           .isInstanceOf(TicketStorageException.class);
     }
+    store.reconcileActive();
+    assertThat(store.display().tickets().find(ticket.id())).contains(ticket);
     open();
     assertThat(store.tickets().listActive()).isEmpty();
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
