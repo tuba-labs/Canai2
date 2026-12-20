@@ -1,0 +1,14 @@
+ticketId: "CA-261220-UAKWZQ"
+id: "623df003-e79b-31bf-8508-ef22992c7cc0"
+source: "30bf71ab5eada5362e0f4605bb971bcb2f08bcca"
+inputs:
+  sourceBranch: "canai/CA-261220-UAKWZQ"
+  source: "30bf71ab5eada5362e0f4605bb971bcb2f08bcca"
+  targetBranch: "test"
+  target: "8a77bd2dc29ae806960be9257e0ef98b54541471"
+verified: "91f5be00b97f9757e6f59edfc39f21e6301923df"
+knowledgeExchange: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+reportExchange: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+implementation:
+  exchange: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+  source: "30bf71ab5eada5362e0f4605bb971bcb2f08bcca"

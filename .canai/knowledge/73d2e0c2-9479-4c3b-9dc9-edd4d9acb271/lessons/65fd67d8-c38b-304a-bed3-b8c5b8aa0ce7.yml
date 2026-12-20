@@ -1,0 +1,20 @@
+entryId: "65fd67d8-c38b-304a-bed3-b8c5b8aa0ce7"
+summary: "Verify JVM native integrations through the executable Spring Boot JAR and\
+  \ isolated class loaders."
+content: "Inspect the nested binaries JAR and native file headers separately from\
+  \ Kotlin multiplatform target declarations. Run the packaged application with fresh\
+  \ home, temporary and library directories and Java-only PATH. Use -Xlog:library=info\
+  \ privately to confirm actual native loading. For Trixnity, exercise a Megolm encryption\
+  \ and decryption round trip through the bot modules and driver. Use a fresh class\
+  \ loader to simulate missing native resources and repeat the call after failed static\
+  \ initialization. Check normal startup separately with the native payload removed\
+  \ from a disposable JAR. Windows may retain extracted DLLs after JVM exit, and execution\
+  \ restrictions on temporary directories can prevent loading even when the correct\
+  \ binary is packaged."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-UAKWZQ"
+  exchange: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+  source: "30bf71ab5eada5362e0f4605bb971bcb2f08bcca"
+revision: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
