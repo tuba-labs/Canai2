@@ -75,11 +75,19 @@ public final class NotificationProblems implements ProblemProvider {
     return switch (row.state()) {
       case DELIVERED -> "Test delivered";
       case CANCELLED -> "Test cancelled";
-      case UNAVAILABLE -> "Destination unavailable";
-      case UNKNOWN -> "Test delivery uncertain";
+      case UNAVAILABLE -> unavailableReason(row);
+      case UNKNOWN -> "Test delivery uncertain. Check the destination before resending.";
       case RETRY -> "Retrying test";
       default -> "Test queued";
     };
+  }
+
+  private static String unavailableReason(DeliveryDbo row) {
+    return row.issue().map(issue -> switch (issue) {
+      case CREDENTIAL -> "Credential rejected. Update the saved token.";
+      case PERMISSION -> "Permission denied. Check the app’s posting permissions.";
+      case CHANNEL -> "Channel unavailable. Check its ID and the app’s membership.";
+    }).orElse("Destination unavailable. Check provider and credentials.");
   }
 
   @Override
@@ -98,11 +106,7 @@ public final class NotificationProblems implements ProblemProvider {
             || row.attempts() >= 3)) {
           final String reason = switch (row.state()) {
             case UNKNOWN, SENDING -> "Outcome uncertain. Check the destination before resending.";
-            case UNAVAILABLE -> row.issue().map(issue -> switch (issue) {
-              case CREDENTIAL -> "Credential rejected. Update the saved token.";
-              case PERMISSION -> "Permission denied. Check the app’s posting permissions.";
-              case CHANNEL -> "Channel unavailable. Check its ID and the app’s membership.";
-            }).orElse("Destination unavailable. Check provider and credentials.");
+            case UNAVAILABLE -> unavailableReason(row);
             case PAGES -> "Waiting for the published revision on GitHub Pages.";
             default -> "Delivery keeps failing. Canai will retry automatically.";
           };

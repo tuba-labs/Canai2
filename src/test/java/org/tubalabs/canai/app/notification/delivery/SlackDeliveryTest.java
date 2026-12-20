@@ -143,6 +143,22 @@ class SlackDeliveryTest {
   }
 
   @Test
+  void disabledDestinationShowsCorrectiveTestResultForSavedAccess() throws IOException {
+    final View saved = settings.list("").getFirst();
+    settings.save("team", saved.destination().toBuilder().enabled(false).build(),
+        Optional.of(saved.revision()), new Access("", ""), false);
+    final View local = settings.list("team").getFirst();
+    slack.post().andExpect(jsonPath("$.channel").value("CNEWS"))
+        .andRespond(error("token_revoked"));
+    queue.test("team", id, local.revision());
+    advance(0);
+    restart();
+    assertThat(problems.testStatus("team", local)).contains("Update the saved token")
+        .doesNotContain("CNEWS", SlackFixture.TOKEN);
+    assertThat(problems.testStatus("", saved)).isEmpty();
+  }
+
+  @Test
   void uncertainReplyDoesNotRestartTheThreadOrReplay() throws IOException {
     rootPost("1.000100");
     reply("1.000100", error("internal_error"));

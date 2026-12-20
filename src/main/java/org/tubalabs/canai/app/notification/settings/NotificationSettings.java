@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -32,32 +33,36 @@ public final class NotificationSettings {
     return providers.keySet().stream().sorted().toList();
   }
 
-  private Map<UUID, DestinationDbo> effective(String board) throws IOException {
+  private Destinations effective(String board) throws IOException {
     final Map<UUID, DestinationDbo> rows = new LinkedHashMap<>();
     repository.load("", rows);
+    final Set<UUID> defaults = Set.copyOf(rows.keySet());
     if (!board.isEmpty()) {
       repository.load(board, rows);
     }
-    return rows;
+    return new Destinations(rows, defaults);
   }
 
   public synchronized List<View> list(String board) throws IOException {
-    return effective(board).values().stream()
+    final Destinations destinations = effective(board);
+    return destinations.rows().values().stream()
         .map(row -> new View(row.destination(), row.route(), row.revision(),
-            !board.equals(row.board()), row.problemSubscription()))
+            !board.equals(row.board()), !row.board().isEmpty()
+                && destinations.defaults().contains(row.destination().id()),
+            !row.access().address().isBlank(), row.problemSubscription()))
         .sorted(Comparator.comparing(view -> view.destination().name(),
             String.CASE_INSENSITIVE_ORDER)).toList();
   }
 
   public synchronized Optional<Target> target(String board, UUID id) throws IOException {
-    return Optional.ofNullable(effective(board).get(id))
+    return Optional.ofNullable(effective(board).rows().get(id))
         .map(row -> new Target(row.destination(), row.route(), row.revision(), row.access(),
             Optional.ofNullable(providers.get(row.destination().provider()))));
   }
 
   public synchronized void save(String board, Destination destination, Optional<UUID> revision,
       Access input, boolean clear) throws IOException {
-    final Map<UUID, DestinationDbo> rows = effective(board);
+    final Map<UUID, DestinationDbo> rows = effective(board).rows();
     final Optional<DestinationDbo> saved = Optional.ofNullable(rows.get(destination.id()));
     if (!saved.map(DestinationDbo::revision).equals(revision)) {
       throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
@@ -100,7 +105,7 @@ public final class NotificationSettings {
   }
 
   public synchronized void remove(String board, UUID id, UUID revision) throws IOException {
-    final DestinationDbo row = effective(board).get(id);
+    final DestinationDbo row = effective(board).rows().get(id);
     if (row == null || !board.equals(row.board()) || !revision.equals(row.revision())) {
       throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
     }
@@ -113,8 +118,11 @@ public final class NotificationSettings {
   public record ProblemSubscriptionChanged(String board, Optional<UUID> removedOverride) {
   }
 
+  private record Destinations(Map<UUID, DestinationDbo> rows, Set<UUID> defaults) {
+  }
+
   public record View(Destination destination, UUID route, UUID revision, boolean inherited,
-                     UUID problemSubscription) {
+                     boolean overridesDefault, boolean hasAccess, UUID problemSubscription) {
   }
 
   public record Target(Destination destination, UUID route, UUID revision, Access access,

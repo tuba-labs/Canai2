@@ -70,10 +70,11 @@ listed or encryption state later disappears.
 
 ## Configure delivery
 
-Open **App settings → Notifications** or **Board settings → Notifications**.
-Name the destination, choose **Matrix**, and select subscriptions. Use
-**Stage hook failure** only for private rooms because it identifies the board
-and ticket. Fill in the matching homeserver, sender and device, then the room ID.
+Open **Board settings → Notifications** for one board or **App settings →
+Notifications** for a shared default. Name the destination and choose **Matrix**.
+Fill in the matching homeserver, sender and device, then the room ID.
+Choose subscriptions. Use **Private alerts** only for private rooms because
+they include the board name and workflow identifiers.
 Save with delivery disabled, select **Send test**, refresh and check the result
 and the recipient's client. Enable notifications and save. Leave all four
 fields blank to retain access. To change rooms, provide the full route again.
