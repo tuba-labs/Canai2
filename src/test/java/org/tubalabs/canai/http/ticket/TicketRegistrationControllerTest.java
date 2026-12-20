@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -98,6 +99,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
@@ -353,6 +355,88 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Could not load tickets for this board.")))
         .andExpect(content().string(containsString("href=\"/r/layout-unavailable/tickets/new\"")))
         .andExpect(content().string(not(containsString("id=\"running-toggle\""))));
+  }
+
+  @Test
+  void requestsOneRepairFromTheCurrentTechnicalBlocker(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired PromptContracts contracts) throws Exception {
+    registerBoard("repair", "Projects", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("repair").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("Add a region filter", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        engine, "Start implementation", Optional.empty());
+    final TicketDiagnosticDbo evidence = TicketDiagnosticDbo.builder().id(request.id())
+        .ticketId(id).stage(ticket.ticketSubState().orElseThrow()).code("CHECKOUT_CREATE_FAILED")
+        .origin(Origin.CHECKOUT).targetRevision(Optional.of("a".repeat(40)))
+        .operation("Prepare checkout").expected("Ticket workspace").observed("Checkout failed")
+        .completed("Ticket selected").uncertainty("Check workspace").build();
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), false,
+        "Checkout failed", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()),
+        Optional.of(evidence));
+    final String path = "/r/repair/tickets/" + id;
+    final String action = path + "/execution-error/" + request.id() + "/repair";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsOnlyOnce("Fix it for me")
+        .contains("best-effort", "agent tokens", action, "Retry", "Ask AI");
+    mvc.perform(get("/r/repair/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(action)));
+    final String version = Long.toString(ticket.version());
+    mvc.perform(withToken(post(action), page).param("version", version))
+        .andExpect(redirectedUrl(path + "#ticket-repair"));
+    mvc.perform(withToken(post(action), page).param("version", version))
+        .andExpect(redirectedUrl(path));
+    assertThat(store.repairs().history(id)).hasSize(1);
+    final TicketLeaseDbo lease = store.leases()
+        .claim(store.metadata(id), UUID.randomUUID(), Instant.now()).orElseThrow();
+    for (final String state : List.of("Repair queued", "Repair running", "Repair unsuccessful",
+        "Repair verified")) {
+      for (final String url : List.of(path, "/r/repair/")) {
+        final String html = mvc.perform(get(url)).andExpect(status().isOk()).andReturn()
+            .getResponse().getContentAsString();
+        assertThat(html).contains(state);
+        if (state.equals("Repair queued") || state.equals("Repair running")) {
+          assertThat(html).doesNotContain("Fix it for me");
+        }
+      }
+      if (state.equals("Repair queued")) {
+        store.repairs().start(lease, store.repairs().pending(id).orElseThrow(),
+            new RenderedPrompt(PromptType.REPAIR, "Check workspace",
+                contracts.forRequest(ReplyKind.REPAIR, List.of(), List.of())), engine);
+      } else if (state.equals("Repair running")) {
+        store.repairs().fail(lease, store.repairs().pending(id).orElseThrow(),
+            "Workspace still unavailable. Check disk space before retrying.");
+        store.leases().release(lease);
+      } else if (state.equals("Repair unsuccessful")) {
+        store.repairs().queue(id, store.metadata(id).version(), request.id());
+        finishRepair(store, id, contracts, engine);
+        mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+            .andExpect(content().string(containsString("Repair of")))
+            .andExpect(content().string(containsString("Verification")))
+            .andExpect(content().string(containsString("Ticket checkout reopened")))
+            .andExpect(content().string(containsString("Workspace still unavailable")));
+      }
+    }
+  }
+
+  private static void finishRepair(TicketGitRepoStorage store, TicketId id, PromptContracts contracts,
+      EngineChoice engine) {
+    final TicketLeaseDbo lease = store.leases()
+        .claim(store.metadata(id), UUID.randomUUID(), Instant.now()).orElseThrow();
+    final TicketPromptRequestDbo request = store.repairs().start(lease,
+        store.repairs().pending(id).orElseThrow(), new RenderedPrompt(PromptType.REPAIR,
+            "Check workspace", contracts.forRequest(ReplyKind.REPAIR, List.of(), List.of())), engine);
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, """
+        {"operation":"CHECKOUT","summary":"Restore checkout.","replacements":[]}
+        """, request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.repairs().resume(lease, store.repairs().pending(id).orElseThrow(),
+        "Ticket checkout reopened and verified. Implementation requeued.");
+    store.leases().release(lease);
   }
 
   @Test

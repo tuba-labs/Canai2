@@ -209,6 +209,9 @@
     <p th:if="${feedback.workFailure != null}" th:text="${feedback.workFailure}"></p>
     <div th:replace="~{fragments/ticket-history :: messages(${feedback.executionError})}"></div>
   </details>
+  <th:block th:if="${dependencyDecision == null || dependencyDecision.allowed()}">
+    <form th:replace="~{fragments/repair :: action(${editorTicket}, ${feedback.repair})}"></form>
+  </th:block>
   <form method="post" class="ticket-feedback-actions"
         th:with="actions=${feedback.diagnostic.actions}"
         th:action="@{/r/{id}/tickets/{key}/execution-error/{exchange}/retry(id=${board.id},

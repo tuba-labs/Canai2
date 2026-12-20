@@ -30,10 +30,12 @@ class BoardTicketWorkflow {
   private final ReleasePreparation preparation;
   private final TicketWorkspace workspaces;
   private final DependencyGate dependencies;
+  private final TicketRepairWorker repairs;
 
   Optional<TicketLeaseDbo> claim(TicketWorkCandidate candidate, UUID instance) {
     synchronized (candidate.store().dependencies()) {
-      if (!dependencies.snapshot(candidate.board(), candidate.store())
+      if (!candidate.repair()
+          && !dependencies.snapshot(candidate.board(), candidate.store())
           .check(candidate.ticket()).allowed()) {
         return Optional.empty();
       }
@@ -43,6 +45,9 @@ class BoardTicketWorkflow {
 
   void run(TicketExecution execution, TicketMetadata expected) throws IOException {
     TicketExecution.checkInterrupted();
+    if (execution.ticket().version() != expected.version() || repairs.process(execution)) {
+      return;
+    }
     final Path board = boards.checkoutDirectory(execution.board());
     final TicketDbo ticket;
     final Optional<Checkout> checkout;

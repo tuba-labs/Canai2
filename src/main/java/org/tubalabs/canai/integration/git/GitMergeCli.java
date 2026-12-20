@@ -88,6 +88,20 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
+  public void repairCheckout(Path board, Path workspace, MergeRefs refs) {
+    if (refs.tag().isPresent() || !Files.notExists(workspace, LinkOption.NOFOLLOW_LINKS)
+        || GitTicketCli.ref(board, "refs/heads/" + refs.sourceBranch())
+            .filter(refs.source()::equals).isEmpty()) {
+      throw GitFailure.CHECKPOINT_CHANGED.failure();
+    }
+    open(board, workspace, refs);
+    if (!GitTicketCli.verifyBranch(workspace, refs.targetBranch()).equals(refs.target())
+        || GitTicketCli.ref(workspace, "MERGE_HEAD").filter(refs.source()::equals).isEmpty()) {
+      throw GitFailure.MERGE_SOURCE_CHANGED.failure();
+    }
+  }
+
+  @Override
   public void openRevert(Path board, Path workspace, MergeRefs refs, List<String> commits) {
     prepare(board, workspace, refs, commits);
   }

@@ -22,7 +22,6 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -89,13 +88,7 @@ class TicketIntegration {
         refs = plan.prepare(config.branches(), ticket, snapshot.validatedTip().map(Source::commit));
       }
       reverts = revert ? plan.reverts(ticket) : List.of();
-      // A corrected source must never reuse the failed merge directory for the same target.
-      final Path attempt = plan.checkpoint().reworkExchange()
-          .map(id -> root.resolve("rework-" + id))
-          .orElseGet(() -> execution.store().refreshes().history(ticket.id()).reversed().stream()
-              .filter(item -> item.outcome() == Outcome.RESTARTED).findFirst()
-              .map(item -> root.resolve("refreshed-" + item.id())).orElse(root));
-      workspace = attempt.resolve((revert ? "revert-" : "merge-") + refs.target());
+      workspace = plan.workspace(root, refs, revert);
       if (revert) {
         git.openRevert(board, workspace, refs, reverts);
       } else {

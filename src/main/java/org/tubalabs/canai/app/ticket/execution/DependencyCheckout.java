@@ -130,6 +130,9 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
   }
 
   private Optional<String> blocker(TicketId id) {
+    if (store.repairs().pending(id).isPresent()) {
+      return Optional.of("Wait for the repair attempt to finish.");
+    }
     final Optional<TicketInputDbo> interview = store.input().current(id);
     if (interview.isPresent() && !interview.get().readyToResume()) {
       return Optional.of("Finish the interview before refreshing.");

@@ -137,6 +137,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketDependencies dependencies;
   private final ChildRecords<TicketMergeDbo> merges;
   private final TicketRefreshes refreshes;
+  private final TicketRepairs repairs;
   private final ReportImages reportImages;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
@@ -196,6 +197,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     retries = new FilePromptRetries(board, prompts,
         new ChildRecords<>(board, documents.retryRequests()));
     promptResponses = responses;
+    repairs = new TicketRepairs(this, new ChildRecords<>(board, documents.repairs()), core,
+        prompts, retries);
     categories = new FileMemoryCategories(board, documents.ticketCategories());
     memories = new FileConnectedMemories(board, documents.ticketMemories());
     goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder());
@@ -349,6 +352,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public Optional<TicketBlocker> blocker(TicketId id) {
+    return board.readAt(id, dir -> repairs.handling(id)
+        ? Optional.empty() : workBlocker(id));
+  }
+
+  Optional<TicketBlocker> workBlocker(TicketId id) {
     return board.readAt(id, dir -> input.current(id)
         .map(round -> new TicketBlocker(Kind.INTERVIEW, round.id()))
         .or(() -> prompts.currentInvalidReply(id)
@@ -438,7 +446,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     board.at(id, dir -> {
       final TicketDbo ticket = core.find(id).orElseThrow();
       if (ticket.version() != version || ticket.status() != TicketStatus.RUNNING
-          || leases.current(id).isPresent() || ticket.ticketSubState().filter(step ->
+          || leases.current(id).isPresent() || repairs.pending(id).isPresent()
+          || ticket.ticketSubState().filter(step ->
           step == TicketStatus.RUNNING.substate().DESIGNING
               || step == TicketStatus.RUNNING.substate().IMPLEMENTING
               || step == TicketStatus.RUNNING.substate().MERGING).isEmpty()) {

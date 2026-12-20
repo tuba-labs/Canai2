@@ -7,7 +7,12 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 record TicketWorkCandidate(BoardBaseDbo board, TicketGitRepoStorage store, TicketMetadata ticket,
-                           Tier tier, Instant cutoff, Instant heartbeat) {
+                           Tier tier, Instant cutoff, Instant heartbeat, boolean repair) {
+  TicketWorkCandidate(BoardBaseDbo board, TicketGitRepoStorage store, TicketMetadata ticket,
+      Tier tier, Instant cutoff, Instant heartbeat) {
+    this(board, store, ticket, tier, cutoff, heartbeat, false);
+  }
+
   Key key() {
     return new Key(board.id(), ticket.id());
   }

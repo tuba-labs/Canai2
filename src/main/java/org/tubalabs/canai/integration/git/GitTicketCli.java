@@ -109,6 +109,77 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
+  public void restoreBase(Path board, Path directory, String branch) {
+    final String head = verifyBranch(directory, branch);
+    final String base = ref(board, GitRefNames.TICKET_BASES + branch)
+        .orElseThrow(GitFailure.BASE_MISSING::failure);
+    LocalGitCommand.run(directory, "merge-base", "--is-ancestor", base, head)
+        .require("Check the original ticket base");
+    LocalGitCommand.run(directory, "update-ref", "--no-deref", BASE, base,
+        "0".repeat(base.length())).require("Restore the missing ticket base");
+  }
+
+  @Override
+  public void verifyRepair(Path board, Checkout checkout) {
+    final Path directory = checkout.directory();
+    final String branch = checkout.branch();
+    if (!checkout.head().equals(verifyBranch(directory, branch))
+        || ref(board, GitRefNames.TICKET_BASES + branch).filter(checkout.base()::equals).isEmpty()
+        || ref(directory, BASE).filter(checkout.base()::equals).isEmpty()) {
+      throw GitFailure.BASE_CHANGED.failure();
+    }
+    LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.base(), checkout.head())
+        .require("Verify the saved base in ticket history");
+    final Optional<String> pending = ref(directory, "MERGE_HEAD");
+    if (checkout.reworkTarget().isEmpty()) {
+      if (refreshBlocker(directory).isPresent()) {
+        throw GitFailure.REWORK_DIRTY.failure();
+      }
+      return;
+    }
+    final String target = checkout.reworkTarget().orElseThrow();
+    if (!LocalGitCommand.run(directory, "ls-files", "-u").require("Check conflicts").isEmpty()
+        || pending.isPresent() && !pending.get().equals(target)
+        || !ref(board, "refs/heads/" + branch).equals(Optional.of(checkout.head()))) {
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
+    }
+    if (pending.isEmpty()) {
+      LocalGitCommand.run(directory, "merge-base", "--is-ancestor", target, checkout.head())
+          .require("Verify testing in the ticket history");
+    }
+    checkResolution(directory, "--cached", target);
+    LocalGitCommand.run(directory, "diff", "--check").require("Check the repair diff");
+  }
+
+  @Override
+  public String repairIndex(Path directory) {
+    return LocalGitCommand.run(directory, "write-tree").require("Read the prepared merge tree");
+  }
+
+  @Override
+  public void requireTicketSource(Checkout checkout, String path) {
+    LocalGitCommand.run(checkout.directory(), "ls-files", "--error-unmatch", "--", path)
+        .require("Check tracked repair source");
+    final String changes = LocalGitCommand.run(checkout.directory(), "diff", "--name-only",
+        checkout.reworkTarget().orElseThrow() + "..." + checkout.head(), "--", path)
+        .require("Check that the ticket changed this source");
+    if (!path.equals(changes)) {
+      throw GitFailure.MERGE_CONFLICT_SCOPE.failure();
+    }
+  }
+
+  @Override
+  public void verifyEdits(Path directory, List<String> expected) {
+    final String changes = LocalGitCommand.run(directory, "diff", "--name-only")
+        .require("Inspect the build repair");
+    if (!changes.lines().sorted().toList().equals(expected.stream().sorted().toList())
+        || !LocalGitCommand.run(directory, "ls-files", "--others", "--exclude-standard")
+            .require("Inspect untracked files").isEmpty()) {
+      throw GitFailure.REWORK_DIRTY.failure();
+    }
+  }
+
+  @Override
   public Optional<String> refreshBlocker(Path directory) {
     return GitTicketRefresh.blocker(directory);
   }

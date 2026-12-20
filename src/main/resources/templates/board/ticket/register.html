@@ -16,7 +16,7 @@
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
           th:attr="data-progress-ticket=${editorTicket.status.name() == 'RUNNING' && (dependencyDecision == null || dependencyDecision.allowed()) ? editorTicket.id.value : null},
                    data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-          th:text="${feedback.stage}"></span>
+          th:text="${feedback.repair.pending() ? '' : feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
   </p>
   <p class="ticket-card-meta ticket-merge-result" th:if="${testMerge != null}">
@@ -36,6 +36,7 @@
     <th:block th:if="${feedback.invalidReply != null && !feedback.invalidReply.archived}">
       <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
     </th:block>
+    <section th:replace="~{fragments/repair :: history(${feedback.repair})}"></section>
     <section th:replace="~{fragments/ticket-feedback :: executionError}"></section>
     <section th:replace="~{fragments/ticket-feedback :: cancellation}"></section>
   </th:block>

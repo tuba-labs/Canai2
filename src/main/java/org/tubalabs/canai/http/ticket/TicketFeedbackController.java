@@ -141,6 +141,16 @@ class TicketFeedbackController {
             .request(key, version, TicketFields.uuid(blocker), userId(user)));
   }
 
+  @PostMapping("/execution-error/{exchangeId}/repair")
+  String repair(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before requesting a repair.");
+    return change(id, ticketId, "#ticket-repair", "Repair requested.", redirect,
+        (store, key) -> store.repairs().queue(key, version, TicketFields.uuid(exchange)));
+  }
+
   @PostMapping("/execution-error/{exchangeId}/rework")
   String rework(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,

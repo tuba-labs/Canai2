@@ -87,8 +87,8 @@ public class HarnessRunManager {
       return launch(harness, request, access ->
           access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));
     }
-    if (exchange.type() == PromptType.DESIGN) {
-      // The ticket worker already holds a write slot. Design still has read-only access.
+    if (exchange.type() == PromptType.DESIGN || exchange.type() == PromptType.REPAIR) {
+      // The ticket worker already holds a write slot. Both operations have read-only access.
       return launch(harness, request, access -> access.connect(board, exchange.contextRevision()));
     }
     return start(harness, request, board, exchange.contextRevision());

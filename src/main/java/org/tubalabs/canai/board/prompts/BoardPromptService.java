@@ -67,6 +67,13 @@ public final class BoardPromptService implements PromptGeneratorService {
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    if (type == PromptType.REPAIR && input instanceof PromptInput.Repair repair) {
+      return assemble(template, Map.of("blocker", repair.blocker()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (type == PromptType.REPAIR || input instanceof PromptInput.Repair) {
+      throw new IllegalArgumentException("Repair requires the current failure evidence.");
+    }
     if (type == PromptType.ADVICE && input instanceof PromptInput.Advice advice) {
       return assemble(template, Map.of("blocker", advice.blocker(), "message", advice.message()),
           contracts.forRequest(kind, List.of(), List.of()));

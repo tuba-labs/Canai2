@@ -74,6 +74,7 @@
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
                dependency=${dependencyBlocks?.get(ticket.id)},
+               repair=${ticketRepairs?.get(ticket.id)},
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
@@ -92,7 +93,11 @@
     </header>
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
-      <span th:if="${waiting != null or step != null}" th:text="${waiting ?: step}"></span>
+      <span th:if="${(waiting != null or step != null) and repair?.pending() != true}"
+            th:text="${waiting ?: step}"></span>
+      <a th:if="${repair != null && !#lists.isEmpty(repair.history)}"
+         th:href="@{/r/{id}/tickets/{key}#ticket-repair(id=${board.id},key=${ticket.id.value})}"
+         th:text="${repair.label(repair.history.getFirst())}"></a>
     </div>
     <th:block th:if="${attention == null && dependency != null}">
       <div th:replace="~{fragments/tickets :: dependencyBlock(${ticket}, ${dependency})}"></div>
@@ -105,6 +110,9 @@
       <p th:unless="${#strings.isEmpty(attention.preview)}" th:text="${attention.preview}"></p>
       <th:block th:if="${dependency != null}">
         <div th:replace="~{fragments/tickets :: dependencyBlock(${ticket}, ${dependency})}"></div>
+      </th:block>
+      <th:block th:if="${dependency == null && repair != null}">
+        <form th:replace="~{fragments/repair :: action(${ticket}, ${repair})}"></form>
       </th:block>
       <div class="ticket-feedback-actions">
         <a class="secondary-action"

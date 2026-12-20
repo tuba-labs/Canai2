@@ -25,6 +25,19 @@ public final class TicketProgress {
   private final ResourceLeaseManager leases;
   private final Map<Key, Attempt> active = new ConcurrentHashMap<>();
 
+  private final Map<Key, UUID> verifying = new ConcurrentHashMap<>();
+
+  boolean awaitBuild(TicketExecution execution, UUID exchange, ResourceLeaseManager.Run run)
+      throws InterruptedException {
+    final Key key = new Key(execution.board().id(), execution.id());
+    verifying.put(key, exchange);
+    try {
+      return run.acquire().isPresent();
+    } finally {
+      verifying.remove(key, exchange);
+    }
+  }
+
   void start(String board, TicketPromptRequestDbo request, HarnessRun run) {
     if (request.type().reportsProgress()) {
       active.put(new Key(board, request.ticketId()), new Attempt(request, run));
@@ -52,6 +65,12 @@ public final class TicketProgress {
           estimates.put(key.ticketId().value(), new Estimate(attempt.type(),
               value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs()));
         }
+      }
+    });
+    verifying.forEach((key, exchange) -> {
+      final Integer position = positions.get(exchange);
+      if (key.boardId().equals(board) && position != null) {
+        estimates.put(key.ticketId().value(), new Estimate(PromptType.REPAIR, null, position, 0));
       }
     });
     return Map.copyOf(estimates);

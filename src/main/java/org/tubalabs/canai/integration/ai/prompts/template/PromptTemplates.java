@@ -44,6 +44,9 @@ public class PromptTemplates {
 
   private PromptTemplate override(PromptType type, String text) {
     final PromptTemplate template = new PromptTemplate(type, origin, text);
+    if (type == PromptType.REPAIR && !template.variables().contains("blocker")) {
+      throw new IllegalArgumentException("Repair requires ${blocker}.");
+    }
     if (type == PromptType.ADVICE
         && !template.variables().containsAll(PromptVariables.forType(type))) {
       throw new IllegalArgumentException("Advice requires both ${blocker} and ${message}.");

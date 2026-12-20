@@ -19,6 +19,8 @@ public interface GitMerges {
 
   void open(Path board, Path workspace, MergeRefs refs);
 
+  void repairCheckout(Path board, Path workspace, MergeRefs refs);
+
   void deploy(Path board, GitRemote remote, MergeRefs refs);
 
   void tag(Path board, GitRemote remote, MergeRefs refs);

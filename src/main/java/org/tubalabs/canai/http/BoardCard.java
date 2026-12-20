@@ -12,11 +12,12 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 /** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
 record BoardCard(TicketMetadata ticket, List<TicketMemoryCategoryDbo> categories,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
-                 boolean checkDependencies) {
+                 boolean checkDependencies, TicketRepairView repair) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     return new BoardCard(ticket, store.categories().list(ticket.id()), attention(store, ticket),
-        manual(store, ticket, estimator), needsCheck(store, ticket));
+        manual(store, ticket, estimator), needsCheck(store, ticket),
+        TicketRepairView.read(store, ticket));
   }
 
   private static boolean needsCheck(TicketGitRepoStorage store, TicketMetadata ticket) {

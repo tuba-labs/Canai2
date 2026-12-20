@@ -8,11 +8,12 @@ import java.util.UUID;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Response;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 record ExchangeView(TicketPromptExchange exchange, ExchangeOutcome outcome, ExchangeCost cost,
-                    UUID retryOf, TicketRetryDbo retry) {
+                    UUID retryOf, TicketRetryDbo retry, TicketRepairDbo repair) {
   private static final DateTimeFormatter TIME = DateTimeFormatter
       .ofPattern("uuuu-MM-dd HH:mm:ss 'UTC'", Locale.ROOT).withZone(ZoneOffset.UTC);
 

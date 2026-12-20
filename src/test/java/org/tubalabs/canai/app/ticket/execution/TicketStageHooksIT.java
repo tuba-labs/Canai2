@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createHookSettings;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
@@ -43,6 +44,40 @@ import org.tubalabs.canai.tools.IdGenerator;
 class TicketStageHooksIT {
   @TempDir
   Path directory;
+
+  @Test
+  void repairBuildMustPassTheConfiguredLocalCheck() throws Exception {
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(directory.toString(), "");
+    final BoardBaseService boards = registrations(runtime);
+    final BoardBaseDbo board = new BoardBaseDbo("fixture", "Fixture", "local", null);
+    final Path checkout = Files.createDirectories(boards.checkoutDirectory(board));
+    final EngineChoice engine = new EngineChoice("fixture", null, null);
+    final TicketGitRepoStorage tickets = new TicketGitRepoStorage(checkout, new IdGenerator(),
+        Clock.systemUTC(), () -> BoardSettingsDbo.builder().build());
+    final BoardHookSettings commands = createHookSettings(boards);
+    final TicketStageHooks hooks = new TicketStageHooks(commands,
+        createSettings(runtime, boards, new HarnessRegistry(List.of())), runtime,
+        hookProblems(runtime));
+    final Hook verifier = new Hook(true, "cmd.exe /c if not exist checked.txt exit 19");
+    commands.save(board, new BoardHookSettingsDbo(Map.of(TicketHook.VERIFY_REPAIR, verifier)));
+    for (final boolean passes : List.of(false, true)) {
+      final TicketDbo ticket = tickets.tickets().createTicket(new TicketDraft("Repair", "",
+          TicketPriority.MEDIUM, true, engine, engine));
+      final TicketLeaseDbo lease = tickets.leases()
+          .claim(ticket.metadata(), UUID.randomUUID(), Instant.now()).orElseThrow();
+      final TicketExecution execution = new TicketExecution(board, tickets, lease);
+      if (passes) {
+        Files.writeString(checkout.resolve("checked.txt"), "valid");
+        hooks.verifyRepair(execution, verifier, PromptWork.empty(), checkout);
+      } else {
+        assertThatThrownBy(() ->
+            hooks.verifyRepair(execution, verifier, PromptWork.empty(), checkout))
+            .isInstanceOf(RepairStopped.class).hasMessageContaining("status 19");
+      }
+      tickets.leases().release(lease);
+    }
+    assertThat(hookProblems(runtime).list(board)).hasSize(1);
+  }
 
   @Test
   void timesOutAStageCommandAndReturnsToTheWorker() throws Exception {

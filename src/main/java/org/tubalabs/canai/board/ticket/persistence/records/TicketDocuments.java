@@ -30,14 +30,16 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 
 /** Immutable formats shared by all board checkouts. Each path starts at the owning record. */
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
     return List.of(dependencies(), origins(), releaseMembers(), merges(), checkoutRefreshes(),
-        reportImages(), ticketComments(), ticketAttachments(), ticketCategories(), ticketMemories(),
-        ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(), promptResponses(),
+        repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
+        ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
+        promptResponses(),
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), ticketTimes(),
         ticketTransitions(), cancellations(), interviewQuestions(), blockerMessages());
   }
@@ -65,6 +67,12 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketRefreshDbo> checkoutRefreshes() {
     return new TicketDocument<>(TicketRefreshDbo.class, "checkoutRefreshes");
+  }
+
+  @Bean
+  public TicketDocument<TicketRepairDbo> repairs() {
+    return new TicketDocument<>(TicketRepairDbo.class, "repairs", "metadata.yml",
+        Map.of("result", "result.md"));
   }
 
   @Bean
