@@ -1,0 +1,20 @@
+ticketId: "CA-261220-786GXQ"
+id: "21a89b30-e50d-4db8-bd05-946a1607b838"
+successfullyCalled: true
+timestamp: "2026-12-20T23:10:17.6857331Z"
+tokenUse:
+  inputTokens: 1149732
+  cachedInputTokens: 1112772
+  outputTokens: 4540
+sessionId: "01a295b2-5f38-7ac3-af28-741ec02a18f0"
+timing:
+  elapsedMs: 394822
+  testMs: 125744
+  commandMs: 19019
+  modelMs: 184385
+  resourceWaitMs: 40433
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.92238880"

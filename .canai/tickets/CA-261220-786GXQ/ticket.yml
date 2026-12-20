@@ -1,10 +1,10 @@
 id: "CA-261220-786GXQ"
-version: 5
+version: 6
 title: "\"Hook succeeded\" - Use a different icon that indicates deployed not approved,\
   \ and remove the text. Tooltip explains it fine."
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,7 +15,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T13:52:11.2227235Z"
 responseVersion: 0

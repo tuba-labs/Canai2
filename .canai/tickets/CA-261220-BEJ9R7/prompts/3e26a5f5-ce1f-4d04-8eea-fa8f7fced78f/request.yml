@@ -1,0 +1,10 @@
+ticketId: "CA-261220-BEJ9R7"
+id: "3e26a5f5-ce1f-4d04-8eea-fa8f7fced78f"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-20T23:10:27.4291423Z"
+contextRevision: "99dd43334714ab64c5e7cb5855c3d44e4fb0f7f4"

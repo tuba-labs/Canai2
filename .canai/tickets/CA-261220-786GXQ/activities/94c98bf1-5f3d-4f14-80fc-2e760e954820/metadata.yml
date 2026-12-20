@@ -1,0 +1,10 @@
+ticketId: "CA-261220-786GXQ"
+id: "94c98bf1-5f3d-4f14-80fc-2e760e954820"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "21a89b30-e50d-4db8-bd05-946a1607b838"
+interval:
+  startMs: 223395
+  endMs: 223600
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,17 @@
+entryId: "4d405740-ffc2-381d-a147-e9760d5a2eb9"
+summary: "Verify cached reads with filesystem call counts and a positive control."
+content: "For synchronous Java repository reads, instrument java.nio.file.Files with\
+  \ a scoped Mockito static mock that delegates to real methods and records calls\
+  \ beneath the fixture checkout. Confirm initial loading records directory listings\
+  \ and input streams, then clear the observations and exercise repeated reads. Assert\
+  \ zero further catalog calls. Keep historical revision reads separate because they\
+  \ intentionally access persisted evidence. Mockito static mocks are thread-local,\
+  \ so exercise asynchronous readers on their executing thread or use an instrumented\
+  \ storage boundary."
+categories:
+- "caching"
+origin:
+  ticketId: "CA-261220-4KUGQM"
+  exchange: "0f691a06-5071-4299-afb6-bbf248a99e48"
+  source: "31a4e11b941ae7b11d72a58f3e5be0553aee9888"
+revision: "0f691a06-5071-4299-afb6-bbf248a99e48"

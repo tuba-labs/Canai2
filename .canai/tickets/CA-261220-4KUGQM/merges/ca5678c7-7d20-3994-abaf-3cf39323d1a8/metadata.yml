@@ -1,0 +1,14 @@
+ticketId: "CA-261220-4KUGQM"
+id: "ca5678c7-7d20-3994-abaf-3cf39323d1a8"
+source: "31a4e11b941ae7b11d72a58f3e5be0553aee9888"
+inputs:
+  sourceBranch: "canai/CA-261220-4KUGQM"
+  source: "31a4e11b941ae7b11d72a58f3e5be0553aee9888"
+  targetBranch: "test"
+  target: "d2fe6e0a93e34660f8c3ff439cbe9d25469e4be0"
+verified: "5f17dd0c6ac66ac0723bd917de3737298103ea07"
+knowledgeExchange: "0f691a06-5071-4299-afb6-bbf248a99e48"
+reportExchange: "0f691a06-5071-4299-afb6-bbf248a99e48"
+implementation:
+  exchange: "0f691a06-5071-4299-afb6-bbf248a99e48"
+  source: "31a4e11b941ae7b11d72a58f3e5be0553aee9888"

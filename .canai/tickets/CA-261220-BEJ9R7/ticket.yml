@@ -1,5 +1,5 @@
 id: "CA-261220-BEJ9R7"
-version: 4
+version: 5
 title: "When Investigation suggestion multiple tickets, show button \"Create all\"\
   ."
 priority: "MEDIUM"
@@ -15,7 +15,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T16:37:30.8374928Z"
 responseVersion: 0
