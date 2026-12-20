@@ -1,7 +1,7 @@
 id: "CA-261220-786GXQ"
-version: 2
-title: "\"Hook succeeded\" - The checkbox in manual test, move text  to tooltip, Use\
-  \ a different icon that indicates deployed not approved."
+version: 3
+title: "\"Hook succeeded\" - Use a different icon that indicates deployed not approved,\
+  \ and remove the text. Tooltip explains it fine."
 priority: "MEDIUM"
 status: "TODO"
 suggestedDesignEngine:
