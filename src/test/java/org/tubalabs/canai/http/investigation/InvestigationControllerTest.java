@@ -309,10 +309,11 @@ class InvestigationControllerTest {
     final String html = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
     assertThat(html.replaceAll("\\s+", " ")).containsSubsequence(
         "id=\"composer\"", "name=\"text\"", "id=\"investigation-engine\"",
-        "id=\"change-model\" type=\"button\"", "id=\"current-model\">saved</span>",
-        "<dialog id=\"model-options\"",
-        "name=\"model\"", "value=\"fast\"", "value=\"saved\" selected", "name=\"effort\"",
-        "value=\"HIGH\" selected", "</dialog>", "</fieldset>", "id=\"send\"");
+        ">Model</span>", "<select name=\"model\">", "value=\"\">Tool default",
+        "value=\"fast\"", "value=\"saved\" selected", "</select>",
+        ">Effort</span>", "<select name=\"effort\">", "value=\"\">Tool default",
+        "value=\"HIGH\" selected", "</select>", "</fieldset>", "id=\"send\"")
+        .doesNotContain("id=\"change-model\"", "id=\"model-options\"");
 
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", room.read().revision()).param("text", "Question")

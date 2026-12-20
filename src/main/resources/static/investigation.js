@@ -82,14 +82,6 @@ function pick(files) {
 }
 
 byId("attach").onclick = () => picker.click();
-if (byId("investigation-engine")) {
-  const dialog = byId("model-options");
-  byId("change-model").onclick = () => dialog.showModal();
-  byId("model-done").onclick = () => dialog.close();
-  composer.elements.model.onchange = event => {
-    byId("current-model").textContent = event.target.selectedOptions[0].text;
-  };
-}
 picker.onchange = () => { pick(picker.files); picker.value = ""; };
 composer.ondragover = event => { event.preventDefault(); composer.classList.add("drag"); };
 composer.ondragleave = () => composer.classList.remove("drag");
