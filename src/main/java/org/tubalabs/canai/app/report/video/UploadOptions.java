@@ -1,9 +1,8 @@
 package org.tubalabs.canai.app.report.video;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
-import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Upload;
 
@@ -22,10 +21,10 @@ public record UploadOptions(String title, String description, String visibility,
         "private", false, false);
   }
 
-  Upload metadata(BoardBaseDbo board, TicketId ticket, int iteration, String caption) {
+  Upload metadata(URI article, TicketId ticket, int iteration, String caption) {
     final String name = expand(title, ticket, iteration, caption);
     final String text = expand(description, ticket, iteration, caption)
-        + "\n\n" + BlogLocation.url(board, ticket);
+        + "\n\n" + article;
     checkTitle(name);
     check(text, 5000);
     return new Upload(name, text, visibility, kids, synthetic);

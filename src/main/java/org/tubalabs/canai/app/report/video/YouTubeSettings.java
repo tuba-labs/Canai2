@@ -78,7 +78,7 @@ public class YouTubeSettings {
       if (invalid.isPresent()) {
         final VideoJobDbo job = invalid.get();
         new VideoCapture(board, boards.sourceCheckoutDirectory(board))
-            .testing(job.ticket(), job.iteration(), exchange, true);
+            .testing(job.ticket(), job.iteration(), exchange, settings.blog(board));
       }
     }
   }

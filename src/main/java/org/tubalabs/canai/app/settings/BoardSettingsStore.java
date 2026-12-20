@@ -47,12 +47,16 @@ class BoardSettingsStore {
 
   Optional<BlogSettingsDbo> blog(BoardBaseDbo board) {
     try {
-      return yaml.load(blogFile(board), BlogSettingsDbo.class)
-          .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()));
+      return readBlog(board);
     } catch (final IOException e) {
       log.warn("Blog disabled for {} because local settings could not be read", board.id(), e);
       return Optional.empty();
     }
+  }
+
+  Optional<BlogSettingsDbo> readBlog(BoardBaseDbo board) throws IOException {
+    return yaml.load(blogFile(board), BlogSettingsDbo.class)
+        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()));
   }
 
   void saveBoard(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {

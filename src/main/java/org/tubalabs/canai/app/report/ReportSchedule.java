@@ -23,7 +23,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 @Slf4j
 class ReportSchedule {
   private final BoardBaseService boards;
-  private final ReportDelivery reports;
+  private final BlogPublishing reports;
   private final VideoDelivery videos;
   private final RestartAdmission admission;
   private final Set<String> running = ConcurrentHashMap.newKeySet();

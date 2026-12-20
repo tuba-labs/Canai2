@@ -14,9 +14,35 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.integration.git.PagesBranch.Target;
 
 @Tag("manual-integration")
 class GitPagesBranchIT {
+  @Test
+  void initializesOnceAndRecoversAfterLostAcknowledgements(@TempDir Path root) throws IOException {
+    final Path repository = Files.createDirectory(root.resolve("remote"));
+    run(repository, "init", "--bare", "-b", "main").require("Initialize");
+    final GitRemote remote =
+        new GitRemote(repository.toString(), Optional.empty(), Optional.empty());
+    final PagesBranch pages = new GitPagesBranch();
+    final Path site = Files.createDirectory(root.resolve("site"));
+    final Map<String, byte[]> empty =
+        Map.of("index.html", "Empty".getBytes(StandardCharsets.UTF_8));
+    pages.initialize(site, remote, empty, false);
+    final String first = pages.pendingBuild(site).orElseThrow();
+    run(site, "update-ref", "-d", Target.INTEGRATED.ref).require("Lose local confirmation");
+    pages.initialize(site, remote, empty, false);
+    pages.requested(site, first);
+    pages.initialize(site, remote, empty, false);
+    assertThat(pages.pendingBuild(site)).isEmpty();
+    assertThat(run(repository, "branch", "--list").output()).isEqualTo("canai-blog");
+    assertThatThrownBy(() -> pages.initialize(root.resolve("other"), remote, empty, false))
+        .isInstanceOf(GitCheckoutException.class);
+    pages.publish(site, remote, Target.INTEGRATED, "New post", empty);
+    assertThat(pages.pendingBuild(site).orElseThrow()).isNotEqualTo(first);
+    assertThat(run(repository, "rev-list", "--count", "canai-blog").output()).isEqualTo("2");
+  }
+
   @Test
   void publishesOnlyExplicitAssetsAndNeverOverwritesOtherBranches(@TempDir Path root)
       throws IOException {
@@ -37,21 +63,26 @@ class GitPagesBranchIT {
     final Path site = root.resolve("site");
     final String article = "CA-261219-3NYFXR.html";
     final byte[] first = "First".getBytes(StandardCharsets.UTF_8);
-    pages.publish(site, remote, "Initial", Map.of("index.html", first, article, first));
-    assertThat(pages.published(site, remote, "Initial")).isTrue();
+    pages.publish(site, remote, Target.STANDALONE, "Initial",
+        Map.of("index.html", first, article, first));
+    assertThat(pages.published(site, remote, Target.STANDALONE, "Initial")).isTrue();
     Files.writeString(site.resolve("unrelated.txt"), "private");
-    pages.publish(site, remote, "Updated",
+    pages.publish(site, remote, Target.STANDALONE, "Updated",
         Map.of(article, "Updated".getBytes(StandardCharsets.UTF_8)));
-    assertThat(pages.published(site, remote, "Initial")).isFalse();
-    assertThat(pages.published(site, remote, "Updated")).isTrue();
+    assertThat(pages.published(site, remote, Target.STANDALONE, "Initial")).isFalse();
+    assertThat(pages.published(site, remote, Target.STANDALONE, "Updated")).isTrue();
     assertThat(run(repository, "ls-tree", "-r", "--name-only", "gh-pages").output().lines())
         .containsExactly(article, "index.html");
     assertThat(run(repository, "show", "gh-pages:" + article).output()).isEqualTo("Updated");
     assertThat(run(repository, "rev-list", "--count", "gh-pages").output()).isEqualTo("2");
-    assertThatThrownBy(() -> pages.publish(root.resolve("other"), remote, "Unsafe",
-        Map.of("index.html", first))).isInstanceOf(GitCheckoutException.class);
-    assertThatThrownBy(() -> pages.publish(site, remote, "Unsafe", Map.of("../private.txt", first)))
-        .isInstanceOf(IOException.class);
+    assertThatThrownBy(() -> pages.publish(root.resolve("other"), remote, Target.STANDALONE,
+        "Unsafe", Map.of("index.html", first))).isInstanceOf(GitCheckoutException.class);
+    assertThatThrownBy(() -> pages.publish(site, remote, Target.STANDALONE, "Unsafe",
+        Map.of("../private.txt", first))).isInstanceOf(IOException.class);
+    pages.initialize(site, remote, Map.of(), true);
+    assertThat(run(repository, "show", "canai-blog:" + article).output()).isEqualTo("Updated");
+    pages.publish(site, remote, Target.INTEGRATED, "Next", Map.of(article, first));
+    assertThat(run(repository, "show", "gh-pages:" + article).output()).isEqualTo("Updated");
     for (final String branch : branches) {
       assertThat(run(repository, "rev-parse", branch).output()).isEqualTo(initial);
     }

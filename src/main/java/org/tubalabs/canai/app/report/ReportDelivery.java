@@ -39,9 +39,14 @@ class ReportDelivery {
   private record Delivered(UUID testing, VideoLinks links) {
   }
 
-  void deliver(BoardBaseDbo board) throws IOException {
+  void reset(BoardBaseDbo board) {
+    delivered.remove(board);
+  }
+
+  boolean deliver(BoardBaseDbo board) throws IOException {
     if (!settings.boardOverrides(board).publishBlog()) {
-      return;
+      reset(board);
+      return false;
     }
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Delivered last = delivered.get(board);
@@ -49,11 +54,32 @@ class ReportDelivery {
         last == null ? new VideoLinks(Map.of()) : last.links());
     final Delivered revision = new Delivered(store.testingRevision(), links);
     if (revision.equals(last)) {
-      return;
+      return false;
     }
     final ReportJournal journal = new ReportJournal(store.checkout(), board);
     final List<PublicationDbo> catalog = new ArrayList<>(journal.published());
     recover(board, journal, catalog);
+    if (last == null) {
+      publisher.initialize(board, !catalog.isEmpty());
+    }
+    try {
+      publishChanges(board, store, journal, catalog, links);
+    } catch (final IOException | RuntimeException failure) {
+      // A later ticket can fail after an earlier push was confirmed.
+      try {
+        publisher.requestBuild(board);
+      } catch (final IOException | RuntimeException buildFailure) {
+        failure.addSuppressed(buildFailure);
+      }
+      throw failure;
+    }
+    publisher.requestBuild(board);
+    delivered.put(board, revision);
+    return true;
+  }
+
+  private void publishChanges(BoardBaseDbo board, TicketGitRepoStorage store,
+      ReportJournal journal, List<PublicationDbo> catalog, VideoLinks links) throws IOException {
     for (final TicketId ticket : journal.tickets()) {
       final Optional<PublicationDbo> previous = catalog.stream()
           .filter(item -> item.ticket().equals(ticket)).findFirst();
@@ -80,7 +106,6 @@ class ReportDelivery {
       journal.attempting(attempt);
       confirm(board, journal, catalog, attempt, entry, publisher.publish(board, snapshot));
     }
-    delivered.put(board, revision);
   }
 
   private static PublicationDbo preview(PublicationDbo row, Iteration iteration) {

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,7 +28,10 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.report.BlogPublishing;
+import org.tubalabs.canai.app.report.site.Homepage;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
@@ -42,6 +46,8 @@ class NotificationSettingsController {
 
   private final BoardBaseService boards;
   private final BoardSettingsManager boardSettings;
+  private final BlogPublishing publishing;
+  private final Homepage homepage;
   private final NotificationSettings settings;
   private final NotificationQueue queue;
   private final NotificationProblems problems;
@@ -60,6 +66,8 @@ class NotificationSettingsController {
         .addObject("providers", settings.providers());
     if (scope.board() != null) {
       try {
+        page.addObject("blog", boardSettings.blog(scope.board()));
+        page.addObject("blogStatus", publishing.status(scope.board()));
         page.addObject("publishing", boardSettings.boardOverrides(scope.board()));
       } catch (final IOException failure) {
         page.addObject("publishingError", "Could not load publishing preferences. "
@@ -111,11 +119,13 @@ class NotificationSettingsController {
   ModelAndView savePublishing(@PathVariable String id, HttpSession session,
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(defaultValue = "false") boolean publishBlog,
-      @RequestParam(defaultValue = "false") boolean includeBlogDetails) throws IOException {
+      @RequestParam(defaultValue = "false") boolean includeBlogDetails,
+      @RequestParam(defaultValue = "false") boolean integrate,
+      @RequestParam Optional<String> publicUrl) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Publishing & notifications.");
     final Scope scope = scope(id);
     try {
-      boardSettings.savePublishing(scope.board(), publishBlog, includeBlogDetails);
+      publishing.save(scope.board(), publishBlog, includeBlogDetails, integrate, publicUrl);
     } catch (final IllegalArgumentException invalid) {
       return publishingError(id, session, HttpStatus.BAD_REQUEST, invalid.getMessage());
     } catch (final IOException failure) {
@@ -123,6 +133,35 @@ class NotificationSettingsController {
           "Could not save publishing preferences. Check the board’s local settings.");
     }
     return new ModelAndView("redirect:" + BOARD);
+  }
+
+  @PostMapping(BOARD + "/homepage")
+  ModelAndView homepage(@PathVariable String id, HttpSession session,
+      @RequestParam(defaultValue = "") String settingsToken, RedirectAttributes redirect)
+      throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Publishing & notifications.");
+    try {
+      final boolean created = homepage.create(scope(id).board());
+      redirect.addFlashAttribute("homepageNotice", created
+          ? "Homepage files committed. Check GitHub Actions for deployment."
+          : "Homepage files already present. No changes made.");
+      return new ModelAndView("redirect:" + BOARD + "#homepage");
+    } catch (final GitHubAppException | IllegalArgumentException failure) {
+      return publishingError(id, session, HttpStatus.BAD_REQUEST, failure.getMessage());
+    } catch (final IOException failure) {
+      return publishingError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not read setup files. Check local storage and try again.");
+    }
+  }
+
+  @GetMapping(BOARD + "/homepage.zip")
+  ResponseEntity<byte[]> download(@PathVariable String id) throws IOException {
+    try {
+      return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=homepage.zip")
+          .header("Content-Type", "application/zip").body(homepage.download(scope(id).board()));
+    } catch (final IllegalArgumentException failure) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, failure.getMessage());
+    }
   }
 
   private ModelAndView publishingError(String id, HttpSession session, HttpStatus status,

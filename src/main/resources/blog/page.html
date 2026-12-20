@@ -14,6 +14,7 @@
   <th:block th:if="${view == 'index'}">
     <h1>Development log</h1>
     <p>Follow each change from its first test through the final result.</p>
+    <p class="update" th:if="${index.isEmpty()}">No updates yet. Check back for the first post.</p>
     <ol class="posts">
       <li th:each="post : ${index}">
         <div class="meta">

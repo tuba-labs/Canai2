@@ -13,7 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.report.video.webm.WebmRecording;
+import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Upload;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -67,7 +69,7 @@ public record VideoCapture(BoardBaseDbo board, Path checkout) {
         Optional.empty(), false), bytes);
   }
 
-  public void testing(TicketId ticket, int iteration, UUID exchange, boolean blog) {
+  public void testing(TicketId ticket, int iteration, UUID exchange, BlogSettingsDbo blog) {
     try {
       final VideoStore store = new VideoStore(checkout, board);
       final Optional<VideoJobDbo> staged = store.job(exchange)
@@ -78,14 +80,16 @@ public record VideoCapture(BoardBaseDbo board, Path checkout) {
       }
       final VideoJobDbo job = staged.get();
       final Optional<YouTubeSettingsDbo> settings = store.settings()
-          .filter(row -> blog && row.enabled() && row.authorization().equals(job.authorization()));
+          .filter(row -> blog.publish() && row.enabled()
+              && row.authorization().equals(job.authorization()));
       if (settings.isEmpty()) {
         store.discard(exchange);
         return;
       }
       final Upload metadata;
       try {
-        metadata = settings.get().options().metadata(board, ticket, iteration, job.caption());
+        metadata = settings.get().options().metadata(BlogLocation.url(blog, ticket),
+            ticket, iteration, job.caption());
       } catch (final IllegalArgumentException invalid) {
         store.save(job.toBuilder().problem(Optional.of(
             "Invalid video metadata. Check upload settings and save again.")).build());
