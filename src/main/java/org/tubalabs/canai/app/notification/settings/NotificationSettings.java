@@ -75,6 +75,9 @@ public final class NotificationSettings {
         input.address().isBlank() ? previous.address() : input.address(),
         input.credential().isBlank() ? previous.credential() : input.credential());
     final boolean cleared = clear && access.address().isEmpty() && access.credential().isEmpty();
+    if (cleared && destination.enabled() && provider.validationError(access).isPresent()) {
+      throw new IllegalArgumentException("Disable notifications before clearing access.");
+    }
     if (destination.enabled() || !cleared) {
       provider.validate(access);
     }

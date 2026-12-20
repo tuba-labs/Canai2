@@ -15,9 +15,11 @@ record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID con
                    Optional<TicketId> article, int revision, Notification message,
                    long created, State state, int attempts, long due,
                    Optional<String> parent, boolean replacement, Optional<String> remoteId,
-                   Optional<Issue> issue, Optional<DeliveryFeedback> feedback) {
+                   Optional<Issue> issue, Optional<DeliveryFeedback> feedback,
+                   Optional<String> advice) {
 
   DeliveryDbo {
+    advice = advice == null ? Optional.empty() : advice;
     issue = issue == null ? Optional.empty() : issue;
     feedback = feedback == null ? Optional.empty() : feedback;
   }

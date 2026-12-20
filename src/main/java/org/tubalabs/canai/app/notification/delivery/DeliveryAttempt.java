@@ -20,7 +20,7 @@ final class DeliveryAttempt {
     final Optional<String> parent = row.uncertain() || row.replacement() ? row.parent()
         : provider.replies() ? deliveries.parent(row.conversation()) : Optional.empty();
     final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent)
-        .issue(Optional.empty()).feedback(Optional.empty()).build();
+        .issue(Optional.empty()).feedback(Optional.empty()).advice(Optional.empty()).build();
     deliveries.save(sending);
     final Result result = submit(sending, target, row.uncertain());
     if (result.status() == Status.MISSING_PARENT && parent.isPresent()) {
@@ -62,12 +62,13 @@ final class DeliveryAttempt {
       default -> State.UNAVAILABLE;
     };
     final long retryAt = Math.max(result.retryAt(), now + result.retryAfterSeconds() * 1000L);
-    defer(row.toBuilder().issue(result.issue()).feedback(result.feedback()).build(),
-        state, now, retryAt);
+    defer(row.toBuilder().issue(result.issue()).feedback(result.feedback())
+        .advice(result.advice()).build(), state, now, retryAt);
   }
 
   void defer(DeliveryDbo row, State state, long now) throws IOException {
-    defer(row.toBuilder().feedback(Optional.empty()).build(), state, now, 0);
+    defer(row.toBuilder().issue(Optional.empty()).feedback(Optional.empty())
+        .advice(Optional.empty()).build(), state, now, 0);
   }
 
   private void defer(DeliveryDbo row, State state, long now, long retryAt) throws IOException {

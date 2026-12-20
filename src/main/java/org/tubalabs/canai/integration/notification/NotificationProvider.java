@@ -12,6 +12,14 @@ public interface NotificationProvider {
 
   /** Validate merged settings locally. Only safe instructions may appear in validation errors. */
   default void validate(Access access) {
+    final Optional<String> error = validationError(access);
+    if (error.isPresent()) {
+      throw new IllegalArgumentException(error.orElseThrow());
+    }
+  }
+
+  default Optional<String> validationError(Access access) {
+    return Optional.empty();
   }
 
   default boolean replies() {
@@ -45,11 +53,13 @@ public interface NotificationProvider {
     CREDENTIAL, PERMISSION, CHANNEL
   }
 
+  /** Advice is public, persisted text. Never include request, response or exception data. */
   record Result(Status status, Optional<String> messageId, Optional<DeliveryFeedback> feedback,
-                long retryAt, Optional<Issue> issue, int retryAfterSeconds) {
+                long retryAt, Optional<Issue> issue, int retryAfterSeconds,
+                Optional<String> advice) {
     public Result(Status status, Optional<String> messageId, Optional<DeliveryFeedback> feedback,
         long retryAt) {
-      this(status, messageId, feedback, retryAt, Optional.empty(), 0);
+      this(status, messageId, feedback, retryAt, Optional.empty(), 0, Optional.empty());
     }
 
     public Result(Status status, Optional<String> messageId) {
@@ -64,14 +74,24 @@ public interface NotificationProvider {
       return new Result(status, Optional.empty());
     }
 
+    public static Result unavailable(String advice) {
+      return new Result(Status.UNAVAILABLE, Optional.empty(), Optional.empty(), 0,
+          Optional.empty(), 0, Optional.of(advice));
+    }
+
+    public static Result rateLimitedUntil(long earliest) {
+      return new Result(Status.RETRY, Optional.empty(), Optional.empty(), earliest,
+          Optional.empty(), 0, Optional.of("Rate limited. Canai will retry automatically."));
+    }
+
     public static Result unavailable(Issue issue) {
       return new Result(Status.UNAVAILABLE, Optional.empty(), Optional.empty(), 0,
-          Optional.of(issue), 0);
+          Optional.of(issue), 0, Optional.empty());
     }
 
     public static Result retryAfter(int seconds) {
       return new Result(Status.RETRY, Optional.empty(), Optional.empty(), 0,
-          Optional.empty(), seconds);
+          Optional.empty(), seconds, Optional.empty());
     }
   }
 }

@@ -51,7 +51,7 @@ class NotificationSettingsController {
       final Map<UUID, String> tests = new LinkedHashMap<>();
       for (final View view : destinations) {
         final UUID key = view.destination().id();
-        tests.put(key, problems.testStatus(scope.id(), key, view.revision()));
+        tests.put(key, problems.testStatus(scope.id(), view));
       }
       final Optional<View> selected = destinations.stream()
           .filter(view -> edit.filter(view.destination().id()::equals).isPresent()).findFirst();
@@ -106,6 +106,11 @@ class NotificationSettingsController {
         redirect.addAttribute("edit", destination);
       }
     } catch (final IllegalArgumentException invalid) {
+      if ("Discord".equals(fields.get("provider"))) {
+        final ModelAndView page = open(id, Optional.empty(), session);
+        page.setStatus(HttpStatus.BAD_REQUEST);
+        return page.addObject("notificationError", invalid.getMessage());
+      }
       redirect.addFlashAttribute("notificationError", invalid.getMessage());
     } catch (final IOException failure) {
       redirect.addFlashAttribute("notificationError", "Could not update notification storage.");

@@ -13,6 +13,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.problems.Problem;
@@ -44,12 +45,20 @@ public final class NotificationProblems implements ProblemProvider {
         .orElseThrow().revision());
   }
 
+  public String testStatus(String board, View view) throws IOException {
+    return testStatus(board, view.destination().id(), view.revision());
+  }
+
   public String testStatus(String board, UUID destination, UUID revision) throws IOException {
     return deliveries.test(board, destination)
         .filter(row -> revision.equals(row.configuration()))
         .filter(row -> row.state() != State.CANCELLED)
-        .map(row -> row.feedback().map(DeliveryFeedback::getMessage).orElseGet(() -> test(row)))
+        .map(row -> detail(row, test(row)))
         .orElse("");
+  }
+
+  private static String detail(DeliveryDbo row, String fallback) {
+    return row.feedback().map(DeliveryFeedback::getMessage).or(row::advice).orElse(fallback);
   }
 
   private static String test(DeliveryDbo row) {
@@ -78,7 +87,7 @@ public final class NotificationProblems implements ProblemProvider {
             && (row.state() == State.UNKNOWN || row.state() == State.UNAVAILABLE
             || row.attempts() >= 3)) {
           final String reason = switch (row.state()) {
-            case UNKNOWN, SENDING -> "Outcome uncertain. Waiting for confirmation before resending.";
+            case UNKNOWN, SENDING -> "Outcome uncertain. Check the destination before resending.";
             case UNAVAILABLE -> row.issue().map(issue -> switch (issue) {
               case CREDENTIAL -> "Credential rejected. Update the saved token.";
               case PERMISSION -> "Permission denied. Check the app’s posting permissions.";
@@ -88,8 +97,7 @@ public final class NotificationProblems implements ProblemProvider {
             default -> "Delivery keeps failing. Canai will retry automatically.";
           };
           final String name = names.getOrDefault(row.destination(), row.destination().toString());
-          final String detail = row.feedback().map(DeliveryFeedback::getMessage).orElse(reason);
-          results.add(new Problem("notification/" + row.id(), name + " · " + detail,
+          results.add(new Problem("notification/" + row.id(), name + " · " + detail(row, reason),
               ProblemLevel.WARN));
         }
       }

@@ -59,7 +59,8 @@ Open **App settings → Notifications**. Add a named destination, select a
 provider and check the events to send. Enable delivery and save. Use **Send
 test** on a saved destination and refresh to check the result. Tests work
 even when subscriptions are disabled. The bundled **Simulation** provider
-acknowledges messages locally. Select **Slack** to post to a Slack channel.
+acknowledges messages locally. Select **Slack** or **Discord** to post
+messages to a channel.
 For rooms on a custom homeserver, follow the [Matrix setup](matrix.md)
 and select **Matrix**. Each room can subscribe to a different set of events.
 
@@ -120,3 +121,33 @@ for access errors. Update a revoked token, restore membership or grant the
 missing permission. If Slack may have accepted a post but Canai lost the
 receipt, check the channel manually. Canai pauses that thread to avoid a
 duplicate. No history lookup is performed.
+
+### Discord
+
+Install a bot in the server and give it **View Channel**, **Send Messages**,
+**Embed Links** and **Read Message History** in the target text channel.
+Canai uses outbound bot requests only. It needs no gateway connection,
+webhook or command setup.
+
+Choose **Discord** for a named destination. In Discord, enable Developer Mode,
+right-click the text channel and choose **Copy Channel ID**. Enter that ID
+and the bot token without a `Bot` prefix. Save with delivery disabled, use
+**Send test**, then refresh and check the channel. Enable the subscriptions
+you want. Use separate destinations for public blog posts and private alerts.
+
+Each blog update links to the article and replies to the first announcement
+in that channel. If Discord confirms the parent is gone, the update starts
+a new conversation. A missing channel requires a new channel ID. If a
+test succeeds but a reply fails, check **Read Message History** in the
+channel’s permission overrides. Restore access and save the destination
+to retry the reply against the original announcement.
+
+If Discord rejects a bot token, Canai stops using it across destinations
+in the running instance. Replace the token in each affected destination
+and board override. Leave the channel ID blank to keep the saved channel.
+
+Canai respects Discord’s retry delay, including channel limits shared by
+multiple bots. If a request loses its response,
+check the channel and Problems. Discord’s duplicate protection is temporary,
+so an uncertain post stays pending and blocks later replies to that article.
+Other articles and destinations continue independently.
