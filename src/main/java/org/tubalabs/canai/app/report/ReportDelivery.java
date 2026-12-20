@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.report.PublicationDbo.Preview;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Iteration;
+import org.tubalabs.canai.app.report.video.VideoLinks;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -33,15 +34,21 @@ class ReportDelivery {
   private final ReportAssembler assembler;
   private final ReportPublisher publisher;
   private final ApplicationEventPublisher events;
-  private final Map<String, UUID> delivered = new ConcurrentHashMap<>();
+  private final Map<BoardBaseDbo, Delivered> delivered = new ConcurrentHashMap<>();
+
+  private record Delivered(UUID testing, VideoLinks links) {
+  }
 
   void deliver(BoardBaseDbo board) throws IOException {
     if (!settings.boardOverrides(board).publishBlog()) {
       return;
     }
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final UUID revision = store.testingRevision();
-    if (revision.equals(delivered.get(board.id()))) {
+    final Delivered last = delivered.get(board);
+    final VideoLinks links = VideoLinks.read(store.checkout(), board,
+        last == null ? new VideoLinks(Map.of()) : last.links());
+    final Delivered revision = new Delivered(store.testingRevision(), links);
+    if (revision.equals(last)) {
       return;
     }
     final ReportJournal journal = new ReportJournal(store.checkout(), board);
@@ -51,7 +58,10 @@ class ReportDelivery {
       final Optional<PublicationDbo> previous = catalog.stream()
           .filter(item -> item.ticket().equals(ticket)).findFirst();
       final List<Path> entries = journal.entries(ticket);
-      if (entries.size() <= previous.map(PublicationDbo::revision).orElse(0)) {
+      final Optional<UUID> videos = links.version(ticket);
+      final int published = previous.map(PublicationDbo::revision).orElse(0);
+      if (entries.isEmpty() || entries.size() < published || entries.size() == published
+          && previous.flatMap(PublicationDbo::videos).equals(videos)) {
         continue;
       }
       final BoardSettingsDbo current = settings.boardOverrides(board);
@@ -63,14 +73,14 @@ class ReportDelivery {
           entry.status(), previous.map(PublicationDbo::published)
               .orElseGet(() -> OffsetDateTime.now(ZoneOffset.UTC)),
           previous.map(PublicationDbo::details).orElse(current.includeBlogDetails()),
-          Optional.empty());
+          Optional.empty(), videos);
       final ReportSnapshot snapshot = store.readSnapshot(ticket,
-          () -> assembler.assemble(store, journal, entries, next, catalog));
+          () -> assembler.assemble(store, journal, entries, next, catalog, links));
       final PublicationDbo attempt = preview(next, snapshot.iterations().getLast());
       journal.attempting(attempt);
       confirm(board, journal, catalog, attempt, entry, publisher.publish(board, snapshot));
     }
-    delivered.put(board.id(), revision);
+    delivered.put(board, revision);
   }
 
   private static PublicationDbo preview(PublicationDbo row, Iteration iteration) {
@@ -89,7 +99,8 @@ class ReportDelivery {
     }
     final PublicationDbo row = attempt.orElseThrow();
     if (!catalog.contains(row)) {
-      final Optional<URI> url = publisher.recover(board, row.ticket(), row.revision());
+      final Optional<URI> url = publisher.recover(board, row.ticket(), row.revision(),
+          row.videos());
       if (url.isPresent()) {
         final Path path = journal.entries(row.ticket()).get(row.revision() - 1);
         confirm(board, journal, catalog, row, journal.entry(row.ticket(), path), url.get());
@@ -103,6 +114,13 @@ class ReportDelivery {
       PublicationDbo next, ReportEntryDbo entry, URI url) throws IOException {
     final Optional<PublicationDbo> previous = catalog.stream()
         .filter(row -> row.ticket().equals(next.ticket())).findFirst();
+    if (previous.filter(row -> row.revision() == next.revision()).isPresent()) {
+      journal.confirm(next);
+      journal.clearAttempt();
+      catalog.remove(previous.get());
+      catalog.add(next);
+      return;
+    }
     final int priorIteration = previous.isEmpty() ? 0 : journal.entry(next.ticket(),
         journal.entries(next.ticket()).get(previous.get().revision() - 1)).iteration();
     final Optional<URI> image = next.preview().filter(Preview::screenshot).isPresent()

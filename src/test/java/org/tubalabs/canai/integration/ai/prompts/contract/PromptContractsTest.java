@@ -142,7 +142,7 @@ class PromptContractsTest {
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v6");
+    assertThat(current.version()).isEqualTo("implementation-v7");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -162,6 +162,22 @@ class PromptContractsTest {
         .isInstanceOf(PromptReply.GitChange.class);
     rejects(contract(ReplyKind.REVERT), merged);
     rejects(contract(ReplyKind.MERGE), merged.replace("a".repeat(40), "guessed"), design);
+  }
+
+  @Test
+  void acceptsOptionalVideoAndRecoversSavedScreenshotOnlyContracts() throws IOException {
+    final ReplySchema schema = ReplySchema.read("implementation-v6")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
+    final ResponseContract old = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (implementation-v6)\n" + schema.json());
+    final String image = schema.examples().getFirst();
+    final String video = contracts.preview(ReplyKind.IMPLEMENTATION).examples().getFirst();
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    assertThat(old.version()).isEqualTo("implementation-v6");
+    assertThat(current.validate(image)).isEqualTo(old.validate(image));
+    assertThat(((PromptReply.Implementation) current.validate(video)).report().orElseThrow()
+        .video()).contains("Watch filters persist across navigation");
+    rejects(old, video);
   }
 
   @Test

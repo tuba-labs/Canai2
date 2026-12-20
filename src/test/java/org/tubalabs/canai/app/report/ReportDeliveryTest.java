@@ -3,8 +3,12 @@ package org.tubalabs.canai.app.report;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.image.BufferedImage;
@@ -32,6 +36,11 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
 import org.tubalabs.canai.app.report.site.BlogRenderer;
+import org.tubalabs.canai.app.report.video.UploadOptions;
+import org.tubalabs.canai.app.report.video.VideoCapture;
+import org.tubalabs.canai.app.report.video.VideoDelivery;
+import org.tubalabs.canai.app.report.video.YouTubeSettings;
+import org.tubalabs.canai.app.report.video.webm.VideoFixture;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -53,6 +62,10 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.youtube.YouTubeApi;
+import org.tubalabs.canai.integration.youtube.YouTubeApi.Channel;
+import org.tubalabs.canai.integration.youtube.YouTubeApi.Progress;
+import org.tubalabs.canai.integration.youtube.YouTubeApi.Upload;
 import org.tubalabs.canai.tools.IdGenerator;
 
 @Tag("automated-integration")
@@ -72,6 +85,7 @@ class ReportDeliveryTest {
   private TicketGitRepoStorage store;
   private TicketDbo ticket;
   private UUID goal;
+  private boolean video;
   private boolean fail;
   private boolean confirmedRemotely;
   @TempDir
@@ -107,7 +121,8 @@ class ReportDeliveryTest {
     }
 
     @Override
-    public Optional<URI> recover(BoardBaseDbo board, TicketId id, int revision) {
+    public Optional<URI> recover(BoardBaseDbo board, TicketId id, int revision,
+        Optional<UUID> videos) {
       return confirmedRemotely ? Optional.of(URL) : Optional.empty();
     }
   }
@@ -127,11 +142,16 @@ class ReportDeliveryTest {
     final TicketPromptRequestDbo request = store.prompts().create(id,
         input.responseVersion() == 0 ? PromptType.IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME,
         ENGINE, "private prompt", Optional.empty());
+    if (video) {
+      Files.write(root.resolve("demo.webm"), VideoFixture.clip());
+      new VideoCapture(BOARD, store.checkout()).stage(root, root, id, request.id(),
+          input.responseVersion() + 1, Optional.of(change));
+    }
     final String reply = """
         {"outcome":"implemented","summary":"private summary","lessons":[],
         "proposedProductKnowledge":[],"report":{"paragraphs":["%s","Choose <script> & save."],
-        "images":[{"file":"filters.png","alt":"Filter menu"}]}}
-        """.formatted(change);
+        %s"images":[{"file":"filters.png","alt":"Filter menu"}]}}
+        """.formatted(change, video ? "\"video\":\"" + change + "\"," : "");
     final RunTiming timing = new RunTiming(5000, 1500, 500, OptionalLong.of(2000),
         OptionalLong.empty(), OptionalLong.of(250));
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, reply,
@@ -161,6 +181,70 @@ class ReportDeliveryTest {
 
   private String html(Map<String, byte[]> site, String path) {
     return new String(site.get(path), StandardCharsets.UTF_8);
+  }
+
+  @Test
+  void linksLateVideosToTheirOwnIterationsWithoutReannouncing() throws Exception {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(root.resolve("checkout"));
+    Files.writeString(root.resolve("youtube-client.yml"), """
+        clientId: client
+        clientSecret: private
+        redirectUri: http://localhost/r/team/settings/youtube/callback
+        """);
+    final YouTubeApi api = mock(YouTubeApi.class);
+    when(api.exchange(any(), any(), any())).thenReturn(new YouTubeApi.Grant("access", "refresh"));
+    when(api.refresh(any(), eq("refresh"))).thenReturn("access");
+    when(api.channel("access")).thenReturn(new Channel("channel", "Team"));
+    final YouTubeSettings youtube = new YouTubeSettings(boards, settings, api);
+    youtube.connect(BOARD, "code", "verifier");
+    youtube.enable(BOARD, youtube.view(BOARD).authorization().orElseThrow(),
+        new UploadOptions("{caption}", "Demo {iteration}", "unlisted", false, true));
+    final VideoDelivery uploads = new VideoDelivery(youtube, api);
+    final List<Upload> metadata = new ArrayList<>();
+    when(api.begin(eq("access"), any(), anyInt())).thenAnswer(call -> {
+      metadata.add(call.getArgument(1));
+      return URI.create("https://example.test/session");
+    });
+    when(api.send(eq("access"), any(), any(), eq(0)))
+        .thenReturn(new Progress(Optional.of("first_video"), 0, 0))
+        .thenReturn(new Progress(Optional.of("fixed_video"), 0, 0));
+    video = true;
+    ticket = submit(ticket, "Using filters");
+    final String article = ticket.id() + ".html";
+    delivery.deliver(BOARD);
+    assertThat(html(render(), article)).doesNotContain("youtube.com");
+    uploads.deliver(BOARD);
+    fail = true;
+    assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    fail = false;
+    delivery.deliver(BOARD);
+    assertThat(html(render(), article)).contains("watch?v=first_video");
+    assertThat(events).hasSize(1);
+    record(TestResult.FAILED);
+    TestResolution.FIX.queue(store, ticket.id(), ticket.version(), 1);
+    ticket = submit(store.tickets().find(ticket.id()).orElseThrow(), "Clearing filters");
+    uploads.deliver(BOARD);
+    delivery.deliver(BOARD);
+    record(TestResult.PASSED);
+    uploads.deliver(BOARD);
+    delivery.deliver(BOARD);
+    assertThat(html(render(), article)).containsSubsequence("Using filters", "watch?v=first_video",
+        "Clearing filters", "watch?v=fixed_video").doesNotContain("private", "refresh");
+    youtube.disconnect(BOARD, youtube.view(BOARD).authorization().orElseThrow());
+    fail = true;
+    assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    confirmedRemotely = true;
+    delivery.deliver(BOARD);
+    delivery.deliver(BOARD);
+    assertThat(new ReportJournal(store.checkout(), BOARD).pending()).hasSize(3);
+    assertThat(metadata).containsExactly(new Upload("Using filters",
+        "Demo 1\n\nhttps://team.github.io/app/" + article, "unlisted", false, true),
+        new Upload("Clearing filters",
+            "Demo 2\n\nhttps://team.github.io/app/" + article, "unlisted", false, true));
+    verify(api, times(2)).send(any(), any(), any(), anyInt());
+    assertThat(events).extracting(ReportPublished::status)
+        .containsExactly(Status.TESTING, Status.RESUBMITTED, Status.APPROVED);
   }
 
   @Test

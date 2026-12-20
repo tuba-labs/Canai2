@@ -22,7 +22,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.advice.AdviceSubject;
 import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
@@ -68,6 +71,11 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(ReportScreenshot.read(outside, image).filename()).isEqualTo(image.file());
     run(checkout, "cmd.exe", "/d", "/c", "mklink", "/J", "report", "outside");
     try {
+      final Path clip = Files.writeString(outside.resolve("demo.webm"), "private");
+      new VideoCapture(new BoardBaseDbo("demo", "Demo", "repo", null), checkout)
+          .stage(checkout, junction, new TicketId("CA-261220-W6968C"),
+              UUID.randomUUID(), 1, Optional.empty());
+      assertThat(clip).hasContent("private");
       assertThatThrownBy(() -> ReportScreenshot.read(junction, image))
           .isInstanceOf(IOException.class);
     } finally {

@@ -1,12 +1,14 @@
 package org.tubalabs.canai.board.ticket.report;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.tubalabs.canai.tools.PortableFilename;
 
 /** The only public content supplied by the implementation agent. */
-public record ImplementationReport(List<String> paragraphs, List<Image> images) {
+public record ImplementationReport(List<String> paragraphs, List<Image> images,
+                                   Optional<String> video) {
   public ImplementationReport {
     paragraphs = List.copyOf(paragraphs);
     images = List.copyOf(images);

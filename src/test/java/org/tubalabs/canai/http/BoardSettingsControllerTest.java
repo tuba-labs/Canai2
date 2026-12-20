@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -59,6 +60,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.report.video.YouTubeSettings;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -85,6 +87,7 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
@@ -111,6 +114,9 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   StartupChecks startup;
+
+  @MockitoBean
+  YouTubeApi youtube;
 
   @MockitoSpyBean
   CodexHarness harness;
@@ -905,6 +911,75 @@ class BoardSettingsControllerTest {
         .doesNotContain("private.test", "BOT123", "ignored-secret");
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "REMOVE")
         .param("revision", target.revision().toString())).andExpect(redirectedUrl(path));
+  }
+
+  @Test
+  void youtubeRequiresLocalConsentForTheAuthorizedChannel(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired YouTubeSettings videos)
+      throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo",
+        "https://github.com/team/demo.git", null);
+    final Path home = Files.createDirectories(runtime.resolve("boards/demo"));
+    final Path checkout = Files.createDirectory(home.resolve("checkout"));
+    Files.createDirectory(home.resolve("board"));
+    Files.writeString(home.resolve("settings.yml"), """
+        id: demo
+        name: Demo
+        gitPath: https://github.com/team/demo.git
+        """);
+    Files.writeString(home.resolve("youtube-client.yml"), """
+        clientId: fixture
+        clientSecret: local-secret
+        redirectUri: http://localhost/r/demo/settings/youtube/callback
+        """);
+    Files.writeString(checkout.resolve("youtube-settings.yml"), "enabled: true");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().publishBlog(true).build());
+    final String path = "/r/demo/settings/youtube";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(get("/r/demo/settings")).andExpect(content().string(containsString(path)));
+    assertThat(page.getResponse().getContentAsString()).contains("Connect YouTube channel",
+        "Off", "YouTube Terms").doesNotContain("local-secret");
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession();
+    mvc.perform(post(path + "/authorize").param("settingsToken", "bad"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(page, path + "/authorize")).andExpect(redirectedUrl(path));
+    verifyNoInteractions(youtube);
+    when(youtube.authorize(any(), any(), any())).thenAnswer(call ->
+        URI.create("https://example.test/?state=" + call.getArgument(1)));
+    mvc.perform(submit(page, path + "/authorize").param("agree", "on"))
+        .andExpect(redirectedUrl(path + "/google"));
+    final String url = mvc.perform(get(path + "/google").session(session))
+        .andReturn().getResponse().getRedirectedUrl();
+    final String state = url.substring(url.indexOf('=') + 1);
+    mvc.perform(get(path + "/callback").session(session).param("state", "bad"))
+        .andExpect(status().isForbidden());
+    when(youtube.exchange(any(), eq("code"), any()))
+        .thenReturn(new YouTubeApi.Grant("grant-token", "refresh-token"));
+    when(youtube.channel("grant-token")).thenReturn(new YouTubeApi.Channel("example", "Demo Lab"));
+    mvc.perform(get(path + "/callback").session(session).param("state", state)
+            .param("code", "code")).andExpect(redirectedUrl(path));
+    mvc.perform(get(path + "/callback").session(session).param("state", state))
+        .andExpect(status().isForbidden());
+    assertThat(videos.view(board).enabled()).isFalse();
+    final String connection = videos.view(board).authorization().orElseThrow().toString();
+    final String html = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Demo Lab", "Unlisted", "Private", "Public")
+        .doesNotContain("local-secret", "grant-token", "refresh-token");
+    for (final String consent : List.of("false", "true")) {
+      mvc.perform(submit(page, path + "/enable").param("authorization", connection)
+              .param("title", "{caption}").param("description", "Iteration {iteration}")
+              .param("visibility", "unlisted").param("kids", "false")
+              .param("synthetic", "false").param("consent", consent))
+          .andExpect(redirectedUrl(path));
+      assertThat(videos.view(board).enabled()).isEqualTo(Boolean.parseBoolean(consent));
+    }
+    mvc.perform(get(path)).andExpect(content().string(containsString("Disable uploads")));
+    mvc.perform(submit(page, path + "/disable").param("authorization", connection))
+        .andExpect(redirectedUrl(path));
+    assertThat(videos.view(board).enabled()).isFalse();
+    final Path file = checkout.resolve(CanaiDirectory.NAME).resolve("board-settings.yml");
+    assertThat(Files.readString(file))
+        .doesNotContain("refresh-token", "youtube", "Demo Lab");
   }
 
   @Test
