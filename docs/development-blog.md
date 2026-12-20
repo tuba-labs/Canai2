@@ -58,9 +58,8 @@ service may still be building the site when that event arrives.
 Open **App settings → Notifications**. Add a named destination, select a
 provider and check the events to send. Enable delivery and save. Use **Send
 test** on a saved destination and refresh to check the result. Tests work
-even when subscriptions are disabled. The bundled **Simulation** provider
-acknowledges messages locally. Delivery to a messaging platform requires an
-installed provider.
+even when subscriptions are disabled. **Simulation** acknowledges messages
+locally. **Discord** posts a message to the selected channel.
 
 Open **Board settings → Notifications** to select an inherited destination
 and save a board override. Each override keeps its own copy of the settings,
@@ -90,3 +89,27 @@ credential and save to retry an unavailable destination. Temporary failures
 retry with increasing delays up to 15 minutes. For an uncertain result Canai
 checks with the provider before resending. If the provider cannot confirm the
 outcome or guarantee idempotency, delivery stays pending to avoid duplicates.
+
+### Discord
+
+Install a bot in the server and give it **View Channel**, **Send Messages**,
+**Embed Links** and **Read Message History** in the target text channel.
+Canai uses outbound bot requests only. It needs no gateway connection,
+webhook or command setup.
+
+Choose **Discord** for a named destination. In Discord, enable Developer Mode,
+right-click the text channel and choose **Copy Channel ID**. Enter that ID
+and the bot token without a `Bot` prefix. Save with delivery disabled, use
+**Send test**, then refresh and check the channel. Enable the subscriptions
+you want. Use separate destinations for public blog posts and private alerts.
+
+Each blog update links to the article and replies to the first announcement
+in that channel. If Discord confirms the parent is gone, the update starts
+a new conversation. A missing channel requires a new channel ID. For a
+rejected token, replace just the token and save. For permission errors,
+check the bot’s channel overrides and save to retry.
+
+Canai respects Discord’s retry delay. If a request loses its response,
+check the channel and Problems. Discord’s duplicate protection is temporary,
+so an uncertain post stays pending and blocks later replies to that article.
+Other articles and destinations continue independently.

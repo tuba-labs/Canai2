@@ -50,7 +50,7 @@ class NotificationSettingsController {
       final Map<UUID, String> tests = new LinkedHashMap<>();
       for (final View view : destinations) {
         final UUID key = view.destination().id();
-        tests.put(key, problems.testStatus(scope.id(), key));
+        tests.put(key, problems.testStatus(scope.id(), view));
       }
       final Optional<View> selected = destinations.stream()
           .filter(view -> edit.filter(view.destination().id()::equals).isPresent()).findFirst();
@@ -60,7 +60,7 @@ class NotificationSettingsController {
       return page.addObject("destinations", destinations).addObject("tests", tests)
           .addObject("selected", selected.orElse(null))
           .addObject("item", selected.map(View::destination).orElseGet(() ->
-              new Destination(UUID.randomUUID(), "", "", false,
+              new Destination(UUID.randomUUID(), "", "Simulation", false,
                   new Subscriptions(false, false, false, false, false, false))));
     } catch (final IOException failure) {
       return page.addObject("readFailed", true).addObject("notificationError",
@@ -100,7 +100,9 @@ class NotificationSettingsController {
         redirect.addAttribute("edit", destination);
       }
     } catch (final IllegalArgumentException invalid) {
-      redirect.addFlashAttribute("notificationError", invalid.getMessage());
+      final ModelAndView page = open(id, Optional.empty(), session);
+      page.setStatus(HttpStatus.BAD_REQUEST);
+      return page.addObject("notificationError", invalid.getMessage());
     } catch (final IOException failure) {
       redirect.addFlashAttribute("notificationError", "Could not update notification storage.");
     }

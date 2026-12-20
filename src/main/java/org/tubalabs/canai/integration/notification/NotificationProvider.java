@@ -10,6 +10,11 @@ import java.util.UUID;
 public interface NotificationProvider {
   String id();
 
+  /** Validate merged settings locally. Only return fixed, public instructions. */
+  default Optional<String> validationError(Access access) {
+    return Optional.empty();
+  }
+
   default boolean replies() {
     return false;
   }
@@ -37,13 +42,24 @@ public interface NotificationProvider {
     DELIVERED, MISSING_PARENT, RETRY, UNKNOWN, UNAVAILABLE
   }
 
-  record Result(Status status, Optional<String> messageId) {
+  /** Advice is public, persisted text. Never include request, response or exception data. */
+  record Result(Status status, Optional<String> messageId, Optional<String> advice,
+                long retryAtMillis) {
     public static Result delivered(String messageId) {
-      return new Result(Status.DELIVERED, Optional.ofNullable(messageId));
+      return new Result(Status.DELIVERED, Optional.ofNullable(messageId), Optional.empty(), 0);
     }
 
     public static Result failure(Status status) {
-      return new Result(status, Optional.empty());
+      return new Result(status, Optional.empty(), Optional.empty(), 0);
+    }
+
+    public static Result unavailable(String advice) {
+      return new Result(Status.UNAVAILABLE, Optional.empty(), Optional.of(advice), 0);
+    }
+
+    public static Result rateLimitedUntil(long earliest) {
+      return new Result(Status.RETRY, Optional.empty(),
+          Optional.of("Rate limited. Canai will retry automatically."), earliest);
     }
   }
 }

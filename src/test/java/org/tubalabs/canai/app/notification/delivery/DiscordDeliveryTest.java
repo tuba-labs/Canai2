@@ -1,0 +1,205 @@
+package org.tubalabs.canai.app.notification.delivery;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.BlogAnnouncements;
+import org.tubalabs.canai.app.notification.NotificationEvents;
+import org.tubalabs.canai.app.notification.settings.Destination;
+import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
+import org.tubalabs.canai.app.notification.settings.NotificationFixture;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.report.ReportOutbox;
+import org.tubalabs.canai.app.report.ReportPublished;
+import org.tubalabs.canai.app.report.ReportPublished.Type;
+import org.tubalabs.canai.app.report.ReportSnapshot.Status;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.HookFailed;
+import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.discord.DiscordFixture;
+import org.tubalabs.canai.tools.RepositoryYaml;
+
+@Tag("automated-integration")
+class DiscordDeliveryTest {
+  private static final TicketId TICKET = new TicketId("CA-261219-ABC234");
+  private static final URI URL = URI.create("https://team.github.io/blog/" + TICKET + ".html");
+  private static final Access ACCESS = new Access("123456789012345678", "private-token");
+  private static final Destination NEWS = new Destination(UUID.randomUUID(), "News", "Discord",
+      true, new Subscriptions(true, true, true, true, true, false));
+  private DiscordFixture discord;
+  private NotificationSettings settings;
+  private NotificationSchedule schedule;
+  private NotificationProblems problems;
+  private BlogAnnouncements blog;
+  private NotificationQueue queue;
+  private NotificationEvents events;
+  @TempDir
+  Path root;
+
+  @BeforeEach
+  void prepare() throws Exception {
+    discord = new DiscordFixture();
+    restart();
+    settings.save("", NEWS, Optional.empty(), ACCESS, false);
+  }
+
+  private void restart() {
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
+    final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
+    settings = NotificationFixture.settings(runtime, yaml, discord.provider());
+    final DeliveryRepository deliveries = new DeliveryRepository(runtime, yaml);
+    problems = new NotificationProblems(deliveries, settings);
+    queue = new NotificationQueue(settings, deliveries);
+    blog = new BlogAnnouncements(queue);
+    events = new NotificationEvents(queue, blog, mock(ReportOutbox.class), problems);
+    final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
+        (url, revision) -> true, new DeliveryAttempt(deliveries));
+    schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
+        events, deliveries, delivery, problems);
+  }
+
+  private void publish(int revision, Status before, Status after) throws IOException {
+    blog.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
+        "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Article title",
+        "Public excerpt", Optional.empty(), Optional.ofNullable(before), 1));
+  }
+
+  @Test
+  void repliesToOriginalUntilConfirmedMissingThenKeepsReplacementAcrossRestarts()
+      throws IOException {
+    discord.reply(200, "{\"id\":\"101\"}");
+    discord.reply(200, "{\"id\":\"102\"}");
+    discord.reply(400, """
+        {"code":50035,"errors":{"message_reference":{"_errors":[
+          {"code":"MESSAGE_REFERENCE_UNKNOWN_MESSAGE"}]}}}
+        """);
+    discord.reply(200, "{\"id\":\"103\"}");
+    discord.reply(200, "{\"id\":\"104\"}");
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    restart();
+    publish(2, Status.TESTING, Status.REJECTED);
+    schedule.dispatch(1);
+    publish(3, Status.REJECTED, Status.APPROVED);
+    schedule.dispatch(2);
+    restart();
+    publish(4, Status.APPROVED, Status.WITHDRAWN);
+    schedule.dispatch(3);
+
+    assertThat(discord.requests()).hasSize(5).allSatisfy(request ->
+        assertThat(request.method()).isEqualTo("POST"));
+    assertThat(discord.body(0).has("message_reference")).isFalse();
+    assertThat(discord.body(1).at("/message_reference/message_id").asText()).isEqualTo("101");
+    assertThat(discord.body(2).at("/message_reference/message_id").asText()).isEqualTo("101");
+    assertThat(discord.body(3).has("message_reference")).isFalse();
+    assertThat(discord.body(3).get("nonce")).isNotEqualTo(discord.body(2).get("nonce"));
+    assertThat(discord.body(4).at("/message_reference/message_id").asText()).isEqualTo("103");
+    for (int index = 0; index < 5; index++) {
+      final JsonNode embed = discord.body(index).at("/embeds/0");
+      assertThat(embed.get("url").asText()).isEqualTo(URL.toString());
+      assertThat(embed.get("title").asText()).isEqualTo("Article title");
+      assertThat(embed.get("description").asText()).isEqualTo("Public excerpt");
+    }
+  }
+
+  @Test
+  void privateAlertOnlyReachesSubscribedChannel() throws IOException {
+    final Destination ops = new Destination(UUID.randomUUID(), "Ops", "Discord", true,
+        new Subscriptions(false, false, false, false, false, true));
+    settings.save("team", ops, Optional.empty(), new Access("12345", "ops-token"), false);
+    discord.reply(200, "{\"id\":\"101\"}");
+    events.failed(new HookFailed("team", TICKET, TicketHook.BEGIN_DESIGN, 1));
+    schedule.dispatch(0);
+    assertThat(discord.requests()).singleElement().satisfies(request ->
+        assertThat(request.uri().getPath()).endsWith("/channels/12345/messages"));
+    assertThat(discord.body(0).toString()).contains("team", TICKET.value(), "Begin design",
+        "Open Problems").doesNotContain("ops-token", "message_reference");
+    discord.reply(200, "{\"id\":\"102\"}");
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(1);
+    assertThat(discord.requests()).hasSize(2);
+    assertThat(discord.requests().getLast().uri().getPath()).contains(ACCESS.address());
+  }
+
+  @Test
+  void rateLimitSurvivesRestartAndTemporaryFailureKeepsSharedBackoff() throws IOException {
+    discord.reply(429, "{\"retry_after\":1000.25}");
+    discord.reply(503, "service unavailable");
+    discord.reply(200, "{\"id\":\"101\"}");
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    restart();
+    schedule.dispatch(1000249);
+    assertThat(discord.requests()).hasSize(1);
+    schedule.dispatch(1000250);
+    schedule.dispatch(1010249);
+    assertThat(discord.requests()).hasSize(2);
+    schedule.dispatch(1010250);
+    assertThat(discord.requests()).hasSize(3);
+    assertThat(discord.body(2)).isEqualTo(discord.body(0));
+    assertThat(problems.list("team")).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"401,bot token", "403,permissions", "404,channel ID"})
+  void testsAndProblemsShowOnlySafeRemediesUntilSettingsCorrected(int status, String remedy)
+      throws IOException {
+    final View saved = settings.list("").getFirst();
+    queue.test("", NEWS.id(), saved.revision());
+    discord.reply(status, "{\"message\":\"leaked response private-token\"}");
+    schedule.dispatch(0);
+    restart();
+    assertThat(problems.testStatus("", saved)).contains(remedy);
+    assertThat(problems.list("team")).singleElement().satisfies(issue ->
+        assertThat(issue.name()).contains("News", remedy).doesNotContain("private-token"));
+    try (final Stream<Path> records = Files.list(root.resolve("notifications/deliveries"))) {
+      for (final Path path : records.toList()) {
+        assertThat(Files.readString(path)).doesNotContain("leaked response", ACCESS.credential(),
+            ACCESS.address());
+      }
+    }
+    settings.save("", NEWS, Optional.of(saved.revision()), new Access("", "updated-token"), false);
+    final View updated = settings.list("").getFirst();
+    assertThat(problems.testStatus("", updated)).isEmpty();
+    discord.reply(200, "{\"id\":\"101\"}");
+    schedule.dispatch(1);
+    assertThat(problems.testStatus("", updated)).isEqualTo("Test delivered");
+    assertThat(problems.list("team")).isEmpty();
+  }
+
+  @Test
+  void ambiguousReplyBlocksOnlyThatConversationWithoutStandaloneResend() throws IOException {
+    discord.reply(200, "{\"id\":\"101\"}");
+    discord.reply(200, "{}");
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    publish(2, Status.TESTING, Status.REJECTED);
+    schedule.dispatch(1);
+    restart();
+    publish(3, Status.REJECTED, Status.APPROVED);
+    schedule.dispatch(6000);
+    assertThat(discord.requests()).hasSize(2);
+    assertThat(problems.list("team").toString()).contains("uncertain");
+  }
+}

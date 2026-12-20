@@ -13,6 +13,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemLevel;
@@ -38,15 +39,21 @@ public final class NotificationProblems implements ProblemProvider {
     }
   }
 
-  public String testStatus(String board, UUID destination) throws IOException {
-    return deliveries.test(board, destination).map(row -> switch (row.state()) {
+  public String testStatus(String board, View view) throws IOException {
+    return deliveries.test(board, view.destination().id())
+        .filter(row -> row.configuration().equals(view.revision()))
+        .map(NotificationProblems::status).orElse("");
+  }
+
+  private static String status(DeliveryDbo row) {
+    return switch (row.state()) {
       case DELIVERED -> "Test delivered";
       case CANCELLED -> "Test cancelled";
-      case UNAVAILABLE -> "Destination unavailable";
+      case UNAVAILABLE -> row.advice().orElse("Destination unavailable");
       case UNKNOWN -> "Test delivery uncertain";
-      case RETRY -> "Retrying test";
+      case RETRY -> row.advice().orElse("Retrying test");
       default -> "Test queued";
-    }).orElse("");
+    };
   }
 
   @Override
@@ -64,10 +71,12 @@ public final class NotificationProblems implements ProblemProvider {
             && (row.state() == State.UNKNOWN || row.state() == State.UNAVAILABLE
             || row.attempts() >= 3)) {
           final String reason = switch (row.state()) {
-            case UNKNOWN, SENDING -> "Outcome uncertain. Checking before resending.";
-            case UNAVAILABLE -> "Destination unavailable. Check provider and credentials.";
+            case UNKNOWN, SENDING -> "Delivery uncertain. Check the destination before resending.";
+            case UNAVAILABLE -> row.advice().orElse(
+                "Destination unavailable. Check provider and credentials.");
             case PAGES -> "Waiting for the published revision on GitHub Pages.";
-            default -> "Delivery keeps failing. Canai will retry automatically.";
+            default -> row.advice().orElse(
+                "Delivery keeps failing. Canai will retry automatically.");
           };
           final String name = names.getOrDefault(row.destination(), row.destination().toString());
           results.add(new Problem("notification/" + row.id(), name + " · " + reason,

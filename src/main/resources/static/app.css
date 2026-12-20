@@ -1464,6 +1464,7 @@ h1 {
 
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
 .notification-settings { max-width: 56rem; margin-inline: auto; }
+.notification-settings [hidden] { display: none; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
 .notification-settings .settings-toggle { display: flex; min-height: 1.85rem; }
