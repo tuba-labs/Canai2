@@ -1,0 +1,1 @@
+If they have no expiration now, set expiration to one hour for entire ticket, lesson and kownledge cache.
