@@ -3,7 +3,6 @@ package org.tubalabs.canai.app.report.video;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,25 +24,33 @@ final class VideoStore {
   private final BoardBaseDbo board;
   private final RepositoryFiles files;
   private final Path root;
+  private final Path clientFile;
 
   VideoStore(Path checkout, BoardBaseDbo board) throws IOException {
     this.board = board;
     files = new RepositoryFiles(checkout.getParent());
     root = BlogLocation.directory(checkout, board).resolve("youtube");
+    clientFile = checkout.resolveSibling("youtube-client.yml");
   }
 
   Client client() throws IOException {
-    final Path file = root.getParent().resolveSibling("youtube-client.yml");
-    final Client client = TicketYaml.read(files, file, Client.class);
-    final URI redirect = client.redirectUri();
-    if (redirect.getHost() == null || redirect.getUserInfo() != null
-        || redirect.getQuery() != null || redirect.getFragment() != null
-        || !redirect.getPath().equals("/r/" + board.id() + "/settings/youtube/callback")
-        || !("https".equals(redirect.getScheme()) || "http".equals(redirect.getScheme())
-        && ("localhost".equals(redirect.getHost()) || "127.0.0.1".equals(redirect.getHost())))) {
-      throw new IOException("Check YouTube OAuth callback.");
+    return savedClient().orElseThrow(() -> new IOException("Configure Google OAuth.")).client();
+  }
+
+  Optional<YouTubeClientDbo> savedClient() throws IOException {
+    if (!files.regular(clientFile)) {
+      return Optional.empty();
     }
-    return client;
+    final YouTubeClientDbo client = TicketYaml.read(files, clientFile, YouTubeClientDbo.class);
+    YouTubeClientSettings.callback(board.id(), client.redirectUri().toString());
+    if (client.clientId().isBlank() || client.clientSecret().isBlank()) {
+      throw new IOException("Check Google OAuth settings.");
+    }
+    return Optional.of(client);
+  }
+
+  void save(YouTubeClientDbo client) throws IOException {
+    save(clientFile, client);
   }
 
   Optional<YouTubeSettingsDbo> settings() throws IOException {

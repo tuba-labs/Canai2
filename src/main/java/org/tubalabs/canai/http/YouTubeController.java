@@ -1,10 +1,11 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
-import java.net.URI;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,11 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.WebUtils;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.report.video.UploadOptions;
 import org.tubalabs.canai.app.report.video.YouTubeSettings;
+import org.tubalabs.canai.app.report.video.YouTubeSettings.Authorization;
+import org.tubalabs.canai.app.report.video.YouTubeSettings.ClientView;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 
@@ -36,14 +40,39 @@ class YouTubeController {
   private final RestartAdmission admission;
 
   @GetMapping
-  ModelAndView page(@PathVariable String id, HttpSession session) throws IOException {
+  ModelAndView page(@PathVariable String id, HttpSession session, HttpServletRequest request)
+      throws IOException {
     final BoardBaseDbo board = board(id);
     final ModelAndView page = new ModelAndView("board/youtube")
         .addObject("board", board).addObject("settingsToken", FormToken.forSession(session));
     try {
-      return page.addObject("youtube", settings.view(board));
+      page.addObject("youtube", settings.view(board));
+      final Optional<ClientView> client = settings.client(board);
+      final String callback = client.map(value -> value.redirectUri().toString())
+          .orElseGet(() -> ServletUriComponentsBuilder.fromContextPath(request)
+              .path("/r/{id}/settings/youtube/callback").buildAndExpand(id).toUriString());
+      return page.addObject("callback", callback).addObject("client", client.orElse(null));
     } catch (final IOException | RuntimeException e) {
       return page.addObject("error", "Check local blog and YouTube settings.");
+    }
+  }
+
+  @PostMapping("/client")
+  String configure(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam Optional<UUID> revision, @RequestParam(defaultValue = "") String clientId,
+      @RequestParam(defaultValue = "") String clientSecret,
+      @RequestParam(defaultValue = "") String redirectUri, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    require(session, settingsToken);
+    final BoardBaseDbo board = board(id);
+    try {
+      settings.configure(board, revision, clientId, clientSecret, redirectUri);
+      redirect.addFlashAttribute("notice", "Google OAuth client saved.");
+      return PAGE;
+    } catch (final IllegalArgumentException invalid) {
+      return error(redirect, invalid.getMessage());
+    } catch (final IOException failure) {
+      return error(redirect, "Could not save the Google client. Check local storage.");
     }
   }
 
@@ -59,12 +88,12 @@ class YouTubeController {
     final String state = UUID.randomUUID().toString();
     final String verifier = UUID.randomUUID() + "-" + UUID.randomUUID();
     try {
-      final URI url = settings.authorize(board, state, verifier);
+      final Authorization authorization = settings.authorize(board, state, verifier);
       session.setAttribute(FLOW, new Flow(board.id(), board.gitPath(), state, verifier,
-          Instant.now().plusSeconds(600), url));
+          Instant.now().plusSeconds(600), authorization));
       return PAGE + "/google";
     } catch (final IOException | RuntimeException e) {
-      return error(redirect, "Check youtube-client.yml in the board registration.");
+      return error(redirect, "Save the Google OAuth client and disconnect any current channel.");
     }
   }
 
@@ -73,7 +102,7 @@ class YouTubeController {
       throws IOException {
     final Flow flow = flow(session, board(id));
     response.setHeader("Cache-Control", "no-store");
-    response.sendRedirect(flow.url().toString());
+    response.sendRedirect(flow.authorization().url().toString());
   }
 
   @GetMapping("/callback")
@@ -97,10 +126,11 @@ class YouTubeController {
     final Permit write = admission.write()
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
     try (write) {
-      settings.connect(board, code, flow.verifier());
+      settings.connect(board, code, flow.verifier(), flow.authorization().clientRevision());
       return PAGE;
     } catch (final IOException | RuntimeException e) {
-      return error(redirect, "Authorization failed. Check channel access and reconnect.");
+      return error(redirect, "Authorization failed. Check the Google client ID, secret, "
+          + "registered callback and channel access, then reconnect.");
     }
   }
 
@@ -168,6 +198,6 @@ class YouTubeController {
   }
 
   private record Flow(String id, String repository, String state, String verifier, Instant expires,
-                      URI url) {
+                      Authorization authorization) {
   }
 }

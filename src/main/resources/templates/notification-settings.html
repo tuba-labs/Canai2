@@ -29,6 +29,7 @@
         </p>
         <p class="settings-note" th:if="${board != null}">
           New destinations apply only to this board. Select an app default to override it here.
+          <a th:href="|${path}/bots|">Manage Discord and Slack bots</a> ·
           <a th:href="|${path}/matrix|">Manage Matrix sessions</a>
         </p>
         <p class="publishing-warning" id="saved-announcements" role="status"
@@ -51,6 +52,10 @@
           <div class="notification-destination">
             <div>
               <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
+              <th:block th:if="${view.botConnection.present}">
+                <a th:each="bot : ${bots}" th:if="${view.botConnection.get() == bot.id}"
+                   th:href="|${path}/bots?edit=${bot.id}|" th:text="${bot.name}"></a>
+              </th:block>
               <a th:if="${view.matrixSession.isPresent()}" th:href="|${path}/matrix/devices/${dest.id}|">Review devices</a>
               <p class="settings-note" th:id="|test-${dest.id}|"
                  th:text="${tests[dest.id].isEmpty() ? 'Connection untested'
@@ -107,7 +112,7 @@
                   Give the bot View Channel, Send Messages, Embed Links and Read Message History permissions.
                 </p>
                 <p class="settings-note" data-for="Discord Slack other" data-saved-only hidden>
-                  Leave either field blank to keep its saved value.
+                  Leave private fields blank to keep their saved values.
                 </p>
               </div>
             </div>
@@ -256,6 +261,21 @@
             </div>
           </div>
           <div data-for="Discord Slack other" hidden>
+            <div class="settings-row" data-for="Discord Slack" th:if="${board != null}" hidden>
+              <label class="settings-label" for="bot-connection">Bot connection</label>
+              <div class="settings-control">
+                <select id="bot-connection" name="botConnection" aria-describedby="bot-help"
+                        th:attr="data-saved=${savedBot}" disabled>
+                  <option value="">Token for this destination only</option>
+                  <option th:each="bot : ${bots}" th:value="${bot.id}" th:attr="data-provider=${bot.provider}"
+                          th:text="${bot.name}" th:selected="${bot.id == savedBot}"></option>
+                </select>
+                <p class="settings-note" id="bot-help">
+                  <a th:href="|${path}/bots|">Add or manage bot connections</a> to reuse a token across channels.
+                  <a th:if="${savedBot != null}" data-saved-only th:href="|${path}/bots?edit=${savedBot}|">Update saved bot</a>
+                </p>
+              </div>
+            </div>
             <div class="settings-row">
               <label class="settings-label" for="address">
                 <span data-for="Discord Slack">Channel ID</span>
@@ -274,7 +294,7 @@
                 </div>
               </div>
             </div>
-            <div class="settings-row">
+            <div class="settings-row" id="credential-row">
               <label class="settings-label" for="credential">
                 <span data-for="Discord Slack">Bot token</span>
                 <span data-for="other">Credential</span>

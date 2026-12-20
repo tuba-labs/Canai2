@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+
+function openEditor(provider) {
+  const script = new URL("../../main/resources/static/notification-settings.js", import.meta.url);
+  runInNewContext(readFileSync(script, "utf8"), { document: { querySelector: () => provider } });
+}
 
 function group(providers, savedOnly = false) {
   return {
@@ -15,7 +22,7 @@ function field(...groups) {
   });
 }
 
-test("switching providers clears access, including shared bot inputs and pending removal", async t => {
+test("switching providers clears access, including shared bot inputs and pending removal", () => {
   const room = group("Matrix");
   const channel = group("Discord Slack other");
   const saved = group(null, true);
@@ -36,9 +43,7 @@ test("switching providers clears access, including shared bot inputs and pending
   const provider = Object.assign(new EventTarget(), {
     value: "Slack", dataset: { saved: "Slack" }, form
   });
-  globalThis.document = { querySelector: () => provider };
-  t.after(() => { delete globalThis.document; });
-  await import("../../main/resources/static/notification-settings.js");
+  openEditor(provider);
   function select(value) {
     provider.value = value;
     provider.dispatchEvent(new Event("change"));
@@ -70,4 +75,54 @@ test("switching providers clears access, including shared bot inputs and pending
   select("Slack");
   assert.ok(!address.disabled && !credential.disabled && !credential.required);
   assert.ok(matrix.every(input => input.disabled && !input.required));
+});
+
+test("saved bots replace inline credentials and only matching providers can be submitted", () => {
+  const channel = group("Discord Slack other");
+  const row = group();
+  const address = field(channel);
+  const credential = field(channel, row);
+  const clear = Object.assign(field(channel, row), { type: "checkbox" });
+  const bot = Object.assign(field(channel), {
+    dataset: { saved: "release" }, value: "release",
+    options: [{ value: "" }, { value: "release", dataset: { provider: "Discord" } },
+      { value: "alerts", dataset: { provider: "Slack" } }]
+  });
+  const form = Object.assign(new EventTarget(), {
+    querySelector: selector => ({
+      "#address": address, "#credential": credential, "#credential-row": row,
+      "#bot-connection": bot, "[name=clear]": clear
+    })[selector],
+    querySelectorAll: selector => ({
+      "[data-for] input": [address, credential, clear],
+      '[data-for="Matrix"] input': [],
+      "[data-for], [data-saved-only]": [channel],
+      "#credential-row input": [credential, clear]
+    })[selector]
+  });
+  const provider = Object.assign(new EventTarget(), {
+    value: "Discord", dataset: { saved: "Discord" }, form
+  });
+  openEditor(provider);
+  assert.ok(!bot.disabled && credential.disabled && !address.required);
+  assert.ok(!bot.options[1].disabled && bot.options[2].disabled);
+  bot.value = "";
+  bot.dispatchEvent(new Event("change"));
+  assert.ok(!credential.disabled && credential.required);
+  credential.value = "changed";
+  provider.value = "Slack";
+  provider.dispatchEvent(new Event("change"));
+  assert.equal(credential.value, "");
+  assert.ok(address.required && credential.required);
+  assert.ok(bot.options[1].disabled && !bot.options[2].disabled);
+  bot.value = "alerts";
+  bot.dispatchEvent(new Event("change"));
+  assert.ok(address.required && credential.disabled && !credential.required);
+  provider.value = "Simulation";
+  provider.dispatchEvent(new Event("change"));
+  assert.ok(bot.disabled && !bot.value);
+  provider.value = "Discord";
+  provider.dispatchEvent(new Event("change"));
+  assert.equal(bot.value, "release");
+  assert.ok(!bot.disabled && credential.disabled);
 });

@@ -4,6 +4,7 @@ const access = form.querySelectorAll("[data-for] input");
 const matrix = [...form.querySelectorAll('[data-for="Matrix"] input')]
   .filter(input => input.name !== "trustAllDevices");
 const session = form.querySelector("#matrix-session");
+const bot = form.querySelector("#bot-connection");
 
 const connect = form.querySelector("#matrix-connect");
 const initial = provider.dataset.saved === "Matrix" ? session?.dataset.saved || "" : "password";
@@ -47,14 +48,23 @@ function showProvider() {
       row.hidden = !row.dataset.mode.split(" ").includes(mode);
     }
   }
+  const channel = type === "Discord" || type === "Slack";
+  if (bot) {
+    bot.disabled = !channel;
+    for (const option of bot.options) {
+      option.hidden = !!option.value && option.dataset.provider !== type;
+      option.disabled = option.hidden;
+    }
+    form.querySelector("#credential-row").hidden = channel && !!bot.value;
+  }
   for (const input of access) {
     input.disabled = !!input.closest("[hidden]");
   }
   const address = form.querySelector("#address");
   address.inputMode = type === "Discord" ? "numeric" : "text";
-  const requireBot = !saved && (type === "Discord" || type === "Slack");
-  address.required = requireBot;
-  form.querySelector("#credential").required = requireBot;
+  address.required = channel && !saved;
+  form.querySelector("#credential").required = channel && !bot?.value &&
+    (!saved || !!bot?.dataset.saved && !form.querySelector("[name=clear]")?.checked);
   updateMatrixRequirements();
 }
 
@@ -70,8 +80,13 @@ function resetAccess(inputs) {
 
 provider.addEventListener("change", () => {
   if (session) session.value = initial;
+  if (bot) bot.value = hasSavedAccess() ? bot.dataset.saved || "" : "";
   resetAccess(access);
 });
+bot?.addEventListener("change", () => {
+  resetAccess([...form.querySelectorAll("#credential-row input")]);
+});
+form.querySelector("[name=clear]")?.addEventListener("change", showProvider);
 session?.addEventListener("change", () => {
   const keepServer = ["password", "token"].includes(session.value);
   resetAccess(matrix.filter(field =>
@@ -88,6 +103,7 @@ if (session) {
   });
 }
 form.addEventListener("formdata", () => {
+  form.querySelector("#credential").value = "";
   for (const field of matrix) {
     if (field.type === "password") field.value = "";
   }

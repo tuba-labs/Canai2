@@ -175,18 +175,15 @@ the article, which may still be deploying.
    open Canai on that same origin. Keep callback query strings out of logs.
    Follow Google's [web server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server)
    and check [YouTube's quota and audit requirements](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits).
-2. In the board registration, beside `blog-settings.yml`, create
-   `youtube-client.yml` with the following fields. Substitute your own
-   values, including the registered board ID and port.
-
-   ```yaml
-   clientId: your-web-client-id
-   clientSecret: your-web-client-secret
-   redirectUri: http://localhost:8080/r/demo/settings/youtube/callback
-   ```
-
-3. Open **Board settings → Publishing & notifications → Manage video uploads**.
-   Read the privacy policy and terms, then choose **Connect YouTube channel**.
+2. Open **Board settings → Publishing & notifications → Manage video uploads**.
+   Copy **Callback URL** into the client's authorized redirect URIs in Google.
+   Behind a proxy, first adjust the server address to match the HTTPS address
+   you use in the browser. Keep the board path. Enter the web client ID and
+   secret and choose **Save Google client**. Existing registrations load
+   automatically. Leave the secret blank to keep it for the same client.
+   Canai checks a replacement secret against the connected channel before
+   saving it. Disconnect before switching client IDs.
+3. Read the privacy policy and terms, then choose **Connect YouTube channel**.
    Choose the intended channel in Google and grant upload and read-only access.
    Canai uses the latter to check the channel identity and existing videos.
    Connecting alone leaves uploads off.
@@ -337,18 +334,39 @@ retry with increasing delays up to 15 minutes. For an uncertain result Canai
 checks with the provider before resending. If the provider cannot confirm the
 outcome or guarantee idempotency, delivery stays pending to avoid duplicates.
 
+### Shared bots
+
+Open **Board settings → Publishing & notifications → Manage Discord and Slack bots**.
+Choose the provider, give the connection a name and paste the token from the
+provider setup below. **Verify and save connection** checks bot identity using
+[Discord's current user](https://docs.discord.com/developers/resources/user#get-current-user)
+or [Slack's auth.test](https://docs.slack.dev/reference/methods/auth.test/).
+No message is sent. Use a trusted local connection or HTTPS and restrict access
+to the runtime directory and its backups.
+
+Select the saved bot in each destination that needs it. Existing destinations
+can keep their own tokens or switch to a saved bot. Leave the channel ID blank
+to keep the current channel. App defaults keep their separate credentials.
+Choosing a saved bot on an inherited destination creates a board override.
+
+Open a connection by name to see linked destinations. Leave the token blank
+to rename it or enter a replacement token for the same bot to update all
+linked channels. For a different bot, create a separate connection. Reassign
+or remove all linked destinations before removing a connection, including
+destinations with delivery disabled.
+
 ### Slack setup
 
 1. Create a Slack app for the destination workspace. Under **OAuth & Permissions**,
    grant the bot only [`chat:write`](https://docs.slack.dev/reference/methods/chat.postMessage/).
    Install or reinstall the app, then invite it to the public or private channel.
    Canai needs no history, channel listing or file upload scopes.
-2. In **Publishing & notifications**, name the destination and choose **Slack**. Copy the
-   channel ID from channel details (such as `C0123456789`). Paste the workspace’s
-   **Bot User OAuth Token** in **Bot token**. Use a trusted local connection or
-   HTTPS. Restrict access to the runtime directory and its backups.
+2. Save the **Bot User OAuth Token** from **OAuth & Permissions** in a Slack
+   connection. In **Publishing & notifications**, name the destination, choose
+   **Slack**, select the connection and copy the channel ID from channel
+   details (such as `C0123456789`).
    If you use [token rotation](https://docs.slack.dev/authentication/using-token-rotation/),
-   replace the access token here when it expires. Canai does not refresh tokens.
+   replace the connection's token when it expires. Canai does not refresh tokens.
 3. Save with delivery disabled. Use **Send test**, then refresh and check the
    channel. Choose the subscriptions, enable delivery and save. Use separate
    destinations for public announcements and private stage hook failures.
@@ -373,9 +391,10 @@ Install a bot in the server and give it **View Channel**, **Send Messages**,
 Canai uses outbound bot requests only. It needs no gateway connection,
 webhook or command setup.
 
-Choose **Discord** for a named destination. In Discord, enable Developer Mode,
-right-click the text channel and choose **Copy Channel ID**. Enter that ID
-and the bot token without a `Bot` prefix. Save with delivery disabled, use
+Save the token from **Bot** in the Discord Developer Portal in a Discord
+connection, omitting the `Bot` prefix. Choose **Discord** and the saved bot
+for a named destination. In Discord, enable Developer Mode, right-click the
+text channel and choose **Copy Channel ID**. Enter that ID, save with delivery disabled, use
 **Send test**, then refresh and check the channel. Enable the subscriptions
 you want. Use separate destinations for public blog posts and private alerts.
 
@@ -387,8 +406,8 @@ channel’s permission overrides. Restore access and save the destination
 to retry the reply against the original announcement.
 
 If Discord rejects a bot token, Canai stops using it across destinations
-in the running instance. Replace the token in each affected destination
-and board override. Leave the channel ID blank to keep the saved channel.
+in the running instance. Replace the token in the saved connection and any
+destinations or overrides that store their own copies.
 
 Canai respects Discord’s retry delay, including channel limits shared by
 multiple bots. If a request loses its response,

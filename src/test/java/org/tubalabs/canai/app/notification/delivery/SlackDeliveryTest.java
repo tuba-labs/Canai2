@@ -26,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ResponseCreator;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
+import org.tubalabs.canai.app.notification.settings.BotConnections;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
@@ -50,6 +51,7 @@ class SlackDeliveryTest {
   private final SlackFixture slack = new SlackFixture();
   private final UUID id = UUID.randomUUID();
   private NotificationSettings settings;
+  private BotConnections bots;
   private DeliveryRepository deliveries;
   private NotificationProblems problems;
   private NotificationQueue queue;
@@ -68,6 +70,7 @@ class SlackDeliveryTest {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
     settings = NotificationFixture.settings(runtime, yaml, slack.provider());
+    bots = NotificationFixture.bots(runtime, yaml);
     deliveries = new DeliveryRepository(runtime, yaml);
     problems = new NotificationProblems(deliveries, settings);
     queue = new NotificationQueue(settings, deliveries);
@@ -140,6 +143,22 @@ class SlackDeliveryTest {
     advance(1);
     assertThat(problems.list("team")).isEmpty();
     assertThat(deliveries.pending()).isEmpty();
+  }
+
+  @Test
+  void disabledBoardChannelTestsUseTheSharedTokenAndKeepTheirStatusAfterRestart()
+      throws IOException {
+    bots.save("team", Optional.empty(), Optional.empty(), "Slack", "Releases", SlackFixture.TOKEN);
+    final UUID bot = bots.list("team").getFirst().id();
+    final Destination saved = new Destination(UUID.randomUUID(), "Alerts", "Slack", false, BLOG);
+    settings.save("team", saved, Optional.empty(), new Access("CNEWS", ""), false,
+        Optional.of(bot));
+    restart();
+    slack.post().andExpect(jsonPath("$.channel").value("CNEWS")).andRespond(sent("1.0001"));
+    queue.test("team", saved.id(), settings.target("team", saved.id()).orElseThrow().revision());
+    advance(0);
+    restart();
+    assertThat(problems.testStatus("team", saved.id())).isEqualTo("Test delivered");
   }
 
   @Test
