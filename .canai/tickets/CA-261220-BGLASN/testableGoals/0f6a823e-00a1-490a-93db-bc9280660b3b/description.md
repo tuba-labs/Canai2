@@ -1,0 +1,1 @@
+The BXHW8H regression scenario can proceed automatically or through explicit review without recreating the ticket, repeating its completed implementation or losing its saved source commit.
