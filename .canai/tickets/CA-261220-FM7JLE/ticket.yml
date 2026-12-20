@@ -1,0 +1,23 @@
+id: "CA-261220-FM7JLE"
+version: 2
+title: "The progress tooltip in running should also show started and running and estimated\
+  \ running time"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T11:39:19.7517627Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

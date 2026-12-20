@@ -1,0 +1,10 @@
+ticketId: "CA-261220-FM7JLE"
+id: "54d2f226-2a0c-48e7-8843-43a2322f95c9"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T11:39:27.0209688Z"
+contextRevision: "acb257de13dd301a19d205e6c5e10c5f56e44529"
