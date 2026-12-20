@@ -1,0 +1,1 @@
+Successful entry edits, category changes, Lesson creation, updates and deletion, proposal submissions and review decisions are immediately reflected in subsequent reads without restarting the application.

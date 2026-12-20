@@ -1,0 +1,1 @@
+Knowledge publication and recovery expose the associated Lessons and proposals together. Unpublished records remain invisible, and failed writes never expose uncommitted content.
