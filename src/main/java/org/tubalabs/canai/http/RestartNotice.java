@@ -4,22 +4,37 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.restart.RestartAdmission.Status;
 
 record RestartNotice(Status status, String heading, String detail) {
   static RestartNotice from(Status status) {
     return switch (status.phase()) {
-      case NORMAL -> new RestartNotice(status, "", "");
-      case TICKETS -> new RestartNotice(status, "Restart pending",
-          "Waiting for " + status.workers() + " running ticket"
-              + (status.workers() == 1 ? "" : "s")
-              + " to finish. New tickets will start after restart.");
+      case NORMAL -> status.acceptingWork() ? new RestartNotice(status, "", "") : waiting(status);
+      case TICKETS -> waiting(status);
       case AI -> new RestartNotice(status, "Restart pending",
           "Finishing " + describe(status.operations())
-              + ". New AI requests are paused. Queued tickets will start after restart.");
+              + ". New AI requests are paused. " + reason(status));
       case RESTARTING -> new RestartNotice(status, "Canai is restarting",
           "Changes are temporarily disabled. We’ll reconnect automatically.");
     };
+  }
+
+  private static RestartNotice waiting(Status status) {
+    final String heading = status.paused() && status.phase() == Phase.NORMAL
+        ? "Ticket work paused" : "Restart pending";
+    final String waiting = status.workers() == 0 ? ""
+        : "Waiting for " + status.workers() + " running ticket"
+            + (status.workers() == 1 ? "" : "s") + " to finish. ";
+    return new RestartNotice(status, heading, waiting + reason(status));
+  }
+
+  private static String reason(Status status) {
+    if (!status.reason().isBlank()) {
+      return status.reason();
+    }
+    return status.resumesOnStart() ? "New tickets will start after restart."
+        : "Resume work in App settings to start new tickets.";
   }
 
   private static String describe(Map<Operation, Integer> operations) {

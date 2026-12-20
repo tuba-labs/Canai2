@@ -1,5 +1,5 @@
 // Run after validation, attachment handling and editor-specific submit handlers.
-export function guardForms(mutate) {
+export function guardForms(mutate, refresh) {
   let submitting = false;
   window.addEventListener("submit", async event => {
     const form = event.target;
@@ -18,6 +18,11 @@ export function guardForms(mutate) {
       });
       const next = response.headers.get("X-Canai-Location");
       if (response.ok && next) {
+        if (form.hasAttribute("data-refresh-status")) {
+          form.querySelector("[data-submit-error]")?.remove();
+          await refresh();
+          return;
+        }
         const url = new URL(next, location.href);
         if (url.origin !== location.origin) throw new Error();
         if (url.pathname === location.pathname && url.search === location.search) {

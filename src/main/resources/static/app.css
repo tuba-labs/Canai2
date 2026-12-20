@@ -52,6 +52,7 @@ code { font-family: "IBM Plex Mono", Consolas, monospace; }
 }
 
 #restart-notice {
+  overflow-wrap: anywhere;
   border-top: 1px solid var(--line);
   padding: .35rem var(--gutter);
   background: var(--selected);
@@ -993,6 +994,10 @@ h1 {
 .runtime-pane, .tools-pane { padding-block: .85rem 1rem; }
 
 .settings-group { padding-block: .9rem .65rem; }
+#work-settings { padding-bottom: 0; }
+#board-defaults .settings-editor .settings-group:first-of-type { padding-top: 0; }
+.work-actions { display: flex; align-items: start; flex-wrap: wrap; gap: .35rem 1rem; }
+#work-update[hidden] { display: none; }
 .settings-group + .settings-group, .settings-actions { border-top: 1px solid var(--line); }
 .settings-group h2 {
   margin-bottom: .45rem;
@@ -2097,6 +2102,7 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 }
 
 @media (max-width: 480px) {
+  #work-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
   .ticket-advice .ticket-feedback-form-field { grid-template-columns: minmax(0, 1fr); }
   .board-form .settings-row, .runtime-pane .settings-row { grid-template-columns: minmax(0, 1fr); }
   .settings-tabs { column-gap: .35rem; }

@@ -168,7 +168,7 @@
       </div>
     </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
-      <h2 id="scheduling-title">Scheduling</h2>
+      <h2 id="scheduling-title" th:if="${boardOverrides}">Scheduling</h2>
       <th:block th:unless="${boardOverrides}"
                 th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
                          readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},

@@ -51,6 +51,32 @@ function enhanceParallelism(group) {
 enhanceModelPickers();
 document.querySelectorAll("[data-parallelism-slider]").forEach(enhanceParallelism);
 
+function enhanceWorkSettings(form) {
+  const toggle = document.getElementById("work-toggle");
+  const update = document.getElementById("work-update");
+  const { reason, enableOnStart } = form.elements;
+  // Enter while changing a pause reason must never resume the queue.
+  reason.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing && !update.hidden) {
+      event.preventDefault();
+      form.requestSubmit(update);
+    }
+  });
+  window.addEventListener("canai-status", ({ detail: status }) => {
+    if (toggle.value === String(!status.paused)) return;
+    toggle.value = String(!status.paused);
+    toggle.textContent = status.paused ? "Resume work" : "Do not accept work";
+    update.hidden = !status.paused;
+    if (status.paused) {
+      reason.value = status.reason;
+      enableOnStart.checked = status.resumesOnStart;
+    }
+  });
+}
+
+const workForm = document.getElementById("work-settings");
+if (workForm) enhanceWorkSettings(workForm);
+
 function enhanceMcp(form) {
   const testing = document.getElementById("testingBranch");
   const deployment = document.getElementById("deploymentBranch");
