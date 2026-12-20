@@ -159,6 +159,11 @@
     </div>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
+      <form class="ticket-delete-request" th:if="${stage == 'TODO'}" method="get"
+            th:action="@{/r/{id}/tickets/{key}/delete(id=${board.id},key=${ticket.id.value})}"
+            th:attr="data-version=${ticket.version}">
+        <button class="secondary-action" type="submit" aria-haspopup="dialog">Delete</button>
+      </form>
       <div class="manual-selection" th:if="${manual}">
         <span th:if="${card != null}" role="img" title="Passed goals"
               th:attr="aria-label=|${card.goals.passed} of ${card.goals.total} goals passed|"
@@ -184,7 +189,6 @@
       <button class="secondary-action" type="submit"
               th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Start release</button>
     </form>
-    <a th:replace="~{fragments/tickets :: deleteLink(${ticket}, 'board')}"></a>
   </li>
   </th:block>
 </ul>

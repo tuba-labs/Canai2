@@ -20,6 +20,20 @@
       <button class="primary-action" type="button" value="done" hidden>Back to board</button>
     </div>
   </dialog>
+  <dialog id="delete-ticket" aria-labelledby="delete-title"
+          aria-describedby="delete-target delete-warning">
+    <h2 id="delete-title">Delete ticket?</h2>
+    <p id="delete-target"></p>
+    <p id="delete-warning">This removes the ticket, its attachments and its history from the board.</p>
+    <form method="post">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version">
+      <div class="ticket-feedback-actions">
+        <button class="secondary-action" type="button" autofocus>Keep ticket</button>
+        <button class="primary-action ticket-delete-submit" type="submit">Delete ticket</button>
+      </div>
+    </form>
+  </dialog>
   <p id="board-poll-warning" class="board-form-error" role="status" hidden>
     Could not refresh the board. Retrying every 5 seconds.
   </p>
