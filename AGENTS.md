@@ -214,24 +214,35 @@ Choose checks by the behavior changed. Combine the relevant checks for mixed cha
   `./mvnw verify` once. It runs the unit suite, automated integration suite and Checkstyle.
 - When a change affects behavior covered by a manual integration test, run the
   relevant method. Reserve the full manual suite for an explicit request.
-- Report the checks run and any verification gaps in the ticket handoff.
+- In the implementation summary, give each check or command, its result and scope,
+  and any verification gaps or reasons for skipping checks. Distinguish checks
+  covering the final content from checks run before later edits. Identify those
+  edits and any reruns. Canai links the summary to the published ticket revision.
 
 ### Merge into testing
 
-- Check which ticket revision passed implementation checks and whether testing
-  has advanced since that revision's base. For a clean merge with unchanged
-  testing inputs, reuse successful checks that cover the merged content. If
-  evidence is missing or its applicability is unclear, run the relevant focused checks.
+- On every attempt, reassess `operation.implementationVerification` separately
+  from merge progress. Check the published source revision, testing target,
+  edits after each check and conflict resolutions. Compare the testing target
+  with the merge base to identify intervening changes.
+- For a clean merge with unchanged testing inputs, reuse successful implementation
+  checks covering the final content without rerunning them. If evidence is missing,
+  incomplete or inapplicable, run focused checks for the uncovered behavior.
 - When testing has advanced, inspect the intervening changes even if Git reports
-  no conflicts. For combined Java changes, compile the merged code and run
+  no conflicts. Check actual interactions. For combined Java changes, compile and run
   relevant unit tests with `./mvnw '-Dtest=ClassTest' test`. For CSS or JavaScript
   alone, check affected views and interactions in a browser and skip Maven tests.
 - After resolving conflicts, run focused unit tests and affected automated
-  integration scenarios as appropriate for the resolution. Run `./mvnw verify`
-  when interactions are broad or their impact is uncertain.
+  integration scenarios as appropriate for the resolution.
+- Run `./mvnw verify` during merge only on explicit user request or for a specific
+  broad interaction risk introduced by intervening changes or conflict resolution.
+  In the latter case, explain the risk and why focused checks are insufficient
+  before running the suite. Missing evidence, an advanced target or unrelated CSS
+  changes alone never justify full verification.
 - Skip manual integration tests (`*IT.java`, `manual-integration`) during merge
-  unless explicitly requested. In the handoff, distinguish checks run and their
-  results from reused evidence, explain why it applies and identify remaining gaps.
+  unless explicitly requested by the user. In the handoff, list reused evidence
+  and why it applies, newly executed checks and their results, and remaining
+  verification gaps. Say when any list is empty.
 
 ### Release candidates
 

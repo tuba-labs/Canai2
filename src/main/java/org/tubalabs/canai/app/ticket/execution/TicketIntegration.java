@@ -44,6 +44,7 @@ class TicketIntegration {
   private final GitMerges git;
   private final TicketStepAttempts attempts;
   private final TicketStepHistory history;
+  private final MergeVerification verification;
   private final TicketStageHooks hooks;
   private final CanaiRuntimeDirectory runtime;
   private final TicketKnowledge knowledge;
@@ -117,7 +118,9 @@ class TicketIntegration {
       return;
     }
     final PromptWork context = work.toBuilder().sourceRef(Optional.of(refs.source()))
-        .targetRef(Optional.of(refs.target())).mergedCommits(reverts).build();
+        .targetRef(Optional.of(refs.target())).mergedCommits(reverts)
+        .implementationVerification(revert || refs.tag().isPresent()
+            ? Optional.empty() : verification.forMerge(plan, refs)).build();
     final Optional<Result> result = attempts.obtain(execution, ticket,
         new Invocation(type, context, engine, workspace, access));
     if (result.isPresent()) {

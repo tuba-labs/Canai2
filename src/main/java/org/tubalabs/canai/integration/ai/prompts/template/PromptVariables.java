@@ -76,7 +76,7 @@ public final class PromptVariables {
     }
     names.addAll(List.of("operation.progress", "operation.sourceRef",
         "operation.targetRef", "operation.mergedCommits", "operation.conflicts",
-        "operation.reason", "operation.boardCheckout"));
+        "operation.reason", "operation.boardCheckout", "operation.implementationVerification"));
     return List.copyOf(names);
   }
 }

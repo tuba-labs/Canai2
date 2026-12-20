@@ -9,7 +9,8 @@ import lombok.Builder;
 public record PromptWork(Optional<String> progress, Optional<String> sourceRef,
                          Optional<String> targetRef, List<String> mergedCommits,
                          List<String> conflicts, Optional<String> reason,
-                         Optional<String> boardCheckout) {
+                         Optional<String> boardCheckout,
+                         Optional<ImplementationVerification> implementationVerification) {
   public PromptWork {
     progress = progress == null ? Optional.empty() : progress;
     sourceRef = sourceRef == null ? Optional.empty() : sourceRef;
@@ -18,6 +19,8 @@ public record PromptWork(Optional<String> progress, Optional<String> sourceRef,
     conflicts = conflicts == null ? List.of() : List.copyOf(conflicts);
     reason = reason == null ? Optional.empty() : reason;
     boardCheckout = boardCheckout == null ? Optional.empty() : boardCheckout;
+    implementationVerification = implementationVerification == null ? Optional.empty()
+        : implementationVerification;
   }
 
   public static PromptWork empty() {

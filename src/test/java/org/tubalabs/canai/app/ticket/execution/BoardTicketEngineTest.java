@@ -24,6 +24,7 @@ import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createHookSet
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.hookProblems;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -113,6 +114,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
@@ -269,8 +271,8 @@ class BoardTicketEngineTest {
     workflow = new BoardTicketWorkflow(boards, new TicketDesign(attempts, history, hooks),
         new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
         cancellation,
-        new TicketIntegration(boards, settings, merges, attempts, history, hooks, runtime,
-            knowledge, dependencies, progress),
+        new TicketIntegration(boards, settings, merges, attempts, history,
+            new MergeVerification(prompts), hooks, runtime, knowledge, dependencies, progress),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
         new TicketWorkspace(runtime, git, attempts), dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
@@ -677,6 +679,88 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void keepsPublishedVerificationSeparateFromMergeProgressAfterQuestions() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String summary = "RegionTest passed for final settings. Browser check passed before "
+        + "CSS edits. Gap remains for mobile layout.";
+    when(harness.start(any())).thenReturn(completed(EMPTY.replace("Checked.", summary)),
+        completed(QUESTION), completed(MERGED));
+    run(next(""));
+    final List<TicketPromptExchange> first = store.prompts().history(id);
+    final UUID exchange = first.getFirst().request().id();
+    final JsonNode initial = mergeOperation(store, id, first.getLast().request().id());
+    assertThat(initial.required("progress").isNull()).isTrue();
+    assertThat(initial.required("sourceRef").asText()).isEqualTo(SOURCE);
+    assertThat(initial.required("targetRef").asText()).isEqualTo(BASE);
+    final JsonNode evidence = initial.required("implementationVerification");
+    assertThat(evidence.required("exchange").asText()).isEqualTo(exchange.toString());
+    assertThat(evidence.required("sourceRef").asText()).isEqualTo(SOURCE);
+    assertThat(evidence.required("summary").asText()).isEqualTo(summary);
+    assertThat(evidence.size()).isEqualTo(3);
+
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    store.input().answer(id, input.ticketVersion(), input.id(), "Continue");
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(HEAD);
+    run(next(""));
+    final TicketPromptExchange.Request resume = store.prompts().history(id).getLast().request();
+    assertThat(resume.type()).isEqualTo(PromptType.MERGE_RESUME);
+    final JsonNode resumed = mergeOperation(reopened(), id, resume.id());
+    assertThat(resumed.required("progress").asText()).isEqualTo("Found the settings.");
+    assertThat(resumed.required("targetRef").asText()).isEqualTo(HEAD);
+    assertThat(resumed.required("implementationVerification")).isEqualTo(evidence);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  private static JsonNode mergeOperation(TicketGitRepoStorage store, TicketId id, UUID merge)
+      throws IOException {
+    final String prompt = store.prompts().find(id, merge).orElseThrow().message();
+    final String operation = prompt.substring(prompt.lastIndexOf("\noperation:"));
+    return RepositoryYaml.builder().build().readTree(operation).required("operation");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"legacy", "superseded", "missing", "invalid", "failed", "questions"})
+  void mergesWithoutGuessingFromHistoryWhenEvidenceIsUnusable(String scenario) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = create(store, TicketPriority.HIGH);
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        ENGINE, "Implementation", Optional.empty());
+    final String reply = switch (scenario) {
+      case "invalid" -> "{}";
+      case "questions" -> QUESTION;
+      default -> EMPTY.replace("Checked.", "Obsolete verification.");
+    };
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(),
+        !scenario.equals("failed"), reply, request.timestamp(), Optional.empty(),
+        Optional.empty(), Optional.empty()));
+    final Optional<ImplementationRevision> revision = switch (scenario) {
+      case "legacy" -> Optional.empty();
+      case "superseded" -> Optional.of(new ImplementationRevision(request.id(), HEAD));
+      case "missing" -> Optional.of(new ImplementationRevision(UUID.randomUUID(), SOURCE));
+      default -> Optional.of(new ImplementationRevision(request.id(), SOURCE));
+    };
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE,
+        Optional.empty(), Optional.empty()).toBuilder().implementation(revision).build();
+    store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(), checkpoint);
+    when(harness.start(any())).thenReturn(completed(MERGED));
+    run(next(""));
+
+    final UUID merge = store.prompts().history(id).getLast().request().id();
+    final JsonNode operation = mergeOperation(store, id, merge);
+    assertThat(operation.required("sourceRef").asText()).isEqualTo(SOURCE);
+    assertThat(operation.required("implementationVerification").isNull()).isTrue();
+    assertThat(store.prompts().find(id, merge).orElseThrow().message())
+        .contains("run focused checks for the uncovered behavior")
+        .doesNotContain("Obsolete verification.");
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(merges).verify(any(), any(), any(), any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @Test
   void publishesOnlyAfterTestingAndUpdatesBothStableIdsAfterRestart() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -893,6 +977,15 @@ class BoardTicketEngineTest {
     assertThat(suggestions.history()).extracting(item -> item.id())
         .containsExactlyInAnyOrderElementsOf(proposals);
     assertThat(suggestions.snapshot().lessons()).isEmpty();
+    final TicketMergeDbo tested = reopened().tested(id, 1).orElseThrow();
+    assertThat(tested.reportExchange()).isEmpty();
+    assertThat(tested.implementation()).contains(new ImplementationRevision(request.id(), SOURCE));
+    final UUID merge = store.prompts().history(id).getLast().request().id();
+    final JsonNode evidence = mergeOperation(store, id, merge)
+        .required("implementationVerification");
+    assertThat(evidence.required("exchange").asText()).isEqualTo(request.id().toString());
+    assertThat(evidence.required("sourceRef").asText()).isEqualTo(SOURCE);
+    assertThat(evidence.required("summary").asText()).isEqualTo(work.summary());
   }
 
   @Test
@@ -1260,7 +1353,8 @@ class BoardTicketEngineTest {
     final TicketId id = create(store, TicketPriority.HIGH).id();
     final String corrected = "e".repeat(40);
     when(harness.start(any())).thenReturn(completed(DESIGN),
-        completed(IMPLEMENT.replace("tenant", "superseded")),
+        completed(IMPLEMENT.replace("tenant", "superseded")
+            .replace("Unit tests passed.", "Original checks passed.")),
         completed(BUILD_CONFLICT), completed(IMPLEMENT), completed(MERGED));
     when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
     run(next(""));
@@ -1309,6 +1403,13 @@ class BoardTicketEngineTest {
             .isEqualTo(corrected));
     assertThat(memories.forBoard(board).getMemories()).isEmpty();
     assertThat(merge.source()).isEqualTo(corrected);
+    final JsonNode evidence = mergeOperation(store, id, history.getLast().request().id())
+        .required("implementationVerification");
+    assertThat(evidence.required("exchange").asText())
+        .isEqualTo(history.get(3).request().id().toString());
+    assertThat(evidence.required("sourceRef").asText()).isEqualTo(corrected);
+    assertThat(evidence.required("summary").asText()).contains("Unit tests passed.")
+        .doesNotContain("Original checks passed.");
     assertThat(merge.inputs().orElseThrow().target()).isEqualTo(HEAD);
     verify(merges).verify(any(), any(), eq(merge.inputs().orElseThrow()), eq(List.of()));
     verify(merges).publish(any(), any(), eq(merge.inputs().orElseThrow()), eq(verified));
@@ -1800,6 +1901,14 @@ class BoardTicketEngineTest {
     assertThat(retry.type()).isEqualTo(PromptType.MERGE_RESUME);
     assertThat(store.prompts().find(id, retry.id()).orElseThrow().message())
         .contains(SOURCE, competing, "When testing has advanced");
+    final JsonNode first = mergeOperation(queued, id, exchange);
+    final JsonNode retried = mergeOperation(store, id, retry.id());
+    assertThat(first.required("targetRef").asText()).isEqualTo(BASE);
+    assertThat(retried.required("targetRef").asText()).isEqualTo(competing);
+    assertThat(retried.required("implementationVerification"))
+        .isEqualTo(first.required("implementationVerification"));
+    assertThat(retried.at("/implementationVerification/summary").asText())
+        .isEqualTo("Saved the region. Unit tests passed.");
     verify(git).publish(any(), any(), anyString());
     verify(merges).verify(any(), argThat(path -> path.endsWith("merge-" + competing)),
         eq(merge.inputs().orElseThrow()), any());

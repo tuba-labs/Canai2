@@ -16,6 +16,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -114,9 +115,13 @@ class TicketImplementation {
     execution.owned(() -> {
       final TicketDbo next = execution.ticket().toBuilder().ready(true)
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
-      return execution.store().beginIntegration(next, new TicketMergeDbo(execution.id(),
-          TicketMergeDbo.key(execution.id()), source, Optional.empty(), Optional.empty(), rework,
-          staged, work.report().map(report -> result.request().id()), Optional.empty()), images);
+      final UUID exchange = result.request().id();
+      final TicketMergeDbo merge = new TicketMergeDbo(next.id(), TicketMergeDbo.key(next.id()),
+          source, Optional.empty(), Optional.empty()).toBuilder()
+          .implementation(Optional.of(new ImplementationRevision(exchange, source)))
+          .reworkExchange(rework).knowledgeExchange(staged)
+          .reportExchange(work.report().map(report -> exchange)).build();
+      return execution.store().beginIntegration(next, merge, images);
     });
   }
 
