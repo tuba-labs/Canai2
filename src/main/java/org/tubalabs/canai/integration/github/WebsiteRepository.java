@@ -1,6 +1,13 @@
 package org.tubalabs.canai.integration.github;
 
+import java.util.Map;
+import java.util.Optional;
+
 public interface WebsiteRepository {
-  /** Request a build only for sites with their own deployment workflow. */
+  HomepageReview review(GitHubRepository repository, Map<String, String> sources);
+
+  HomepageResult install(GitHubRepository repository, Map<String, String> sources,
+      Optional<HomepageReview> approved);
+
   void requestBuild(GitHubRepository repository, String revision);
 }

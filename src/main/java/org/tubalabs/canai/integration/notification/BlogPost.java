@@ -9,7 +9,8 @@ import java.util.stream.IntStream;
 public record BlogPost(String board, String body, Optional<URI> video, String imagePrefix,
                        int imageCount, String imageDigest) {
   public BlogPost {
-    if (imageCount < 0 || imageCount > 4 || !imagePrefix.matches("CA-\\d{6}-[A-Z2-9]{6}-\\d+-")) {
+    if (imageCount < 0 || imageCount > 4
+        || !imagePrefix.matches("(?:20\\d{2}/(?:0[1-9]|1[0-2])/)?CA-\\d{6}-[A-Z2-9]{6}-\\d+-")) {
       throw new IllegalArgumentException("Invalid blog screenshots.");
     }
     if (video.isPresent() && !video.get().toString()
@@ -19,6 +20,7 @@ public record BlogPost(String board, String body, Optional<URI> video, String im
   }
 
   public List<String> images() {
-    return IntStream.range(0, imageCount).mapToObj(i -> imagePrefix + i + ".png").toList();
+    final String name = imagePrefix.substring(imagePrefix.lastIndexOf('/') + 1);
+    return IntStream.range(0, imageCount).mapToObj(i -> name + i + ".png").toList();
   }
 }

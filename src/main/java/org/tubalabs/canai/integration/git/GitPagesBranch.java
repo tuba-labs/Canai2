@@ -89,6 +89,7 @@ final class GitPagesBranch implements PagesBranch {
   }
 
   private static void stage(Path directory, Map<String, byte[]> files) throws IOException {
+    final RepositoryFiles storage = new RepositoryFiles(directory);
     final List<String> arguments = new ArrayList<>(List.of("-c", "core.autocrlf=false",
         "add", "-f", "--"));
     for (final Map.Entry<String, byte[]> file : files.entrySet()) {
@@ -97,28 +98,20 @@ final class GitPagesBranch implements PagesBranch {
         throw new IOException("Unexpected blog asset.");
       }
       final Path path = directory.resolve(name);
-      Files.deleteIfExists(path);
+      storage.createDirectories(path.getParent());
+      if (storage.regular(path)) {
+        Files.delete(path);
+      }
       Files.write(path, file.getValue(), java.nio.file.StandardOpenOption.CREATE_NEW);
       arguments.add(name);
     }
     run(directory, arguments.toArray(String[]::new)).require("Stage generated blog files");
   }
 
-  static boolean asset(String name) {
-    return name.matches("index\\.html|blog\\.css|\\.nojekyll|CA-[A-Z0-9-]+"
-        + "(-details)?\\.(html|png)");
-  }
-
-  @Override
-  public boolean installHomepage(Path directory, GitRemote remote, Map<String, String> files)
-      throws IOException {
-    return new ProjectPages(directory, remote).install(files);
-  }
-
-  @Override
-  public boolean updateHomepage(Path directory, GitRemote remote, String revision)
-      throws IOException {
-    return new ProjectPages(directory, remote).update(revision);
+  private static boolean asset(String name) {
+    return name.matches("index\\.html|blog\\.css|\\.nojekyll|articles\\.json"
+        + "|(?:20[0-9]{2}/(?:0[1-9]|1[0-2])/)?CA-[0-9]{6}-[A-Z2-9]{6}"
+        + "(?:-details\\.html|\\.html|-[0-9]+-[0-9]+\\.png)");
   }
 
   @Override

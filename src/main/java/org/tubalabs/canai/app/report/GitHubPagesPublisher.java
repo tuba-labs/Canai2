@@ -39,31 +39,30 @@ final class GitHubPagesPublisher implements ReportPublisher {
   }
 
   @Override
-  public void requestBuild(BoardBaseDbo board) throws IOException {
+  public boolean requestBuild(BoardBaseDbo board) throws IOException {
     final BlogSettingsDbo blog = settings.blog(board);
     if (!blog.integrated() || !blog.publish()) {
-      return;
+      return false;
     }
     final Path site = site(board, Target.INTEGRATED);
     final Optional<String> pending = branch.pendingBuild(site);
     if (pending.isPresent()) {
       try {
-        if (!branch.updateHomepage(site, boards.publicationRemote(board), pending.get())) {
-          website.requestBuild(GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow(),
-              pending.get());
-        }
+        website.requestBuild(GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow(),
+            pending.get());
       } catch (final GitHubAppException failure) {
         throw new WebsiteBuildException(failure);
       }
       branch.requested(site, pending.get());
     }
+    return pending.isPresent();
   }
 
   @Override
   public URI publish(BoardBaseDbo board, ReportSnapshot snapshot) throws IOException {
     final TicketId ticket = snapshot.article().ticket();
     final BlogSettingsDbo blog = settings.blog(board);
-    final URI article = BlogLocation.url(blog, ticket);
+    final URI article = BlogLocation.base(blog).resolve(snapshot.article().path());
     final Map<String, byte[]> files = renderer.render(snapshot);
     final Target target = target(blog);
     branch.publish(site(board, target), boards.publicationRemote(board), target,
@@ -72,13 +71,12 @@ final class GitHubPagesPublisher implements ReportPublisher {
   }
 
   @Override
-  public Optional<URI> recover(BoardBaseDbo board, TicketId ticket, int revision,
-      Optional<UUID> videos) throws IOException {
+  public Optional<URI> recover(BoardBaseDbo board, PublicationDbo attempt) throws IOException {
     final BlogSettingsDbo blog = settings.blog(board);
-    final URI article = BlogLocation.url(blog, ticket);
+    final URI article = BlogLocation.base(blog).resolve(attempt.path());
     final Target target = target(blog);
     return branch.published(site(board, target), boards.publicationRemote(board), target,
-        message(ticket, revision, videos))
+        message(attempt.ticket(), attempt.revision(), attempt.videos()))
         ? Optional.of(article) : Optional.empty();
   }
 

@@ -1,0 +1,26 @@
+Canai project website · version 2
+
+Install all five files on the default branch. Automatic setup requires
+GitHub App Contents and Workflows write access. Publishing and dispatches
+only need Contents write. Wait for canai-blog, then choose GitHub Actions
+in Settings → Pages and check the Project website workflow in Actions.
+
+Replacing the setup overwrites website/index.html, website/style.css,
+website/build.mjs, website/canai-site.txt and .github/workflows/canai-pages.yml.
+Deployment can replace your entire live site. Recover by reverting the setup
+commit or restoring individual files from Git history and deploying again.
+
+Edit website/index.html and website/style.css. Keep <!-- navigation --> for
+the shared menu and <!-- latest-updates --> for the three latest articles.
+Copy the homepage to getting-started.html and replace its updates section
+to add a page. Names become menu labels. Only flat HTML and CSS files with
+letters, digits, underscores and hyphens in their names go public from website/.
+
+Push website changes, publish an article or run Project website in Actions.
+The build reads canai-blog and writes only to a new output directory.
+For local preview with Node 20+, check out canai-blog separately and run
+
+node website/build.mjs ../blog-checkout ../preview
+python -m http.server --bind 127.0.0.1 --directory ../preview 8000
+
+Open http://127.0.0.1:8000/. Use a fresh output directory each time.

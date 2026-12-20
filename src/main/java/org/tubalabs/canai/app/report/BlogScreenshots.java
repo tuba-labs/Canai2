@@ -39,8 +39,10 @@ final class BlogScreenshots implements BlogPreview {
       final Path site = BlogLocation.site(checkout, board.get());
       final RepositoryFiles files = new RepositoryFiles(checkout.getParent());
       final List<byte[]> images = new ArrayList<>();
+      final String prefix = post.imagePrefix();
+      final String folder = prefix.substring(0, prefix.lastIndexOf('/') + 1);
       for (final String name : post.images()) {
-        try (final InputStream input = files.input(site.resolve(name))) {
+        try (final InputStream input = files.input(site.resolve(folder).resolve(name))) {
           final byte[] image = input.readNBytes(MAX_BYTES + 1);
           if (image.length > MAX_BYTES) {
             return Optional.empty();

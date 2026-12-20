@@ -78,6 +78,12 @@ final class ReportJournal {
     return new Update(row.at(), row.status(), goals.read(directory, row), row.replacement());
   }
 
+  Optional<PublicationDbo> publication(TicketId ticket) throws IOException {
+    final Path path = root.resolve("published").resolve(ticket + ".yml");
+    return files.regular(path)
+        ? Optional.of(TicketYaml.read(files, path, PublicationDbo.class)) : Optional.empty();
+  }
+
   List<PublicationDbo> published() throws IOException {
     final List<PublicationDbo> articles = new ArrayList<>();
     for (final Path path : files.entries(root.resolve("published"))) {

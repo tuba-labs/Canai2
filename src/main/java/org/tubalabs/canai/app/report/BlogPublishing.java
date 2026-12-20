@@ -42,12 +42,15 @@ public class BlogPublishing {
   void deliver(BoardBaseDbo board) throws IOException {
     synchronized (lock(board)) {
       try {
-        if (!delivery.deliver(board)) {
+        final ReportDelivery.Result result = delivery.deliver(board);
+        if (result == ReportDelivery.Result.UNCHANGED) {
           return;
         }
-        if (settings.blog(board).integrated()) {
-          status.put(board, "Development log published to canai-blog. Check the gh-pages "
-              + "deployment or your custom website build.");
+        if (result == ReportDelivery.Result.BUILD_ACCEPTED) {
+          status.put(board, "Development log published to canai-blog. GitHub accepted the "
+              + "build request. Check Actions or your custom build for deployment status.");
+        } else if (settings.blog(board).integrated()) {
+          status.put(board, "Development log checked. No new website build requested.");
         } else {
           status.put(board, "Standalone publishing check complete. Check Pages for deployment.");
         }

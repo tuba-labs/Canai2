@@ -10,7 +10,15 @@ import org.tubalabs.canai.integration.notification.BlogPost;
 @Builder(toBuilder = true)
 record PublicationDbo(TicketId ticket, int revision, String title, ReportSnapshot.Status status,
                       OffsetDateTime published, boolean details, Optional<Preview> preview,
-                      Optional<UUID> videos) {
+                      Optional<UUID> videos, Optional<Boolean> monthly) {
+  String path() {
+    return folder() + ticket + ".html";
+  }
+
+  String folder() {
+    return BlogLocation.folder(ticket, monthly.orElse(false));
+  }
+
   record Preview(String excerpt, boolean screenshot, Optional<BlogPost> post) {
   }
 }

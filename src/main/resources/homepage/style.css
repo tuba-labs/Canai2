@@ -18,7 +18,7 @@ nav a, .brand { color: var(--ink); text-decoration: none; }
 nav a:hover, nav [aria-current] { text-decoration: underline; }
 .brand { display: flex; align-items: center; gap: .65rem; font-size: 1.2rem; font-weight: 800; }
 .brand span { width: 1.2rem; height: 1.2rem; background: var(--accent); border-radius: 100% 0; }
-main { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 6%; padding-block: clamp(3rem, 9vw, 7rem); }
+main { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; column-gap: 6%; row-gap: 3rem; padding-block: clamp(2.5rem, 5vw, 4rem); }
 section { min-width: 0; }
 .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: .14em; font: bold .8rem monospace; }
 h1 { margin: .24em 0; font-size: clamp(3rem, 7.4vw, 5.75rem); letter-spacing: -.065em; line-height: 1.07; }
@@ -34,7 +34,20 @@ p { max-width: 40ch; font-size: clamp(1.1rem, 2vw, 1.25rem); color: var(--muted)
 .hill { top: 43%; left: 4%; background: repeating-radial-gradient(#87b9a9 0 5px, #e2eee5 6px 8px); }
 .ridge { top: 55%; right: 13%; background: repeating-radial-gradient(#075e54 0 6px, #529a83 7px 8px); }
 footer { border-top: 1px solid #cedbd7; color: var(--muted); font-size: .875rem; }
+.updates { grid-column: 1 / -1; border-top: 1px solid #cedbd7; padding-top: 1.6rem; }
+.heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.heading a { font-weight: 650; }
+h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.85rem); letter-spacing: -.035em; line-height: 1.2; }
+.recent { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; padding: 0; margin: 1.6rem 0 0; list-style: none; }
+.recent li { border-top: 3px solid var(--accent); padding-top: .85rem; }
+.recent time { color: var(--muted); font: 600 .82rem monospace; }
+.recent h3 { font-size: 1.15rem; margin: .45rem 0; line-height: 1.35; }
+.recent a { color: var(--ink); text-decoration: none; }
+.recent a:hover { text-decoration: underline; }
+.recent p { font-size: 1rem; margin: .5rem 0 0; }
 @media (max-width: 48rem) {
+  .recent { grid-template-columns: 1fr; gap: 1.5rem; }
+  .recent p { max-width: none; }
   main { grid-template-columns: 1fr; gap: 2.5rem; }
   .print { aspect-ratio: 1.8; border-radius: 1rem; }
   .sun { width: 22%; top: 12%; }

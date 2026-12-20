@@ -88,7 +88,8 @@ public record VideoCapture(BoardBaseDbo board, Path checkout) {
       }
       final Upload metadata;
       try {
-        metadata = settings.get().options().metadata(BlogLocation.url(blog, ticket),
+        metadata = settings.get().options().metadata(
+            BlogLocation.videoArticle(checkout, board, blog, ticket),
             ticket, iteration, job.caption());
       } catch (final IllegalArgumentException invalid) {
         store.save(job.toBuilder().problem(Optional.of(

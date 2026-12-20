@@ -17,10 +17,10 @@ class BlogLocationTest {
         + ".html");
     final BlogSettingsDbo integrated = legacy.toBuilder().integrated(true).build();
     assertThat(BlogLocation.url(integrated, id))
-        .hasToString("https://team.github.io/App/devblog/" + id + ".html");
+        .hasToString("https://team.github.io/App/devblog/2026/12/" + id + ".html");
     final BlogSettingsDbo organization = integrated.toBuilder()
         .repository("https://github.com/Team/team.github.io").build();
     assertThat(BlogLocation.url(organization, id))
-        .hasToString("https://team.github.io/devblog/" + id + ".html");
+        .hasToString("https://team.github.io/devblog/2026/12/" + id + ".html");
   }
 }
