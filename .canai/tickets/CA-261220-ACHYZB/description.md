@@ -1,0 +1,1 @@
+We have trash from inside a investigation, add it to the mass action menu hamburger menu to trash all selected investigations
