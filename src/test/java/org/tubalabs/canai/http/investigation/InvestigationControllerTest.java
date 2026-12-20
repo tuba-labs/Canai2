@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -96,6 +98,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.TokenCost;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -1029,6 +1033,20 @@ class InvestigationControllerTest {
           .doesNotContain("First", "Checking callers", "\"percent\":65");
       window.getRequest().getAsyncContext().complete();
     }
+  }
+
+  @Test
+  void roundsInvestigationEstimatesToCents(@Autowired InvestigationView view) throws Exception {
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), null);
+    when(harness.cost(engine)).thenReturn(Optional.of(TokenCost.perMillion(
+        BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO)));
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(), Optional.of(engine));
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    final TokenUsage usage = new TokenUsage(500, OptionalLong.empty(), 0);
+    run.completion().complete(new HarnessResult(ANSWER, Optional.of(engine), Optional.of(usage),
+        Optional.of(thread)));
+    assertThat(snapshot(view, finished()).history().getFirst().metrics())
+        .endsWith("500 tokens · ~$0.01");
   }
 
   @Test

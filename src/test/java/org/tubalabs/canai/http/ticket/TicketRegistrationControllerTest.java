@@ -1292,9 +1292,10 @@ class TicketRegistrationControllerTest {
     assertThat(agentTime(mvc, detail)).containsSubsequence("Total 7s", "Test commands",
         "50%", "Elapsed time includes 1 of 3 runs", "Total 1,104,000 $5.93",
         "Breakdown by run (3)", "Ticket rewrite", "Total 1,100,000 $5.92",
-        "Design · Failed 7s", "Test commands", "Uncached input 2,000 $0.004",
+        "Design · Failed 7s", "Test commands", "Uncached input 2,000 $0.00",
         "Cached input Not reported", "all input is priced as uncached.",
-        "Design Timing unavailable", "Uncached input 2,000", "Cached input Not reported");
+        "Design Timing unavailable", "Uncached input 2,000", "Cached input Not reported")
+        .doesNotContain("$0.004");
     final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, astra,
         "Merge", Optional.empty());
     mvc.perform(get(path)).andExpect(content().string(containsString("$5.93 partial")));
@@ -1323,7 +1324,7 @@ class TicketRegistrationControllerTest {
     assertThat(rows).contains("4 exchanges", "$5.93", "(incomplete)", "1,104,950 tokens",
         "Saved pricing", "$5.92", "Reasoning effort HIGH", "gpt-6.2-sol", "gpt-6.3-astra",
         "All input treated as uncached", "Pricing unknown.", "Failed", "unlisted")
-        .doesNotContain("Private draft", "Retrospective");
+        .doesNotContain("Private draft", "Retrospective", "$0.004");
   }
 
   @Test
@@ -1345,9 +1346,11 @@ class TicketRegistrationControllerTest {
     final String rows = mvc.perform(get("/r/legacy-price/tickets/" + id + "/ai-history"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(rows).contains("Retrospective estimate at current rates", "1 input",
-        "All input treated as uncached", "$0.000002").doesNotContain("Saved pricing");
+        "All input treated as uncached", "Estimated cost · $0.00</h3>")
+        .doesNotContain("Saved pricing", "$0.000002");
     assertThat(agentTime(mvc, "/r/legacy-price/tickets/" + id))
-        .contains("Total 1 $0.000002", "Includes retrospective estimates at current rates.");
+        .contains("Total 1 $0.00", "Includes retrospective estimates at current rates.")
+        .doesNotContain("$0.000002");
     assertThat(store.promptResponses().find(id, request.id()).orElseThrow().pricing()).isEmpty();
   }
 

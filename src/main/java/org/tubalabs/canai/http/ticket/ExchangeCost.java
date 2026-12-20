@@ -33,13 +33,13 @@ record ExchangeCost(String amount, String basis, List<Charge> charges, boolean a
     final TokenCharges charges = run.usd().orElseThrow();
     final String basis = run.retrospective()
         ? "Retrospective estimate at current rates" : "Saved pricing";
-    return new ExchangeCost(TicketCost.exact(new BigDecimal(snapshot.usd())), basis, List.of(
+    return new ExchangeCost(TicketCost.total(new BigDecimal(snapshot.usd())), basis, List.of(
         new Charge("Input", input, snapshot.inputPerMillion(),
-            TicketCost.exact(charges.uncachedInput())),
+            TicketCost.total(charges.uncachedInput())),
         new Charge("Cached input", cached, snapshot.cachedPerMillion(),
-            TicketCost.exact(charges.cachedInput())),
+            TicketCost.total(charges.cachedInput())),
         new Charge("Output", output, snapshot.outputPerMillion(),
-            TicketCost.exact(charges.output()))), tokens.cachedInputTokens().isEmpty());
+            TicketCost.total(charges.output()))), tokens.cachedInputTokens().isEmpty());
   }
 
   private static String count(long tokens) {
