@@ -119,7 +119,7 @@ async function refresh() {
       updateBoard(await response.text());
     }
   } catch {
-    warning.hidden = false;
+    warning.hidden = lastRead !== null && Date.now() - lastRead < 30000;
   } finally {
     pending = false;
     updateWarning();

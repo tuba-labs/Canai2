@@ -6,10 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import java.util.concurrent.ConcurrentHashMap;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -18,9 +19,26 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
 
 /** Lease writes use the same ticket lock as workflow edits without changing activity or version. */
-@RequiredArgsConstructor
 public final class FileTicketLeases {
   private final TicketBoard board;
+  private final Map<TicketId, TicketLeaseDbo> observed;
+
+  FileTicketLeases(TicketBoard board) {
+    this.board = board;
+    observed = new ConcurrentHashMap<>();
+    board.rows(board.files().root().resolve(".ticket-leases"), path -> {
+      final String name = path.getFileName().toString();
+      if (name.endsWith(".yml")) {
+        read(new TicketId(name.substring(0, name.length() - 4)));
+      }
+      return name;
+    });
+  }
+
+  FileTicketLeases(TicketBoard view, FileTicketLeases source) {
+    board = view;
+    observed = Map.copyOf(source.observed);
+  }
 
   public Optional<TicketLeaseDbo> current(TicketId id) {
     return board.readAt(id, dir -> read(id));
@@ -38,6 +56,7 @@ public final class FileTicketLeases {
         return false;
       }
       Files.delete(file(id));
+      observed.remove(id);
       return true;
     });
   }
@@ -89,6 +108,7 @@ public final class FileTicketLeases {
       if (current.isPresent()
           && current.orElseThrow().child().filter(ChildProcess::alive).isEmpty()) {
         Files.delete(file(lease.ticketId()));
+        observed.remove(lease.ticketId());
       }
       return null;
     });
@@ -104,15 +124,20 @@ public final class FileTicketLeases {
   }
 
   private Optional<TicketLeaseDbo> read(TicketId id) {
+    if (board.view != null) {
+      return Optional.ofNullable(observed.get(id));
+    }
     final Path path = file(id);
     return board.read(path, () -> {
       if (!board.files().regular(path)) {
+        observed.remove(id);
         return Optional.empty();
       }
       final TicketLeaseDbo lease = TicketYaml.read(board.files(), path, TicketLeaseDbo.class);
       if (!lease.ticketId().equals(id)) {
         throw new IOException("Lease belongs to a different ticket.");
       }
+      observed.put(id, lease);
       return Optional.of(lease);
     });
   }
@@ -121,6 +146,7 @@ public final class FileTicketLeases {
     final Path path = file(lease.ticketId());
     board.files().prepareIgnoredDirectory(path.getParent());
     board.files().writeText(path, new String(TicketYaml.bytes(lease), StandardCharsets.UTF_8));
+    observed.put(lease.ticketId(), lease);
   }
 
   private Path file(TicketId id) {

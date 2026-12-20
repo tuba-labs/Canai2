@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -28,16 +29,28 @@ public class BoardTicketManager {
   private final TicketDocuments documents;
   private final ModelPricingService pricing;
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
+  private final Map<BoardBaseDbo, TicketGitRepoStorage> opened = new ConcurrentHashMap<>();
 
   @EventListener(OwnershipAcquired.class)
   synchronized void discardStores() {
+    opened.clear();
     stores.clear();
+  }
+
+  Map<BoardBaseDbo, TicketGitRepoStorage> opened() {
+    return Map.copyOf(opened);
+  }
+
+  public TicketGitRepoStorage display(BoardBaseDbo board) throws IOException {
+    final TicketGitRepoStorage ready = opened.get(board);
+    return (ready == null ? forBoard(board) : ready).display();
   }
 
   public synchronized TicketGitRepoStorage forBoard(BoardBaseDbo board) throws IOException {
     final Path checkout = boards.boardCheckoutDirectory(board);
     final TicketGitRepoStorage existing = stores.get(checkout);
     if (existing != null) {
+      opened.put(board, existing);
       return existing;
     }
     new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).tickets();
@@ -47,13 +60,16 @@ public class BoardTicketManager {
     opened.onTestingChange(new ReportCapture(board, settings, opened));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
+    this.opened.put(board, opened);
     return opened;
   }
 
   /** Call after Git has changed the board data checkout. */
   public void refresh(BoardBaseDbo board) throws IOException {
-    forBoard(board).refresh();
+    final TicketGitRepoStorage store = forBoard(board);
+    store.refresh();
     memories.forBoard(board).refresh();
+    memories.suggestionsForBoard(board).recover(store);
   }
 
 }

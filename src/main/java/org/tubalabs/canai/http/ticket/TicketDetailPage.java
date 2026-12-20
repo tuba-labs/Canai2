@@ -69,7 +69,7 @@ class TicketDetailPage {
     final ModelAndView view = ticket.releaseCandidate().isPresent()
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
-        : page.existing(board, session, ticket, snapshot.children());
+        : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))

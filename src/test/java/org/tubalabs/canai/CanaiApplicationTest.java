@@ -77,6 +77,8 @@ class CanaiApplicationTest {
         "org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll",
         "org.tubalabs.canai.app.notification.delivery.NotificationSchedule.poll",
         "org.tubalabs.canai.app.report.ReportSchedule.publish",
+        "org.tubalabs.canai.app.board.data.BoardTicketMaintenance.dispatch",
+        "org.tubalabs.canai.http.BoardOverviewCache.refresh",
         "org.tubalabs.canai.app.board.data.BoardSynchronization.poll");
   }
 

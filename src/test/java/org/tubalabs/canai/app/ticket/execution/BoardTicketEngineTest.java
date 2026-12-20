@@ -1887,6 +1887,25 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void displayUsesTheLastRemoteProofWhileWorkersRevalidate() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Base", true);
+    final TicketId child = dependent(store, "Child", true, base);
+    verified(store, base, HEAD);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    final TicketGitRepoStorage view = store.display();
+    assertThat(dependencies.display(board, view).forCard(view.metadata(child)).allowed()).isFalse();
+    verify(merges, never()).retains(any(), any(), any(), any());
+    dependencies.verifyForDisplay(board, store);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(false);
+    assertThat(dependencies.display(board, view).forCard(view.metadata(child)).allowed()).isTrue();
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(child)).allowed()).isFalse();
+    dependencies.verifyForDisplay(board, store);
+    assertThat(dependencies.display(board, view).forCard(view.metadata(child)).reason())
+        .contains("reverted");
+  }
+
+  @Test
   void missingAndArchivedFailuresBothExplainWhyReadyWorkIsBlocked() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId failed = dependent(store, "Failure", true);

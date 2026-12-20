@@ -5,7 +5,9 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -29,12 +31,16 @@ public class BoardMemoryManager {
   private final BoardBaseService boards;
   private final Map<Path, MemoryService> services = new HashMap<>();
   private final Map<Path, MemorySuggestionService> suggestions = new HashMap<>();
+  private final Map<BoardBaseDbo, MemorySuggestionService> opened = new ConcurrentHashMap<>();
+  private final Map<BoardBaseDbo, MemoryService> catalogs = new ConcurrentHashMap<>();
 
   @EventListener
   synchronized void loadRegisteredBoards(OwnershipAcquired event) {
     if (!event.standalone()) {
       services.clear();
       suggestions.clear();
+      opened.clear();
+      catalogs.clear();
       return;
     }
     final List<BoardBaseDbo> registered;
@@ -55,6 +61,10 @@ public class BoardMemoryManager {
 
   public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
     return memories(board, boards.boardCheckoutDirectory(board));
+  }
+
+  public Optional<List<String>> displayCategories(BoardBaseDbo board) {
+    return Optional.ofNullable(catalogs.get(board)).flatMap(MemoryService::displayCategories);
   }
 
   public KnowledgeVersion current(BoardBaseDbo board) throws IOException {
@@ -83,16 +93,25 @@ public class BoardMemoryManager {
     return new LessonService(boards.boardCheckoutDirectory(board), forBoard(board));
   }
 
-  public synchronized MemorySuggestionService suggestionsForBoard(BoardBaseDbo board)
+  public MemorySuggestionService suggestionsForBoard(BoardBaseDbo board) throws IOException {
+    final MemorySuggestionService cached = opened.get(board);
+    return cached == null ? openSuggestions(board) : cached;
+  }
+
+  private synchronized MemorySuggestionService openSuggestions(BoardBaseDbo board)
       throws IOException {
     final Path checkout = boards.boardCheckoutDirectory(board);
+    final MemoryService catalog = memories(board, checkout);
+    catalogs.put(board, catalog);
     final MemorySuggestionService existing = suggestions.get(checkout);
     if (existing != null) {
+      opened.put(board, existing);
       return existing;
     }
     final MemorySuggestionService loaded =
-        MemorySuggestionService.open(checkout, memories(board, checkout));
+        MemorySuggestionService.open(checkout, catalog);
     suggestions.put(checkout, loaded);
+    opened.put(board, loaded);
     return loaded;
   }
 

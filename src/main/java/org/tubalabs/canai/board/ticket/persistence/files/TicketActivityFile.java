@@ -18,7 +18,8 @@ public final class TicketActivityFile {
   public static Optional<OffsetDateTime> read(TicketFiles files, Path directory) throws IOException {
     final Path file = directory.resolve(NAME);
     return files.regular(file)
-        ? Optional.of(TicketYaml.read(files, file, TicketActivityDbo.class).lastEdited())
+        ? Optional.of(files.record(file, TicketActivityDbo.class,
+            () -> TicketYaml.read(files, file, TicketActivityDbo.class)).lastEdited())
         : Optional.empty();
   }
 
