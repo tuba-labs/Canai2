@@ -6,8 +6,8 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
 
 To check the [bundled JVM encryption driver](matrix-jvm.md) offline, run
 `java -jar Canai-1.0-SNAPSHOT.jar --check-matrix-encryption` with your Canai JAR.
-This checks local encryption only. Sender setup and delivery still use the
-Node helper described below.
+This checks local encryption only. Sign-in and room validation run in Canai
+through Trixnity. Device review and delivery still use the Node helper below.
 
 ## Install local dependencies
 
@@ -25,7 +25,7 @@ Codex prepares `@matrix-org/matrix-sdk-crypto-nodejs@0.8.0` and the matching
 native binary. Canai checks release hashes, extracts any verified Node.js
 archive itself and runs the native loader before switching installations.
 The private runtime keeps the selected executable across restarts. All boards
-can use it immediately for connection, device review and delivery.
+can use it immediately for device review and delivery.
 
 ## Prepare a sender
 
@@ -43,9 +43,11 @@ can use it immediately for connection, device review and delivery.
    private device state in Git, prompts, command arguments or logs.
 3. If you skipped installation, plain rooms require Node.js 24+ on the
    service PATH. For encrypted rooms see the manual option below.
-4. For a private certificate authority, point the Canai service's
-   `NODE_EXTRA_CA_CERTS` at an absolute path to the trusted PEM bundle and
-   restart Canai. Use the certificate's hostname. Certificate checks stay on.
+4. For a private certificate authority, include its CA certificate in the
+   trust store used by the Canai JVM (for example, set `-Djavax.net.ssl.trustStore`
+   to a store containing all required trust anchors). For review and delivery,
+   also point the service's `NODE_EXTRA_CA_CERTS` at the trusted PEM bundle.
+   Restart Canai. Use the certificate's hostname. Certificate checks stay on.
 
 ## Connect a board
 
@@ -56,8 +58,8 @@ password and internal room ID. Each path segment may contain letters, digits,
 hyphens and underscores. Omit the `/_matrix/client/v3` suffix. Canai refuses
 redirects. Use a trusted connection to Canai.
 
-Select **Connect** to check sign-in, membership, posting rights and encryption,
-then save the destination with its subscriptions. Canai checks the server's
+Select **Connect** to check sign-in, membership, posting rights and encryption
+and save the destination with its subscriptions. Canai checks the server's
 [login methods](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3login)
 before sending a password. It requests a new dedicated device through
 [Matrix login](https://spec.matrix.org/latest/client-server-api/#post_matrixclientv3login)
@@ -66,12 +68,14 @@ and keeps only the device session. If password login is unavailable, select
 dedicated session. Never reuse a device running encryption in another client.
 Canai checks the sender and device against the server in both cases.
 
-If Canai cannot run Node.js or load the required SDK for an encrypted room,
-choose **Install with Codex** below the connection error. Follow progress on the page.
-After verification, re-enter the password or access token if prompted and
-choose **Retry connection**. A saved sender needs no new credentials.
-Installation alone never submits your connection or changes a destination.
+Canai reads state only for the specified room. It never joins rooms or posts
+a message during setup. If the server denies state access, check the account's
+room access and the server's read policy. For a missing room, check the
+homeserver and internal ID. If the sender has not joined, accept the invitation
+as that account. A failed check leaves existing destinations unchanged.
+Canai attempts to sign out a newly created device if setup fails.
 
+Finish installing local dependencies before device review or delivery.
 Leave delivery disabled until you've tested the room. For a plain room,
 explicitly select **Allow unencrypted delivery to this room**. In an encrypted
 room, open **Review devices** beside the saved destination.
@@ -268,7 +272,10 @@ A failed trust, key or encryption check stops delivery.
 
 ## Verification
 
-Offline, run `node --test src/test/js/matrix*.test.cjs`. To include the real
+Run `./mvnw '-Dtest=TrixnityLoginTest,MatrixConnectionsTest' test` for the
+local HTTPS homeserver fixture and session checks. Run
+`node --test src/test/js/matrix*.test.cjs` for device review and delivery.
+To include the real
 two-device SDK test, install the pinned package under `target/matrix`,
 set `NODE_PATH` to the absolute `target/matrix/node_modules` directory and
 `CANAI_TEST_MATRIX_SDK=1`. All homeserver responses are fixtures in this suite.

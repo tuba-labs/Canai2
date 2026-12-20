@@ -108,7 +108,11 @@
       <groupId>io.ktor</groupId>
       <artifactId>ktor-client-java-jvm</artifactId>
       <version>${ktor.version}</version>
-      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.ktor</groupId>
+      <artifactId>ktor-client-resources-jvm</artifactId>
+      <version>${ktor.version}</version>
     </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
@@ -121,6 +125,12 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>okhttp-tls</artifactId>
+      <version>5.3.0</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>com.tngtech.archunit</groupId>
       <artifactId>archunit-junit5</artifactId>
       <version>1.5.1</version>
@@ -130,6 +140,24 @@
 
   <build>
     <plugins>
+      <!-- Trixnity exposes reified suspend requests. Keep Kotlin inside the Matrix adapter. -->
+      <plugin>
+        <groupId>org.jetbrains.kotlin</groupId>
+        <artifactId>kotlin-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>compile</id>
+            <phase>process-sources</phase>
+            <configuration>
+              <useDaemon>false</useDaemon>
+              <sourceDirs>
+                <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
+                <sourceDir>${project.basedir}/src/main/java</sourceDir>
+              </sourceDirs>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

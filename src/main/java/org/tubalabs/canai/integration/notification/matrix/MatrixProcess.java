@@ -23,10 +23,9 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
 @RequiredArgsConstructor
-final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery, MatrixSdkVerifier {
+final class MatrixProcess implements MatrixClient, MatrixDiscovery, MatrixSdkVerifier {
   private static final List<String> SCRIPTS = List.of(
-      "send.cjs", "connect.cjs", "api.cjs", "crypto.cjs", "devices.cjs", "state.cjs",
-      "verify.cjs");
+      "send.cjs", "api.cjs", "crypto.cjs", "devices.cjs", "state.cjs", "verify.cjs");
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
   private final MatrixNodeSelection selection;
@@ -67,19 +66,6 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
     } catch (final InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       return Response.failure(DeliveryFeedback.NETWORK);
-    }
-  }
-
-  @Override
-  public Reply check(Path root, Credentials credentials) {
-    try {
-      return launch(root, selection.sdk(), "connect.cjs", credentials, Reply.class,
-          new Reply("NETWORK", null));
-    } catch (final IOException failure) {
-      return new Reply("NODE", null);
-    } catch (final InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      return new Reply("NETWORK", null);
     }
   }
 

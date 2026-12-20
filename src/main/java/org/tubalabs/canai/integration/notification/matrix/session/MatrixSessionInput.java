@@ -66,13 +66,15 @@ public record MatrixSessionInput(String name, String homeserver, String sender, 
         throw new IllegalArgumentException("Use a unique session name on this board.");
       }
       if (other.device().equals(row.device()) && other.sender().equals(row.sender())
-          && sameServer(URI.create(other.homeserver()), URI.create(row.homeserver()))) {
+          && sameServer(other, row)) {
         throw new IllegalArgumentException("Reuse the saved session for this Matrix device.");
       }
     }
   }
 
-  private static boolean sameServer(URI left, URI right) {
+  static boolean sameServer(MatrixSessionDbo first, MatrixSessionDbo second) {
+    final URI left = URI.create(first.homeserver());
+    final URI right = URI.create(second.homeserver());
     return left.getHost().equalsIgnoreCase(right.getHost())
         && (left.getPort() == -1 ? 443 : left.getPort())
             == (right.getPort() == -1 ? 443 : right.getPort())

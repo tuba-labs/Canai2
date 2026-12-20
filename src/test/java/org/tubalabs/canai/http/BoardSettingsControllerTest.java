@@ -95,6 +95,7 @@ import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
+import org.tubalabs.canai.integration.notification.matrix.trixnity.MatrixHomeserver;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -131,6 +132,9 @@ class BoardSettingsControllerTest {
 
   @MockitoSpyBean
   MatrixLogin matrix;
+
+  @MockitoSpyBean
+  MatrixDiscovery discovery;
 
   @MockitoBean
   NodeProbe nodeProbe;
@@ -1118,7 +1122,7 @@ class BoardSettingsControllerTest {
           {"account":"@reader:test","device":"PHONE","fingerprint":"%s"},
           {"account":"@reader:test","device":"MISSING","fingerprint":""}]}
         """;
-    doReturn(DeliveryFeedback.ENCRYPTED).when((MatrixDiscovery) matrix).refresh(any(), any());
+    doReturn(DeliveryFeedback.ENCRYPTED).when(discovery).refresh(any(), any());
     mvc.perform(get(inspect)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Refresh devices")));
     mvc.perform(post(inspect).param("revision", revision).param("choice", "REFRESH"))
@@ -1272,6 +1276,71 @@ class BoardSettingsControllerTest {
     assertThat(sessions.list("team")).containsExactly(sender);
     settings.remove("team", destination, saved.revision());
     settings.removeMatrixSession("team", sender.id(), sender.revision());
+  }
+
+  @Test
+  void replacesTokenReusesSenderAndExplainsFailedRoomChecks(@Autowired MockMvc mvc,
+      @Autowired MatrixSessions sessions, @Autowired NotificationSettings settings)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final UUID destination = UUID.randomUUID();
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    try (final MatrixHomeserver server = new MatrixHomeserver()) {
+      doAnswer(call -> server.login.check(call.getArgument(0), call.getArgument(1)))
+          .when(matrix).check(any(), any());
+      mvc.perform(submit(page, path).param("choice", "CONNECT").param("provider", "Matrix")
+          .param("destination", destination.toString()).param("name", "Announcements")
+          .param("homeserver", server.url()).param("sender", "@bot:test")
+          .param("matrixSession", "token").param("accessToken", "fixture-token")
+          .param("device", "DEVICE").param("room", "!one:test").param("allowPlain", "on"))
+          .andExpect(redirectedUrl(path + "?edit=" + destination));
+      final MatrixSessions.View before = sessions.list("team").getFirst();
+      mvc.perform(submit(page, path + "/matrix").param("choice", "UPDATE")
+          .param("deviceSession", before.id().toString()).param("name", "Announcements")
+          .param("revision", before.revision().toString()).param("accessToken", "replacement"))
+          .andExpect(redirectedUrl(path + "/matrix"));
+      assertThat(server.requests()).containsExactly("GET account/whoami",
+          "GET rooms/!one:test/state", "GET account/whoami");
+      final MatrixSessions.View sender = sessions.list("team").getFirst();
+      assertThat(sender.revision()).isNotEqualTo(before.revision());
+      final UUID revision = settings.target("team", destination).orElseThrow().revision();
+      mvc.perform(reconnect(page, path, destination, revision, sender.id()))
+          .andExpect(status().isNoContent())
+          .andExpect(header().string("X-Canai-Location", path + "?edit=" + destination));
+      assertThat(server.usedToken("replacement")).isTrue();
+      final NotificationSettings.Target saved = settings.target("team", destination).orElseThrow();
+      for (final int code : List.of(403, 404, 200)) {
+        if (code == 200) {
+          server.leaveRoom();
+        } else {
+          server.rejectState(code);
+        }
+        final String explanation = switch (code) {
+          case 403 -> "denied access to room state";
+          case 404 -> "Room not found";
+          default -> "has not joined";
+        };
+        final String error = mvc.perform(reconnect(page, path, destination, saved.revision(),
+            sender.id())).andExpect(status().isBadRequest()).andReturn()
+            .getResponse().getContentAsString();
+        assertThat(error).contains(explanation).doesNotContain("private-response", "fixture-token",
+            "replacement", "fixture password", "!one:test");
+      }
+      assertThat(server.requests()).containsOnly("GET account/whoami", "GET rooms/!one:test/state");
+      assertThat(settings.target("team", destination)).contains(saved);
+      assertThat(sessions.list("team")).containsExactly(sender);
+      settings.remove("team", destination, saved.revision());
+      settings.removeMatrixSession("team", sender.id(), sender.revision());
+    }
+  }
+
+  private MockHttpServletRequestBuilder reconnect(MvcResult page, String path, UUID destination,
+      UUID revision, UUID sender) {
+    return submit(page, path).header("X-Canai-Form", "1").param("choice", "CONNECT")
+        .param("destination", destination.toString()).param("name", "Announcements")
+        .param("provider", "Matrix").param("revision", revision.toString())
+        .param("matrixSession", sender.toString()).param("room", "!one:test");
   }
 
   @Test

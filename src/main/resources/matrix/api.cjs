@@ -9,7 +9,7 @@ function retryAt(header, body) {
     Number.isSafeInteger(date) ? date : 0);
 }
 
-function client(state, transport, connecting = false) {
+function client(state, transport) {
   const {homeserver, accessToken} = state.profile;
   return async (endpoint, method = 'GET', data, denied = 'PERMISSION') => {
     let response;
@@ -22,11 +22,7 @@ function client(state, transport, connecting = false) {
         body: data && JSON.stringify(data)
       });
       body = await response.json().catch(() => null);
-    } catch (error) {
-      if (connecting) {
-        if (/redirect/i.test(error.cause?.message)) throw new Failure('REDIRECT');
-        if (/CERT|TLS|SSL|ISSUER|SELF_SIGNED/.test(error.cause?.code)) throw new Failure('TLS');
-      }
+    } catch {
       throw new Failure('NETWORK');
     }
     const status = response.status;
@@ -35,10 +31,7 @@ function client(state, transport, connecting = false) {
       state.save?.('retryAt', until);
       throw new Failure('LIMIT', until);
     }
-    if (status >= 300 && status < 400) throw new Failure(connecting ? 'REDIRECT' : 'REJECTED');
-    if (endpoint === 'login' && status >= 400 && status < 500) {
-      throw new Failure(method === 'POST' ? 'PASSWORD' : 'UNSUPPORTED');
-    }
+    if (status >= 300 && status < 400) throw new Failure('REJECTED');
     if (status === 401 || body?.errcode === 'M_UNKNOWN_TOKEN') throw new Failure('AUTH');
     if (status === 403) throw new Failure(denied);
     if (status >= 500 || status === 408) throw new Failure('NETWORK');
@@ -52,10 +45,9 @@ function client(state, transport, connecting = false) {
   };
 }
 
-async function inspect(api, state, {room, sender, device}, base, mismatch = 'AUTH') {
+async function inspect(api, state, {sender, device, room}, base) {
   const identity = await api('account/whoami', 'GET', null, 'AUTH');
-  ensure(identity.user_id === sender && identity.device_id === device, mismatch);
-  if (!room) return {};
+  ensure(identity.user_id === sender && identity.device_id === device, 'AUTH');
   const events = await api(base + '/state', 'GET', null, 'MEMBERSHIP');
   ensure(Array.isArray(events) && events.some(e => e.type === 'm.room.create'), 'ROOM');
   const members = events.filter(e => e.type === 'm.room.member' && e.content?.membership === 'join')

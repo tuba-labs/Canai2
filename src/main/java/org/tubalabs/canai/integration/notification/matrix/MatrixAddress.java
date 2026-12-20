@@ -14,18 +14,22 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
   }
 
   public static void requireDevice(String homeserver, String sender, String device) {
-    final URI base = server(homeserver);
-    if (!"https".equals(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null
-        || base.getQuery() != null || base.getFragment() != null || base.getPort() == 0
-        || base.getPort() > 65535 || !base.getRawPath().matches("(/[a-zA-Z0-9_-]+)*")) {
-      throw invalidServer();
-    }
+    requireHomeserver(homeserver);
     if (!sender.matches("@[^:\\s]+:\\S+")) {
       throw new IllegalArgumentException("Enter the full Matrix sender ID, including its server.");
     }
     if (!device.matches("[A-Za-z0-9_-]{1,128}")) {
       throw new IllegalArgumentException("Use letters, digits, underscores or hyphens "
           + "for the Matrix device ID.");
+    }
+  }
+
+  public static void requireHomeserver(String homeserver) {
+    final URI base = server(homeserver);
+    if (!"https".equals(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null
+        || base.getQuery() != null || base.getFragment() != null || base.getPort() == 0
+        || base.getPort() > 65535 || !base.getRawPath().matches("(/[a-zA-Z0-9_-]+)*")) {
+      throw invalidServer();
     }
   }
 
