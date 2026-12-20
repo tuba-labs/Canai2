@@ -1,0 +1,21 @@
+id: "CA-261220-JPAZUV"
+version: 1
+title: "Limit cost estimates to two decimals"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T18:16:17.635298Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
