@@ -11,6 +11,7 @@ Categories determine which Product knowledge, Lessons and category-specific inst
 - Require consideration of categories, while allowing an empty result when no category is suitable. Never invent or create categories during classification.
 - Keep classification independent of repository contents, attachments, Product knowledge, Lessons and category instructions. The classifier should determine which context is relevant without first consuming that context.
 - Skip classification when the board has no categories. An unavailable classifier, invalid response or timeout must leave existing selections intact and allow normal ticket processing to continue.
+- Add engine selection in app and board the same way other engine choices are
 
 ## Integration constraints
 
