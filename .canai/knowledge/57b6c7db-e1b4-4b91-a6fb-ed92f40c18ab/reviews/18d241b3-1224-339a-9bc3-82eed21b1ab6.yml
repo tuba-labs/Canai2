@@ -11,6 +11,9 @@ proposal: !<create>
     \ and available recovery actions using selected evidence. Keep original prompts,\
     \ replies, execution logs, credentials, session identifiers and private paths\
     \ out of shared text. Preserve the original inspection controls for local review."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-20T18:26:00.011497200Z"
 origin:
   ticketId: "CA-261219-8RGNUM"
   exchange: "57b6c7db-e1b4-4b91-a6fb-ed92f40c18ab"
