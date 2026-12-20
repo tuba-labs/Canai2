@@ -30,7 +30,7 @@ record DependencyEvidence(TicketGitRepoStorage store) {
           throw new Waiting(id, closed(closure));
         }
       } else if (ticket.status() != TicketStatus.TEST) {
-        throw new Waiting(id, pending(ticket));
+        throw pending(ticket);
       }
       if (ManualTestResults.read(store, ticket).failed()) {
         throw new Waiting(id, "manual test failed. Correct the change and merge again.");
@@ -50,29 +50,42 @@ record DependencyEvidence(TicketGitRepoStorage store) {
     };
   }
 
-  private String pending(TicketMetadata ticket) {
+  private Waiting pending(TicketMetadata ticket) {
+    final TicketId id = ticket.id();
     if (ticket.ticketSubState().filter(STEPS.REVERTING::equals).isPresent()) {
-      return "revert in progress. Review the prerequisite.";
+      return new Waiting(id, "revert in progress. Review the prerequisite.");
     }
     if (ticket.ticketSubState().filter(STEPS.CANCELING::equals).isPresent()) {
-      return "cancellation in progress. Review the prerequisite.";
+      return new Waiting(id, "cancellation in progress. Review the prerequisite.");
     }
-    final Optional<String> blocker = store.blocker(ticket.id()).map(item -> switch (item.kind()) {
-      case INTERVIEW -> "answer the interview and wait for the testing merge.";
-      case INVALID_REPLY, EXECUTION_ERROR -> "work failed. Resolve the failure and retry.";
-    });
-    return blocker.orElse(ticket.responseVersion() > 0
-        ? "wait for a verified correction on testing." : "wait for a verified testing merge.");
+    final Optional<String> blocker = store.blocker(id).filter(item -> !ticket.ready())
+        .map(item -> switch (item.kind()) {
+          case INTERVIEW -> "answer the interview and wait for the testing merge.";
+          case INVALID_REPLY, EXECUTION_ERROR -> "work failed. Resolve the failure and retry.";
+        });
+    return blocker.map(reason -> new Waiting(id, reason)).orElseGet(() -> new Waiting(id,
+        ticket.responseVersion() > 0 ? "wait for a verified correction on testing."
+            : "wait for a verified testing merge.", false));
   }
 
   static final class Waiting extends RuntimeException {
     private final TicketId id;
     private final String reason;
+    private final boolean needsInput;
 
     Waiting(TicketId id, String reason) {
+      this(id, reason, true);
+    }
+
+    Waiting(TicketId id, String reason, boolean needsInput) {
       super(id + " · " + reason);
       this.id = id;
       this.reason = reason;
+      this.needsInput = needsInput;
+    }
+
+    boolean needsInput() {
+      return needsInput;
     }
 
     String reasonFor(TicketId target) {

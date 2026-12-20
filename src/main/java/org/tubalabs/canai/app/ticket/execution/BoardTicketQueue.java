@@ -83,8 +83,8 @@ class BoardTicketQueue {
     final DependencyGate.Decision decision = snapshot.check(ticket);
     if (decision.automatic()) {
       try {
-        dependencies.refresh(candidate.board(), candidate.store(), ticket.id(), ticket.version(),
-            true);
+        dependencies.refreshAutomatically(candidate.board(), candidate.store(), ticket.id(),
+            ticket.version());
       } catch (final IOException | RuntimeException failure) {
         log.warn("Cannot refresh checkout for {}", ticket.id(), failure);
       }

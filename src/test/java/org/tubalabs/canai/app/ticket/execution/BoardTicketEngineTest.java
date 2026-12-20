@@ -2066,11 +2066,14 @@ class BoardTicketEngineTest {
         new IdGenerator(), Clock.systemUTC(), () -> settings.loadTicketDefaults(board));
     assertThat(dependencies.snapshot(board, reopened).check(reopened.metadata(id)).reason())
         .contains("already attempted");
-    assertThatThrownBy(() -> dependencies.refresh(board, reopened, id, ticket.version(), true))
+    assertThatThrownBy(() -> dependencies.refreshAutomatically(board, reopened, id,
+        ticket.version()))
         .isInstanceOf(TicketOptimisticLockingException.class);
     assertThat(eligible()).isEmpty();
     verify(git).refresh(any(), any(), any(), any(), any());
 
+    final UUID oldRevision = dependencies.snapshot(board, store).forCard(ticket.metadata())
+        .refreshRevision().orElseThrow();
     final String correction = "2".repeat(40);
     verified(store, base, correction);
     when(merges.retains(any(), eq(unrelated), eq(SOURCE), eq(correction))).thenReturn(true);
@@ -2086,7 +2089,11 @@ class BoardTicketEngineTest {
       call.<Runnable>getArgument(4).run();
       return null;
     }).when(git).refresh(any(), any(), any(), any(), any());
-    dependencies.refresh(board, store, id, ticket.version());
+    assertThatThrownBy(() -> dependencies.refresh(board, store, id, ticket.version(), oldRevision))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    dependencies.refresh(board, store, id, ticket.version(),
+        dependencies.snapshot(board, store).forCard(ticket.metadata()).refreshRevision()
+            .orElseThrow());
     assertThat(store.refreshes().history(id).getLast().automatic()).isFalse();
     assertThat(store.refreshes().history(id).getLast().outcome()).isEqualTo(Outcome.RESTARTED);
     assertThat(eligible()).containsExactly(id);
@@ -2101,7 +2108,11 @@ class BoardTicketEngineTest {
     final TicketLeaseDbo lease = store.leases().claim(ticket.metadata(), UUID.randomUUID(),
         Instant.EPOCH).orElseThrow();
     assertThat(eligible()).isEmpty();
-    assertThatThrownBy(() -> dependencies.refresh(board, store, id, ticket.version()))
+    assertThat(dependencies.snapshot(board, store).forCard(ticket.metadata()).needsInput())
+        .isFalse();
+    final UUID revision = dependencies.snapshot(board, store).check(ticket.metadata())
+        .refreshRevision().orElseThrow();
+    assertThatThrownBy(() -> dependencies.refresh(board, store, id, ticket.version(), revision))
         .isInstanceOf(TicketOptimisticLockingException.class);
     store.leases().release(lease);
     final TicketInputDbo input = store.input().request(id, ticket.version(), "Choose?");
@@ -2167,7 +2178,9 @@ class BoardTicketEngineTest {
       call.<Runnable>getArgument(4).run();
       return null;
     }).when(git).refresh(any(), any(), any(), any(), any());
-    dependencies.refresh(board, store, id, ticket.version());
+    dependencies.refresh(board, store, id, ticket.version(),
+        dependencies.snapshot(board, store).forCard(ticket.metadata()).refreshRevision()
+            .orElseThrow());
     verify(git).recoverRefresh(any(), any(), any(),
         argThat(item -> item.id().equals(pending.id())));
     assertThat(store.refreshes().history(id)).extracting(TicketRefreshDbo::outcome)
