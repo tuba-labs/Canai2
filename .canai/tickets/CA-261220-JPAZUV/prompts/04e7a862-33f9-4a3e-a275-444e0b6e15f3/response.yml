@@ -1,0 +1,20 @@
+ticketId: "CA-261220-JPAZUV"
+id: "04e7a862-33f9-4a3e-a275-444e0b6e15f3"
+successfullyCalled: true
+timestamp: "2026-12-20T22:18:46.6430289Z"
+tokenUse:
+  inputTokens: 1421254
+  cachedInputTokens: 1369551
+  outputTokens: 3743
+sessionId: "01a29584-8524-7740-8136-241f6dff2021"
+timing:
+  elapsedMs: 307211
+  testMs: 124456
+  commandMs: 20826
+  modelMs: 136191
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.11116440"
