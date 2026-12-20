@@ -1,10 +1,10 @@
 id: "CA-261220-KUW7U6"
-version: 3
+version: 5
 title: "Make board notification subscriptions easier to configure across Matrix, Discord\
   \ and Slack"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
