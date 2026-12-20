@@ -1,0 +1,22 @@
+entryId: "58529c6d-7bb5-3179-8350-2c42b0758ac2"
+summary: "Preserve Matrix transaction scope across uncertain sends and parent changes."
+content: "Matrix deduplication depends on the sender device, request endpoint and\
+  \ transaction ID. Bind the attempt to the original route and reply parent, persist\
+  \ its event type before sending and retain the confirmed event ID across the gap\
+  \ before the delivery journal records success. A later refusal cannot establish\
+  \ the outcome of an earlier uncertain PUT. Test parent disappearance after both\
+  \ a lost acknowledgement and a confirmed response followed by a simulated journal\
+  \ interruption. For live verification, have a private HTTPS proxy replace the second\
+  \ successful room-event response with HTTP 502. Reopen the sender in a fresh JVM\
+  \ without its password. Compare both publication PUT paths and returned event IDs,\
+  \ then independently decrypt the three visible messages and check the approval's\
+  \ cleartext reply relation. Trixnity's authentication plugin can surface a rejected\
+  \ key claim as MatrixServerException before the configured response validator handles\
+  \ it."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-BXHW8H"
+  exchange: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
+  source: "20d624397d9bbb0fdb40c8d431195df885e0271e"
+revision: "a02302aa-bf82-48f4-acb4-2049fe68ba70"
