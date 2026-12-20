@@ -1,0 +1,1 @@
+Customize the homepage and add a project subpage, then publish another article and verify that the custom content survives and the generated navigation remains correct.

@@ -1,0 +1,245 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Blocking questions
+When returning needs_input, prepare one ordered round within the current workflow invocation.
+Make each question independently understandable and answerable. In each question's Markdown
+text, explain the decision needed, why it matters and the relevant context. Where applicable,
+present meaningful alternatives with their trade-offs. Recommend an option and briefly explain
+the reasoning when the available evidence supports that choice. If the decision depends on an
+unknown user preference, explain that dependency and how it affects the alternatives without
+asserting an unsupported recommendation.
+Include recommendations in the question text and leave the final decision to the user.
+Do not populate or submit answers on the user's behalf.
+Return the questions in the existing questions array and end the invocation.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+
+Use operation.implementationVerification as evidence from the recorded implementation exchange. Keep it separate from merge progress in operation.progress. Reassess previous check results against the current sourceRef, targetRef and conflict resolutions on every attempt. Compare targetRef with the merge base of sourceRef and targetRef. Only reuse successful checks whose revision and scope cover the final content. Account for edits after each check.
+
+Follow repository merge instructions and explicit user requests.
+- For a clean merge with unchanged testing inputs, reuse successful implementation checks without rerunning them. If evidence is missing, incomplete or inapplicable, run focused checks for the uncovered behavior.
+- When testing has advanced, inspect intervening changes even if Git reports no conflicts. Run focused checks for actual interactions. Compile combined Java changes and run relevant tests.
+- After conflict resolution, run focused unit tests and affected automated integration scenarios appropriate to the resolution.
+- For presentation-only changes requiring verification, check the affected views and interactions in a browser.
+- Run the full suite only on explicit user request or for a specific broad interaction risk introduced by intervening changes or conflict resolution. For that exception, explain the risk and why focused checks are insufficient before running the suite. Give a short, non-sensitive explanation when requesting the resource lease and include the rationale in the handoff. Missing evidence, an advanced target or unrelated CSS changes alone never justify the full suite. Full verification remains mandatory for release candidates.
+- Skip manual integration tests unless explicitly requested by the user.
+
+In summary (or progress for an incomplete merge), list reused evidence and why it applies, newly executed checks and their results, and remaining verification gaps. State explicitly when any list is empty.
+
+Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261220-6P3L9M"
+title: "Mark Manual test tickets covered by a successful Begin manual test hook"
+description: |-
+  ## Purpose
+
+  Show a compact indicator on Manual test cards when the configured Begin manual test hook has completed successfully against a testing branch revision containing the ticket's current changes.
+
+  This helps testers distinguish tickets covered by a hook execution from tickets still waiting for one, particularly when the hook has been temporarily disabled.
+
+  ## Behaviour
+
+  - Display a visually distinct, accessible badge on covered Manual test cards. Use wording such as “Hook succeeded” and explain its meaning in a tooltip.
+  - A successful hook covers every Manual test ticket whose current verified merge commit is included in the revision passed to that hook, including tickets merged while the hook was disabled.
+  - When a ticket returns for another testing iteration, evaluate its new verified merge commit independently. Previous coverage must not automatically carry over.
+  - Disabled, missing, failed, interrupted or timed-out hooks must not establish coverage. Preserve coverage established by previous successful executions.
+  - Tickets without sufficient evidence remain unmarked.
+
+  ## Implementation guidance
+
+  TicketIntegration already supplies the verified publication commit to TicketStageHooks. Extend the existing execution path to distinguish successful completion from skipped and failed execution. Record success only after the configured command exits with status zero. Existing log files alone are insufficient evidence because they are created before command execution.
+
+  Persist the latest successful hook commit independently for each board and testing branch, following the existing DBO and service conventions. Reuse the verified merge stored for the ticket's current responseVersion and the existing Git ancestry check to determine coverage. Avoid modifying every covered ticket or advancing ticket versions.
+
+  Integrate coverage with the existing board card cache and polling mechanism. Refresh affected cards when coverage changes, without performing Git operations for every unchanged board poll. Preserve existing Manual test card controls, selection and layout on desktop and narrow screens.
+
+  ## Scope and exclusions
+
+  Canai guarantees only that the configured hook completed successfully. A hook may queue asynchronous work. Do not monitor that work, inspect deployment receipts, verify running builds or claim that deployment succeeded.
+
+  Keep existing hook invocation frequency, duplicate-execution protection, failure reporting and non-blocking workflow behaviour unchanged. Do not introduce new deployment settings or change manual testing, approval or release eligibility.
+
+  Existing installations without recorded success start with no coverage evidence. A subsequent successful execution can establish coverage for existing tickets.
+
+  Include focused automated tests for hook outcomes, persistence, commit membership, testing iterations and board refresh. Verify the rendered cards and interactions in a browser.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261220-6P3L9M"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: null
+categories:
+- "Board layout"
+- "workflow"
+testableGoals:
+- "A ticket entering Manual test with the Begin manual test hook disabled has no success indicator."
+- "When a later ticket triggers a successful hook, both that ticket and earlier Manual test tickets included in the hook's testing revision display the indicator."
+- "A ticket whose current merge commit is absent from the successful hook revision remains unmarked, even if it entered Manual test earlier."
+- "A corrected ticket returning to Manual test loses coverage from its previous iteration until a successful hook includes its new merge commit."
+- "A missing, failed, interrupted or timed-out hook establishes no new coverage and preserves previously established coverage. Existing failure reporting and workflow behaviour remain intact."
+- "A hook returning exit status zero after queuing asynchronous work establishes coverage without waiting for or verifying the downstream work."
+- "Coverage survives application restart and remains isolated between boards and testing branches."
+- "An open board updates affected indicators through normal polling without a manual reload. Unchanged polls reuse cached coverage without repeating Git ancestry checks."
+- "The indicator is accessible, clearly communicates hook success without claiming deployment success, and leaves existing Manual test controls and selection usable on desktop and narrow screens."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts:
+  - id: "81eb7df8-ccbb-360a-87c8-4ff006bab072"
+    content: "Restart blocks new ticket runs on all boards. New AI requests pause for deployment once workers finish. Writes continue until AI drains. Pages keep drafts and auto-reconnect without replaying writes."
+  - id: "72c6adfd-f4ca-31b8-993e-89d7a16b5b80"
+    content: "Canai defaults to 1 lease per instance. Agents queue heavy work FIFO. Light work overlaps. Raises admit now, cuts spare holders. Waits use slots. Boards show global rank, tickets intact."
+  references:
+  - id: "a7b4c46c-3fc3-3aed-8ed0-24918e011544"
+    summary: "MCP installation status describes repository configuration independently of client authentication."
+  - id: "39688751-9c4e-3438-b0da-6f0b36c8c784"
+    summary: "Ready tickets wait for verified prerequisites"
+  - id: "717bafe7-4627-34bb-a1cb-7add34e9dd71"
+    summary: "Distinguish worker queues from resource waits on the board"
+  - id: "78bab869-9618-31f6-b9c7-4699196ea14a"
+    summary: "Allow one automatic build-conflict recovery before first testing publication"
+lessons:
+  references:
+  - id: "8631c3e1-2b03-32ef-a802-ef0d87bce68c"
+    summary: "Verify Matrix login and delivery through a private HTTPS endpoint and a separate recipient device."
+  - id: "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4"
+    summary: "Distinguish rejected conversation setup from uncertain model submission."
+  - id: "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f"
+    summary: "Verify local conversation ownership independently of imported ticket history."
+  - id: "c079aec1-99fd-3594-83f4-0846442532f6"
+    summary: "Recover resumable video uploads before attempting another transfer."
+  - id: "cba8a2b6-0a49-35d4-b3b2-f7f2e857d87a"
+    summary: "Test Discord rate limits across both bot credentials and channel boundaries."
+  - id: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+    summary: "Preserve usable widths when moving CSS limits to page containers"
+  - id: "cfd3ceec-f0b4-31b7-be64-c358b7cfcc86"
+    summary: "Test mixed pricing histories using the same model and identical usage."
+  - id: "d07b7425-756f-3b47-8537-a3321f21f1a4"
+    summary: "Test Slack transport failures separately from API-level errors and missing thread parents."
+  - id: "eab65df0-8378-385b-aa6f-285adb91920c"
+    summary: "Count browser fetch calls, HTTP requests and accepted writes separately when testing lost acknowledgements."
+  - id: "f106d4ef-0204-3a1c-93d5-2cfa5e7bbe88"
+    summary: "Keep bulk action dialogs stable across board refreshes"
+  - id: "ff411cf3-f1fd-3d21-b11e-df64785f520d"
+    summary: "Prepare browser audio before acquiring the cross-tab playback lock."
+  - id: "057b90ad-05af-374d-a803-445c6a081479"
+    summary: "Test background dependency verification separately from refresh submission"
+  - id: "135dba29-601c-3344-a53e-409861c3e327"
+    summary: "Check ticket display loader coverage against all declared document beans."
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Separate Codex turn consumption from context occupancy and post-compaction estimates."
+  - id: "26c845ea-0e26-3033-adf0-e09ca9aafbb3"
+    summary: "Refresh time-dependent board labels on unchanged polls"
+  - id: "2a6363bb-325e-3c4f-99ef-c0f6ad1857c2"
+    summary: "Observe resource lease occupancy without draining the scheduling queue."
+  - id: "2f43279d-7954-3d25-9768-334dc6a457a4"
+    summary: "Verify conditional settings controls through rendered visibility and submitted form data."
+  - id: "30851304-f727-324d-96ce-c2ec43a36bb0"
+    summary: "Initialize persistent runtime services on ownership acquisition and refresh caches on reacquisition."
+  - id: "30ffa873-b28c-3752-965e-9895eacefda1"
+    summary: "Measure MCP calls around SDK dispatch to include schema-validation failures."
+  - id: "34611f55-2087-3026-962b-cac88dd936a6"
+    summary: "Validate recovered implementation evidence against the original reply contract"
+  - id: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+    summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps coincide"
+  - id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+    summary: "Read existing ticket evidence before opening the write journal"
+  - id: "4582c100-694c-3574-8b25-f7a1ce171a0c"
+    summary: "Distinguish confirmed target changes from failed Git ancestry checks"
+  - id: "4848e479-6bf7-3f7c-86df-bba2ad18abf5"
+    summary: "Test cost rounding with component amounts whose rounded sum differs from the rounded total."
+  - id: "49847571-b61f-3a0f-bc26-f65bdcd76edc"
+    summary: "Test investigation connection capacity with legacy tabs alongside the shared worker."
+  - id: "58529c6d-7bb5-3179-8350-2c42b0758ac2"
+    summary: "Preserve Matrix transaction scope across uncertain sends and parent changes."
+  - id: "5c123637-b483-3a9f-9193-463dba127e0f"
+    summary: "Distinguish overlapping Git edits from prerequisite rollback during replay"
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "5ff10c3e-9854-3f09-a098-2ba3e590d858"
+    summary: "Test operational links through each provider's rendered message."
+  - id: "643c2d6a-767b-3fc2-b937-f304499e5e64"
+    summary: "Verify deployed article revisions before announcing publication"
+  - id: "6901cca4-8b40-336a-aff4-a851aa31c592"
+    summary: "Resolve cancellation failures before ordinary execution blockers"
+  - id: "6917735c-d741-3e71-bd3a-0846929c61d0"
+    summary: "Recover uncertain publication acknowledgements before retrying delivery"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6c5a44ab-6685-3362-861b-d4ee83fab2bd"
+    summary: "Avoid form control names that shadow browser form properties"
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "6fc9874e-2992-3a76-ad46-1dc592ba4fb9"
+    summary: "Run Matrix settings browser fixtures outside Git checkouts."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+  - id: "78b13a67-4926-3507-9e2a-4a25719e7d22"
+    summary: "Track recurring reconciliation separately from work that must finish during restart preparation."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "34 minutes"
+lastEditedAgo: "4 seconds"
+
+operation:
+  progress: null
+  sourceRef: "3a757423c987d152e95eb497daafbe2fc3e1d525"
+  targetRef: "f195774e912d9564435007d1205cf718e13809e2"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+  implementationVerification:
+    exchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+    sourceRef: "3a757423c987d152e95eb497daafbe2fc3e1d525"
+    summary: |-
+      Added accessible Hook succeeded badges to Manual test cards. Persisted successful hook revisions per board and testing branch. Background ancestry checks evaluate each current testing iteration and cache confirmed results. Polls refresh affected cards without ticket writes. Existing hook execution, failure reporting and eligibility rules preserved.
+
+      Final verification passed. `.\mvnw.cmd verify` ran 531 unit tests (529 passed, 2 skipped because symbolic links were unavailable), 290 automated integration tests passed, zero Checkstyle violations. `.\mvnw.cmd -Pmanual-integration '-Dtest=TicketStageHooksIT,HookCommandIT,GitMergeIT#rejectsExternalRollbackEvenWithTheVerifiedMergeInHistory,TicketCacheScaleIT#measure' '-Darchive.count=50' test` passed all 6 checks, including real Windows hook outcomes, duplicate protection, Git membership and unchanged polling with 300 active cards. `git diff --check` passed.
+
+      Chrome verification using `node target/verify-hook.mjs` and rendered MockMvc fixtures passed at 1440px and 360px. Confirmed polling updates, preserved selection, keyboard and hover tooltips, accessibility descriptions, Escape dismissal, approval dialog, Ready for history submission and no horizontal overflow. Initial clickability assertion sampled gaps between wrapped text lines. Corrected the browser fixture and reran successfully. Screenshots captured from final UI.
+
+      Earlier focused Maven runs passed 7 unit checks, 9 integration checks, 4 manual checks and a separate rendered-controller rerun. Initial sandboxed wrapper startup failed, then succeeded with local cache access. Subsequent edits added tooltip dismissal, coverage edge-case tests and removed temporary fixture exports. Full verification and scoped manual checks reran afterward. Browser checks used the final UI. Reduced archive fixture to 50 tickets for the focused polling check. Human acceptance pending. No known unresolved defects.
+

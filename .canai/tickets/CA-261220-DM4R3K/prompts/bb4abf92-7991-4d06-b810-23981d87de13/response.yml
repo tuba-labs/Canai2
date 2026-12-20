@@ -1,0 +1,20 @@
+ticketId: "CA-261220-DM4R3K"
+id: "bb4abf92-7991-4d06-b810-23981d87de13"
+successfullyCalled: true
+timestamp: "2026-12-20T12:52:57.0665603Z"
+tokenUse:
+  inputTokens: 21737923
+  cachedInputTokens: 21541671
+  outputTokens: 45021
+sessionId: "01a29366-31b1-7412-814d-810b713f5eeb"
+timing:
+  elapsedMs: 1899444
+  testMs: 248720
+  commandMs: 312007
+  modelMs: 1269869
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "11.98752440"

@@ -1,9 +1,8 @@
 id: "CA-261220-6P3L9M"
-version: 3
+version: 6
 title: "Mark Manual test tickets covered by a successful Begin manual test hook"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T12:10:37.4024577Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

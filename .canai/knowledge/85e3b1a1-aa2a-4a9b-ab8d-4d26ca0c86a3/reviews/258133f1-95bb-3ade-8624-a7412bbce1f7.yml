@@ -1,0 +1,21 @@
+id: "258133f1-95bb-3ade-8624-a7412bbce1f7"
+sequence: 51
+ticket: "CA-261220-6P3L9M"
+proposal: !<create>
+  filename: "331cd5c4-fc19-3d54-89f9-ae7fe2b82b75.md"
+  categories:
+  - "Board layout"
+  - "workflow"
+  content: "The Hook succeeded badge means the configured Begin manual test command\
+    \ exited successfully on a testing revision containing the ticket’s current verified\
+    \ merge. Coverage is specific to the board and testing branch, survives restart\
+    \ and can include tickets merged while the hook was disabled. Corrected testing\
+    \ iterations require fresh ancestry evidence. Skipped or unsuccessful executions\
+    \ preserve earlier coverage. The badge makes no claim about downstream work or\
+    \ deployment and does not affect approval or release eligibility."
+origin:
+  ticketId: "CA-261220-6P3L9M"
+  exchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+  source: "3a757423c987d152e95eb497daafbe2fc3e1d525"
+summary: "Manual test hook coverage follows the current verified merge"
+entryId: "2810dfa9-b06b-38b9-aa4b-f00b679f5e04"

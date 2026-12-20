@@ -1,0 +1,1 @@
+Repeat homepage creation, disable and re-enable publishing, and retry an interrupted setup without losing customization, duplicating articles or overwriting unrelated Git history.

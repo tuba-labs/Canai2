@@ -1,9 +1,8 @@
 id: "CA-261220-DM4R3K"
-version: 3
+version: 6
 title: "Manage Matrix encryption and trusted recipient devices through Board settings"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T10:10:39.1047124Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

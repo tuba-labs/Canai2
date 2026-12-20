@@ -1,0 +1,14 @@
+ticketId: "CA-261220-6P3L9M"
+id: "3470d6f5-4e5b-3f94-8e9a-9e2e71004b99"
+source: "3a757423c987d152e95eb497daafbe2fc3e1d525"
+inputs:
+  sourceBranch: "canai/CA-261220-6P3L9M"
+  source: "3a757423c987d152e95eb497daafbe2fc3e1d525"
+  targetBranch: "test"
+  target: "f195774e912d9564435007d1205cf718e13809e2"
+verified: "017ec24ea7a09ede256bd969786193f2f56e409b"
+knowledgeExchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+reportExchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+implementation:
+  exchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+  source: "3a757423c987d152e95eb497daafbe2fc3e1d525"

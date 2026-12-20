@@ -1,0 +1,17 @@
+entryId: "71ce3fd8-c216-359c-ac74-ffc16409fc89"
+summary: "Include independently refreshed card indicators in board row equality"
+content: "BoardPoll compares BoardRows to decide whether to return HTTP 204 and which\
+  \ ticket fragments to reuse. For indicators derived from background evidence, cache\
+  \ the current ticket evidence with the card and include the resulting display value\
+  \ in BoardRows.Row. Test a change with unchanged ticket revisions, verify that unaffected\
+  \ cards are reused, and confirm that the following poll returns 204 without repeating\
+  \ Git checks. Cache confirmed exclusions separately from inconclusive checks so\
+  \ temporary Git failures can recover."
+categories:
+- "Board layout"
+- "workflow"
+origin:
+  ticketId: "CA-261220-6P3L9M"
+  exchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+  source: "3a757423c987d152e95eb497daafbe2fc3e1d525"
+revision: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
