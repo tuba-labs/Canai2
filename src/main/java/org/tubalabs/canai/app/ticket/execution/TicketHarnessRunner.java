@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -84,6 +85,19 @@ public class TicketHarnessRunner {
         List<ActivityInterval> intervals);
   }
 
+  TicketPromptResponseDbo classify(TicketExecution execution, TicketPromptRequestDbo request) {
+    final Completion completion = invoke(execution.board(), request, Access.READ_ONLY,
+        (response, failure, intervals) -> execution.record(response), execution::track,
+        () -> files.classification(request));
+    final HarnessResult result = completion.result();
+    return new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
+        result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
+        Optional.empty(), completion.measurement().map(RunMeasurement::timing));
+  }
+
+  private record Completion(HarnessResult result, Optional<RunMeasurement> measurement) {
+  }
+
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, Recorder record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
@@ -91,6 +105,24 @@ public class TicketHarnessRunner {
         && access != Access.READ_ONLY) {
       throw new AgentException("Repairs and maintenance require a read-only harness.");
     }
+    final Completion completion = invoke(board, request, access, record, track,
+        () -> files.prepare(board, request, workspace, access, updates));
+    final HarnessResult result = completion.result();
+    final Optional<RunMeasurement> measurement = completion.measurement();
+    final String message = prompt.type() == PromptType.REPAIR
+        ? repairResponse(prompt, result.response())
+        : prompt.type().maintenance() ? maintenanceResponse(prompt, result.response())
+        : result.response();
+    sessions.record(board.id(), request, result);
+    record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
+        message, OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
+        result.threadId().map(UUID::toString), measurement.map(RunMeasurement::timing)),
+        Optional.empty(), measurement.map(RunMeasurement::intervals).orElseGet(List::of));
+    return prompt.validateReply(message);
+  }
+
+  private Completion invoke(BoardBaseDbo board, TicketPromptRequestDbo request, Access access,
+      Recorder record, BiConsumer<ProcessHandle, Duration> track, Supplier<HarnessRequest> prepare) {
     final HarnessResult result;
     Optional<RunMeasurement> measurement = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
@@ -103,7 +135,11 @@ public class TicketHarnessRunner {
           .orElseThrow(() -> new AgentException("The requested harness is unavailable."));
       phase = HarnessFailure.START;
       timeout = harness.runTimeout();
-      final HarnessRequest invocation = files.prepare(board, request, workspace, access, updates);
+      final Duration limit = Duration.ofSeconds(30);
+      if (request.type() == PromptType.TICKET_CLASSIFICATION && timeout.compareTo(limit) > 0) {
+        timeout = limit;
+      }
+      final HarnessRequest invocation = prepare.get();
       final HarnessRun run = runs.start(harness, invocation, board, request, timeout);
       phase = HarnessFailure.RUN;
       try {
@@ -130,16 +166,7 @@ public class TicketHarnessRunner {
       }
       throw e;
     }
-    final String message = prompt.type() == PromptType.REPAIR
-        ? repairResponse(prompt, result.response())
-        : prompt.type().maintenance() ? maintenanceResponse(prompt, result.response())
-        : result.response();
-    sessions.record(board.id(), request, result);
-    record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
-        message, OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
-        result.threadId().map(UUID::toString), measurement.map(RunMeasurement::timing)),
-        Optional.empty(), measurement.map(RunMeasurement::intervals).orElseGet(List::of));
-    return prompt.validateReply(message);
+    return new Completion(result, measurement);
   }
 
   private static String maintenanceResponse(RenderedPrompt prompt, String message) {

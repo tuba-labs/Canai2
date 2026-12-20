@@ -128,6 +128,8 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
+import org.tubalabs.canai.integration.ai.AIEffort;
+import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -249,6 +251,7 @@ class BoardTicketEngineTest {
         new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN),
         new PromptDefinition(PromptType.MAINTENANCE_EXECUTE, ReplyKind.MAINTENANCE_EXECUTE),
         new PromptDefinition(PromptType.MAINTENANCE_VERIFY, ReplyKind.MAINTENANCE_VERIFY),
+        new PromptDefinition(PromptType.TICKET_CLASSIFICATION, ReplyKind.CLASSIFICATION),
         new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN),
         new PromptDefinition(PromptType.MERGE, ReplyKind.MERGE),
         new PromptDefinition(PromptType.MERGE_RESUME, ReplyKind.MERGE),
@@ -263,7 +266,8 @@ class BoardTicketEngineTest {
     final TicketRunFiles files = new TicketRunFiles(runtime);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()));
-    final TicketStepAttempts attempts = new TicketStepAttempts(prompts, runner);
+    final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
+        new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
     hooks = spy(new TicketStageHooks(createHookSettings(boards), settings,
         runtime, hookProblems(runtime)));
@@ -1066,6 +1070,169 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void categorizesBeforeDesignAndReconsidersWithDesignAndAnswers() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.register(new TicketDraft("Region selector", "Select a tenant",
+        TicketPriority.HIGH, true, ENGINE, ENGINE), List.of(), List.of("Show local regions"),
+        List.of(), "Tester").id();
+    store.attachments().add(id, "Tester", "private.txt", "text/plain",
+        new ByteArrayInputStream(new byte[]{42}));
+    store.comments().add(id, "Tester", "Private comment");
+    for (final String category : List.of("Regions", "Tenants", "Storage")) {
+      memories.forBoard(board).createProduct(category, List.of(category), category + " policy");
+      memories.lessonsForBoard(board).create(category + " advice", "Details", List.of(category),
+          Optional.empty());
+      memories.forBoard(board).saveCategoryInstructions(category, category + " guidance", "");
+    }
+    final EngineChoice classifier = new EngineChoice("codex", new AIModel("small"), AIEffort.LOW);
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .suggestedClassificationEngine(Optional.of(classifier)).build());
+    when(harness.supportsTextOnly()).thenReturn(true);
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      sent.add(request);
+      if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
+        assertThat(request.choice()).isEqualTo(classifier);
+        assertThat(request.workspace()).isEmptyDirectory();
+        assertThat(request.access()).isEqualTo(Access.READ_ONLY);
+        assertThat(request.thread()).isEmpty();
+        assertThat(request.mcp()).isEmpty();
+        assertThat(request.prompt()).contains("Region selector", "Select a tenant",
+            "Show local regions", "Tenants", "Storage", "Regions")
+            .doesNotContain(id.value(), "private.txt", "Private comment", "policy", "advice",
+                "guidance", BASE, "attachments", "productKnowledge", "Found the settings.");
+      }
+      return completed(switch (sent.size()) {
+        case 1 -> "{\"categories\":[\"Regions\"]}";
+        case 2 -> QUESTION;
+        case 3 -> DESIGN;
+        case 4 -> "{\"categories\":[\"Regions\",\"Tenants\"]}";
+        case 5 -> EMPTY;
+        case 6 -> MERGED;
+        default -> throw new AssertionError("Unexpected call");
+      });
+    });
+    run(next(""));
+    assertThat(sent.getFirst().prompt()).doesNotContain("interview", "designDocument");
+    assertThat(sent.get(1).prompt()).contains("Regions policy", "Regions advice",
+        "Regions guidance").doesNotContain("Tenants policy");
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    final UUID question = store.inputQuestions().list(id, round.id()).getFirst().id();
+    store.input().saveAnswer(id, round.ticketVersion(), round.id(),
+        new Answer(question, "Europe only", "Tester", List.of()));
+    run(next(""));
+    assertThat(sent).hasSize(3);
+    run(next(""));
+    assertThat(sent.get(3).prompt()).contains("Use the selected region.", "Which region?",
+        "Europe only");
+    assertThat(sent.get(4).prompt()).contains("Tenants policy", "Tenants advice",
+        "Tenants guidance", "Regions guidance").doesNotContain("Storage policy");
+    assertThat(reopened().categories().list(id)).hasSize(2);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.TICKET_CLASSIFICATION, PromptType.DESIGN, PromptType.DESIGN,
+            PromptType.TICKET_CLASSIFICATION, PromptType.IMPLEMENTATION, PromptType.MERGE);
+  }
+
+  @Test
+  void skipDesignClassifiesBeforeCodingAndSkipsUnchangedRetries() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    memories.forBoard(board).createCategory("Manual");
+    memories.forBoard(board).createCategory("Regions");
+    memories.forBoard(board).saveCategoryInstructions("Regions", "Check boundaries.", "");
+    store.categories().add(id, "manual", "Tester");
+    when(harness.supportsTextOnly()).thenReturn(true);
+    final List<HarnessRequest> sent = new ArrayList<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      sent.add(call.getArgument(0));
+      return completed(switch (sent.size()) {
+        case 1 -> "{\"categories\":[\"Regions\",\"Manual\"]}";
+        case 2, 3 -> "invalid work reply";
+        case 4 -> "{\"categories\":[]}";
+        case 5 -> QUESTION;
+        default -> throw new AssertionError("Unexpected attempt");
+      });
+    });
+    run(next(""));
+    assertThat(sent.get(1).prompt()).contains("Check boundaries.");
+    assertThat(store.categories().list(id)).hasSize(2);
+    assertThat(store.categories().find(id, "manual").orElseThrow().userId()).isEqualTo("Tester");
+    store.comments().add(id, "Tester", "Unrelated comment");
+    store.retryInvalidReply(id, store.metadata(id).version(), diagnostic(store, id).id());
+    run(next(""));
+    assertThat(sent).hasSize(3);
+    assertThat(sent.getLast().operation()).isEqualTo(HarnessRequest.Operation.IMPLEMENTATION);
+    store.goals().add(id, 1, "Tester", "Changed goal");
+    store.retryInvalidReply(id, store.metadata(id).version(), diagnostic(store, id).id());
+    run(next(""));
+    assertThat(sent.get(3).prompt()).contains("Changed goal").doesNotContain("Unrelated comment");
+    assertThat(store.input().current(id)).isPresent();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "bad json", "{\"categories\":[]}",
+      "{\"categories\":[\"Regions\",\"Unknown\"]}", "timeout", "unavailable"})
+  void continuesWorkWhenClassificationAddsNothing(String reply) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    memories.forBoard(board).createCategory("Regions");
+    memories.forBoard(board).createCategory("Manual");
+    store.categories().add(id, "Manual", "Tester");
+    when(harness.supportsTextOnly()).thenReturn(!reply.equals("unavailable"));
+    final HarnessRun stalled = mock(HarnessRun.class);
+    when(stalled.completion()).thenReturn(new CompletableFuture<>());
+    when(harness.runTimeout()).thenReturn(Duration.ofMillis(50));
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
+        return reply.equals("timeout") ? stalled : completed(reply);
+      }
+      return completed(QUESTION);
+    });
+    run(next(""));
+    if (reply.equals("timeout")) {
+      verify(stalled).cancel();
+    }
+    assertThat(store.categories().list(id)).singleElement()
+        .satisfies(link -> assertThat(link.categoryId()).isEqualTo("Manual"));
+    final List<TicketPromptExchange> history = store.prompts().history(id);
+    assertThat(history).extracting(item -> item.request().type())
+        .containsExactly(PromptType.TICKET_CLASSIFICATION, PromptType.IMPLEMENTATION);
+    assertThat(history.getFirst().response().orElseThrow().successfullyCalled())
+        .isEqualTo(!reply.equals("timeout") && !reply.equals("unavailable"));
+    assertThat(store.input().current(id).orElseThrow().originatingExchange())
+        .contains(history.getLast().request().id());
+    assertThat(store.prompts().currentExecutionFailure(id)).isEmpty();
+    assertThat(store.prompts().currentInvalidReply(id)).isEmpty();
+  }
+
+  @Test
+  void recoversAnInterruptedClassificationWithoutRepeatingOrConsumingWork() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = store.tickets().saveTicket(create(store, TicketPriority.HIGH)
+        .toBuilder().status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketId id = ticket.id();
+    memories.forBoard(board).createCategory("Regions");
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.TICKET_CLASSIFICATION,
+        new PromptInput.Classification(id, false, List.of("Regions")));
+    store.prompts().create(id, prompt.type(), ENGINE, prompt.text(), Optional.empty());
+    final TicketWorkCandidate recovered = TicketWorkOrder.next(queue.scan(settings.loadScheduling(),
+        Instant.now().plusSeconds(301), key -> false), "").orElseThrow();
+    assertThat(recovered.tier()).isEqualTo(Tier.RECOVERY);
+    when(harness.supportsTextOnly()).thenReturn(true);
+    when(harness.start(any())).thenReturn(completed(DESIGN));
+    run(recovered);
+    verify(harness).start(any());
+    assertThat(reopened().prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.TICKET_CLASSIFICATION, PromptType.DESIGN);
+    assertThat(store.design().getDesignDocument(id)).contains("Use the selected region.");
+    assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @Test
   void ticketUsesKnowledgeAndLessonsFromEachOfItsCategories() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
@@ -1144,8 +1311,9 @@ class BoardTicketEngineTest {
     assertThat(accepted.memory()).isEqualTo("Keep the selected region.");
     assertThat(accepted.category()).containsExactly("Testing");
 
-    final String revision = store.prompts().history(nextId).getFirst().request()
-        .contextRevision().orElseThrow();
+    final String revision = store.prompts().history(nextId).stream()
+        .map(TicketPromptExchange::request).filter(item -> item.type() == PromptType.IMPLEMENTATION)
+        .findFirst().orElseThrow().contextRevision().orElseThrow();
     final KnowledgeSnapshot original = memories.revision(board, revision).snapshot();
     assertThat(original.products().get(productId).memory()).contains("Infer the region");
     assertThat(original.lessons().get(lesson.entryId())).isEqualTo(lesson);

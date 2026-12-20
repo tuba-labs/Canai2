@@ -14,10 +14,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
@@ -89,6 +91,7 @@ import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.problems.Problem;
 import org.tubalabs.canai.problems.ProblemProvider;
@@ -126,7 +129,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FilePromptRequests prompts;
   @Getter(AccessLevel.NONE)
   private final FilePromptRetries retries;
-  private final TicketPromptResponseService promptResponses;
+  @Getter(AccessLevel.NONE)
+  private final FilePromptResponses promptResponses;
   @Getter(AccessLevel.NONE)
   private final FileMemoryCategories categories;
   private final TicketMemoryService memories;
@@ -334,6 +338,34 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketPromptService prompts() {
     return prompts;
+  }
+
+  public TicketPromptResponseService promptResponses() {
+    return promptResponses;
+  }
+
+  /** Publish suggestions with their reply without consuming readiness or changing the step. */
+  public void recordClassification(long version, TicketPromptResponseDbo response,
+      List<String> selected) {
+    final TicketId id = response.ticketId();
+    board.at(id, dir -> {
+      final TicketPromptRequestDbo request = prompts.find(id, response.id()).orElseThrow();
+      if (request.type() != PromptType.TICKET_CLASSIFICATION || !response.successfullyCalled()
+          || promptResponses.find(id, response.id()).isPresent()) {
+        throw new IllegalStateException("Expected an unanswered classification request.");
+      }
+      final Set<String> existing = categories.list(id).stream()
+          .map(link -> MemoryCategoryName.key(link.categoryId())).collect(Collectors.toSet());
+      final List<String> additions = board.metadata(dir).version() == version
+          ? selected.stream().filter(name -> !existing.contains(MemoryCategoryName.key(name)))
+              .toList() : List.of();
+      try (final TicketWrite write = board.writes().begin(id, dir)) {
+        promptResponses.stageInitial(write, request.requestedEngine(), response);
+        categories.stageInitial(write, id, additions, "Canai", response.timestamp());
+        write.update();
+      }
+      return null;
+    });
   }
 
   /** Saves a new exchange and consumes the ready flag in a single ticket transaction. */

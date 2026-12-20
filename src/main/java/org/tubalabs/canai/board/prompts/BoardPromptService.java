@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.ClassificationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -67,6 +68,15 @@ public final class BoardPromptService implements PromptGeneratorService {
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    if (kind == ReplyKind.CLASSIFICATION && input instanceof PromptInput.Classification scope) {
+      final TicketGitRepoStorage store = tickets.get();
+      return assemble(template, store.readSnapshot(scope.id(),
+          () -> ClassificationContext.fields(store, scope)),
+          contracts.forRequest(kind, List.of(), scope.categories()));
+    }
+    if (kind == ReplyKind.CLASSIFICATION || input instanceof PromptInput.Classification) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
     if (type == PromptType.REPAIR && input instanceof PromptInput.Repair repair) {
       return assemble(template, Map.of("blocker", repair.blocker()),
           contracts.forRequest(kind, List.of(), List.of()));

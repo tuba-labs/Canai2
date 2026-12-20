@@ -75,6 +75,12 @@ public sealed interface PromptReply {
     }
   }
 
+  record Classification(List<String> categories) implements PromptReply {
+    public Classification {
+      categories = categoryNames(categories);
+    }
+  }
+
   record Category(Optional<String> existingCategory) implements PromptReply {
   }
 

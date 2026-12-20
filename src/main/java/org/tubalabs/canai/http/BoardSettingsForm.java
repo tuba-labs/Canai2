@@ -12,6 +12,7 @@ record BoardSettingsForm(
     Integer maxFactCharacters,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
+    EngineChoiceForm classificationEngine,
     EngineChoiceForm designEngine,
     EngineChoiceForm implementationEngine,
     EngineChoiceForm investigationEngine,
@@ -23,6 +24,7 @@ record BoardSettingsForm(
     String deploymentBranch,
     RunningPlacement runningPlacement) {
   BoardSettingsForm {
+    classificationEngine = Objects.requireNonNullElse(classificationEngine, EngineChoiceForm.EMPTY);
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
     implementationEngine = Objects.requireNonNullElse(
         implementationEngine, EngineChoiceForm.EMPTY);
@@ -40,6 +42,7 @@ record BoardSettingsForm(
         values.maxFactCharacters().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
+        EngineChoiceForm.from(values.suggestedClassificationEngine()),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
         EngineChoiceForm.from(values.suggestedInvestigationEngine()),
@@ -65,6 +68,7 @@ record BoardSettingsForm(
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
             hookTimeoutSeconds))
+        .suggestedClassificationEngine(classificationEngine.toChoice(boardOverrides))
         .suggestedDesignEngine(designEngine.toChoice(boardOverrides))
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
         .suggestedInvestigationEngine(investigationEngine.toChoice(boardOverrides))

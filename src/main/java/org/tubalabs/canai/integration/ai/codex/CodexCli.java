@@ -43,6 +43,8 @@ class CodexCli {
       arguments.add("--approve-for-me");
       request.reportDirectory().ifPresent(path ->
           arguments.addAll(List.of("--add-dir", path.toAbsolutePath().toString())));
+    } else if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
+      arguments.addAll(CodexTextOnly.options(request.runDirectory()));
     } else {
       arguments.addAll(List.of("--sandbox", "read-only"));
     }

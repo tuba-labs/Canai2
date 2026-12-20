@@ -34,6 +34,11 @@ public class CodexHarness implements Harness {
   private volatile Binary withoutCompaction;
 
   @Override
+  public boolean supportsTextOnly() {
+    return true;
+  }
+
+  @Override
   public boolean supportsBoardMcp() {
     return true;
   }
@@ -113,6 +118,9 @@ public class CodexHarness implements Harness {
     }
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
+      if (request.operation() == Operation.TEXT_ONLY) {
+        CodexTextOnly.prepare(files.directory(), models.home());
+      }
       final boolean stream = request.access() == Access.READ_ONLY
           && request.responseText().isPresent();
       if (request.operation() == Operation.COMPACT || stream) {

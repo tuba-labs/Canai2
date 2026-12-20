@@ -118,6 +118,10 @@ class ManagedLeaseTest {
   void onlyEligibleWriteAttemptsReceiveACapabilityAndCapturedTimeout() throws Exception {
     for (final PromptType type : PromptType.values()) {
       for (final Access mode : new Access[]{Access.READ_ONLY, Access.WORKSPACE_WRITE}) {
+        if (type == PromptType.TICKET_CLASSIFICATION) {
+          assertThatThrownBy(() -> start(type, mode)).isInstanceOf(AgentException.class);
+          continue;
+        }
         start(type, mode);
         final boolean eligible = type.usesResourceLeases() && mode == Access.WORKSPACE_WRITE;
         assertThat(scope.revision()).isEqualTo(exchange.contextRevision());
@@ -128,6 +132,24 @@ class ManagedLeaseTest {
         assertThat(authorized()).isEmpty();
       }
     }
+  }
+
+  @Test
+  void classificationNeverGetsBoardAccessEvenWithAnMcpCapableHarness() {
+    final HarnessRequest request = new HarnessRequest(exchange.requestedEngine(),
+        exchange.message(), Path.of("empty"), Path.of("run")).toBuilder()
+        .operation(HarnessRequest.Operation.TEXT_ONLY).build();
+    final TicketPromptRequestDbo classification = exchange.toBuilder()
+        .type(PromptType.TICKET_CLASSIFICATION).contextRevision(Optional.empty()).build();
+    assertThatThrownBy(() -> runs.start(harness, request, board, classification, TIMEOUT))
+        .isInstanceOf(AgentException.class);
+    when(harness.supportsTextOnly()).thenReturn(true);
+    when(process.completion()).thenReturn(CompletableFuture.completedFuture(null));
+    doAnswer(call -> {
+      assertThat(call.getArgument(0, HarnessRequest.class).mcp()).isEmpty();
+      return process;
+    }).when(harness).start(any());
+    assertThat(runs.start(harness, request, board, classification, TIMEOUT)).isSameAs(process);
   }
 
   @Test

@@ -37,7 +37,7 @@ public final class PromptContracts {
           ? bundled.withWorkflowOutcomes(failure) : bundled.withWorkflowOutcomes(questions, failure);
       schemas.put(kind, schema);
       if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
-          && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
+          && kind != ReplyKind.CLASSIFICATION && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
         fixed.put(kind, contract(kind, schema.json()));
       }
     }
@@ -60,6 +60,13 @@ public final class PromptContracts {
         throw new IllegalArgumentException("Ticket rewrite requires an available engine choice.");
       }
       schema.withObject("/$defs/engine").set("enum", ResponseContract.JSON.valueToTree(engines));
+    } else if (kind == ReplyKind.CLASSIFICATION) {
+      final ObjectNode choices = schema.withObject("/properties/categories");
+      if (categories.isEmpty()) {
+        choices.put("maxItems", 0);
+      } else {
+        choices.withObject("/items").set("enum", ResponseContract.JSON.valueToTree(categories));
+      }
     } else {
       final ArrayNode choices = schema.withObject("/properties/existingCategory").putArray("enum");
       categories.forEach(choices::add);

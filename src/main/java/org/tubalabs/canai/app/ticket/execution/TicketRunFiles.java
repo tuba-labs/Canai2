@@ -44,6 +44,19 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
     }
   }
 
+  HarnessRequest classification(TicketPromptRequestDbo request) {
+    final Path run = runtime.runs().resolve("classification").resolve(request.id().toString());
+    final Path empty = run.resolve("empty");
+    try {
+      new RepositoryFiles(runtime.path()).createDirectories(run);
+      Files.createDirectory(empty);
+      return new HarnessRequest(request.requestedEngine(), request.message(), empty, run)
+          .toBuilder().operation(HarnessRequest.Operation.TEXT_ONLY).build();
+    } catch (final IOException e) {
+      throw new AgentException("Cannot prepare the classification workspace.", e);
+    }
+  }
+
   List<ReportScreenshot> screenshots(BoardBaseDbo board, TicketPromptRequestDbo request,
       List<ImplementationReport.Image> references) throws IOException {
     final List<ReportScreenshot> images = new ArrayList<>();

@@ -179,6 +179,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
         PromptType.INVESTIGATION_TO_TICKETS,
+        PromptType.TICKET_CLASSIFICATION,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.FACT_REWRITE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
@@ -191,6 +192,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case ADVICE -> new PromptInput.Advice(ticket.id().value(), "Which option?");
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
             "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
+        case TICKET_CLASSIFICATION ->
+            new PromptInput.Classification(ticket.id(), false, List.of("Board"));
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
         case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY ->
@@ -205,6 +208,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           .contains("## Communication", "## Final reply", rendered.contract().schema());
       final String dynamic = switch (type) {
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
+        case TICKET_CLASSIFICATION -> ticket.title();
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case FACT_REWRITE -> "Keep the queue visible.";
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
@@ -243,6 +247,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             .isInstanceOf(PromptReply.ReleaseCandidate.class);
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
+          && type != PromptType.TICKET_CLASSIFICATION
           && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
           && type != PromptType.FACT_REWRITE) {

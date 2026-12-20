@@ -8,6 +8,7 @@ import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -28,6 +29,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.TokenCost;
 
 class BoardSettingsManagerTest {
   @TempDir
@@ -138,6 +140,7 @@ class BoardSettingsManagerTest {
         .writeParallelism(Optional.of(1))
         .readOnlyParallelism(Optional.of(5))
         .maxResourceLeases(Optional.of(1))
+        .suggestedClassificationEngine(Optional.of(codex))
         .suggestedDesignEngine(Optional.of(codex))
         .suggestedImplementationEngine(Optional.of(codex))
         .suggestedInvestigationEngine(Optional.of(codex))
@@ -158,6 +161,8 @@ class BoardSettingsManagerTest {
         .writeParallelism(Optional.of(2))
         .readOnlyParallelism(Optional.of(7))
         .maxResourceLeases(Optional.of(3))
+        .suggestedClassificationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("classify"), AIEffort.LOW)))
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(
@@ -249,6 +254,22 @@ class BoardSettingsManagerTest {
     assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
         .isEqualTo(Duration.ofSeconds(60));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(45));
+  }
+
+  @Test
+  void suggestsTheLeastExpensivePricedInputForClassification() throws IOException {
+    final Harness harness = harness("fixture");
+    final EngineChoice large = new EngineChoice("fixture", new AIModel("large"), null);
+    final EngineChoice small = new EngineChoice("fixture", new AIModel("small"), null);
+    when(harness.supportedChoices()).thenReturn(List.of(large, small));
+    when(harness.cost(large)).thenReturn(Optional.of(
+        TokenCost.perMillion(BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.TEN)));
+    when(harness.cost(small)).thenReturn(Optional.of(
+        TokenCost.perMillion(BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE)));
+    final BoardSettingsManager manager =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness)));
+    assertThat(manager.loadAppDefaults().suggestedClassificationEngine())
+        .contains(small.toBuilder().effort(AIEffort.LOW).build());
   }
 
   @Test

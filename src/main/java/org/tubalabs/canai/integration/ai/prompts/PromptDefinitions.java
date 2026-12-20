@@ -43,6 +43,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition ticketClassificationPrompt() {
+    return new PromptDefinition(PromptType.TICKET_CLASSIFICATION, ReplyKind.CLASSIFICATION);
+  }
+
+  @Bean
   PromptDefinition maintenancePlanPrompt() {
     return new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN);
   }
