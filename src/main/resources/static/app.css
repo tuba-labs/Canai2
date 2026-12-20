@@ -1955,6 +1955,10 @@ h1 {
 }
 .ticket-engine-options summary { cursor: pointer; font-size: 1rem; font-weight: 700; }
 .ticket-engine-options[open] summary { margin-bottom: .5rem; }
+.ticket-registration:has([name="skipDesign"]:checked)
+  .engine-settings:has([name="designEngine.harness"]):not(:has(:invalid, [aria-invalid="true"])) {
+  display: none;
+}
 .ticket-upload-area {
   padding: .65rem;
   border: 1px dashed var(--control-line);
