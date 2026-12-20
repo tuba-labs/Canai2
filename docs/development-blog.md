@@ -1,7 +1,8 @@
 # Development blog
 
-In **Board settings → Development blog**, enable **Publish on GitHub Pages** for
-a registered GitHub project. Both checkboxes default to off. The registration
+Open **Board settings → Publishing & notifications**. Under **Development blog**,
+select **Publish on GitHub Pages** for a registered GitHub project and choose
+**Save publishing settings**. Both checkboxes default to off. The registration
 stores these choices locally, bound to the repository URL. A cloned source
 checkout cannot enable public publishing.
 
@@ -81,7 +82,7 @@ the article, which may still be deploying.
    redirectUri: http://localhost:8080/r/demo/settings/youtube/callback
    ```
 
-3. Open **Board settings > Development blog > Manage video uploads**.
+3. Open **Board settings → Publishing & notifications → Manage video uploads**.
    Read the privacy policy and terms, then choose **Connect YouTube channel**.
    Choose the intended channel in Google and grant upload and read-only access.
    Canai uses the latter to check the channel identity and existing videos.
@@ -160,9 +161,9 @@ to start a new session. If it succeeded, restore its receipt under
 time in UTC ISO format in `verified`. Restart Canai. Leave uncertain
 outcomes on hold. Never reset a job with a changed recording.
 
-## Notifications
+## Notification destinations
 
-Open **Board settings → Notifications**. Name a destination and choose
+Open **Board settings → Publishing & notifications**. Name a destination and choose
 **Discord** or **Slack** for a channel, or **Matrix** for a room (see
 [Matrix setup](matrix.md)). Enter the connection details below the provider.
 Switching providers clears unsaved access details. Choose subscriptions for
@@ -177,6 +178,12 @@ To share a destination across boards, create it in **App settings → Notificati
 Select an inherited app default on a board and choose **Save board override**
 to give that board its own copy, including access settings. **Restore app default**
 removes the copy and resumes inheritance.
+
+Publishing and destinations save separately. If a destination selects or inherits
+public blog announcements while publishing is off, a warning appears. You can keep
+those subscriptions and use private alerts and test messages. To start publishing,
+select **Publish on GitHub Pages** above the destinations and choose
+**Save publishing settings**. Each board needs its own opt-in.
 
 First publication, approval, rejection, resubmission and confirmed withdrawal
 are separate subscriptions. Each announcement uses the public article title,
@@ -233,7 +240,7 @@ outcome or guarantee idempotency, delivery stays pending to avoid duplicates.
    grant the bot only [`chat:write`](https://docs.slack.dev/reference/methods/chat.postMessage/).
    Install or reinstall the app, then invite it to the public or private channel.
    Canai needs no history, channel listing or file upload scopes.
-2. In **Notifications**, name the destination and choose **Slack**. Copy the
+2. In **Publishing & notifications**, name the destination and choose **Slack**. Copy the
    channel ID from channel details (such as `C0123456789`). Paste the workspace’s
    **Bot User OAuth Token** in **Bot token**. Use a trusted local connection or
    HTTPS. Restrict access to the runtime directory and its backups.

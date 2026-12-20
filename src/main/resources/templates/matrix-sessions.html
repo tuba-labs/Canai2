@@ -7,7 +7,7 @@
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div class="board-heading">
     <h1>Matrix sessions</h1>
-    <a class="secondary-action" th:href="|/r/${board.id}/settings/notifications|">Notifications</a>
+    <a class="secondary-action" th:href="|/r/${board.id}/settings/notifications#destinations|">Publishing &amp; notifications</a>
   </div>
   <div class="settings-shell settings-pane">
     <p class="board-form-error" role="alert" th:if="${matrixError}" th:text="${matrixError}"></p>

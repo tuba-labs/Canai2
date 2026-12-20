@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="settings-group" th:fragment="blog" aria-labelledby="blog-title">
+  <h2 id="blog-title">Development blog</h2>
+  <p class="board-form-error" role="alert" th:if="${publishingError}" th:text="${publishingError}"></p>
+  <form id="publishing" method="post" th:if="${publishing != null}" th:action="|${path}/publishing|">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <div class="settings-row">
+      <span class="settings-label">Public site</span>
+      <div class="settings-control">
+        <label class="settings-toggle">
+          <input type="checkbox" name="publishBlog" id="publishBlog" value="true"
+                 th:checked="${publishing.publishBlog}" aria-describedby="publishing-help">
+          Publish on GitHub Pages
+        </label>
+        <div class="settings-note" id="publishing-help">
+          <p>From manual testing onward, ticket IDs, titles, reports, screenshots, goals and
+            results become public. Turning this off stops new posts and updates. Existing posts stay online.</p>
+          <p>Use a dedicated <code>gh-pages</code> branch for this GitHub repository.
+            Select its root in GitHub Pages.</p>
+        </div>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Post details</span>
+      <div class="settings-control">
+        <label class="settings-toggle">
+          <input type="checkbox" name="includeBlogDetails" id="includeBlogDetails" value="true"
+                 th:checked="${publishing.includeBlogDetails}" aria-describedby="blog-details-help">
+          Include ticket details and timing in blog posts
+        </label>
+        <p class="settings-note" id="blog-details-help">
+          Link to a public page with priority, creation date, status and recorded agent time.
+          Each post keeps the choice made at first publication.
+        </p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">YouTube</span>
+      <div class="settings-control">
+        <a class="secondary-action" th:href="@{/r/{id}/settings/youtube(id=${board.id})}">Manage video uploads</a>
+        <p class="settings-note">Automatic uploads are off by default.
+          Save publishing settings before connecting a channel.</p>
+      </div>
+    </div>
+    <div class="settings-actions">
+      <span role="status" id="publishing-status"></span>
+      <button class="primary-action" type="submit">Save publishing settings</button>
+    </div>
+    <script type="module" th:src="@{/publishing.js}"></script>
+  </form>
+</section>
+</body>
+</html>

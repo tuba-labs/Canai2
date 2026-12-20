@@ -272,6 +272,12 @@ h1 {
 }
 
 .ticket-merge-result { flex-wrap: wrap; overflow-wrap: anywhere; }
+.branch-warning, .publishing-warning {
+  padding: .65rem .85rem;
+  border-inline-start: 3px solid light-dark(#ad6633, #efa764);
+  background: light-dark(#fff5e6, #3d3021);
+  overflow-wrap: anywhere;
+}
 .branch-warning {
   display: flex;
   flex-wrap: wrap;
@@ -279,10 +285,6 @@ h1 {
   justify-content: space-between;
   gap: .75rem;
   margin-bottom: .85rem;
-  padding: .65rem .85rem;
-  border-inline-start: 3px solid light-dark(#ad6633, #efa764);
-  background: light-dark(#fff5e6, #3d3021);
-  overflow-wrap: anywhere;
 }
 .branch-warning h2 { font-size: 1rem; margin: 0 0 .15rem; }
 .branch-warning p { font-size: .9rem; margin: 0; }
@@ -1486,6 +1488,10 @@ h1 {
 .notification-settings .settings-group > .settings-note { margin-bottom: .4rem; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
+.publishing-warning { margin-block: .5rem; font-size: .9rem; }
+#publishing-help p + p { margin-top: .35rem; }
+#publishing .settings-actions { align-items: center; border: 0; padding-bottom: .25rem; }
+#publishing-status { color: var(--green); font-size: .93rem; }
 .notification-settings textarea { display: block; resize: vertical; font-size: .93rem; }
 .notification-settings .settings-toggle:not([hidden]) { display: flex; min-height: 1.85rem; }
 .event-choices {

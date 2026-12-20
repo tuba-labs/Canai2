@@ -18,6 +18,11 @@ export function guardForms(mutate, refresh) {
       });
       const next = response.headers.get("X-Canai-Location");
       if (response.ok && next) {
+        if (form.hasAttribute("data-save-in-place")) {
+          form.querySelector("[data-submit-error]")?.remove();
+          form.dispatchEvent(new CustomEvent("canai-saved", { detail: data }));
+          return;
+        }
         if (form.hasAttribute("data-refresh-status")) {
           form.querySelector("[data-submit-error]")?.remove();
           await refresh();

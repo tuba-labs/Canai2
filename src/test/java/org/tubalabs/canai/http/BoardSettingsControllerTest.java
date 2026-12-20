@@ -297,9 +297,9 @@ class BoardSettingsControllerTest {
             "value=\"BEFORE_NEEDS_INPUT\">Before Needs input</option>")))
         .andExpect(content().string(containsString(">Lastcolumn</option>")))
         .andExpect(content().string(containsString("Ticket defaults")))
-        .andExpect(content().string(containsString("Publish on GitHub Pages")))
-        .andExpect(content().string(
-            containsString("Include ticket details and timing in blog posts")))
+        .andExpect(content().string(containsString("Publishing &amp; notifications")))
+        .andExpect(content().string(not(containsString("publishBlog"))))
+        .andExpect(content().string(not(containsString("includeBlogDetails"))))
         .andExpect(content().string(containsString("name=\"maxFactCharacters\"")))
         .andExpect(content().string(containsString("placeholder=\"199\"")))
         .andExpect(content().string(containsString("Mark ready")))
@@ -330,6 +330,7 @@ class BoardSettingsControllerTest {
             .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
+            .param("publishBlog", "true")
             .param("includeBlogDetails", "true")
             .param("writeParallelism", "3")
             .param("readOnlyParallelism", "8")
@@ -356,7 +357,6 @@ class BoardSettingsControllerTest {
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
-        .includeBlogDetails(true)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedInvestigationEngine(Optional.of(investigation))
@@ -796,6 +796,75 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void savesPublishingSeparatelyFromDestinationsAndGeneralSettings(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings, @Autowired NotificationSettings notifications)
+      throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("blog", "Blog",
+        "https://github.com/team/blog.git", null);
+    final Path home = Files.createDirectories(runtime.resolve("boards/blog"));
+    Files.createDirectory(home.resolve("checkout"));
+    Files.createDirectory(home.resolve("board"));
+    Files.writeString(home.resolve("settings.yml"), """
+        id: blog
+        name: Blog
+        gitPath: https://github.com/team/blog.git
+        """);
+    final String general = "/r/blog/settings";
+    final String path = general + "/notifications";
+    final String publishing = path + "/publishing";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+        "<h1>Publishing &amp; notifications</h1>", "Development blog", publishing,
+        "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
+        "Save publishing settings", "Notification destinations", "Save destination");
+    final UUID id = UUID.randomUUID();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "News").param("provider", "Simulation").param("withdrawal", "on")
+            .param("publishBlog", "true").param("credential", "private-fixture"))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final View saved = notifications.list("blog").getFirst();
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+    mvc.perform(submit(page, general).param("deploymentBranch", "gh-pages"))
+        .andExpect(redirectedUrl(general));
+    mvc.perform(submit(page, publishing).param("publishBlog", "true"))
+        .andExpect(status().isBadRequest()).andExpect(content().string(
+            containsString("Choose other testing and deployment branches")));
+    assertThat(home.resolve("blog-settings.yml")).doesNotExist();
+    mvc.perform(submit(page, general).param("testingBranch", "qa"))
+        .andExpect(redirectedUrl(general));
+    mvc.perform(submit(page, publishing).param("publishBlog", "true")
+            .param("includeBlogDetails", "true").param("testingBranch", "ignored"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.boardOverrides(board).testingBranch()).contains("qa");
+    mvc.perform(submit(page, general).param("testingBranch", "test"))
+        .andExpect(redirectedUrl(general));
+    assertThat(settings.boardOverrides(board)).isEqualTo(BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).publishBlog(true).includeBlogDetails(true).build());
+    final String enabled = mvc.perform(get(path).param("edit", id.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(enabled).containsPattern("id=\"saved-announcements\"[^>]*hidden")
+        .containsPattern("id=\"announcement-warning\"[^>]*hidden")
+        .containsPattern("name=\"withdrawal\"[^>]*checked").doesNotContain("private-fixture");
+    mvc.perform(submit(page, publishing).param("includeBlogDetails", "true"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+    assertThat(settings.boardOverrides(board).includeBlogDetails()).isTrue();
+    assertThat(notifications.list("blog")).containsExactly(saved);
+    notifications.remove("blog", id, saved.revision());
+  }
+
+  @Test
+  void publishingRequiresARegisteredGithubRepository(@Autowired MockMvc mvc) throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final MvcResult page = mvc.perform(get(path)).andReturn();
+    mvc.perform(submit(page, path + "/publishing").param("publishBlog", "true"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("registered GitHub repository")));
+    assertThat(runtime.resolve("boards/team/blog-settings.yml")).doesNotExist();
+  }
+
+  @Test
   void notificationsUseLocalPrivateSettingsAndExplicitBoardOverrides(@Autowired MockMvc mvc,
       @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
       throws Exception {
@@ -804,6 +873,8 @@ class BoardSettingsControllerTest {
     final String boardPath = BOARD_SETTINGS + "/notifications";
     final UUID id = UUID.randomUUID();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("<h1>Notifications</h1>")
+        .doesNotContain("publishBlog", "Blog publishing is off");
     mvc.perform(post(path).param("destination", id.toString()).param("choice", "SAVE"))
         .andExpect(status().isForbidden());
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
@@ -816,10 +887,12 @@ class BoardSettingsControllerTest {
     assertThat(inherited.destination().events().publication()).isTrue();
     assertThat(inherited.destination().events().approval()).isFalse();
     assertThat(inherited.destination().events().needsInput()).isFalse();
+    mvc.perform(get(boardPath)).andExpect(content().string(
+        containsString("id=\"saved-announcements\" role=\"status\">")));
     final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Public news", "Inherited app default", "Save board override",
-            "Send test")
+            "Send test", "Blog publishing is off.", "Private alerts still work.")
         .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
     mvc.perform(submit(page, boardPath).param("choice", "SAVE").param("destination", id.toString())
             .param("revision", inherited.revision().toString()).param("name", "Local")
@@ -849,7 +922,7 @@ class BoardSettingsControllerTest {
     final String override = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(override).contains("Board override", "Restore app default", "Test queued")
-        .doesNotContain("hidden-route", "hidden-credential");
+        .doesNotContain("hidden-route", "hidden-credential", "id=\"saved-announcements\"");
     assertThat(settings.list("other")).containsExactly(inherited);
     mvc.perform(submit(page, boardPath).param("choice", "REMOVE")
             .param("destination", id.toString()).param("revision", local.revision().toString()))
@@ -1034,10 +1107,12 @@ class BoardSettingsControllerTest {
         redirectUri: http://localhost/r/demo/settings/youtube/callback
         """);
     Files.writeString(checkout.resolve("youtube-settings.yml"), "enabled: true");
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder().publishBlog(true).build());
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
+    settings.savePublishing(board, true, false);
     final String path = "/r/demo/settings/youtube";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
-    mvc.perform(get("/r/demo/settings")).andExpect(content().string(containsString(path)));
+    mvc.perform(get("/r/demo/settings/notifications"))
+        .andExpect(content().string(containsString(path)));
     assertThat(page.getResponse().getContentAsString()).contains("Connect YouTube channel",
         "Off", "YouTube Terms").doesNotContain("local-secret");
     final MockHttpSession session = (MockHttpSession) page.getRequest().getSession();
@@ -1092,6 +1167,8 @@ class BoardSettingsControllerTest {
     mvc.perform(post(APP_SAVE)).andExpect(status().isForbidden());
     mvc.perform(post(CODEX_SAVE)).andExpect(status().isForbidden());
     mvc.perform(post(BOARD_SETTINGS)).andExpect(status().isForbidden());
+    mvc.perform(post(BOARD_SETTINGS + "/notifications/publishing"))
+        .andExpect(status().isForbidden());
     mvc.perform(get("/r/unknown/settings")).andExpect(status().isNotFound());
   }
 

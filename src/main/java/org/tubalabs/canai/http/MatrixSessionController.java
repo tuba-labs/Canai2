@@ -68,7 +68,8 @@ final class MatrixSessionController {
     try {
       if (choice == Action.CREATE && deviceSession.isEmpty() && revision.isEmpty()) {
         sessions.create(id, input(fields));
-        redirect.addFlashAttribute("matrixNotice", "Session saved. Select it in Notifications.");
+        redirect.addFlashAttribute("matrixNotice",
+            "Session saved. Select it in Publishing & notifications.");
       } else if (choice == Action.UPDATE && deviceSession.isPresent() && revision.isPresent()) {
         sessions.update(id, deviceSession.get(), revision.get(), input(fields));
         redirect.addFlashAttribute("matrixNotice", "Session updated for all linked rooms.");

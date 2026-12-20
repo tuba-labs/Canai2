@@ -72,7 +72,7 @@
         <div class="settings-control">
           <p class="settings-note" th:if="${#lists.isEmpty(notificationProblems)}">No current problems.</p>
           <p class="settings-note field-error" th:each="issue : ${notificationProblems}" th:text="${issue.name}"></p>
-          <a th:href="@{/r/{id}/settings/notifications(id=${board.id})}">Notification settings</a>
+          <a th:href="@{/r/{id}/settings/notifications#destinations(id=${board.id})}">Publishing &amp; notifications</a>
         </div>
       </div>
     </section>
