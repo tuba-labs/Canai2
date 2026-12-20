@@ -33,6 +33,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.BlogPublishing;
 import org.tubalabs.canai.app.report.site.Homepage;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
@@ -147,10 +148,10 @@ class NotificationSettingsController {
     try {
       final boolean created = homepage.create(scope(id).board());
       redirect.addFlashAttribute("homepageNotice", created
-          ? "Homepage files committed. Check GitHub Actions for deployment."
-          : "Homepage files already present. No changes made.");
+          ? "Website published to gh-pages. Check the Pages deployment on GitHub."
+          : "Website on gh-pages is up to date.");
       return new ModelAndView("redirect:" + BOARD + "#homepage");
-    } catch (final GitHubAppException | IllegalArgumentException failure) {
+    } catch (final GitCheckoutException | GitHubAppException | IllegalArgumentException failure) {
       return publishingError(id, session, HttpStatus.BAD_REQUEST, failure.getMessage());
     } catch (final IOException failure) {
       return publishingError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,

@@ -835,7 +835,8 @@ class BoardSettingsControllerTest {
         "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
         "Save publishing settings", "Notification destinations", "Save destination");
     assertThat(page.getResponse().getContentAsString()).contains("Create default homepage",
-        "canai-blog", "Workflows", "publicUrl", "homepage.zip");
+        "canai-blog", "gh-pages", "Deploy from a branch", "publicUrl", "homepage.zip")
+        .doesNotContain("Workflows write access", "website/index.html");
     mvc.perform(submit(page, path + "/homepage")).andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Enable integrated publishing")));
     mvc.perform(get(path + "/homepage.zip")).andExpect(status().isOk())

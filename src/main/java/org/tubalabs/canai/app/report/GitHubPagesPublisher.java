@@ -48,8 +48,10 @@ final class GitHubPagesPublisher implements ReportPublisher {
     final Optional<String> pending = branch.pendingBuild(site);
     if (pending.isPresent()) {
       try {
-        website.requestBuild(GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow(),
-            pending.get());
+        if (!branch.updateHomepage(site, boards.publicationRemote(board), pending.get())) {
+          website.requestBuild(GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow(),
+              pending.get());
+        }
       } catch (final GitHubAppException failure) {
         throw new WebsiteBuildException(failure);
       }
@@ -91,7 +93,7 @@ final class GitHubPagesPublisher implements ReportPublisher {
         || current.deploymentBranch().filter(target::reserved).isPresent()) {
       throw new IOException("Check development blog and branch settings.");
     }
-    return ReportJournal.directory(boards.boardCheckoutDirectory(board), board).resolve("site");
+    return BlogLocation.site(boards.boardCheckoutDirectory(board), board);
   }
 
   private static String message(TicketId ticket, int revision, Optional<UUID> videos) {

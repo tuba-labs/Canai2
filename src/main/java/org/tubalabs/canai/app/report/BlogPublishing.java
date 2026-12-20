@@ -46,8 +46,8 @@ public class BlogPublishing {
           return;
         }
         if (settings.blog(board).integrated()) {
-          status.put(board, "Content published to canai-blog. Build request accepted. "
-              + "Check GitHub Actions for the deployment result.");
+          status.put(board, "Development log published to canai-blog. Check the gh-pages "
+              + "deployment or your custom website build.");
         } else {
           status.put(board, "Standalone publishing check complete. Check Pages for deployment.");
         }

@@ -18,8 +18,8 @@
           <p>From manual testing onward, ticket IDs, titles, reports, screenshots, goals and
             results become public. Turning this off stops new posts and updates. Existing posts stay online.</p>
           <p id="integrated-help" th:hidden="${!blog.integrated}">Saving starts a development log on
-            <code>canai-blog</code>. Your homepage stays untouched. Allow Contents write access.
-            Website build requests also need the GitHub App installed on this repository.</p>
+            <code>canai-blog</code>. Allow Contents write access. Create a homepage below
+            to publish the site to <code>gh-pages</code>.</p>
           <p id="standalone-help" th:hidden="${blog.integrated}">Standalone publishing uses
             the root of <code>gh-pages</code>. Keep that branch selected in GitHub Pages.</p>
         </div>
@@ -33,8 +33,7 @@
           Switch to integrated publishing
         </label>
         <p class="settings-note">One-way change. Copies existing posts to <code>canai-blog</code>
-          and leaves <code>gh-pages</code> unchanged. Configure your build and preserve old links
-          before changing Pages deployment.</p>
+          and leaves <code>gh-pages</code> unchanged until you create a homepage.</p>
       </div>
     </div>
     <div class="settings-row" id="blog-location" th:hidden="${!blog.integrated}">
@@ -93,14 +92,13 @@
         </div>
         <div class="settings-note" id="homepage-help">
           <p id="homepage-enable" th:hidden="${blog.publish}">Enable publishing and save first.</p>
-          <p>One optional commit adds <code>website/</code> and a Pages workflow to the default
-            branch. Requires Contents and Workflows write access. For protected branches,
-            review the download in a pull request.</p>
-          <p>Edit <code>website/index.html</code> and <code>style.css</code>. The build script
-            adds navigation and the blog. Set GitHub Pages source to GitHub Actions.
-            This workflow deploys the entire site.</p>
-          <p>Already have a site? Skip setup. Build from <code>canai-blog</code> on
-            <code>repository_dispatch</code> events of type <code>canai-blog</code>.</p>
+          <p>In GitHub Pages, choose Deploy from a branch and select the root of
+            <code>gh-pages</code>. Creating the homepage moves a standalone log to
+            <code>/devblog/</code> and keeps the original article links working.</p>
+          <p>Edit <code>index.html</code> and <code>style.css</code> on
+            <code>gh-pages</code>. Keep <code>canai-site.txt</code> for automatic updates.</p>
+          <p>Already have your own site? Skip setup. Your build can listen for
+            <code>canai-blog</code> dispatches from the GitHub App.</p>
         </div>
         <p id="homepage-status" role="status" th:text="${homepageNotice}"></p>
       </div>
