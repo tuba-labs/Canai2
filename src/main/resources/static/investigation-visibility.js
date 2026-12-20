@@ -22,6 +22,9 @@ function seen(board, chat) {
 
 export function investigationColumn(board) {
   const id = board.dataset.boardId;
+  for (const item of board.querySelectorAll("[data-trashed-chat]")) {
+    forgetReplies(id, item.dataset.trashedChat);
+  }
   const hiddenKey = prefix(id) + "hidden";
   function render(root) {
     const toggle = root.querySelector("#toggle-investigations");

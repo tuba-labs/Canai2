@@ -8,6 +8,7 @@
   <a class="primary-action" th:href="@{/boards/new}">Setup first board</a>
 </main>
 <main th:if="${board != null}" th:attr="data-board-id=${board.id},data-board-revision=${boardRevision}">
+  <span hidden th:each="chat : ${trashedInvestigations}" th:attr="data-trashed-chat=${chat}"></span>
   <dialog id="test-approval" aria-labelledby="approval-title" aria-describedby="approval-status">
     <h2 id="approval-title">Approve all goals?</h2>
     <p id="approval-status" role="status"></p>
@@ -146,6 +147,8 @@
                 <input type="hidden" name="ticketToken" th:value="${ticketToken}">
                 <p aria-live="polite">0 selected</p>
                 <button type="submit" disabled>Archive</button>
+                <button type="submit" value="TRASH" disabled
+                        th:formaction="@{/r/{id}/investigations/trash(id=${board.id})}">Trash…</button>
               </form>
             </details>
           </div>

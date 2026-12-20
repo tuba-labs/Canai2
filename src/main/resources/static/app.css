@@ -824,7 +824,8 @@ h1 {
 .selection-menu summary::-webkit-details-marker { display: none; }
 .selection-menu[open] summary { background: var(--selected); }
 .selection-menu p { padding: .35rem; color: var(--muted); font-size: .88rem; }
-#todo-actions button[value="DELETE"]:enabled { color: var(--error); }
+#todo-actions button[value="DELETE"]:enabled,
+#investigation-actions button[value="TRASH"]:enabled { color: var(--error); }
 .ticket-priority-menu summary, .ticket-priority-static {
   display: grid;
   place-items: center;

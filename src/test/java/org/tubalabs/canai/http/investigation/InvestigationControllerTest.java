@@ -45,6 +45,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -202,8 +204,42 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void skipsChangedRunningAndMissingInvestigationsWithoutBlockingOthers(@Autowired MockMvc mvc,
+  void trashesOnlySelectedInvestigationsAfterValidatingTheWholeRequest(@Autowired MockMvc mvc,
       @Autowired InvestigationManager manager) throws Exception {
+    doReturn(reply(ANSWER, thread)).when(harness).start(any());
+    room.send(room.read().revision(), Kind.CHAT, "Question", List.of(), Optional.empty());
+    final Conversation first = finished();
+    final Conversation second = manager.room(board, manager.create(board, "Search filters").id())
+        .read();
+    manager.create(board, "Release notes");
+    final String home = "/r/" + board.id() + "/";
+    final String trash = home + "investigations/trash";
+    final String page = body(mvc.perform(get(home).session(session)).andReturn());
+    assertThat(page).containsSubsequence("id=\"investigation-actions\"", ">Archive</button>",
+        "value=\"TRASH\"", "formaction=\"" + trash + "\"", ">Trash…</button>");
+    mvc.perform(post(trash).session(session).param("selected", selection(first)))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(trash).session(session).param("ticketToken", token)
+        .param("selected", selection(first), "bad-id:revision")).andExpect(status().isBadRequest());
+    assertThat(room.read()).isEqualTo(first);
+
+    mvc.perform(post(trash).session(session).param("ticketToken", token)
+        .param("selected", selection(first), selection(second), selection(first)))
+        .andExpect(redirectedUrl(home)).andExpect(flash().attributeCount(1))
+        .andExpect(flash().attribute("trashedInvestigations",
+            List.of(first.header().id(), second.header().id())));
+    assertThat(manager.list(board)).extracting(card -> card.item().title())
+        .containsExactly("Release notes");
+    final String after = body(mvc.perform(get(home).session(session)).andReturn());
+    assertThat(after).contains("data-trashed-chat=\"" + first.header().id() + "\"",
+        "data-trashed-chat=\"" + second.header().id() + "\"", "Select investigation Release notes")
+        .doesNotContain("href=\"" + path + "\"", "Select investigation Search filters");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"archive", "trash"})
+  void skipsChangedRunningAndMissingInvestigationsWithoutBlockingOthers(String action,
+      @Autowired MockMvc mvc, @Autowired InvestigationManager manager) throws Exception {
     final InvestigationRoom changed = manager.room(board, manager.create(board, "Before").id());
     final Conversation before = changed.read();
     changed.change(before.revision(), "After", false);
@@ -216,14 +252,20 @@ class InvestigationControllerTest {
       assertThat(body(mvc.perform(get(home)).andReturn())).contains("Working…")
           .containsPattern("<input type=\"checkbox\"(?=[^>]*disabled)[^>]*value=\""
               + working + "\"");
-      mvc.perform(post(home + "investigations/archive").session(session).param("ticketToken", token)
+      final Conversation selected = idle.read();
+      mvc.perform(post(home + "investigations/" + action).session(session)
+          .param("ticketToken", token)
           .param("selected", selection(before), working, UUID.randomUUID() + ":gone",
-              selection(idle.read())))
+              selection(selected)))
           .andExpect(redirectedUrl(home))
           .andExpect(flash().attribute("ticketActionError", containsString("Skipped 3")));
       assertThat(changed.read().header().archived()).isFalse();
       assertThat(changed.read().header().title()).isEqualTo("After");
-      assertThat(idle.read().header().archived()).isTrue();
+      if (action.equals("trash")) {
+        assertThat(manager.exists(board, selected.header().id())).isFalse();
+      } else {
+        assertThat(idle.read().header().archived()).isTrue();
+      }
     } finally {
       run.complete(ANSWER, thread);
     }
