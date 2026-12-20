@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · Canai Devblog</title>
+  <meta name="description" content="How Canai Devblog uses YouTube channel data, publishes recordings and links, and lets you disconnect a channel and remove stored data.">
+  <link rel="icon" href="../assets/canai.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="../"><img src="../assets/canai.svg" alt="" width="32" height="32">Canai</a>
+      <a class="lab" href="https://tubalabs.org/">Tuba Labs ↗</a>
+    </div>
+  </header>
+  <main class="wrap section policy" id="main">
+    <p class="label">Canai Devblog · 20 December 2026</p>
+    <h1>Privacy policy</h1>
+    <p class="lead">Canai Devblog uses YouTube API Services to connect a YouTube channel to a Canai board and publish short software demos. Connecting a channel leaves automatic uploads off.</p>
+
+    <section>
+      <h2>What Canai reads</h2>
+      <p>When you connect, Google asks you to grant read-only YouTube access and permission to upload videos. Canai reads the selected channel’s name and ID to show you which channel is connected. It checks that authorization still works and that linked videos still belong to that channel.</p>
+      <p>Google handles sign-in. Canai uses a session cookie to match your browser to the authorization request. It receives authorization tokens from Google and keeps the refresh token so scheduled uploads and checks can run while you are away.</p>
+    </section>
+
+    <section>
+      <h2>What gets shared</h2>
+      <p>If you enable automatic uploads, Canai sends eligible agent recordings to YouTube when tickets reach manual testing, including corrections. It sends the video, title, description, article URL, visibility, audience setting and synthetic content disclosure. There is no separate review before each upload. Include only material you have permission to share.</p>
+      <p>The development log on GitHub Pages publishes the video link for every visibility setting. Configured Slack, Discord and Matrix announcements can also include it. <strong>Anyone with an unlisted link can watch and share it.</strong> Private videos still require access on YouTube.</p>
+      <p>This site links to YouTube. Google and YouTube handle activity on their sites under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. GitHub hosts these public pages under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.</p>
+    </section>
+
+    <section>
+      <h2>Local storage and retention</h2>
+      <p>Canai stores the Google client configuration, channel identity, refresh token, upload preferences, queued recordings, upload progress and video IDs on the board’s server outside Git. Administrators with access to the server or its backups may be able to read these files. Protect that access.</p>
+      <p>Canai deletes the queued copy of a recording after a successful upload. While running, it discards outstanding uploads older than seven days. It keeps the connection and video references for ongoing checks and blog updates until you disconnect or Canai detects that Google has revoked access.</p>
+    </section>
+
+    <section>
+      <h2>How to stop uploads or remove data</h2>
+      <p>In <strong>Board settings → Publishing &amp; notifications → Manage video uploads</strong>, choose <strong>Disable uploads</strong> to pause the queue. An upload already in progress may finish.</p>
+      <p>Choose <strong>Disconnect and clear data</strong> to revoke access and remove the local channel settings, tokens, queued recordings and video references. You can also <a href="https://security.google.com/settings/security/permissions">revoke access in Google</a>. Canai clears the connection when it detects revocation. The Google client configuration remains on the server.</p>
+      <p>The next blog update removes the video links. Earlier Git commits, backups, messages and existing YouTube videos can remain. Manage uploaded videos in <a href="https://studio.youtube.com/">YouTube Studio</a>. Contact the board administrator about server files and backups.</p>
+    </section>
+
+    <section>
+      <h2>Contact</h2>
+      <p>For questions, privacy complaints or deletion requests about Canai Devblog, email <a href="mailto:petter@tubalabs.org">petter@tubalabs.org</a>. Keep passwords, client secrets and access tokens out of your message.</p>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap bar">
+      <a href="../">← Canai home</a>
+      <a href="../devblog/">Dev blog</a>
+    </div>
+  </footer>
+</body>
+</html>
