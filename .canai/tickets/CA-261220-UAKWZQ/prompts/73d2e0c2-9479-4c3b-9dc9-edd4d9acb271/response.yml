@@ -1,0 +1,20 @@
+ticketId: "CA-261220-UAKWZQ"
+id: "73d2e0c2-9479-4c3b-9dc9-edd4d9acb271"
+successfullyCalled: true
+timestamp: "2026-12-20T16:30:50.3842919Z"
+tokenUse:
+  inputTokens: 12403445
+  cachedInputTokens: 12285968
+  outputTokens: 26043
+sessionId: "01a29431-795a-76c3-add8-77caba2c8953"
+timing:
+  elapsedMs: 1650569
+  testMs: 798975
+  commandMs: 130814
+  modelMs: 662838
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.89592320"

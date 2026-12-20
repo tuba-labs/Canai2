@@ -1,10 +1,10 @@
 id: "CA-261220-UAKWZQ"
-version: 3
+version: 5
 title: "Bundle Trixnity and Vodozemac with Canai for encrypted Matrix support on the\
   \ JVM"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
