@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 import org.tubalabs.canai.integration.notification.matrix.trixnity.DeviceTokenRejected;
+import org.tubalabs.canai.integration.notification.matrix.trixnity.RateLimited;
 import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityStore;
 
 @Component
@@ -65,6 +66,8 @@ public final class MatrixDeviceStorage {
       throw rejected;
     } catch (final DeviceTokenRejected rejected) {
       throw new MatrixDeviceException(DeliveryFeedback.AUTH);
+    } catch (final RateLimited limit) {
+      throw new MatrixDeviceException(DeliveryFeedback.LIMIT, limit.getUntil());
     } catch (final InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       throw new MatrixDeviceException(DeliveryFeedback.NETWORK);

@@ -289,14 +289,24 @@ Changing the device or room cancels pending work for the old route.
 Temporary failures retry with the same transaction ID. A server rate limit
 delays further attempts for that device. The retry uses the same event type
 and [transaction scope](https://spec.matrix.org/latest/client-server-api/#transaction-identifiers).
-A failed trust, key or encryption check stops delivery.
+Keep the JVM client's private `notifications/matrix/transactions` directory in
+your backup. Each receipt binds the attempt to the sender, device, room and
+reply parent. It records the event type before the send and the event ID
+after confirmation. Canai can then recover a reply even if the parent
+disappears during a restart. A change in room encryption during an
+unconfirmed send blocks a retry on a different endpoint. Check the original
+room before sending a separate test. A failed trust, key or encryption check
+stops delivery.
 
 ## Verification
 
 Run `./mvnw '-Dtest=TrixnityLoginTest,MatrixConnectionsTest' test` for the
 local HTTPS homeserver fixture and session checks. Run
-`./mvnw -Pautomated-integration '-Dtest=MatrixRoomTest,MatrixDeviceStorageTest' test`
-for Trixnity device protection and independent decryption across restarts.
+`./mvnw -Pautomated-integration '-Dtest=MatrixRoomTest,MatrixDispatchTest,MatrixDeliveryTest,MatrixDeviceStorageTest' test`
+for Trixnity device protection, delivery through inherited and managed routes,
+reply recovery and independent decryption across restarts. See the
+[packaged JVM scenario](matrix-jvm.md#live-delivery-and-restart) for an
+automatically checked live recipient.
 Run `node --test src/test/js/matrix*.test.cjs` for legacy device review and delivery.
 To include the real
 two-device SDK test, install the pinned package under `target/matrix`,
@@ -318,7 +328,8 @@ restart Canai and send a test to a plain room with explicit permission. Confirm
 receipt in a second account. Add an encrypted room using the saved sender,
 verify the recipient device and run the following integration check.
 
-For the manual integration use a separate, non-production HTTPS homeserver,
+For manual inspection with your own client, leave `CANAI_MATRIX_TEST_READER_TOKEN`
+unset. Use a separate, non-production HTTPS homeserver,
 two test accounts, a private encrypted room and a fresh runtime prepared as
 above. Keep the recipient signed in. Set `CANAI_MATRIX_TEST_RUNTIME`,
 `CANAI_MATRIX_TEST_SERVER`, `CANAI_MATRIX_TEST_SENDER`, `CANAI_MATRIX_TEST_DEVICE`

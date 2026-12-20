@@ -2,11 +2,9 @@ package org.tubalabs.canai.integration.notification.matrix.session;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -48,17 +46,8 @@ public final class MatrixDeviceProfile {
     files.save(rooms.inventory(address.room()), snapshot);
   }
 
-  public Optional<String> attempt(UUID transaction) throws IOException {
-    final Path path = state.resolve("attempt-" + transaction);
-    return files.exists(path) ? Optional.of(files.load(path, String.class)) : Optional.empty();
-  }
-
-  public void attempting(UUID transaction, String type) throws IOException {
-    files.save(state.resolve("attempt-" + transaction), type);
-  }
-
-  public void finished(UUID transaction) throws IOException {
-    Files.deleteIfExists(state.resolve("attempt-" + transaction));
+  public MatrixTransaction transaction(UUID id, String parent) throws IOException {
+    return device.transaction(id, parent);
   }
 
   public void rateLimit(long until) throws IOException {
