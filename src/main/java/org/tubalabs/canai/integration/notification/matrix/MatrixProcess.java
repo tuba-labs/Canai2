@@ -18,6 +18,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixNodeSelection;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
@@ -28,6 +29,7 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
       "verify.cjs");
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
+  private final MatrixNodeSelection selection;
   private final List<ReentrantLock> locks = Stream.generate(ReentrantLock::new).limit(64).toList();
 
   @Override
@@ -58,7 +60,7 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
   private Response run(Path root, Object request) {
     try {
       new RepositoryFiles(runtime.path()).requireDirectory(root);
-      return launch(root, "send.cjs", request, Response.class,
+      return launch(root, selection.sdk(), "send.cjs", request, Response.class,
           Response.failure(DeliveryFeedback.NETWORK));
     } catch (final IOException failure) {
       return Response.failure(DeliveryFeedback.SETUP);
@@ -71,7 +73,8 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
   @Override
   public Reply check(Path root, Credentials credentials) {
     try {
-      return launch(root, "connect.cjs", credentials, Reply.class, new Reply("NETWORK", null));
+      return launch(root, selection.sdk(), "connect.cjs", credentials, Reply.class,
+          new Reply("NETWORK", null));
     } catch (final IOException failure) {
       return new Reply("NODE", null);
     } catch (final InterruptedException interrupted) {
@@ -83,7 +86,7 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
   @Override
   public boolean loads(Path sdk) {
     try {
-      return launch(sdk.getParent(), "verify.cjs", sdk.toString(), Boolean.class, false);
+      return launch(sdk.getParent(), sdk, "verify.cjs", sdk.toString(), Boolean.class, false);
     } catch (final IOException failure) {
       return false;
     } catch (final InterruptedException interrupted) {
@@ -92,8 +95,8 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
     }
   }
 
-  private <T> T launch(Path root, String script, Object request, Class<T> type, T timeout)
-      throws IOException, InterruptedException {
+  private <T> T launch(Path root, Path sdk, String script, Object request, Class<T> type,
+      T timeout) throws IOException, InterruptedException {
     final Path scripts = Files.createTempDirectory(root, "client-");
     try {
       for (final String name : SCRIPTS) {
@@ -102,7 +105,8 @@ final class MatrixProcess implements MatrixClient, MatrixLogin, MatrixDiscovery,
         }
       }
       final Path entry = scripts.resolve(script);
-      final ProcessBuilder builder = new ProcessBuilder("node", entry.toString())
+      final ProcessBuilder builder = new ProcessBuilder(selection.command(sdk),
+          entry.toString())
           .directory(root.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
       builder.environment().keySet().removeIf(name ->
           !List.of("PATH", "SYSTEMROOT", "TMP", "TEMP", "NODE_EXTRA_CA_CERTS")

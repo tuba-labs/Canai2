@@ -1510,7 +1510,6 @@ h1 {
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
 .notification-settings { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
-#matrix-sdk { margin-bottom: .65rem; }
 #matrix-sdk .field-error { margin: 0 0 .45rem; }
 #matrix-sdk progress { width: 100%; margin-top: .45rem; accent-color: var(--green); }
 #matrix-sdk [role=status]:not(:empty) { margin-top: .35rem; font-weight: 500; }

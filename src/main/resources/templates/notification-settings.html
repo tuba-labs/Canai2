@@ -114,6 +114,20 @@
           </div>
           <div data-for="Matrix" hidden>
             <div class="settings-row" th:if="${board != null}">
+              <span class="settings-label">Local dependencies</span>
+              <div class="settings-control" id="matrix-sdk" th:attr="data-url=|${path}/matrix/sdk|">
+                <p class="settings-note field-error" role="alert" hidden></p>
+                <button id="matrix-install" type="button" class="secondary-action" disabled
+                        aria-describedby="matrix-sdk-help">Install with Codex</button>
+                <p id="matrix-sdk-help" class="settings-note">
+                  Sets up Node.js 24+, npm and Matrix encryption for all boards.
+                  No credentials needed. Connect separately when ready.
+                </p>
+                <progress max="100" aria-label="Matrix dependency installation" hidden></progress>
+                <p class="settings-note" role="status"></p>
+              </div>
+            </div>
+            <div class="settings-row" th:if="${board != null}">
               <label class="settings-label" for="matrix-session">Matrix sender</label>
               <div class="settings-control">
                 <select id="matrix-session" name="matrixSession" aria-describedby="session-help"
@@ -210,7 +224,7 @@
                   Allow unencrypted delivery to this room
                 </label>
                 <p class="settings-note" th:if="${board != null}" data-mode="password token saved" hidden>
-                  Requires Node.js 24+. Encrypted rooms also require the Matrix SDK and verified devices.
+                  Encrypted rooms require the Matrix SDK and verified devices.
                 </p>
               </div>
             </div>
@@ -258,16 +272,6 @@
           <div class="settings-row" id="matrix-connect" th:if="${board != null}" hidden>
             <span class="settings-label">Connection</span>
             <div class="settings-control">
-              <div id="matrix-sdk" th:attr="data-url=|${path}/matrix/sdk|" hidden>
-                <p class="settings-note field-error" role="alert" hidden></p>
-                <button id="matrix-install" type="button" class="secondary-action" disabled
-                        aria-describedby="matrix-sdk-help">Install with Codex</button>
-                <p id="matrix-sdk-help" class="settings-note">
-                  Installs encryption support for all boards. Codex has no access to Matrix sessions.
-                </p>
-                <progress max="100" aria-label="Matrix SDK installation" hidden></progress>
-                <p class="settings-note" role="status"></p>
-              </div>
               <button type="submit" class="primary-action" name="choice" value="CONNECT" disabled>Connect</button>
               <p class="settings-note">Checks sign-in and room access, then saves the destination and subscriptions.</p>
             </div>

@@ -15,6 +15,7 @@ import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixNodeSelection;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessionFixture;
 
@@ -57,8 +58,9 @@ class MatrixIT {
   }
 
   private static MatrixProvider provider(CanaiRuntimeDirectory directory) {
-    return new MatrixProvider(new MatrixProcess(directory,
-        JsonMapper.builder().findAndAddModules().build()), MatrixSessionFixture.sessions(directory));
+    final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
+    return new MatrixProvider(new MatrixProcess(directory, json,
+        new MatrixNodeSelection(directory, json)), MatrixSessionFixture.sessions(directory));
   }
 
   private static void verify(Result sent) {

@@ -9,20 +9,23 @@ const help = panel.querySelector("#matrix-sdk-help");
 const form = install.form;
 const connect = form.querySelector('[value="CONNECT"]');
 const sender = form.querySelector("#matrix-session");
+const provider = form.querySelector("#provider");
 let revision;
 let pending;
 let timer;
 
-function reset() {
+function reset(connectionError = "") {
   clearTimeout(timer);
   pending = null;
   revision = null;
-  panel.hidden = true;
-  error.hidden = true;
-  install.hidden = help.hidden = progress.hidden = true;
+  error.textContent = connectionError;
+  error.hidden = !connectionError;
+  install.hidden = help.hidden = false;
+  progress.hidden = true;
   connect.textContent = "Connect";
   status.textContent = "";
   status.classList.remove("ready", "failed");
+  if (provider.value === "Matrix") refresh();
 }
 
 function display(state) {
@@ -37,19 +40,20 @@ function display(state) {
   status.classList.toggle("failed", !state.running && !state.ready && !!state.message);
   let text = state.message;
   if (state.running && state.percent) text += " " + state.percent + "%";
-  if (state.ready && ["password", "token"].includes(sender.value)) {
+  const retry = state.ready && error.textContent;
+  if (retry && ["password", "token"].includes(sender.value)) {
     text += sender.value === "password" ? " Re-enter your password." : " Re-enter your access token.";
   }
   status.textContent = text;
-  connect.textContent = state.ready ? "Retry connection" : "Connect";
+  connect.textContent = retry ? "Retry connection" : "Connect";
   if (state.running) timer = setTimeout(refresh, 1200);
 }
 
 async function refresh(start = false) {
-  if (pending) return;
+  if (pending && !start) return;
   clearTimeout(timer);
   const request = pending = {};
-  install.disabled = true;
+  if (start || !revision) install.disabled = true;
   if (start) {
     status.classList.remove("failed");
     status.textContent = "Starting Codex…";
@@ -78,19 +82,17 @@ form.addEventListener("canai-submit-error", event => {
   if (event.detail.code !== "matrix-sdk") return;
   event.preventDefault();
   form.querySelector("[data-submit-error]")?.remove();
-  reset();
-  panel.hidden = error.hidden = install.hidden = help.hidden = false;
-  error.textContent = event.detail.message;
-  refresh();
+  reset(event.detail.message);
   panel.scrollIntoView({ block: "nearest" });
 });
 
 install.addEventListener("click", () => refresh(true));
-form.querySelector("#provider").addEventListener("change", reset);
-sender.addEventListener("change", reset);
-form.querySelector("#reconnect")?.addEventListener("click", reset);
-form.addEventListener("submit", reset);
+provider.addEventListener("change", () => reset());
+sender.addEventListener("change", () => reset());
+form.querySelector("#reconnect")?.addEventListener("click", () => reset());
+form.addEventListener("submit", () => reset());
 window.addEventListener("canai-status", () => {
   // Follow work started on another board, including a run that finished between polls.
-  if (!panel.hidden && progress.hidden && !pending && !install.hidden) refresh();
+  if (provider.value === "Matrix" && progress.hidden && !pending) refresh();
 });
+reset();

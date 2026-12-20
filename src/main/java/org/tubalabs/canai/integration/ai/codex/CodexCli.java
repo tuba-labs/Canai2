@@ -40,7 +40,7 @@ class CodexCli {
     final List<String> arguments = new ArrayList<>(List.of("exec"));
     // Non-interactive exec rejects approvals routed to a human.
     if (request.access() == Access.MATRIX_SDK) {
-      arguments.addAll(CodexSdkSandbox.options());
+      arguments.addAll(CodexSdkSandbox.options(request));
     } else if (request.access() == Access.WORKSPACE_WRITE) {
       arguments.add("--approve-for-me");
       request.reportDirectory().ifPresent(path ->
@@ -69,7 +69,7 @@ class CodexCli {
     final ProcessBuilder process = command(arguments)
         .directory(request.workspace().toAbsolutePath().toFile());
     if (request.access() == Access.MATRIX_SDK) {
-      CodexSdkSandbox.isolate(process);
+      CodexSdkSandbox.isolate(process, request);
     }
     request.reportDirectory().ifPresent(path ->
         process.environment().put("CANAI_REPORT_DIR", path.toAbsolutePath().toString()));
