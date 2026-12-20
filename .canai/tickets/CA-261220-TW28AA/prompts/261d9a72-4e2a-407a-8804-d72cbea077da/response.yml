@@ -1,0 +1,20 @@
+ticketId: "CA-261220-TW28AA"
+id: "261d9a72-4e2a-407a-8804-d72cbea077da"
+successfullyCalled: true
+timestamp: "2026-12-20T10:41:54.6693949Z"
+tokenUse:
+  inputTokens: 13528138
+  cachedInputTokens: 13373171
+  outputTokens: 39949
+sessionId: "01a292ee-57f0-7110-bb4b-722757b24681"
+timing:
+  elapsedMs: 1891513
+  testMs: 593165
+  commandMs: 92943
+  modelMs: 1149985
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "8.18696440"

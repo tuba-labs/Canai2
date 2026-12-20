@@ -1,8 +1,9 @@
 id: "CA-261220-H47CF6"
-version: 2
+version: 3
 title: "Connect a board to a private Matrix homeserver directly from Board settings"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -11,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T10:10:25.1892642Z"
 responseVersion: 0

@@ -1,10 +1,9 @@
 id: "CA-261220-W6968C"
-version: 3
+version: 6
 title: "Let implementation agents showcase their work through optional videos automatically\
   \ published to YouTube and the development blog"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T10:30:24.7350359Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

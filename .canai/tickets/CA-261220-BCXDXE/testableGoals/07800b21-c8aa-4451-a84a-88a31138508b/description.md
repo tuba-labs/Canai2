@@ -1,0 +1,1 @@
+A genuine active ticket reconciliation failure lasting 30 seconds still displays the warning during restart preparation. A successful reconciliation clears it.

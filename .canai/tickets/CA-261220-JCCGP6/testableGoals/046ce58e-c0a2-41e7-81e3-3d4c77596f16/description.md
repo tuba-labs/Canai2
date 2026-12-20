@@ -1,0 +1,1 @@
+The prompt editor documents and accepts `${categoryInstructions}`. Existing custom overrides remain intact and can opt into the new placeholder.

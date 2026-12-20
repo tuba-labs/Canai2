@@ -1,0 +1,15 @@
+entryId: "c079aec1-99fd-3594-83f4-0846442532f6"
+summary: "Recover resumable video uploads before attempting another transfer."
+content: "Persist the [YouTube resumable upload session](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol)\
+  \ before sending media. After interruption, probe the saved session for a completion\
+  \ receipt or the next byte. The acknowledged range is inclusive. Test lost final\
+  \ responses, partial transfers, changed channel authorization and expired sessions\
+  \ separately. Hold ambiguous expired sessions until reconciled to avoid duplicate\
+  \ videos."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-W6968C"
+  exchange: "c64f9d95-91ee-4211-8783-6bcb786234db"
+  source: "398b1ed209d02f736621c175d424999ebf64f727"
+revision: "c64f9d95-91ee-4211-8783-6bcb786234db"

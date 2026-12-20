@@ -1,9 +1,10 @@
 id: "CA-261220-6X7YXX"
-version: 1
+version: 3
 title: "Unify development blog publishing and notification configuration in Board\
   \ settings"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

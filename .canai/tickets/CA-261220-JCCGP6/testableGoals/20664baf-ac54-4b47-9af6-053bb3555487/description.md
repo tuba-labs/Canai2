@@ -1,0 +1,1 @@
+The bundled design, implementation and implementation-resume prompts include the applicable category instructions. Other bundled workflow prompts retain their existing behavior.

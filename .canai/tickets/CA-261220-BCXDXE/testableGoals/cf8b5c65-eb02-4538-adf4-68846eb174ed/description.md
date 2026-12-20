@@ -1,0 +1,1 @@
+The final handover prevents new reconciliation scans and waits for any in-flight scans to finish before releasing storage ownership.

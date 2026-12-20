@@ -1,0 +1,1 @@
+Existing categories and tickets continue to work without migration or mandatory instructions. Categories discovered through Product knowledge or Lessons can also receive instructions.

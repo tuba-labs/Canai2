@@ -1,0 +1,10 @@
+ticketId: "CA-261220-TW28AA"
+id: "8869cb9d-479d-4a5e-98cf-d01ebdf0a7fe"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T10:42:02.5485971Z"
+contextRevision: "7667246c07c5bb43fc7e21629edbb33b7b732f00"

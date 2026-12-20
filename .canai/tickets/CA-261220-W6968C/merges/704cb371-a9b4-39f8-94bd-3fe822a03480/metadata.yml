@@ -1,0 +1,11 @@
+ticketId: "CA-261220-W6968C"
+id: "704cb371-a9b4-39f8-94bd-3fe822a03480"
+source: "398b1ed209d02f736621c175d424999ebf64f727"
+inputs:
+  sourceBranch: "canai/CA-261220-W6968C"
+  source: "398b1ed209d02f736621c175d424999ebf64f727"
+  targetBranch: "test"
+  target: "14f5ebd42f59c31b57b29a30e16161b668d13d51"
+verified: "57f3142ba4d69b654721be529f061b11b41c1dbb"
+knowledgeExchange: "c64f9d95-91ee-4211-8783-6bcb786234db"
+reportExchange: "c64f9d95-91ee-4211-8783-6bcb786234db"
