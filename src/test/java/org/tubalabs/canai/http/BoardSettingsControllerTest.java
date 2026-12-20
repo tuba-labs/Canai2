@@ -71,6 +71,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -151,6 +152,41 @@ class BoardSettingsControllerTest {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
     properties.add("canai.console-log-directory", () -> runtime.resolve("app & logs").toString());
     properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);
+    final Path root = runtime.resolve("boards/library");
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board"));
+    Files.writeString(root.resolve("settings.yml"), "id: library\nname: Library\ngitPath: git\n");
+    final String path = "/r/library/settings";
+    final String caching = path + "/caching";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+        "href=\"#caching\"", "Entire ticket cache", "value=\"3600\"", "Product knowledge",
+        "value=\"3600\"", "Lessons", "value=\"3600\"");
+    mvc.perform(post(caching)).andExpect(status().isForbidden());
+    mvc.perform(submit(page, path).param("testingBranch", "test"))
+        .andExpect(redirectedUrl(path));
+    mvc.perform(submit(page, caching).param("active", "12").param("tickets", "120")
+            .param("lessons", "45").param("knowledge", "60").param("mcp", ""))
+        .andExpect(redirectedUrl(path + "#caching"));
+    final CacheLifetimesDbo expected = CacheLifetimesDbo.builder().active(12).tickets(120)
+        .lessons(45).knowledge(60).build();
+    assertThat(settings.boardOverrides(board).testingBranch()).contains("test");
+    assertThat(settings.cacheLifetimes(board)).isEqualTo(expected);
+    mvc.perform(submit(page, path).param("testingBranch", "new"))
+        .andExpect(redirectedUrl(path));
+    for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
+      mvc.perform(submit(page, caching).param("lessons", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("data-active-tab=\"caching\"")));
+    }
+    assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
+    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"120\"")));
   }
 
   @Test

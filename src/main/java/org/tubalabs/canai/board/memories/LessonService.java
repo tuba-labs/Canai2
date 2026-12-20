@@ -22,8 +22,16 @@ public final class LessonService {
     edits = new LessonFiles(checkout);
   }
 
+  /** Explicit reads and revision checks must see newly published revisions immediately. */
   public List<LessonDbo> list() throws IOException {
-    return published.lessons().stream().sorted(Comparator.comparing(LessonDbo::entryId)).toList();
+    synchronized (catalog) {
+      catalog.refreshCategories();
+      return display();
+    }
+  }
+
+  public List<LessonDbo> display() throws IOException {
+    return catalog.lessons().stream().sorted(Comparator.comparing(LessonDbo::entryId)).toList();
   }
 
   public Optional<LessonDbo> find(UUID id) throws IOException {

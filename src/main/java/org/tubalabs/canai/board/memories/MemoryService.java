@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
 
 /** Product knowledge and compatibility access for existing memory links. */
 public interface MemoryService {
@@ -67,6 +68,10 @@ public interface MemoryService {
   default Optional<List<String>> displayCategories() {
     return Optional.of(listCategories());
   }
+
+  List<LessonDbo> lessons() throws IOException;
+
+  void refreshProducts() throws IOException;
 
   default void refreshCategories() {
   }

@@ -26,6 +26,16 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void expiresUnchangedInvestigationSummaries() throws IOException {
+    final InvestigationDbo item = investigation("Original", 1);
+    store.list(10, Instant.EPOCH);
+    final InvestigationDbo changed = item.toBuilder().title("External edit").build();
+    files.save(files.home(item.id()).resolve("investigation.yml"), changed);
+    assertThat(store.list(10, Instant.ofEpochSecond(9)).getFirst().item()).isEqualTo(item);
+    assertThat(store.list(10, Instant.ofEpochSecond(10)).getFirst().item()).isEqualTo(changed);
+  }
+
+  @Test
   void ordersByLatestChatAnswerAndMovesOnlyWhenTheNextAnswerArrives() throws IOException {
     final InvestigationDbo first = investigation("First", 1);
     final InvestigationDbo second = investigation("Second", 2);

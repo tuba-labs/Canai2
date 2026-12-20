@@ -22,6 +22,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -198,6 +199,25 @@ class BoardSettingsManagerTest {
 
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults);
+  }
+
+  @Test
+  void scopesLifetimesToOneBoardAndResolvesMissingFieldsAfterRestart() throws IOException {
+    final BoardBaseDbo first = board("one");
+    final BoardBaseDbo second = board("two");
+    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().archive(41).overview(3).build();
+    settings.saveCacheLifetimes(first, times);
+    final BoardSettingsManager reopened =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(reopened.cacheLifetimes(first)).isEqualTo(times);
+    assertThat(reopened.cacheLifetimes(second)).isEqualTo(CacheLifetimesDbo.DEFAULTS);
+    final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
+    Files.writeString(file, "cacheSeconds:\n  lessons: 77\n");
+    final CacheLifetimesDbo edited = CacheLifetimesDbo.builder().lessons(77).build();
+    assertThat(reopened.loadTicketDefaults(first).cacheSeconds()).contains(edited);
+    assertThat(reopened.cacheLifetimes(first)).isEqualTo(edited);
+    Files.writeString(file, "cacheSeconds:\n  lessons: -1\n");
+    assertThatThrownBy(() -> reopened.loadActualSettings(first)).isInstanceOf(IOException.class);
   }
 
   @Test

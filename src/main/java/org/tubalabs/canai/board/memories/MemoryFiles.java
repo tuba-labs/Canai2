@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.PortableFilename;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -181,9 +182,8 @@ final class MemoryFiles {
     }
   }
 
-  List<String> lessonCategories() throws IOException {
-    return new KnowledgeFiles(root).lessons().stream()
-        .flatMap(lesson -> lesson.categories().stream()).toList();
+  List<LessonDbo> lessons() throws IOException {
+    return List.copyOf(new KnowledgeFiles(root).lessons());
   }
 
   void saveCategories(List<String> categories) throws IOException {

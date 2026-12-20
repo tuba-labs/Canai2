@@ -27,6 +27,7 @@ public record BoardSettingsDbo(
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean publishBlog,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeBlogDetails,
     Optional<Integer> recoveryTimeoutSeconds,
+    Optional<CacheLifetimesDbo> cacheSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
@@ -48,6 +49,8 @@ public record BoardSettingsDbo(
     deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
     runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
+    cacheSeconds = Objects.requireNonNullElse(cacheSeconds, Optional.empty());
+    cacheSeconds.ifPresent(CacheLifetimesDbo::validate);
     hookTimeoutSeconds = Objects.requireNonNullElse(hookTimeoutSeconds, Optional.empty());
   }
 

@@ -70,15 +70,29 @@ much longer messages could otherwise add gigabytes. Archived request and
 response bodies of at least 65,536 Java characters use lossless compression
 in memory. Exchange listings use their headers without inflating the text.
 
-Active scans wait five seconds after completion, matching the browser cadence
+Board settings > Caching controls the intervals for one board. Values are
+positive whole seconds in `.canai/board-settings.yml` under `cacheSeconds`.
+Clear a field and save to restore its default. Shortening an interval applies
+to elapsed time since the last pass. Open requests retain their pinned data.
+
+By default, active and archived tickets get a full reload every hour, even
+if their file stamps are unchanged. A full pass replaces the incremental
+scan for that index when due. Product knowledge, Lessons and review counts
+refresh separately every hour. Local writes and explicit refreshes still
+publish immediately. Investigation summaries expire on the next list read
+after an hour. Overview refreshes default to five seconds, manual test hook
+checks to five seconds and passive Codex MCP inspections to five minutes.
+
+By default, active scans wait five seconds after completion, matching the browser cadence
 while leaving headroom for writes. Archive scans wait five minutes to limit
 background filesystem load. They validate individual ticket trees independently
 and publish changes together. The scheduler checks due work every second.
 Dependency verification runs separately every 15 seconds. These intervals
 apply even without remote history sharing.
 
-A board warns after 30 seconds without successful active reconciliation.
+The default warning threshold is 30 seconds without successful active
+reconciliation. The threshold cannot precede the next scheduled active check.
 For the longer archive cycle, only an outstanding pass counts. Each successfully
 checked ticket shows the scan is advancing. A stalled or failed pass warns after
-30 seconds and a successful publication clears the warning. HTTP successes,
+the configured threshold and a successful publication clears the warning. HTTP successes,
 including 204 responses, never advance storage freshness.

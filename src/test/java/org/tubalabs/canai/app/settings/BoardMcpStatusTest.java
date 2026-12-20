@@ -10,10 +10,12 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 
@@ -27,6 +29,11 @@ class BoardMcpStatusTest {
   private final BoardMcpInstallation installation = mock(BoardMcpInstallation.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final BoardMcpStatus status = new BoardMcpStatus(installation, settings, clock);
+
+  @BeforeEach
+  void defaults() {
+    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+  }
 
   @Test
   void reusesInspectionsUntilExpiryOrBranchChangeAndRefreshesAfterInstall() throws IOException {
@@ -46,6 +53,17 @@ class BoardMcpStatusTest {
     when(settings.loadBranches(BOARD)).thenReturn(branches("next", "main"));
     assertThat(status.cached(BOARD)).isEqualTo(changed);
     verify(installation, times(3)).inspect(BOARD);
+  }
+
+  @Test
+  void shortenedLifetimeTakesEffectOnTheNextPassiveCheck() throws IOException {
+    when(clock.instant()).thenReturn(Instant.EPOCH);
+    when(settings.loadBranches(BOARD)).thenReturn(branches("test", "main"));
+    when(installation.inspect(BOARD)).thenReturn(MISSING, CURRENT);
+    assertThat(status.cached(BOARD)).isEqualTo(MISSING);
+    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
+    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.builder().mcp(15).build());
+    assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
   }
 
   @Test

@@ -30,7 +30,7 @@ class LessonPage {
       final String key = MemoryCategoryName.key(filter);
       final String category = catalog.stream().filter(item -> MemoryCategoryName.key(item)
           .equals(key)).findFirst().orElse(filter);
-      final List<LessonDbo> all = knowledge.lessonsForBoard(board).list();
+      final List<LessonDbo> all = knowledge.lessonsForBoard(board).display();
       final List<LessonDbo> matching = all.stream()
           .filter(item -> key.isEmpty() || matches(item, key))
           .sorted(Comparator.comparing(LessonDbo::summary, String.CASE_INSENSITIVE_ORDER)).toList();

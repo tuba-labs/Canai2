@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
@@ -39,6 +40,7 @@ class BoardSettingsController {
     final ModelAndView page = settingsPage(board, session, HttpStatus.OK);
     try {
       final BoardSettingsForm form = BoardSettingsForm.from(settings.loadActualSettings(board));
+      page.addObject("cacheForm", settings.cacheLifetimes(board));
       page.addObject("settingsForm", form).addObject("savedTestingBranch", form.testingBranch());
     } catch (final IOException e) {
       log.error("Could not load settings for board {}", id, e);
@@ -47,6 +49,36 @@ class BoardSettingsController {
       page.addObject("settingsReadFailed", true);
     }
     return page;
+  }
+
+  @PostMapping("/caching")
+  ModelAndView saveCaching(@PathVariable String id,
+      @ModelAttribute("cacheForm") CacheLifetimesDbo form, BindingResult binding,
+      @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      if (binding.hasErrors()) {
+        throw new IllegalArgumentException("Enter whole seconds for each cache interval.");
+      }
+      settings.saveCacheLifetimes(board, form);
+    } catch (final IllegalArgumentException e) {
+      return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (final IOException e) {
+      log.error("Could not save cache settings for board {}", id, e);
+      return cacheError(id, session, binding, HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not save cache settings.");
+    }
+    redirect.addFlashAttribute("cachingSaved", true);
+    return new ModelAndView("redirect:/r/{id}/settings#caching");
+  }
+
+  private ModelAndView cacheError(String id, HttpSession session, BindingResult binding,
+      HttpStatus status, String message) throws IOException {
+    final ModelAndView page = settings(id, session);
+    page.setStatus(status);
+    return page.addAllObjects(binding.getModel()).addObject("cacheError", message);
   }
 
   @PostMapping
@@ -85,6 +117,8 @@ class BoardSettingsController {
       throws IOException {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
+        .addObject("cacheForm", settings.cacheLifetimes(board))
+        .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)
         .addObject("mcpCatalog", tools.catalog(board))
         .addObject("checkoutPath", boards.checkoutDirectory(board).toString())
         .addObject("settingsToken", FormToken.forSession(session))

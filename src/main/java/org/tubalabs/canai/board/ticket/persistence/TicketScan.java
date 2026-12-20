@@ -31,6 +31,7 @@ final class TicketScan {
   private final TicketFiles files;
   private final Map<TicketId, Path> paths = new HashMap<>();
   private final boolean force;
+  private boolean reload;
   private final Consumer<TicketScan> progress;
 
   TicketScan(TicketBoard board, TicketLoader loader, PublishedTickets base, boolean force,
@@ -44,7 +45,8 @@ final class TicketScan {
     pointers = base.pointers();
   }
 
-  void collect(boolean active, boolean archive) throws IOException {
+  void collect(boolean active, boolean archive, boolean reload) throws IOException {
+    this.reload = reload;
     files.requireDirectory(files.root().getParent());
     if (active) {
       enumerate(files.activeTickets());
@@ -145,7 +147,7 @@ final class TicketScan {
         if (!known.equals(path) && files.occupied(known)) {
           throw new IOException("Duplicate ticket ID");
         }
-        return loader.load(path, force ? null : previous);
+        return loader.load(path, reload ? null : previous);
       });
       if (previous != next) {
         changes.put(id, next);

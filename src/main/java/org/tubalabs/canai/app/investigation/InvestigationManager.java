@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.investigation;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
@@ -26,6 +28,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 public class InvestigationManager {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
+  private final BoardSettingsManager settings;
   private final InvestigationRunner runner;
   private final InvestigationLogs logs;
   private final RestartAdmission admission;
@@ -48,7 +51,7 @@ public class InvestigationManager {
   }
 
   public List<Card> list(BoardBaseDbo board) throws IOException {
-    return store(board).list();
+    return store(board).list(settings.cacheLifetimes(board).investigations(), Instant.now());
   }
 
   public boolean exists(BoardBaseDbo board, UUID id) {
