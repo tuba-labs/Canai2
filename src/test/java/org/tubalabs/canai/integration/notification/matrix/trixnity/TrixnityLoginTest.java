@@ -11,14 +11,12 @@ import static org.tubalabs.canai.integration.notification.matrix.trixnity.Matrix
 import static org.tubalabs.canai.integration.notification.matrix.trixnity.MatrixHomeserver.WHO;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin.Credentials;
@@ -28,8 +26,6 @@ import org.tubalabs.canai.integration.notification.matrix.MatrixLogin.Reply;
 class TrixnityLoginTest {
   private static final String ROOM = "!one:test";
   private static final String BEARER = "Bearer " + TOKEN;
-  @TempDir
-  Path root;
   private MatrixHomeserver server;
 
   @BeforeEach
@@ -63,9 +59,9 @@ class TrixnityLoginTest {
 
   @Test
   void tokenCheckAndPlainConsentNeverStartOrRetireADevice() {
-    assertThat(server.login.check(root, token(server.url(), "")).code()).isEqualTo("IDENTIFIED");
+    assertThat(server.login.check(token(server.url(), "")).code()).isEqualTo("IDENTIFIED");
     assertThat(server.calls).containsExactly(WHO);
-    assertThat(server.login.check(root, new Credentials(server.url(), "@bot:test", "DEVICE",
+    assertThat(server.login.check(new Credentials(server.url(), "@bot:test", "DEVICE",
         "", TOKEN, ROOM, false)).code()).isEqualTo("CONSENT");
     assertThat(token().code()).isEqualTo("PLAIN");
     assertThat(server.calls).containsExactly(WHO, WHO, STATE, WHO, STATE);
@@ -153,7 +149,7 @@ class TrixnityLoginTest {
   @Test
   void invalidRoomIdentifiersNeverReachTheServer() {
     for (final String room : List.of("#alias:test", "!bad/../other:test", "!")) {
-      assertThat(server.login.check(root, token(server.url(), room)).code())
+      assertThat(server.login.check(token(server.url(), room)).code())
           .isEqualTo("UNKNOWN_ROOM");
     }
     assertThat(server.calls).isEmpty();
@@ -161,9 +157,9 @@ class TrixnityLoginTest {
 
   @Test
   void rejectsUntrustedIssuerHostnameMismatchAndCredentialBearingRedirects() {
-    assertThat(new TrixnityLogin().check(root, token(server.url(), ROOM)).code()).isEqualTo("TLS");
+    assertThat(new TrixnityLogin().check(token(server.url(), ROOM)).code()).isEqualTo("TLS");
     final String wrong = server.url().replace("localhost", "127.0.0.1");
-    assertThat(server.login.check(root, token(wrong, ROOM)).code()).isEqualTo("TLS");
+    assertThat(server.login.check(token(wrong, ROOM)).code()).isEqualTo("TLS");
     assertThat(server.calls).isEmpty();
     server.fail = "POST login";
     server.status = 307;
@@ -175,12 +171,12 @@ class TrixnityLoginTest {
   }
 
   private Reply password() {
-    return server.login.check(root, new Credentials(server.url(), "@bot:test", "DEVICE",
+    return server.login.check(new Credentials(server.url(), "@bot:test", "DEVICE",
         PASSWORD, "", ROOM, false));
   }
 
   private Reply token() {
-    return server.login.check(root, token(server.url(), ROOM));
+    return server.login.check(token(server.url(), ROOM));
   }
 
   private Credentials token(String url, String room) {

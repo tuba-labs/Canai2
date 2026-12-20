@@ -14,13 +14,12 @@ import org.tubalabs.canai.integration.notification.matrix.MatrixAddress
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin.Credentials
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin.Reply
-import java.nio.file.Path
 import javax.net.ssl.SSLContext
 
 /** Short-lived client only. No sync, device store, room discovery or automatic token refresh. */
 @Component
 class TrixnityLogin(private val trust: SSLContext? = null) : MatrixLogin {
-  override fun check(root: Path, credentials: Credentials): Reply {
+  override fun check(credentials: Credentials): Reply {
     var issued: String? = null
     try {
       MatrixAddress.requireDevice(credentials.homeserver(), credentials.sender(), credentials.device())

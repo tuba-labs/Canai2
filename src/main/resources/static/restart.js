@@ -5,7 +5,7 @@ const state = notice.dataset;
 const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
   + '#ticket-options button[value=suggest], [data-retry-message], #compact-context, '
-  + '[data-rewrite-fact], [data-ask], #matrix-install';
+  + '[data-rewrite-fact], [data-ask]';
 const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, '
   + '.ticket-proposals [data-register], [data-add-category]';
 let delay = 1000;

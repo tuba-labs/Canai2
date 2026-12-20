@@ -94,8 +94,8 @@ class MatrixDeliveryTest {
     assertThat(fixture.calls.getLast().parent()).contains("$event1");
     assertThat(fixture.calls.getLast().directory()).isPresent()
         .isEqualTo(fixture.calls.getFirst().directory());
-    assertThat(fixture.calls.getLast().payload()).contains("\"managed\":true")
-        .doesNotContain("token", "directory", "passphrase");
+    assertThat(fixture.calls.getLast().body()).contains("Story", "Public", "https://example.org")
+        .doesNotContain("token", "passphrase", "@bot", "https://private", root.toString());
     final DeliveryDbo oldRoom = queue(3);
     bind(id, "!other:private");
     delivery.advance(oldRoom, 0);

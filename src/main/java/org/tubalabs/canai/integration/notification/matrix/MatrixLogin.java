@@ -1,11 +1,10 @@
 package org.tubalabs.canai.integration.notification.matrix;
 
-import java.nio.file.Path;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 
 /** Only predefined feedback may cross the private login boundary into the editor. */
 public interface MatrixLogin {
-  Reply check(Path root, Credentials credentials);
+  Reply check(Credentials credentials);
 
   /** Best-effort cleanup if a checked password login cannot be saved. */
   default void retire(String homeserver, String accessToken) {
@@ -33,8 +32,6 @@ public interface MatrixLogin {
         case "TLS" -> "Check the HTTPS certificate and hostname. For a private CA, add it "
             + "to the Canai JVM trust store and restart Canai.";
         case "REDIRECT" -> "Redirect refused. Enter the final HTTPS homeserver URL and prefix.";
-        case "NODE" -> throw new MatrixSdkUnavailableException("Canai needs Node.js 24 or newer.");
-        case "SDK" -> throw new MatrixSdkUnavailableException();
         case "NETWORK" -> "Check the homeserver URL, connectivity and TLS, then reconnect.";
         case "LIMIT" -> "Matrix rate limit reached. Wait before reconnecting.";
         case "DENIED" -> "The homeserver denied access to room state. Check room access "

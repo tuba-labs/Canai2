@@ -16,7 +16,7 @@ public final class MatrixTransaction {
   private final String scope;
   private final Optional<MatrixTransactionDbo> previous;
 
-  MatrixTransaction(MatrixPrivateFiles files, Path path, Path legacy, MatrixAddress address,
+  MatrixTransaction(MatrixPrivateFiles files, Path path, Path priorAttempt, MatrixAddress address,
       String parent) throws IOException {
     this.files = files;
     this.path = path;
@@ -28,8 +28,9 @@ public final class MatrixTransaction {
         throw new MatrixDeviceException(DeliveryFeedback.ROOM);
       }
       previous = Optional.of(saved);
-    } else if (files.exists(legacy)) {
-      previous = Optional.of(new MatrixTransactionDbo(scope, files.load(legacy, String.class), ""));
+    } else if (files.exists(priorAttempt)) {
+      final String type = files.load(priorAttempt, String.class);
+      previous = Optional.of(new MatrixTransactionDbo(scope, type, ""));
     } else {
       previous = Optional.empty();
     }

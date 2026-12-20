@@ -81,7 +81,8 @@ public final class MatrixConnections {
   }
 
   private Reply check(String board, Credentials credentials) throws IOException {
-    final Reply reply = login.check(repository.prepare(board), credentials);
+    repository.prepare(board);
+    final Reply reply = login.check(credentials);
     reply.requireSuccess();
     return reply;
   }

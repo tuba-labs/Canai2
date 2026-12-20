@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.notification.matrix.session;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
@@ -202,17 +205,23 @@ class MatrixDeviceStorageTest {
   }
 
   @Test
-  void oldRustStoreAndCredentialsRemainRecoverable() throws IOException {
+  void incompatibleStoreAndCredentialsRemainRecoverable() throws IOException {
     final UUID id = sessions.create("team", INPUT);
     final MatrixSessionDbo row = repository.load("team", id);
     final MatrixRoute route = new MatrixRoute("team", id, ROOM);
-    repository.rooms(row).remember(ROOM);
     final Path directory = repository.checkedStore(row);
     final Path state = directory.resolve("state-BOT");
     final MatrixStorage storage = new MatrixStorage(root, false);
     final MatrixPrivateFiles files = new MatrixPrivateFiles(storage, json);
+    storage.create(state);
+    final String roomKey = MatrixStoreCipher.digest(ROOM.getBytes(UTF_8));
+    files.save(state.resolve("encrypted-" + roomKey), true);
+    final MatrixSessionInput second = new MatrixSessionInput("Other", SERVER, SENDER, "OTHER",
+        "other-token", "", false, ROOM, false);
+    final MatrixRoute other = new MatrixRoute("team", sessions.create("team", second), ROOM);
+    assertThat(sessions.review(other).plainAllowed()).isTrue();
     final Path database = storage.child(state.resolve("crypto"), true)
-        .resolve("matrix-sdk-crypto.sqlite3");
+        .resolve("original.db");
     files.save(database, "original");
     files.save(state.resolve("identity"), KEY);
     files.save(directory.resolve("identity"), KEY);
@@ -222,10 +231,38 @@ class MatrixDeviceStorageTest {
     assertThat(repository.load("team", id)).isEqualTo(row);
     assertThat(server.getRequests().get()).isZero();
     assertThat(sessions.review(route).encrypted()).isTrue();
+    restart();
+    assertThat(sessions.review(other).plainAllowed()).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"identity-BOT", "state-BOT/identity", "state-BOT/since",
+      "state-BOT/crypto", "state-BOT/devices-room", "state-BOT/trixnity-0"})
+  void partialDeviceStateBlocksPlainDeliveryBeforeUse(String evidence) throws IOException {
+    final Path matrix = repository.prepare("team");
+    MatrixSessionFixture.manual(new CanaiRuntimeDirectory("", root.toString()), INPUT);
+    final MatrixStorage storage = new MatrixStorage(root, false);
+    final MatrixPrivateFiles files = new MatrixPrivateFiles(storage, json);
+    final Path state = storage.child(matrix.resolve("state-BOT"), true);
+    final Path marker = matrix.resolve(evidence);
+    if (evidence.endsWith("crypto")) {
+      storage.create(marker);
+    } else {
+      files.save(marker, KEY);
+    }
+    final MatrixAddress address = new MatrixAddress(SERVER, SENDER, "BOT", "!plain:test");
+    assertThatThrownBy(() -> repository.devices().exchange(Optional.empty(), address,
+        profile -> {
+          throw new AssertionError("Unsafe device opened");
+        })).isInstanceOfSatisfying(MatrixDeviceException.class,
+            failure -> assertThat(failure.getFeedback()).isEqualTo(DeliveryFeedback.ENCRYPTION));
+    assertThat(marker).exists();
+    assertThat(state.resolve("owner")).doesNotExist();
+    assertThat(matrix.resolve("identities")).doesNotExist();
   }
 
   @Test
-  void inheritedManualDeviceRejectsCorruptionAndStoreLossBeforeNetworkOrLegacyFallback()
+  void inheritedManualDeviceRejectsCorruptionAndStoreLossBeforeNetwork()
       throws IOException {
     final Path matrix = repository.prepare("team");
     final MatrixPrivateFiles files = new MatrixPrivateFiles(new MatrixStorage(root, false), json);
@@ -265,8 +302,8 @@ class MatrixDeviceStorageTest {
     Files.move(directory, matrix.resolve("backup"));
     restart();
     assertThatThrownBy(() -> use(access, true)).isInstanceOf(MatrixDeviceException.class);
-    assertThatThrownBy(() -> repository.devices().legacy(Optional.empty(),
-        MatrixAddress.parse(access), () -> true)).isInstanceOf(MatrixDeviceException.class);
+    assertThatThrownBy(() -> repository.devices().exchange(Optional.empty(),
+        MatrixAddress.parse(access), ignored -> true)).isInstanceOf(MatrixDeviceException.class);
     assertThat(server.getRequests().get()).isEqualTo(requests);
     assertThat(directory).doesNotExist();
     Files.move(matrix.resolve("backup"), directory);

@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
-/** Shared storage boundary for the SDK and board devices. */
+/** Private storage for Matrix sessions and delivery receipts. */
 final class MatrixStorage {
   private final RepositoryFiles files;
   private final MatrixProtection protection;
@@ -50,7 +50,7 @@ final class MatrixStorage {
     return files.entries(directory);
   }
 
-  static void outsideGit(Path path) throws IOException {
+  private static void outsideGit(Path path) throws IOException {
     if (!Files.notExists(path.resolve(".git"), NOFOLLOW_LINKS)
         || ".git".equalsIgnoreCase(String.valueOf(path.getFileName()))) {
       throw new IOException("Matrix storage must be outside Git.");

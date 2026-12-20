@@ -38,7 +38,7 @@ class MatrixConnectionsTest {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     repository = new MatrixSessionRepository(runtime, JsonMapper.builder().build());
     sessions = new MatrixSessions(repository);
-    connections = new MatrixConnections(repository, (directory, input) -> {
+    connections = new MatrixConnections(repository, input -> {
       assertThat(input.homeserver()).isEqualTo("https://intranet:8448/chat");
       assertThat(input.toString() + response).doesNotContain("private-token", PASSWORD);
       if (!input.password().isEmpty()) {
@@ -75,7 +75,7 @@ class MatrixConnectionsTest {
   @Test
   void reconnectCannotDowngradeAnEncryptedRoomOnANewDevice() throws IOException {
     final MatrixLogin login = mock(MatrixLogin.class);
-    when(login.check(any(), any())).thenReturn(new Reply("ENCRYPTED", "working-token"),
+    when(login.check(any())).thenReturn(new Reply("ENCRYPTED", "working-token"),
         new Reply("PLAIN", "new-token"), new Reply("PLAIN", null));
     final MatrixConnections checks = new MatrixConnections(repository, login);
     try (final MatrixConnection first = checks.signIn(BOARD, "First", SERVER, SENDER,
@@ -122,17 +122,11 @@ class MatrixConnectionsTest {
   }
 
   @Test
-  void distinguishesSetupFailuresAndRejectsUnsafeUrlsBeforeInvokingLogin() {
+  void rejectsUnsafeUrlsBeforeInvokingLogin() {
     for (final String server : new String[]{"http://local", "https://user@host", "https://host:0",
         "https://host/?token", "https://host/../path", "https://host/#fragment"}) {
       assertThatIllegalArgumentException().isThrownBy(() -> connections.signIn(BOARD, "First",
           server, SENDER, PASSWORD, "", "", ROOM, false)).withMessageContaining("HTTPS");
     }
-    response = new Reply("NODE", null);
-    assertThatIllegalArgumentException().isThrownBy(() -> connections.signIn(BOARD, "First",
-        SERVER, SENDER, PASSWORD, "", "", ROOM, false)).withMessageContaining("Node.js");
-    response = new Reply("SDK", null);
-    assertThatIllegalArgumentException().isThrownBy(() -> connections.signIn(BOARD, "First",
-        SERVER, SENDER, PASSWORD, "", "", ROOM, false)).withMessageContaining("0.8.0");
   }
 }

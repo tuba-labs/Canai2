@@ -1,6 +1,5 @@
 package org.tubalabs.canai.integration.notification.matrix;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -11,7 +10,6 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Response;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceStorage;
-import org.tubalabs.canai.integration.notification.matrix.session.MatrixNodeSelection;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityRooms;
 
@@ -25,24 +23,18 @@ public final class MatrixFixture {
   }
 
   MatrixTransport transport(CanaiRuntimeDirectory runtime, TrixnityRooms rooms) {
-    final MatrixProcess legacy = new MatrixProcess(runtime, mapper,
-        new MatrixNodeSelection(runtime, mapper));
-    return new MatrixTransport(new MatrixDeviceStorage(runtime, mapper), rooms, legacy);
+    return new MatrixTransport(new MatrixDeviceStorage(runtime, mapper), rooms);
   }
 
   public NotificationProvider provider(MatrixSessions sessions) {
     return new MatrixProvider(request -> {
-      try {
-        calls.add(new Call(request.directory(), request.parent(), request.transaction(),
-            mapper.writeValueAsString(request)));
-      } catch (final JsonProcessingException failure) {
-        throw new AssertionError(failure);
-      }
+      calls.add(new Call(request.directory(), request.parent(), request.transaction(),
+          request.body()));
       return new Response("ENCRYPTED", "$event" + calls.size(), 0);
     }, sessions);
   }
 
   public record Call(Optional<Path> directory, Optional<String> parent, UUID transaction,
-                     String payload) {
+                     String body) {
   }
 }

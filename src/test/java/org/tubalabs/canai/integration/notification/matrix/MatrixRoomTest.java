@@ -2,7 +2,6 @@ package org.tubalabs.canai.integration.notification.matrix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
@@ -59,7 +58,7 @@ class MatrixRoomTest {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     sessions = MatrixSessionFixture.sessions(runtime);
     transport = new MatrixTransport(new MatrixDeviceStorage(runtime, JsonMapper.builder().build()),
-        server.rooms(), mock(MatrixProcess.class));
+        server.rooms());
   }
 
   @AfterEach
