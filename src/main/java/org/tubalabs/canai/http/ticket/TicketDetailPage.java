@@ -35,6 +35,7 @@ import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
 import org.tubalabs.canai.board.ticket.history.TicketElapsed;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
+import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
@@ -157,7 +158,7 @@ class TicketDetailPage {
           ? blocker.flatMap(item -> diagnostics.explain(ticket.metadata(), item)).orElse(null)
           : diagnostics.cleanup(cancellation.job()).orElse(null);
       final boolean canceled = cancellation != null && cancellation.canceled();
-      final String stage = displayStage(ticket, attention, canceled, invalid);
+      final String stage = displayStage(store, ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
           invalid, attention, cancellation, executionError.orElse(null), workFailure, diagnostic,
           TicketRepairView.read(store, ticket.metadata()),
@@ -171,12 +172,16 @@ class TicketDetailPage {
               .collect(groupingBy(file -> file.target().orElseThrow())));
     }
 
-    private static String displayStage(TicketDbo ticket, TicketAttentionView attention,
-        boolean canceled, TicketInvalidReplyView invalid) {
+    private static String displayStage(TicketGitRepoStorage store, TicketDbo ticket,
+        TicketAttentionView attention, boolean canceled, TicketInvalidReplyView invalid) {
       if (canceled || (invalid != null && invalid.archived())) {
         return "History";
       }
-      return attention == null ? TicketTimeline.stage(ticket.status(), ticket.ticketSubState()) : "";
+      if (attention != null) {
+        return "";
+      }
+      return new MergeRetries(store).progress(ticket.metadata()).map(label -> "Running · " + label)
+          .orElseGet(() -> TicketTimeline.stage(ticket.status(), ticket.ticketSubState()));
     }
 
     public List<TicketAttachmentDbo> commentFiles(UUID id) {

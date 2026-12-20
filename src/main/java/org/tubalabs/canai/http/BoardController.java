@@ -145,8 +145,10 @@ class BoardController {
     final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
         .orElseGet(Set::of);
     final Map<TicketId, ManualTestCard> manual = new HashMap<>();
+    final Map<TicketId, String> mergeRetries = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
+      card.mergeRetry().ifPresent(label -> mergeRetries.put(ticket.id(), label));
       card.attention().ifPresent(view -> attention.put(ticket.id(), view));
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
       if (!card.checkDependencies() || workers.contains(ticket.id())) {
@@ -174,6 +176,7 @@ class BoardController {
     model.addAttribute("ticketRepairs", cards.stream().collect(Collectors.toMap(
         card -> card.ticket().id(), BoardCard::repair)));
     model.addAttribute("ticketAttention", attention);
+    model.addAttribute("mergeRetries", mergeRetries);
     model.addAttribute("dependencyBlocks", waiting);
     model.addAttribute("prerequisiteTitles", titles);
     model.addAttribute("promoting", promoting);

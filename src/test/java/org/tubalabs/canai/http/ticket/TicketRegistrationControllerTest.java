@@ -87,6 +87,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
@@ -480,6 +481,51 @@ class TicketRegistrationControllerTest {
     assertThat(store.metadata(id).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
     assertThat(store.metadata(id).ready()).isTrue();
+  }
+
+  @Test
+  void automaticMergeRetryStaysInRunningAndExplainsTheChangeInHistory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("retry", "Projects", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("retry").orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Add search filters", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketId id = ticket.id();
+    final MergeRefs refs = new MergeRefs("canai/" + id.value(), "a".repeat(40),
+        "test", "b".repeat(40), Optional.empty());
+    final String head = "c".repeat(40);
+    final String other = "d".repeat(40);
+    store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), refs.source(), Optional.of(refs),
+            Optional.of(head)));
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.MERGE, engine,
+        "Merge", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "{}",
+        request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final TicketLeaseDbo lease = store.leases()
+        .claim(store.metadata(id), UUID.randomUUID(), Instant.now()).orElseThrow();
+    new MergeRetries(store).targetChanged(lease, TicketDiagnosticDbo.builder().ticketId(id)
+        .id(request.id()).stage(TicketStatus.RUNNING.substate().MERGING)
+        .origin(Origin.GIT).code("TARGET_CHANGED").operation("Check target before push")
+        .expected("Pinned testing revision.").observed("The target branch changed.")
+        .sourceRevision(Optional.of(refs.source())).targetRevision(Optional.of(refs.target()))
+        .expectedRevision(Optional.of(refs.target())).observedRevision(Optional.of(other))
+        .resultRevision(Optional.of(head)).completed("Result verified and checkpointed.")
+        .uncertainty("No push attempted.").build());
+    store.leases().release(lease);
+    final String path = "/r/retry/tickets/" + id;
+    final String board = mvc.perform(get("/r/retry/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String detail = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String history = mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(board).contains("Retrying merge (1 of 3)").doesNotContain("Inspect error");
+    assertThat(detail).contains("Retrying merge (1 of 3)").doesNotContain("Inspect error");
+    assertThat(history).contains("Automatic merge retry 1 of 3 queued", "TARGET_CHANGED",
+        refs.target(), other, "No push attempted");
   }
 
   @Test

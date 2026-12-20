@@ -10,7 +10,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 public record TicketWorkFailureDbo(@NonNull TicketId ticketId, @NonNull UUID id,
                                    @NonNull String explanation, Kind kind) implements TicketChild {
   public enum Kind {
-    AGENT, BUILD_CONFLICT, VERIFICATION
+    AGENT, BUILD_CONFLICT, VERIFICATION, MERGE_RETRIES_EXHAUSTED
   }
 
   public TicketWorkFailureDbo(TicketId ticketId, UUID id, String explanation) {

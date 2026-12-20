@@ -61,6 +61,7 @@ class GitPublicationTest {
     assertThatThrownBy(() -> publication.advance("test", BEFORE, VERIFIED, true))
         .isInstanceOfSatisfying(GitOperationException.class, error -> {
           assertThat(error.failure()).isEqualTo(failure);
+          assertThat(error.confirmedTargetChange(BEFORE, VERIFIED)).isFalse();
           assertThat(error.expectedRevision()).contains(expected);
           assertThat(error.observedRevision().orElse(null)).isEqualTo(observed);
         });

@@ -19,12 +19,12 @@ const tickets = Array.from(document.querySelectorAll("[data-progress-ticket]"), 
 function display(estimates) {
   for (const ticket of tickets) {
     const estimate = estimates[ticket.id];
-    const label = labels[estimate?.step];
+    const label = estimate?.mergeRetry || labels[estimate?.step];
     const value = estimate?.percent;
     const position = estimate?.queuePosition;
     const waiting = label && Number.isInteger(position) && position > 0;
     const visible = !waiting && label && Number.isInteger(value) && value >= 0 && value < 100;
-    if (visible || waiting) ticket.stage = ticket.prefix + label;
+    if (visible || waiting || estimate?.mergeRetry) ticket.stage = ticket.prefix + label;
     const text = waiting ? ticket.stage + " · Waiting for resources · Position " + position
         : ticket.stage + (visible ? " · ~" + value + "%" : "");
     if (ticket.element.textContent !== text) ticket.element.textContent = text;

@@ -75,6 +75,7 @@
                card=${manual ? manualTests.get(ticket.id) : null},
                dependency=${dependencyBlocks?.get(ticket.id)},
                repair=${ticketRepairs?.get(ticket.id)},
+               retry=${stage == 'RUNNING' && dependency == null ? mergeRetries?.get(ticket.id) : null},
                waiting=${runningTickets.queued.get(ticket.id)},
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(ticket.ticketSubState.get().name())) : null}"
@@ -94,7 +95,7 @@
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
       <span th:if="${(waiting != null or step != null) and repair?.pending() != true}"
-            th:text="${waiting ?: step}"></span>
+            th:text="${retry ?: (waiting ?: step)}"></span>
       <a th:if="${repair != null && !#lists.isEmpty(repair.history)}"
          th:href="@{/r/{id}/tickets/{key}#ticket-repair(id=${board.id},key=${ticket.id.value})}"
          th:text="${repair.label(repair.history.getFirst())}"></a>
@@ -132,8 +133,8 @@
             th:text="|Waiting for resources · Position ${estimate.queuePosition}|"></span>
       <progress th:if="${estimate?.queuePosition == null}" max="100"
                 th:attr="value=${estimate?.percent},data-step-start-ms=${estimate?.startedAtMs},
-                aria-label=|${ticket.id.value} ${step ?: 'Running'} progress|"
-                th:title="${estimate != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
+                aria-label=|${ticket.id.value} ${retry ?: (step ?: 'Running')} progress|"
+                th:title="${estimate?.percent != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>
     <th:block th:unless="${manual or stage == 'TODO'}">
       <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>

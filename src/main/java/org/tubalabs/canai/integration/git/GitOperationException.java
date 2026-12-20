@@ -18,4 +18,11 @@ public final class GitOperationException extends GitCheckoutException {
     expectedRevision = Optional.ofNullable(expected).filter(MergeRefs::validCommit);
     observedRevision = Optional.ofNullable(observed).filter(MergeRefs::validCommit);
   }
+
+  /** A failed history check also carries TARGET_CHANGED, but cannot rule out prior publication. */
+  public boolean confirmedTargetChange(String target, String result) {
+    return failure == GitFailure.TARGET_CHANGED && getCause() == null
+        && expectedRevision.filter(target::equals).isPresent()
+        && observedRevision.filter(tip -> !tip.equals(target) && !tip.equals(result)).isPresent();
+  }
 }

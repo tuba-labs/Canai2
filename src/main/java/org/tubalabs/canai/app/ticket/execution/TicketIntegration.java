@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
+import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
@@ -20,6 +21,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
+import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -29,6 +31,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.GitOperationException;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 
@@ -45,6 +48,7 @@ class TicketIntegration {
   private final CanaiRuntimeDirectory runtime;
   private final TicketKnowledge knowledge;
   private final DependencyGate dependencies;
+  private final TicketProgress progress;
 
   void run(TicketExecution execution, Path board) throws IOException {
     // Only merges on the same board compete for the testing ref. Never hold a ticket lock here.
@@ -55,7 +59,14 @@ class TicketIntegration {
         execution.store().timeLog().record(current, Phase.WORKING);
         return current;
       });
-      integrate(execution, board, ticket);
+      final Key key = new Key(execution.board().id(), ticket.id());
+      new MergeRetries(execution.store()).progress(ticket.metadata())
+          .ifPresent(label -> progress.retrying(key, label));
+      try {
+        integrate(execution, board, ticket);
+      } finally {
+        progress.endRetry(key);
+      }
     }
   }
 
@@ -145,7 +156,9 @@ class TicketIntegration {
         synchronized (execution.store().releases()) {
           final Optional<KnowledgeBatch> staged = reverts.isEmpty()
               ? knowledge.staged(execution, plan.checkpoint()) : Optional.empty();
-          plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
+          if (!publish(plan, refs, head, reverts, result)) {
+            return;
+          }
           saved = execution.owned(() -> finish(execution, reverts.isEmpty(), staged));
         }
       }
@@ -165,6 +178,24 @@ class TicketIntegration {
     hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, saved.version(), workspace,
         PromptWork.builder().sourceRef(Optional.of(refs.source()))
             .targetRef(Optional.of(head)).mergedCommits(List.of(head)).build());
+  }
+
+  private boolean publish(TicketMergePlan plan, MergeRefs refs, String head, List<String> reverts,
+      Result result) throws IOException {
+    final TicketExecution execution = plan.execution();
+    try {
+      plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
+      return true;
+    } catch (final GitOperationException e) {
+      if (!reverts.isEmpty() || refs.tag().isPresent()
+          || !e.confirmedTargetChange(refs.target(), head)) {
+        throw e;
+      }
+      TicketExecution.checkInterrupted();
+      new MergeRetries(execution.store()).targetChanged(execution.lease(),
+          RepositoryStep.PUBLICATION_FAILED.diagnostic(result.diagnostics(), e, Optional.of(head)));
+      return false;
+    }
   }
 
   private TicketDbo finish(TicketExecution execution, boolean testing,
