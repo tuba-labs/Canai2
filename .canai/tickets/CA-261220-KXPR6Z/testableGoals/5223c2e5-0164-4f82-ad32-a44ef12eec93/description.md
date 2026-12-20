@@ -1,0 +1,1 @@
+Installation preserves existing Matrix sessions, notification settings and repository contents and creates no tickets, branches or commits.

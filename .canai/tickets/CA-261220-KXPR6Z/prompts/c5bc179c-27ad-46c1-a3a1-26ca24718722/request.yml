@@ -1,0 +1,7 @@
+ticketId: "CA-261220-KXPR6Z"
+id: "c5bc179c-27ad-46c1-a3a1-26ca24718722"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-20T13:14:25.2202708Z"
+contextRevision: "8963d56f7f5a4015a3118b4e0739b31e777fc573"

@@ -1,0 +1,1 @@
+The maintenance operation cannot access Matrix credentials, encryption keys or private device state, and these values remain absent from prompts, progress messages and installation logs.
