@@ -1,4 +1,9 @@
 ticketId: "CA-261220-ACHYZB"
 id: "8d071c1e-08cb-31ef-abec-46d56863e221"
 source: "4c33083702ecfc1a4b07004b6dd137cd0896d60c"
+inputs:
+  sourceBranch: "canai/CA-261220-ACHYZB"
+  source: "4c33083702ecfc1a4b07004b6dd137cd0896d60c"
+  targetBranch: "test"
+  target: "19e2add7d959a9e902eddcc9b7582fec9286febd"
 reportExchange: "eb468f8a-7751-4cc2-a8db-a913f3775281"
