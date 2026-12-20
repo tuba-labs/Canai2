@@ -794,6 +794,43 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void slackSettingsValidatePrivatelyAndTestTheSavedDestination(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
+      throws Exception {
+    final String path = "/settings/notifications";
+    final UUID id = UUID.randomUUID();
+    final String token = "xoxb-private-fixture";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("Slack", "chat:write",
+        "Channel ID", "Bot User OAuth Token", "No history access");
+    final MvcResult invalid = mvc.perform(submit(page, path)
+            .param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Slack news").param("provider", "Slack")
+            .param("address", "#private").param("credential", token))
+        .andExpect(redirectedUrl(path)).andReturn();
+    assertThat(invalid.getFlashMap().toString()).contains("channel ID")
+        .doesNotContain("#private", token);
+    assertThat(settings.target("", id)).isEmpty();
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Slack news").param("provider", "Slack").param("approval", "on")
+            .param("address", "CNEWS").param("credential", token))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final UUID revision = settings.target("", id).orElseThrow().revision();
+    try {
+      final String html = mvc.perform(get(path).param("edit", id.toString()))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+      assertThat(html).contains("Slack news", "Send test", "Disabled")
+          .doesNotContain(token, "CNEWS");
+      mvc.perform(submit(page, path).param("choice", "TEST").param("destination", id.toString())
+              .param("revision", revision.toString()))
+          .andExpect(redirectedUrl(path + "?edit=" + id));
+      assertThat(problems.testStatus("", id)).isEqualTo("Test queued");
+    } finally {
+      settings.remove("", id, revision);
+    }
+  }
+
+  @Test
   void rejectsWritesWithoutTheFormSession(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(MCP + "/install")).andExpect(status().isForbidden());
     mvc.perform(get("/r/unknown/settings/mcp")).andExpect(status().isNotFound());

@@ -59,8 +59,7 @@ Open **App settings → Notifications**. Add a named destination, select a
 provider and check the events to send. Enable delivery and save. Use **Send
 test** on a saved destination and refresh to check the result. Tests work
 even when subscriptions are disabled. The bundled **Simulation** provider
-acknowledges messages locally. Delivery to a messaging platform requires an
-installed provider.
+acknowledges messages locally. Select **Slack** to post to a Slack channel.
 
 Open **Board settings → Notifications** to select an inherited destination
 and save a board override. Each override keeps its own copy of the settings,
@@ -90,3 +89,32 @@ credential and save to retry an unavailable destination. Temporary failures
 retry with increasing delays up to 15 minutes. For an uncertain result Canai
 checks with the provider before resending. If the provider cannot confirm the
 outcome or guarantee idempotency, delivery stays pending to avoid duplicates.
+
+### Slack setup
+
+1. Create a Slack app for the destination workspace. Under **OAuth & Permissions**,
+   grant the bot only [`chat:write`](https://docs.slack.dev/reference/methods/chat.postMessage/).
+   Install or reinstall the app, then invite it to the public or private channel.
+   Canai needs no history, channel listing or file upload scopes.
+2. In **Notifications**, name the destination and choose **Slack**. Copy the
+   channel ID from channel details (such as `C0123456789`). Paste the workspace’s
+   **Bot User OAuth Token** in **Bot token**. Use a trusted local connection or
+   HTTPS. Restrict access to the runtime directory and its backups.
+   If you use [token rotation](https://docs.slack.dev/authentication/using-token-rotation/),
+   replace the access token here when it expires. Canai does not refresh tokens.
+3. Save with delivery disabled. Use **Send test**, then refresh and check the
+   channel. Choose the subscriptions, enable delivery and save. Use separate
+   destinations for public announcements and private stage hook failures.
+
+Canai posts new messages through `chat.postMessage`. Each article receipt keeps
+the Slack channel and exact parent timestamp. Replacing an expired token for
+the same channel preserves the thread. A confirmed missing parent starts a
+replacement thread. No earlier messages are edited. Tests and alerts always
+stand alone.
+
+For [rate limits](https://docs.slack.dev/apis/web-api/rate-limits/), a longer
+`Retry-After` delay takes precedence over the usual backoff. Check **Problems**
+for access errors. Update a revoked token, restore membership or grant the
+missing permission. If Slack may have accepted a post but Canai lost the
+receipt, check the channel manually. Canai pauses that thread to avoid a
+duplicate. No history lookup is performed.
