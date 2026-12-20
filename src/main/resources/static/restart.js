@@ -12,6 +12,17 @@ let delay = 1000;
 let timer;
 let checking;
 let token;
+let unavailable;
+let renewSession = false;
+
+// Thrown only before the write fetch. Other fetch failures have no delivery guarantee.
+export class MutationBlocked extends Error {
+  constructor(reason, message, status) {
+    super(message);
+    this.reason = reason;
+    this.status = status;
+  }
+}
 
 export function frozen() {
   return state.phase === "RESTARTING" || state.phase === "OFFLINE";
@@ -74,33 +85,49 @@ async function read(url) {
   const response = await fetch(url, {
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4500)
   });
-  if (!response.ok) throw new Error("Canai unavailable");
+  if (!response.ok) {
+    if (response.headers.has("X-Canai-Restart")) {
+      const detail = await response.text().catch(() => "");
+      throw new MutationBlocked("restart", detail || "Canai is restarting.", response.status);
+    }
+    throw new MutationBlocked("unavailable", "Canai unavailable", response.status);
+  }
   return { notice: await response.json(), token: response.headers.get("X-Canai-Token") };
 }
 
-function session() {
+async function session() {
+  // A status response alone cannot recover a failed token renewal.
+  renewSession = true;
   // Serialize new servlet session cookies across tabs waking up together.
   const renew = () => read(state.session);
-  return navigator.locks ? navigator.locks.request("canai-session", renew) : renew();
+  const next = await (navigator.locks ? navigator.locks.request("canai-session", renew) : renew());
+  installToken(next.token);
+  renewSession = false;
+  return next;
 }
 
 async function check(forWrite) {
   clearTimeout(timer);
   try {
-    let next = forWrite ? await session() : await read(state.status);
+    let next = forWrite || renewSession ? await session() : await read(state.status);
     if (!next.token && next.notice.status.instance !== state.instance) {
       next = await session();
     }
     const { status, heading, detail } = next.notice;
     const reconnect = status.instance !== state.instance || frozen();
-    if (next.token) installToken(next.token);
+    unavailable = null;
     state.instance = status.instance;
     show(status.phase, heading, detail);
     window.dispatchEvent(new CustomEvent("canai-status", { detail: status }));
     delay = status.phase === "NORMAL" ? 3000 : 1000;
     if (reconnect && !frozen()) window.dispatchEvent(new Event("canai-connected"));
-  } catch {
-    if (state.phase !== "RESTARTING") {
+  } catch (failure) {
+    unavailable = failure instanceof MutationBlocked ? failure
+      : new MutationBlocked(failure?.name === "TimeoutError" ? "timeout" : "unavailable",
+        "Canai unavailable");
+    if (unavailable.reason === "restart") {
+      show("RESTARTING", "Canai is restarting", unavailable.message);
+    } else if (state.phase !== "RESTARTING") {
       show("OFFLINE", "Reconnecting to Canai", "Changes are paused until the connection returns.");
     }
     delay = Math.min(10000, delay * 2);
@@ -122,7 +149,8 @@ export async function mutate(url, options, ai = false) {
     await checking;
   }
   if (blocked(ai)) {
-    throw new Error(notice.querySelector("span").textContent);
+    if (unavailable?.reason === "restart" || state.phase === "OFFLINE") throw unavailable;
+    throw new MutationBlocked("restart", notice.querySelector("span").textContent);
   }
   const body = options.body;
   if (body instanceof FormData || body instanceof URLSearchParams) {

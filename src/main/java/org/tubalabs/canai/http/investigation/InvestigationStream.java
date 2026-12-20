@@ -30,9 +30,20 @@ final class InvestigationStream {
   }
 
   // Old tabs and direct consumers expect unwrapped events until they reload.
-  SseEmitter open(BoardBaseDbo board, InvestigationRoom room) throws IOException {
+  SseEmitter open(BoardBaseDbo board, InvestigationRoom room, LegacyStreams.Counter counter)
+      throws IOException, InterruptedException {
     room.read();
-    return open(Map.of("", new InvestigationFeed(board, room)), List.of());
+    if (!counter.reserve()) {
+      // EventSource will reconnect for another snapshot without pinning a socket.
+      final SseEmitter snapshot = new SseEmitter();
+      snapshot.send(SseEmitter.event().name("conversation")
+          .data(view.snapshot(board, room.await(-1, -1))));
+      snapshot.complete();
+      return snapshot;
+    }
+    final SseEmitter emitter = open(Map.of("", new InvestigationFeed(board, room)), List.of());
+    emitter.onCompletion(counter::release);
+    return emitter;
   }
 
   synchronized SseEmitter open(Map<String, InvestigationFeed> feeds, List<String> missing)

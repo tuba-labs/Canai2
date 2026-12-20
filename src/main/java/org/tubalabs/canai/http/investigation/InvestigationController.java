@@ -57,6 +57,7 @@ class InvestigationController {
   private final StartupChecks startup;
   private final InvestigationManager investigations;
   private final InvestigationStream stream;
+  private final LegacyStreams legacy = new LegacyStreams();
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
 
@@ -147,9 +148,9 @@ class InvestigationController {
   }
 
   @GetMapping(value = "/{key}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  SseEmitter events(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key)
-      throws IOException {
-    return stream.open(board, investigations.room(board, key));
+  SseEmitter events(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      HttpServletRequest request) throws IOException, InterruptedException {
+    return stream.open(board, investigations.room(board, key), legacy.forRequest(request));
   }
 
   @PostMapping("/{key}/messages")

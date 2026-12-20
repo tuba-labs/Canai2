@@ -47,8 +47,7 @@ class InvestigationEventsController {
       final BoardBaseDbo board = boards.find(id).orElseThrow();
       final Signal update = investigations.room(board, key).await(-1, -1);
       return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-          .body(view.snapshot(board, update.chat().orElseThrow(), update.progress(),
-              update.preview()));
+          .body(view.snapshot(board, update));
     } catch (final NoSuchElementException missing) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown investigation", missing);
     }

@@ -52,8 +52,7 @@ record InvestigationFeed(BoardBaseDbo board, InvestigationRoom room) {
         emitter.send(SseEmitter.event().comment("keepalive"));
       } else if (update.chat().isPresent()) {
         snapshot = update.snapshot();
-        send(emitter, key, "conversation", view.snapshot(board, update.chat().orElseThrow(),
-            update.progress(), update.preview()));
+        send(emitter, key, "conversation", view.snapshot(board, update));
       } else {
         if (!update.progress().equals(progress)) {
           send(emitter, key, "progress", view.progress(update.progress(), update.preview()));
