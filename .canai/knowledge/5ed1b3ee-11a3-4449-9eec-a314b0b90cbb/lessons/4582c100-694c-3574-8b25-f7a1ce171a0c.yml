@@ -1,0 +1,14 @@
+entryId: "4582c100-694c-3574-8b25-f7a1ce171a0c"
+summary: "Distinguish confirmed target changes from failed Git ancestry checks"
+content: "TARGET_CHANGED can also carry a failed history fetch or ancestry check.\
+  \ Require confirmed differing revisions and successful exclusion of prior publication\
+  \ before automatically retrying. Record the failed exchange, diagnostic, retry and\
+  \ readiness in one ticket transaction to avoid transient Needs input notifications\
+  \ and recovery gaps."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-4YLX3B"
+  exchange: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"
+  source: "050b50ace47e52afc4e8f12da257c7a9313b097f"
+revision: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"

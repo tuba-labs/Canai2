@@ -1,0 +1,19 @@
+id: "8fa5a633-f60c-399c-90c8-8df66961cf33"
+sequence: 41
+ticket: "CA-261220-4YLX3B"
+proposal: !<create>
+  filename: "e37a5441-5828-315d-9b31-ede11f181a58.md"
+  categories:
+  - "workflow"
+  content: "When testing advances before any push attempt, preserve the ticket implementation\
+    \ and automatically retry the merge against the latest testing revision. Reassess\
+    \ verification against intervening changes. Allow three automatic retries per\
+    \ merge operation, then require human input. Show retry progress and retain both\
+    \ revisions in history. Exclude deployment, reverts and uncertain publication\
+    \ outcomes to avoid repeating an operation that may already have succeeded."
+origin:
+  ticketId: "CA-261220-4YLX3B"
+  exchange: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"
+  source: "050b50ace47e52afc4e8f12da257c7a9313b097f"
+summary: "Automatically retry confirmed testing-branch changes before publication"
+entryId: "01c86153-54b0-313b-a822-9e12f4b36772"

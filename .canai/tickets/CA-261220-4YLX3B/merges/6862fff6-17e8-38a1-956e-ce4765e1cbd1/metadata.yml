@@ -1,0 +1,11 @@
+ticketId: "CA-261220-4YLX3B"
+id: "6862fff6-17e8-38a1-956e-ce4765e1cbd1"
+source: "050b50ace47e52afc4e8f12da257c7a9313b097f"
+inputs:
+  sourceBranch: "canai/CA-261220-4YLX3B"
+  source: "050b50ace47e52afc4e8f12da257c7a9313b097f"
+  targetBranch: "test"
+  target: "21182309497509268d239f16febfa84feed81732"
+verified: "ed2c3c53e45463084756f7b5c78e4a4371995441"
+knowledgeExchange: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"
+reportExchange: "5ed1b3ee-11a3-4449-9eec-a314b0b90cbb"

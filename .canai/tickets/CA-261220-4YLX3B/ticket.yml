@@ -1,9 +1,8 @@
 id: "CA-261220-4YLX3B"
-version: 2
+version: 5
 title: "Automatically retry merges when the testing branch advances before publication"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T09:08:06.4143915Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
