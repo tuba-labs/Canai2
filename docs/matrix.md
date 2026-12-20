@@ -4,6 +4,11 @@ Canai posts to rooms on your HTTPS homeserver. Use a dedicated sender account.
 Matrix normally suppresses push notifications for messages from your own account.
 Canai sends ordinary `m.text` messages and never interprets chat or accepts commands.
 
+To check the [bundled JVM encryption driver](matrix-jvm.md) offline, run
+`java -jar Canai-1.0-SNAPSHOT.jar --check-matrix-encryption` with your Canai JAR.
+This checks local encryption only. Sender setup and delivery still use the
+Node helper described below.
+
 ## Install local dependencies
 
 Open **Board settings → Publishing & notifications**, choose **Matrix** as
