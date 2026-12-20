@@ -64,6 +64,13 @@ public interface MemoryService {
 
   List<String> listCategories();
 
+  default Optional<List<String>> displayCategories() {
+    return Optional.of(listCategories());
+  }
+
+  default void refreshCategories() {
+  }
+
   /** Creates a board category or returns the existing category with a matching name. */
   String createCategory(String name) throws IOException;
 

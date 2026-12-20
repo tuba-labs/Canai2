@@ -24,6 +24,9 @@
   </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
   <div id="board-overview">
+    <p class="board-form-error" role="status" th:if="${ticketDataStale}">
+      Ticket refresh delayed. Showing the last available data. Retrying automatically.
+    </p>
     <section class="active-release" th:if="${activeRelease != null}" aria-label="Active release"
              th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
                       phase=${activeRelease.ticketSubState.orElseThrow().name()}">

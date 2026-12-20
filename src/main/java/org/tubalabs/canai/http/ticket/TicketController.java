@@ -29,6 +29,7 @@ import org.tubalabs.canai.board.ticket.actions.TicketActionManager;
 import org.tubalabs.canai.board.ticket.actions.TicketActionState;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
 
@@ -51,7 +52,11 @@ class TicketController {
     }
     final BoardBaseDbo board = findBoard(id);
     final TicketId key = parseTicketId(ticketId);
-    return page.view(board, session, tickets.forBoard(board), key);
+    final TicketGitRepoStorage view = tickets.display(board);
+    if (view.historyLoading(key)) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "History is loading");
+    }
+    return page.view(board, session, view, key);
   }
 
   @PostMapping("/input/{roundId}")

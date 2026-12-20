@@ -38,8 +38,8 @@ class TicketAiHistoryController {
   @GetMapping
   ModelAndView history(@PathVariable String id, @PathVariable String ticketId,
       HttpServletResponse response) throws IOException {
-    final TicketGitRepoStorage store = store(id);
     final TicketId key = TicketController.parseTicketId(ticketId);
+    final TicketGitRepoStorage store = store(id, key);
     response.setHeader("Cache-Control", "no-store");
     return new ModelAndView("fragments/ticket-history :: history", "history",
         store.readConsistently(key, () ->
@@ -49,8 +49,8 @@ class TicketAiHistoryController {
   @GetMapping(value = "/{exchange}", produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<Messages> messages(@PathVariable String id, @PathVariable String ticketId,
       @PathVariable String exchange) throws IOException {
-    final TicketGitRepoStorage store = store(id);
     final TicketId key = TicketController.parseTicketId(ticketId);
+    final TicketGitRepoStorage store = store(id, key);
     final UUID uuid;
     try {
       uuid = TicketFields.uuid(exchange);
@@ -65,11 +65,15 @@ class TicketAiHistoryController {
         .header("X-Content-Type-Options", "nosniff").body(messages);
   }
 
-  private TicketGitRepoStorage store(String id) throws IOException {
+  private TicketGitRepoStorage store(String id, TicketId ticket) throws IOException {
     if (!startup.ready()) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
     }
-    return tickets.forBoard(boards.find(id).orElseThrow());
+    final TicketGitRepoStorage view = tickets.display(boards.find(id).orElseThrow());
+    if (view.historyLoading(ticket)) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "History is loading");
+    }
+    return view;
   }
 
   @ExceptionHandler(NoSuchElementException.class)

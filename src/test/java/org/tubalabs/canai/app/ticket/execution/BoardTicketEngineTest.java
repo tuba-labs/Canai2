@@ -1890,6 +1890,52 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void displayUsesTheLastRemoteProofWhileWorkersRevalidate() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Base", true);
+    final TicketId child = dependent(store, "Child", true, base);
+    verified(store, base, HEAD);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(true);
+    final TicketGitRepoStorage view = store.display();
+    assertThat(dependencies.display(board, view).forCard(view.metadata(child)).allowed()).isFalse();
+    verify(merges, never()).retains(any(), any(), any(), any());
+    dependencies.verifyForDisplay(board, store);
+    when(merges.retains(any(), eq(BASE), eq(SOURCE), eq(HEAD))).thenReturn(false);
+    assertThat(dependencies.display(board, view).forCard(view.metadata(child)).allowed()).isTrue();
+    assertThat(dependencies.snapshot(board, store).check(store.metadata(child)).allowed()).isFalse();
+    dependencies.verifyForDisplay(board, store);
+    assertThat(dependencies.display(board, view).forCard(view.metadata(child)).reason())
+        .contains("reverted");
+  }
+
+  @Test
+  void displayUsesPublishedRefreshHistoryWithoutCheckingGitOnEachRead() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId base = dependent(store, "Foundation", false);
+    final TicketDbo ticket = staleCheckout(store, base);
+    final TicketRefreshDbo attempt = store.refreshes().reserve(ticket.metadata(), true,
+        base + "=" + HEAD, BASE);
+    final TicketGitRepoStorage started = store.display();
+    dependencies.verifyForDisplay(board, store);
+    assertThat(dependencies.display(board, started).forCard(ticket.metadata()).reason())
+        .contains("Unfinished refresh");
+    store.refreshes().fail(attempt, Outcome.CONFLICT);
+    final TicketGitRepoStorage failed = store.display();
+    assertThat(started.refreshes().history(ticket.id())).containsExactly(attempt);
+    assertThat(failed.refreshes().history(ticket.id())).extracting(TicketRefreshDbo::outcome)
+        .containsExactly(Outcome.CONFLICT);
+    assertThat(dependencies.display(board, failed).forCard(ticket.metadata()).reason())
+        .contains("Checking the ticket checkout");
+    dependencies.verifyForDisplay(board, store);
+    final DependencyGate.Decision decision = dependencies.display(board, failed)
+        .forCard(ticket.metadata());
+    assertThat(decision.reason()).contains("Resolve conflicting changes");
+    assertThat(decision.automatic()).isFalse();
+    verify(git).pins(any(), any(), any(), any());
+    verify(merges).inspect(any(), any(), eq(SOURCE), eq(HEAD));
+  }
+
+  @Test
   void missingAndArchivedFailuresBothExplainWhyReadyWorkIsBlocked() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId failed = dependent(store, "Failure", true);

@@ -13,7 +13,15 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Resolves ticket locations inside a checkout. */
-public final class TicketFiles extends RepositoryFiles {
+public class TicketFiles extends RepositoryFiles {
+  protected TicketFiles(TicketFiles source) {
+    super(source);
+  }
+
+  public <T> T record(Path file, Class<T> type, IoSupplier<T> reader) throws IOException {
+    return reader.get();
+  }
+
   public TicketFiles(Path checkout) throws IOException {
     super(checkout);
   }

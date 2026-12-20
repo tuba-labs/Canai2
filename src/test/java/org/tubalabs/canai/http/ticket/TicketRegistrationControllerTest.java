@@ -31,6 +31,10 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +53,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -723,6 +728,44 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void pollsAndOpensHistoryUnderTheSynchronizationLocks(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
+      @Autowired BoardMemoryManager knowledge) throws Exception {
+    registerBoard("locked", "Locked", true);
+    final BoardBaseDbo board = boards.find("locked").orElseThrow();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo ticket = manualTicket(store, "Available while synchronizing");
+    final String path = "/r/locked/";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult initial = mvc.perform(get(path).session(session))
+        .andExpect(status().isOk()).andReturn();
+    final Object revision = initial.getModelAndView().getModel().get("boardRevision");
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      synchronized (store.dependencies()) {
+        synchronized (knowledge.suggestionsForBoard(board)) {
+          synchronized (knowledge.forBoard(board)) {
+            assertThat(store.checkpoint(() -> {
+              final Future<?> request = pool.submit(() -> {
+                mvc.perform(get(path).session(session).header("X-Canai-Board-Revision", revision))
+                    .andExpect(status().isNoContent());
+                mvc.perform(get(path + "tickets/" + ticket.id())).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Available while synchronizing")));
+                return null;
+              });
+              try {
+                request.get(4, TimeUnit.SECONDS);
+              } catch (final Exception e) {
+                throw new AssertionError(e);
+              }
+              return true;
+            })).isTrue();
+          }
+        }
+      }
+    }
+  }
+
+  @Test
   void pollsOnlyChangedCardsIncludingGoalResponsesAndRemovals(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("changes", "Changes", true);
@@ -980,6 +1023,7 @@ class TicketRegistrationControllerTest {
     legacy.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "reply",
         request.timestamp(), Optional.empty(),
         Optional.of(new TokenUsage(1, OptionalLong.empty(), 0)), Optional.empty()));
+    store.reconcileActive();
     final String rows = mvc.perform(get("/r/legacy-price/tickets/" + id + "/ai-history"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(rows).contains("Retrospective estimate at current rates", "1 input",
@@ -1501,6 +1545,7 @@ class TicketRegistrationControllerTest {
     final Path metadata = runtime.resolve("boards/branches/board/.canai/tickets")
         .resolve(original.id().value()).resolve("ticket.yml");
     Files.write(metadata, TicketYaml.bytes(original.metadata()));
+    all.refresh(boards.find("branches").orElseThrow());
     final String path = "/r/branches/tickets/" + original.id();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("value=\"" + suffix + "\""))).andReturn();

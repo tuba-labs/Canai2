@@ -31,9 +31,13 @@ final class TicketHeaders {
   private final Map<TicketId, Cached> cache = new ConcurrentHashMap<>();
 
   TicketMetadata read(Path directory) {
+    return read(files, directory);
+  }
+
+  TicketMetadata read(TicketFiles source, Path directory) {
     return problems.read(directory.resolve("ticket.yml"), () -> {
-      files.requireFile(directory.resolve("description.md"));
-      return load(directory).metadata();
+      source.requireFile(directory.resolve("description.md"));
+      return load(source, directory).metadata();
     });
   }
 
@@ -49,7 +53,7 @@ final class TicketHeaders {
       if (cached != null && cached.stamp().equals(stamp)) {
         return cached.metadata();
       }
-      final Header header = load(directory);
+      final Header header = load(files, directory);
       if (!header.usesDefaults()) {
         cache.put(id, new Cached(stamp, header.metadata()));
       }
@@ -57,7 +61,7 @@ final class TicketHeaders {
     });
   }
 
-  private Header load(Path directory) throws IOException {
+  private Header load(TicketFiles files, Path directory) throws IOException {
     final ObjectNode fields = TicketYaml.read(files, directory.resolve("ticket.yml"),
         ObjectNode.class);
     if (!fields.has("skipDesign")) {

@@ -55,7 +55,7 @@ public final class FilePromptRetries {
   }
 
   public Optional<TicketRetryDbo> find(TicketId ticket, UUID exchange) {
-    return board.at(ticket, dir -> find(ticket, dir, exchange));
+    return board.readAt(ticket, dir -> find(ticket, dir, exchange));
   }
 
   private Optional<TicketRetryDbo> find(TicketId ticket, Path dir, UUID id) {

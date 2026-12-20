@@ -40,6 +40,7 @@ class InputFilesystemIT extends TicketRepositoryFixture {
       assertThatThrownBy(() -> store.input().answer(ticket.id(), ticket.version(), round.id(),
           answers)).isInstanceOf(TicketStorageException.class);
     }
+    assertThat(store.display().inputQuestions().list(ticket.id(), round.id())).isEqualTo(items);
     open();
     assertThatThrownBy(() -> store.input().resume(ticket.id(), ticket.version(), round.id()))
         .isInstanceOf(TicketDataException.class);

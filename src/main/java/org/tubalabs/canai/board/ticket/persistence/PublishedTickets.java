@@ -1,0 +1,68 @@
+package org.tubalabs.canai.board.ticket.persistence;
+
+import java.time.YearMonth;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+
+/** One immutable publication. Only history queries need both indexes. */
+record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, CachedTicket> archive,
+                        Set<TicketId> unavailable, TicketPointers pointers, boolean loaded) {
+  private static final Comparator<TicketId> ORDER = Comparator.comparing(TicketId::value);
+
+  static PublishedTickets empty() {
+    return new PublishedTickets(Map.of(), Map.of(), Set.of(), TicketPointers.EMPTY, false);
+  }
+
+  CachedTicket get(TicketId id) {
+    final CachedTicket ticket = active.get(id);
+    return ticket == null ? archive.get(id) : ticket;
+  }
+
+  CachedTicket require(TicketId id) {
+    final CachedTicket ticket = get(id);
+    if (ticket == null) {
+      if (unavailable.contains(id) || !loaded) {
+        throw new TicketDataException("Ticket history unavailable for " + id);
+      }
+      throw new NoSuchElementException("Unknown ticket " + id);
+    }
+    return ticket;
+  }
+
+  void requireHistory() {
+    if (!loaded) {
+      throw new TicketStorageException("Ticket history is loading. Try again shortly.");
+    }
+  }
+
+  List<TicketId> allIds() {
+    requireHistory();
+    return Stream.of(active.keySet(), archive.keySet(), unavailable).flatMap(Set::stream)
+        .sorted(ORDER).toList();
+  }
+
+  List<YearMonth> months() {
+    requireHistory();
+    return archive.values().stream().map(ticket -> month(ticket.header()))
+        .distinct().sorted(Comparator.reverseOrder()).toList();
+  }
+
+  List<TicketMetadata> list(YearMonth month) {
+    if (month != null) {
+      requireHistory();
+    }
+    return (month == null ? active : archive).values().stream().map(CachedTicket::header)
+        .filter(header -> month == null || month(header).equals(month))
+        .sorted(Comparator.comparing(TicketMetadata::id, ORDER)).toList();
+  }
+
+  private static YearMonth month(TicketMetadata header) {
+    return YearMonth.from(header.completed().orElseThrow());
+  }
+}

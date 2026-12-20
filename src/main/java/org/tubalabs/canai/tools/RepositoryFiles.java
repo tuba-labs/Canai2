@@ -24,6 +24,11 @@ public class RepositoryFiles {
   private static final Object STAGING_INITIALIZATION = new Object();
   protected final Path checkout;
 
+  /** Reuse an already validated checkout for an in-memory view. */
+  protected RepositoryFiles(RepositoryFiles source) {
+    checkout = source.checkout;
+  }
+
   public RepositoryFiles(Path checkout) throws IOException {
     this.checkout = checkout.toAbsolutePath().normalize();
     requireDirectory(this.checkout);

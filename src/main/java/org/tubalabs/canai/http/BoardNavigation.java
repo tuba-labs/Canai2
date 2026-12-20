@@ -45,7 +45,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     if (view.equals("setup")) {
       return;
     }
-    if (view.equals("board/index") || view.equals("settings") || view.equals("board/settings")) {
+    if (view.equals("settings") || view.equals("board/settings")) {
       promptUpdates.addTo(page);
     }
     if (view.equals("board/index") && page.getModel().containsKey("board")) {

@@ -30,9 +30,9 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
                           Path repo, Path directory) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
-  Decision check(TicketMetadata ticket, List<TicketMergeDbo> required) {
+  Decision check(TicketMetadata ticket, List<TicketMergeDbo> required,
+      List<TicketRefreshDbo> history) {
     final TicketId id = ticket.id();
-    final List<TicketRefreshDbo> history = store.refreshes().history(id);
     if (history.stream().anyMatch(item -> item.outcome() == Outcome.STARTED)) {
       return new Decision("Unfinished refresh. Inspect the preserved checkout and use "
           + "Refresh from testing to recover.", true);

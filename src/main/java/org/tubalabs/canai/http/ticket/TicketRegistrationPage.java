@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
@@ -42,12 +43,13 @@ class TicketRegistrationPage {
   }
 
   ModelAndView existing(BoardBaseDbo board, HttpSession session, TicketDbo ticket,
-      Children children) throws IOException {
+      Children children, TicketGitRepoStorage store) throws IOException {
     final List<String> selected = children.categories().stream()
         .map(TicketMemoryCategoryDbo::categoryId).toList();
     return render(board, session, TicketRegistrationForm.from(ticket, selected,
         children.dependsOn()),
-        choices(board).withCategories(selected), HttpStatus.OK, ticket.metadata())
+        new Choices(defaults(board), memories.displayCategories(board))
+            .withCategories(selected), HttpStatus.OK, ticket.metadata(), store)
         .addObject("editorTicket", ticket)
         .addObject("editorVersion", ticket.version())
         .addObject("childrenRevision", children.revision())
@@ -58,13 +60,13 @@ class TicketRegistrationPage {
 
   ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
       Choices choices, HttpStatus status) {
-    return render(board, session, form, choices, status, null);
+    return render(board, session, form, choices, status, null, null);
   }
 
   private ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
-      Choices choices, HttpStatus status, TicketMetadata owner) {
+      Choices choices, HttpStatus status, TicketMetadata owner, TicketGitRepoStorage store) {
     final ModelAndView view = new ModelAndView("board/ticket/register", status);
-    return dependencies.render(view, board, form.dependsOn(), owner)
+    return dependencies.render(view, board, form.dependsOn(), owner, store)
         .addObject("board", board)
         .addObject("form", form)
         .addObject("ticketToken", FormToken.forSession(session))

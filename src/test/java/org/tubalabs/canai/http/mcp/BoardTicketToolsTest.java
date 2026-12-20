@@ -52,7 +52,7 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
 
   @BeforeEach
   void connect() throws IOException {
-    when(boards.forBoard(BOARD)).thenReturn(store);
+    when(boards.display(BOARD)).thenAnswer(ignored -> store.display());
     final InMemoryMcp transport = new InMemoryMcp();
     server = transport.start(tools, BOARD);
     client = transport.client();
@@ -152,7 +152,7 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
         Files.createDirectory(checkout.resolve("other")), new IdGenerator(), CLOCK, () -> DEFAULTS);
     second.tickets().createTicket(draft("Other board", "Other description").toBuilder()
         .candidateId(Optional.of(id)).build());
-    when(boards.forBoard(other)).thenReturn(second);
+    when(boards.display(other)).thenAnswer(ignored -> second.display());
     final InMemoryMcp transport = new InMemoryMcp();
     final McpStatelessSyncServer otherServer = transport.start(tools, other);
     try (final McpSyncClient otherClient = transport.client()) {
@@ -176,6 +176,8 @@ class BoardTicketToolsTest extends TicketRepositoryFixture {
     error("search_tickets", Map.of("limit", 101), "INVALID_INPUT");
     error("search_tickets", Map.of("status", "done"), "INVALID_INPUT");
     Files.createDirectories(checkout.resolve(".canai/.ticket-work").resolve(id.value()));
+    // A cold process has no consistent fallback for an interrupted journal.
+    open();
     error("get_ticket", Map.of("id", id.value()), "UNAVAILABLE");
     assertThat(call("search_tickets", Map.of()).get("unavailable").asInt()).isOne();
   }
