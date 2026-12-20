@@ -13,6 +13,7 @@ public enum TicketHook {
   BEGIN_CANCELLATION("Begin cancellation"),
   END_CANCELLATION("End cancellation"),
   BEGIN_MANUAL_TEST("Begin manual test"),
+  VERIFY_REPAIR("Verify build repair"),
   BEGIN_RELEASE_CANDIDATE("Deploy release candidate for acceptance");
 
   private final String label;

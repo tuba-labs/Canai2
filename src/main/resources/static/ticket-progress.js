@@ -1,4 +1,5 @@
 const labels = {
+  REPAIR: "Repairing",
   DESIGN: "Designing",
   IMPLEMENTATION: "Implementing",
   IMPLEMENTATION_RESUME: "Implementing",
@@ -54,3 +55,32 @@ if (tickets.length) {
   document.addEventListener("visibilitychange", refresh);
   setInterval(refresh, 15000);
 }
+
+// Pending repairs have read-only details. Never replay the POST or replace an open history tab.
+const repair = document.querySelector("[data-repair-pending]");
+async function refreshRepair() {
+  if (!document.hidden && !repair.closest("[hidden]")) {
+    try {
+      const result = await fetch(location.pathname, {
+        cache: "no-store", signal: AbortSignal.timeout(8000)
+      });
+      if (result.ok && !result.redirected) {
+        const page = new DOMParser().parseFromString(await result.text(), "text/html");
+        const current = page.getElementById("ticket-repair");
+        if (current && current.dataset.repairPending !== repair.dataset.repairPending) {
+          location.reload();
+          return;
+        }
+        if (current) {
+          repair.querySelector("[role=status]").textContent =
+              current.querySelector("[role=status]").textContent;
+        }
+      }
+    } catch {
+      // Keep the last confirmed state while reconnecting.
+    }
+  }
+  setTimeout(refreshRepair, 5000);
+}
+
+if (repair) setTimeout(refreshRepair, 5000);

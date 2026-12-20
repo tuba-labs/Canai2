@@ -482,6 +482,7 @@ class BoardSettingsControllerTest {
     final String path = BOARD_SETTINGS + "/hooks";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Begin design")))
+        .andExpect(content().string(containsString("Verify build repair")))
         .andExpect(content().string(containsString("value=\"${ticket.id}\"")))
         .andExpect(content().string(not(containsString("value=\"${fullTicket}\""))))
         .andReturn();

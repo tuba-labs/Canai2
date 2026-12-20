@@ -31,6 +31,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Repair(@NonNull String blocker) implements PromptInput {
+  }
+
   record Advice(@NonNull String blocker, @NonNull String message) implements PromptInput {
   }
 

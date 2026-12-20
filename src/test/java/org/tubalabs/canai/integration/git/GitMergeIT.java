@@ -56,6 +56,18 @@ class GitMergeIT {
   }
 
   @Test
+  void preparesMissingMergeOnceWithoutPublishingOrReplacingExistingWork() throws IOException {
+    merges.repairCheckout(board, workspace, refs);
+    assertThat(git(workspace, "rev-parse", "HEAD")).isEqualTo(refs.target());
+    assertThat(git(workspace, "rev-parse", "MERGE_HEAD")).isEqualTo(refs.source());
+    Files.writeString(workspace.resolve("feature.txt"), "Keep my work");
+    assertThatThrownBy(() -> merges.repairCheckout(board, workspace, refs))
+        .isInstanceOf(GitCheckoutException.class);
+    assertThat(workspace.resolve("feature.txt")).hasContent("Keep my work");
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(refs.target());
+  }
+
+  @Test
   void onlyAnOlderTestingBaseCanAuthorizeAutomaticRefresh() {
     final Pin fork = Pin.testing(board, refs.source());
     git(board, "commit", "--allow-empty", "-m", "Independent testing history");

@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Request;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.integration.ai.TokenCharges;
 
@@ -21,6 +22,7 @@ record TicketAiHistory(List<ExchangeView> rows, TicketUsage totals, String cost)
     final List<TicketRunEstimate> runs = prices.estimateRuns(store.prompts().history(id));
     final List<TicketTransitionDbo> changes = store.history().transitions(id);
     final List<TicketCancellationDbo> cancellations = store.cancellations().history(id);
+    final List<TicketRepairDbo> repairs = store.repairs().history(id);
     final List<ExchangeView> rows = new ArrayList<>();
     Optional<TicketRetryDbo> pending = Optional.empty();
     for (final TicketRunEstimate run : runs) {
@@ -33,7 +35,8 @@ record TicketAiHistory(List<ExchangeView> rows, TicketUsage totals, String cost)
           .filter(job -> job.exchange().filter(request.id()::equals).isPresent()).findFirst();
       final ExchangeOutcome outcome = ExchangeOutcome.read(store.prompts(), exchange, cancellation);
       rows.add(new ExchangeView(exchange, outcome, ExchangeCost.from(run),
-          previous.map(TicketRetryDbo::id).orElse(null), retry.orElse(null)));
+          previous.map(TicketRetryDbo::id).orElse(null), retry.orElse(null),
+          repairs.stream().filter(item -> item.id().equals(request.id())).findFirst().orElse(null)));
       if (retry.isPresent() || previous.isPresent()) {
         pending = retry;
       }

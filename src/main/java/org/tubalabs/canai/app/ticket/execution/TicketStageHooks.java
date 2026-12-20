@@ -63,6 +63,30 @@ class TicketStageHooks {
     }
   }
 
+  Hook verifier(TicketExecution execution) throws IOException {
+    final Hook verifier = commands.load(execution.board()).commands().get(TicketHook.VERIFY_REPAIR);
+    return Optional.ofNullable(verifier)
+        .filter(Hook::enabled).orElseThrow(() -> new RepairStopped(
+            "Build check unavailable. Enable Verify build repair in Stage hooks or choose Rework."));
+  }
+
+  void verifyRepair(TicketExecution execution, Hook configured, PromptWork work, Path workspace)
+      throws IOException, InterruptedException {
+    if (!configured.equals(verifier(execution))) {
+      throw new RepairStopped("The build check changed. Review Stage hooks before retrying.");
+    }
+    final HookCommand command = new HookCommand(configured.command());
+    final long version = execution.ticket().version();
+    final Path log = claim(execution, TicketHook.VERIFY_REPAIR, version);
+    final ProcessBuilder builder = command.process(values(execution, work, command.variables()))
+        .directory(workspace.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+    execute(execution, builder, settings.hookTimeout()).ifPresent(reason -> {
+      report(execution, TicketHook.VERIFY_REPAIR, version, reason);
+      throw new RepairStopped("Build verification failed. " + reason
+          + " Changes retained. Review the build log and choose Rework.");
+    });
+  }
+
   private void report(TicketExecution execution, TicketHook hook, long version, String reason) {
     problems.record(execution.board(), new HookProblemDbo(execution.id(), hook, version,
         Instant.now().toEpochMilli(), reason));

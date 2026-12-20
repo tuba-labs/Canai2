@@ -44,6 +44,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
+import org.tubalabs.canai.http.TicketRepairView;
 import org.tubalabs.canai.http.knowledge.ReviewPage;
 
 @Component
@@ -128,6 +129,7 @@ class TicketDetailPage {
   record Feedback(Round current, List<Round> previous, TicketInvalidReplyView invalidReply,
                   TicketAttentionView attention, TicketCancellationView cancellation,
                   UUID executionError, String workFailure, TicketExplanation diagnostic,
+                  TicketRepairView repair,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
@@ -158,6 +160,7 @@ class TicketDetailPage {
       final String stage = displayStage(ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
           invalid, attention, cancellation, executionError.orElse(null), workFailure, diagnostic,
+          TicketRepairView.read(store, ticket.metadata()),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage,

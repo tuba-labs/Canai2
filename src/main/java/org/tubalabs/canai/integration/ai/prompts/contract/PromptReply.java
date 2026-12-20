@@ -26,6 +26,16 @@ public sealed interface PromptReply {
   record Fact(String fact) implements PromptReply {
   }
 
+  record Repair(String operation, String summary, List<Replacement> replacements)
+      implements PromptReply {
+    public Repair {
+      replacements = List.copyOf(replacements);
+    }
+  }
+
+  record Replacement(String path, String before, String after) {
+  }
+
   record Answer(String answer) implements PromptReply {
   }
 

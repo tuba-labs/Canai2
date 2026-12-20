@@ -16,6 +16,19 @@ public interface GitTicketWorkspace {
 
   List<Pin> pins(Path board, Path directory, String branch, Optional<String> reworkSource);
 
+  /** Restore a missing local base only from the board's durable ticket pin. */
+  void restoreBase(Path board, Path directory, String branch);
+
+  /** Verify the exact checkout and any pending rework merge, without publishing it. */
+  void verifyRepair(Path board, Checkout checkout);
+
+  /** Snapshot the index so the verifier cannot silently change the prepared merge. */
+  String repairIndex(Path directory);
+
+  void requireTicketSource(Checkout checkout, String path);
+
+  void verifyEdits(Path directory, List<String> expected);
+
   Optional<String> refreshBlocker(Path directory);
 
   void recoverRefresh(Path board, Path directory, String branch, Refresh interrupted);

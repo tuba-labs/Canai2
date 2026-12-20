@@ -171,6 +171,8 @@ class BoardController {
         }
       }
     }
+    model.addAttribute("ticketRepairs", cards.stream().collect(Collectors.toMap(
+        card -> card.ticket().id(), BoardCard::repair)));
     model.addAttribute("ticketAttention", attention);
     model.addAttribute("dependencyBlocks", waiting);
     model.addAttribute("prerequisiteTitles", titles);

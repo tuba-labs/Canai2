@@ -68,9 +68,10 @@ class BoardTicketQueue {
       final boolean availableBranches = !checkBranches || readiness.canAttempt(board, now);
       final DependencyGate.Snapshot snapshot = dependencies.snapshot(board, store);
       return waiting.stream()
-          .filter(ticket -> availableBranches || !TicketWorkEligibility.needsWorkspace(ticket))
           .flatMap(ticket -> inspect(board, store, ticket, now, cutoff, available).stream())
-          .filter(candidate -> eligible(snapshot, candidate))
+          .filter(candidate -> candidate.repair() || (availableBranches
+              || !TicketWorkEligibility.needsWorkspace(candidate.ticket()))
+              && eligible(snapshot, candidate))
           .toList();
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not scan board {} for ticket work", board.id(), e);
@@ -121,6 +122,12 @@ class BoardTicketQueue {
       }
       return Optional.of(new TicketWorkCandidate(board, store, ticket, Tier.TODO, cutoff,
           Instant.MAX));
+    }
+    // Even if prerequisites changed, close the request under a lease. The repair worker
+    // checks dependencies before invoking the agent, applying its proposal and resuming.
+    if (store.repairs().pending(id).isPresent()) {
+      return Optional.of(new TicketWorkCandidate(board, store, ticket, Tier.NEEDS_INPUT,
+          cutoff, Instant.MAX, true));
     }
     final Optional<Readiness> readiness = runningReadiness(board, store, ticket, available);
     if (readiness.isEmpty()) {

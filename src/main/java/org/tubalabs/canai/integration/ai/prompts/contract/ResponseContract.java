@@ -80,6 +80,7 @@ public final class ResponseContract {
         case IMPLEMENTATION -> PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
         case CANCEL -> PromptReply.Cancellation.class;
+        case REPAIR -> PromptReply.Repair.class;
         case RELEASE_CANDIDATE -> PromptReply.ReleaseCandidate.class;
       };
     };

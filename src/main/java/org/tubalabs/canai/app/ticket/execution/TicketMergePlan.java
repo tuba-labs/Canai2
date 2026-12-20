@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
@@ -48,6 +49,16 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     execution.owned(() -> execution.store().merges().edit(ticket.id(), merge.id(),
         saved -> saved.toBuilder().inputs(Optional.of(refs)).verified(Optional.empty()).build()));
     return refs;
+  }
+
+  Path workspace(Path root, MergeRefs refs, boolean revert) {
+    // A corrected source must never reuse the failed merge directory for the same target.
+    final Path attempt = checkpoint().reworkExchange()
+        .map(id -> root.resolve("rework-" + id))
+        .orElseGet(() -> execution.store().refreshes().history(execution.id()).reversed().stream()
+            .filter(item -> item.outcome() == Outcome.RESTARTED).findFirst()
+            .map(item -> root.resolve("refreshed-" + item.id())).orElse(root));
+    return attempt.resolve((revert ? "revert-" : "merge-") + refs.target());
   }
 
   List<String> reverts(TicketDbo ticket) {

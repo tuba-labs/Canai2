@@ -17,6 +17,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition repairPrompt() {
+    return new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR);
+  }
+
+  @Bean
   PromptDefinition factRewritePrompt() {
     return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
   }

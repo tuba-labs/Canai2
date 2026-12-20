@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +27,48 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Refresh;
 class GitTicketWorkspaceIT {
   @TempDir
   Path temporary;
+
+  @Test
+  void repairsOnlyTheMissingTicketBaseAndVerifiesTheReworkedTree() throws IOException {
+    final Path board = repository("repair");
+    git(board, "config", "user.email", "tester@example.invalid");
+    git(board, "config", "user.name", "Tester");
+    final Path directory = temporary.resolve("workspace");
+    final String branch = "canai/CA-261220-ABC234";
+    final String base = git(board, "rev-parse", "HEAD");
+    final GitTicketWorkspace workspace = new GitTicketCli();
+    final Checkout original = workspace.open(board, directory, branch, base, true);
+    git(directory, "update-ref", "-d", GitTicketCli.BASE);
+    assertThatThrownBy(() -> workspace.verifyRepair(board, original))
+        .isInstanceOf(GitCheckoutException.class);
+    workspace.restoreBase(board, directory, branch);
+    workspace.verifyRepair(board, original);
+    assertThatThrownBy(() -> workspace.restoreBase(board, directory, branch))
+        .isInstanceOf(GitCheckoutException.class);
+    final Path source = Files.createDirectories(directory.resolve("src")).resolve("Region.java");
+    Files.writeString(source, "String oldName;");
+    final String head = workspace.publish(board, original, "Region");
+    final Checkout saved = workspace.open(board, directory, branch, base, false);
+    Files.writeString(board.resolve("other"), "Testing");
+    git(board, "add", ".");
+    git(board, "commit", "-m", "Testing");
+    final String testing = git(board, "rev-parse", "HEAD");
+    final Checkout rework = workspace.rework(board, saved,
+        new MergeRefs(branch, head, "test", testing, Optional.empty()), testing);
+    final String tree = workspace.repairIndex(directory);
+    workspace.verifyRepair(board, rework);
+    workspace.requireTicketSource(rework, "src/Region.java");
+    assertThatThrownBy(() -> workspace.requireTicketSource(rework, "other"))
+        .isInstanceOf(GitCheckoutException.class);
+    Files.writeString(source, "String region;");
+    workspace.verifyEdits(directory, List.of("src/Region.java"));
+    workspace.verifyRepair(board, rework);
+    assertThat(workspace.repairIndex(directory)).isEqualTo(tree);
+    Files.writeString(directory.resolve("unrelated"), "Keep me");
+    assertThatThrownBy(() -> workspace.verifyEdits(directory, List.of("src/Region.java")))
+        .isInstanceOf(GitCheckoutException.class);
+    assertThat(git(board, "rev-parse", "HEAD")).isEqualTo(testing);
+  }
 
   @Test
   void refreshPreservesCommittedWorkAndRefusesDirtyWork() throws IOException {

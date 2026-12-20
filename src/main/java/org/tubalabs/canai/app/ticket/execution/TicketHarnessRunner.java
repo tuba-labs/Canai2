@@ -27,7 +27,9 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @Component
@@ -58,6 +60,9 @@ public class TicketHarnessRunner {
       Access access, Path workspace,
       BiConsumer<TicketPromptResponseDbo, Optional<HarnessFailure>> record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
+    if (request.type() == PromptType.REPAIR && access != Access.READ_ONLY) {
+      throw new AgentException("Repairs require a read-only harness.");
+    }
     final HarnessResult result;
     Optional<RunTiming> timing = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
@@ -96,11 +101,29 @@ public class TicketHarnessRunner {
       }
       throw e;
     }
+    final String message = prompt.type() == PromptType.REPAIR
+        ? repairResponse(prompt, result.response()) : result.response();
     sessions.record(board.id(), request, result);
     record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
-        result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
+        message, OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
         result.threadId().map(UUID::toString), timing), Optional.empty());
-    return prompt.validateReply(result.response());
+    return prompt.validateReply(message);
+  }
+
+  private static String repairResponse(RenderedPrompt prompt, String message) {
+    try {
+      final PromptReply.Repair plan = (PromptReply.Repair) prompt.validateReply(message);
+      if (plan.summary().equals(RepairEvidence.safe(plan.summary()))
+          && plan.replacements().stream().allMatch(edit ->
+              edit.before().equals(RepairEvidence.safe(edit.before()))
+                  && edit.after().equals(RepairEvidence.safe(edit.after()))
+                  && edit.path().equals(RepairEvidence.safe(edit.path())))) {
+        return message;
+      }
+      return "Sensitive repair response withheld.";
+    } catch (final InvalidPromptReplyException invalid) {
+      return "Invalid repair response withheld.";
+    }
   }
 
   static TicketPromptResponseDbo failed(TicketPromptRequestDbo request, String message) {

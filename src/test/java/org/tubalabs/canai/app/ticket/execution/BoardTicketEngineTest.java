@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -78,6 +79,7 @@ import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origi
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -113,6 +115,7 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
+import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -223,6 +226,7 @@ class BoardTicketEngineTest {
         new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class));
     final PromptCatalog catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
+        new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR),
         new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN),
         new PromptDefinition(PromptType.MERGE, ReplyKind.MERGE),
         new PromptDefinition(PromptType.MERGE_RESUME, ReplyKind.MERGE),
@@ -266,7 +270,9 @@ class BoardTicketEngineTest {
         new TicketIntegration(boards, settings, merges, attempts, history, hooks, runtime,
             knowledge, dependencies),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
-        new TicketWorkspace(runtime, git, attempts), dependencies);
+        new TicketWorkspace(runtime, git, attempts), dependencies,
+        new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
+            new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)));
     queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
         dependencies);
   }
@@ -1312,6 +1318,240 @@ class BoardTicketEngineTest {
       return new Checkout(checkout.directory(), checkout.branch(), SOURCE, BASE,
           Optional.of(target));
     });
+  }
+
+  @Test
+  void repairRequiresTheFailedEngineToRespondAndTheCheckoutToMatch() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final HarnessRun failed = mock(HarnessRun.class);
+    when(failed.completion()).thenReturn(CompletableFuture.failedFuture(
+        new AgentExitException(17, "RAW_LOG secret=private")));
+    when(harness.start(any())).thenReturn(failed, completed("""
+        {"operation":"EXECUTION","summary":"The engine responds again.","replacements":[]}
+        """));
+    run(next(""));
+    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+        .resolve(id.value()).resolve("workspace/.git"));
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
+    store.repairs().queue(id, store.metadata(id).version(), blocker);
+    run(next(""));
+    final TicketRepairDbo attempt = store.repairs().history(id).getFirst();
+    assertThat(attempt.result()).contains("Engine responded");
+    assertThat(store.prompts().find(id, attempt.id()).orElseThrow().message())
+        .contains("HARNESS_EXIT_FAILED", "17").doesNotContain("RAW_LOG", "secret=private");
+    verify(git).verifyRepair(any(), any());
+    assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(blocker);
+  }
+
+  @Test
+  void repairRecreatesAMissingMergeCheckoutAndQueuesNormalVerification() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    doThrow(GitFailure.MERGE_CHECKOUT_FAILED.failure()).doNothing().when(merges)
+        .open(any(), any(), any());
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed("""
+        {"operation":"MERGE","summary":"Prepare the missing merge checkout.","replacements":[]}
+        """), completed(MERGED));
+    run(next(""));
+    Files.createDirectories(home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+        .resolve(id.value()).resolve("workspace/.git"));
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
+    store.repairs().queue(id, store.metadata(id).version(), blocker);
+    run(next(""));
+    verify(merges).repairCheckout(any(), any(), any());
+    verify(merges, never()).publish(any(), any(), any(), any());
+    assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(blocker);
+    run(next(""));
+    verify(merges).verify(any(), any(), any(), any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void rejectsRepairOfAnInterviewAndStopsOnUnexpectedAuthority() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = checkoutFailure(store);
+    final UUID failure = store.blocker(id).orElseThrow().reference();
+    when(harness.start(any())).thenReturn(completed("""
+        {"operation":"BUILD","summary":"Change code instead.",
+         "replacements":[{"path":"../other","before":"a","after":"b"}]}
+        """), completed(QUESTION));
+    store.repairs().queue(id, store.metadata(id).version(), failure);
+    run(next(""));
+    assertThat(store.repairs().history(id).getFirst().result()).contains("outside");
+    verify(git, never()).open(any(), any(), anyString(), anyString(), eq(false));
+    store.retryExecution(id, store.metadata(id).version(), failure);
+    run(next(""));
+    final UUID question = store.input().current(id).orElseThrow().id();
+    assertThatThrownBy(() -> store.repairs().queue(id, store.metadata(id).version(), question))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> store.repairs().queue(id, store.metadata(id).version(), failure))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.input().current(id).orElseThrow().readyToResume()).isFalse();
+    assertThat(eligible()).isEmpty();
+  }
+
+  @Test
+  void repairChecksTheCheckoutAndResumesOnlyOnce() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = checkoutFailure(store);
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
+    final long version = store.metadata(id).version();
+    assertThatThrownBy(() -> store.repairs().queue(id, version - 1, blocker))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> store.repairs().queue(id, version, UUID.randomUUID()))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.repairs().history(id)).isEmpty();
+    store.repairs().queue(id, version, blocker);
+    assertThatThrownBy(() -> store.repairs().queue(id, version, blocker))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThatThrownBy(() -> store.retryExecution(id, store.metadata(id).version(), blocker))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    final TicketWorkCandidate queued = next("");
+    final TicketLeaseDbo lease = workflow.claim(queued, UUID.randomUUID()).orElseThrow();
+    assertThat(workflow.claim(queued, UUID.randomUUID())).isEmpty();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.access()).isEqualTo(Access.READ_ONLY);
+      assertThat(request.prompt()).contains("CHECKOUT_CREATE_FAILED", blocker.toString(),
+          "Region", BASE, "[redacted]").doesNotContain("private-token", "environment-value");
+      assertThat(store.repairs().pending(id).orElseThrow().state())
+          .isEqualTo(TicketRepairDbo.State.RUNNING);
+      assertThat(store.prompts().history(id).getLast().request().type()).isEqualTo(PromptType.REPAIR);
+      return completed("""
+          {"operation":"CHECKOUT","summary":"Reopen the workspace.","replacements":[]}
+          """);
+    }).thenReturn(completed(EMPTY), completed(MERGED));
+    workflow.run(new TicketExecution(board, store, lease), queued.ticket());
+    store.leases().release(lease);
+    assertThat(workflow.claim(queued, UUID.randomUUID())).isEmpty();
+    assertThat(store.repairs().history(id)).singleElement().satisfies(attempt -> {
+      assertThat(attempt.state()).isEqualTo(TicketRepairDbo.State.VERIFIED);
+      assertThat(attempt.result()).contains("Verified branch", BASE);
+      assertThat(store.promptResponses().find(id, attempt.id())).isPresent();
+    });
+    assertThat(store.currentRetry(id).orElseThrow().id()).isEqualTo(blocker);
+    verify(git).verifyRepair(any(), any());
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(eligible()).isEmpty();
+    verify(harness, times(3)).start(any());
+  }
+
+  private TicketId checkoutFailure(TicketGitRepoStorage store) throws IOException {
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Region",
+        "password=private-token\nCANAI_HOME=environment-value", TicketPriority.HIGH, true,
+        ENGINE, ENGINE).toBuilder().skipDesign(true).build()).id();
+    doThrow(GitFailure.CHECKOUT_CREATE_FAILED.failure()).when(git)
+        .open(any(), any(), anyString(), anyString(), eq(true));
+    run(next(""));
+    return id;
+  }
+
+  @Test
+  void unsuccessfulVerificationRetainsTheBlockerAndFeedsTheNextExplicitAttempt()
+      throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = checkoutFailure(store);
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
+    doAnswer(call -> {
+      final Path path = call.getArgument(1);
+      Files.createDirectories(path.resolve(".git"));
+      return new Checkout(path, call.getArgument(2), BASE, BASE);
+    }).when(git).open(any(), any(), anyString(), anyString(), eq(false));
+    doThrow(GitFailure.BASE_CHANGED.failure()).when(git).verifyRepair(any(), any());
+    when(harness.start(any())).thenReturn(completed("""
+        {"operation":"CHECKOUT","summary":"Everything fixed.","replacements":[]}
+        """), completed("""
+        {"operation":"STOP","summary":"password=private-token","replacements":[]}
+        """));
+    for (int i = 0; i < 2; i++) {
+      store.repairs().queue(id, store.metadata(id).version(), blocker);
+      run(next(""));
+      assertThat(store.blocker(id).orElseThrow().reference()).isEqualTo(blocker);
+      assertThat(store.metadata(id).ready()).isFalse();
+      assertThat(eligible()).isEmpty();
+    }
+    final TicketRepairDbo latest = store.repairs().history(id).getLast();
+    assertThat(store.prompts().find(id, latest.id()).orElseThrow().message())
+        .contains("Prior repair", "Git could not verify").doesNotContain("private-token");
+    assertThat(store.promptResponses().find(id, latest.id()).orElseThrow().message())
+        .contains("withheld").doesNotContain("private-token");
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void recoveryOfAnInterruptedRepairNeverInvokesTheHarnessAgain() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = checkoutFailure(store);
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
+    store.repairs().queue(id, store.metadata(id).version(), blocker);
+    final TicketWorkCandidate queued = next("");
+    final TicketLeaseDbo lease = workflow.claim(queued, UUID.randomUUID()).orElseThrow();
+    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.REPAIR,
+        new PromptInput.Repair("Interrupted request"));
+    store.repairs().start(lease, store.repairs().pending(id).orElseThrow(), prompt, ENGINE);
+    final TicketWorkCandidate recovery = queue.scan(settings.loadScheduling(),
+        Instant.now().plusSeconds(600), key -> false).getFirst();
+    run(recovery);
+    assertThat(store.repairs().history(id).getFirst().result()).contains("interrupted");
+    assertThat(store.blocker(id).orElseThrow().reference()).isEqualTo(blocker);
+    assertThat(eligible()).isEmpty();
+    verify(harness, never()).start(any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void buildRepairRequiresIndependentSuccessfulCheckBeforeRework(boolean passes)
+      throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String repair = """
+        {"operation":"BUILD","summary":"Use the current field name.",
+         "replacements":[{"path":"src/Region.java","before":"oldName","after":"region"}]}
+        """;
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(BUILD_CONFLICT),
+        completed(EMPTY), completed(BUILD_CONFLICT), completed(repair), completed(EMPTY),
+        completed(MERGED));
+    prepareRework(BASE);
+    run(next(""));
+    run(next(""));
+    final UUID blocker = store.blocker(id).orElseThrow().reference();
+    final Path directory = home.resolve(CanaiDirectory.NAME).resolve("runs/one")
+        .resolve(id.value()).resolve("workspace");
+    Files.createDirectories(directory.resolve(".git"));
+    final Path file = Files.createDirectories(directory.resolve("src")).resolve("Region.java");
+    Files.writeString(file, "String oldName;");
+    doReturn(new Checkout(directory, TicketBranchName.forTicket(store.metadata(id)), SOURCE, BASE))
+        .when(git).open(any(), any(), anyString(), anyString(), eq(false));
+    when(git.repairIndex(directory)).thenReturn(HEAD);
+    doReturn(new Hook(true, "trusted-check")).when(hooks).verifier(any());
+    doAnswer(call -> {
+      assertThat(file).hasContent("String region;");
+      if (!passes) {
+        throw new RepairStopped("Build verification failed. Choose Rework.");
+      }
+      return null;
+    }).when(hooks).verifyRepair(any(), any(), any(), eq(directory));
+    store.repairs().queue(id, store.metadata(id).version(), blocker);
+    run(next(""));
+    final TicketRepairDbo attempt = store.repairs().history(id).getFirst();
+    assertThat(store.prompts().find(id, attempt.id()).orElseThrow().message())
+        .contains("Duplicate field.", "BUILD_CONFLICT");
+    assertThat(file).hasContent("String region;");
+    verify(hooks).verifyRepair(any(), any(), any(), eq(directory));
+    verify(merges, never()).publish(any(), any(), any(), any());
+    if (passes) {
+      assertThat(attempt.state()).isEqualTo(TicketRepairDbo.State.VERIFIED);
+      assertThat(store.metadata(id).ticketSubState())
+          .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+      run(next(""));
+      assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    } else {
+      assertThat(attempt.state()).isEqualTo(TicketRepairDbo.State.FAILED);
+      assertThat(store.blocker(id).orElseThrow().reference()).isEqualTo(blocker);
+      assertThat(eligible()).isEmpty();
+    }
   }
 
   @Test
