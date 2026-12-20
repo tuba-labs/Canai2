@@ -1,0 +1,19 @@
+id: "5900d5b0-2040-345b-95ad-4cf45318b4bb"
+sequence: 34
+ticket: "CA-261219-XHEXCL"
+proposal: !<create>
+  filename: "825e1ea9-2421-3e2e-92a0-6e7f4ef36201.md"
+  categories:
+  - "workflow"
+  content: "Allow plaintext delivery only to explicitly permitted rooms. Once Canai\
+    \ observes room encryption, refuse plaintext even if encryption state later disappears.\
+    \ In encrypted rooms, require verified fingerprints for joined recipient devices.\
+    \ Report missing keys and unresolved trust in Problems so operators can restore\
+    \ delivery without exposing message content."
+origin:
+  ticketId: "CA-261219-XHEXCL"
+  exchange: "e0971ae1-fbb8-4027-aa7e-35c1e4fcb50f"
+  source: "94f3de234b9433672639e0efed8a874ed30ea8bb"
+summary: "Require explicit permission for plaintext Matrix notifications and verified\
+  \ recipient devices for encrypted delivery."
+entryId: "4e9e0c64-823b-3091-a3cc-279f78cd571a"

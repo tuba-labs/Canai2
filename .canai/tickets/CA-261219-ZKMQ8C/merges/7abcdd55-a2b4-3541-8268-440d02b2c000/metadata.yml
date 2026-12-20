@@ -1,0 +1,11 @@
+ticketId: "CA-261219-ZKMQ8C"
+id: "7abcdd55-a2b4-3541-8268-440d02b2c000"
+source: "c008aa4562c10afbe4d27914e595d3735b669c33"
+inputs:
+  sourceBranch: "canai/CA-261219-ZKMQ8C"
+  source: "c008aa4562c10afbe4d27914e595d3735b669c33"
+  targetBranch: "test"
+  target: "144d1b0c50c8614c55443ff6625ddbdb9d1ebbf7"
+reworkExchange: "f0f8336d-73d3-4537-85cb-1921a44fe850"
+knowledgeExchange: "9d8f04fd-c9d8-4d5f-94f5-2fecaf5cf612"
+reportExchange: "9d8f04fd-c9d8-4d5f-94f5-2fecaf5cf612"

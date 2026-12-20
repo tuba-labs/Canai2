@@ -1,9 +1,8 @@
 id: "CA-261219-XHEXCL"
-version: 7
+version: 8
 title: "Deliver Canai alerts and encrypted blog announcements to custom Matrix homeservers"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T23:42:41.0971254Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

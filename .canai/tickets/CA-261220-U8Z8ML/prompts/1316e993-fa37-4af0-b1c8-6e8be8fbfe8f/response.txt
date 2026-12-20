@@ -1,0 +1,27 @@
+{
+  "outcome": "implemented",
+  "summary": "Running tickets with actionable checkout or dependency blockers now appear once in Needs input and retain their workflow step. Board polling updates placement and recovery controls when prerequisite or workspace evidence changes. Refresh submissions recheck the displayed evidence, ticket version and workspace safety. Initial workflow and controller suites passed all 94 tests. Final focused verification passed all 56 tests, including six Git workspace scenarios. Checkstyle reported zero violations. Chrome checks passed at 1366px and 360px. Changes remain on the ticket branch for Canai to commit.",
+  "report": {
+    "paragraphs": [
+      "Open Needs input to find running tickets that require intervention. The card identifies the affected prerequisite, explains what happened and shows the outcome of any relevant checkout refresh. Select Review dependency to open the same explanation in ticket details.",
+      "When recovery is safe, select Refresh from testing directly on the card or in ticket details. If the checkout needs attention first, follow the displayed instruction. The board updates automatically when the blocker clears."
+    ],
+    "images": [
+      {
+        "file": "checkout-attention.png",
+        "alt": "Needs input card identifying the prerequisite, explaining a failed automatic refresh and offering Refresh from testing and Review dependency."
+      }
+    ]
+  },
+  "proposedProductKnowledge": [
+    {
+      "operation": "update",
+      "entryId": "39688751-9c4e-3438-b0da-6f0b36c8c784",
+      "summary": "Verified prerequisites govern scheduling and dependency attention",
+      "content": "Depends on records direct prerequisites. A Ready ticket waits in To do without occupying a worker until every prerequisite has a verified change present on testing. Completion alone is insufficient. Failure, cancellation, rework or reversal blocks dependent work and displays recovery guidance. Independent tickets remain eligible. A running ticket moves to Needs input when a prerequisite or checkout requires human intervention, retaining its workflow step. Ordinary dependency waits and available automatic recovery stay in their normal board position. The board follows changes in dependency evidence and offers Refresh from testing when safe.",
+      "addCategories": [],
+      "removeCategories": []
+    }
+  ],
+  "lessons": []
+}

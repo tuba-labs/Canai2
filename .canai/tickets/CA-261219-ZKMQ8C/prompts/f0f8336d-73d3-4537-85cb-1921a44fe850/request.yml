@@ -1,0 +1,10 @@
+ticketId: "CA-261219-ZKMQ8C"
+id: "f0f8336d-73d3-4537-85cb-1921a44fe850"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T03:09:29.4982636Z"
+contextRevision: "2becb30346abe4582c638ff7b983b91c5e46c77b"

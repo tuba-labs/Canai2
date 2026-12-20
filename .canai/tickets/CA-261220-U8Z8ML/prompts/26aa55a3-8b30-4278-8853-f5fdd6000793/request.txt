@@ -1,0 +1,190 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Blocking questions
+When returning needs_input, prepare one ordered round within the current workflow invocation.
+Make each question independently understandable and answerable. In each question's Markdown
+text, explain the decision needed, why it matters and the relevant context. Where applicable,
+present meaningful alternatives with their trade-offs. Recommend an option and briefly explain
+the reasoning when the available evidence supports that choice. If the decision depends on an
+unknown user preference, explain that dependency and how it affects the alternatives without
+asserting an unsupported recommendation.
+Include recommendations in the question text and leave the final decision to the user.
+Do not populate or submit answers on the user's behalf.
+Return the questions in the existing questions array and end the invocation.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+
+Follow repository verification requirements and explicit user requests. For a clean merge with no intervening testing changes, reuse successful implementation checks when the tested revision and scope cover the merged content. If evidence is missing or inapplicable, run focused checks for the affected behavior.
+
+When testing has advanced, inspect the combined changes even if Git reports no conflicts. Compile the combined code where applicable and run relevant focused tests. After conflict resolution, run unit tests and automated integration scenarios that cover the resolution. Use lightweight checks for presentation-only changes. Run the full suite when interactions are broad or uncertain. Skip manual integration tests unless the repository or user explicitly requires them.
+
+In summary (or progress for an incomplete merge), distinguish checks run and their results from reused evidence. State why that evidence applies and identify remaining verification gaps.
+
+Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261220-U8Z8ML"
+title: "Show running tickets that require human intervention in Needs input"
+description: |-
+  ## Problem
+
+  A ticket can remain in In progress indefinitely even when the scheduler refuses to process it and a person must intervene. BoardController currently collects dependency decisions separately from the attention information used to populate Needs input. This can result in a misleading waiting-for-worker label alongside a blocking checkout warning.
+
+  ## Required behavior
+
+  Use the existing derived Needs input column for running tickets that cannot continue without human intervention. Include unresolved checkout and dependency problems, unsafe recovery conditions, failed refreshes and exhausted automatic recovery attempts.
+
+  Keep the underlying RUNNING status and workflow step intact. Distinguish actionable blockers from ordinary dependency waiting, active processing, available automatic recovery and normal worker or resource queues.
+
+  Show a concise explanation on the board card and ticket details, identifying the affected prerequisite where applicable. Clearly communicate what happened, whether automatic recovery was attempted and what the user can do next. Offer Refresh from testing directly when it is applicable and safe. Preserve existing interview, error, advice and cancellation controls where available.
+
+  Keep board placement, displayed progress, worker counts and available actions consistent as blockers appear or disappear. Revalidate actions against current ticket and workspace state. Account for dependency changes that occur without a ticket metadata update.
+
+  Use the existing board presentation and attention conventions. Keep controls accessible and usable on narrow screens. No new persisted lifecycle status is required.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261220-U8Z8ML"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.2-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.2-astra"
+  effort: null
+categories:
+- "Board layout"
+- "workflow"
+testableGoals:
+- "A running ticket requiring manual checkout recovery appears exactly once in Needs input and disappears from In progress."
+- "The ticket retains its RUNNING status and current workflow step while awaiting intervention."
+- "The board card and ticket details explain the same blocker, identify the relevant prerequisite and show the outcome of any attempted automatic recovery."
+- "Refresh from testing is available when applicable and cannot start an unsafe, duplicate or outdated recovery operation."
+- "A Ready ticket waiting for an ordinary prerequisite remains in To do with its existing prerequisite information."
+- "Tickets waiting for workers, resources or safe automatic recovery are not incorrectly classified as requiring human input."
+- "Resolving the blocker returns the ticket to the appropriate board position without requiring a manual page reload or an unrelated ticket edit."
+- "Board polling updates placement and available actions when dependency evidence changes without a ticket metadata change."
+- "Existing interviews, invalid replies, execution failures and cancellation failures retain their current attention controls and remain accessible on desktop and narrow screens."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts:
+  - id: "81eb7df8-ccbb-360a-87c8-4ff006bab072"
+    content: "Restart blocks new ticket runs on all boards. New AI requests pause for deployment once workers finish. Writes continue until AI drains. Pages keep drafts and auto-reconnect without replaying writes."
+  - id: "72c6adfd-f4ca-31b8-993e-89d7a16b5b80"
+    content: "Canai defaults to 1 lease per instance. Agents queue heavy work FIFO. Light work overlaps. Raises admit now, cuts spare holders. Waits use slots. Boards show global rank, tickets intact."
+  references:
+  - id: "a7b4c46c-3fc3-3aed-8ed0-24918e011544"
+    summary: "MCP installation status describes repository configuration independently of client authentication."
+  - id: "39688751-9c4e-3438-b0da-6f0b36c8c784"
+    summary: "Ready tickets wait for verified prerequisites"
+  - id: "717bafe7-4627-34bb-a1cb-7add34e9dd71"
+    summary: "Distinguish worker queues from resource waits on the board"
+  - id: "78bab869-9618-31f6-b9c7-4699196ea14a"
+    summary: "Allow one automatic build-conflict recovery before first testing publication"
+lessons:
+  references:
+  - id: "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4"
+    summary: "Distinguish rejected conversation setup from uncertain model submission."
+  - id: "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f"
+    summary: "Verify local conversation ownership independently of imported ticket history."
+  - id: "cba8a2b6-0a49-35d4-b3b2-f7f2e857d87a"
+    summary: "Test Discord rate limits across both bot credentials and channel boundaries."
+  - id: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+    summary: "Preserve usable widths when moving CSS limits to page containers"
+  - id: "cfd3ceec-f0b4-31b7-be64-c358b7cfcc86"
+    summary: "Test mixed pricing histories using the same model and identical usage."
+  - id: "d07b7425-756f-3b47-8537-a3321f21f1a4"
+    summary: "Test Slack transport failures separately from API-level errors and missing thread parents."
+  - id: "f106d4ef-0204-3a1c-93d5-2cfa5e7bbe88"
+    summary: "Keep bulk action dialogs stable across board refreshes"
+  - id: "ff411cf3-f1fd-3d21-b11e-df64785f520d"
+    summary: "Prepare browser audio before acquiring the cross-tab playback lock."
+  - id: "135dba29-601c-3344-a53e-409861c3e327"
+    summary: "Check ticket display loader coverage against all declared document beans."
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Separate Codex turn consumption from context occupancy and post-compaction estimates."
+  - id: "26c845ea-0e26-3033-adf0-e09ca9aafbb3"
+    summary: "Refresh time-dependent board labels on unchanged polls"
+  - id: "2a6363bb-325e-3c4f-99ef-c0f6ad1857c2"
+    summary: "Observe resource lease occupancy without draining the scheduling queue."
+  - id: "30851304-f727-324d-96ce-c2ec43a36bb0"
+    summary: "Initialize persistent runtime services on ownership acquisition and refresh caches on reacquisition."
+  - id: "30ffa873-b28c-3752-965e-9895eacefda1"
+    summary: "Measure MCP calls around SDK dispatch to include schema-validation failures."
+  - id: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+    summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps coincide"
+  - id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+    summary: "Read existing ticket evidence before opening the write journal"
+  - id: "4848e479-6bf7-3f7c-86df-bba2ad18abf5"
+    summary: "Test cost rounding with component amounts whose rounded sum differs from the rounded total."
+  - id: "58529c6d-7bb5-3179-8350-2c42b0758ac2"
+    summary: "Preserve Matrix transaction scope across uncertain sends and parent changes."
+  - id: "5c123637-b483-3a9f-9193-463dba127e0f"
+    summary: "Distinguish overlapping Git edits from prerequisite rollback during replay"
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "643c2d6a-767b-3fc2-b937-f304499e5e64"
+    summary: "Verify deployed article revisions before announcing publication"
+  - id: "6901cca4-8b40-336a-aff4-a851aa31c592"
+    summary: "Resolve cancellation failures before ordinary execution blockers"
+  - id: "6917735c-d741-3e71-bd3a-0846929c61d0"
+    summary: "Recover uncertain publication acknowledgements before retrying delivery"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6c5a44ab-6685-3362-861b-d4ee83fab2bd"
+    summary: "Avoid form control names that shadow browser form properties"
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "1 hour"
+lastEditedAgo: "3 seconds"
+
+operation:
+  progress: null
+  sourceRef: "92e90652608cc97cd6702f0222b8aa6ad5dc9a98"
+  targetRef: "144d1b0c50c8614c55443ff6625ddbdb9d1ebbf7"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+

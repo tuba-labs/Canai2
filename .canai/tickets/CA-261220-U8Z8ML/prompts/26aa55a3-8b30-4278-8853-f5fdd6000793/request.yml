@@ -1,0 +1,10 @@
+ticketId: "CA-261220-U8Z8ML"
+id: "26aa55a3-8b30-4278-8853-f5fdd6000793"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T03:11:18.8795845Z"
+contextRevision: "2becb30346abe4582c638ff7b983b91c5e46c77b"

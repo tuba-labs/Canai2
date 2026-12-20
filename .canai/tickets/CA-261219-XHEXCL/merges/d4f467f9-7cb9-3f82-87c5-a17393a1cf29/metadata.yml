@@ -1,0 +1,11 @@
+ticketId: "CA-261219-XHEXCL"
+id: "d4f467f9-7cb9-3f82-87c5-a17393a1cf29"
+source: "94f3de234b9433672639e0efed8a874ed30ea8bb"
+inputs:
+  sourceBranch: "canai/CA-261219-XHEXCL"
+  source: "94f3de234b9433672639e0efed8a874ed30ea8bb"
+  targetBranch: "test"
+  target: "93f8b5f872a2f886be035cb87b7c9a95a1ff108a"
+verified: "96df2ce332603c64a8bb2576fb6b6d6649495406"
+knowledgeExchange: "e0971ae1-fbb8-4027-aa7e-35c1e4fcb50f"
+reportExchange: "e0971ae1-fbb8-4027-aa7e-35c1e4fcb50f"

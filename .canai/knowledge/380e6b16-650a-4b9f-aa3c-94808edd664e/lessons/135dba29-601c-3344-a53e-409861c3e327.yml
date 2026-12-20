@@ -1,0 +1,15 @@
+entryId: "135dba29-601c-3344-a53e-409861c3e327"
+summary: "Check ticket display loader coverage against all declared document beans."
+content: "A new TicketDocument can work through its live repository while remaining\
+  \ unreadable through the immutable display cache if TicketDocuments.children() omits\
+  \ it. Compare the registered document beans against the loader mappings in a Spring\
+  \ integration test, accounting for interview headers handled separately. Exercise\
+  \ child-only updates through pinned display snapshots because these writes can change\
+  \ workflow evidence without advancing the core ticket version."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-RGKG4G"
+  exchange: "380e6b16-650a-4b9f-aa3c-94808edd664e"
+  source: "00842a6e9e3a19f0fec110b72ef5137e76caa3d7"
+revision: "380e6b16-650a-4b9f-aa3c-94808edd664e"

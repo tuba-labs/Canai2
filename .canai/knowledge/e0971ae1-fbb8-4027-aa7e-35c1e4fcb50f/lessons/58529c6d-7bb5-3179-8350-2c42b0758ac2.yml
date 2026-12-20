@@ -1,0 +1,16 @@
+entryId: "58529c6d-7bb5-3179-8350-2c42b0758ac2"
+summary: "Preserve Matrix transaction scope across uncertain sends and parent changes."
+content: "Matrix transaction deduplication depends on the device and request endpoint\
+  \ as well as the transaction ID. Bind queued deliveries to their original route\
+  \ and persist the attempted event type before sending. After an uncertain acknowledgement,\
+  \ retry that transaction before reconsidering parent availability. Test a lost acknowledgement\
+  \ followed by parent disappearance to catch duplicate standalone announcements.\
+  \ Verify encrypted replies with a separate recipient device and inspect the cleartext\
+  \ relationship metadata alongside the encrypted message payload."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-XHEXCL"
+  exchange: "e0971ae1-fbb8-4027-aa7e-35c1e4fcb50f"
+  source: "94f3de234b9433672639e0efed8a874ed30ea8bb"
+revision: "e0971ae1-fbb8-4027-aa7e-35c1e4fcb50f"

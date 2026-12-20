@@ -1,9 +1,8 @@
 id: "CA-261219-NNJYFG"
-version: 6
+version: 9
 title: "Deliver Canai alerts and threaded blog announcements to Discord"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-19T23:42:28.1862112Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,13 @@
+entryId: "cba8a2b6-0a49-35d4-b3b2-f7f2e857d87a"
+summary: "Test Discord rate limits across both bot credentials and channel boundaries."
+content: "Exercise global, per-bot channel and shared-resource limits with two credentials\
+  \ and two channels. Verify that a shared channel cooldown applies across credentials\
+  \ while unrelated channels remain available. Test fractional retry delays and restart\
+  \ persistence separately. See [Discord rate limits](https://docs.discord.com/developers/topics/rate-limits)."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261219-NNJYFG"
+  exchange: "c24a32ac-829e-4f3b-9100-1d35f24eed72"
+  source: "086c1e6c42f273e5de041404ab15a8500e7c53d3"
+revision: "c24a32ac-829e-4f3b-9100-1d35f24eed72"

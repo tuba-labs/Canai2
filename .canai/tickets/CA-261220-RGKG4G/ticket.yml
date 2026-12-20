@@ -1,10 +1,9 @@
 id: "CA-261220-RGKG4G"
-version: 7
+version: 10
 title: "Serve board and ticket history from separate in-memory caches with immediate\
   \ updates and background reconciliation"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T01:31:34.5048657Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

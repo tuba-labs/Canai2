@@ -1,0 +1,20 @@
+ticketId: "CA-261219-ZKMQ8C"
+id: "f0f8336d-73d3-4537-85cb-1921a44fe850"
+successfullyCalled: true
+timestamp: "2026-12-20T03:11:12.3163516Z"
+tokenUse:
+  inputTokens: 681689
+  cachedInputTokens: 645764
+  outputTokens: 1817
+sessionId: "01a2916d-011e-78b2-9032-2fb63730a713"
+timing:
+  elapsedMs: 102749
+  testMs: 18225
+  commandMs: 1982
+  modelMs: 71474
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.61838560"

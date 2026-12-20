@@ -1,0 +1,11 @@
+ticketId: "CA-261220-U8Z8ML"
+id: "462785f3-5dfc-354c-a3b9-233e3ab10090"
+source: "92e90652608cc97cd6702f0222b8aa6ad5dc9a98"
+inputs:
+  sourceBranch: "canai/CA-261220-U8Z8ML"
+  source: "92e90652608cc97cd6702f0222b8aa6ad5dc9a98"
+  targetBranch: "test"
+  target: "144d1b0c50c8614c55443ff6625ddbdb9d1ebbf7"
+reworkExchange: "26aa55a3-8b30-4278-8853-f5fdd6000793"
+knowledgeExchange: "1316e993-fa37-4af0-b1c8-6e8be8fbfe8f"
+reportExchange: "1316e993-fa37-4af0-b1c8-6e8be8fbfe8f"
