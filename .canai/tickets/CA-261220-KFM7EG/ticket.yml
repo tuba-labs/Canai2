@@ -1,8 +1,9 @@
 id: "CA-261220-KFM7EG"
-version: 2
+version: 3
 title: "Preserve Matrix device verification and encrypted room protection with Trixnity"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -11,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T16:03:27.6118604Z"
 responseVersion: 0
