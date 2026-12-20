@@ -53,6 +53,113 @@ publishing history and remote are reconciled. Preserve both histories.
 A confirmed branch update emits a Spring `ReportPublished` event. The hosting
 service may still be building the site when that event arrives.
 
+## Optional YouTube recordings
+
+Agents can show motion when it helps explain a change. Nothing needs to
+be recorded for a normal report. Canai can upload one clip for each initial
+implementation or correction when its verified merge enters manual testing.
+There is no review before upload. Later test results never request a new clip.
+Each iteration keeps its own link. The description on YouTube links back to
+the article, which may still be deploying.
+
+### Connect a channel
+
+1. Save **Publish on GitHub Pages**. Limit access to this Canai instance to
+   trusted operators. In Google Cloud, enable YouTube Data API v3, configure
+   the consent screen and create a web application OAuth client. Register
+   the exact callback URL for the board. Use HTTPS or loopback HTTP, and
+   open Canai on that same origin. Keep callback query strings out of logs.
+   Follow Google's [web server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server)
+   and check [YouTube's quota and audit requirements](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits).
+2. In the board registration, beside `blog-settings.yml`, create
+   `youtube-client.yml` with the following fields. Substitute your own
+   values, including the registered board ID and port.
+
+   ```yaml
+   clientId: your-web-client-id
+   clientSecret: your-web-client-secret
+   redirectUri: http://localhost:8080/r/demo/settings/youtube/callback
+   ```
+
+3. Open **Board settings > Development blog > Manage video uploads**.
+   Read the privacy policy and terms, then choose **Connect YouTube channel**.
+   Choose the intended channel in Google and grant upload and read-only access.
+   Canai uses the latter to check the channel identity and existing videos.
+   Connecting alone leaves uploads off.
+4. Check the displayed channel name and ID. Set the video title and description.
+   Use `{caption}` for the agent's link text, `{ticket}` for the full ID and
+   `{iteration}` for the testing round. Keep the expanded title within 100
+   characters and description within 5,000 UTF-8 bytes including the appended
+   URL. Avoid angle brackets. Choose the audience and realistic synthetic
+   content disclosures appropriate for all recordings from this board.
+   Choose **Private** (default), **Unlisted** or **Public**. The article always
+   publishes the link. Anyone who reads it can watch an unlisted video.
+   Private videos require separate access. Canai suppresses subscriber notices.
+5. Confirm automatic uploads and choose **Save and enable uploads**. This
+   authorizes publication for future recordings including corrections.
+   Enable it only where every clip can safely be shared with these settings.
+   See [YouTube's upload controls](https://developers.google.com/youtube/terms/required-minimum-functionality)
+   and [developer policies](https://developers.google.com/youtube/terms/developer-policies).
+
+### Record safely
+
+For a public demonstration, reuse verification in an isolated application
+window or a browser canvas with synthetic data. Never capture the desktop,
+microphone, tokens, real accounts or private material. Skip the recording
+when safe capture is unavailable. Use a resource lease for intensive work.
+No extra model turn or review of every frame is needed.
+
+Save a silent VP8 WebM as `demo.webm` directly in `CANAI_REPORT_DIR`. Supply
+`report.video` as descriptive link text, for example `"Watch the ball bounce
+off the moving platform"`. Omit this field when there is no recording.
+Use one track, millisecond timestamps, at least two frames spaced at least
+33 ms apart, up to 30 seconds, 900 frames, 1280 by 720 and 16 MiB.
+Browser MediaRecorder with `video/webm;codecs=vp8` and a 15 fps canvas stream
+is one option. Collect all chunks before saving. Canai checks container and
+packet headers, rebuilds the envelope without tags or auxiliary tracks and
+does not decode pixels or identify private information in them. A missing
+or rejected clip produces a log warning and leaves the text report usable.
+
+### Pause or recover delivery
+
+**Disable uploads** pauses the queue. Disabling Pages pauses both publishers.
+A recording needs local opt-in at collection and at handoff to manual testing.
+Enabling later cannot collect historical replies. Resuming sends already
+queued videos with their original metadata. An in-flight request may finish.
+**Disconnect and clear data** revokes access and removes local credentials,
+queued recordings and link receipts. The next Pages update removes the links.
+YouTube videos and prior Git commits remain. Manage videos in YouTube Studio.
+Disconnect before changing channels. Google revocation can affect other
+clients of the same project. Canai checks the grant daily while running and
+periodically refreshes video references. A revoked grant clears local data.
+
+Check **Pending deliveries** and the application log. Restore connectivity,
+quota or client configuration and leave the queue intact. For invalid title
+or description templates, correct them and save again. YouTube runs on its
+own schedule and retries failures after a minute. Pages can publish while
+YouTube is unavailable. A late link refreshes the article without another
+announcement.
+
+Keep the registration and backups private. The unencrypted OAuth client file
+and repository-specific `.blog-*/youtube/` directory must stay outside Git.
+Protect the refresh token, resumable session URLs and media. Back up the
+whole directory together. Never paste these files into agent prompts.
+The original clip is removed after collection. Successful delivery removes
+the staged copy. Unfinished jobs expire seven days after capture.
+
+Canai persists the [resumable upload session](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol)
+before sending video bytes. After a restart it asks YouTube for the result
+or the next byte. An expired session with an unknown outcome stays on hold.
+Check YouTube Studio for the matching title and article URL before recovery.
+Stop Canai and back up the registration. Locate the matching ticket and
+iteration in `youtube/jobs/{exchange}.yml`. If you confirm the upload is
+absent, remove the `session` and `problem` fields and set `held: false`
+to start a new session. If it succeeded, restore its receipt under
+`youtube/links/{exchange}.yml` using the same `exchange`, `ticket` and
+`iteration`, the 11-character video ID in `video` and the verification
+time in UTC ISO format in `verified`. Restart Canai. Leave uncertain
+outcomes on hold. Never reset a job with a changed recording.
+
 ## Notifications
 
 Open **Board settings → Notifications**. Name a destination and choose

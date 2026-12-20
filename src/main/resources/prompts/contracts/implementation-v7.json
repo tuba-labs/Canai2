@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "implemented",
+      "summary": "Restored board filters on refresh. Refresh and navigation tests passed.",
+      "report": {
+        "paragraphs": [
+          "The board remembers which categories you selected.",
+          "Select a category, open a ticket and return to the board to see the same filtered list."
+        ],
+        "video": "Watch filters persist across navigation",
+        "images": [{"file": "filters.png", "alt": "Board with the Interface category selected"}]
+      },
+      "proposedProductKnowledge": [
+        {
+          "operation": "create",
+          "summary": "Preserve each board's filters across refreshes",
+          "content": "Keep each board's filters on refresh so operators can monitor one queue unattended.",
+          "categories": ["Interface"]
+        }
+      ],
+      "lessons": [
+        {
+          "operation": "update",
+          "entryId": "118d7f9e-7759-4b06-88ec-445568db0877",
+          "summary": "Reproduce refresh races with a controllable clock",
+          "content": "Pause the refresh clock, change the filter, then complete the earlier request. Assert that its stale response cannot reset the selection.",
+          "addCategories": ["Testing"],
+          "removeCategories": []
+        }
+      ]
+    },
+    {
+      "outcome": "implemented",
+      "summary": "Updated fixtures. Unit tests passed.",
+      "report": {
+        "paragraphs": [
+          "Saved filters now survive a page refresh.",
+          "Choose a category and refresh the board to keep watching that queue."
+        ],
+        "images": []
+      },
+      "proposedProductKnowledge": [],
+      "lessons": []
+    }
+  ],
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paragraphs", "images"],
+      "properties": {
+        "paragraphs": {
+          "type": "array", "minItems": 2, "maxItems": 4,
+          "items": {"$ref": "#/$defs/text"}
+        },
+        "video": {"type": "string", "description": "Optional public link text for demo.webm"},
+        "images": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "alt"],
+            "properties": {
+              "file": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}\\.(png|jpg|jpeg)$"},
+              "alt": {"$ref": "#/$defs/text"}
+            }
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "\\S", "maxLength": 256},
+      "uniqueItems": true
+    },
+    "create": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "summary", "content", "categories"],
+      "properties": {
+        "operation": {"const": "create"},
+        "summary": {"$ref": "#/$defs/text"},
+        "content": {"$ref": "#/$defs/text"},
+        "categories": {"$ref": "#/$defs/categories"}
+      }
+    },
+    "update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "entryId", "summary", "content", "addCategories", "removeCategories"],
+      "properties": {
+        "operation": {"const": "update"},
+        "entryId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "summary": {"$ref": "#/$defs/text"},
+        "content": {"$ref": "#/$defs/text", "description": "Complete replacement text."},
+        "addCategories": {"$ref": "#/$defs/categories"},
+        "removeCategories": {"$ref": "#/$defs/categories"}
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {"oneOf": [{"$ref": "#/$defs/create"}, {"$ref": "#/$defs/update"}]},
+      "uniqueItems": true
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "summary", "report", "proposedProductKnowledge", "lessons"],
+      "properties": {
+        "outcome": {"const": "implemented"},
+        "summary": {"$ref": "#/$defs/text"},
+        "report": {"$ref": "#/$defs/report"},
+        "proposedProductKnowledge": {"$ref": "#/$defs/changes"},
+        "lessons": {"$ref": "#/$defs/changes"}
+      }
+    }
+  ]
+}

@@ -357,7 +357,8 @@ h1 {
 .add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
 
-.settings-control > input, .settings-control > select, .notification-settings textarea {
+.settings-control > input, .settings-control > select,
+.notification-settings textarea, .youtube-settings textarea {
   width: 100%;
   min-height: 2.45rem;
   padding: .4rem .55rem;
@@ -1026,6 +1027,15 @@ h1 {
 }
 
 .settings-control { width: min(100%, 24rem); min-width: 0; }
+.youtube-settings .settings-control > textarea { width: 100%; resize: vertical; }
+.youtube-settings { max-inline-size: 52rem; margin-inline: auto; }
+.youtube-settings .settings-control { width: 100%; overflow-wrap: anywhere; }
+.youtube-settings summary { cursor: pointer; }
+.youtube-settings button:disabled { opacity: .6; cursor: default; }
+.youtube-settings .settings-control button { margin-top: .45rem; }
+@media (max-width: 42rem) {
+  .youtube-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
+}
 .settings-control > [data-placeholder-editor] { width: 100%; resize: vertical; }
 .settings-control > input, .settings-control > select {
   display: block;

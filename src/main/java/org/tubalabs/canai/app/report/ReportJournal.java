@@ -30,9 +30,7 @@ final class ReportJournal {
   }
 
   static Path directory(Path checkout, BoardBaseDbo board) {
-    final UUID repository = UUID.nameUUIDFromBytes(
-        board.gitPath().getBytes(StandardCharsets.UTF_8));
-    return checkout.resolveSibling(".blog-" + repository);
+    return BlogLocation.directory(checkout, board);
   }
 
   void append(TicketMetadata ticket, UUID exchange, Update update) throws IOException {
@@ -94,6 +92,10 @@ final class ReportJournal {
     // Stage replay evidence first. Only the published watermark makes it visible.
     files.writeText(announcement(event), new String(TicketYaml.bytes(event),
         StandardCharsets.UTF_8));
+    confirm(article);
+  }
+
+  void confirm(PublicationDbo article) throws IOException {
     final Path path = root.resolve("published").resolve(article.ticket().value() + ".yml");
     files.writeText(path, new String(TicketYaml.bytes(article), StandardCharsets.UTF_8));
   }

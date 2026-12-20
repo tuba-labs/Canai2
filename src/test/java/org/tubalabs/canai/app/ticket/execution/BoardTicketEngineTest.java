@@ -900,7 +900,7 @@ class BoardTicketEngineTest {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final String report = EMPTY.replace("\"images\":[]", """
-        "images":[{"file":"region.png","alt":"Selected region"}]""");
+        "video":"Region demo","images":[{"file":"region.png","alt":"Selected region"}]""");
     final List<Path> outputs = new ArrayList<>();
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
@@ -911,6 +911,7 @@ class BoardTicketEngineTest {
       assertThat(directory).isDirectory();
       assertThat(directory.startsWith(request.workspace())).isFalse();
       outputs.add(directory);
+      Files.writeString(directory.resolve("demo.webm"), "bad recording");
       Files.writeString(directory.resolve("private.txt"), "unrelated feedback");
       if (outputs.size() > 1) {
         final BufferedImage image = new BufferedImage(5, 4, BufferedImage.TYPE_INT_RGB);
@@ -927,6 +928,7 @@ class BoardTicketEngineTest {
     final TicketMergeDbo merge = store.tested(id, 1).orElseThrow();
     final UUID exchange = merge.reportExchange().orElseThrow();
     assertThat(outputs).hasSize(2).doesNotHaveDuplicates();
+    assertThat(outputs).allSatisfy(path -> assertThat(path.resolve("demo.webm")).doesNotExist());
     assertThat(merge.knowledgeExchange()).isEmpty();
     Files.writeString(outputs.getLast().resolve("region.png"), "modified after import");
     final byte[] png = store.reportImages().png(id, exchange, "region.png");
@@ -967,7 +969,7 @@ class BoardTicketEngineTest {
 
     assertThat(sent.get(2).workspace()).isEqualTo(sent.get(1).workspace());
     assertThat(sent.get(2).prompt()).contains("Found the settings.", "Europe",
-        "implementation-v6");
+        "implementation-v7");
     assertThat(sent.get(1).reportDirectory().orElseThrow())
         .isNotEqualTo(sent.get(2).reportDirectory().orElseThrow());
     assertThat(sent.getFirst().reportDirectory()).isEmpty();
@@ -1927,7 +1929,7 @@ class BoardTicketEngineTest {
     store.retryExecution(id, store.metadata(id).version(), launch.id());
     run(next(""));
     final TicketDiagnosticDbo invalid = diagnostic(store, id);
-    assertThat(invalid.contract()).contains("implementation-v6");
+    assertThat(invalid.contract()).contains("implementation-v7");
     assertThat(invalid.observed()).contains("Missing proposedProductKnowledge", "Unexpected field",
         "summary failed type");
     assertThat(invalid.expected()).contains("implemented", "lessons", "summary (string)");

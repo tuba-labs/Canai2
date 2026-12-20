@@ -18,6 +18,8 @@ import org.tubalabs.canai.app.report.ReportSnapshot.Details;
 import org.tubalabs.canai.app.report.ReportSnapshot.Image;
 import org.tubalabs.canai.app.report.ReportSnapshot.Iteration;
 import org.tubalabs.canai.app.report.ReportSnapshot.Update;
+import org.tubalabs.canai.app.report.ReportSnapshot.Video;
+import org.tubalabs.canai.app.report.video.VideoLinks;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -35,7 +37,8 @@ class ReportAssembler {
   private final BoardPromptManager prompts;
 
   ReportSnapshot assemble(TicketGitRepoStorage store, ReportJournal journal, List<Path> entries,
-      PublicationDbo publication, List<PublicationDbo> catalog) throws IOException {
+      PublicationDbo publication, List<PublicationDbo> catalog, VideoLinks links)
+      throws IOException {
     final TicketId id = publication.ticket();
     final Map<Integer, List<Update>> updates = new LinkedHashMap<>();
     final Map<Integer, UUID> exchanges = new LinkedHashMap<>();
@@ -51,7 +54,10 @@ class ReportAssembler {
       final ImplementationReport report = report(store, id, number, exchange);
       final List<Image> images = report.images().stream().map(reference -> new Image(
           reference.alt(), store.reportImages().png(id, exchange, reference.file()))).toList();
-      iterations.add(new Iteration(number, report.paragraphs(), images, updates.get(number)));
+      final Optional<Video> video = links.url(id, number, exchange)
+          .flatMap(url -> report.video().map(caption -> new Video(url, caption)));
+      iterations.add(new Iteration(number, report.paragraphs(), images,
+          updates.get(number), video));
     }
     final List<Article> index = new ArrayList<>();
     catalog.stream().filter(row -> !row.ticket().equals(id)).map(ReportAssembler::article)
@@ -60,7 +66,8 @@ class ReportAssembler {
     index.sort(Comparator.comparing(Article::published).reversed()
         .thenComparing(item -> item.ticket().value()));
     return new ReportSnapshot(publication.revision(), article(publication), index, iterations,
-        publication.details() ? Optional.of(details(store, id)) : Optional.empty());
+        publication.details() ? Optional.of(details(store, id)) : Optional.empty(),
+        publication.videos());
   }
 
   private static Article article(PublicationDbo row) {

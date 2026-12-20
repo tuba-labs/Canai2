@@ -47,11 +47,15 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
   List<ReportScreenshot> screenshots(BoardBaseDbo board, TicketPromptRequestDbo request,
       List<ImplementationReport.Image> references) throws IOException {
     final List<ReportScreenshot> images = new ArrayList<>();
-    final Path directory = HarnessRequest.reportDirectory(directory(board, request));
+    final Path directory = report(board, request);
     for (final ImplementationReport.Image reference : references) {
       images.add(ReportScreenshot.read(directory, reference));
     }
     return List.copyOf(images);
+  }
+
+  Path report(BoardBaseDbo board, TicketPromptRequestDbo request) {
+    return HarnessRequest.reportDirectory(directory(board, request));
   }
 
   private Path directory(BoardBaseDbo board, TicketPromptRequestDbo request) {

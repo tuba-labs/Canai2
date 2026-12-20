@@ -15,9 +15,11 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -51,9 +53,25 @@ public class TicketHarnessRunner {
 
   PromptReply run(TicketExecution execution, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, AttemptDiagnostics attempt) {
-    return run(execution.board(), prompt, request, access, workspace, (response, failure) ->
-        execution.record(response, failure.map(reason -> reason.diagnostic(attempt))),
-        execution::track, update -> {});
+    final boolean implementation = request.type() == PromptType.IMPLEMENTATION
+        || request.type() == PromptType.IMPLEMENTATION_RESUME;
+    final int iteration = implementation ? execution.ticket().responseVersion() + 1 : 0;
+    Optional<String> video = Optional.empty();
+    try {
+      final PromptReply reply = run(execution.board(), prompt, request, access, workspace,
+          (response, failure) -> execution.record(response,
+              failure.map(reason -> reason.diagnostic(attempt))), execution::track, update -> {});
+      if (reply instanceof PromptReply.Implementation work) {
+        video = work.report().flatMap(ImplementationReport::video);
+      }
+      return reply;
+    } finally {
+      if (implementation) {
+        new VideoCapture(execution.board(), execution.store().checkout()).stage(
+            files.runtime().path(), files.report(execution.board(), request), execution.id(),
+            request.id(), iteration, video);
+      }
+    }
   }
 
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,

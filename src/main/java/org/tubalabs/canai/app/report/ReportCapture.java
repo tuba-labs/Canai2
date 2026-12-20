@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.report.ReportSnapshot.Goal;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
+import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -33,8 +34,15 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
         .filter(merge -> merge.inputs().filter(refs -> refs.tag().isEmpty()).isPresent())
         .flatMap(TicketMergeDbo::reportExchange);
     try {
-      if (exchange.isPresent() && settings.boardOverrides(board).publishBlog()) {
-        capture(ticket, exchange.orElseThrow());
+      if (exchange.isPresent()) {
+        final boolean blog = settings.boardOverrides(board).publishBlog();
+        if (ticket.status() == TicketStatus.TEST) {
+          new VideoCapture(board, store.checkout()).testing(id, ticket.responseVersion(),
+              exchange.get(), blog);
+        }
+        if (blog) {
+          capture(ticket, exchange.get());
+        }
       }
     } catch (final IOException e) {
       throw new UncheckedIOException(e);

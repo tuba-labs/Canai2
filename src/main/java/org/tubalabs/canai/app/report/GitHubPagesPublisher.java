@@ -3,9 +3,9 @@ package org.tubalabs.canai.app.report;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -15,7 +15,6 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.git.PagesBranch;
-import org.tubalabs.canai.integration.github.GitHubRepository;
 
 @Component
 @RequiredArgsConstructor
@@ -28,19 +27,20 @@ final class GitHubPagesPublisher implements ReportPublisher {
   @Override
   public URI publish(BoardBaseDbo board, ReportSnapshot snapshot) throws IOException {
     final TicketId ticket = snapshot.article().ticket();
-    final URI article = url(board, ticket);
+    final URI article = BlogLocation.url(board, ticket);
     final Map<String, byte[]> files = renderer.render(snapshot);
     final Path site = site(board);
-    branch.publish(site, boards.publicationRemote(board), message(ticket, snapshot.revision()),
-        files);
+    branch.publish(site, boards.publicationRemote(board),
+        message(ticket, snapshot.revision(), snapshot.videos()), files);
     return article;
   }
 
   @Override
-  public Optional<URI> recover(BoardBaseDbo board, TicketId ticket, int revision)
-      throws IOException {
-    final URI article = url(board, ticket);
-    return branch.published(site(board), boards.publicationRemote(board), message(ticket, revision))
+  public Optional<URI> recover(BoardBaseDbo board, TicketId ticket, int revision,
+      Optional<UUID> videos) throws IOException {
+    final URI article = BlogLocation.url(board, ticket);
+    return branch.published(site(board), boards.publicationRemote(board),
+        message(ticket, revision, videos))
         ? Optional.of(article) : Optional.empty();
   }
 
@@ -54,14 +54,8 @@ final class GitHubPagesPublisher implements ReportPublisher {
     return ReportJournal.directory(boards.boardCheckoutDirectory(board), board).resolve("site");
   }
 
-  private static String message(TicketId ticket, int revision) {
-    return "Publish " + ticket + " update " + revision;
-  }
-
-  private static URI url(BoardBaseDbo board, TicketId ticket) {
-    final GitHubRepository repo = GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow();
-    final String host = repo.owner().toLowerCase(Locale.ROOT) + ".github.io";
-    final String path = host.equalsIgnoreCase(repo.name()) ? "" : repo.name() + "/";
-    return URI.create("https://" + host + "/" + path + ticket + ".html");
+  private static String message(TicketId ticket, int revision, Optional<UUID> videos) {
+    return "Publish " + ticket + " update " + revision
+        + videos.map(id -> " videos " + id).orElse("");
   }
 }

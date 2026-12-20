@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.report;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
@@ -12,7 +13,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 /** Public projection only. No prompt, attachment, feedback, identity or repository objects. */
 public record ReportSnapshot(int revision, Article article, List<Article> index,
                              List<Iteration> iterations,
-                             Optional<Details> details) {
+                             Optional<Details> details, Optional<UUID> videos) {
   public ReportSnapshot {
     index = List.copyOf(index);
     iterations = List.copyOf(iterations);
@@ -27,12 +28,15 @@ public record ReportSnapshot(int revision, Article article, List<Article> index,
   }
 
   public record Iteration(int number, List<String> paragraphs, List<Image> images,
-                          List<Update> updates) {
+                          List<Update> updates, Optional<Video> video) {
     public Iteration {
       paragraphs = List.copyOf(paragraphs);
       images = List.copyOf(images);
       updates = List.copyOf(updates);
     }
+  }
+
+  public record Video(String url, String caption) {
   }
 
   public record Image(String alt, byte[] png) {

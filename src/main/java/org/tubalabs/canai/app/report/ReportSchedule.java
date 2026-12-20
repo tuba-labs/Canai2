@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.report.video.VideoDelivery;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 
@@ -23,6 +24,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 class ReportSchedule {
   private final BoardBaseService boards;
   private final ReportDelivery reports;
+  private final VideoDelivery videos;
   private final RestartAdmission admission;
   private final Set<String> running = ConcurrentHashMap.newKeySet();
   private final Map<String, Instant> retry = new ConcurrentHashMap<>();
@@ -35,34 +37,47 @@ class ReportSchedule {
     }
     try (final Permit permit = scan.orElseThrow()) {
       for (final BoardBaseDbo board : boards.list()) {
-        if (retry.getOrDefault(board.id(), Instant.MIN).isBefore(Instant.now())) {
-          admission.background().ifPresent(task -> start(board, task));
-        }
+        schedule(board.id(), () -> reports.deliver(board));
+        schedule("youtube/" + board.id(), () -> videos.deliver(board));
       }
     }
   }
 
-  private void start(BoardBaseDbo board, Permit task) {
-    if (!running.add(board.id())) {
+  private void schedule(String key, Delivery delivery) {
+    if (retry.getOrDefault(key, Instant.MIN).isBefore(Instant.now())) {
+      admission.background().ifPresent(task -> start(key, task, delivery));
+    }
+  }
+
+  private void start(String key, Permit task, Delivery delivery) {
+    if (!running.add(key)) {
       task.close();
       return;
     }
     try {
       Thread.startVirtualThread(() -> {
         try (task) {
-          reports.deliver(board);
-          retry.remove(board.id());
+          delivery.run();
+          retry.remove(key);
         } catch (final IOException | RuntimeException e) {
-          retry.put(board.id(), Instant.now().plusSeconds(60));
-          log.warn("Blog publication for {} will retry", board.id(), e);
+          retry.put(key, Instant.now().plusSeconds(60));
+          if (key.startsWith("youtube/")) {
+            log.warn("YouTube delivery for {} will retry. Check authorization.", key);
+          } else {
+            log.warn("Blog publication for {} will retry", key, e);
+          }
         } finally {
-          running.remove(board.id());
+          running.remove(key);
         }
       });
     } catch (final RuntimeException | Error failure) {
-      running.remove(board.id());
+      running.remove(key);
       task.close();
       throw failure;
     }
+  }
+
+  private interface Delivery {
+    void run() throws IOException;
   }
 }

@@ -1,0 +1,28 @@
+package org.tubalabs.canai.app.report;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.UUID;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.github.GitHubRepository;
+
+public final class BlogLocation {
+  private BlogLocation() {
+  }
+
+  public static Path directory(Path checkout, BoardBaseDbo board) {
+    final UUID repository = UUID.nameUUIDFromBytes(
+        board.gitPath().getBytes(StandardCharsets.UTF_8));
+    return checkout.resolveSibling(".blog-" + repository);
+  }
+
+  public static URI url(BoardBaseDbo board, TicketId ticket) {
+    final GitHubRepository repo = GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow();
+    final String host = repo.owner().toLowerCase(Locale.ROOT) + ".github.io";
+    final String path = host.equalsIgnoreCase(repo.name()) ? "" : repo.name() + "/";
+    return URI.create("https://" + host + "/" + path + ticket + ".html");
+  }
+}

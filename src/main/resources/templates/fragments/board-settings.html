@@ -93,6 +93,14 @@
           </p>
         </div>
       </div>
+      <div class="settings-row">
+        <span class="settings-label">YouTube</span>
+        <div class="settings-control">
+          <a class="secondary-action" th:href="@{/r/{id}/settings/youtube(id=${board.id})}">Manage video uploads</a>
+          <p class="settings-note">Optional automatic publication at manual testing. Off by default.
+            Save changes to GitHub Pages before connecting a channel.</p>
+        </div>
+      </div>
     </section>
     <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
       <h2 id="layout-title">Board layout</h2>

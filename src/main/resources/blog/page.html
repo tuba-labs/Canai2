@@ -38,6 +38,9 @@
     <section th:each="iteration : ${iterations}">
       <h2 th:text="${iteration.number == 1 ? 'What changed' : 'Correction · Iteration ' + iteration.number}"></h2>
       <p th:each="paragraph : ${iteration.paragraphs}" th:text="${paragraph}"></p>
+      <p th:if="${iteration.video.present}" th:with="clip=${iteration.video.get()}">
+        <a th:href="${clip.url}" th:text="|${clip.caption} on YouTube|"></a>
+      </p>
       <figure th:each="image, position : ${iteration.images}">
         <a th:href="|${id}-${iteration.number}-${position.index}.png|">
           <img th:src="|${id}-${iteration.number}-${position.index}.png|" th:alt="${image.alt}">
