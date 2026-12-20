@@ -1195,7 +1195,8 @@ class TicketRegistrationControllerTest {
     final String html = changed.getResponse().getContentAsString();
     assertThat(html).contains("aria-describedby=\"hook-tip-" + first.id() + "\"",
         "aria-describedby=\"hook-tip-" + last.id() + "\"", "The Begin manual test hook",
-        "role=\"tooltip\"", "Ready for history", "Select ticket " + first.id());
+        "role=\"tooltip\"", "Ready for history", "Select ticket " + first.id(),
+        "aria-label=\"Hook succeeded\"").doesNotContainPattern(">\\s*Hook succeeded\\s*<");
     final Object current = changed.getModelAndView().getModel().get("boardRevision");
     coverage.verifyForDisplay(board, store);
     mvc.perform(get(path).session(session).header(header, current))

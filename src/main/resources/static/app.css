@@ -985,13 +985,10 @@ details.dependency-review { margin-block: .6rem; }
 .manual-summary a { color: inherit; }
 .manual-hook {
   display: inline-flex;
-  align-items: center;
-  gap: .2rem;
-  padding: .1rem .5rem .1rem .3rem;
-  border-radius: 1rem;
+  padding: 4px;
+  border-radius: 50%;
   background: var(--green);
   color: var(--surface);
-  font-weight: 600;
   cursor: help;
 }
 .manual-hook [role="tooltip"] {
