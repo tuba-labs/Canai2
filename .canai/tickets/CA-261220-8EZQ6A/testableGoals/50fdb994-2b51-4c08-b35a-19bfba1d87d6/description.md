@@ -1,0 +1,1 @@
+When a planned restart prevents submission, the investigation displays the applicable restart explanation and allows submission again after recovery.

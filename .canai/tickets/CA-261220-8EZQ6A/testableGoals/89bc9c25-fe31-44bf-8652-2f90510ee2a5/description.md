@@ -1,0 +1,1 @@
+After connectivity returns, obsolete connection warnings disappear without requiring a page reload, while genuinely unresolved submission outcomes remain clearly indicated.

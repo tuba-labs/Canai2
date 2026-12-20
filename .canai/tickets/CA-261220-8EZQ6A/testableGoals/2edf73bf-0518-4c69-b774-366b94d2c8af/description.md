@@ -1,0 +1,1 @@
+Explicit server validation errors, revision conflicts and restart rejections retain their specific explanations instead of appearing as generic connection failures.

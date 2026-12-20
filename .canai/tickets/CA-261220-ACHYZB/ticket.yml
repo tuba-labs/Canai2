@@ -1,9 +1,9 @@
 id: "CA-261220-ACHYZB"
-version: 2
+version: 3
 title: "Mass trash in investigation"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T11:34:45.2739255Z"
 responseVersion: 0

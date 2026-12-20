@@ -1,0 +1,1 @@
+Diagnostic evidence distinguishes session-check failures, submission failures and live-update interruptions without exposing credentials, message content or attachment data.
