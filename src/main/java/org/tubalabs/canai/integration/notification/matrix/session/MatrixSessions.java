@@ -51,17 +51,32 @@ public final class MatrixSessions {
       if (!board.equals(row.board())) {
         throw new IllegalArgumentException("Choose a Matrix session on this board.");
       }
-      if (connection.fresh()) {
-        MatrixSessionInput.checkUnique(row, repository.list(board));
-      } else {
-        current(board, row.id(), row.revision());
-        if (!connection.encrypted() && repository.rooms(row).encrypted(route.room())) {
-          throw new IllegalArgumentException("Room previously encrypted. Check encryption state.");
-        }
-      }
-      return publish(connection, route, save);
+      validate(connection);
+      final boolean changed = publish(connection, route, save);
+      connection.installed();
+      return changed;
     } finally {
       lock.unlock();
+    }
+  }
+
+  private void validate(MatrixConnection connection) throws IOException {
+    final MatrixSessionDbo row = connection.profile();
+    final List<MatrixSessionDbo> sessions = repository.list(row.board());
+    if (connection.fresh()) {
+      MatrixSessionInput.checkUnique(row, sessions);
+    } else {
+      current(row.board(), row.id(), row.revision());
+    }
+    if (connection.encrypted()) {
+      return;
+    }
+    // A reconnect can select a new device. Check receipts from earlier devices as well.
+    for (final MatrixSessionDbo saved : sessions) {
+      if (MatrixSessionInput.sameServer(row, saved)
+          && repository.rooms(saved).encrypted(connection.room())) {
+        throw new IllegalArgumentException("Room previously encrypted. Check encryption state.");
+      }
     }
   }
 

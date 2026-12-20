@@ -3,6 +3,10 @@ package org.tubalabs.canai.integration.notification.matrix.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
@@ -13,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin.Reply;
 
 class MatrixConnectionsTest {
@@ -65,6 +70,32 @@ class MatrixConnectionsTest {
     assertThatIllegalArgumentException().isThrownBy(() ->
         sessions.install(BOARD, downgrade, access -> false)).withMessageContaining("encrypted");
     assertThat(repository.load(BOARD, id)).isEqualTo(row);
+  }
+
+  @Test
+  void reconnectCannotDowngradeAnEncryptedRoomOnANewDevice() throws IOException {
+    final MatrixLogin login = mock(MatrixLogin.class);
+    when(login.check(any(), any())).thenReturn(new Reply("ENCRYPTED", "working-token"),
+        new Reply("PLAIN", "new-token"), new Reply("PLAIN", null));
+    final MatrixConnections checks = new MatrixConnections(repository, login);
+    try (final MatrixConnection first = checks.signIn(BOARD, "First", SERVER, SENDER,
+        PASSWORD, "", "", ROOM, true)) {
+      sessions.install(BOARD, first, access -> false);
+    }
+    final MatrixSessionDbo saved = repository.list(BOARD).getFirst();
+    try (final MatrixConnection fresh = checks.signIn(BOARD, "First", SERVER, SENDER,
+        PASSWORD, "", "", ROOM, true);
+         final MatrixConnection imported = checks.signIn(BOARD, "First", SERVER, SENDER,
+             "", "DEDICATED", "imported-token", ROOM, true)) {
+      assertThat(fresh.profile().device()).isNotEqualTo(saved.device());
+      for (final MatrixConnection replacement : new MatrixConnection[]{fresh, imported}) {
+        assertThatIllegalArgumentException().isThrownBy(() ->
+            sessions.install(BOARD, replacement, access -> false)).withMessageContaining("encrypted");
+      }
+    }
+    verify(login).retire("https://intranet:8448/chat", "new-token");
+    verify(login).retire(any(), any());
+    assertThat(repository.list(BOARD)).containsExactly(saved);
   }
 
   @Test

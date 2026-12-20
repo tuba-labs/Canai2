@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.notification.matrix.session;
 
 import java.io.IOException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,10 +33,19 @@ public final class MatrixConnections {
     }
     final Reply result = check(board, new Credentials(input.homeserver(), input.sender(),
         input.device(), password, input.token(), room, allowPlain));
-    final MatrixSessionInput verified = passwordLogin
-        ? new MatrixSessionInput(input.name(), input.homeserver(), input.sender(), input.device(),
-            result.accessToken(), "", false, "", false) : input;
-    return new MatrixConnection(verified.create(board), room, encrypted(result, allowPlain), true);
+    final Optional<Runnable> retire = passwordLogin
+        ? Optional.of(() -> login.retire(input.homeserver(), result.accessToken()))
+        : Optional.empty();
+    try {
+      final MatrixSessionInput verified = passwordLogin
+          ? new MatrixSessionInput(input.name(), input.homeserver(), input.sender(), input.device(),
+              result.accessToken(), "", false, "", false) : input;
+      return new MatrixConnection(verified.create(board), room, encrypted(result, allowPlain),
+          true, retire);
+    } catch (final RuntimeException failure) {
+      retire.ifPresent(Runnable::run);
+      throw failure;
+    }
   }
 
   private String label(String board, String name) throws IOException {
@@ -51,7 +61,8 @@ public final class MatrixConnections {
     final boolean permitted = allowPlain || row.plainRooms().contains(route.room());
     final Reply result = check(route.board(), new Credentials(row.homeserver(), row.sender(),
         row.device(), "", row.accessToken(), route.room(), permitted));
-    return new MatrixConnection(row, route.room(), encrypted(result, permitted), false);
+    return new MatrixConnection(row, route.room(), encrypted(result, permitted), false,
+        Optional.empty());
   }
 
   public void verifyToken(String board, MatrixSessionInput input) throws IOException {

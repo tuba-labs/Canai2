@@ -54,8 +54,10 @@ final class MatrixDestinationForm {
       connection = connections.reuse(new MatrixRoute(board, MatrixRoute.identifier(session), room),
           plain);
     }
-    settings.connect(board, item, revision, connection);
-    return connection.notice();
+    try (connection) {
+      settings.connect(board, item, revision, connection);
+      return connection.notice();
+    }
   }
 
   private Access retainedOrManual(String board, UUID destination, Map<String, String> fields)
