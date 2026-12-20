@@ -98,9 +98,11 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
@@ -268,7 +270,7 @@ class BoardTicketEngineTest {
         new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history, hooks, runtime,
-            knowledge, dependencies),
+            knowledge, dependencies, progress),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
         new TicketWorkspace(runtime, git, attempts), dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
@@ -1751,21 +1753,33 @@ class BoardTicketEngineTest {
   }
 
   @Test
-  void retryAfterACompetingPushPreparesANewMergeOfTheSameTicket() throws IOException {
+  void automaticallyRetriesACompetingPushWithANewMergeOfTheSameTicket() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
     final String competing = "d".repeat(40);
     final String updated = "e".repeat(40);
+    final HarnessRun retryRun = mock(HarnessRun.class);
+    when(retryRun.completion()).thenReturn(completed(MERGED).completion());
+    when(retryRun.progress()).thenReturn(OptionalInt.of(25));
+    when(retryRun.process()).thenAnswer(call -> {
+      final TicketProgress.Estimate live = progress.forBoard(board.id()).get(id.value());
+      assertThat(live.mergeRetry()).isEqualTo("Retrying merge (1 of 3)");
+      assertThat(live.percent()).isEqualTo(25);
+      return Optional.empty();
+    });
     when(harness.start(any())).thenReturn(completed(DESIGN), completed(IMPLEMENT),
-        completed(MERGED), completed(MERGED));
+        completed(MERGED), retryRun);
     when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, competing);
     when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD, updated);
     doThrow(GitFailure.TARGET_CHANGED.mismatch(BASE, competing)).when(merges)
         .publish(any(), any(), any(), eq(HEAD));
     run(next(""));
     run(next(""));
-    store.retryExecution(id, store.metadata(id).version(),
-        store.blocker(id).orElseThrow().reference());
+    final TicketGitRepoStorage queued = reopened();
+    assertThat(queued.blocker(id)).isEmpty();
+    assertThat(queued.currentRetry(id).orElseThrow().automaticMergeRetry()).contains(1);
+    assertThat(new MergeRetries(queued).progress(queued.metadata(id)))
+        .contains("Retrying merge (1 of 3)");
     run(next(""));
     final TicketMergeDbo merge = store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow();
     final UUID exchange = store.prompts().history(id).get(2).request().id();
@@ -1780,8 +1794,72 @@ class BoardTicketEngineTest {
     assertThat(failure.uncertainty()).contains("No push");
     assertThat(merge.inputs().orElseThrow().target()).isEqualTo(competing);
     assertThat(merge.source()).isEqualTo(SOURCE);
+    final TicketPromptExchange.Request retry = store.prompts().history(id).getLast().request();
+    assertThat(retry.type()).isEqualTo(PromptType.MERGE_RESUME);
+    assertThat(store.prompts().find(id, retry.id()).orElseThrow().message())
+        .contains(SOURCE, competing, "When testing has advanced");
+    verify(git).publish(any(), any(), anyString());
+    verify(merges).verify(any(), argThat(path -> path.endsWith("merge-" + competing)),
+        eq(merge.inputs().orElseThrow()), any());
     verify(merges).publish(any(), any(), eq(merge.inputs().orElseThrow()), eq(updated));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(new MergeRetries(store).progress(store.metadata(id))).isEmpty();
+    assertThat(progress.forBoard(board.id())).isEmpty();
+    verify(retryRun).process();
+  }
+
+  @Test
+  void stopsAfterThreeAutomaticRetriesAndAllowsManualRetry() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String second = "2".repeat(40);
+    final String third = "3".repeat(40);
+    final String fourth = "4".repeat(40);
+    final String fifth = "5".repeat(40);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, second, third, fourth, fifth);
+    doThrow(GitFailure.TARGET_CHANGED.mismatch(BASE, second))
+        .doThrow(GitFailure.TARGET_CHANGED.mismatch(second, third))
+        .doThrow(GitFailure.TARGET_CHANGED.mismatch(third, fourth))
+        .doThrow(GitFailure.TARGET_CHANGED.mismatch(fourth, fifth))
+        .doNothing().when(merges).publish(any(), any(), any(), any());
+    for (int number = 1; number <= 3; number++) {
+      run(next(""));
+      final TicketGitRepoStorage saved = reopened();
+      assertThat(saved.blocker(id)).isEmpty();
+      assertThat(saved.currentRetry(id).orElseThrow().automaticMergeRetry()).contains(number);
+    }
+    run(next(""));
+    assertThat(store.currentRetry(id)).isEmpty();
+    assertThat(store.metadata(id).ready()).isFalse();
+    assertThat(store.metadata(id).responseVersion()).isZero();
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    final TicketDiagnosticDbo last = diagnostic(store, id);
+    assertThat(last.expectedRevision()).contains(fourth);
+    assertThat(last.observedRevision()).contains(fifth);
+    assertThat(store.executionExplanation(id, last.id()).orElseThrow())
+        .contains("All 3 automatic merge retries used");
+    assertThat(new TicketDiagnostics(store).explain(store.metadata(id),
+        store.blocker(id).orElseThrow()).orElseThrow().shareText())
+        .contains("three automatic merge retries", "Choose Retry", fourth, fifth);
+    verify(merges, times(4)).verify(any(), any(), any(), any());
+    store.retryExecution(id, store.metadata(id).version(), last.id());
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(git).publish(any(), any(), anyString());
+  }
+
+  @Test
+  void competingUpdateDuringPushStillNeedsInput() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    doThrow(GitFailure.TARGET_CHANGED_DURING_PUSH.mismatch(BASE, "d".repeat(40)))
+        .when(merges).publish(any(), any(), any(), any());
+    run(next(""));
+    assertThat(diagnostic(store, id).code()).isEqualTo("TARGET_CHANGED_DURING_PUSH");
+    assertThat(store.currentRetry(id)).isEmpty();
+    assertThat(store.metadata(id).ready()).isFalse();
   }
 
   @Test

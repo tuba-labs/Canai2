@@ -362,6 +362,9 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .or(() -> prompts.currentInvalidReply(id)
             .map(failure -> new TicketBlocker(Kind.INVALID_REPLY, failure.id())))
         .or(() -> prompts.currentExecutionFailure(id).filter(this::inCurrentStep)
+            .filter(exchange -> !board.metadata(dir).ready() || retry(id, exchange.request().id())
+                .filter(item -> item.ticketVersion() == board.metadata(dir).version())
+                .flatMap(TicketRetryDbo::automaticMergeRetry).isEmpty())
             .map(exchange -> new TicketBlocker(Kind.EXECUTION_ERROR, exchange.request().id()))));
   }
 
@@ -398,6 +401,22 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public Optional<TicketRetryDbo> currentRetry(TicketId id) {
     return retries.current(id);
+  }
+
+  // Publish the failure and retry together, without a pause or a Needs input notification.
+  void queueMergeRetry(TicketWorkFailureDbo failure, TicketDiagnosticDbo diagnostic, int number) {
+    final TicketId id = failure.ticketId();
+    board.at(id, dir -> {
+      final TicketPromptExchange.Request request =
+          prompts.latestForStep(id).orElseThrow().request();
+      try (final TicketWrite write = board.writes().begin(id, dir)) {
+        final long version = board.stageReadiness(write, dir, true);
+        prompts.stageWorkFailure(write, failure, Optional.of(diagnostic));
+        retries.stage(write, id, failure.id(), version, request.type(), Optional.of(number));
+        write.update();
+      }
+      return null;
+    });
   }
 
   public TicketRetryDbo retryInvalidReply(TicketId id, long version, UUID exchange) {

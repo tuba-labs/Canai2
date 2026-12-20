@@ -56,6 +56,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
         .workFailure(ticket.id(), blocker.reference()).map(failure -> switch (failure.kind()) {
           case AGENT -> "Agent reported a failure";
           case BUILD_CONFLICT -> "Build conflict";
+          case MERGE_RETRIES_EXHAUSTED -> "Automatic merge retries exhausted";
           case VERIFICATION -> "Git verification or publication failed";
         }).orElse("Execution failed");
     return new TicketAttentionView(type(ticket, "Processing"),

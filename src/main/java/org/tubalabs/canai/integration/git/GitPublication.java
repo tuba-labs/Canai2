@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
 
 /** Only publish verified objects from the board, never from an agent-controlled remote. */
 record GitPublication(Path board, GitRemote remote) {
@@ -59,7 +60,11 @@ record GitPublication(Path board, GitRemote remote) {
       String result) {
     try {
       final String tip = fetch(targetBranch);
-      return run(board, "merge-base", "--is-ancestor", result, tip).ok();
+      final Result ancestry = run(board, "merge-base", "--is-ancestor", result, tip);
+      if (ancestry.exit() != 1) {
+        ancestry.require("Check previous publication");
+      }
+      return ancestry.ok();
     } catch (final GitCheckoutException e) {
       throw GitFailure.TARGET_CHANGED.causedBy(e, parent, current);
     }

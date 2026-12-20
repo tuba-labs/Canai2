@@ -370,15 +370,26 @@ class GitMergeIT {
     git(next, "commit", "-m", "Real merge");
     final String verified = merges.verify(board, next, refs,
         List.of(git(next, "rev-parse", "HEAD")));
-    git(board, "commit", "--allow-empty", "-m", "Someone else pushed");
+    Files.writeString(board.resolve("other.txt"), "competing change\n");
+    git(board, "add", "other.txt");
+    git(board, "commit", "-m", "Someone else pushed");
     git(board, "push", server.toString(), "HEAD:refs/heads/test");
     assertThatThrownBy(() -> merges.publish(board, remote, refs, verified))
         .isInstanceOfSatisfying(GitOperationException.class, error -> {
           assertThat(error.failure()).isEqualTo(GitFailure.TARGET_CHANGED);
+          assertThat(error.confirmedTargetChange(refs.target(), verified)).isTrue();
           assertThat(error.expectedRevision()).contains(refs.target());
           assertThat(error.observedRevision()).contains(git(server, "rev-parse", "test"));
         });
     assertThat(git(server, "rev-parse", "test")).isEqualTo(git(board, "rev-parse", "HEAD"));
+    final MergeRefs latest = new MergeRefs(refs.sourceBranch(), refs.source(), "test",
+        merges.fetch(board, remote, "test"), Optional.empty());
+    final Path retry = root.resolve("retry");
+    merges.open(board, retry, latest);
+    final String updated = merges.verify(board, retry, latest, List.of());
+    merges.publish(board, remote, latest, updated);
+    assertThat(git(server, "show", "test:feature.txt")).isEqualTo("new");
+    assertThat(git(server, "show", "test:other.txt")).isEqualTo("competing change");
   }
 
   @Test

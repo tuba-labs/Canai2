@@ -32,10 +32,14 @@ public record TicketDiagnostics(TicketGitRepoStorage store) {
     } else {
       final Optional<Kind> kind = store.prompts().workFailure(ticket.id(), blocker.reference())
           .map(TicketWorkFailureDbo::kind);
-      diagnosis = kind.filter(value -> value == Kind.BUILD_CONFLICT).isPresent()
-          ? Diagnosis.buildConflict(step)
-          : evidence.map(data -> Diagnosis.execution(step, data))
-              .orElseGet(() -> Diagnosis.unknown(step));
+      diagnosis = switch (kind.orElse(Kind.AGENT)) {
+        case BUILD_CONFLICT -> Diagnosis.buildConflict(step);
+        case MERGE_RETRIES_EXHAUSTED -> new Diagnosis(
+            "Testing changed again after three automatic merge retries.",
+            "No push was attempted. The implementation is preserved on the ticket branch.", "");
+        default -> evidence.map(data -> Diagnosis.execution(step, data))
+            .orElseGet(() -> Diagnosis.unknown(step));
+      };
     }
     return Optional.of(explain(step, actions, diagnosis, evidence));
   }

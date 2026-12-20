@@ -24,8 +24,17 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 public final class TicketProgress {
   private final ResourceLeaseManager leases;
   private final Map<Key, Attempt> active = new ConcurrentHashMap<>();
+  private final Map<Key, String> mergeRetries = new ConcurrentHashMap<>();
 
   private final Map<Key, UUID> verifying = new ConcurrentHashMap<>();
+
+  void retrying(Key key, String label) {
+    mergeRetries.put(key, label);
+  }
+
+  void endRetry(Key key) {
+    mergeRetries.remove(key);
+  }
 
   boolean awaitBuild(TicketExecution execution, UUID exchange, ResourceLeaseManager.Run run)
       throws InterruptedException {
@@ -61,9 +70,10 @@ public final class TicketProgress {
       if (key.boardId().equals(board)) {
         final Integer position = positions.get(attempt.exchange());
         final OptionalInt value = position == null ? attempt.run().progress() : OptionalInt.empty();
-        if ((position != null || value.isPresent()) && active.get(key) == attempt) {
+        final String retry = mergeRetries.get(key);
+        if ((position != null || value.isPresent() || retry != null) && active.get(key) == attempt) {
           estimates.put(key.ticketId().value(), new Estimate(attempt.type(),
-              value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs()));
+              value.isPresent() ? value.getAsInt() : null, position, attempt.startedAtMs(), retry));
         }
       }
     });
@@ -84,6 +94,9 @@ public final class TicketProgress {
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Estimate(PromptType step, Integer percent, Integer queuePosition,
-                         @JsonIgnore long startedAtMs) {
+                         @JsonIgnore long startedAtMs, String mergeRetry) {
+    public Estimate(PromptType step, Integer percent, Integer queuePosition, long startedAtMs) {
+      this(step, percent, queuePosition, startedAtMs, null);
+    }
   }
 }

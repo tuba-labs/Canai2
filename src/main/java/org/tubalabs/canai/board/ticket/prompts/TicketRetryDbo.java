@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket.prompts;
 
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.NonNull;
 import org.tubalabs.canai.board.ticket.TicketChild;
@@ -13,5 +14,9 @@ public record TicketRetryDbo(
     @NonNull UUID id,
     long ticketVersion,
     @NonNull PromptType operation,
-    @NonNull OffsetDateTime queuedAt) implements TicketChild {
+    @NonNull OffsetDateTime queuedAt,
+    Optional<Integer> automaticMergeRetry) implements TicketChild {
+  public TicketRetryDbo {
+    automaticMergeRetry = automaticMergeRetry == null ? Optional.empty() : automaticMergeRetry;
+  }
 }
