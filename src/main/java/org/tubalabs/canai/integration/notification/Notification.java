@@ -7,6 +7,7 @@ import java.util.Optional;
 public record Notification(Event event, String title, String status, String excerpt,
                            Optional<URI> article, Optional<URI> screenshot) {
   public enum Event {
-    PUBLICATION, APPROVAL, REJECTION, RESUBMISSION, WITHDRAWAL, HOOK_FAILURE, TEST
+    PUBLICATION, APPROVAL, REJECTION, RESUBMISSION, WITHDRAWAL, HOOK_FAILURE, TEST,
+    NEEDS_INPUT, MANUAL_TEST, EXECUTION_FAILURE, TICKET_CLOSED, INVESTIGATION_ANSWER, BOARD_PROBLEM
   }
 }

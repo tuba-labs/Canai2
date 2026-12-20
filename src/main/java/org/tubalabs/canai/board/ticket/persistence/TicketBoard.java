@@ -32,6 +32,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 @Slf4j
 final class TicketBoard implements TicketRecordStore {
   Consumer<TicketId> testingListener = ignored -> {};
+  Consumer<TicketId> workflowListener = ignored -> {};
   volatile UUID testingRevision = UUID.randomUUID();
   @Getter
   private final TicketFiles files;
@@ -88,6 +89,15 @@ final class TicketBoard implements TicketRecordStore {
       testingRevision = UUID.randomUUID();
     } catch (final RuntimeException e) {
       log.warn("Could not record a blog update for {}", ticket, e);
+    }
+  }
+
+  @Override
+  public void workflowChanged(TicketId ticket) {
+    try {
+      workflowListener.accept(ticket);
+    } catch (final RuntimeException failure) {
+      log.warn("Could not observe workflow change for {}", ticket);
     }
   }
 

@@ -55,6 +55,9 @@ public interface TicketRecordStore {
   /** Called under the ticket lock after a testing change has committed. */
   void testingChanged(TicketId ticket);
 
+  /** After the journal closes, while the committed workflow evidence is still current. */
+  void workflowChanged(TicketId ticket);
+
   @FunctionalInterface
   interface DirectoryOperation<T> {
     T apply(Path directory) throws IOException;

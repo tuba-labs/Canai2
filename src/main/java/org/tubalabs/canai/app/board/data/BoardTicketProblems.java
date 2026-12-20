@@ -54,6 +54,10 @@ public class BoardTicketProblems implements ProblemProvider {
     return List.copyOf(problems);
   }
 
+  public boolean historyChecked(BoardBaseDbo board) {
+    return synchronization.map(sync -> sync.checked(board)).orElse(true);
+  }
+
   private static Problem scoped(BoardBaseDbo board, Problem problem) {
     return new Problem(board.id() + "/" + problem.problemId(),
         board.name() + ": " + problem.name(), problem.level());

@@ -99,7 +99,9 @@ public final class FileTicketInput implements TicketInputService {
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,
             texts.get(index), Optional.empty()));
       }
-      return writes.create(path, round, items);
+      final TicketInputDbo saved = writes.create(path, round, items);
+      board.workflowChanged(ticket);
+      return saved;
     });
   }
 

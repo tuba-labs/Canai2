@@ -5,14 +5,21 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 
 @RequiredArgsConstructor
 public final class InvestigationExchanges {
   private final InvestigationFiles files;
+  private Consumer<TurnDbo> answerListener = ignored -> {};
+
+  public void onAnswer(Consumer<TurnDbo> listener) {
+    answerListener = listener;
+  }
 
   ExchangeDbo latest(TurnDbo turn) throws IOException {
     ExchangeDbo latest = null;
@@ -71,5 +78,8 @@ public final class InvestigationExchanges {
     }
     save(turn, current.toBuilder().status(status).completed(Optional.of(Instant.now()))
         .thread(thread).error(error).build());
+    if (status == Status.COMPLETED && turn.kind() == Kind.CHAT) {
+      answerListener.accept(turn);
+    }
   }
 }

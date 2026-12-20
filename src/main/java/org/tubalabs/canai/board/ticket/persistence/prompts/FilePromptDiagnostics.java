@@ -46,6 +46,9 @@ public record FilePromptDiagnostics(ChildRecords<TicketDiagnosticDbo> records) {
       }
       write.update();
     }
+    if (blocked) {
+      records.board().workflowChanged(value.ticketId());
+    }
     return value;
   }
 
