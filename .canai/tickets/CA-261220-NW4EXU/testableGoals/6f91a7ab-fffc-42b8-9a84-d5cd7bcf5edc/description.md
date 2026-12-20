@@ -1,0 +1,1 @@
+A fixture containing 130 seconds researching, 340 seconds coding, 150 seconds running tests and 60 seconds reviewing changes displays 11m 20s total agent work and respective shares of 19%, 50%, 22% and 9%.

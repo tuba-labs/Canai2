@@ -1,0 +1,1 @@
+After reloading a ticket, the recorded hierarchy retains the association between each testing iteration, workflow stage, activity and contributing attempt. Repeated activities and resumed attempts aggregate correctly without duplication.
