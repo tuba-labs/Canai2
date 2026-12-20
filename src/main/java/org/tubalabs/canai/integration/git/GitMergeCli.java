@@ -40,7 +40,7 @@ final class GitMergeCli implements GitMerges {
       return Membership.INVALID;
     }
     try {
-      if (!includes(board, verified, before)) {
+      if (testing && !includes(board, verified, before)) {
         return Membership.INVALID;
       }
       final Result base = LocalGitCommand.commonAncestor(board, pin.repository(),
@@ -48,16 +48,16 @@ final class GitMergeCli implements GitMerges {
       if (!base.ok() || !MergeRefs.validCommit(base.output())) {
         return Membership.UNAVAILABLE;
       }
-      if (!base.output().equals(verified)) {
-        if (testing) {
-          return Membership.MISSING;
-        }
-        if (pin.testingBase() && !base.output().equals(pin.revision())) {
-          return Membership.INVALID;
-        }
-        return includes(board, before, base.output()) ? Membership.OUTDATED : Membership.MISSING;
+      if (base.output().equals(verified)) {
+        return Membership.RETAINED;
       }
-      return new GitDependencyChange(pin.repository(), before, verified).at(pin.revision());
+      if (testing) {
+        return Membership.MISSING;
+      }
+      if (pin.testingBase() && !base.output().equals(pin.revision())) {
+        return Membership.INVALID;
+      }
+      return includes(board, before, base.output()) ? Membership.OUTDATED : Membership.MISSING;
     } catch (final GitCommandException failure) {
       return Membership.UNAVAILABLE;
     } catch (final GitCheckoutException failure) {

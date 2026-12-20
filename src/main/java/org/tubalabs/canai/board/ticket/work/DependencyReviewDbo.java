@@ -8,7 +8,7 @@ import org.tubalabs.canai.board.ticket.TicketChild;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
-/** A human decision on one comparison. Only approvals may follow the change onto testing. */
+/** Historical decision, including feedback for corrections already in progress. */
 public record DependencyReviewDbo(TicketId ticketId, UUID id, long ticketVersion,
                                   OffsetDateTime decided, Choice choice, TicketId prerequisite,
                                   String baseline, String verified, String reviewed, String testing,

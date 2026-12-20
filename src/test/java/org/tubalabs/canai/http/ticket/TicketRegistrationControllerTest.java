@@ -93,6 +93,8 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
+import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
@@ -103,6 +105,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -1821,47 +1824,42 @@ class TicketRegistrationControllerTest {
     assertThat(store.metadata(child.id())).isEqualTo(running.metadata());
     assertThat(store.refreshes().history(child.id())).hasSize(1);
 
-    when(workspace.refreshBlocker(any())).thenReturn(Optional.empty());
-    when(merges.inspect(any(), any(), any(), any())).thenReturn(
-        new GitMerges.Membership(GitMerges.Membership.Status.AMBIGUOUS,
-            "Shortcuts.kt\nKeyboard.kt", """
-            diff --git a/Shortcuts.kt b/Shortcuts.kt
-            deleted file mode 100644
-            --- a/Shortcuts.kt
-            +++ /dev/null
-            @@ -1 +0,0 @@
-            -class Shortcuts : Commands()
-            diff --git a/Keyboard.kt b/Keyboard.kt
-            --- a/Keyboard.kt
-            +++ b/Keyboard.kt
-            @@ -1 +1,2 @@
-             class Keyboard
-            +class Shortcuts : KeyboardCommands()
-            """));
+    final DependencyReviewDbo approval = new DependencyReviewDbo(child.id(), UUID.randomUUID(),
+        running.version(), store.timeLog().now(), DependencyReviewDbo.Choice.APPROVE,
+        prerequisite.id(), before, tip, tip, tip, "Shortcuts.kt", "+class KeyboardCommands",
+        "Moved to Keyboard");
+    new ChildRecords<>(store.merges().board(), new TicketDocuments().dependencyReviews())
+        .create(child.id(), () -> approval);
+    all.refresh(board);
     dependencies.verifyForDisplay(board, store);
-    final MvcResult attention = mvc.perform(get(boardPath).session(session))
-        .andExpect(content().string(containsString("Needs input (1)")))
-        .andExpect(content().string(containsString("Review prerequisite")))
-        .andExpect(content().string(containsString(detail + "#ticket-dependencies"))).andReturn();
-    final MvcResult review = mvc.perform(get(detail))
-        .andExpect(content().string(containsString("+class Shortcuts : KeyboardCommands()")))
-        .andExpect(content().string(containsString("Approve changes and continue")))
-        .andExpect(content().string(containsString("Return to implementation"))).andReturn();
-    final Matcher comparison = Pattern.compile("name=\"revision\" value=\"([^\"]+)\"")
-        .matcher(review.getResponse().getContentAsString());
-    assertThat(comparison.find()).isTrue();
-    mvc.perform(withToken(post(detail + "/dependency-review"), review)
+    mvc.perform(get(boardPath).session(session))
+        .andExpect(content().string(containsString("Waiting for implementation")))
+        .andExpect(content().string(not(containsString("Review prerequisite"))));
+    final MvcResult history = mvc.perform(get(detail))
+        .andExpect(content().string(containsString("Prerequisite reviews (1)")))
+        .andExpect(content().string(containsString("Moved to Keyboard")))
+        .andExpect(content().string(containsString("+class KeyboardCommands")))
+        .andExpect(content().string(not(containsString("Approve changes and continue"))))
+        .andExpect(content().string(not(containsString("Return to implementation"))))
+        .andExpect(content().string(not(containsString("/dependency-review")))).andReturn();
+    mvc.perform(withToken(post(detail + "/dependency-review"), history)
             .param("version", Long.toString(running.version()))
-            .param("revision", comparison.group(1))
-            .param("choice", "APPROVE").param("feedback", "Moved to Keyboard"))
-        .andExpect(redirectedUrl(detail));
+            .param("revision", UUID.randomUUID().toString())
+            .param("choice", "APPROVE").param("feedback", "Old form"))
+        .andExpect(status().is4xxClientError());
+    assertThat(store.reviews().history(child.id())).containsExactly(approval);
+
+    doReturn(GitMerges.Membership.MISSING).when(merges).testing(any(), any(), any(), eq(tip));
+    dependencies.verifyForDisplay(board, store);
+    final MvcResult missing = mvc.perform(get(boardPath).session(session))
+        .andExpect(content().string(containsString("missing the verified commit"))).andReturn();
+    doReturn(GitMerges.Membership.RETAINED).when(merges).testing(any(), any(), any(), eq(tip));
     dependencies.verifyForDisplay(board, store);
     mvc.perform(get(boardPath).session(session).header(header,
-            attention.getModelAndView().getModel().get("boardRevision")))
-        .andExpect(content().string(containsString("Needs input (0)")))
-        .andExpect(content().string(not(containsString("Review prerequisite"))));
-    mvc.perform(get(detail)).andExpect(content().string(containsString("Moved to Keyboard")));
-    assertThat(store.reviews().history(child.id())).hasSize(1);
+            missing.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(content().string(containsString("Waiting for implementation")))
+        .andExpect(content().string(not(containsString("missing the verified commit"))));
+    assertThat(store.metadata(child.id())).isEqualTo(running.metadata());
   }
 
   @Test

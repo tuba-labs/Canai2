@@ -49,10 +49,7 @@
     <section th:replace="~{fragments/maintenance :: history}"></section>
   </th:block>
   <div id="ticket-dependencies" class="ticket-notice ticket-blockers" th:if="${dependencyDecision != null && !dependencyDecision.allowed()}">
-    <span th:if="${dependencyDecision.review.isEmpty()}" th:text="${dependencyDecision.reason}"></span>
-    <th:block th:if="${dependencyDecision.review.isPresent()}">
-      <section th:replace="~{fragments/dependency-review :: review(${dependencyDecision.review.orElseThrow()})}"></section>
-    </th:block>
+    <span th:text="${dependencyDecision.reason}"></span>
     <th:block th:if="${dependencyDecision.refreshRevision.isPresent()}">
       <p class="settings-note">Refresh preserves the previous checkout and starts a new attempt
         with the current testing changes.</p>

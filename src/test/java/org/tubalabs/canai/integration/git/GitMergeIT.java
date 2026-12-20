@@ -81,7 +81,7 @@ class GitMergeIT {
   }
 
   @Test
-  void rejectsExternalRollbackEvenWithTheVerifiedMergeInHistory() throws IOException {
+  void allowsExternalRevertOnlyWhileVerifiedMergeRemainsInHistory() throws IOException {
     merges.open(board, workspace, refs);
     final String verified = merges.verify(board, workspace, refs, List.of());
     git(board, "switch", "-c", "fixture", verified);
@@ -95,9 +95,11 @@ class GitMergeIT {
     final String reverted = git(board, "rev-parse", "HEAD");
     assertThat(merges.includes(board, reverted, verified)).isTrue();
     assertThat(merges.testing(board, reverted, refs.target(), verified))
-        .isEqualTo(Membership.MISSING);
+        .isEqualTo(Membership.RETAINED);
     assertThat(merges.inspect(board, new Pin(board, reverted), refs.target(), verified))
-        .isEqualTo(GitMerges.Membership.MISSING);
+        .isEqualTo(Membership.RETAINED);
+    assertThat(merges.testing(board, reverted, verified, verified)).isEqualTo(Membership.INVALID);
+    assertThat(merges.testing(board, reverted, later, verified)).isEqualTo(Membership.INVALID);
     assertThat(merges.testing(board, refs.target(), refs.target(), verified))
         .isEqualTo(Membership.MISSING);
   }
@@ -121,8 +123,6 @@ class GitMergeIT {
     final Checkout original = tickets.open(board, workspace, branch, verified, true);
     Files.writeString(workspace.resolve(file), "Blog and " + feature + "\n");
     final String work = tickets.publish(board, original, "Extend notification support");
-    assertThat(LocalGitCommand.run(workspace, "merge-tree", "--write-tree",
-        "--merge-base=" + refs.target(), work, verified).exit()).isEqualTo(1);
     for (final Pin pin : tickets.pins(board, workspace, branch, Optional.empty())) {
       assertThat(merges.inspect(board, pin, refs.target(), verified))
           .isEqualTo(GitMerges.Membership.RETAINED);
@@ -132,14 +132,10 @@ class GitMergeIT {
     git(board, "merge", "--no-ff", "--no-edit", branch);
     assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
         .isEqualTo(Membership.RETAINED);
-    git(board, "rm", file);
-    git(board, "commit", "-m", "Remove the foundation without a revert message");
-    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
-        .isEqualTo(Membership.MISSING);
   }
 
   @Test
-  void distinguishesOverlappingEditsFromMixedAndIncompleteEvidence() throws IOException {
+  void retainsAncestryAfterReplacementEmptyingAndDeletion() throws IOException {
     git(board, "switch", "canai/ticket");
     Files.writeString(board.resolve("added.txt"), "foundation");
     git(board, "add", ".");
@@ -152,20 +148,25 @@ class GitMergeIT {
     final String later = git(board, "rev-parse", "HEAD");
     assertThat(merges.testing(board, later, refs.target(), verified))
         .isEqualTo(Membership.RETAINED);
-    Files.writeString(board.resolve("added.txt"), "");
-    git(board, "commit", "-am", "Empty the introduced file");
-    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
-        .isEqualTo(Membership.MISSING);
+    for (final String replacement : List.of("replacement", "")) {
+      Files.writeString(board.resolve("added.txt"), replacement);
+      git(board, "commit", "-am", "Replace the introduced file");
+      final String head = git(board, "rev-parse", "HEAD");
+      assertThat(merges.testing(board, head, refs.target(), verified))
+          .isEqualTo(Membership.RETAINED);
+      assertThat(merges.inspect(board, new Pin(board, head), refs.target(), verified))
+          .isEqualTo(Membership.RETAINED);
+    }
     git(board, "rm", "added.txt");
-    git(board, "commit", "-m", "Roll back one change");
-    final String mixed = git(board, "rev-parse", "HEAD");
-    assertThat(merges.testing(board, mixed, refs.target(), verified)).isEqualTo(Membership.MISSING);
+    git(board, "commit", "-m", "Remove the introduced file");
+    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
+        .isEqualTo(Membership.RETAINED);
     assertThat(merges.inspect(board, new Pin(board, "a".repeat(40)), refs.target(), verified))
         .isEqualTo(Membership.UNAVAILABLE);
   }
 
   @Test
-  void followsMovedFilesAndIntactDeclarations() throws IOException {
+  void acceptsRenamesAndRemovalOfTheOriginalDeclaration() throws IOException {
     final String verified = foundation();
     git(board, "mv", "DeviceTokenRejected.kt", "Rejection.kt");
     git(board, "commit", "-m", "Move file");
@@ -182,12 +183,12 @@ class GitMergeIT {
         .isEqualTo(Membership.RETAINED);
     git(board, "mv", "RequestDeclined.kt", "Example.md");
     git(board, "commit", "-m", "Only a documentation example remains");
-    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified)
-        .status()).isNotEqualTo(Membership.Status.RETAINED);
+    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
+        .isEqualTo(Membership.RETAINED);
   }
 
   @Test
-  void bxhw8hReviewSurvivesPublicationAndUnrelatedWorkButNotRollback() throws IOException {
+  void bxhw8hRelocationAndUle5heRemovalPublishThroughOrdinaryMerges() throws IOException {
     final String verified = foundation();
     git(board, "commit", "--allow-empty", "-m", "Intervening prerequisite");
     final String testing = git(board, "rev-parse", "HEAD");
@@ -200,32 +201,47 @@ class GitMergeIT {
             + "class DeviceTokenRejected : RequestDeclined()\n");
     Files.writeString(workspace.resolve("feature.txt"), "extended\n");
     final String work = tickets.publish(board, checkout, "Move and specialize rejection");
-    final Membership review = merges.inspect(board, new Pin(workspace, work), refs.target(),
-        verified);
-    assertThat(review.status()).isEqualTo(Membership.Status.AMBIGUOUS);
-    assertThat(review.files()).contains("DeviceTokenRejected.kt", "RequestDeclined.kt");
-    assertThat(review.diff()).contains("-class DeviceTokenRejected : RuntimeException()",
-        "+class DeviceTokenRejected : RequestDeclined()");
-    assertThat(tickets.published(board, workspace, branch, work)).isTrue();
-    git(board, "merge", "--no-ff", "--no-edit", branch);
+    assertThat(merges.inspect(board, new Pin(workspace, work), refs.target(), verified))
+        .isEqualTo(Membership.RETAINED);
+    final String relocated = publish(branch, work, testing);
+    assertThat(merges.testing(board, relocated, refs.target(), verified))
+        .isEqualTo(Membership.RETAINED);
+
+    final String cleanup = "canai/CA-261220-ULE5HE";
+    final Path directory = root.resolve("cleanup");
+    final Checkout original = tickets.open(board, directory, cleanup, relocated, true);
+    Files.delete(directory.resolve("MatrixRuntime.kt"));
+    final String source = tickets.publish(board, original, "Remove obsolete Matrix runtime");
     Files.writeString(board.resolve("other.txt"), "independent work");
     git(board, "add", ".");
-    git(board, "commit", "-m", "Unrelated work before CA-261220-ULE5HE");
-    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
-        .isEqualTo(review);
-    Files.writeString(board.resolve("RequestDeclined.kt"),
-        "package example\nclass DeviceTokenRejected : Exception()\n");
-    git(board, "commit", "-am", "Change the replacement");
-    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
-        .isNotEqualTo(review);
-    git(board, "rm", "RequestDeclined.kt");
-    git(board, "commit", "-m", "Remove the replacement");
-    assertThat(merges.testing(board, git(board, "rev-parse", "HEAD"), refs.target(), verified))
-        .isEqualTo(Membership.MISSING);
+    git(board, "commit", "-m", "Unrelated work while the implementation awaits merge");
+    final String advanced = git(board, "rev-parse", "HEAD");
+    for (final Pin pin : tickets.pins(board, directory, cleanup, Optional.empty())) {
+      assertThat(merges.inspect(board, pin, refs.target(), verified))
+          .isEqualTo(Membership.RETAINED);
+      assertThat(merges.inspect(board, pin, testing, relocated)).isEqualTo(Membership.RETAINED);
+    }
+    final String result = publish(cleanup, source, advanced);
+    assertThat(merges.testing(board, result, refs.target(), verified))
+        .isEqualTo(Membership.RETAINED);
+    assertThat(git(server, "ls-tree", "--name-only", "test"))
+        .contains("other.txt", "RequestDeclined.kt").doesNotContain("MatrixRuntime.kt");
+  }
+
+  private String publish(String branch, String work, String target) {
+    git(board, "push", server.toString(), "test");
+    final MergeRefs inputs = new MergeRefs(branch, work, "test", target, Optional.empty());
+    final Path directory = root.resolve("merge-" + target);
+    merges.open(board, directory, inputs);
+    final String result = merges.verify(board, directory, inputs, List.of());
+    merges.publish(board, remote, inputs, result);
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(result);
+    return result;
   }
 
   private String foundation() throws IOException {
     git(board, "switch", "canai/ticket");
+    Files.writeString(board.resolve("MatrixRuntime.kt"), "package example\nclass MatrixRuntime\n");
     Files.writeString(board.resolve("DeviceTokenRejected.kt"),
         "package example\nclass DeviceTokenRejected : RuntimeException()\n");
     git(board, "add", ".");
