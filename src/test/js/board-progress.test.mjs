@@ -6,7 +6,11 @@ const start = new Date(2026, 11, 20, 12).getTime();
 const minute = 60_000;
 
 function progress(value, startedAt = start) {
-  return { value, dataset: { stepStartMs: String(startedAt) } };
+  return {
+    value,
+    hasAttribute: name => name === "value" && value !== null,
+    dataset: { stepStartMs: String(startedAt) }
+  };
 }
 
 test("Running extrapolates each step independently on unchanged and updated polls", () => {
@@ -14,19 +18,50 @@ test("Running extrapolates each step independently on unchanged and updated poll
   const second = progress(50, start + 2 * minute);
   const board = { querySelectorAll: () => [first, second] };
   updateProgressTitles(board, start + 5 * minute);
-  assert.equal(first.title, "Estimated 25% · Expected completion 12:20");
-  assert.equal(second.title, "Estimated 50% · Expected completion 12:08");
+  assert.equal(first.title, `Estimated 25%
+Started 12:00
+Running for 5m 0s
+Estimated total running time 20m 0s
+Expected completion 12:20`);
+  assert.equal(second.title, `Estimated 50%
+Started 12:02
+Running for 3m 0s
+Estimated total running time 6m 0s
+Expected completion 12:08`);
   second.value = 80;
   updateProgressTitles(board, start + 6 * minute);
-  assert.equal(first.title, "Estimated 25% · Expected completion 12:24");
-  assert.equal(second.title, "Estimated 80% · Expected completion 12:07");
+  assert.equal(first.title, `Estimated 25%
+Started 12:00
+Running for 6m 0s
+Estimated total running time 24m 0s
+Expected completion 12:24`);
+  assert.equal(second.title, `Estimated 80%
+Started 12:02
+Running for 4m 0s
+Estimated total running time 5m 0s
+Expected completion 12:07`);
 });
 
-test("zero progress or unusable elapsed time leaves only the percentage", () => {
-  const bars = [progress(0), progress(30, start + minute), progress(40, start + 2 * minute),
-    progress(50, "invalid")];
+test("known timing stays visible before the step can be extrapolated", () => {
+  const bars = [progress(null), progress(0), progress(30, start + 5000)];
+  updateProgressTitles({ querySelectorAll: () => bars }, start + 5000);
+  assert.equal(bars[0].title, "Started 12:00\nRunning for 5s");
+  assert.equal(bars[1].title, "Estimated 0%\nStarted 12:00\nRunning for 5s");
+  assert.equal(bars[2].title, "Estimated 30%\nStarted 12:00\nRunning for 0s");
+});
+
+test("unusable start times leave only the percentage", () => {
+  const bars = [progress(30, 0), progress(40, start + 2 * minute), progress(50, "invalid")];
   updateProgressTitles({ querySelectorAll: () => bars }, start + minute);
   for (const bar of bars) assert.equal(bar.title, `Estimated ${bar.value}%`);
+});
+
+test("a step started yesterday includes its date and full elapsed hours", () => {
+  const bar = progress(50, new Date(2026, 11, 20, 23, 10).getTime());
+  updateProgressTitles({ querySelectorAll: () => [bar] }, new Date(2026, 11, 21, 0, 12, 5).getTime());
+  assert.match(bar.title, /Started 20 Dec 2026.*23:10/);
+  assert.match(bar.title, /Running for 1h 2m 5s\nEstimated total running time 2h 4m 10s/);
+  assert.match(bar.title, /Expected completion 01:14/);
 });
 
 test("a finish after local midnight includes the date", () => {
