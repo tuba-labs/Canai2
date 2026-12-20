@@ -50,7 +50,7 @@ function card() {
   return item;
 }
 
-function preview(promotions = []) {
+function preview(promotions = [], accepted = true) {
   globalThis.location = { origin: "http://localhost" };
   globalThis.document = { createElement: tag => new Element(tag), importNode: card,
     getElementById: () => ({ content: {} }) };
@@ -61,12 +61,44 @@ function preview(promotions = []) {
   }));
   let saved;
   const { area: form, update } = review({ proposals, promotions }, [], "board",
-    async (_, { selected }) => { saved = selected; return true; }, { revision: "initial" });
-  const submit = form.find("button").at(-1);
+    async (_, { selected }) => { saved = selected; return accepted; }, { revision: "initial" });
+  const submit = form.find("button").find(button => button.textContent === "Create selected in To do");
   const rows = form.find("fieldset").map(row =>
     row.find("input").filter(item => item.type === "checkbox"));
   return { form, rows, submit, update, result: () => saved, save: async () => { await submit.onclick(); return saved; } };
 }
+
+test("Create all includes unchecked suggestions with reviewed options and skips receipts", async () => {
+  const { form, rows, submit, update, result } = preview();
+  const createAll = form.find("button").find(button => button.textContent === "Create all");
+  assert.equal(createAll.hidden, false);
+  const footers = form.find("footer");
+  footers[1].querySelector("[name=ready]").checked = true;
+  footers[3].querySelector("[name=skipDesign]").checked = true;
+  rows[3][3].checked = false;
+  for (const row of rows) row[0].checked = false;
+  form.input();
+  const base = { number: 1, ticketId: "CA-261218-7E4A8B" };
+  update([base]);
+  assert.ok(submit.disabled);
+  assert.ok(!createAll.disabled && !createAll.hidden);
+  await createAll.onclick();
+  assert.equal(form.inert, true);
+  assert.deepEqual(result().map(item => [item.number, item.dependsOn, item.ready, item.skipDesign]),
+    [[2, [1], true, false], [3, [1], false, false], [4, [2], false, true]]);
+  update([base, { number: 2, ticketId: "CA-261218-7E4A8C" },
+    { number: 3, ticketId: "CA-261218-7E4A8D" }]);
+  assert.equal(createAll.hidden, true);
+});
+
+test("rejected Create all restores the review without changing the selection", async () => {
+  const { form, rows, save } = preview([], false);
+  rows[3][0].checked = false;
+  form.input();
+  await form.find("button").find(button => button.textContent === "Create all").onclick();
+  assert.equal(form.inert, false);
+  assert.deepEqual((await save()).map(item => item.number), [1, 2, 3]);
+});
 
 test("selected join previews and registers unchecked prerequisites once in dependency order", async () => {
   const { form, rows, submit, save } = preview();
