@@ -1,0 +1,1 @@
+A dependent ticket that modifies a file introduced by its prerequisite remains eligible when the prerequisite is present, including when the modifications overlap the original changes.

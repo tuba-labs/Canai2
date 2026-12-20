@@ -1,0 +1,1 @@
+The board card and ticket details explain the same blocker, identify the relevant prerequisite and show the outcome of any attempted automatic recovery.

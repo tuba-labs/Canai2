@@ -1,0 +1,1 @@
+A genuinely stale, idle and clean checkout refreshes automatically once, preserves committed work and interview answers, and becomes eligible for processing.

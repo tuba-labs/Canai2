@@ -1,0 +1,1 @@
+A running ticket requiring manual checkout recovery appears exactly once in Needs input and disappears from In progress.

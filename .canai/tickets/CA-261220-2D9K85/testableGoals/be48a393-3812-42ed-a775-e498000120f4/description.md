@@ -1,0 +1,1 @@
+An agent reporting success while the underlying blocker remains unresolved cannot cause the ticket to resume.

@@ -1,0 +1,1 @@
+A simulated repairable checkout failure and a simulated repairable build failure can each be investigated, repaired, independently verified and resumed through the normal workflow.

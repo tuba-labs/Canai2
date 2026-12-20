@@ -1,0 +1,1 @@
+Ticket history distinguishes automatic refresh attempts, successful recovery, failed recovery and manual refreshes.

@@ -1,0 +1,19 @@
+id: "CA-261220-U8Z8ML"
+version: 2
+title: "Show running tickets that require human intervention in Needs input"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-astra"
+ready: true
+skipDesign: true
+created: "2026-12-20T01:32:14.5226314Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

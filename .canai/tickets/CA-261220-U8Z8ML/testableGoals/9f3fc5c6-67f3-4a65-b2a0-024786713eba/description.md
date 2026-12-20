@@ -1,0 +1,1 @@
+Refresh from testing is available when applicable and cannot start an unsafe, duplicate or outdated recovery operation.
