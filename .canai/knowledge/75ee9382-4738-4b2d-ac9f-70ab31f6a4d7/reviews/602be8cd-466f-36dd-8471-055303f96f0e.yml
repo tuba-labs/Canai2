@@ -10,6 +10,9 @@ proposal: !<create>
     \ preserve each suggestion’s reviewed options and reuse existing registrations.\
     \ Removing a dependency removes its automatic inclusion unless another selected\
     \ ticket requires it."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-20T18:24:40.000851900Z"
 origin:
   ticketId: "CA-261219-Q8NW9Y"
   exchange: "75ee9382-4738-4b2d-ac9f-70ab31f6a4d7"
