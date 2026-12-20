@@ -1,0 +1,48 @@
+name: Project website
+
+on:
+  push:
+    paths: ['website/**', '.github/workflows/canai-pages.yml']
+  repository_dispatch:
+    types: [canai-blog]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: project-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/heads/canai-blog
+          path: blog
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - run: node project/website/build.mjs blog public
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
