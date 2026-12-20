@@ -1,0 +1,10 @@
+ticketId: "CA-261220-4KUGQM"
+id: "c6584e39-8d13-4e55-b215-9ffa4816e821"
+iteration: 1
+stage: "MERGE"
+exchange: "bb0d647e-f9dd-4269-a100-6f17c6c1648f"
+interval:
+  startMs: 134981
+  endMs: 142727
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
