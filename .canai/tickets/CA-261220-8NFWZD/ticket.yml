@@ -1,8 +1,9 @@
 id: "CA-261220-8NFWZD"
-version: 1
+version: 3
 title: "Add filterfields"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
