@@ -12,6 +12,7 @@ import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Cancellation;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Checkpoint;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Delivery;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Member;
+import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Refresh;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Release;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Tested;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Transition;
@@ -71,11 +72,16 @@ final class HistoryReader {
               .map(member -> new Member(member.included(), member.iteration(), member.commit()))
               .sorted(Comparator.comparing(member -> member.ticketId().value())).toList()
           : List.of();
-      return new Snapshot(lifecycle, testing, members);
+      final List<Refresh> refreshes = store.refreshes().history(id).stream()
+          .map(item -> new Refresh(item.ticketVersion(), item.automatic(), item.testing(),
+              EvidenceText.safe(item.requirements()), item.started(), item.finished(),
+              item.outcome())).toList();
+      return new Snapshot(lifecycle, testing, members, refreshes);
     });
   }
 
-  private record Snapshot(TicketLifecycle lifecycle, List<Tested> testing, List<Member> members) {
+  private record Snapshot(TicketLifecycle lifecycle, List<Tested> testing, List<Member> members,
+                          List<Refresh> refreshes) {
     TicketHistory view(List<Release> releases, boolean incomplete) {
       final Closure closure = lifecycle.closure();
       final List<Release> current = releases.stream().filter(Release::accepted)
@@ -89,7 +95,8 @@ final class HistoryReader {
               .toList(),
           lifecycle.cancellations().stream().map(job -> new Cancellation(job.ticketVersion(),
               job.state(), job.stoppedStep(), job.requestedAt())).toList(),
-          lifecycle.merge().map(Checkpoint::from), testing, members, releases, incomplete);
+          lifecycle.merge().map(Checkpoint::from), testing, members, releases, incomplete,
+          refreshes);
     }
   }
 }

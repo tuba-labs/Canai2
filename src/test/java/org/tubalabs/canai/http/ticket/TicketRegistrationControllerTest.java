@@ -92,6 +92,8 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -1017,6 +1019,30 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/mixed-rates/"))
         .andExpect(content().string(containsString(">$6.12</span>")))
         .andExpect(content().string(containsString("Includes retrospective estimates")));
+  }
+
+  @Test
+  void showsFailedAndSuccessfulRefreshesInTheTimeline(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("refresh", "Refresh", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("refresh").orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Details", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final String requirement = "CA-261219-GHE6VE=" + "a".repeat(40);
+    final TicketRefreshDbo auto = store.refreshes().reserve(running.metadata(), true,
+        requirement, "b".repeat(40));
+    store.refreshes().fail(auto, Outcome.CONFLICT);
+    store.restartAttempt(store.refreshes().reserve(running.metadata(), false,
+        requirement, "c".repeat(40)));
+    final String page = mvc.perform(get("/r/refresh/tickets/" + ticket.id()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(page).containsSubsequence("Automatic checkout refresh to bbbbbbbbbbbb started",
+        "failed with conflicting changes", "Manual checkout refresh to cccccccccccc started",
+        "succeeded, work requeued");
   }
 
   @Test

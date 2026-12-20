@@ -22,6 +22,20 @@ final class LocalGitCommand {
     return run(directory, git(arguments), Optional.of(index), false);
   }
 
+  /** Older isolated workspaces may never have fetched the verified testing revision. */
+  static Result commonAncestor(Path board, Path directory, String tip, String verified) {
+    final ProcessBuilder command = git("merge-base", "--all", tip, verified);
+    if (!board.equals(directory)) {
+      final String objects = run(board, "rev-parse", "--path-format=absolute", "--git-path",
+          "objects").require("Locate testing objects");
+      if (objects.contains(File.pathSeparator)) {
+        throw new GitCheckoutException("Cannot resolve the testing object directory.");
+      }
+      command.environment().put("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects);
+    }
+    return run(directory, command);
+  }
+
   static String exact(Path directory, String... arguments) {
     return run(directory, git(arguments), Optional.empty(), true).require("Read Git object");
   }

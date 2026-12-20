@@ -70,12 +70,28 @@ class BoardTicketQueue {
       return waiting.stream()
           .filter(ticket -> availableBranches || !TicketWorkEligibility.needsWorkspace(ticket))
           .flatMap(ticket -> inspect(board, store, ticket, now, cutoff, available).stream())
-          .filter(candidate -> snapshot.check(candidate.ticket()).allowed())
+          .filter(candidate -> eligible(snapshot, candidate))
           .toList();
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not scan board {} for ticket work", board.id(), e);
       return List.of();
     }
+  }
+
+  private boolean eligible(DependencyGate.Snapshot snapshot, TicketWorkCandidate candidate) {
+    final TicketMetadata ticket = candidate.ticket();
+    final DependencyGate.Decision decision = snapshot.check(ticket);
+    if (decision.automatic()) {
+      try {
+        dependencies.refresh(candidate.board(), candidate.store(), ticket.id(), ticket.version(),
+            true);
+      } catch (final IOException | RuntimeException failure) {
+        log.warn("Cannot refresh checkout for {}", ticket.id(), failure);
+      }
+      // The restart changed the ticket version. Reclassify it on the next scan.
+      return false;
+    }
+    return decision.allowed();
   }
 
   private Optional<TicketWorkCandidate> inspect(BoardBaseDbo board, TicketGitRepoStorage store,

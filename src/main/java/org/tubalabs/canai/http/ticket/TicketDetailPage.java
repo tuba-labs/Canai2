@@ -163,7 +163,7 @@ class TicketDetailPage {
           stage,
           testGoals(store, ticket, children.goals()),
           TicketTimeline.build(ticket, changes, rounds.stream().map(Round::header).toList(),
-              canceled),
+              canceled, store.refreshes().history(key)),
           store.attachments().list(key).stream().filter(file -> file.target().isPresent())
               .collect(groupingBy(file -> file.target().orElseThrow())));
     }
