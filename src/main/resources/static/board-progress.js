@@ -24,7 +24,7 @@ function progressTitle(bar, now) {
   if (start > 0 && start <= now) {
     const elapsed = now - start;
     lines.push(`Started ${localTime(start, now)}`, `Running for ${duration(elapsed)}`);
-    if (elapsed > 0 && percent > 0 && percent < 100) {
+    if (elapsed > 0 && percent > 1 && percent < 100) {
       const total = elapsed * 100 / percent;
       lines.push(`Estimated total running time ${duration(total)}`,
         `Expected completion ${localTime(start + total, now)}`);

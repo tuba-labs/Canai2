@@ -42,6 +42,21 @@ Estimated total running time 5m 0s
 Expected completion 12:07`);
 });
 
+test("Running shows time estimates only once progress exceeds 1%", () => {
+  const bar = progress(1);
+  const board = { querySelectorAll: () => [bar] };
+  updateProgressTitles(board, start + minute);
+  assert.equal(bar.title, "Estimated 1%\nStarted 12:00\nRunning for 1m 0s");
+
+  bar.value = 2;
+  updateProgressTitles(board, start + 2 * minute);
+  assert.equal(bar.title, `Estimated 2%
+Started 12:00
+Running for 2m 0s
+Estimated total running time 1h 40m 0s
+Expected completion 13:40`);
+});
+
 test("known timing stays visible before the step can be extrapolated", () => {
   const bars = [progress(null), progress(0), progress(30, start + 5000)];
   updateProgressTitles({ querySelectorAll: () => bars }, start + 5000);
