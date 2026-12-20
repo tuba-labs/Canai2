@@ -3,38 +3,173 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Canai2 · tuba-labs</title>
+  <meta name="description" content="Run Codex from a local Kanban board. Plan tickets, answer questions, test changes and carry product decisions and engineering lessons into the next ticket.">
+  <title>Canai · A Kanban board for Codex</title>
+  <link rel="icon" href="assets/canai.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <script src="tour.js" defer></script>
 </head>
 <body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14"/></symbol>
+    <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 22h4M12 18v-7l-2-2m2 2 2-2"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
   <header>
-    <a class="brand" href="index.html"><span aria-hidden="true"></span>tuba-labs</a>
-    <nav aria-label="Project">
-      <a href="index.html" aria-current="page">Home</a>
-      <a href="devblog/">Development log</a>
-    </nav>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="assets/canai.svg" alt="" width="32" height="32">Canai</a>
+      <nav aria-label="Main">
+        <a href="#workflow">Workflow</a>
+        <a href="#knowledge">Knowledge</a>
+        <a href="#integrations">Integrations</a>
+        <a href="#blog">Dev blog</a>
+      </nav>
+      <a class="lab" href="https://tubalabs.org/">Tuba Labs <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
   </header>
-  <main>
-    <section>
-      <p class="eyebrow">Project overview</p>
-      <h1>Canai2</h1>
-      <!-- Replace this introduction with a description of your project. -->
-      <p>Follow the project as it takes shape. Explore the source, see what changed
-        and track each update from testing to release.</p>
-      <div class="links">
-        <a class="button" href="devblog/">Read the development log <span aria-hidden="true">→</span></a>
-        <a href="https://github.com/tuba-labs/Canai2">View on GitHub ↗</a>
+
+  <main id="main">
+    <div class="showcase">
+      <div class="intro wrap">
+        <h1>A Kanban board for <em>Codex.</em></h1>
+        <p>Plan a ticket, let Codex work on its own branch, then test the result.
+          Canai runs locally and brings what you learned to the next ticket.</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/tuba-labs/Canai2/tree/test">
+            <svg class="github" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56l-.02-2.14c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.16 1.18a10.93 10.93 0 0 1 5.75 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.26 5.68.42.36.78 1.06.78 2.14l-.01 3.15c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z"/>
+            </svg>
+            View on GitHub
+          </a>
+          <a class="secondary" href="#workflow">How it works <svg class="down" aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+
+      <section class="wrap" id="tour" aria-label="Canai in use" aria-roledescription="carousel">
+        <div class="viewer">
+          <div class="toolbar" hidden>
+            <div class="choices" role="group" aria-label="Choose a screenshot"></div>
+            <span class="position"></span>
+            <div class="controls">
+              <button type="button" data-step="-1" aria-label="Previous screenshot"><svg class="prev" aria-hidden="true"><use href="#arrow"/></svg></button>
+              <button type="button" data-step="1" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+              <button type="button" class="zoom" aria-label="Enlarge screenshot"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+            </div>
+          </div>
+          <div class="shots">
+            <a href="assets/board.png" data-slide="Board">
+              <img src="assets/board.png" width="1320" height="755" fetchpriority="high" alt="The Atlas board shows queued work, three running tickets, two waiting for answers and two ready to test.">
+            </a>
+            <a href="assets/ticket.png" data-slide="Ticket" hidden>
+              <img src="assets/ticket.png" width="1320" height="755" alt="The filter ticket keeps its description, design, history and Codex reports together.">
+            </a>
+            <a href="assets/test.png" data-slide="Manual test" hidden>
+              <img src="assets/test.png" width="1320" height="755" alt="A tester confirms the priority filter survived a reload and still needs to check that clearing it shows every ticket.">
+            </a>
+            <a href="assets/knowledge.png" data-slide="Knowledge" hidden>
+              <img src="assets/knowledge.png" width="1320" height="755" alt="The reviewer compares the saved filter rule with a proposal to keep filters independent across tabs.">
+            </a>
+            <a href="assets/lessons.png" data-slide="Lessons" hidden>
+              <img src="assets/lessons.png" width="1320" height="755" alt="A testing lesson explains how to check for an outdated filter response and links back to the ticket that taught it.">
+            </a>
+          </div>
+        </div>
+        <p class="caption" aria-live="polite" aria-atomic="true"></p>
+      </section>
+    </div>
+
+    <section id="workflow" class="wrap section">
+      <p class="label">Workflow</p>
+      <h2>What happens in each column?</h2>
+      <ol class="columns">
+        <li>
+          <h3>Investigations</h3>
+          <p>Ask Codex to explore the repository in read-only mode. Turn a finding into a ticket when you’re ready.</p>
+        </li>
+        <li>
+          <h3>To do</h3>
+          <p>Set the priority, add categories and write testable goals. Mark the ticket ready to queue it.</p>
+        </li>
+        <li>
+          <h3>Running</h3>
+          <p>Codex designs and implements the change on a ticket branch, runs checks and merges it into testing.</p>
+        </li>
+        <li>
+          <h3>Needs input</h3>
+          <p>Answer a design question or resolve a blocker. Work resumes on the same ticket with your answer.</p>
+        </li>
+        <li>
+          <h3>Manual test</h3>
+          <p>Try each goal on the testing branch. Send a failed check back with feedback, or archive the verified ticket.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="knowledge">
+      <div class="wrap section">
+        <p class="label">Knowledge &amp; learning</p>
+        <h2>Explain it once. Use it on the next ticket.</h2>
+        <p class="lead">Decisions get buried in old chats. Canai keeps each product rule and lesson in one category. A ticket can span several, so Codex can pick up the relevant context.</p>
+        <div class="examples">
+          <div>
+            <h3><svg aria-hidden="true"><use href="#book"/></svg>Product knowledge</h3>
+            <p>You decide how the product should behave. Review, edit or reject suggestions from Codex. Only approved changes become product knowledge.</p>
+            <blockquote>Each board remembers its own filter when you reload it.</blockquote>
+            <a class="link" href="assets/knowledge.png" data-show="Knowledge">See the review <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </div>
+          <div>
+            <h3><svg aria-hidden="true"><use href="#bulb"/></svg>Lessons</h3>
+            <p>Canai automatically records engineering advice from past tickets. Codex can reuse it on related work. Your instructions and product rules take priority.</p>
+            <blockquote>Change the filter twice. Delay the first response and check that the newer selection wins.</blockquote>
+            <a class="link" href="assets/lessons.png" data-show="Lessons">See the lesson <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </div>
+        </div>
       </div>
     </section>
-    <div class="print" aria-hidden="true">
-      <div class="sun"></div>
-      <div class="hill"></div>
-      <div class="ridge"></div>
-    </div>
+
+    <section class="wrap section split" id="integrations">
+      <div>
+        <p class="label">Integrations</p>
+        <h2>What Canai supports</h2>
+      </div>
+      <dl>
+        <div><dt>Development</dt><dd>Run Codex CLI locally on a Git repository. Open the project in IntelliJ IDEA from the board.</dd></div>
+        <div><dt>Notifications</dt><dd>Send updates to Slack, Discord or Matrix when work needs your attention.</dd></div>
+        <div><dt>Publishing</dt><dd>Publish a development log on GitHub Pages and link video demos on YouTube.</dd></div>
+      </dl>
+    </section>
+
+    <section class="wrap section split" id="blog">
+      <div>
+        <p class="label">Latest update</p>
+        <h2>From the dev blog</h2>
+        <a class="link" href="devblog/">Read the full blog <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <article>
+        <!-- latest:start -->
+        <p>See what’s in testing and what’s shipped in the <a href="devblog/">development log</a>.</p>
+        <!-- latest:end -->
+      </article>
+    </section>
   </main>
   <footer>
-    <span>tuba-labs / Canai2</span>
-    <a href="https://github.com/tuba-labs/Canai2/commits">Commit history ↗</a>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="assets/canai.svg" alt="" width="26" height="26">Canai</a>
+      <span>By <a href="https://tubalabs.org/">Tuba Labs</a></span>
+      <a href="https://github.com/tuba-labs/Canai2/tree/test">GitHub <svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a href="devblog/">Dev blog</a>
+    </div>
   </footer>
+
+  <dialog aria-label="Enlarged screenshot">
+    <form method="dialog">
+      <strong></strong>
+      <button aria-label="Close screenshot"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </form>
+    <div class="full" tabindex="0"><img alt="" width="1320" height="755"></div>
+  </dialog>
 </body>
 </html>

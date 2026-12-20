@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" fill="none">
+  <defs>
+    <pattern id="grid" x="4" y="4" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#b2cfba"/>
+    </pattern>
+    <radialGradient id="fade" cx="0" cy=".5" r=".98">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="dots">
+      <rect width="400" height="500" fill="url(#fade)"/>
+    </mask>
+  </defs>
+  <path mask="url(#dots)" fill="url(#grid)" d="M0 0h400v500H0z"/>
+  <g stroke-width="2" stroke="#a0c8b1">
+    <path d="M-5 150h65c48 0 54 72 102 72h35c48 0 54 72 102 72h23q48 0 48 48v152"/>
+    <path d="M-5 294h88c48 0 54-72 102-72" stroke="#6da891"/>
+    <path d="M-5 222h36c50 0 54 144 125 144h48" stroke="#ccdace"/>
+    <g fill="#fbfcf8">
+      <circle cx="54" cy="150" r="6"/>
+      <circle cx="198" cy="222" r="8" stroke="#6da891"/>
+      <circle cx="78" cy="294" r="6" stroke="#6da891"/>
+      <circle cx="318" cy="294" r="6"/>
+    </g>
+  </g>
+  <circle cx="198" cy="222" r="3.5" fill="#398368"/>
+</svg>

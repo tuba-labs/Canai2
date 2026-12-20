@@ -1,0 +1,42 @@
+name: Refresh homepage from the development log
+
+on:
+  push:
+    branches: [gh-pages]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: canai-homepage
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+      - name: Check blog selection and render the latest entry
+        run: |
+          node --test .github/latest.test.mjs
+          node .github/latest.mjs
+      - name: Update only the homepage on gh-pages
+        id: publish
+        run: |
+          if git diff --quiet -- index.html; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- index.html
+          git commit -m 'Refresh the latest Canai dev blog entry'
+          git push origin HEAD:refs/heads/gh-pages
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      # Commits made with GITHUB_TOKEN do not trigger branch-based Pages builds.
+      - name: Build Pages from the updated branch
+        if: steps.publish.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
