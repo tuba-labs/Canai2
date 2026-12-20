@@ -19,3 +19,13 @@ if (categories?.list) {
 for (const editor of document.querySelectorAll("[data-knowledge-body]")) {
   bindKnowledgeText(editor, mutate);
 }
+
+const clear = document.querySelector("#clear-instructions");
+if (clear) {
+  const field = document.querySelector("#category-instructions");
+  clear.hidden = false;
+  clear.addEventListener("click", () => {
+    field.value = "";
+    field.focus();
+  });
+}

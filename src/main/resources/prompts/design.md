@@ -5,3 +5,4 @@ For blocking decisions, ask independently answerable questions in one ordered ro
 testingBranch: `${testingBranch}`
 ${fullTicket}
 ${operation}
+${categoryInstructions}

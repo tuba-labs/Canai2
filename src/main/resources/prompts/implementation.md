@@ -13,3 +13,4 @@ One discovery may justify both when the entries serve distinct purposes. Check t
 testingBranch: `${testingBranch}`
 ${fullTicket}
 ${operation}
+${categoryInstructions}

@@ -15,3 +15,4 @@ One discovery may justify both when the entries serve distinct purposes. Check t
 ${fullTicket}
 ${testResults}
 ${operation}
+${categoryInstructions}

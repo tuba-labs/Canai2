@@ -90,5 +90,53 @@
     </div>
   </div>
 </div>
+<section th:fragment="categories">
+  <p class="settings-note" role="status" th:if="${categories.isEmpty()}">
+    No categories yet. Add a category when registering a ticket or editing knowledge.
+  </p>
+  <div class="knowledge-library" th:unless="${categories.isEmpty()}">
+    <nav class="knowledge-list" aria-label="Categories">
+      <a th:each="item : ${categories}"
+         th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${item.category()})}"
+         th:attr="aria-current=${item == selected ? 'page' : null}">
+        <span th:text="${item.category()}"></span>
+        <span class="knowledge-fact" th:unless="${item.markdown().isBlank()}"
+              role="img" aria-label="Has instructions" title="Has instructions">✓</span>
+      </a>
+    </nav>
+    <form class="settings-editor knowledge-editor" method="post" th:if="${selected != null}"
+          th:action="@{/r/{id}/knowledge/categories(id=${board.id})}">
+      <input type="hidden" name="token" th:value="${token}">
+      <input type="hidden" name="category" th:value="${selected.category()}">
+      <input type="hidden" name="revision" th:value="${selected.revision()}">
+      <h2 th:text="${selected.category()}"></h2>
+      <details class="knowledge-warning" th:if="${stale == true}" open>
+        <summary>Current saved version</summary>
+        <pre th:text="${selected.markdown()}"></pre>
+      </details>
+      <div class="settings-row">
+        <label class="settings-label" for="category-instructions">Category instructions</label>
+        <div class="settings-control">
+          <textarea id="category-instructions" name="instructions" rows="10"
+                    aria-describedby="instructions-help" placeholder="Optional Markdown">
+[[${instructions}]]</textarea>
+          <div class="settings-note" id="instructions-help">
+            <p>Design and implementation prompts combine instructions from all selected categories.
+              Write them to work together. No category takes priority.</p>
+            <p>Use Markdown. Save an empty field to remove these instructions.</p>
+          </div>
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button class="primary-action" type="submit">Save instructions</button>
+        <button class="secondary-action" type="button" id="clear-instructions" hidden>Clear field</button>
+      </div>
+    </form>
+  </div>
+  <details open th:if="${selected == null and instructions != null}">
+    <summary>Unsaved changes</summary>
+    <pre th:text="${instructions}"></pre>
+  </details>
+</section>
 </body>
 </html>
