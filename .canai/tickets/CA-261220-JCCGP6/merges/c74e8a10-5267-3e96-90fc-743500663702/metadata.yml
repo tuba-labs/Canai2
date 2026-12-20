@@ -1,0 +1,10 @@
+ticketId: "CA-261220-JCCGP6"
+id: "c74e8a10-5267-3e96-90fc-743500663702"
+source: "8f094f6c9cd7e5019f38d3d9052c08defe7dce91"
+inputs:
+  sourceBranch: "canai/CA-261220-JCCGP6"
+  source: "8f094f6c9cd7e5019f38d3d9052c08defe7dce91"
+  targetBranch: "test"
+  target: "57f3142ba4d69b654721be529f061b11b41c1dbb"
+knowledgeExchange: "f8ced794-d6d2-4520-a5ce-33cb4d8a6a73"
+reportExchange: "f8ced794-d6d2-4520-a5ce-33cb4d8a6a73"

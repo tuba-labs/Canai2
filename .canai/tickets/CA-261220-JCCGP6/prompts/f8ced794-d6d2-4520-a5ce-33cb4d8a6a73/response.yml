@@ -1,0 +1,20 @@
+ticketId: "CA-261220-JCCGP6"
+id: "f8ced794-d6d2-4520-a5ce-33cb4d8a6a73"
+successfullyCalled: true
+timestamp: "2026-12-20T11:38:57.0029987Z"
+tokenUse:
+  inputTokens: 10327342
+  cachedInputTokens: 10168776
+  outputTokens: 23722
+sessionId: "01a2932b-2a0f-7b23-8f0a-7a546ac4765c"
+timing:
+  elapsedMs: 1327872
+  testMs: 664388
+  commandMs: 50259
+  modelMs: 576442
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.28491840"
