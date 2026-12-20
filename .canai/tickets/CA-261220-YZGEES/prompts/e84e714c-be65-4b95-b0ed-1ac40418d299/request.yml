@@ -1,0 +1,10 @@
+ticketId: "CA-261220-YZGEES"
+id: "e84e714c-be65-4b95-b0ed-1ac40418d299"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T15:24:43.3249003Z"
+contextRevision: "2b7931adac743bf77391702e9fb203ac4bd339bb"
