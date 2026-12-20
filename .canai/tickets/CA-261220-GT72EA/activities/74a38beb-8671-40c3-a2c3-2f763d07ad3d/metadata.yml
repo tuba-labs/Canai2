@@ -1,0 +1,10 @@
+ticketId: "CA-261220-GT72EA"
+id: "74a38beb-8671-40c3-a2c3-2f763d07ad3d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+interval:
+  startMs: 2001781
+  endMs: 2010703
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

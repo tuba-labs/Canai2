@@ -1,0 +1,10 @@
+ticketId: "CA-261220-BEJ9R7"
+id: "8e5320b6-46fb-4caf-b674-64fe14d6180c"
+iteration: 1
+stage: "MERGE"
+exchange: "3e26a5f5-ce1f-4d04-8eea-fa8f7fced78f"
+interval:
+  startMs: 0
+  endMs: 74871
+  activity: "OTHER"
+  source: "UNREPORTED"

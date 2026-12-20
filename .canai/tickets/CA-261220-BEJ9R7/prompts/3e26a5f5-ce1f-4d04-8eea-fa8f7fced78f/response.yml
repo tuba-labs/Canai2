@@ -1,0 +1,20 @@
+ticketId: "CA-261220-BEJ9R7"
+id: "3e26a5f5-ce1f-4d04-8eea-fa8f7fced78f"
+successfullyCalled: true
+timestamp: "2026-12-20T23:12:11.9141157Z"
+tokenUse:
+  inputTokens: 126914
+  cachedInputTokens: 114704
+  outputTokens: 575
+sessionId: "01a295b8-85e8-7aa3-9c77-96185f83c6e0"
+timing:
+  elapsedMs: 104357
+  testMs: 444
+  commandMs: 1563
+  modelMs: 95276
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.16656160"

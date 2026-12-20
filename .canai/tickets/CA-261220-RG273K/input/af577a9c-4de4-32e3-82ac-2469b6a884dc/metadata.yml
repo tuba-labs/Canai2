@@ -1,0 +1,11 @@
+ticketId: "CA-261220-RG273K"
+id: "af577a9c-4de4-32e3-82ac-2469b6a884dc"
+sequence: 1
+ticketVersion: 5
+step: "IMPLEMENTING"
+questionCount: 1
+state: "RESUMED"
+requestedAt: "2026-12-20T23:15:42.3149936Z"
+resumedAt: "2026-12-20T23:56:35.7576436Z"
+originatingExchange: "de5e817c-76ed-476d-84e6-e8f751b5ae60"
+sourceRevision: "5f17dd0c6ac66ac0723bd917de3737298103ea07"

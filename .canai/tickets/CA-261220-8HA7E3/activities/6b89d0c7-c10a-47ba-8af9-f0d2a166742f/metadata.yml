@@ -1,0 +1,10 @@
+ticketId: "CA-261220-8HA7E3"
+id: "6b89d0c7-c10a-47ba-8af9-f0d2a166742f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+interval:
+  startMs: 851665
+  endMs: 857123
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

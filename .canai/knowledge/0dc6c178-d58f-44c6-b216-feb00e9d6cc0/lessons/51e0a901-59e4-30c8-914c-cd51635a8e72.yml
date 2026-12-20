@@ -1,0 +1,17 @@
+entryId: "51e0a901-59e4-30c8-914c-cd51635a8e72"
+summary: "Inspect actual Codex provider inputs when isolating a text-only turn."
+content: "Use a synthetic local provider, fixture CLI home and separate project and\
+  \ global instruction sentinels. In Codex CLI 0.178.0, ignoring user configuration\
+  \ and setting project_doc_max_bytes to zero excluded project instructions while\
+  \ global AGENTS.md still reached the model. Inspect the complete provider input,\
+  \ including tool definitions, skills and filesystem grants. Standard read-only mode\
+  \ can permit host-wide reads. Verify an explicit filesystem allowlist restricted\
+  \ to an empty workspace, disabled shell and absent board MCP connection. Exercise\
+  \ the actual Java process launch with spaces in Windows paths."
+categories:
+- "prompts"
+origin:
+  ticketId: "CA-261220-8HA7E3"
+  exchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+  source: "6971259a0a16827c47f31edba2598c8a0bb48770"
+revision: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"

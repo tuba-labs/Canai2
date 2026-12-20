@@ -1,0 +1,13 @@
+ticketId: "CA-261220-BEJ9R7"
+id: "2ee07b3a-7240-3f37-95e3-f0f200819f5c"
+source: "a9d9fbf73399c7e217bc6a6ca8caf8e92d4e67d9"
+inputs:
+  sourceBranch: "canai/CA-261220-BEJ9R7"
+  source: "a9d9fbf73399c7e217bc6a6ca8caf8e92d4e67d9"
+  targetBranch: "test"
+  target: "5f17dd0c6ac66ac0723bd917de3737298103ea07"
+verified: "301832b8cd97b19fdfea5378b964cd7aeb1d9bf6"
+reportExchange: "0f0c99c1-cd7e-4417-89e9-b78ea3e63a55"
+implementation:
+  exchange: "0f0c99c1-cd7e-4417-89e9-b78ea3e63a55"
+  source: "a9d9fbf73399c7e217bc6a6ca8caf8e92d4e67d9"

@@ -1,0 +1,10 @@
+ticketId: "CA-261220-GT72EA"
+id: "6fa87ae6-196f-4470-8a8d-06e18415f92b"
+iteration: 1
+stage: "MERGE"
+exchange: "1cd77674-c4f8-44b5-84e5-e6c54309bc2a"
+interval:
+  startMs: 123255
+  endMs: 129530
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

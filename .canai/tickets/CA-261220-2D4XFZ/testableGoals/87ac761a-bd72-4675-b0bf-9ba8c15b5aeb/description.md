@@ -1,0 +1,1 @@
+Deterministic regression tests cover transient failures, sustained outages, stale revisions, delayed responses and restart recovery. Browser verification confirms draft preservation and automatic recovery. Diagnostics contain no credentials, conversation contents or attachment data.

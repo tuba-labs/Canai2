@@ -1,0 +1,10 @@
+ticketId: "CA-261220-X8Q3J2"
+id: "d043d953-25e8-4a5a-8a88-01c7de9a79f9"
+iteration: 1
+stage: "MERGE"
+exchange: "6d511e40-a24e-43ca-8708-6e1a8223abd3"
+interval:
+  startMs: 116759
+  endMs: 119384
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

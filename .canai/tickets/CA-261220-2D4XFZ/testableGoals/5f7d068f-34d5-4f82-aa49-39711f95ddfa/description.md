@@ -1,0 +1,1 @@
+When another investigation request is already running, the browser displays its current state without starting a duplicate request or incorrectly reporting that the running investigation was aborted.

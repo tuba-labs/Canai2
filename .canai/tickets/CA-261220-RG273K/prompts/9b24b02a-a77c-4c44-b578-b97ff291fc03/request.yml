@@ -1,0 +1,9 @@
+ticketId: "CA-261220-RG273K"
+id: "9b24b02a-a77c-4c44-b578-b97ff291fc03"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-20T23:56:36.8564477Z"

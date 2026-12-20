@@ -1,0 +1,10 @@
+ticketId: "CA-261220-RG273K"
+id: "88ec9bb1-4a8b-43d2-92cd-20cb1d5778ff"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "de5e817c-76ed-476d-84e6-e8f751b5ae60"
+interval:
+  startMs: 59689
+  endMs: 288792
+  activity: "RESEARCHING"
+  source: "REPORTED"

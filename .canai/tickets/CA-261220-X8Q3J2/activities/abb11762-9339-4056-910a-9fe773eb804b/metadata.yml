@@ -1,0 +1,10 @@
+ticketId: "CA-261220-X8Q3J2"
+id: "abb11762-9339-4056-910a-9fe773eb804b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "c92ef3a2-4136-48cd-9d4d-1b37e6e70edd"
+interval:
+  startMs: 0
+  endMs: 5968
+  activity: "OTHER"
+  source: "UNREPORTED"

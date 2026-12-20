@@ -1,0 +1,10 @@
+ticketId: "CA-261220-8HA7E3"
+id: "23323b9c-2022-447d-a89d-e1ee81db688e"
+iteration: 1
+stage: "MERGE"
+exchange: "52a8d1ff-e603-4dc8-bb9e-4c510fd162c9"
+interval:
+  startMs: 538541
+  endMs: 551624
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

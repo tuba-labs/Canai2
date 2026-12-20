@@ -1,0 +1,14 @@
+ticketId: "CA-261220-8HA7E3"
+id: "1d6059de-2cdd-3a0f-b645-7d0866059292"
+source: "6971259a0a16827c47f31edba2598c8a0bb48770"
+inputs:
+  sourceBranch: "canai/CA-261220-8HA7E3"
+  source: "6971259a0a16827c47f31edba2598c8a0bb48770"
+  targetBranch: "test"
+  target: "5f05daa046c47cce9b86ea247a4716e8b6bf165d"
+verified: "78571dd280b3f8b34c65ee675ddd00f40b3f2c76"
+knowledgeExchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+reportExchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+implementation:
+  exchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+  source: "6971259a0a16827c47f31edba2598c8a0bb48770"

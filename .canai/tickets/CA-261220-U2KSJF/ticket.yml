@@ -1,5 +1,5 @@
 id: "CA-261220-U2KSJF"
-version: 2
+version: 3
 title: "Let each board choose between draining current work and draining all work\
   \ before restart"
 priority: "MEDIUM"
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T22:57:59.9054645Z"
 responseVersion: 0

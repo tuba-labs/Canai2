@@ -1,0 +1,20 @@
+ticketId: "CA-261220-GT72EA"
+id: "1cd77674-c4f8-44b5-84e5-e6c54309bc2a"
+successfullyCalled: true
+timestamp: "2026-12-20T23:40:18.3713769Z"
+tokenUse:
+  inputTokens: 365649
+  cachedInputTokens: 343312
+  outputTokens: 1115
+sessionId: "01a295d1-b97f-73e1-b161-b9711d795e90"
+timing:
+  elapsedMs: 139152
+  testMs: 67648
+  commandMs: 2137
+  modelMs: 59814
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.36062080"

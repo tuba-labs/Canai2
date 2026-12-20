@@ -1,5 +1,5 @@
 id: "CA-261220-XRXJFR"
-version: 5
+version: 6
 title: "Must have > 1% done before giving time estimates on progressbar in running"
 priority: "MEDIUM"
 status: "RUNNING"
@@ -14,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T12:32:02.9463146Z"
 responseVersion: 0

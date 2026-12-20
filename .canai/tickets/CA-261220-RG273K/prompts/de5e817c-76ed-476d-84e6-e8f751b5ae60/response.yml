@@ -1,0 +1,20 @@
+ticketId: "CA-261220-RG273K"
+id: "de5e817c-76ed-476d-84e6-e8f751b5ae60"
+successfullyCalled: true
+timestamp: "2026-12-20T23:15:42.1017497Z"
+tokenUse:
+  inputTokens: 1840114
+  cachedInputTokens: 1798855
+  outputTokens: 4740
+sessionId: "01a295b8-9099-7171-bc34-df7837ae3ad0"
+timing:
+  elapsedMs: 311750
+  testMs: 0
+  commandMs: 765
+  modelMs: 271927
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.23921400"

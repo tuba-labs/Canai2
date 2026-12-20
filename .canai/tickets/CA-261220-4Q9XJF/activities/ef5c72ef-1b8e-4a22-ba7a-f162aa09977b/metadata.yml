@@ -1,0 +1,10 @@
+ticketId: "CA-261220-4Q9XJF"
+id: "ef5c72ef-1b8e-4a22-ba7a-f162aa09977b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "af421244-c4ee-4fbf-9e72-5613cceca2ba"
+interval:
+  startMs: 5085
+  endMs: 73536
+  activity: "RESEARCHING"
+  source: "REPORTED"

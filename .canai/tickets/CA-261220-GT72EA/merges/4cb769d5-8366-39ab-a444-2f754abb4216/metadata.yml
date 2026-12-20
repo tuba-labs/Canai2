@@ -1,0 +1,14 @@
+ticketId: "CA-261220-GT72EA"
+id: "4cb769d5-8366-39ab-a444-2f754abb4216"
+source: "47508fac9daf4641f6043142b447dc1e1f68d969"
+inputs:
+  sourceBranch: "canai/CA-261220-GT72EA"
+  source: "47508fac9daf4641f6043142b447dc1e1f68d969"
+  targetBranch: "test"
+  target: "ad8362a4e1b2b0957405d9259908049ae11749fd"
+verified: "5f05daa046c47cce9b86ea247a4716e8b6bf165d"
+knowledgeExchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+reportExchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+implementation:
+  exchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+  source: "47508fac9daf4641f6043142b447dc1e1f68d969"

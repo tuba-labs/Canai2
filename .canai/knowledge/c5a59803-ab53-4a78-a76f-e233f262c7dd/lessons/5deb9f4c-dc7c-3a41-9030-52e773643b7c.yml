@@ -1,0 +1,17 @@
+entryId: "5deb9f4c-dc7c-3a41-9030-52e773643b7c"
+summary: "Bind reviewed multi-file GitHub updates to the expected branch revision\
+  \ atomically."
+content: "A branch read followed by a separate fast-forward update can leave a race\
+  \ when the branch changes after review. GitHub's [createCommitOnBranch mutation](https://docs.github.com/en/graphql/reference/commits#createcommitonbranch)\
+  \ accepts expectedHeadOid with the file changes. Recheck the reviewed repository\
+  \ and default branch, then submit the reviewed revision as the expected head. Test\
+  \ both a stale review before submission and head movement during the mutation. Inspect\
+  \ GraphQL errors even on HTTP 200 and require a valid commit receipt before reporting\
+  \ success."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-GT72EA"
+  exchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+  source: "47508fac9daf4641f6043142b447dc1e1f68d969"
+revision: "c5a59803-ab53-4a78-a76f-e233f262c7dd"

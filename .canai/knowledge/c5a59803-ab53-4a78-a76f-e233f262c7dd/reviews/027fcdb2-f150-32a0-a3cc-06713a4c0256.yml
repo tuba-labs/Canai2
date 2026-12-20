@@ -1,0 +1,20 @@
+id: "027fcdb2-f150-32a0-a3cc-06713a4c0256"
+sequence: 21
+ticket: "CA-261220-GT72EA"
+proposal: !<create>
+  filename: "9e0a42a5-6778-3878-9788-3b3f2c52f96e.md"
+  categories:
+  - "workflow"
+  content: "Enabling integrated publishing must leave existing website sources and\
+    \ the standalone branch intact. Safe creation preserves existing installations.\
+    \ Replacement requires explicit review of the repository, default branch, affected\
+    \ files and live-site consequences. A changed branch revision invalidates that\
+    \ review. Routine article publication updates the generated blog and requests\
+    \ a website build without reinstalling editable homepage sources. This separation\
+    \ protects owner customizations and supports independent website builds."
+origin:
+  ticketId: "CA-261220-GT72EA"
+  exchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"
+  source: "47508fac9daf4641f6043142b447dc1e1f68d969"
+summary: "Keep homepage replacement separate from routine development blog publishing."
+entryId: "f77cd602-5a7f-3112-ad34-79d7b51616eb"

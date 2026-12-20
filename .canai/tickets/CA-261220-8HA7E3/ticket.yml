@@ -1,10 +1,9 @@
 id: "CA-261220-8HA7E3"
-version: 4
+version: 7
 title: "Automatically categorize tickets before design and implementation to improve\
   \ AI context"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T12:29:11.9529901Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

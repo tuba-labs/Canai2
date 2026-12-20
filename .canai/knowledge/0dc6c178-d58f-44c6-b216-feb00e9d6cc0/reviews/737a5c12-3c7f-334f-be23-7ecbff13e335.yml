@@ -1,0 +1,21 @@
+id: "737a5c12-3c7f-334f-be23-7ecbff13e335"
+sequence: 22
+ticket: "CA-261220-8HA7E3"
+proposal: !<create>
+  filename: "62d26f59-4965-35fe-aa9a-12c3ff4df5dd.md"
+  categories:
+  - "prompts"
+  content: "Consider existing board categories before design and before implementation\
+    \ when new scope information is available. Use the title, description, active\
+    \ goals and category names, adding design and answered interview text when reconsidering\
+    \ implementation. Keep repository contents, attachments, Product knowledge, Lessons\
+    \ and category instructions outside classification so existing context cannot\
+    \ bias its own selection. Preserve manual selections and allow an empty result.\
+    \ Unchanged inputs and classifier failures must not delay ordinary ticket processing."
+origin:
+  ticketId: "CA-261220-8HA7E3"
+  exchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"
+  source: "6971259a0a16827c47f31edba2598c8a0bb48770"
+summary: "Select ticket context from the work description before loading category\
+  \ knowledge."
+entryId: "da951b1a-765d-3cae-9779-bafb5607e414"
