@@ -1,0 +1,17 @@
+id: "CA-261220-YZGEES"
+version: 3
+title: "Let Codex install and repair Matrix dependencies independently, including\
+  \ Node.js when needed"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+created: "2026-12-20T14:45:28.3450493Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

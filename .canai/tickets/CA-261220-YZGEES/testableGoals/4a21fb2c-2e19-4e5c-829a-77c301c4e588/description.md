@@ -1,0 +1,1 @@
+Selecting Matrix in board notification settings exposes Install with Codex before entering credentials or attempting a connection.

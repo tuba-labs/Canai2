@@ -1,0 +1,1 @@
+Canai independently verifies the installed SDK release files and successfully loads its native binary before reporting installation success.
