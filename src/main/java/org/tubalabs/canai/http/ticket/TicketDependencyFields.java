@@ -68,7 +68,7 @@ final class TicketDependencyFields {
       return view.addObject("dependencyTargets", Stream.concat(store.tickets().listActive().stream(),
               store.history().archiveMonths().stream().flatMap(month ->
                   store.history().listArchived(month).stream()))
-          .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION).toList());
+          .filter(ticket -> ticket.type() != TicketType.RELEASE_CANDIDATE).toList());
     } catch (final IOException | TicketStorageException unavailable) {
       return view.addObject("dependenciesUnavailable", true);
     }

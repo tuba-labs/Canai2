@@ -1,0 +1,173 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
+import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Permit;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.MaintenanceExecution;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.MaintenancePlan;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.MaintenanceVerification;
+
+@Component
+@RequiredArgsConstructor
+class TicketMaintenance {
+  private static final Substates STEPS = TicketStatus.RUNNING.substate();
+
+  private final TicketStepAttempts attempts;
+  private final MaintenanceOperations operations;
+  private final MaintenanceApproval approvals;
+
+  void run(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
+    final TicketSubState step = ticket.ticketSubState().orElseThrow();
+    if (step == STEPS.MAINTENANCE_PLAN) {
+      plan(execution, source, ticket);
+    } else if (step == STEPS.MAINTENANCE_EXECUTE) {
+      execute(execution, source, ticket);
+    } else if (step == STEPS.MAINTENANCE_VERIFY) {
+      verify(execution, source, ticket);
+    }
+  }
+
+  private void plan(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
+    final Optional<MaintenanceOperation> target = inspect(source, ticket);
+    final String reason = target.map(MaintenanceOperation::describe)
+        .orElse("No eligible target. Report failure. Check the scope, path and permissions.");
+    final Optional<Result> answer = ask(execution, source, ticket, PromptType.MAINTENANCE_PLAN,
+        reason + latest(execution).map(event -> "\nPrevious result " + event.detail()).orElse(""));
+    if (answer.isEmpty()) {
+      return;
+    }
+    final Result result = answer.orElseThrow();
+    if (!(result.reply() instanceof MaintenancePlan plan)) {
+      TicketStepOutcome.park(execution, result);
+    } else if (target.filter(value -> value.name().equals(plan.operation())).isPresent()) {
+      final String review = target.orElseThrow().review(plan);
+      execution.owned(() -> execution.store().input().reviewMaintenance(ticket.id(),
+          execution.ticket().version(), review, result.request().id(), target.orElseThrow().scope()));
+    } else {
+      final String message = "Unsupported operation or unavailable target. Check scope and path.";
+      TicketStepOutcome.record(execution, result.diagnostics().agent(
+          new PromptReply.Failure("failed", message, "")), message, Kind.AGENT);
+    }
+  }
+
+  private Optional<MaintenanceOperation> inspect(Path source, TicketDbo ticket) {
+    try {
+      return Optional.of(operations.plan(source, ticket));
+    } catch (final IOException | IllegalArgumentException unavailable) {
+      return Optional.empty();
+    }
+  }
+
+  private void execute(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
+    final Optional<Permit> local = approvals.consume(execution.store(), ticket);
+    if (local.isEmpty()) {
+      replan(execution, latest(execution).map(MaintenanceEventDbo::planId)
+          .orElseGet(UUID::randomUUID), "Missing, expired or consumed local approval. "
+          + "Inspect the previous result before retrying. No operation repeated.");
+      return;
+    }
+    final Permit permit = local.orElseThrow();
+    final Optional<Result> answer = ask(execution, source, ticket, PromptType.MAINTENANCE_EXECUTE,
+        "planId " + permit.plan() + "\n" + permit.question().question());
+    if (answer.isEmpty()) {
+      return;
+    }
+    final Result result = answer.orElseThrow();
+    if (!(result.reply() instanceof MaintenanceExecution confirmation)) {
+      TicketStepOutcome.park(execution, result);
+      return;
+    }
+    if (!permit.plan().toString().equals(confirmation.planId())) {
+      replan(execution, permit.plan(), "Plan confirmation mismatch. Nothing executed.");
+      return;
+    }
+    execution.owned(() -> {
+      final TicketDbo current = execution.ticket();
+      if (!current.equals(ticket.toBuilder().ready(false).version(ticket.version() + 1).build())
+          || !approvals.valid(execution.store(), permit)) {
+        replan(execution, permit.plan(), "Approval changed. Nothing executed.");
+        return null;
+      }
+      TicketExecution.checkInterrupted();
+      final TicketDbo started = execution.store().advanceMaintenance(current,
+          permit.plan(), Phase.STARTED, "Attempt started. If interrupted, inspect this target "
+              + "before any further action.\n" + permit.operation().describe());
+      try {
+        final String evidence = operations.execute(source, current.maintenance().orElseThrow(),
+            permit.operation());
+        execution.store().advanceMaintenance(started.toBuilder().ready(true)
+            .ticketSubState(Optional.of(STEPS.MAINTENANCE_VERIFY)).build(),
+            permit.plan(), Phase.APPLIED, evidence);
+      } catch (final IOException | IllegalArgumentException failure) {
+        replan(execution, permit.plan(), "Stopped. Target changed or operation failed. "
+            + "Partial results possible. Inspect before approving a new attempt.\n"
+            + permit.operation().observation());
+      }
+      return null;
+    });
+  }
+
+  private void verify(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
+    final Optional<MaintenanceEventDbo> applied = latest(execution)
+        .filter(event -> event.phase() == Phase.APPLIED
+            && event.iteration() == ticket.responseVersion());
+    if (applied.isEmpty()) {
+      replan(execution, UUID.randomUUID(), "Missing execution evidence. Inspect first.");
+      return;
+    }
+    final MaintenanceEventDbo event = applied.orElseThrow();
+    final Optional<Result> answer = ask(execution, source, ticket, PromptType.MAINTENANCE_VERIFY,
+        "planId " + event.planId() + "\n" + event.detail());
+    if (answer.isEmpty()) {
+      return;
+    }
+    final Result result = answer.orElseThrow();
+    if (result.reply() instanceof MaintenanceVerification proof) {
+      execution.owned(() -> execution.store().advanceMaintenance(execution.ticket().toBuilder()
+          .status(TicketStatus.TEST).ticketSubState(Optional.empty()).ready(false).build(),
+          event.planId(), Phase.VERIFIED, proof.evidence()));
+    } else {
+      TicketStepOutcome.park(execution, result);
+    }
+  }
+
+  private Optional<Result> ask(TicketExecution execution, Path source, TicketDbo ticket,
+      PromptType type, String reason) throws IOException {
+    final PromptWork work = PromptWork.builder().reason(Optional.of(reason))
+        .boardCheckout(Optional.of(execution.store().checkout().toString())).build();
+    return attempts.obtain(execution, ticket, new Invocation(type, work,
+        type == PromptType.MAINTENANCE_PLAN ? ticket.suggestedDesignEngine()
+            : ticket.suggestedImplementationEngine(), source, Access.READ_ONLY));
+  }
+
+  private static Optional<MaintenanceEventDbo> latest(TicketExecution execution) {
+    return execution.store().maintenanceEvents().requireAll(execution.id()).stream()
+        .max(Comparator.comparingLong(MaintenanceEventDbo::version));
+  }
+
+  private static void replan(TicketExecution execution, UUID plan, String reason) {
+    execution.owned(() -> execution.store().advanceMaintenance(execution.ticket().toBuilder()
+        .ticketSubState(Optional.of(STEPS.MAINTENANCE_PLAN)).ready(true).build(),
+        plan, Phase.STOPPED, reason));
+  }
+}

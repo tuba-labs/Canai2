@@ -60,6 +60,16 @@ public final class TicketFields {
     ticketEngine(implementation);
   }
 
+  static void maintenance(TicketType type, Optional<Maintenance> maintenance, String branch,
+      boolean skipDesign, Optional<TicketSubState> step) {
+    if ((type == TicketType.MAINTENANCE) != maintenance.isPresent()
+        || maintenance.isPresent() && (!branch.isEmpty() || skipDesign)
+        || step.filter(value -> value.name().startsWith("MAINTENANCE_")
+            != maintenance.isPresent()).isPresent()) {
+      throw new IllegalArgumentException("Inconsistent maintenance ticket settings.");
+    }
+  }
+
   static void release(TicketType type, Optional<ReleaseCandidate> release, String branchName) {
     if ((type == TicketType.RELEASE_CANDIDATE) != release.isPresent()
         || (release.isPresent() && !branchName.isEmpty())) {

@@ -146,6 +146,9 @@ public final class BoardPromptService implements PromptGeneratorService {
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
         clock.instant(), variables, boardBranches, Optional.of(version.snapshot()),
         board.factLimit());
+    if (template.type().maintenance() && context.type() != TicketType.MAINTENANCE) {
+      throw new IllegalArgumentException("Maintenance prompts require a Maintenance ticket.");
+    }
     if (kind == ReplyKind.RELEASE_CANDIDATE && context.type() != TicketType.RELEASE_CANDIDATE) {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }

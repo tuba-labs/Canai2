@@ -27,6 +27,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
@@ -36,12 +37,19 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(dependencies(), origins(), releaseMembers(), merges(), checkoutRefreshes(),
+    return List.of(dependencies(), origins(), maintenanceEvents(), releaseMembers(), merges(),
+        checkoutRefreshes(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
         promptResponses(),
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), ticketTimes(),
         ticketTransitions(), cancellations(), interviewQuestions(), blockerMessages());
+  }
+
+  @Bean
+  public TicketDocument<MaintenanceEventDbo> maintenanceEvents() {
+    return new TicketDocument<>(MaintenanceEventDbo.class, "maintenance", "metadata.yml",
+        Map.of("detail", "detail.md"));
   }
 
   @Bean

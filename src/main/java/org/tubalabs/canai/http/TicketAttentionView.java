@@ -45,6 +45,12 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
       final boolean ready = ticket.ready();
       final String preview = answered == 0 && questions.size() == 1
           ? questions.getFirst().question() : "";
+      if (ticket.maintenance().isPresent() && store.input().current(ticket.id())
+          .filter(item -> item.maintenanceReview()).isPresent()) {
+        return new TicketAttentionView("Maintenance", "Approval required", "waiting",
+            "ticket-input", "Review plan", false, Optional.of(blocker.reference()),
+            Optional.empty(), "");
+      }
       return new TicketAttentionView(type(ticket, "Interview"),
           "Questions (" + answered + "/" + questions.size() + ")", ready ? "ready" : "waiting",
           "ticket-input", ready ? "Review answers" : "Answer", ready,
@@ -93,6 +99,9 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
 
   private static String type(TicketMetadata ticket, String fallback) {
     return switch (ticket.ticketSubState().map(TicketSubState::name).orElse("")) {
+      case "MAINTENANCE_PLAN" -> "Maintenance plan";
+      case "MAINTENANCE_EXECUTE" -> "Maintenance execution";
+      case "MAINTENANCE_VERIFY" -> "Maintenance verification";
       case "DESIGNING" -> "Design";
       case "IMPLEMENTING" -> "Implementation";
       case "MERGING" -> "Merge";

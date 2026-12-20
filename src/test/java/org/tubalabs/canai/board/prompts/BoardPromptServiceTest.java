@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -171,12 +172,16 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of(sourceCommit))
         .targetRef(Optional.of(targetCommit)).build();
     final PromptInput.Saved saved = new PromptInput.Saved(ticket.id(), work);
+    final TicketDbo maintenance = store.tickets().createTicket(new TicketDraft("Audit", "",
+        TicketPriority.MEDIUM, true, ENGINE, ENGINE).toBuilder()
+        .maintenance(Optional.of(new Maintenance(Maintenance.Scope.READ_ONLY, ""))).build());
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
         PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.FACT_REWRITE,
+        PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
         PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
@@ -188,6 +193,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
         case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
+        case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY ->
+            new PromptInput.Saved(maintenance.id());
         case RELEASE_CANDIDATE -> new PromptInput.Saved(release.id());
         default -> saved;
       };
@@ -200,6 +207,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case FACT_REWRITE -> "Keep the queue visible.";
+        case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
         case RELEASE_CANDIDATE -> fields.commitId();
         default -> ticket.id().value();
       };
@@ -249,6 +257,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     }
     assertThatThrownBy(() -> prompts.render(PromptType.RELEASE_CANDIDATE, saved))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.prompts().history(maintenance.id())).isEmpty();
     assertThat(store.prompts().history(release.id())).isEmpty();
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);

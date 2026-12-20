@@ -1,11 +1,14 @@
 package org.tubalabs.canai.http.ticket;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.security.Principal;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +22,12 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Decision;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Review;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -31,6 +38,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.LocalRequest;
 
 @Controller
 @RequestMapping("/r/{id}/tickets/{ticketId}")
@@ -42,6 +50,38 @@ class TicketFeedbackController {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
+  private final MaintenanceApproval approvals;
+
+  @PostMapping("/maintenance/review")
+  String review(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam UUID round, @RequestParam String digest,
+      @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
+      @RequestParam(defaultValue = "false") boolean destructive,
+      @RequestParam(defaultValue = "false") boolean administrator,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Reopen the maintenance plan.");
+    if (decision == Decision.APPROVE && !LocalRequest.direct(request)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+          "Open Canai on the local machine to approve maintenance.");
+    }
+    final Review review = new Review(version, round, digest, decision, feedback,
+        destructive, administrator);
+    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    final Path source = boards.sourceCheckoutDirectory(board);
+    return change(id, ticketId, "", "Maintenance decision saved.", redirect,
+        (store, key) -> approvals.decide(store, key, source, review));
+  }
+
+  @PostMapping("/maintenance/accept")
+  String accept(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Review the current maintenance results.");
+    return change(id, ticketId, "", "Maintenance accepted and archived.", redirect,
+        (store, key) -> TestResolution.ACCEPT.queue(store, key, version, responseVersion));
+  }
 
   @PostMapping("/input/{roundId}/questions/{questionId}")
   String answer(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -137,8 +177,13 @@ class TicketFeedbackController {
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before canceling.");
     return change(id, ticketId, "#ticket-cancellation", "Cancellation queued.", redirect,
-        (store, key) -> store.cancellations()
-            .request(key, version, TicketFields.uuid(blocker), userId(user)));
+        (store, key) -> {
+          if (store.metadata(key).maintenance().isPresent()) {
+            approvals.cancel(store, key, version, TicketFields.uuid(blocker));
+          } else {
+            store.cancellations().request(key, version, TicketFields.uuid(blocker), userId(user));
+          }
+        });
   }
 
   @PostMapping("/execution-error/{exchangeId}/repair")

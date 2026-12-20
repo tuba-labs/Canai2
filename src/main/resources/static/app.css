@@ -1826,6 +1826,16 @@ h1 {
   background: var(--paper);
   font: .9rem/1.5 "IBM Plex Mono", Consolas, monospace;
 }
+.ticket-registration [data-maintenance-only][hidden],
+.ticket-registration [data-implementation-only][hidden],
+.ticket-registration [data-maintenance-file][hidden] { display: none; }
+.maintenance-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--line);
+}
 .ticket-registration .secondary-action[hidden] { display: none; }
 .release-candidate .exchange-summary { grid-template-columns: 1fr 1fr; }
 @media (max-width: 48.75rem) {

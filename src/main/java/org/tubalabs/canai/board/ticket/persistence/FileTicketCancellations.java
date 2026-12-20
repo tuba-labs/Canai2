@@ -69,7 +69,7 @@ final class FileTicketCancellations implements TicketCancellationService {
     board.at(id, dir -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() > 0
-          || ticket.releaseCandidate().isPresent()
+          || ticket.releaseCandidate().isPresent() || ticket.maintenance().isPresent()
           || blockers.apply(id).filter(current -> current.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }

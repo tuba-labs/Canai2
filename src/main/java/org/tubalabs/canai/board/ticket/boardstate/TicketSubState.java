@@ -19,7 +19,8 @@ public sealed interface TicketSubState permits TicketStatus.Running.Step {
     if (name.equals("FREEZING") || name.equals("FREEZE_FAILED")) {
       return steps.PREPARATION_FAILED;
     }
-    return List.of(steps.DESIGNING, steps.IMPLEMENTING, steps.MERGING, steps.CANCELING, steps.DONE,
+    return List.of(steps.MAINTENANCE_PLAN, steps.MAINTENANCE_EXECUTE, steps.MAINTENANCE_VERIFY,
+        steps.DESIGNING, steps.IMPLEMENTING, steps.MERGING, steps.CANCELING, steps.DONE,
         steps.PREPARING_RELEASE, steps.PREPARATION_FAILED, steps.AWAITING_ACCEPTANCE,
         steps.RELEASING, steps.ARCHIVING, steps.REVERTING)
         .stream()

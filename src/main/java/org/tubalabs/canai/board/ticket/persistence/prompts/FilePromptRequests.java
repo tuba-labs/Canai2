@@ -183,6 +183,9 @@ public final class FilePromptRequests implements TicketPromptService {
   public static boolean matchesStep(PromptType type, TicketSubState step) {
     final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
     return switch (type) {
+      case MAINTENANCE_PLAN -> step == steps.MAINTENANCE_PLAN;
+      case MAINTENANCE_EXECUTE -> step == steps.MAINTENANCE_EXECUTE;
+      case MAINTENANCE_VERIFY -> step == steps.MAINTENANCE_VERIFY;
       case DESIGN -> step == steps.DESIGNING;
       case IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
       case MERGE, MERGE_RESUME -> step == steps.MERGING;

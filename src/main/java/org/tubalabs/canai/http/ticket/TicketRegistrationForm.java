@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.validation.BindingResult;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -28,9 +29,13 @@ record TicketRegistrationForm(
     TicketEngineSelection implementationEngine,
     List<String> categoryIds,
     List<String> dependsOn,
-    UUID rewriteKey) {
+    UUID rewriteKey,
+    String ticketType,
+    String scope,
+    String resource) {
 
   TicketRegistrationForm {
+    ticketType = Objects.toString(ticketType, "IMPLEMENTATION");
     title = Objects.toString(title, "");
     description = Objects.toString(description, "");
     branchSuffix = Objects.toString(branchSuffix, "");
@@ -57,7 +62,7 @@ record TicketRegistrationForm(
         choices.design().map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         choices.implementation().map(TicketEngineSelection::from)
             .orElse(TicketEngineSelection.EMPTY),
-        List.of(), List.of(), null);
+        List.of(), List.of(), null, null, null, null);
   }
 
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds,
@@ -67,7 +72,9 @@ record TicketRegistrationForm(
         Boolean.toString(ticket.skipDesign()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds,
-        dependencies.stream().map(TicketId::value).toList(), null);
+        dependencies.stream().map(TicketId::value).toList(), null, ticket.type().name(),
+        ticket.maintenance().map(value -> value.scope().name()).orElse(null),
+        ticket.maintenance().map(Maintenance::resource).orElse(null));
   }
 
   static TicketRegistrationForm mergeCleanup(TicketDbo ticket, Choices choices) {
@@ -93,7 +100,9 @@ record TicketRegistrationForm(
         binding.rejectValue("title", "invalid");
       }
     }
-    if (!branchSuffix.equals(savedBranchSuffix) && !TicketBranchName.validInput(branchSuffix)) {
+    final Optional<Maintenance> maintenance = maintenance(binding);
+    if (maintenance.isEmpty() && !branchSuffix.equals(savedBranchSuffix)
+        && !TicketBranchName.validInput(branchSuffix)) {
       binding.rejectValue("branchSuffix", "invalid");
     }
     final Optional<TicketPriority> selected = Arrays.stream(TicketPriority.values())
@@ -108,9 +117,27 @@ record TicketRegistrationForm(
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
     return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
-        .title(title).text(description).priority(selected.orElseThrow()).branchSuffix(branchSuffix)
-        .ready(markReady).skipDesign(skip).designEngine(design.orElseThrow())
+        .title(title).text(description).priority(selected.orElseThrow())
+        .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
+        .ready(markReady).skipDesign(maintenance.isEmpty() && skip).designEngine(design.orElseThrow())
         .implementationEngine(implementation.orElseThrow()).build());
+  }
+
+  private Optional<Maintenance> maintenance(BindingResult binding) {
+    if ("IMPLEMENTATION".equals(ticketType)) {
+      return Optional.empty();
+    }
+    try {
+      if ("MAINTENANCE".equals(ticketType)) {
+        final Maintenance.Scope access = Maintenance.Scope.valueOf(Objects.toString(scope, ""));
+        return Optional.of(new Maintenance(access, resource));
+      }
+    } catch (final IllegalArgumentException invalid) {
+      binding.rejectValue("scope", "invalid");
+      return Optional.empty();
+    }
+    binding.rejectValue("ticketType", "invalid");
+    return Optional.empty();
   }
 
   private static boolean checked(String value, String field, BindingResult binding) {

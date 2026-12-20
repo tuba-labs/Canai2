@@ -20,7 +20,8 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
     final boolean cancel = ticket.responseVersion() == 0 && ticket.releaseCandidate().isEmpty();
     final boolean draft = invalid
         && ticket.ticketSubState().orElseThrow() == TicketStatus.RUNNING.substate().MERGING;
-    return new RecoveryActions(queued, rework, invalid && cancel, cancel, draft);
+    return new RecoveryActions(queued, rework, invalid && cancel,
+        cancel && ticket.maintenance().isEmpty(), draft);
   }
 
   static RecoveryActions cleanup() {

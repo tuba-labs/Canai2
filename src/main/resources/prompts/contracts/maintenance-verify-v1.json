@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "verified",
+      "evidence": "The named copy is absent and the retained file is present."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "evidence"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "verified"
+        },
+        "evidence": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 2000
+        }
+      }
+    }
+  ]
+}

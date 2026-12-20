@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import org.tubalabs.canai.board.ticket.Maintenance.Scope;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -78,9 +79,26 @@ public final class FileTicketInput implements TicketInputService {
   @Override
   public TicketInputDbo request(TicketId ticket, long version, List<String> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
+    return request(ticket, version, questions, originatingExchange, source, target, Optional.empty());
+  }
+
+  @Override
+  public TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
+      Scope scope) {
+    return request(ticket, version, List.of(text), Optional.of(plan), Optional.empty(),
+        Optional.empty(), Optional.of(scope));
+  }
+
+  private TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target,
+      Optional<Scope> maintenanceScope) {
     final List<String> texts = List.copyOf(questions);
     return board.at(ticket, path -> {
       final TicketMetadata metadata = running(path, version);
+      if (maintenanceScope.isPresent() && metadata.ticketSubState()
+          .filter(TicketStatus.RUNNING.substate().MAINTENANCE_PLAN::equals).isEmpty()) {
+        throw conflict();
+      }
       final Optional<Stored> previous = latest(path);
       if (previous.filter(stored -> pending(metadata, stored.round())).isPresent()) {
         throw conflict();
@@ -91,7 +109,7 @@ public final class FileTicketInput implements TicketInputService {
           TicketInputDbo.roundId(ticket, sequence, exchange)).orElseGet(UUID::randomUUID);
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
           metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
-          Optional.empty(), originatingExchange, source, target);
+          Optional.empty(), originatingExchange, source, target, maintenanceScope);
       if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
         throw conflict();
       }
@@ -197,7 +215,8 @@ public final class FileTicketInput implements TicketInputService {
 
   private Stored requireCurrent(Path path, long version, UUID round) {
     final TicketMetadata metadata = running(path, version);
-    return latest(path).filter(stored -> pending(metadata, stored.round())
+    return latest(path).filter(stored -> !stored.round().maintenanceReview()
+        && pending(metadata, stored.round())
         && stored.round().id().equals(round))
         .orElseThrow(FileTicketInput::conflict);
   }

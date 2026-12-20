@@ -43,6 +43,21 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition maintenancePlanPrompt() {
+    return new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN);
+  }
+
+  @Bean
+  PromptDefinition maintenanceExecutePrompt() {
+    return new PromptDefinition(PromptType.MAINTENANCE_EXECUTE, ReplyKind.MAINTENANCE_EXECUTE);
+  }
+
+  @Bean
+  PromptDefinition maintenanceVerifyPrompt() {
+    return new PromptDefinition(PromptType.MAINTENANCE_VERIFY, ReplyKind.MAINTENANCE_VERIFY);
+  }
+
+  @Bean
   PromptDefinition designPrompt() {
     return new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN);
   }

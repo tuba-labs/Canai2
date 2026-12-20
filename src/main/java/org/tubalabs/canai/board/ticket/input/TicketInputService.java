@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.Maintenance.Scope;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 
@@ -28,6 +29,9 @@ public interface TicketInputService {
       return questions.stream().filter(question -> question.answer().isEmpty()).count();
     }
   }
+
+  TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
+      Scope scope);
 
   TicketInputDbo request(TicketId ticket, long version, List<String> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target);

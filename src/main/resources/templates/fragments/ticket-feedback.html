@@ -270,13 +270,14 @@
 </section>
 
 <details th:fragment="cancelTicket" id="cancel-ticket" class="ticket-cancel"
-         th:if="${editorTicket.responseVersion == 0 && editorTicket.releaseCandidate.isEmpty() && feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
+         th:if="${(editorTicket.responseVersion == 0 || editorTicket.maintenance.isPresent()) && editorTicket.releaseCandidate.isEmpty() && feedback.attention != null && feedback.attention.cancelReference.isPresent()}">
   <summary>Cancel ticket</summary>
   <form method="post" th:action="@{/r/{id}/tickets/{key}/cancel(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
     <input type="hidden" name="blocker" th:value="${feedback.attention.cancelReference.orElseThrow()}">
-    <p>Cleanup removes unpublished ticket work and leaves the testing and deployment branches intact.</p>
+    <p th:if="${editorTicket.maintenance.isEmpty()}">Cleanup removes unpublished ticket work and leaves the testing and deployment branches intact.</p>
+    <p th:if="${editorTicket.maintenance.isPresent()}">Archive the maintenance ticket. Any effects of prior attempts will remain.</p>
     <button type="submit" class="secondary-action">Cancel ticket</button>
   </form>
 </details>
@@ -289,14 +290,18 @@
         th:action="@{/r/{id}/tickets/{key}/goals/first(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="responseVersion" th:value="${iteration}">
-    <label for="first-goal">Add a goal to verify before release</label>
+    <label for="first-goal" th:text="${editorTicket.maintenance.isPresent()
+        ? 'Add a goal to verify before acceptance' : 'Add a goal to verify before release'}"></label>
     <div class="ticket-goal-input">
       <textarea name="goal" id="first-goal" rows="2" required
                 placeholder="Describe an outcome a tester can verify"></textarea>
       <button type="submit" class="secondary-action">Add goal</button>
     </div>
   </form>
-  <div class="release-readiness" th:if="${testing && failedTest == true}">
+  <th:block th:if="${testing && editorTicket.maintenance.isPresent()}">
+    <div th:replace="~{fragments/maintenance :: acceptance}"></div>
+  </th:block>
+  <div class="release-readiness" th:if="${testing && failedTest == true && editorTicket.maintenance.isEmpty()}">
     <p><strong>Manual testing failed.</strong> Send the feedback to Codex for another iteration
       or undo this ticket’s changes on the testing branch.</p>
     <div class="ticket-feedback-actions">

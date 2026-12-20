@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "confirmed",
+      "planId": "c129aa37-f97e-4046-81d8-449753a34d29"
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "planId"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "confirmed"
+        },
+        "planId": {
+          "type": "string",
+          "pattern": "^[a-f0-9-]{36}$"
+        }
+      }
+    }
+  ]
+}

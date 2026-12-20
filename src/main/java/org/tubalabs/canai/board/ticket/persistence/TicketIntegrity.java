@@ -46,6 +46,7 @@ final class TicketIntegrity {
                 .map(TicketTestableGoalDbo::id).toList();
             store.testResponses().history(id, goals);
             store.input().transcript(id);
+            store.maintenanceEvents().list(id);
             store.refreshes().history(id);
             return null;
           });

@@ -27,6 +27,9 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 class TicketWorkers {
   private final BoardTicketWorkflow workflow;
   private final RestartAdmission admission;
+  // Covers actual worker lifetimes, including canceled tasks still unwinding.
+  private int admitted;
+  private boolean exclusive;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   // A board snapshot must not span removal of a finished worker and admission of its successor.
@@ -69,7 +72,11 @@ class TicketWorkers {
     }
   }
 
-  boolean start(TicketWorkCandidate candidate) {
+  synchronized boolean start(TicketWorkCandidate candidate) {
+    final boolean maintenance = candidate.ticket().maintenance().isPresent();
+    if (exclusive || maintenance && admitted > 0) {
+      return false;
+    }
     final Optional<Permit> reservation = admission.worker();
     if (reservation.isEmpty()) {
       return false;
@@ -83,21 +90,23 @@ class TicketWorkers {
       }
       final TicketExecution execution =
           new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow());
-      synchronized (this) {
-        if (draining()) {
-          candidate.store().leases().release(lease.orElseThrow());
-          return false;
-        }
-        final FutureTask<Void> task = new FutureTask<>(() -> perform(execution, candidate), null);
-        // Cancellation can mark a Future done before run starts or while it is still unwinding.
-        executor.execute(() -> {
-          try (permit) {
-            task.run();
-          }
-        });
-        submitted = true;
-        running.put(candidate.key(), new Active(execution, task));
+      if (draining()) {
+        candidate.store().leases().release(lease.orElseThrow());
+        return false;
       }
+      final FutureTask<Void> task = new FutureTask<>(() -> perform(execution, candidate), null);
+      // Cancellation can mark a Future done before run starts or while it is still unwinding.
+      executor.execute(() -> {
+        try (permit) {
+          task.run();
+        } finally {
+          finished();
+        }
+      });
+      admitted++;
+      exclusive = maintenance;
+      submitted = true;
+      running.put(candidate.key(), new Active(execution, task));
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
@@ -107,6 +116,11 @@ class TicketWorkers {
         permit.close();
       }
     }
+  }
+
+  private synchronized void finished() {
+    admitted--;
+    exclusive = false;
   }
 
   private void perform(TicketExecution execution, TicketWorkCandidate candidate) {

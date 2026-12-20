@@ -185,7 +185,7 @@ public final class DependencyGate {
     }
 
     private Decision check(TicketMetadata ticket, boolean allBlockers) {
-      if (ticket.type() != TicketType.IMPLEMENTATION || ticket.ticketSubState()
+      if (ticket.type() == TicketType.RELEASE_CANDIDATE || ticket.ticketSubState()
           .filter(step -> step == STEPS.CANCELING || step == STEPS.REVERTING).isPresent()) {
         return new Decision("", State.ALLOWED);
       }
@@ -216,7 +216,8 @@ public final class DependencyGate {
               first.needsInput() ? State.MANUAL : State.WAITING, List.copyOf(blockers),
               Optional.empty());
         }
-        if (!required.isEmpty() && ticket.status() == TicketStatus.RUNNING) {
+        if (!required.isEmpty() && ticket.type() == TicketType.IMPLEMENTATION
+            && ticket.status() == TicketStatus.RUNNING) {
           return checkCheckout(ticket, required);
         }
         return new Decision("", State.ALLOWED);
@@ -272,7 +273,8 @@ public final class DependencyGate {
     public String reason(TicketId target) {
       try {
         verify(target, new HashSet<>());
-        return "Verified on testing";
+        return store.metadata(target).type() == TicketType.MAINTENANCE
+            ? "Maintenance accepted" : "Verified on testing";
       } catch (final Waiting wait) {
         return wait.getMessage();
       }
@@ -305,16 +307,11 @@ public final class DependencyGate {
     private void verifyChange(TicketId target, Set<TicketId> path) {
       final Map<TicketId, TicketMergeDbo> closure = new LinkedHashMap<>();
       try {
-        final TicketMergeDbo merge = new DependencyEvidence(store).checkpoint(target);
-        if (cached != null && !cached.evidence().containsKey(merge)) {
-          throw new Waiting(target, "checking the change on testing.", false);
+        if (store.metadata(target).type() == TicketType.MAINTENANCE) {
+          new DependencyEvidence(store).requireAccepted(target);
+        } else {
+          closure.put(target, verifiedMerge(target));
         }
-        final String issue = cached == null ? verifyTesting(merge) : cached.evidence().get(merge);
-        evidence.put(merge, issue);
-        if (!issue.isEmpty()) {
-          throw new Waiting(target, issue);
-        }
-        closure.put(target, merge);
         for (final TicketId parent : store.dependencies().list(target)) {
           closure.putAll(verify(parent, path));
         }
@@ -323,6 +320,19 @@ public final class DependencyGate {
         blocked.put(target, wait);
         throw wait;
       }
+    }
+
+    private TicketMergeDbo verifiedMerge(TicketId target) {
+      final TicketMergeDbo merge = new DependencyEvidence(store).checkpoint(target);
+      if (cached != null && !cached.evidence().containsKey(merge)) {
+        throw new Waiting(target, "checking the change on testing.", false);
+      }
+      final String issue = cached == null ? verifyTesting(merge) : cached.evidence().get(merge);
+      evidence.put(merge, issue);
+      if (!issue.isEmpty()) {
+        throw new Waiting(target, issue);
+      }
+      return merge;
     }
 
     private String verifyTesting(TicketMergeDbo merge) {

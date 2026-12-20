@@ -31,7 +31,9 @@ record TicketAlerts(TicketGitRepoStorage store, TicketWorkflowChange change) {
           ? transition(ticket) : Optional.empty();
       case Interview interview -> store.input().current(ticket.id())
           .filter(round -> parked && interview.round().equals(round.id()))
-          .map(round -> alert(Event.NEEDS_INPUT, round.id().toString(), "Needs human input"));
+          .map(round -> alert(Event.NEEDS_INPUT, round.id().toString(),
+              round.maintenanceReview()
+                  ? "Maintenance approval required" : "Needs human input"));
       case Failure failure -> parked ? failure(failure.exchange()) : Optional.empty();
     };
   }

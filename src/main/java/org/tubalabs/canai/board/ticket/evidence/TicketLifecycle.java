@@ -11,13 +11,14 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.persistence.MaintenanceResults;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Classifies the final transition in the current lifecycle. Never serialize this record. */
 public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> transitions,
                        List<TicketCancellationDbo> cancellations, Optional<TicketMergeDbo> merge,
-                       Optional<String> tested) {
+                       Optional<String> tested, boolean acceptedMaintenance) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
   public static TicketLifecycle read(TicketGitRepoStorage store, TicketMetadata ticket) {
@@ -26,7 +27,8 @@ public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> t
         store.merges().find(ticket.id(), TicketMergeDbo.key(ticket.id())),
         store.tested(ticket.id(), ticket.responseVersion())
             .filter(item -> item.inputs().filter(refs -> refs.tag().isEmpty()).isPresent())
-            .flatMap(TicketMergeDbo::verified));
+            .flatMap(TicketMergeDbo::verified),
+        ticket.maintenance().isPresent() && new MaintenanceResults(store).accepted(ticket));
   }
 
   public Closure closure() {
@@ -44,6 +46,12 @@ public record TicketLifecycle(TicketMetadata ticket, List<TicketTransitionDbo> t
       return Closure.UNKNOWN;
     }
     final TicketTransitionDbo previous = transitions.get(transitions.size() - 2);
+    if (ticket.type() == TicketType.MAINTENANCE) {
+      if (previous.status() == TicketStatus.TEST) {
+        return acceptedMaintenance ? Closure.COMPLETED : Closure.UNKNOWN;
+      }
+      return previous.status() == TicketStatus.RUNNING ? Closure.CANCELED : Closure.UNKNOWN;
+    }
     if (ticket.type() == TicketType.RELEASE_CANDIDATE) {
       if (accepted()) {
         return Closure.RELEASE_ACCEPTED;

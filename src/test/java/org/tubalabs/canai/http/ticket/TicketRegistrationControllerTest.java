@@ -60,6 +60,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
@@ -102,6 +103,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
@@ -165,6 +167,104 @@ class TicketRegistrationControllerTest {
   @BeforeEach
   void ready() {
     when(startup.ready()).thenReturn(true);
+  }
+
+  @Test
+  void maintenanceEditorPreservesScopeAndShowsApprovalActions(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired MaintenanceOperations operations, @TempDir Path local) throws Exception {
+    final Path file = Files.writeString(local.resolve("duplicate.zip"), "copy");
+    registerBoard("operations", "Operations", true);
+    final BoardBaseDbo board = boards.find("operations").orElseThrow();
+    final String path = "/r/operations/tickets";
+    final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Maintenance"))).andReturn();
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+            .param("ticketType", "MAINTENANCE").param("scope", "READ_ONLY")
+            .param("goals", "Backup verified").param("title", "Check backup"))
+        .andExpect(redirectedUrl("/r/operations/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.MAINTENANCE);
+    final String detail = path + "/" + id;
+    final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    mvc.perform(edit(post(detail + "/edit"), editor, ticket.version()).param("ready", "true")
+        .param("ticketType", "MAINTENANCE").param("scope", "LOCAL_FILESYSTEM")
+        .param("resource", file.toString()).param("goals", "Duplicate removed"))
+        .andExpect(redirectedUrl(detail));
+    final TicketDbo edited = store.tickets().find(id).orElseThrow();
+    assertThat(edited.ready()).isTrue();
+    assertThat(edited.maintenance().orElseThrow().resource()).endsWith("duplicate.zip");
+    final TicketDbo running = store.tickets().saveTicket(edited.toBuilder().ready(false)
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().MAINTENANCE_PLAN)).build());
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.MAINTENANCE_PLAN,
+        running.suggestedDesignEngine(), "Plan", Optional.empty());
+    final String response = """
+        {"outcome":"planned","operation":"DELETE_FILE","inspection":"Duplicate.",
+          "effects":"Remove this file.","verification":"Check absence."}
+        """;
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        response, request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final String plan = operations.plan(boards.sourceCheckoutDirectory(board), running)
+        .review(new PromptReply.MaintenancePlan("planned", "DELETE_FILE", "Duplicate.",
+            "Remove this file.", "Check absence."));
+    final TicketInputDbo round = store.input().reviewMaintenance(id, running.version(), plan,
+        request.id(), edited.maintenance().orElseThrow().scope());
+    final MvcResult review = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Request changes")))
+        .andExpect(content().string(containsString("Reject</button>")))
+        .andExpect(content().string(containsString("name=\"destructive\""))).andReturn();
+    final String digest = (String) review.getModelAndView().getModel().get("planDigest");
+    final MockHttpServletRequestBuilder approve = withToken(
+        post(detail + "/maintenance/review"), review).param("destructive", "true")
+        .param("decision", "APPROVE").param("digest", digest)
+        .param("version", Long.toString(running.version())).param("round", round.id().toString());
+    mvc.perform(approve).andExpect(status().isForbidden());
+    assertThat(store.input().current(id)).isPresent();
+    mvc.perform(approve.header("Host", "localhost:8080").header("Origin", "http://localhost:8080")
+            .with(incoming -> {
+              incoming.setLocalPort(8080);
+              return incoming;
+            }))
+        .andExpect(redirectedUrl(detail));
+    assertThat(store.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().MAINTENANCE_EXECUTE);
+    assertThat(store.metadata(id).ready()).isTrue();
+    assertThat(file).exists();
+  }
+
+  @Test
+  void maintenanceAcceptanceRequiresCurrentPassingGoals(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("verification", "Verification", true);
+    final BoardBaseDbo board = boards.find("verification").orElseThrow();
+    final String path = "/r/verification/tickets";
+    final MvcResult form = mvc.perform(get(path + "/new")).andReturn();
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+        .param("ticketType", "MAINTENANCE").param("scope", "READ_ONLY")
+        .param("goals", "Backup verified").param("title", "Check backup")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final UUID plan = UUID.randomUUID();
+    final TicketDbo running = store.advanceMaintenance(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().MAINTENANCE_VERIFY)).build(), plan, Phase.APPLIED,
+        "Read-only inspection");
+    final TicketDbo test = store.advanceMaintenance(running.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build(), plan, Phase.VERIFIED, "Backup present");
+    final String detail = path + "/" + id;
+    mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("Accept and archive"))));
+    final UUID goal = store.goals().list(id, false).getFirst().id();
+    store.testResponses().record(id, goal, 1, "Reviewer", TestResult.PASSED, "OK");
+    final MvcResult accept = mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accept and archive"))).andReturn();
+    mvc.perform(withToken(post(detail + "/maintenance/accept"), accept)
+        .param("version", Long.toString(test.version())).param("responseVersion", "1"))
+        .andExpect(redirectedUrl(detail));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
   }
 
   @Test

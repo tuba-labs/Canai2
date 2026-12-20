@@ -32,7 +32,8 @@ class TicketStepAttempts {
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
       throws IOException {
-    final Optional<SavedReply> previous = TicketStepHistory.reusableReply(execution, ticket);
+    final Optional<SavedReply> previous = invocation.type().maintenance()
+        ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket);
     final TicketSubState stage = ticket.ticketSubState().orElseThrow();
     if (previous.isPresent()) {
       final SavedReply saved = previous.orElseThrow();
@@ -63,8 +64,12 @@ class TicketStepAttempts {
 
   private RenderedPrompt render(TicketExecution execution, Invocation invocation)
       throws IOException {
-    return prompts.forBoard(execution.board()).render(invocation.type(),
+    final RenderedPrompt rendered = prompts.forBoard(execution.board()).render(invocation.type(),
         new PromptInput.Saved(execution.id(), invocation.work()));
+    return invocation.type().maintenance()
+        ? new RenderedPrompt(rendered.type(), RepairEvidence.safe(rendered.text()),
+            rendered.contract(), rendered.knowledgeRevisions(), rendered.contextRevision())
+        : rendered;
   }
 
   private static Optional<Result> validated(TicketExecution execution,

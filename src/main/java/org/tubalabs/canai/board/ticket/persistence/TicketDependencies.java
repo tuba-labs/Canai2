@@ -72,8 +72,8 @@ public final class TicketDependencies {
       throw new IllegalArgumentException("Missing prerequisite on this board " + target);
     }
     final TicketMetadata ticket = board.at(target, board::metadata);
-    if (ticket.type() != TicketType.IMPLEMENTATION) {
-      throw new IllegalArgumentException("Choose an implementation ticket instead of " + target);
+    if (ticket.type() == TicketType.RELEASE_CANDIDATE) {
+      throw new IllegalArgumentException("Choose an implementation or maintenance ticket instead of " + target);
     }
     if (batches.pendingBatch(target).filter(id -> !batch.equals(Optional.of(id))).isPresent()) {
       throw new IllegalArgumentException("Finish promoting " + target + " first.");

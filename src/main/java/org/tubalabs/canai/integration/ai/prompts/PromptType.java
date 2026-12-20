@@ -6,6 +6,9 @@ public enum PromptType {
   INVESTIGATION,
   INVESTIGATION_TO_TICKETS,
   DESIGN,
+  MAINTENANCE_PLAN,
+  MAINTENANCE_EXECUTE,
+  MAINTENANCE_VERIFY,
   IMPLEMENTATION,
   MEMORY_CHOICE,
   ADVICE,
@@ -21,14 +24,19 @@ public enum PromptType {
 
   boolean supportsBlockingQuestions() {
     return switch (this) {
-      case DESIGN, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+      case DESIGN, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
+          IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
       default -> false;
     };
   }
 
+  public boolean maintenance() {
+    return this == MAINTENANCE_PLAN || this == MAINTENANCE_EXECUTE || this == MAINTENANCE_VERIFY;
+  }
+
   public boolean reportsProgress() {
-    return this == DESIGN || usesResourceLeases();
+    return maintenance() || this == DESIGN || usesResourceLeases();
   }
 
   public boolean usesResourceLeases() {
