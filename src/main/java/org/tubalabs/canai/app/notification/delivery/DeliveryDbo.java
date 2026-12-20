@@ -12,7 +12,8 @@ import org.tubalabs.canai.integration.notification.Notification;
 record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID configuration,
                    Optional<TicketId> article, int revision, Notification message,
                    long created, State state, int attempts, long due,
-                   Optional<String> parent, boolean replacement, Optional<String> remoteId) {
+                   Optional<String> parent, boolean replacement, Optional<String> remoteId,
+                   Optional<String> advice) {
 
   enum State {
     PENDING, PAGES, SENDING, RETRY, UNKNOWN, UNAVAILABLE, DELIVERED, CANCELLED

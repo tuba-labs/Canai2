@@ -233,7 +233,7 @@ class NotificationDeliveryTest {
     schedule.dispatch(0);
     assertThat(provider.sent).extracting(call -> call.message().event())
         .containsExactlyInAnyOrder(Event.PUBLICATION, Event.HOOK_FAILURE, Event.TEST);
-    assertThat(problems.testStatus("team", id)).isEqualTo("Test delivered");
+    assertThat(problems.testStatus("team", view)).isEqualTo("Test delivered");
     assertThat(provider.sent.toString()).doesNotContain("private log");
   }
 

@@ -19,7 +19,8 @@ final class DeliveryAttempt {
     final NotificationProvider provider = target.provider().orElseThrow();
     final Optional<String> parent = row.uncertain() || row.replacement() ? row.parent()
         : provider.replies() ? deliveries.parent(row.conversation()) : Optional.empty();
-    final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent).build();
+    final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent)
+        .advice(Optional.empty()).build();
     deliveries.save(sending);
     final Result result = submit(sending, target, row.uncertain());
     if (result.status() == Status.MISSING_PARENT && parent.isPresent()) {
@@ -59,13 +60,18 @@ final class DeliveryAttempt {
       case RETRY -> State.RETRY;
       default -> State.UNAVAILABLE;
     };
-    defer(row, state, now);
+    defer(row, state, now, result.advice(), result.retryAtMillis());
   }
 
   void defer(DeliveryDbo row, State state, long now) throws IOException {
+    defer(row, state, now, Optional.empty(), 0);
+  }
+
+  private void defer(DeliveryDbo row, State state, long now, Optional<String> advice,
+      long earliest) throws IOException {
     final long backoff = 5L << Math.min(8, row.attempts());
     final long delay = state == State.UNAVAILABLE ? 900 : Math.min(900, backoff);
     deliveries.save(row.toBuilder().state(state).attempts(row.attempts() + 1)
-        .due(now + delay * 1000).build());
+        .advice(advice).due(Math.max(earliest, now + delay * 1000)).build());
   }
 }
