@@ -30,8 +30,7 @@ public interface MatrixLogin {
             + "NODE_EXTRA_CA_CERTS to its PEM file and restart Canai.";
         case "REDIRECT" -> "Redirect refused. Enter the final HTTPS homeserver URL and prefix.";
         case "NODE" -> "Install Node.js 24 or newer on the Canai service PATH.";
-        case "SDK" -> "Encrypted room. Install @matrix-org/matrix-sdk-crypto-nodejs@0.8.0 "
-            + "with its native binary in notifications/matrix.";
+        case "SDK" -> throw new MatrixSdkUnavailableException();
         case "NETWORK" -> "Check the homeserver URL, connectivity and TLS, then reconnect.";
         case "LIMIT" -> "Matrix rate limit reached. Wait before reconnecting.";
         case "AUTH", "MEMBERSHIP", "PERMISSION", "ROOM", "ENCRYPTION" ->

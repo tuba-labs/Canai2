@@ -39,7 +39,9 @@ class CodexCli {
   ProcessBuilder process(HarnessRequest request, Path response, List<String> telemetry) {
     final List<String> arguments = new ArrayList<>(List.of("exec"));
     // Non-interactive exec rejects approvals routed to a human.
-    if (request.access() == Access.WORKSPACE_WRITE) {
+    if (request.access() == Access.MATRIX_SDK) {
+      arguments.addAll(CodexSdkSandbox.options());
+    } else if (request.access() == Access.WORKSPACE_WRITE) {
       arguments.add("--approve-for-me");
       request.reportDirectory().ifPresent(path ->
           arguments.addAll(List.of("--add-dir", path.toAbsolutePath().toString())));
@@ -66,6 +68,9 @@ class CodexCli {
     arguments.add("-");
     final ProcessBuilder process = command(arguments)
         .directory(request.workspace().toAbsolutePath().toFile());
+    if (request.access() == Access.MATRIX_SDK) {
+      CodexSdkSandbox.isolate(process);
+    }
     request.reportDirectory().ifPresent(path ->
         process.environment().put("CANAI_REPORT_DIR", path.toAbsolutePath().toString()));
     request.mcp().ifPresent(connection ->

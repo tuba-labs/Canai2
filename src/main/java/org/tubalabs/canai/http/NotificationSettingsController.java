@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -23,6 +24,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
+import org.tubalabs.canai.app.notification.matrix.MatrixSdkInstallation;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
@@ -35,6 +37,7 @@ import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
+import org.tubalabs.canai.integration.notification.matrix.MatrixSdkUnavailableException;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixReview;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
@@ -54,6 +57,7 @@ class NotificationSettingsController {
   private final MatrixSessions sessions;
   private final MatrixDeviceSettings devices;
   private final MatrixDestinationForm matrix;
+  private final MatrixSdkInstallation installation;
 
   @GetMapping({APP, BOARD})
   ModelAndView open(@PathVariable(required = false) String id,
@@ -177,9 +181,10 @@ class NotificationSettingsController {
       @RequestParam Optional<UUID> revision, @RequestParam Action choice,
       @RequestParam Map<String, String> fields, HttpSession session,
       @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
-      RedirectAttributes redirect) throws IOException {
+      RedirectAttributes redirect, HttpServletResponse response) throws IOException {
     FormToken.require(session, settingsToken, "Reopen notification settings.");
     final Scope scope = scope(id);
+    final MatrixSdkInstallation.Status beforeConnection = installation.status();
     try {
       final String notice = switch (choice) {
         case SAVE, CONNECT -> {
@@ -208,6 +213,10 @@ class NotificationSettingsController {
         redirect.addAttribute("edit", destination);
       }
     } catch (final IllegalArgumentException invalid) {
+      if (invalid instanceof MatrixSdkUnavailableException) {
+        installation.required(beforeConnection);
+        response.setHeader("X-Canai-Error", "matrix-sdk");
+      }
       // The restart-aware form handler keeps the editor open on validation errors.
       if ("1".equals(guarded)) {
         return new ModelAndView("notification-settings :: error",

@@ -191,7 +191,7 @@ public final class RestartAdmission {
   }
 
   public enum Operation {
-    INVESTIGATION, RETRY, SUGGESTION, REWRITE, FACT_REWRITE, PRICING, ADVICE
+    INVESTIGATION, RETRY, SUGGESTION, REWRITE, FACT_REWRITE, PRICING, ADVICE, MATRIX_SDK
   }
 
   public enum Phase {

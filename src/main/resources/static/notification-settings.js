@@ -24,7 +24,7 @@ function updateMatrixRequirements() {
   if (connect) {
     connect.hidden = !required || !session.value;
     // Keep Enter mapped to Save when the connection action is hidden.
-    const button = connect.querySelector("button");
+    const button = connect.querySelector('[value="CONNECT"]');
     button.type = connect.hidden ? "button" : "submit";
     button.disabled = connect.hidden;
   }
