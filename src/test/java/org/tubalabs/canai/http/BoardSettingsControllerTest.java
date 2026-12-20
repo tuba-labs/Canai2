@@ -750,6 +750,12 @@ class BoardSettingsControllerTest {
       final MvcResult page = mvc.perform(get(BOARD_SETTINGS))
           .andExpect(content().string(containsString("id=\"mcp-branch\">test</code>")))
           .andReturn();
+      assertThat(page.getResponse().getContentAsString()).containsSubsequence(
+          "id=\"mcp-status\"", "id=\"mcp-commit\" hidden", "Checked commit:",
+          "id=\"mcp-revision\"", "id=\"mcp-missing\" hidden",
+          "independently launched Codex sessions",
+          "Canai-managed runs receive MCP access automatically",
+          "This warning does not pause ticket processing", "id=\"mcp-result\"");
       final String revision = "a".repeat(40);
       for (final State state : State.values()) {
         when(mcp.inspect(any())).thenReturn(new Result(revision, state, ""));
