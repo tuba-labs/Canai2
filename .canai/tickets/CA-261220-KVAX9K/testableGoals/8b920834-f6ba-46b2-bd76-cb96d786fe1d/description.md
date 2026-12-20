@@ -1,0 +1,1 @@
+A failed or rate-limited delivery remains recoverable across restart without indefinitely delaying deployment. The replacement resumes it according to its retry schedule.

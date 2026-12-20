@@ -1,0 +1,10 @@
+ticketId: "CA-261220-ZYT2W8"
+id: "2ca24791-70f9-4d57-bcb8-03a8f39f9a95"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-20T22:21:16.8856264Z"
+contextRevision: "c109df561729c8974c262628b8bf6ce511fc82cf"

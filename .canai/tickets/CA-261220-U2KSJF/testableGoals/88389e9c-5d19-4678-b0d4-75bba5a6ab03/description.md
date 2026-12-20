@@ -1,0 +1,1 @@
+The replacement resumes outstanding work and pending retries without repeating confirmed deliveries. Failed deployment recovery and standalone shutdown retain their existing safety guarantees.

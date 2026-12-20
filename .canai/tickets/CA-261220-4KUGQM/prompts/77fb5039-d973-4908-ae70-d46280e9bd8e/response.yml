@@ -1,0 +1,20 @@
+ticketId: "CA-261220-4KUGQM"
+id: "77fb5039-d973-4908-ae70-d46280e9bd8e"
+successfullyCalled: true
+timestamp: "2026-12-20T22:53:11.5898704Z"
+tokenUse:
+  inputTokens: 236591
+  cachedInputTokens: 200623
+  outputTokens: 917
+sessionId: "01a295a8-23ec-7c33-8728-8b5eca8a399f"
+timing:
+  elapsedMs: 37633
+  testMs: 0
+  commandMs: 1338
+  modelMs: 29347
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.40467320"

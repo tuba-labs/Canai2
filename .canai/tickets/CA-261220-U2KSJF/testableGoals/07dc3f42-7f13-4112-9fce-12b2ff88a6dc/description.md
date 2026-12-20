@@ -1,0 +1,1 @@
+Drain all work processes the existing eligible queue and automatic workflow continuations before handover, including when the number of queued tickets exceeds available worker slots.

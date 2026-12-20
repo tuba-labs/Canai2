@@ -1,0 +1,20 @@
+id: "CA-261220-KVAX9K"
+version: 2
+title: "Keep blog publishing and notification delivery running while a restart is\
+  \ pending"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: true
+skipDesign: true
+created: "2026-12-20T22:46:08.0541281Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

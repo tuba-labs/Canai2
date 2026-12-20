@@ -14,6 +14,9 @@ proposal: !<create>
     \ strict verification on the next send. Recommend strict verification for sensitive\
     \ alerts because unauthorized devices on a member’s account could otherwise receive\
     \ them."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-20T22:29:35.667885200Z"
 origin:
   ticketId: "CA-261220-CUCV2M"
   exchange: "6c3ec3f4-f0f0-4ed8-a17d-152e9c8e5090"

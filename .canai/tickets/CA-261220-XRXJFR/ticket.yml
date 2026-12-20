@@ -1,8 +1,9 @@
 id: "CA-261220-XRXJFR"
-version: 2
+version: 4
 title: "Must have > 1% done before giving time estimates on progressbar in running"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

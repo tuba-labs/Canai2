@@ -1,0 +1,18 @@
+id: "c46dc86d-8b35-37a7-b445-f84e1e0e8cba"
+sequence: 19
+ticket: "CA-261220-4WLQTN"
+proposal: !<create>
+  filename: "e1460240-8221-3810-ab0c-697cf7455990.md"
+  categories:
+  - "caching"
+  content: "Board settings offers a Caching tab with intervals in positive whole seconds.\
+    \ Clearing a field restores its default. Full ticket, Product knowledge and Lesson\
+    \ refreshes default to one hour. Incremental ticket checks remain independent\
+    \ of full refreshes. Saving a ticket or knowledge entry updates its cached representation\
+    \ immediately, and changing an interval takes effect without restarting Canai."
+origin:
+  ticketId: "CA-261220-4WLQTN"
+  exchange: "89c71260-9452-4bbe-a81a-21f0e07ef8f0"
+  source: "efb25217cf8c70cef2ef07677ba127b1e6b4175d"
+summary: "Board cache lifetimes are configurable independently for each board."
+entryId: "b368e3ba-a63d-37b4-a63d-1b85e1689702"

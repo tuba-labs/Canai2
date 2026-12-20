@@ -1,0 +1,16 @@
+entryId: "fbd44c02-771d-32d3-a94b-e59a248a51eb"
+summary: "Test full ticket expiry with unchanged file stamps and a pinned display\
+  \ snapshot."
+content: "Use a controllable clock, replace ticket text with equal-length content\
+  \ and restore the original modification time. Confirm that incremental reconciliation\
+  \ retains the previous value, full expiry reloads both active and archived records,\
+  \ and a previously pinned display snapshot remains unchanged. Keep live revision\
+  \ checks independent of cached display reads so an external publication cannot be\
+  \ overwritten using stale evidence."
+categories:
+- "caching"
+origin:
+  ticketId: "CA-261220-4WLQTN"
+  exchange: "89c71260-9452-4bbe-a81a-21f0e07ef8f0"
+  source: "efb25217cf8c70cef2ef07677ba127b1e6b4175d"
+revision: "89c71260-9452-4bbe-a81a-21f0e07ef8f0"

@@ -1,0 +1,15 @@
+ticketId: "CA-261220-7SPVEA"
+id: "de32f1f2-fbe5-45f9-81a8-2b28213f47f2"
+successfullyCalled: true
+timestamp: "2026-12-20T22:24:23.7550761Z"
+tokenUse:
+  inputTokens: 2767691
+  cachedInputTokens: 2696020
+  outputTokens: 11510
+sessionId: "01a29584-fdf1-7500-a834-e2d6355db448"
+timing:
+  elapsedMs: 613374
+  testMs: 157031
+  commandMs: 31767
+  modelMs: 396150
+  resourceWaitMs: 0

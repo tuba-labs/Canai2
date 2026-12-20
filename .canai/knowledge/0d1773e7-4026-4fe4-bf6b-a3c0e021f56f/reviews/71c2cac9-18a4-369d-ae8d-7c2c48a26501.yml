@@ -16,6 +16,34 @@ proposal: !<update>
     \ is accepted.\n\nMissing or invalid evidence, unavailable history, failed manual\
     \ tests, cancellation, rework and explicit reversal block dependent work with\
     \ a recovery explanation. Independent tickets remain eligible."
+publication:
+  revision: "8dcacb4172cb48ee22502ca05b7fde9f89990dc04f493a2cd4ea44b69055228f"
+  result:
+    memoryId: "4220102c-942c-33c4-89b7-ab84b4db7cc1.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Ready tickets wait for verified prerequisite commits"
+    memory: "Depends on records direct prerequisites. A Ready ticket waits without\
+      \ occupying a worker until every prerequisite has a verified change present\
+      \ on testing. Completion alone is insufficient. Failure, cancellation, rework\
+      \ or reversal blocks dependent work and displays a recovery action. Independent\
+      \ tickets remain eligible.\n\nDepends on records direct prerequisites. A Ready\
+      \ ticket waits without occupying a worker until its direct and transitive implementation\
+      \ prerequisites have verified commits in testing history. Existing implementation\
+      \ checkouts must also contain the required commits. Maintenance prerequisites\
+      \ require verified acceptance. Completion alone is insufficient.\n\nDependencies\
+      \ establish execution order and availability. Later tickets may modify, relocate,\
+      \ replace, empty or delete prerequisite files without approval. An external\
+      \ content-only revert that retains the verified commit in Git history may go\
+      \ undetected. This trade-off is accepted.\n\nMissing or invalid evidence, unavailable\
+      \ history, failed manual tests, cancellation, rework and explicit reversal block\
+      \ dependent work with a recovery explanation. Independent tickets remain eligible."
+    entryId: "39688751-9c4e-3438-b0da-6f0b36c8c784"
+    title: "Ready tickets wait for verified prerequisites"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-20T22:29:23.914120200Z"
 origin:
   ticketId: "CA-261220-ED8U6C"
   exchange: "0d1773e7-4026-4fe4-bf6b-a3c0e021f56f"

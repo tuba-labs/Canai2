@@ -1,0 +1,14 @@
+ticketId: "CA-261220-8NFWZD"
+id: "ad761681-fdd6-3bf0-8950-0547e7c69e7d"
+source: "f216f1b3735d0ef5abb077d0863fb53fc8675d7a"
+inputs:
+  sourceBranch: "canai/CA-261220-8NFWZD"
+  source: "f216f1b3735d0ef5abb077d0863fb53fc8675d7a"
+  targetBranch: "test"
+  target: "b9d54ff4bd606c709419315c6f492ef4c691ed47"
+verified: "59c9b6ae453ec881567470f9131a71dece892e68"
+knowledgeExchange: "344a44de-ff87-4128-9621-4e0d9a537b2f"
+reportExchange: "344a44de-ff87-4128-9621-4e0d9a537b2f"
+implementation:
+  exchange: "344a44de-ff87-4128-9621-4e0d9a537b2f"
+  source: "f216f1b3735d0ef5abb077d0863fb53fc8675d7a"

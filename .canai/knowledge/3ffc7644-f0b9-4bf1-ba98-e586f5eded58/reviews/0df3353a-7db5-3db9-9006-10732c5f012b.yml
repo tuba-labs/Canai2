@@ -1,0 +1,21 @@
+id: "0df3353a-7db5-3db9-9006-10732c5f012b"
+sequence: 20
+ticket: "CA-261220-NW4EXU"
+proposal: !<create>
+  filename: "b1a6a33e-9d39-3bff-9336-9c1275a3e7f3.md"
+  categories:
+  - "workflow"
+  content: "Measure elapsed time from the first Ready in To do through the first arrival\
+    \ in Manual test, including pauses and human input. Preserve active time across\
+    \ iterations separately. Show initial Ready waiting, later worker queues, merge-lock\
+    \ waiting, merge execution and resource waits distinctly. Manual-test hook delay\
+    \ and execution occur after handoff and belong to their testing iteration. This\
+    \ lets operators distinguish delivery latency from processing time and subsequent\
+    \ rework."
+origin:
+  ticketId: "CA-261220-NW4EXU"
+  exchange: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+  source: "7af0d798031482376c68c4107f5d7cf4c84c46ae"
+summary: "Keep first-delivery elapsed time separate from active ticket time and hook\
+  \ execution."
+entryId: "e0033588-5056-3642-8b74-0089b8ad4510"

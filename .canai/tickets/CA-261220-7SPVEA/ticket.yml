@@ -1,9 +1,8 @@
 id: "CA-261220-7SPVEA"
-version: 3
+version: 6
 title: "Make the missing MCP configuration warning clearer in Board settings"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -11,6 +10,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T16:52:33.9344299Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

@@ -1,0 +1,1 @@
+Automatic notifications and publication replies continue to reach eligible destinations across all supported providers during restart preparation.

@@ -1,0 +1,1 @@
+log publication to devlog, and messages to other channels in a seperate channel to ai. Also reciepts if any

@@ -1,9 +1,10 @@
 id: "CA-261220-GT72EA"
-version: 3
+version: 5
 title: "Allow confirmed replacement of the GitHub Pages homepage and automatically\
   \ embed recent blog articles"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

@@ -1,0 +1,1 @@
+Boards with different restart policies follow their own selections concurrently while respecting application-wide scheduling limits and manual pauses.

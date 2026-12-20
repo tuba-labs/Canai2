@@ -12,6 +12,28 @@ proposal: !<create>
     \ sender. Changing bots requires a separate connection and explicit destination\
     \ selection. Prevent removal while any destination uses the connection, including\
     \ disabled destinations, and identify those destinations."
+publication:
+  revision: ""
+  result:
+    memoryId: "e88c94f4-a99a-32d0-89c6-16286a0987bc.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep reusable notification bots private to each board and preserve\
+      \ sender identity during token rotation."
+    memory: "A board can reuse a named Discord or Slack connection across destinations.\
+      \ Each destination retains its own channel, subscriptions and delivery preferences.\
+      \ Verify replacement tokens against the original bot identity before saving\
+      \ so a credential update cannot silently redirect every linked destination to\
+      \ a different sender. Changing bots requires a separate connection and explicit\
+      \ destination selection. Prevent removal while any destination uses the connection,\
+      \ including disabled destinations, and identify those destinations."
+    entryId: "06c9fcff-07a6-36d6-8d75-c9610d156810"
+    title: "Keep reusable notification bots private to each board and preserve sender\
+      \ identity during token rotation."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-20T22:30:28.159325500Z"
 origin:
   ticketId: "CA-261220-ZRV97B"
   exchange: "1b78ee56-a905-41c7-b81e-14bf3006699e"

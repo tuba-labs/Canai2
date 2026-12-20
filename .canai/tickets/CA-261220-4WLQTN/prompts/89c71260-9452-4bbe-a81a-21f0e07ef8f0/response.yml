@@ -1,0 +1,20 @@
+ticketId: "CA-261220-4WLQTN"
+id: "89c71260-9452-4bbe-a81a-21f0e07ef8f0"
+successfullyCalled: true
+timestamp: "2026-12-20T22:47:52.8611553Z"
+tokenUse:
+  inputTokens: 12972245
+  cachedInputTokens: 12826728
+  outputTokens: 24372
+sessionId: "01a29584-559f-7523-8598-0e98fd04bfec"
+timing:
+  elapsedMs: 2065567
+  testMs: 1098782
+  commandMs: 25506
+  modelMs: 895652
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "7.26970720"

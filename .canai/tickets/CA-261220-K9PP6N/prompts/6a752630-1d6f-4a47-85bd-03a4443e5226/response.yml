@@ -1,0 +1,20 @@
+ticketId: "CA-261220-K9PP6N"
+id: "6a752630-1d6f-4a47-85bd-03a4443e5226"
+successfullyCalled: true
+timestamp: "2026-12-20T22:36:48.5892431Z"
+tokenUse:
+  inputTokens: 541825
+  cachedInputTokens: 516540
+  outputTokens: 1179
+sessionId: "01a29595-b6c9-7d71-afa8-e2a862be386a"
+timing:
+  elapsedMs: 262207
+  testMs: 217802
+  commandMs: 1316
+  modelMs: 35723
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.45605600"

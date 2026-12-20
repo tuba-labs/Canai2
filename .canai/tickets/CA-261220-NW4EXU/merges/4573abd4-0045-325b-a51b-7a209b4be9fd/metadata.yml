@@ -1,0 +1,14 @@
+ticketId: "CA-261220-NW4EXU"
+id: "4573abd4-0045-325b-a51b-7a209b4be9fd"
+source: "7af0d798031482376c68c4107f5d7cf4c84c46ae"
+inputs:
+  sourceBranch: "canai/CA-261220-NW4EXU"
+  source: "7af0d798031482376c68c4107f5d7cf4c84c46ae"
+  targetBranch: "test"
+  target: "73757bc2cfe154a7f50f4c9f4adfa0e709b51a2e"
+verified: "d2fe6e0a93e34660f8c3ff439cbe9d25469e4be0"
+knowledgeExchange: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+reportExchange: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+implementation:
+  exchange: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+  source: "7af0d798031482376c68c4107f5d7cf4c84c46ae"

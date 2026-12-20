@@ -1,0 +1,148 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Blocking questions
+When returning needs_input, prepare one ordered round within the current workflow invocation.
+Make each question independently understandable and answerable. In each question's Markdown
+text, explain the decision needed, why it matters and the relevant context. Where applicable,
+present meaningful alternatives with their trade-offs. Recommend an option and briefly explain
+the reasoning when the available evidence supports that choice. If the decision depends on an
+unknown user preference, explain that dependency and how it affects the alternatives without
+asserting an unsupported recommendation.
+Include recommendations in the question text and leave the final decision to the user.
+Do not populate or submit answers on the user's behalf.
+Return the questions in the existing questions array and end the invocation.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+
+Use operation.implementationVerification as evidence from the recorded implementation exchange. Keep it separate from merge progress in operation.progress. Reassess previous check results against the current sourceRef, targetRef and conflict resolutions on every attempt. Compare targetRef with the merge base of sourceRef and targetRef. Only reuse successful checks whose revision and scope cover the final content. Account for edits after each check.
+
+Follow repository merge instructions and explicit user requests.
+- For a clean merge with unchanged testing inputs, reuse successful implementation checks without rerunning them. If evidence is missing, incomplete or inapplicable, run focused checks for the uncovered behavior.
+- When testing has advanced, inspect intervening changes even if Git reports no conflicts. Run focused checks for actual interactions. Compile combined Java changes and run relevant tests.
+- After conflict resolution, run focused unit tests and affected automated integration scenarios appropriate to the resolution.
+- For presentation-only changes requiring verification, check the affected views and interactions in a browser.
+- Run the full suite only on explicit user request or for a specific broad interaction risk introduced by intervening changes or conflict resolution. For that exception, explain the risk and why focused checks are insufficient before running the suite. Give a short, non-sensitive explanation when requesting the resource lease and include the rationale in the handoff. Missing evidence, an advanced target or unrelated CSS changes alone never justify the full suite. Full verification remains mandatory for release candidates.
+- Skip manual integration tests unless explicitly requested by the user.
+
+In summary (or progress for an incomplete merge), list reused evidence and why it applies, newly executed checks and their results, and remaining verification gaps. State explicitly when any list is empty.
+
+Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261220-7SPVEA"
+title: "Make the missing MCP configuration warning clearer in Board settings"
+description: |-
+  In Board settings under Codex MCP, the current status can read `Missing 91f5be00b9`. This makes it unclear what is missing and whether the commit itself is missing.
+
+  Replace the ambiguous status with clear, human-readable wording. For example:
+
+  **Repository MCP configuration is missing**
+
+  Checked commit: `91f5be00b9`
+
+  Explain that the repository configuration is intended for independently launched Codex sessions. Canai-managed runs receive MCP access automatically, and this warning does not pause ticket processing.
+
+  Give the checked commit its own label wherever a revision is displayed. Continue displaying the first ten characters of the actual revision. Hide the commit label when no revision is available.
+
+  Keep the presentation compact and consistent with the existing settings layout. Preserve existing diagnostic messages, installation guidance, buttons and their availability rules.
+
+  Limit the change to presentation. Leave MCP detection, installation, Git operations and ticket processing unchanged.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261220-7SPVEA"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: null
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: null
+  effort: null
+categories:
+- "Board layout"
+testableGoals:
+- "When the repository MCP configuration is missing, Board settings explicitly identifies what is missing."
+- "The missing configuration warning explains that independently launched Codex sessions use this configuration and that Canai-managed runs and ticket processing remain unaffected."
+- "Whenever a revision is available, its first ten characters appear separately with the label 'Checked commit'."
+- "When no revision is available, no empty commit label or previous revision remains visible."
+- "Checking the status again updates the displayed state and commit correctly, while preserving any diagnostic messages."
+- "Existing installation and refresh actions retain their behavior and availability rules."
+- "The revised status remains readable on desktop and narrow screens without overlapping or overflowing adjacent controls."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts:
+  - id: "b4661ee1-690d-3a6d-92a0-bb802f78beaf"
+    content: "Center width-constrained pages horizontally as one column. Place Back to board at the column’s left edge before the page content.  Keep global navigation full width."
+  references: []
+lessons:
+  references:
+  - id: "cf0ea211-4ee8-3f06-b0f6-f99065dedc08"
+    summary: "Preserve usable widths when moving CSS limits to page containers"
+  - id: "f106d4ef-0204-3a1c-93d5-2cfa5e7bbe88"
+    summary: "Keep bulk action dialogs stable across board refreshes"
+  - id: "ff411cf3-f1fd-3d21-b11e-df64785f520d"
+    summary: "Prepare browser audio before acquiring the cross-tab playback lock."
+  - id: "26c845ea-0e26-3033-adf0-e09ca9aafbb3"
+    summary: "Refresh time-dependent board labels on unchanged polls"
+  - id: "2f43279d-7954-3d25-9768-334dc6a457a4"
+    summary: "Verify conditional settings controls through rendered visibility and submitted form data."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "5 hours"
+lastEditedAgo: "5 seconds"
+
+operation:
+  progress: null
+  sourceRef: "8e7f459a98add4c098138d6fd13de2fbced58ead"
+  targetRef: "8a85776eed5585bb8dd26530ee878f88f61b362d"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+  implementationVerification:
+    exchange: "de32f1f2-fbe5-45f9-81a8-2b28213f47f2"
+    sourceRef: "8e7f459a98add4c098138d6fd13de2fbced58ead"
+    summary: |-
+      Clarified the missing repository MCP warning. Added a separate Checked commit line showing the first ten revision characters. Stale revisions and explanations disappear during checks and when unavailable. Diagnostics, installation guidance, button rules and backend behavior remain unchanged.
+
+      Initial focused BoardSettingsControllerTest#inspectsSavedBranchesAndInstallsOnlyWithMatchingSubmission passed after retrying the Maven wrapper with cache access. Removed temporary fixture capture, then ran .\mvnw.cmd -Pautomated-integration '-Dtest=BoardSettingsControllerTest,BoardMcpDrainTest' test checkstyle:check against final content. All 35 tests passed, zero Checkstyle violations.
+
+      Headless Chrome verification with node target/check-mcp.mjs passed twice using rendered settings and simulated MCP responses. Covered status transitions, missing revisions, diagnostics, failed requests, installation and refresh submissions, unsaved branch edits, light and dark themes, and widths from 280 to 1280 pixels. No overlapping controls or overflow. node --check src/main/resources/static/board-settings.js and git diff --check passed.
+
+      Full verification and live Git installation skipped because changes are presentation-only. No unresolved issues. Files ready for Canai to commit.
+

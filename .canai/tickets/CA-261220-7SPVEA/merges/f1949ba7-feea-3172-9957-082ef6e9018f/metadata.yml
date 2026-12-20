@@ -1,0 +1,14 @@
+ticketId: "CA-261220-7SPVEA"
+id: "f1949ba7-feea-3172-9957-082ef6e9018f"
+source: "8e7f459a98add4c098138d6fd13de2fbced58ead"
+inputs:
+  sourceBranch: "canai/CA-261220-7SPVEA"
+  source: "8e7f459a98add4c098138d6fd13de2fbced58ead"
+  targetBranch: "test"
+  target: "8a85776eed5585bb8dd26530ee878f88f61b362d"
+verified: "ed7390a23288bba81394d4e8938b0879844892b7"
+knowledgeExchange: "de32f1f2-fbe5-45f9-81a8-2b28213f47f2"
+reportExchange: "de32f1f2-fbe5-45f9-81a8-2b28213f47f2"
+implementation:
+  exchange: "de32f1f2-fbe5-45f9-81a8-2b28213f47f2"
+  source: "8e7f459a98add4c098138d6fd13de2fbced58ead"

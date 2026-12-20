@@ -1,0 +1,13 @@
+ticketId: "CA-261220-ZYT2W8"
+id: "d20172e8-3719-39a9-a36c-0c43d671c104"
+source: "f028ab3fcef6390b8749d457becc68c8a2e20044"
+inputs:
+  sourceBranch: "canai/CA-261220-ZYT2W8"
+  source: "f028ab3fcef6390b8749d457becc68c8a2e20044"
+  targetBranch: "test"
+  target: "29c308739430d390b6d48040e258ab5775bb39cc"
+verified: "8a85776eed5585bb8dd26530ee878f88f61b362d"
+reportExchange: "c67e0dc3-5c90-4cb2-8f6b-957616b222dc"
+implementation:
+  exchange: "c67e0dc3-5c90-4cb2-8f6b-957616b222dc"
+  source: "f028ab3fcef6390b8749d457becc68c8a2e20044"

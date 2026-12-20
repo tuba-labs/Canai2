@@ -1,0 +1,20 @@
+ticketId: "CA-261220-NW4EXU"
+id: "71235d0d-fea0-40de-8189-0a3f879f60b2"
+successfullyCalled: true
+timestamp: "2026-12-20T23:01:09.9037959Z"
+tokenUse:
+  inputTokens: 649220
+  cachedInputTokens: 621631
+  outputTokens: 2180
+sessionId: "01a295ac-0039-7142-901f-8fd7880ab353"
+timing:
+  elapsedMs: 262974
+  testMs: 109539
+  commandMs: 6479
+  modelMs: 137908
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.55656440"

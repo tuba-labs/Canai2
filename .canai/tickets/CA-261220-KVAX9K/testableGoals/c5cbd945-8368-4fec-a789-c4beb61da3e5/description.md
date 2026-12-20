@@ -1,0 +1,1 @@
+A Matrix Send test request made during restart preparation reaches the configured room and displays its delivery result before the restart completes, including when automatic delivery is disabled.

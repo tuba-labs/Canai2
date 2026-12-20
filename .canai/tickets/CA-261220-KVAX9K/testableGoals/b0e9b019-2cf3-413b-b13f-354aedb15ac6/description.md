@@ -1,0 +1,1 @@
+Standalone shutdown and recovery from a failed deployment preserve pending work and exclusive ownership.

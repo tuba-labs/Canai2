@@ -1,0 +1,1 @@
+Confirmed deliveries are not repeated after handover, and partially completed multipart announcements resume with their remaining messages and correct reply relationships.

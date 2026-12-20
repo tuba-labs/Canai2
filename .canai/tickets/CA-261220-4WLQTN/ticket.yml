@@ -1,9 +1,8 @@
 id: "CA-261220-4WLQTN"
-version: 4
+version: 7
 title: "Put all cache lifetimes in board settings under a caching tab"
 priority: "HIGH"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T18:33:56.4021985Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

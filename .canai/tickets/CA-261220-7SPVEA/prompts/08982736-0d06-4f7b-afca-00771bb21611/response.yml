@@ -1,0 +1,20 @@
+ticketId: "CA-261220-7SPVEA"
+id: "08982736-0d06-4f7b-afca-00771bb21611"
+successfullyCalled: true
+timestamp: "2026-12-20T22:27:27.4847955Z"
+tokenUse:
+  inputTokens: 421759
+  cachedInputTokens: 400047
+  outputTokens: 1072
+sessionId: "01a2958e-93de-7a60-9185-c3b82e138bdd"
+timing:
+  elapsedMs: 168783
+  testMs: 111292
+  commandMs: 1023
+  modelMs: 49494
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.37659480"

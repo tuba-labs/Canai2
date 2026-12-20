@@ -1,8 +1,9 @@
 id: "CA-261220-X8Q3J2"
-version: 2
+version: 4
 title: "Count on column header"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

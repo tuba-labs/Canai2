@@ -1,0 +1,20 @@
+ticketId: "CA-261220-ZYT2W8"
+id: "2ca24791-70f9-4d57-bcb8-03a8f39f9a95"
+successfullyCalled: true
+timestamp: "2026-12-20T22:24:23.858255Z"
+tokenUse:
+  inputTokens: 373640
+  cachedInputTokens: 351898
+  outputTokens: 860
+sessionId: "01a2958b-801a-79d2-b957-0c134901153c"
+timing:
+  elapsedMs: 186872
+  testMs: 132312
+  commandMs: 1218
+  modelMs: 45980
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.34909520"

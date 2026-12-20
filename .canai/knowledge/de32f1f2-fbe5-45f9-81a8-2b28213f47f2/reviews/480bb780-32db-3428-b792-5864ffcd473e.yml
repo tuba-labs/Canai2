@@ -1,0 +1,32 @@
+id: "480bb780-32db-3428-b792-5864ffcd473e"
+sequence: 17
+ticket: "CA-261220-7SPVEA"
+proposal: !<create>
+  filename: "cdb110a3-2058-3872-a1aa-6a9ceac91d75.md"
+  categories:
+  - "workflow"
+  content: "Repository MCP configuration supports independently launched Codex sessions.\
+    \ Canai-managed runs receive MCP access automatically at launch. Treat missing\
+    \ repository configuration as a warning and keep ticket processing available."
+publication:
+  revision: ""
+  result:
+    memoryId: "cdb110a3-2058-3872-a1aa-6a9ceac91d75.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Missing repository MCP configuration does not block ticket processing."
+    memory: "Repository MCP configuration supports independently launched Codex sessions.\
+      \ Canai-managed runs receive MCP access automatically at launch. Treat missing\
+      \ repository configuration as a warning and keep ticket processing available."
+    entryId: "46f97982-c4a2-3e0f-aed2-13bd1bca04da"
+    title: "Missing repository MCP configuration does not block ticket processing."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-20T22:30:36.129926900Z"
+origin:
+  ticketId: "CA-261220-7SPVEA"
+  exchange: "de32f1f2-fbe5-45f9-81a8-2b28213f47f2"
+  source: "8e7f459a98add4c098138d6fd13de2fbced58ead"
+summary: "Missing repository MCP configuration does not block ticket processing."
+entryId: "46f97982-c4a2-3e0f-aed2-13bd1bca04da"
