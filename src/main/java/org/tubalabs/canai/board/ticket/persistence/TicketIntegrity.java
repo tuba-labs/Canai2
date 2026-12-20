@@ -48,6 +48,7 @@ final class TicketIntegrity {
             store.input().transcript(id);
             store.maintenanceEvents().list(id);
             store.refreshes().history(id);
+            store.reviews().history(id);
             return null;
           });
         } catch (final TicketDataException | NoSuchElementException e) {

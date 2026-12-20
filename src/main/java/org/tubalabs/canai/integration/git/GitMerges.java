@@ -8,14 +8,33 @@ public interface GitMerges {
 
   boolean includes(Path board, String tip, String commit);
 
-  /** Verify ancestry and check for rollback. Inconclusive evidence raises GitCheckoutException. */
-  boolean retains(Path repository, String tip, String before, String verified);
-
-  enum Membership {
-    RETAINED, OUTDATED, MISSING
-  }
+  Membership testing(Path repository, String tip, String before, String verified);
 
   Membership inspect(Path board, GitTicketWorkspace.Pin pin, String before, String verified);
+
+  /** Only ambiguity with a complete, path-scoped comparison can be reviewed. */
+  record Membership(Status status, String files, String diff) {
+    public enum Status {
+      RETAINED, OUTDATED, MISSING, AMBIGUOUS, UNAVAILABLE, FAILED, INVALID
+    }
+
+    public static final Membership RETAINED = new Membership(Status.RETAINED);
+    public static final Membership OUTDATED = new Membership(Status.OUTDATED);
+    public static final Membership MISSING = new Membership(Status.MISSING);
+    public static final Membership UNAVAILABLE = new Membership(Status.UNAVAILABLE);
+    public static final Membership FAILED = new Membership(Status.FAILED);
+    public static final Membership INVALID = new Membership(Status.INVALID);
+
+    private Membership(Status status) {
+      this(status, "", "");
+    }
+
+    public Membership {
+      if (status == Status.AMBIGUOUS && (files.isBlank() || diff.isBlank())) {
+        throw new IllegalArgumentException("Missing prerequisite comparison.");
+      }
+    }
+  }
 
   void open(Path board, Path workspace, MergeRefs refs);
 

@@ -202,6 +202,8 @@
       </li>
     </ul>
   </th:block>
+  <a th:if="${decision.review.isPresent()}"
+     th:href="@{/r/{id}/tickets/{key}#ticket-dependencies(id=${board.id},key=${ticket.id.value})}">Review prerequisite</a>
   <th:block th:if="${decision.refreshRevision.isPresent()}">
     <form th:replace="~{fragments/tickets :: refresh(${ticket}, ${decision})}"></form>
   </th:block>

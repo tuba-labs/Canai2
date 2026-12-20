@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision.State;
@@ -20,14 +21,14 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
-import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitMerges.Membership;
+import org.tubalabs.canai.integration.git.GitMerges.Membership.Status;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Pin;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Refresh;
 
-record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWorkspace workspace,
-                          Path repo, Path directory) {
+record DependencyCheckout(TicketGitRepoStorage store, DependencyVerification verification,
+                          GitTicketWorkspace workspace, Path repo, Path directory) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
   Decision check(TicketMetadata ticket, List<TicketMergeDbo> required, Source source,
@@ -45,13 +46,13 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
     final String summary = CheckoutRecoveryHistory.summary(matching);
     final List<Pin> pins;
     try {
-      pins = pins(ticket, merge);
+      pins = ticket.status() == TicketStatus.RUNNING ? pins(ticket, merge) : List.of();
     } catch (final GitCheckoutException failure) {
       return new Decision("Checkout verification inconclusive for " + history.prerequisites()
           + ". Check the ticket branch and its base." + summary, State.MANUAL);
     }
-    final Decision decision = inspect(pins, required);
-    if (decision.allowed()) {
+    final Decision decision = inspect(ticket, pins, required, history, source, merge);
+    if (decision.allowed() || decision.review().isPresent()) {
       return decision;
     }
     final String reason = decision.reason() + summary;
@@ -105,28 +106,68 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
         && source.branches().deploymentBranch().filter(branch::equals).isEmpty();
   }
 
-  private Decision inspect(List<Pin> pins, List<TicketMergeDbo> required) {
+  private Decision inspect(TicketMetadata ticket, List<Pin> pins, List<TicketMergeDbo> required,
+      CheckoutRecoveryHistory history, Source source, Optional<TicketMergeDbo> merge) {
     Decision result = new Decision("", State.ALLOWED);
-    for (final Pin pin : pins.stream().distinct().toList()) {
+    final Pin testing = Pin.testing(repo, source.commit());
+    final List<Pin> inputs = new ArrayList<>(List.of(testing));
+    inputs.addAll(pins);
+    for (final Pin pin : inputs.stream().distinct().toList()) {
       for (final TicketMergeDbo change : required) {
         final Membership membership;
         try {
-          membership = git.inspect(repo, pin, change.inputs().orElseThrow().target(),
-              change.verified().orElseThrow());
+          membership = pin.equals(testing) ? verification.testing().get(change)
+              : verification.inspect(pin, change);
+          if (verification.accepted(ticket, pin, change, membership)) {
+            continue;
+          }
         } catch (final GitCheckoutException failure) {
           return new Decision("Checkout verification inconclusive for " + change.ticketId()
               + ". Check Git history and the prerequisite diff.", State.MANUAL);
         }
-        if (membership == Membership.MISSING) {
-          return new Decision("Checkout is missing or reverted " + change.ticketId()
-              + ". Review the diff and restore the required change.", State.MANUAL);
-        }
-        if (membership == Membership.OUTDATED) {
-          result = new Decision("Checkout predates " + change.ticketId() + ".", State.REFRESH);
+        if (membership.status() == Status.AMBIGUOUS) {
+          if (result.allowed() || result.stale()) {
+            result = review(ticket, change, membership, pin, history.revision(source, pins),
+                source, merge);
+          }
+        } else if (membership.status() == Status.OUTDATED) {
+          if (result.allowed()) {
+            result = new Decision("Checkout predates " + change.ticketId() + ".", State.REFRESH);
+          }
+        } else {
+          return new Decision(DependencyVerification.failure(membership,
+              "Checkout for " + change.ticketId()), State.MANUAL);
         }
       }
     }
     return result;
+  }
+
+  private Decision review(TicketMetadata ticket, TicketMergeDbo change, Membership comparison,
+      Pin pin, UUID checkout, Source source, Optional<TicketMergeDbo> merge) {
+    final String reason = "Review changes to prerequisite " + change.ticketId() + ".";
+    if (!TicketWorkEligibility.canInspect(ticket)
+        || store.repairs().pending(ticket.id()).isPresent()
+        || store.blocker(ticket.id()).isPresent() && store.currentRetry(ticket.id()).isEmpty()
+        && store.input().current(ticket.id()).filter(TicketInputDbo::readyToResume).isEmpty()) {
+      return new Decision(reason + " Resolve pending work first.", State.MANUAL);
+    }
+    final boolean merging = ticket.ticketSubState().filter(STEPS.MERGING::equals).isPresent();
+    if (merging && (merge.isEmpty() || workspace.refreshBlocker(directory).isPresent()
+        || !workspace.published(repo, directory, TicketBranchName.forTicket(ticket),
+            merge.orElseThrow().source()))) {
+      return new Decision(reason + " Check the published branch and workspace.", State.MANUAL);
+    }
+    final String context = ticket + "|" + checkout + "|" + merge + "|"
+        + store.metadata(change.ticketId());
+    final boolean implementing = ticket.ticketSubState().filter(STEPS.IMPLEMENTING::equals)
+        .isPresent();
+    final boolean correctable = store.blocker(ticket.id()).isEmpty() && (implementing
+        || merging && merge.flatMap(TicketMergeDbo::verified)
+            .filter(head -> verification.git().includes(repo, source.commit(), head)).isEmpty());
+    final DependencyReview request = DependencyReview.of(change, pin.revision(), source.commit(),
+        comparison, context, correctable);
+    return new Decision(reason, State.MANUAL, List.of(), Optional.empty(), Optional.of(request));
   }
 
   private Optional<String> blocker(TicketId id) {
@@ -169,7 +210,8 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git, GitTicketWo
         CheckoutRecoveryHistory.requirements(required), source.commit());
     new CheckoutRefresh(store, workspace, repo, directory, branch).run(attempt, design, () -> {
       final List<Pin> pins = workspace.pins(repo, directory, branch, Optional.empty());
-      if (!inspect(pins, required).allowed()) {
+      final CheckoutRecoveryHistory history = new CheckoutRecoveryHistory(List.of(), required);
+      if (!inspect(ticket, pins, required, history, source, Optional.empty()).allowed()) {
         throw new GitCheckoutException("Replacement is missing required changes.");
       }
     });

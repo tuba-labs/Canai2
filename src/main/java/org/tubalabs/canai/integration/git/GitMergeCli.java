@@ -22,33 +22,47 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
-  public boolean retains(Path repository, String tip, String before, String verified) {
-    if (!includes(repository, tip, verified)) {
-      return false;
-    }
-    return new GitDependencyChange(repository, before, verified).retainedAt(tip);
+  public Membership testing(Path repository, String tip, String before, String verified) {
+    return compare(repository, GitTicketWorkspace.Pin.testing(repository, tip), before, verified,
+        true);
   }
 
   @Override
   public Membership inspect(Path board, GitTicketWorkspace.Pin pin, String before,
       String verified) {
+    return compare(board, pin, before, verified, false);
+  }
+
+  private Membership compare(Path board, GitTicketWorkspace.Pin pin, String before,
+      String verified, boolean testing) {
     if (!MergeRefs.validCommit(pin.revision()) || !MergeRefs.validCommit(verified)
-        || !MergeRefs.validCommit(before)) {
-      throw new GitCheckoutException("Invalid dependency revision.");
+        || !MergeRefs.validCommit(before) || verified.equals(before)) {
+      return Membership.INVALID;
     }
-    if (pin.revision().equals(verified)) {
-      return Membership.RETAINED;
-    }
-    final String ancestor = LocalGitCommand.commonAncestor(board, pin.repository(),
-        pin.revision(), verified).require("Compare checkout history with the prerequisite");
-    if (!ancestor.equals(verified)) {
-      if (pin.testingBase() && !ancestor.equals(pin.revision())) {
-        throw new GitCheckoutException("The recorded testing base is on a different history.");
+    try {
+      if (!includes(board, verified, before)) {
+        return Membership.INVALID;
       }
-      return includes(board, before, ancestor) ? Membership.OUTDATED : Membership.MISSING;
+      final Result base = LocalGitCommand.commonAncestor(board, pin.repository(),
+          pin.revision(), verified);
+      if (!base.ok() || !MergeRefs.validCommit(base.output())) {
+        return Membership.UNAVAILABLE;
+      }
+      if (!base.output().equals(verified)) {
+        if (testing) {
+          return Membership.MISSING;
+        }
+        if (pin.testingBase() && !base.output().equals(pin.revision())) {
+          return Membership.INVALID;
+        }
+        return includes(board, before, base.output()) ? Membership.OUTDATED : Membership.MISSING;
+      }
+      return new GitDependencyChange(pin.repository(), before, verified).at(pin.revision());
+    } catch (final GitCommandException failure) {
+      return Membership.UNAVAILABLE;
+    } catch (final GitCheckoutException failure) {
+      return Membership.FAILED;
     }
-    return new GitDependencyChange(pin.repository(), before, verified).retainedAt(pin.revision())
-        ? Membership.RETAINED : Membership.MISSING;
   }
 
   @Override

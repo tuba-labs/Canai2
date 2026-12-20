@@ -1755,7 +1755,7 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     when(sync.refresh(any(), any(), eq("test"), eq("main")))
         .thenReturn(new GitBranchSync.Heads(Optional.of(tip), Optional.of(before)));
-    when(merges.retains(any(), eq(tip), eq(before), eq(tip)))
+    when(merges.testing(any(), eq(tip), eq(before), eq(tip)))
         .thenThrow(new GitCheckoutException("Cannot verify prerequisite"));
     when(workspace.pins(any(), any(), any(), any()))
         .thenReturn(List.of(new GitTicketWorkspace.Pin(runtime, before)));
@@ -1772,7 +1772,8 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Needs input (1)")))
         .andExpect(content().string(containsString("testing verification inconclusive")))
         .andExpect(content().string(containsString(prerequisite.id().value()))).andReturn();
-    doReturn(true).when(merges).retains(any(), eq(tip), eq(before), eq(tip));
+    doReturn(GitMerges.Membership.RETAINED).when(merges)
+        .testing(any(), eq(tip), eq(before), eq(tip));
     dependencies.verifyForDisplay(board, store);
     final MvcResult automatic = mvc.perform(get(boardPath).session(session).header(header,
             inconclusive.getModelAndView().getModel().get("boardRevision")))
@@ -1819,6 +1820,48 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Waiting for implementation")));
     assertThat(store.metadata(child.id())).isEqualTo(running.metadata());
     assertThat(store.refreshes().history(child.id())).hasSize(1);
+
+    when(workspace.refreshBlocker(any())).thenReturn(Optional.empty());
+    when(merges.inspect(any(), any(), any(), any())).thenReturn(
+        new GitMerges.Membership(GitMerges.Membership.Status.AMBIGUOUS,
+            "Shortcuts.kt\nKeyboard.kt", """
+            diff --git a/Shortcuts.kt b/Shortcuts.kt
+            deleted file mode 100644
+            --- a/Shortcuts.kt
+            +++ /dev/null
+            @@ -1 +0,0 @@
+            -class Shortcuts : Commands()
+            diff --git a/Keyboard.kt b/Keyboard.kt
+            --- a/Keyboard.kt
+            +++ b/Keyboard.kt
+            @@ -1 +1,2 @@
+             class Keyboard
+            +class Shortcuts : KeyboardCommands()
+            """));
+    dependencies.verifyForDisplay(board, store);
+    final MvcResult attention = mvc.perform(get(boardPath).session(session))
+        .andExpect(content().string(containsString("Needs input (1)")))
+        .andExpect(content().string(containsString("Review prerequisite")))
+        .andExpect(content().string(containsString(detail + "#ticket-dependencies"))).andReturn();
+    final MvcResult review = mvc.perform(get(detail))
+        .andExpect(content().string(containsString("+class Shortcuts : KeyboardCommands()")))
+        .andExpect(content().string(containsString("Approve changes and continue")))
+        .andExpect(content().string(containsString("Return to implementation"))).andReturn();
+    final Matcher comparison = Pattern.compile("name=\"revision\" value=\"([^\"]+)\"")
+        .matcher(review.getResponse().getContentAsString());
+    assertThat(comparison.find()).isTrue();
+    mvc.perform(withToken(post(detail + "/dependency-review"), review)
+            .param("version", Long.toString(running.version()))
+            .param("revision", comparison.group(1))
+            .param("choice", "APPROVE").param("feedback", "Moved to Keyboard"))
+        .andExpect(redirectedUrl(detail));
+    dependencies.verifyForDisplay(board, store);
+    mvc.perform(get(boardPath).session(session).header(header,
+            attention.getModelAndView().getModel().get("boardRevision")))
+        .andExpect(content().string(containsString("Needs input (0)")))
+        .andExpect(content().string(not(containsString("Review prerequisite"))));
+    mvc.perform(get(detail)).andExpect(content().string(containsString("Moved to Keyboard")));
+    assertThat(store.reviews().history(child.id())).hasSize(1);
   }
 
   @Test

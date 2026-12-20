@@ -141,6 +141,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final ChildRecords<MaintenanceEventDbo> maintenanceEvents;
   private final ChildRecords<TicketMergeDbo> merges;
   private final TicketRefreshes refreshes;
+  private final DependencyReviews reviews;
   private final TicketRepairs repairs;
   private final ReportImages reportImages;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
@@ -184,6 +185,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     history = core;
     maintenanceEvents = new ChildRecords<>(board, documents.maintenanceEvents());
     merges = new ChildRecords<>(board, documents.merges());
+    reviews = new DependencyReviews(board, core, new ChildRecords<>(board,
+        documents.dependencyReviews()), merges);
     refreshes = new TicketRefreshes(new ChildRecords<>(board, documents.checkoutRefreshes()));
     reportImages = new ReportImages(new ChildRecords<>(board, documents.reportImages()));
     knowledgeContexts = new ChildRecords<>(board, documents.knowledgeContexts());
