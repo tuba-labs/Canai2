@@ -1,9 +1,9 @@
 id: "CA-261219-NNJYFG"
-version: 4
+version: 5
 title: "Deliver Canai alerts and threaded blog announcements to Discord"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "MERGING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
