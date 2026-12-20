@@ -198,8 +198,11 @@ Recover divergent board history manually, preserving both histories. Never force
 
 ## Verification
 
-Choose checks by the behavior changed. Combine the relevant checks for mixed
-changes. Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
+Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
+
+### Implementation
+
+Choose checks by the behavior changed. Combine the relevant checks for mixed changes.
 
 - For CSS or JavaScript alone, check the affected views, states and interactions
   in a browser. Skip Maven tests.
@@ -207,10 +210,32 @@ changes. Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
   controller tests. For workflow changes, run the affected workflow scenarios.
 - For Java logic, run the relevant unit tests with `./mvnw '-Dtest=ClassTest' test`.
   Include `ArchitectureTest` for dependency or injection changes.
-- For shared infrastructure, broad refactors, changes with unclear impact and
-  release candidates, run `./mvnw verify` once. It runs the unit suite, automated
-  integration suite and Checkstyle.
+- For shared infrastructure, broad refactors or changes with unclear impact, run
+  `./mvnw verify` once. It runs the unit suite, automated integration suite and Checkstyle.
+- When a change affects behavior covered by a manual integration test, run the
+  relevant method. Reserve the full manual suite for an explicit request.
 - Report the checks run and any verification gaps in the ticket handoff.
+
+### Merge into testing
+
+- Check which ticket revision passed implementation checks and whether testing
+  has advanced since that revision's base. For a clean merge with unchanged
+  testing inputs, reuse successful checks that cover the merged content. If
+  evidence is missing or its applicability is unclear, run the relevant focused checks.
+- When testing has advanced, inspect the intervening changes even if Git reports
+  no conflicts. For combined Java changes, compile the merged code and run
+  relevant unit tests with `./mvnw '-Dtest=ClassTest' test`. For CSS or JavaScript
+  alone, check affected views and interactions in a browser and skip Maven tests.
+- After resolving conflicts, run focused unit tests and affected automated
+  integration scenarios as appropriate for the resolution. Run `./mvnw verify`
+  when interactions are broad or their impact is uncertain.
+- Skip manual integration tests (`*IT.java`, `manual-integration`) during merge
+  unless explicitly requested. In the handoff, distinguish checks run and their
+  results from reused evidence, explain why it applies and identify remaining gaps.
+
+### Release candidates
+
+Run the full `./mvnw verify` for every release candidate.
 
 ### Test suites
 
@@ -226,6 +251,4 @@ changes. Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
   and test doubles for Git, GitHub, coding agents, remote HTTP services and
   other external processes.
 - Keep manual integrations in `*IT.java` with `@Tag("manual-integration")`.
-  When a change affects behavior covered by one, run the relevant method with
-  `./mvnw -Pmanual-integration '-Dtest=ClassIT#method' test`. Reserve the full
-  manual suite for an explicit request.
+  Select a method with `./mvnw -Pmanual-integration '-Dtest=ClassIT#method' test`.
