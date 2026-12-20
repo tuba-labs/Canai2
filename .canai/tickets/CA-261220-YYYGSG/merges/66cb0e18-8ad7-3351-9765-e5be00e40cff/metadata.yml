@@ -5,7 +5,6 @@ inputs:
   sourceBranch: "canai/CA-261220-YYYGSG"
   source: "daa003d950a49324d5b2ccb531a638400c0ad1e9"
   targetBranch: "test"
-  target: "14cea449ecf9fc3ef9dcd4f4c809ce5a967bb597"
-verified: "f4268c59c3ee7f5109ddc4c0318429e48d95ec95"
+  target: "742874728fd9f988437a85b4cf36705bb541971c"
 knowledgeExchange: "39d58ba4-c718-4ca1-ab18-853a0804668c"
 reportExchange: "39d58ba4-c718-4ca1-ab18-853a0804668c"

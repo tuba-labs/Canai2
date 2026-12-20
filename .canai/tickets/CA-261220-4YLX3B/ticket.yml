@@ -1,8 +1,9 @@
 id: "CA-261220-4YLX3B"
-version: 1
+version: 2
 title: "Automatically retry merges when the testing branch advances before publication"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T09:08:06.4143915Z"
 responseVersion: 0

@@ -1,0 +1,10 @@
+ticketId: "CA-261220-YYYGSG"
+id: "7343a89b-4788-42dc-a69c-73463aafc0bb"
+type: "MERGE_RESUME"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-20T09:08:22.8741969Z"
+contextRevision: "dc4d180c60b0ef24dbc4b03600e600b0c3e8da95"
