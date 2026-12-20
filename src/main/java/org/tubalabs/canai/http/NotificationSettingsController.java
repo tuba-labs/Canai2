@@ -24,12 +24,14 @@ import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
+import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixReview;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Controller
@@ -44,6 +46,7 @@ class NotificationSettingsController {
   private final NotificationQueue queue;
   private final NotificationProblems problems;
   private final MatrixSessions sessions;
+  private final MatrixDeviceSettings devices;
   private final MatrixDestinationForm matrix;
 
   @GetMapping({APP, BOARD})
@@ -83,9 +86,10 @@ class NotificationSettingsController {
       }
       if (selected.isPresent() && selected.get().matrixSession().isPresent()) {
         try {
-          settings.matrixStatus(id, selected.get())
-              .ifPresent(status -> page.addObject("matrixStatus", status));
-        } catch (final IOException missing) {
+          final MatrixReview review = devices.review(id, selected.get());
+          page.addObject("matrixStatus", review.protection())
+              .addObject("matrixBlockers", review.blockers());
+        } catch (final IOException | IllegalArgumentException missing) {
           page.addObject("matrixError", DeliveryFeedback.MATRIX_STORAGE.getMessage());
         }
       }

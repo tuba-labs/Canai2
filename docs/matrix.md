@@ -47,13 +47,43 @@ Canai checks the sender and device against the server in both cases.
 
 Leave delivery disabled until you've tested the room. For a plain room,
 explicitly select **Allow unencrypted delivery to this room**. In an encrypted
-room, use **Update token or trust** to add verified recipient fingerprints
-before testing. Select **Send test** and refresh to check the delivery result.
+room, open **Review devices** beside the saved destination.
+Select **Send test** after verification and refresh to check the delivery result.
 Enable delivery and save when ready.
 
 For another room, add a destination and select the same saved sender, initially
 named after the first destination. Rooms share device keys, trust, synchronization
 and rate limits. Each destination keeps its own subscriptions and reply history.
+
+## Verify an encrypted room
+
+Open **Review devices** and select **Refresh devices**. Canai checks the room
+and asks the Matrix SDK to synchronize and publish the sender's public keys.
+This initializes the encrypted store on first use. It sends no room message
+and grants no trust. The page shows the last check, including the sender
+account, device ID and Ed25519 fingerprint. Share these with recipients over
+a separate trusted channel so they can check the sender.
+
+For each joined account, compare the device ID and **entire fingerprint**
+with the owner’s device details in their Matrix client. Meet in person or use
+a known phone number. Never rely on a message in the room being verified.
+Ignore spaces added by the client for readability.
+
+- **Unverified** blocks delivery. After a match, check **I compared the full
+  fingerprint** and choose **Verify fingerprint**. Canai checks the key again.
+- **Trusted** applies to that account, device ID and key across this sender’s
+  rooms. **Remove trust** revokes it. A device still present then blocks delivery.
+- **Changed** shows the previous and current fingerprints. Confirm why it
+  changed before verifying again. Prefer a fresh device ID for replacements.
+- **Missing** means a trusted device disappeared or a joined account or
+  device lacks usable keys. Confirm retirement before removing old trust.
+  Ask active users to reconnect their clients, then refresh. For missing
+  session keys, let the client replenish one-time keys and retry.
+
+Check every recipient, including the sender’s other devices. Canai checks
+the live list again on every encrypted send. Confirm recipients can read
+the test before enabling subscriptions. No trust list or device file is
+required for this workflow.
 
 ## Manage a board session
 
@@ -73,6 +103,7 @@ state under `notifications/matrix/managed/board-<board>/<session UUID>/`.
 Protect and back up the whole directory. The local profile includes the
 token and passphrase in readable form.
 
+For optional bulk replacement, expand **Advanced fingerprint import**.
 In **Trusted fingerprints** enter one line per verified device, separating
 the full user ID, device ID and unpadded Ed25519 fingerprint with spaces.
 In **Plain rooms** list each room allowed to receive unencrypted messages
@@ -164,9 +195,11 @@ need the binding's native binary. Preserve the whole private device directory
 and the sibling `notifications/deliveries` receipts across restarts.
 Run a device in only one Canai instance.
 
-Check **Problems → Notifications** after a failure. Verify the saved route,
-token and posting rights. For trust errors, check newly joined accounts and
-devices before updating the fingerprints. For missing keys, reconnect the
+Check **Problems → Notifications** after a failure. Follow the affected
+destination's **Review devices** link and refresh. Verify the saved route,
+token and posting rights. If the homeserver reports inconsistent encryption,
+restore its room state before retrying. Plaintext permission cannot reverse
+an encryption observation. For missing keys, reconnect the
 recipient devices and let them replenish one-time keys. If the store is
 unavailable, restore the original state and passphrase. If identity is lost,
 retire the old session and provision a fresh device ID. Do not reset the

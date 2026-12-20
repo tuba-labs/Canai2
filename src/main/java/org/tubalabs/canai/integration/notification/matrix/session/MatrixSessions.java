@@ -26,13 +26,19 @@ public final class MatrixSessions {
         .sorted(Comparator.comparing(View::name, String.CASE_INSENSITIVE_ORDER)).toList();
   }
 
-  public synchronized String status(MatrixRoute route) throws IOException {
+  public MatrixReview review(MatrixRoute route) throws IOException {
     final MatrixSessionDbo row = repository.load(route.board(), route.session());
-    if (repository.rooms(row).encrypted(route.room())) {
-      return "Encrypted room";
+    return repository.review(row, route.room());
+  }
+
+  public synchronized void trust(MatrixRoute route, MatrixTrust decision) throws IOException {
+    final ReentrantLock lock = editLock(route.session());
+    try {
+      final MatrixSessionDbo row = current(route.board(), route.session(), decision.revision());
+      repository.save(decision.apply(row, repository.review(row, route.room())), false);
+    } finally {
+      lock.unlock();
     }
-    return row.plainRooms().contains(route.room())
-        ? "Unencrypted delivery allowed" : "Encryption required";
   }
 
   /** Called under the destination settings lock, only after network checks have completed. */
@@ -136,7 +142,8 @@ public final class MatrixSessions {
   private ReentrantLock editLock(UUID id) {
     final ReentrantLock lock = lock(id);
     if (!lock.tryLock()) {
-      throw new IllegalArgumentException("Matrix delivery in progress. Retry after it finishes.");
+      throw new IllegalArgumentException("Matrix device busy. Retry after the current check "
+          + "or delivery finishes.");
     }
     return lock;
   }

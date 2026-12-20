@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const {DeviceState, Failure, ensure} = require('./state.cjs');
 const {client, inspect} = require('./api.cjs');
-const {encrypt} = require('./crypto.cjs');
+const {encryptedRoom} = require('./crypto.cjs');
 
 async function checkParent(api, base, parent, {room, sender}) {
   const event = await api(base + '/event/' + encodeURIComponent(parent), 'GET', null, 'PARENT');
@@ -13,10 +13,19 @@ async function checkParent(api, base, parent, {room, sender}) {
   ensure(event.content?.body || event.content?.ciphertext, 'PARENT');
 }
 
-async function send({destination, transaction, body, parent}, state, transport) {
+async function send({destination, transaction, body, parent, review}, state, transport) {
   const api = client(state, transport);
   const base = 'rooms/' + encodeURIComponent(destination.room);
   const {type, members} = await inspect(api, state, destination, base);
+  const encrypted = type === 'm.room.encrypted';
+  if (review) {
+    if (encrypted) {
+      await encryptedRoom(api, state, destination, members);
+      return {code: 'ENCRYPTED'};
+    }
+    await confirmPlain(api, state, destination, base);
+    return {code: 'PLAIN'};
+  }
   const marker = 'attempt-' + transaction;
   const attempted = state.read(marker);
   // After a lost PUT acknowledgement the parent might have changed. Recover the same
@@ -28,16 +37,8 @@ async function send({destination, transaction, body, parent}, state, transport) 
   }
   const content = {msgtype: 'm.text', body};
   if (parent) content['m.relates_to'] = {'m.in_reply_to': {event_id: parent}};
-  const encrypted = type === 'm.room.encrypted';
-  if (!encrypted) {
-    // Recheck immediately before sending. Only a Matrix state-key miss permits plaintext.
-    const current = await api(base + '/state/m.room.encryption', 'GET', null, 'ROOM');
-    if (current) {
-      state.room(destination.room, {content: current});
-      throw new Failure('ROOM');
-    }
-  }
-  const payload = encrypted ? await encrypt(api, state, destination, members, content) : content;
+  if (!encrypted) await confirmPlain(api, state, destination, base);
+  const payload = encrypted ? await encryptedRoom(api, state, destination, members, content) : content;
   state.save(marker, type);
   let result;
   try {
@@ -52,6 +53,15 @@ async function send({destination, transaction, body, parent}, state, transport) 
   }
   state.remove(marker);
   return {code: encrypted ? 'ENCRYPTED' : 'PLAIN', event: result.event_id};
+}
+
+// Recheck immediately before sending. Only a Matrix state-key miss permits plaintext.
+async function confirmPlain(api, state, destination, base) {
+  const current = await api(base + '/state/m.room.encryption', 'GET', null, 'ROOM');
+  if (current) {
+    state.room(destination.room, {content: current});
+    throw new Failure('ROOM');
+  }
 }
 
 async function run(request, root = process.cwd(), transport = fetch) {

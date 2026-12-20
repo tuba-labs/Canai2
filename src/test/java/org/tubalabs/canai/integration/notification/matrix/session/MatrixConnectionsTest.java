@@ -54,7 +54,7 @@ class MatrixConnectionsTest {
     restart();
     final UUID id = sessions.list(BOARD).getFirst().id();
     final MatrixRoute route = new MatrixRoute(BOARD, id, ROOM);
-    assertThat(sessions.status(route)).isEqualTo("Encrypted room");
+    assertThat(sessions.review(route).protection()).isEqualTo("Encrypted room");
     final MatrixSessionDbo row = repository.load(BOARD, id);
     assertThat(row.accessToken()).isEqualTo("private-token");
     assertThat(row.plainRooms()).isEmpty();

@@ -17,6 +17,7 @@ import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixConnection;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixTrust;
 
 @Service
 public final class NotificationSettings {
@@ -65,14 +66,19 @@ public final class NotificationSettings {
             Optional.ofNullable(providers.get(row.destination().provider()))));
   }
 
-  public synchronized Optional<String> matrixStatus(String board, View view) throws IOException {
-    if (view.matrixSession().isEmpty()) {
-      return Optional.empty();
+  public synchronized MatrixRoute matrixRoute(String board, UUID id, UUID revision)
+      throws IOException {
+    final DestinationDbo row = effective(board).rows().get(id);
+    if (row == null || !board.equals(row.board()) || row.matrixSession().isEmpty()
+        || !revision.equals(row.revision())) {
+      throw new IllegalArgumentException("Reopen the saved Matrix destination on this board.");
     }
-    final Optional<MatrixRoute> route = target(board, view.destination().id())
-        .filter(row -> row.revision().equals(view.revision()))
-        .flatMap(row -> MatrixRoute.parse(row.access()));
-    return route.isPresent() ? Optional.of(sessions.status(route.get())) : Optional.empty();
+    return MatrixRoute.parse(row.access()).orElseThrow();
+  }
+
+  synchronized void trust(String board, UUID id, UUID revision, MatrixTrust decision)
+      throws IOException {
+    sessions.trust(matrixRoute(board, id, revision), decision);
   }
 
   public synchronized void connect(String board, Destination destination, Optional<UUID> revision,

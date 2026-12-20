@@ -26,6 +26,7 @@ function fixture(t, managed = false) {
   const dir = managed ? path.join(root, 'board-team', id) : root;
   if (managed) fs.mkdirSync(dir, {recursive: true, mode: 0o700});
   const data = {
+    directory: path.join(dir, 'state-' + device),
     profile: {sender, device, homeserver, accessToken: 'test-only', plainRooms: [room]},
     state: [{type: 'm.room.create'}, member(sender), member(recipient)],
     sent: [],
@@ -125,6 +126,18 @@ test('rate limits survive restart and fail closed on unclear encryption state', 
   assert.deepEqual(await f.send(), result);
 });
 
+test('review sends nothing and preserves encryption if the device directory is lost', async t => {
+  const f = fixture(t, true);
+  const review = {destination, review: true};
+  assert.deepEqual(await f.send(review), {code: 'PLAIN'});
+  f.state.push({type: 'm.room.encryption', content: {}});
+  assert.equal((await f.send(review)).code, 'ENCRYPTION');
+  f.state.pop();
+  fs.renameSync(f.directory, f.directory + '-lost');
+  assert.equal((await f.send()).code, 'ROOM');
+  assert.deepEqual(f.sent, []);
+});
+
 test('lost acknowledgement retries same transaction even after parent disappears', async t => {
   const f = fixture(t);
   const reply = {...request, parent: '$first'};
@@ -172,7 +185,8 @@ for (const managed of [false, true]) {
     const reader = await lib.OlmMachine.initialize(new lib.UserId(recipient), new lib.DeviceId('R'));
     t.after(() => reader.close());
     const f = fixture(t, managed);
-    f.profile.passphrase = randomUUID();
+    const passphrase = randomUUID();
+    f.profile.passphrase = passphrase;
     f.save();
     f.state.push(encrypted);
     const keys = {}, oneTime = {}, inbox = [], cursors = [];
@@ -206,6 +220,15 @@ for (const managed of [false, true]) {
       if (endpoint.includes('/event/')) return ok({sender, room_id: room, event_id: '$1',
         type: 'm.room.encrypted', content: f.sent[0].payload});
     };
+    if (managed) {
+      assert.equal((await f.send({destination, review: true})).code, 'ENCRYPTED');
+      const inventory = fs.readdirSync(f.directory).find(file => file.startsWith('devices-'));
+      const snapshot = JSON.parse(fs.readFileSync(path.join(f.directory, inventory)));
+      assert.equal(snapshot.identity, keys[sender][device].keys['ed25519:CANAI']);
+      assert.deepEqual(snapshot.devices, [{account: recipient, device: 'R',
+        fingerprint: reader.identityKeys.ed25519.toBase64()}]);
+      assert.equal(f.profile.trusted, undefined);
+    }
     assert.equal((await f.send()).code, 'TRUST');
     assert.deepEqual(inbox, []);
     assert.deepEqual(f.sent, []);
@@ -238,12 +261,54 @@ for (const managed of [false, true]) {
       assert.equal(content.body, input.body);
     }
     assert.equal(keys[sender][device].keys['ed25519:CANAI'], originalKey);
-    assert.deepEqual(cursors, [null, 's1', 's2', 's3']);
+    assert.deepEqual(cursors, managed ? [null, 's1', 's2', 's3', 's4'] : [null, 's1', 's2', 's3']);
+    if (managed) {
+      const reply = {...request, parent: '$1', transaction: randomUUID()};
+      const accepted = new Set();
+      let parentLookups = 0;
+      f.mock = (endpoint, payload, url) => {
+        if (endpoint.includes('/event/') && ++parentLookups > 1) {
+          return Response.json({errcode: 'M_NOT_FOUND'}, {status: 404});
+        }
+        if (endpoint.includes('/send/')) {
+          assert.deepEqual(payload['m.relates_to'], {'m.in_reply_to': {event_id: '$1'}});
+          if (accepted.has(endpoint)) return ok({event_id: '$recovered'});
+          accepted.add(endpoint);
+          throw Error('lost acknowledgement');
+        }
+        return normal(endpoint, payload, url);
+      };
+      assert.equal((await f.send(reply)).code, 'NETWORK');
+      delete f.profile.trusted[recipient];
+      f.save();
+      assert.equal((await f.send(reply)).code, 'TRUST');
+      f.profile.trusted[recipient] = {R: reader.identityKeys.ed25519.toBase64()};
+      f.save();
+      assert.deepEqual(await f.send(reply), {code: 'ENCRYPTED', event: '$recovered'});
+      assert.deepEqual([...accepted], ['rooms/' + room + '/send/m.room.encrypted/' + reply.transaction]);
+      assert.equal(parentLookups, 1);
+      f.mock = normal;
+    }
     delete keys[recipient];
     assert.equal((await f.send()).code, 'KEYS');
     f.profile.passphrase = randomUUID();
     f.save();
     assert.equal((await f.send()).code, 'ENCRYPTION');
+    if (managed) {
+      const lost = fixture(t, true);
+      const original = path.dirname(f.directory);
+      const restored = path.join(path.dirname(path.dirname(lost.directory)), f.profile.id);
+      fs.mkdirSync(restored, {mode: 0o700});
+      fs.copyFileSync(path.join(original, 'identity'), path.join(restored, 'identity'));
+      fs.writeFileSync(path.join(restored, 'session.json'),
+        JSON.stringify({...f.profile, passphrase}), {mode: 0o600});
+      delete keys[sender];
+      const unexpected = () => { throw Error('must not contact server'); };
+      assert.equal((await run({destination, review: true, managed}, restored, unexpected)).code,
+        'ENCRYPTION');
+      assert.equal((await run({...request, managed}, restored, unexpected)).code, 'ENCRYPTION');
+      assert.equal(keys[sender], undefined);
+    }
     assert.equal(f.sent.length, 2);
   });
 }

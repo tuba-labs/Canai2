@@ -69,7 +69,10 @@
           <div class="settings-row" th:if="${selected != null}">
             <span class="settings-label">Destinations</span>
             <div class="settings-control">
-              <p class="settings-note" th:text="${destinations.isEmpty() ? 'No linked rooms' : #strings.listJoin(destinations, ', ')}"></p>
+              <p class="settings-note" th:if="${destinations.isEmpty()}">No linked rooms</p>
+              <p class="settings-note" th:each="destination : ${destinations}">
+                <a th:href="|${path}/devices/${destination.id}|" th:text="|Review devices · ${destination.name}|"></a>
+              </p>
               <p class="settings-note">Changes affect every linked room. Leave private fields blank to keep saved values.
                 Add a session to change the sender, homeserver or device.</p>
             </div>
@@ -84,19 +87,23 @@
           </div>
         </section>
         <section class="settings-group" aria-labelledby="encryption">
-          <h2 id="encryption">Room encryption</h2>
-          <div class="settings-row">
-            <label class="settings-label" for="fingerprints">Trusted fingerprints</label>
-            <div class="settings-control">
-              <textarea id="fingerprints" rows="3" name="fingerprints" spellcheck="false"
-                        placeholder="@reader:example.org DEVICE fingerprint"></textarea>
-              <p class="settings-note">Verify each device with its owner. Enter the full list, one device per line.
-                Separate user ID, device ID and unpadded Ed25519 fingerprint with spaces.</p>
-              <label class="settings-toggle" th:if="${selected != null}">
-                <input type="checkbox" name="clearTrust"> Clear trusted devices
-              </label>
+          <h2 id="encryption">Room access</h2>
+          <details>
+            <summary>Advanced fingerprint import</summary>
+            <div class="settings-row">
+              <label class="settings-label" for="fingerprints">Trusted fingerprints</label>
+              <div class="settings-control">
+                <textarea id="fingerprints" rows="3" name="fingerprints" spellcheck="false"
+                          placeholder="@reader:example.org DEVICE fingerprint"></textarea>
+                <p class="settings-note">Prefer Review devices for linked rooms. Import replaces all trusted keys.
+                  Verify each device with its owner over an independent trusted channel. Enter one device per line.
+                  Separate user ID, device ID and unpadded Ed25519 fingerprint with spaces.</p>
+                <label class="settings-toggle" th:if="${selected != null}">
+                  <input type="checkbox" name="clearTrust"> Clear trusted devices
+                </label>
+              </div>
             </div>
-          </div>
+          </details>
           <div class="settings-row">
             <label class="settings-label" for="plainRooms">Plain rooms</label>
             <div class="settings-control">

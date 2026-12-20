@@ -2,6 +2,9 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -17,6 +20,8 @@ import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
+import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
+import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
 import org.tubalabs.canai.app.settings.HookProblems;
@@ -33,6 +38,7 @@ class BoardProblemsController {
   private final BoardReadiness readiness;
   private final BoardMcpStatus mcp;
   private final NotificationProblems notifications;
+  private final MatrixDeviceSettings devices;
 
   @GetMapping("/r/{id}/problems")
   ModelAndView problems(@PathVariable String id, HttpSession session) throws IOException {
@@ -48,7 +54,20 @@ class BoardProblemsController {
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("ticketProblems", tickets.forBoard(board))
         .addObject("notificationProblems", notifications.list(id))
+        .addObject("matrixRooms", matrixRooms(id))
         .addObject("hookProblems", hooks.list(board));
+  }
+
+  private Map<View, List<String>> matrixRooms(String id) {
+    final Map<View, List<String>> rooms = new LinkedHashMap<>();
+    try {
+      for (final View view : notifications.blockedMatrixRooms(id)) {
+        rooms.put(view, devices.review(id, view).blockers());
+      }
+    } catch (final IOException | IllegalArgumentException unavailable) {
+      // The general notification problem and settings link remain available.
+    }
+    return rooms;
   }
 
   @PostMapping("/r/{id}/problems/check-branches")
