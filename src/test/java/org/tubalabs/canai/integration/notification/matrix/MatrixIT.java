@@ -15,6 +15,8 @@ import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessionFixture;
 
 @Tag("manual-integration")
 class MatrixIT {
@@ -23,9 +25,7 @@ class MatrixIT {
     final String runtime = System.getenv("CANAI_MATRIX_TEST_RUNTIME");
     assertThat(runtime).as("Dedicated non-production runtime required").isNotBlank();
     final CanaiRuntimeDirectory directory = new CanaiRuntimeDirectory("", runtime);
-    final Access access = MatrixAddress.input(System.getenv("CANAI_MATRIX_TEST_SERVER"),
-        System.getenv("CANAI_MATRIX_TEST_SENDER"), System.getenv("CANAI_MATRIX_TEST_DEVICE"),
-        System.getenv("CANAI_MATRIX_TEST_ROOM"));
+    final Access access = access();
     final MatrixProvider provider = provider(directory);
     final Notification test = new Notification(Event.TEST, "Canai test notification", "Test",
         "Encrypted delivery check", Optional.empty(), Optional.empty());
@@ -45,9 +45,20 @@ class MatrixIT {
     assertThat(reply.messageId()).isNotEqualTo(root.messageId());
   }
 
+  private static Access access() {
+    final String board = System.getenv("CANAI_MATRIX_TEST_BOARD");
+    final String room = System.getenv("CANAI_MATRIX_TEST_ROOM");
+    if (board != null) {
+      return new MatrixRoute(board, UUID.fromString(System.getenv("CANAI_MATRIX_TEST_SESSION")),
+          room).access();
+    }
+    return MatrixAddress.input(System.getenv("CANAI_MATRIX_TEST_SERVER"),
+        System.getenv("CANAI_MATRIX_TEST_SENDER"), System.getenv("CANAI_MATRIX_TEST_DEVICE"), room);
+  }
+
   private static MatrixProvider provider(CanaiRuntimeDirectory directory) {
     return new MatrixProvider(new MatrixProcess(directory,
-        JsonMapper.builder().findAndAddModules().build()));
+        JsonMapper.builder().findAndAddModules().build()), MatrixSessionFixture.sessions(directory));
   }
 
   private static void verify(Result sent) {

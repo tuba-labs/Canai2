@@ -9,6 +9,11 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
   public static final String PROVIDER = "Matrix";
 
   public MatrixAddress {
+    requireDevice(homeserver, sender, device);
+    requireRoom(room);
+  }
+
+  public static void requireDevice(String homeserver, String sender, String device) {
     final URI base = server(homeserver);
     if (!"https".equals(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null
         || base.getQuery() != null || base.getFragment() != null || base.getPort() > 65535
@@ -19,8 +24,12 @@ public record MatrixAddress(String homeserver, String sender, String device, Str
       throw new IllegalArgumentException("Enter the full Matrix sender ID, including its server.");
     }
     if (!device.matches("[A-Za-z0-9_-]{1,128}")) {
-      throw new IllegalArgumentException("Enter the device ID from the private Matrix setup.");
+      throw new IllegalArgumentException("Use letters, digits, underscores or hyphens "
+          + "for the Matrix device ID.");
     }
+  }
+
+  public static void requireRoom(String room) {
     if (!room.matches("!\\S+")) {
       throw new IllegalArgumentException("Enter the internal Matrix room ID starting with !.");
     }

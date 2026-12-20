@@ -19,20 +19,24 @@ const encrypted = {type: 'm.room.encryption', content: {algorithm: 'm.megolm.v1.
 const member = state_key => ({type: 'm.room.member', state_key, content: {membership: 'join'}});
 const ok = body => Response.json(body);
 
-function fixture(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canai-matrix-'));
-  t.after(() => fs.promises.rm(dir, {recursive: true, force: true, maxRetries: 10}));
+function fixture(t, managed = false) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canai-matrix-'));
+  t.after(() => fs.promises.rm(root, {recursive: true, force: true, maxRetries: 10}));
+  const id = randomUUID();
+  const dir = managed ? path.join(root, 'board-team', id) : root;
+  if (managed) fs.mkdirSync(dir, {recursive: true, mode: 0o700});
   const data = {
     profile: {sender, device, homeserver, accessToken: 'test-only', plainRooms: [room]},
     state: [{type: 'm.room.create'}, member(sender), member(recipient)],
     sent: [],
     save() {
-      fs.writeFileSync(path.join(dir, 'device-CANAI.json'), JSON.stringify(data.profile), {mode: 0o600});
+      const file = managed ? 'session.json' : 'device-CANAI.json';
+      fs.writeFileSync(path.join(dir, file), JSON.stringify(data.profile), {mode: 0o600});
     },
     send(input = request) {
-      return run(input, dir, async (url, {method, headers, body, redirect}) => {
+      return run({...input, managed}, dir, async (url, {method, headers, body, redirect}) => {
         assert.equal(redirect, 'error');
-        assert.equal(headers.Authorization, 'Bearer test-only');
+        assert.equal(headers.Authorization, 'Bearer ' + data.profile.accessToken);
         const endpoint = decodeURIComponent(new URL(url).pathname.split('/v3/')[1]);
         const payload = body && JSON.parse(body);
         if (data.mock) {
@@ -53,6 +57,7 @@ function fixture(t) {
       });
     }
   };
+  if (managed) Object.assign(data.profile, {id, board: 'team'});
   data.save();
   return data;
 }
@@ -138,12 +143,35 @@ test('lost acknowledgement retries same transaction even after parent disappears
   assert.equal(f.sent[0].endpoint, attempted);
 });
 
-test('two real SDK devices exchange keys and decrypt across process-store reopenings',
-  {skip: !process.env.CANAI_TEST_MATRIX_SDK}, async t => {
+test('managed rooms share a cooldown and device but never a reflected credential', async t => {
+  const f = fixture(t, true);
+  const other = fixture(t, true);
+  f.profile.plainRooms.push('!alerts:test');
+  f.save();
+  f.mock = endpoint => endpoint.includes('/send/') && ok({event_id: '$test-only'});
+  assert.deepEqual(await f.send(), {code: 'NETWORK', retryAt: 0});
+  f.profile.accessToken = 'renewed';
+  f.save();
+  f.mock = null;
+  assert.equal((await f.send()).code, 'PLAIN');
+  f.mock = () => Response.json({retry_after_ms: 60000}, {status: 429});
+  const limited = await f.send();
+  f.mock = null;
+  const alerts = {...request, destination: {...destination, room: '!alerts:test'}};
+  assert.deepEqual(await f.send(alerts), limited);
+  assert.equal((await other.send()).code, 'PLAIN');
+  other.profile.id = f.profile.id;
+  other.save();
+  assert.equal((await other.send()).code, 'MATRIX_STORAGE');
+});
+
+for (const managed of [false, true]) {
+  test(`two SDK devices decrypt after reopening a ${managed ? 'managed' : 'manual'} session`,
+    {skip: !process.env.CANAI_TEST_MATRIX_SDK}, async t => {
     const lib = require('@matrix-org/matrix-sdk-crypto-nodejs');
     const reader = await lib.OlmMachine.initialize(new lib.UserId(recipient), new lib.DeviceId('R'));
     t.after(() => reader.close());
-    const f = fixture(t);
+    const f = fixture(t, managed);
     f.profile.passphrase = randomUUID();
     f.save();
     f.state.push(encrypted);
@@ -191,6 +219,10 @@ test('two real SDK devices exchange keys and decrypt across process-store reopen
     assert.deepEqual(f.sent, []);
     f.mock = normal;
     for (const input of [request, {...request, parent: '$1', transaction: randomUUID()}]) {
+      if (input.parent) {
+        f.profile.accessToken = 'renewed';
+        f.save();
+      }
       assert.equal((await f.send(input)).code, 'ENCRYPTED');
       const {endpoint, payload} = f.sent.at(-1);
       assert.match(endpoint, /send\/m.room.encrypted\//);
@@ -214,3 +246,4 @@ test('two real SDK devices exchange keys and decrypt across process-store reopen
     assert.equal((await f.send()).code, 'ENCRYPTION');
     assert.equal(f.sent.length, 2);
   });
+}

@@ -10,6 +10,9 @@ public enum DeliveryFeedback {
   ENCRYPTED("Delivered with end-to-end encryption."),
   PLAIN("Delivered to an unencrypted room."),
   SETUP("Check Node.js 24+, the Matrix SDK and private device file."),
+  MATRIX_STORAGE("Check the board session under notifications/matrix. Keep it outside Git, "
+      + "remove links and restrict access to the service account and administrators "
+      + "(0700 directories, 0600 files on Unix)."),
   AUTH("Check the Matrix access token, homeserver, sender and device ID."),
   MEMBERSHIP("Check the room ID. Invite the Matrix sender and accept the invitation."),
   PERMISSION("Grant the Matrix sender permission to post in this room."),

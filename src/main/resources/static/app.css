@@ -357,7 +357,7 @@ h1 {
 .add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
 
-.settings-control > input, .settings-control > select {
+.settings-control > input, .settings-control > select, .notification-settings textarea {
   width: 100%;
   min-height: 2.45rem;
   padding: .4rem .55rem;
@@ -1471,6 +1471,8 @@ h1 {
 .notification-settings [hidden] { display: none; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
+.matrix-manage { float: right; }
+.notification-settings textarea { display: block; resize: vertical; font-size: .93rem; }
 .notification-settings .settings-editor:not(:has(#provider option[value="Matrix"]:checked)) .matrix-access,
 .notification-settings .settings-editor:has(#provider option[value="Matrix"]:checked) .provider-access {
   display: none;

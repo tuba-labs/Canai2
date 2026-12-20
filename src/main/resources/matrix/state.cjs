@@ -18,18 +18,23 @@ function ensure(condition, code) {
 
 function checkPrivate(file) {
   const stat = fs.lstatSync(file);
-  ensure(!stat.isSymbolicLink() && (process.platform === 'win32' || !(stat.mode & 0o077)), 'SETUP');
+  ensure(!stat.isSymbolicLink() && (stat.isDirectory() || stat.isFile() && stat.nlink === 1)
+    && (process.platform === 'win32' || !(stat.mode & 0o077)), 'SETUP');
 }
 
 // One private device per SDK store. Only advance the cursor after processing its key changes.
 class DeviceState {
-  constructor(root, {homeserver, sender, device}) {
+  constructor(root, {homeserver, sender, device}, managed = false) {
     ensure(/^[A-Za-z0-9_-]{1,128}$/.test(device), 'SETUP');
     checkPrivate(root);
-    const file = path.join(root, 'device-' + device + '.json');
+    const file = path.join(root, managed ? 'session.json' : 'device-' + device + '.json');
     checkPrivate(file);
     this.profile = JSON.parse(fs.readFileSync(file, 'utf8'));
     const p = this.profile;
+    if (managed) {
+      ensure(p.id === path.basename(root) && 'board-' + p.board === path.basename(path.dirname(root)),
+        'MATRIX_STORAGE');
+    }
     ensure(p.homeserver === homeserver && p.sender === sender && p.device === device
       && typeof p.accessToken === 'string' && /^\S+$/.test(p.accessToken), 'AUTH');
     this.dir = path.join(root, 'state-' + device);
@@ -51,7 +56,9 @@ class DeviceState {
 
   read(name) {
     const file = path.join(this.dir, name);
-    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+    if (!fs.existsSync(file)) return null;
+    checkPrivate(file);
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
   }
 
   save(name, value) {

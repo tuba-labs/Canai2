@@ -1,0 +1,108 @@
+package org.tubalabs.canai.integration.notification.matrix.session;
+
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
+
+@Repository
+@RequiredArgsConstructor
+final class MatrixSessionRepository {
+  private static final String PROFILE = "session.json";
+  private final CanaiRuntimeDirectory runtime;
+  private final ObjectMapper json;
+
+  List<MatrixSessionDbo> list(String board) throws IOException {
+    final MatrixDirectory directory = new MatrixDirectory(runtime.path(), board, false);
+    final List<MatrixSessionDbo> sessions = new ArrayList<>();
+    for (final Path path : directory.entries()) {
+      try {
+        final UUID id = MatrixRoute.identifier(path.getFileName().toString());
+        sessions.add(read(directory, board, id));
+      } catch (final IllegalArgumentException malformed) {
+        throw new IOException("Unexpected Matrix session directory.", malformed);
+      }
+    }
+    return sessions;
+  }
+
+  MatrixSessionDbo load(String board, UUID id) throws IOException {
+    return read(new MatrixDirectory(runtime.path(), board, false), board, id);
+  }
+
+  private MatrixSessionDbo read(MatrixDirectory directory, String board, UUID id)
+      throws IOException {
+    final Path profile = directory.session(id, false).resolve(PROFILE);
+    directory.checkFile(profile);
+    try (final InputStream input = Files.newInputStream(profile, NOFOLLOW_LINKS)) {
+      final MatrixSessionDbo row = json.readValue(input, MatrixSessionDbo.class);
+      if (row == null || !board.equals(row.board()) || !id.equals(row.id())
+          || row.revision() == null || row.device() == null || row.homeserver() == null
+          || row.sender() == null || row.accessToken() == null || row.accessToken().isBlank()
+          || row.passphrase() == null || row.passphrase().length() < 24 || row.trusted() == null
+          || row.plainRooms() == null || row.name() == null || row.trusted().containsValue(null)
+          || row.name().contains(row.accessToken()) || row.name().contains(row.passphrase())) {
+        throw new IOException("Invalid Matrix session.");
+      }
+      try {
+        MatrixAddress.requireDevice(row.homeserver(), row.sender(), row.device());
+        return row;
+      } catch (final IllegalArgumentException invalid) {
+        throw new IOException("Invalid Matrix device.", invalid);
+      }
+    } catch (final JsonProcessingException invalid) {
+      // Jackson may quote the private value that failed conversion.
+      throw new IOException("Invalid private Matrix profile.");
+    }
+  }
+
+  Path checkedStore(MatrixSessionDbo row) throws IOException {
+    final MatrixDirectory directory = new MatrixDirectory(runtime.path(), row.board(), false);
+    final Path root = directory.session(row.id(), false);
+    directory.checkedTree(root);
+    return root;
+  }
+
+  void save(MatrixSessionDbo row, boolean create) throws IOException {
+    final MatrixDirectory directory = new MatrixDirectory(runtime.path(), row.board(), create);
+    final Path root = directory.session(row.id(), create);
+    try {
+      if (!create) {
+        directory.checkedTree(root);
+      }
+      final Path temp = Files.createTempFile(root, ".session-", ".tmp");
+      try {
+        directory.checkFile(temp);
+        Files.write(temp, json.writeValueAsBytes(row), NOFOLLOW_LINKS);
+        Files.move(temp, root.resolve(PROFILE), ATOMIC_MOVE, REPLACE_EXISTING);
+      } finally {
+        Files.deleteIfExists(temp);
+      }
+    } catch (final IOException failure) {
+      if (create) {
+        Files.delete(root);
+      }
+      throw failure;
+    }
+  }
+
+  void remove(String board, UUID id) throws IOException {
+    final MatrixDirectory directory = new MatrixDirectory(runtime.path(), board, false);
+    for (final Path path : directory.checkedTree(directory.session(id, false))) {
+      Files.delete(path);
+    }
+  }
+}

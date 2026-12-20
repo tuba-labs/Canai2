@@ -13,17 +13,20 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessions;
 
 @Service
 public final class NotificationSettings {
   private final DestinationRepository repository;
   private final Map<String, NotificationProvider> providers;
   private final ApplicationEventPublisher events;
+  private final MatrixSessions sessions;
 
   NotificationSettings(DestinationRepository repository, List<NotificationProvider> providers,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events, MatrixSessions sessions) {
     this.repository = repository;
     this.events = events;
+    this.sessions = sessions;
     this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(
         NotificationProvider::id, Function.identity()));
   }
@@ -44,7 +47,7 @@ public final class NotificationSettings {
   public synchronized List<View> list(String board) throws IOException {
     return effective(board).values().stream()
         .map(row -> new View(row.destination(), row.route(), row.revision(),
-            !board.equals(row.board()), row.problemSubscription()))
+            !board.equals(row.board()), row.problemSubscription(), row.matrixSession()))
         .sorted(Comparator.comparing(view -> view.destination().name(),
             String.CASE_INSENSITIVE_ORDER)).toList();
   }
@@ -91,12 +94,25 @@ public final class NotificationSettings {
         .filter(row -> row.board().equals(board) && row.destination().enabled()
             && row.destination().events().boardProblem())
         .map(DestinationDbo::problemSubscription).orElseGet(UUID::randomUUID);
-    repository.save(new DestinationDbo(board, destination, route, UUID.randomUUID(), access,
-        subscription));
+    final DestinationDbo row = new DestinationDbo(board, destination, route, UUID.randomUUID(),
+        access, subscription);
+    if (row.matrixSession().isPresent() && sessions.list(board).stream()
+        .noneMatch(session -> row.matrixSession().get().equals(session.id()))) {
+      throw new IllegalArgumentException("Choose a saved Matrix session on this board.");
+    }
+    repository.save(row);
     if (destination.enabled() && destination.events().boardProblem()
         && saved.map(DestinationDbo::problemSubscription).filter(subscription::equals).isEmpty()) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
     }
+  }
+
+  public synchronized void removeMatrixSession(String board, UUID id, UUID revision)
+      throws IOException {
+    if (list(board).stream().anyMatch(view -> view.matrixSession().filter(id::equals).isPresent())) {
+      throw new IllegalArgumentException("Change or remove destinations using this session first.");
+    }
+    sessions.remove(board, id, revision);
   }
 
   public synchronized void remove(String board, UUID id, UUID revision) throws IOException {
@@ -114,7 +130,7 @@ public final class NotificationSettings {
   }
 
   public record View(Destination destination, UUID route, UUID revision, boolean inherited,
-                     UUID problemSubscription) {
+                     UUID problemSubscription, Optional<UUID> matrixSession) {
   }
 
   public record Target(Destination destination, UUID route, UUID revision, Access access,

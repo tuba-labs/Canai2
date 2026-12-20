@@ -107,13 +107,16 @@ async function send({destination, transaction, body, parent}, state, transport) 
     throw error;
   }
   ensure(typeof result.event_id === 'string' && /^\$\S{1,1024}$/.test(result.event_id), 'NETWORK');
+  for (const secret of [state.profile.accessToken, state.profile.passphrase]) {
+    ensure(!secret || !result.event_id.includes(secret), 'NETWORK');
+  }
   state.remove(marker);
   return {code: encrypted ? 'ENCRYPTED' : 'PLAIN', event: result.event_id};
 }
 
 async function run(request, root = process.cwd(), transport = fetch) {
   try {
-    const state = new DeviceState(root, request.destination);
+    const state = new DeviceState(root, request.destination, request.managed);
     return await send(request, state, transport);
   } catch (error) {
     return error instanceof Failure ? {code: error.code, retryAt: error.retryAt} : {code: 'SETUP'};

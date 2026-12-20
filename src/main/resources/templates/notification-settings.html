@@ -15,7 +15,9 @@
     <p class="settings-saved" role="status" th:if="${notificationNotice}" th:text="${notificationNotice}"></p>
     <th:block th:unless="${readFailed}">
       <section class="settings-group" aria-labelledby="destinations">
+        <a th:if="${board != null}" class="matrix-manage" th:href="|${path}/matrix|">Manage Matrix sessions</a>
         <h2 id="destinations" th:text="${board == null ? 'App defaults' : 'Board destinations'}"></h2>
+        <p class="board-form-error" role="alert" th:if="${matrixError}" th:text="${matrixError}"></p>
         <p class="settings-note" th:if="${board == null}">
           All boards inherit these destinations. Override individual destinations in Board settings.
         </p>
@@ -170,21 +172,37 @@
         </section>
         <section class="settings-group matrix-access" aria-labelledby="matrix-access">
           <h2 id="matrix-access">Matrix access</h2>
-          <div class="settings-row">
+          <div class="settings-row" th:if="${board != null}">
+            <label class="settings-label" for="matrix-session">Device session</label>
+            <div class="settings-control">
+              <select id="matrix-session" name="matrixSession">
+                <option value="">Manual device file</option>
+                <option th:each="device : ${matrixSessions}" th:value="${device.id}"
+                        th:selected="${device.id == savedSession}" th:text="${device.name}"></option>
+              </select>
+              <p class="settings-note">
+                <a th:href="|${path}/matrix|">Manage Matrix sessions</a> to use one device for several rooms.
+              </p>
+              <p class="settings-note" th:if="${savedSession != null}">
+                Leave the room blank to keep it. Enter the room again when changing sessions.
+              </p>
+            </div>
+          </div>
+          <div class="settings-row" data-manual>
             <label class="settings-label" for="homeserver">Homeserver URL</label>
             <div class="settings-control">
               <input id="homeserver" type="text" name="homeserver" placeholder="https://matrix.example.org">
               <p class="settings-note">Enter all four fields together. Leave all blank to keep saved access.</p>
             </div>
           </div>
-          <div class="settings-row">
+          <div class="settings-row" data-manual>
             <label class="settings-label" for="sender">Sender account</label>
             <div class="settings-control">
               <input id="sender" type="text" name="sender" placeholder="@canai:example.org">
               <p class="settings-note">Use a dedicated account. Matrix suppresses push alerts for your own messages.</p>
             </div>
           </div>
-          <div class="settings-row">
+          <div class="settings-row" data-manual>
             <label class="settings-label" for="device">Device ID</label>
             <div class="settings-control">
               <input id="device" type="text" name="device" spellcheck="false">
