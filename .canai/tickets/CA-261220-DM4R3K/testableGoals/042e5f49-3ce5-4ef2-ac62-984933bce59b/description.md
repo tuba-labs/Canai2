@@ -1,0 +1,1 @@
+An unverified device blocks encrypted delivery and is identified in the UI. Explicit verification permits delivery when all required devices are trusted.

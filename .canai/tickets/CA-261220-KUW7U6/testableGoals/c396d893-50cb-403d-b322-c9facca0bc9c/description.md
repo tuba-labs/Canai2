@@ -1,0 +1,1 @@
+The notification editor remains usable in desktop and narrow browser layouts, with aligned controls and accessible validation feedback.

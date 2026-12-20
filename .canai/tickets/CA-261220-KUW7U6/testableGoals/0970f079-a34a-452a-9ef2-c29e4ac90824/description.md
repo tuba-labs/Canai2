@@ -1,0 +1,1 @@
+Discord and Slack accept their existing channel and bot credentials, preserve saved access on unrelated edits and never redisplay stored secrets.

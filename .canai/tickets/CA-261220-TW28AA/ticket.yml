@@ -1,0 +1,20 @@
+id: "CA-261220-TW28AA"
+version: 3
+title: "Manage Matrix device sessions privately for each board"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+created: "2026-12-20T10:10:17.5224407Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

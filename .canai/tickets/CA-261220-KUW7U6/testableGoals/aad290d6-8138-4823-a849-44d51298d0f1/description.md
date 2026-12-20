@@ -1,0 +1,1 @@
+A board override affects only that board. Removing it restores the inherited app default without modifying the original destination.

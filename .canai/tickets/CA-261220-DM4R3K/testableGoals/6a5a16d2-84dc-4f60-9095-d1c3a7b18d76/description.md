@@ -1,0 +1,1 @@
+A user can inspect the sender fingerprint and recipient devices, verify fingerprints and configure an encrypted room entirely through Board settings.

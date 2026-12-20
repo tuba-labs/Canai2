@@ -1,0 +1,1 @@
+An unencrypted room receives a test message only after explicit permission. An encrypted room is identified and never receives a plaintext fallback.

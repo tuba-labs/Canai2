@@ -1,0 +1,1 @@
+Saving, replacing and removing managed credentials produces no changes in either Git checkout and exposes no secrets through diagnostics or delivery receipts.

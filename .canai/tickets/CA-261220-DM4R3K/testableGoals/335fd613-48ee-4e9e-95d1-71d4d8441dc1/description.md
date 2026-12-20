@@ -1,0 +1,1 @@
+An authorized recipient on a dedicated private test homeserver can decrypt a test message, article announcement and subsequent reply. The homeserver receives encrypted message content.
