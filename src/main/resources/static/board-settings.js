@@ -83,11 +83,24 @@ function enhanceMcp(form) {
   const install = document.getElementById("mcp-install");
   const check = document.getElementById("mcp-check");
   const state = document.getElementById("mcp-state");
+  const commit = document.getElementById("mcp-commit");
+  const revision = document.getElementById("mcp-revision");
+  const missing = document.getElementById("mcp-missing");
   const message = document.getElementById("mcp-result");
   const unsaved = document.getElementById("mcp-unsaved");
-  const labels = {MISSING: "Missing", CURRENT: "Current", ATTENTION: "Requires attention"};
+  const labels = {
+    MISSING: "Repository MCP configuration is missing",
+    CURRENT: "Current",
+    ATTENTION: "Requires attention"
+  };
   let busy = false;
   let saved;
+
+  function showDetails(result) {
+    revision.textContent = result?.revision?.slice(0, 10) ?? "";
+    commit.hidden = !result?.revision;
+    missing.hidden = result?.state !== "MISSING";
+  }
 
   function update() {
     const edited = saved && (testing.value !== saved.testing || deployment.value !== saved.deployment);
@@ -104,8 +117,7 @@ function enhanceMcp(form) {
         ? (saved.result.state === "CURRENT" ? "Refreshing…" : "Publishing…") : "Checking…";
     state.dataset.state = "";
     message.hidden = true;
-    const revision = document.getElementById("mcp-revision");
-    revision.textContent = "";
+    showDetails();
     try {
       const response = publish
           ? await fetch(form.action, {method: "POST", body: new URLSearchParams(new FormData(form))})
@@ -119,7 +131,7 @@ function enhanceMcp(form) {
       document.getElementById("mcp-branch").textContent = saved.testing || "(unset)";
       state.textContent = labels[result.state];
       state.dataset.state = result.state;
-      revision.textContent = result.revision.slice(0, 10);
+      showDetails(result);
       message.textContent = result.message;
       install.textContent = result.state === "CURRENT"
           ? "Refresh source checkout" : "Install MCP configuration";

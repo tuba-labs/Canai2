@@ -46,7 +46,14 @@
           <div role="status" id="mcp-status" aria-atomic="true">
             <p class="settings-note">
               <strong id="mcp-state">Checking…</strong>
-              <code id="mcp-revision"></code>
+            </p>
+            <p class="settings-note" id="mcp-commit" hidden>
+              Checked commit: <code id="mcp-revision"></code>
+            </p>
+            <p class="settings-note" id="mcp-missing" hidden>
+              This configuration is for independently launched Codex sessions.
+              Canai-managed runs receive MCP access automatically.
+              This warning does not pause ticket processing.
             </p>
             <p class="settings-note" id="mcp-result" hidden></p>
             <p class="settings-note" id="mcp-unsaved" hidden>Save or undo branch edits first.</p>
