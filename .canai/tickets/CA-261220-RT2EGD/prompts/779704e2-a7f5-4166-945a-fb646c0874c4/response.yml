@@ -1,0 +1,20 @@
+ticketId: "CA-261220-RT2EGD"
+id: "779704e2-a7f5-4166-945a-fb646c0874c4"
+successfullyCalled: true
+timestamp: "2026-12-20T12:37:14.376764Z"
+tokenUse:
+  inputTokens: 715984
+  cachedInputTokens: 676012
+  outputTokens: 5450
+sessionId: "01a29372-2d4a-7223-8e71-9e1198ca9e98"
+timing:
+  elapsedMs: 171429
+  testMs: 0
+  commandMs: 12517
+  modelMs: 147537
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.80818080"
