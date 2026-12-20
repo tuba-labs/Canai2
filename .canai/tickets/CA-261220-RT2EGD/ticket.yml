@@ -1,9 +1,8 @@
 id: "CA-261220-RT2EGD"
-version: 4
+version: 5
 title: "Don't show design engine if skip design is selected in register ticket"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T12:34:15.2666283Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
