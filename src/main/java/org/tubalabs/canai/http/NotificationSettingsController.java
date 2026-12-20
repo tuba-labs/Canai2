@@ -13,6 +13,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -74,6 +75,7 @@ class NotificationSettingsController {
       @RequestParam(defaultValue = "") String settingsToken, @RequestParam UUID destination,
       @RequestParam Optional<UUID> revision, @RequestParam Action choice,
       @RequestParam Map<String, String> fields, HttpSession session,
+      @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen notification settings.");
     final Scope scope = scope(id);
@@ -93,7 +95,7 @@ class NotificationSettingsController {
         case REMOVE -> {
           settings.remove(scope.id(), destination, revision.orElseThrow(
               () -> new IllegalArgumentException("Select a saved destination.")));
-          yield "Local settings removed.";
+          yield "Destination settings removed.";
         }
         case TEST -> {
           queue.test(scope.id(), destination, revision.orElseThrow(
@@ -106,6 +108,11 @@ class NotificationSettingsController {
         redirect.addAttribute("edit", destination);
       }
     } catch (final IllegalArgumentException invalid) {
+      // The restart-aware form handler keeps the editor open on validation errors.
+      if ("1".equals(guarded)) {
+        return new ModelAndView("notification-settings :: error",
+            Map.of("notificationError", invalid.getMessage()), HttpStatus.BAD_REQUEST);
+      }
       if ("Discord".equals(fields.get("provider"))) {
         final ModelAndView page = open(id, Optional.empty(), session);
         page.setStatus(HttpStatus.BAD_REQUEST);

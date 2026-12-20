@@ -55,19 +55,21 @@ service may still be building the site when that event arrives.
 
 ## Notifications
 
-Open **App settings → Notifications**. Add a named destination, select a
-provider and check the events to send. Enable delivery and save. Use **Send
-test** on a saved destination and refresh to check the result. Tests work
-even when subscriptions are disabled. The bundled **Simulation** provider
-acknowledges messages locally. Select **Slack** or **Discord** to post
-messages to a channel.
-For rooms on a custom homeserver, follow the [Matrix setup](matrix.md)
-and select **Matrix**. Each room can subscribe to a different set of events.
+Open **Board settings → Notifications**. Name a destination and choose
+**Discord** or **Slack** for a channel, or **Matrix** for a room (see
+[Matrix setup](matrix.md)). Enter the connection details below the provider.
+Switching providers clears unsaved access details. Choose subscriptions for
+this destination and save. New board destinations apply only to this board.
 
-Open **Board settings → Notifications** to select an inherited destination
-and save a board override. Each override keeps its own copy of the settings,
-including access. Remove the board setting to resume inheritance. Adding a
-destination here limits it to this board.
+Use **Send test** on the saved destination and refresh to check the result.
+Tests work while delivery is disabled. **Simulation** acknowledges messages
+locally for offline testing. When ready, select the destination name, check
+**Enable notifications** and save.
+
+To share a destination across boards, create it in **App settings → Notifications**.
+Select an inherited app default on a board and choose **Save board override**
+to give that board its own copy, including access settings. **Restore app default**
+removes the copy and resumes inheritance.
 
 First publication, approval, rejection, resubmission and confirmed withdrawal
 are separate subscriptions. Each announcement uses the public article title,

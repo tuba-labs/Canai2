@@ -811,7 +811,8 @@ class BoardSettingsControllerTest {
     assertThat(inherited.destination().events().needsInput()).isFalse();
     final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Public news", "Save board override", "Send test")
+    assertThat(html).contains("Public news", "Inherited app default", "Save board override",
+            "Send test")
         .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
     mvc.perform(submit(page, boardPath).param("choice", "SAVE").param("destination", id.toString())
             .param("revision", inherited.revision().toString()).param("name", "Local")
@@ -838,8 +839,64 @@ class BoardSettingsControllerTest {
             .param("revision", local.revision().toString()))
         .andExpect(status().is3xxRedirection());
     assertThat(problems.testStatus("team", local)).isEqualTo("Test queued");
+    final String override = mvc.perform(get(boardPath).param("edit", id.toString()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(override).contains("Board override", "Restore app default", "Test queued")
+        .doesNotContain("hidden-route", "hidden-credential");
+    assertThat(settings.list("other")).containsExactly(inherited);
+    mvc.perform(submit(page, boardPath).param("choice", "REMOVE")
+            .param("destination", id.toString()).param("revision", local.revision().toString()))
+        .andExpect(redirectedUrl(boardPath));
+    assertThat(settings.list("team")).containsExactly(inherited);
+    settings.remove("", id, inherited.revision());
     assertThat(runtime.resolve("boards/team/checkout/notifications")).doesNotExist();
     assertThat(runtime.resolve("boards/team/board/notifications")).doesNotExist();
+  }
+
+  @Test
+  void boardDestinationKeepsSubscriptionsAndAccessPrivate(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings) throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final UUID id = UUID.randomUUID();
+    final String token = "xoxb-private-fixture";
+    mvc.perform(get(BOARD_SETTINGS)).andExpect(content().string(containsString(path)));
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String editor = page.getResponse().getContentAsString();
+    assertThat(editor).containsSubsequence("Display name", "Provider", "Homeserver URL", "Room ID",
+        "Channel ID", "Bot token", "Subscriptions", "Public blog announcements", "Private alerts",
+        "Canai URL");
+    mvc.perform(submit(page, path).header("X-Canai-Form", "1")
+            .param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Team alerts").param("provider", "Slack")
+            .param("address", "#private").param("credential", token))
+        .andExpect(status().isBadRequest()).andExpect(content().string(containsString("channel ID")))
+        .andExpect(content().string(containsString("role=\"alert\"")))
+        .andExpect(content().string(not(containsString("#private"))))
+        .andExpect(content().string(not(containsString(token))));
+    mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+            .param("name", "Team alerts").param("provider", "Slack").param("needsInput", "on")
+            .param("address", "GTEAM").param("credential", token))
+        .andExpect(redirectedUrl(path + "?edit=" + id));
+    final NotificationSettings.Target first = settings.target("team", id).orElseThrow();
+    try {
+      final String html = mvc.perform(get(path).param("edit", id.toString()))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+      assertThat(html).contains("Board only", "Remove destination", "data-saved=\"Slack\"")
+          .doesNotContain(token, "GTEAM", "Restore app default");
+      assertThat(settings.target("", id)).isEmpty();
+      assertThat(settings.target("other", id)).isEmpty();
+      mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
+              .param("revision", first.revision().toString()).param("name", "Team updates")
+              .param("provider", "Slack").param("manualTest", "on"))
+          .andExpect(redirectedUrl(path + "?edit=" + id));
+      final NotificationSettings.Target updated = settings.target("team", id).orElseThrow();
+      assertThat(updated.access()).isEqualTo(first.access());
+      assertThat(updated.destination().events().needsInput()).isFalse();
+      assertThat(updated.destination().events().manualTest()).isTrue();
+    } finally {
+      settings.remove("team", id, settings.target("team", id).orElseThrow().revision());
+    }
   }
 
   @Test

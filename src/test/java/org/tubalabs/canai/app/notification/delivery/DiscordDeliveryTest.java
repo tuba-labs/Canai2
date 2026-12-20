@@ -2,6 +2,8 @@ package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.MediaType;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.BlogAnnouncements;
 import org.tubalabs.canai.app.notification.NotificationEvents;
@@ -39,6 +42,7 @@ import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.discord.DiscordFixture;
+import org.tubalabs.canai.integration.notification.slack.SlackFixture;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
 @Tag("automated-integration")
@@ -49,6 +53,7 @@ class DiscordDeliveryTest {
   private static final Destination NEWS = new Destination(UUID.randomUUID(), "News", "Discord",
       true, new Subscriptions(true, true, true, true, true, false));
   private DiscordFixture discord;
+  private final SlackFixture slack = new SlackFixture();
   private NotificationSettings settings;
   private NotificationSchedule schedule;
   private NotificationProblems problems;
@@ -67,7 +72,7 @@ class DiscordDeliveryTest {
   private void restart() {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
-    settings = NotificationFixture.settings(runtime, yaml, discord.provider());
+    settings = NotificationFixture.settings(runtime, yaml, discord.provider(), slack.provider());
     final DeliveryRepository deliveries = new DeliveryRepository(runtime, yaml);
     problems = new NotificationProblems(deliveries, settings);
     queue = new NotificationQueue(settings, deliveries);
@@ -167,6 +172,31 @@ class DiscordDeliveryTest {
     schedule.dispatch(1);
     assertThat(discord.requests()).hasSize(2);
     assertThat(discord.requests().getLast().uri().getPath()).contains(ACCESS.address());
+  }
+
+  @Test
+  void separatesSlackAlertsFromDiscordPublicationsAcrossRestart() throws IOException {
+    final Destination ops = new Destination(UUID.randomUUID(), "Ops", "Slack", true,
+        Subscriptions.builder().hookFailure(true).build());
+    settings.save("team", ops, Optional.empty(), new Access("GOPS", SlackFixture.TOKEN), false);
+    restart();
+    slack.post().andExpect(jsonPath("$.channel").value("GOPS"))
+        .andExpect(jsonPath("$.thread_ts").doesNotExist())
+        .andRespond(withSuccess("""
+            {"ok":true,"channel":"GOPS","ts":"1.000"}
+            """, MediaType.APPLICATION_JSON));
+    new OperationalAlerts(settings, queue, problems)
+        .failed(new HookFailed("team", "Team board", TICKET, TicketHook.BEGIN_DESIGN, 1));
+    schedule.dispatch(0);
+    slack.verify();
+    assertThat(discord.requests()).isEmpty();
+
+    discord.reply(200, "{\"id\":\"101\"}");
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(1);
+    slack.verify();
+    assertThat(discord.requests()).hasSize(1);
+    assertThat(discord.body(0).at("/embeds/0/url").asText()).isEqualTo(URL.toString());
   }
 
   @Test

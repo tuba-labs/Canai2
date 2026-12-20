@@ -11,35 +11,46 @@
        th:text="${board == null ? 'App settings' : 'Board settings'}"></a>
   </div>
   <div class="settings-shell settings-pane">
-    <p class="board-form-error" role="alert" th:if="${notificationError}" th:text="${notificationError}"></p>
+    <p th:fragment="error" class="board-form-error" role="alert"
+       th:if="${notificationError}" th:text="${notificationError}"></p>
     <p class="settings-saved" role="status" th:if="${notificationNotice}" th:text="${notificationNotice}"></p>
     <th:block th:unless="${readFailed}">
       <section class="settings-group" aria-labelledby="destinations">
-        <h2 id="destinations" th:text="${board == null ? 'App defaults' : 'Board destinations'}"></h2>
+        <div class="board-heading">
+          <h2 id="destinations" th:text="${board == null ? 'App defaults' : 'Board destinations'}"></h2>
+          <a th:if="${!destinations.isEmpty()}" th:href="|${path}#destination-editor|">Add destination</a>
+        </div>
         <p class="settings-note" th:if="${board == null}">
           All boards inherit these destinations. Override individual destinations in Board settings.
         </p>
         <p class="settings-note" th:if="${board != null}">
-          Save an app default here to override it for this board. New destinations apply only to this board.
+          New destinations apply only to this board. Select an app default to override it here.
         </p>
         <p class="settings-note" th:if="${destinations.isEmpty()}">No destinations configured.</p>
-        <div class="settings-row" th:each="view : ${destinations}" th:with="dest=${view.destination}">
-          <a class="settings-label" th:href="|${path}?edit=${dest.id}|" th:text="${dest.name}"
-             th:attr="aria-current=${dest.id == item.id ? 'true' : null}"></a>
-          <form class="settings-control notification-destination" method="post" th:action="${path}">
-            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-            <input type="hidden" name="destination" th:value="${dest.id}">
-            <input type="hidden" name="revision" th:value="${view.revision}">
+        <div class="settings-row destination-row" th:each="view : ${destinations}"
+             th:with="dest=${view.destination}">
+          <div class="settings-label">
+            <a th:href="|${path}?edit=${dest.id}#destination-editor|" th:text="${dest.name}"
+               th:attr="aria-current=${dest.id == item.id ? 'true' : null}"></a>
+            <p class="settings-note" th:if="${board != null}"
+               th:text="${view.inherited ? 'Inherited app default'
+                   : (view.overridesDefault ? 'Board override' : 'Board only')}"></p>
+          </div>
+          <div class="notification-destination">
             <div>
               <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
-              <p class="settings-note" th:if="${board != null}"
-                 th:text="${view.inherited ? 'App default' : 'Board setting'}"></p>
-              <p class="settings-note" th:text="${dest.provider == 'Matrix' and tests[dest.id].isEmpty()
-                  ? 'Connection untested. Send a test to check access.' : tests[dest.id]}"></p>
+              <p class="settings-note" th:id="|test-${dest.id}|"
+                 th:text="${tests[dest.id].isEmpty() ? 'Connection untested'
+                     : 'Last test · ' + tests[dest.id]}"></p>
             </div>
-            <button type="submit" class="secondary-action" name="choice" value="TEST"
-                    th:attr="aria-label=|Send test to ${dest.name}|">Send test</button>
-          </form>
+            <form method="post" th:action="${path}">
+              <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+              <input type="hidden" name="destination" th:value="${dest.id}">
+              <input type="hidden" name="revision" th:value="${view.revision}">
+              <button type="submit" class="secondary-action" name="choice" value="TEST"
+                      th:attr="aria-label=|Send test to ${dest.name}|,aria-describedby=|test-${dest.id}|">Send test</button>
+            </form>
+          </div>
         </div>
       </section>
       <form class="settings-editor" method="post" th:action="${path}" autocomplete="off">
@@ -47,213 +58,230 @@
         <input type="hidden" name="destination" th:value="${item.id}">
         <input type="hidden" name="revision" th:if="${selected != null}" th:value="${selected.revision}">
         <section class="settings-group" aria-labelledby="destination-editor">
-          <div class="board-heading">
-            <h2 id="destination-editor" th:text="${selected == null ? 'New destination' : 'Edit destination'}"></h2>
-            <a th:if="${selected != null}" th:href="${path}">Add destination</a>
-          </div>
+          <h2 id="destination-editor" tabindex="-1"
+              th:text="${selected == null ? 'New destination'
+                  : (selected.inherited ? 'Override app default' : 'Edit destination')}"></h2>
+          <p class="settings-note" th:if="${selected != null and selected.inherited}">
+            Saving creates a copy for this board, including its access settings. Other boards keep the app default.
+          </p>
+          <p class="settings-note" th:if="${selected != null and selected.overridesDefault}">
+            Restoring the app default removes this board’s copy and resumes inheritance.
+          </p>
           <div class="settings-row">
             <label class="settings-label" for="name">Display name</label>
             <div class="settings-control">
-              <input id="name" type="text" name="name" th:value="${item.name}" required maxlength="80">
-              <p class="settings-note">Use a label without private addresses or tokens.</p>
+              <input id="name" type="text" name="name" th:value="${item.name}" required maxlength="80"
+                     aria-describedby="name-help">
+              <p class="settings-note" id="name-help">Use a unique name without private addresses or tokens.</p>
             </div>
           </div>
           <div class="settings-row">
             <label class="settings-label" for="provider">Provider</label>
             <div class="settings-control">
-              <select id="provider" name="provider" required
-                      th:attr="data-saved=${selected == null ? '' : item.provider}">
+              <select id="provider" name="provider" required aria-describedby="provider-help"
+                      th:attr="data-saved=${selected != null and selected.hasAccess ? item.provider : ''}">
                 <option value="" disabled th:selected="${item.provider.isEmpty()}">Choose a provider</option>
                 <option th:each="provider : ${providers}" th:value="${provider}"
                         th:selected="${item.provider == provider}" th:text="${provider}"></option>
               </select>
-              <p class="settings-note matrix-access">Matrix sends ordinary text messages to a room.</p>
-              <p class="settings-note" data-simulation data-for="Simulation">Simulation runs locally and sends nothing.</p>
-              <p class="settings-note" data-for="Slack">
-                Grant the Slack app the <code>chat:write</code> bot scope, install it in your
-                workspace and invite it to the channel. No history access is needed.
-              </p>
-              <p class="settings-note" data-discord>
-                Give the bot View Channel, Send Messages, Embed Links and Read Message History
-                permissions. Blog updates reply to the original announcement.
+              <div id="provider-help">
+                <p class="settings-note" data-for="Simulation" hidden>Simulation runs locally and sends nothing.</p>
+                <p class="settings-note" data-for="Matrix" hidden>
+                  Enter all four fields together. <span data-saved-only>Leave all blank to keep saved access.</span>
+                </p>
+                <p class="settings-note" data-for="Slack" hidden>
+                  Grant the bot <code>chat:write</code>, install the app in your workspace and invite it to
+                  the channel. No history access is needed.
+                </p>
+                <p class="settings-note" data-for="Discord" hidden>
+                  Give the bot View Channel, Send Messages, Embed Links and Read Message History permissions.
+                </p>
+                <p class="settings-note" data-for="Discord Slack other" data-saved-only hidden>
+                  Leave either field blank to keep its saved value.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div data-for="Matrix" hidden>
+            <div class="settings-row">
+              <label class="settings-label" for="homeserver">Homeserver URL</label>
+              <div class="settings-control">
+                <input id="homeserver" type="url" name="homeserver" placeholder="https://matrix.example.org"
+                       aria-describedby="homeserver-help" disabled>
+                <p class="settings-note" id="homeserver-help">Use HTTPS without credentials or query parameters.</p>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="sender">Sender account</label>
+              <div class="settings-control">
+                <input id="sender" type="text" name="sender" placeholder="@canai:example.org"
+                       aria-describedby="sender-help" disabled>
+                <p class="settings-note" id="sender-help">
+                  Use a dedicated account. Matrix suppresses push alerts for your own messages.
+                </p>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="device">Device ID</label>
+              <div class="settings-control">
+                <input id="device" type="text" name="device" spellcheck="false"
+                       aria-describedby="device-help" disabled>
+                <p class="settings-note" id="device-help">
+                  Use the ID from your private Matrix device file. Keep the token there.
+                  For encrypted rooms, verify recipient devices before sending.
+                </p>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="room">Room ID</label>
+              <div class="settings-control">
+                <input id="room" type="text" name="room" placeholder="!room:example.org" spellcheck="false"
+                       aria-describedby="room-help" disabled>
+                <p class="settings-note" id="room-help">
+                  Invite the sender, accept the invitation and grant posting permission.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div data-for="Discord Slack other" hidden>
+            <div class="settings-row">
+              <label class="settings-label" for="address">
+                <span data-for="Discord Slack">Channel ID</span>
+                <span data-for="other">Destination address</span>
+              </label>
+              <div class="settings-control">
+                <input id="address" type="password" name="address" autocomplete="new-password"
+                       aria-describedby="address-help" disabled>
+                <div id="address-help">
+                  <p class="settings-note" data-for="Discord">
+                    Enable Developer Mode in Discord, then right-click the channel and choose Copy Channel ID.
+                  </p>
+                  <p class="settings-note" data-for="Slack">
+                    Copy the ID from Slack channel details, for example <code>C0123456789</code>.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="credential">
+                <span data-for="Discord Slack">Bot token</span>
+                <span data-for="other">Credential</span>
+              </label>
+              <div class="settings-control">
+                <input id="credential" type="password" name="credential" autocomplete="new-password"
+                       aria-describedby="credential-help" disabled>
+                <div id="credential-help">
+                  <p class="settings-note" data-for="Slack">
+                    Copy the Bot User OAuth Token from OAuth &amp; Permissions in your Slack app.
+                  </p>
+                  <p class="settings-note" data-for="Discord">Paste the token without the Bot prefix.</p>
+                  <p class="settings-note">Canai stores access details unencrypted in its private runtime directory, outside Git.</p>
+                </div>
+                <label class="settings-toggle" data-saved-only hidden>
+                  <input type="checkbox" name="clear" disabled> Clear saved access
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Delivery</span>
+            <div class="settings-control">
+              <label class="settings-toggle">
+                <input type="checkbox" name="enabled" th:checked="${item.enabled}" aria-describedby="delivery-help">
+                Enable notifications
+              </label>
+              <p class="settings-note" id="delivery-help">
+                Save first, then use Send test and refresh to check the result. Tests work even when delivery is disabled.
               </p>
             </div>
           </div>
         </section>
         <section class="settings-group" aria-labelledby="subscriptions">
           <h2 id="subscriptions">Subscriptions</h2>
-          <div class="settings-row">
-            <span class="settings-label">Delivery</span>
+          <div class="settings-row" role="group" aria-labelledby="public-blog" aria-describedby="blog-help">
+            <span class="settings-label" id="public-blog">Public blog announcements</span>
             <div class="settings-control">
-              <label class="settings-toggle">
-                <input type="checkbox" name="enabled" th:checked="${item.enabled}"> Enable notifications
-              </label>
-              <p class="settings-note">Send test uses saved settings, even while disabled.</p>
+              <div class="event-choices">
+                <label class="settings-toggle">
+                  <input type="checkbox" name="publication" th:checked="${item.events.publication}"> First publication
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="approval" th:checked="${item.events.approval}"> Approval
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="rejection" th:checked="${item.events.rejection}"> Rejection
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="resubmission" th:checked="${item.events.resubmission}"> Resubmission
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="withdrawal" th:checked="${item.events.withdrawal}"> Confirmed withdrawal
+                </label>
+              </div>
+              <p class="settings-note" id="blog-help">
+                Announcements wait for the article on GitHub Pages. Updates reply to the original announcement.
+              </p>
             </div>
           </div>
-          <div class="settings-row">
-            <span class="settings-label">Public blog</span>
+          <div class="settings-row" role="group" aria-labelledby="private-alerts" aria-describedby="private-help">
+            <span class="settings-label" id="private-alerts">Private alerts</span>
             <div class="settings-control">
-              <label class="settings-toggle">
-                <input type="checkbox" name="publication" th:checked="${item.events.publication}"> First publication
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="approval" th:checked="${item.events.approval}"> Approval
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="rejection" th:checked="${item.events.rejection}"> Rejection
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="resubmission" th:checked="${item.events.resubmission}"> Resubmission
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="withdrawal" th:checked="${item.events.withdrawal}"> Confirmed withdrawal
-              </label>
-              <p class="settings-note">Announcements wait for the updated article on GitHub Pages.</p>
-            </div>
-          </div>
-        </section>
-        <section class="settings-group" aria-labelledby="private-alerts">
-          <h2 id="private-alerts">Private alerts</h2>
-          <p class="settings-note">
-            Use a private destination. Alerts include the board name and relevant IDs.
-            Canai sends them even when your browser is closed.
-          </p>
-          <div class="settings-row">
-            <span class="settings-label">Tickets</span>
-            <div class="settings-control">
-              <label class="settings-toggle">
-                <input type="checkbox" name="needsInput" th:checked="${item.events.needsInput}"> Needs human input
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="manualTest" th:checked="${item.events.manualTest}"> Ready for manual testing
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="executionFailure" th:checked="${item.events.executionFailure}"> Execution failed or invalid reply
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="ticketClosed" th:checked="${item.events.ticketClosed}"> Ticket closed
-              </label>
-              <p class="settings-note">Includes completed, cancelled and withdrawn tickets.</p>
-            </div>
-          </div>
-          <div class="settings-row">
-            <span class="settings-label">Investigations</span>
-            <div class="settings-control">
-              <label class="settings-toggle">
-                <input type="checkbox" name="investigationAnswer" th:checked="${item.events.investigationAnswer}"> Answer available
-              </label>
-            </div>
-          </div>
-          <div class="settings-row">
-            <span class="settings-label">Board</span>
-            <div class="settings-control">
-              <label class="settings-toggle">
-                <input type="checkbox" name="boardProblem" th:checked="${item.events.boardProblem}"> New board problem
-              </label>
-              <label class="settings-toggle">
-                <input type="checkbox" name="hookFailure" th:checked="${item.events.hookFailure}"> Stage hook failure
-              </label>
-              <p class="settings-note">Notification delivery problems stay in Canai.</p>
+              <p class="settings-note" id="private-help">
+                Use a private destination. Alerts include the board name and workflow identifiers.
+              </p>
+              <div class="event-choices">
+                <label class="settings-toggle">
+                  <input type="checkbox" name="needsInput" th:checked="${item.events.needsInput}"> Needs human input
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="manualTest" th:checked="${item.events.manualTest}"> Ready for manual testing
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="executionFailure" th:checked="${item.events.executionFailure}"> Execution failure or invalid reply
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="ticketClosed" th:checked="${item.events.ticketClosed}"> Ticket closed
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="investigationAnswer" th:checked="${item.events.investigationAnswer}"> Investigation answer
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="boardProblem" th:checked="${item.events.boardProblem}"> New board problem
+                </label>
+                <label class="settings-toggle">
+                  <input type="checkbox" name="hookFailure" th:checked="${item.events.hookFailure}"> Stage hook failure
+                </label>
+              </div>
+              <p class="settings-note">
+                Closure includes completion, cancellation and withdrawal. Delivery problems stay in Canai.
+              </p>
             </div>
           </div>
           <div class="settings-row">
             <label class="settings-label" for="canaiUrl">Canai URL</label>
             <div class="settings-control">
-              <input id="canaiUrl" name="canaiUrl" type="url" maxlength="512"
+              <input id="canaiUrl" name="canaiUrl" type="url" maxlength="512" aria-describedby="url-help"
                      placeholder="https://canai.example.org" th:value="${item.canaiUrl}">
-              <p class="settings-note">
-                Optional. Use the address recipients can open, without credentials or query parameters.
+              <p class="settings-note" id="url-help">
+                Optional. Add links to private alerts using an address recipients can open.
+                Omit credentials, query parameters and fragments.
               </p>
-            </div>
-          </div>
-        </section>
-        <section class="settings-group matrix-access" aria-labelledby="matrix-access">
-          <h2 id="matrix-access">Matrix access</h2>
-          <div class="settings-row">
-            <label class="settings-label" for="homeserver">Homeserver URL</label>
-            <div class="settings-control">
-              <input id="homeserver" type="text" name="homeserver" placeholder="https://matrix.example.org">
-              <p class="settings-note">Enter all four fields together. Leave all blank to keep saved access.</p>
-            </div>
-          </div>
-          <div class="settings-row">
-            <label class="settings-label" for="sender">Sender account</label>
-            <div class="settings-control">
-              <input id="sender" type="text" name="sender" placeholder="@canai:example.org">
-              <p class="settings-note">Use a dedicated account. Matrix suppresses push alerts for your own messages.</p>
-            </div>
-          </div>
-          <div class="settings-row">
-            <label class="settings-label" for="device">Device ID</label>
-            <div class="settings-control">
-              <input id="device" type="text" name="device" spellcheck="false">
-              <p class="settings-note">Use the ID from your private Matrix device file. Keep the token there.
-                For encrypted rooms, verify recipient devices before sending.</p>
-            </div>
-          </div>
-          <div class="settings-row">
-            <label class="settings-label" for="room">Room ID</label>
-            <div class="settings-control">
-              <input id="room" type="text" name="room" placeholder="!room:example.org" spellcheck="false">
-              <p class="settings-note">Invite the sender, accept the invitation and grant posting permission.
-                Save, then use Send test and refresh to check the result.</p>
-            </div>
-          </div>
-        </section>
-        <section class="settings-group provider-access" data-access aria-labelledby="access">
-          <h2 id="access">Provider access</h2>
-          <div class="settings-row">
-            <label class="settings-label" for="address">
-              <span data-discord>Channel ID</span>
-              <span data-for="Slack">Channel ID</span>
-              <span data-generic data-for="other">Destination address</span>
-            </label>
-            <div class="settings-control">
-              <input id="address" type="password" name="address" autocomplete="new-password"
-                     aria-describedby="address-help">
-              <div id="address-help">
-                <p class="settings-note" data-discord>
-                  Enable Developer Mode in Discord, then right-click the channel and choose Copy Channel ID.
-                </p>
-                <p class="settings-note" data-for="Slack">
-                  Copy the ID from Slack channel details, for example <code>C0123456789</code>.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div class="settings-row">
-            <label class="settings-label" for="credential">
-              <span data-discord>Bot token</span>
-              <span data-for="Slack">Bot token</span>
-              <span data-generic data-for="other">Credential</span>
-            </label>
-            <div class="settings-control">
-              <input id="credential" type="password" name="credential" autocomplete="new-password"
-                     aria-describedby="credential-help">
-              <div id="credential-help">
-                <p class="settings-note" data-for="Slack">
-                  Copy the Bot User OAuth Token from OAuth &amp; Permissions in your Slack app.
-                </p>
-                <p class="settings-note" data-discord>Paste the token without the Bot prefix.</p>
-                <p class="settings-note">Access details are stored unencrypted in Canai’s private runtime directory.</p>
-                <p class="settings-note" th:if="${selected != null}">
-                  Leave either field blank to keep its saved value. Switching providers clears both.
-                </p>
-              </div>
-              <label class="settings-toggle" th:if="${selected != null}">
-                <input type="checkbox" name="clear"> Clear saved access
-              </label>
             </div>
           </div>
         </section>
         <div class="settings-actions">
           <button class="primary-action" type="submit" name="choice" value="SAVE"
                   th:text="${selected != null and selected.inherited ? 'Save board override' : 'Save destination'}"></button>
-          <button class="secondary-action" type="submit" name="choice" value="REMOVE"
-                  th:if="${selected != null and !selected.inherited}" formnovalidate
-                  th:text="${board == null ? 'Remove destination' : 'Remove board setting'}"></button>
+          <button class="secondary-action" type="submit" form="remove-destination" name="choice" value="REMOVE"
+                  th:if="${selected != null and !selected.inherited}"
+                  th:text="${selected.overridesDefault ? 'Restore app default' : 'Remove destination'}"></button>
         </div>
+      </form>
+      <form id="remove-destination" th:if="${selected != null and !selected.inherited}"
+            method="post" th:action="${path}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="destination" th:value="${item.id}">
+        <input type="hidden" name="revision" th:value="${selected.revision}">
       </form>
       <script type="module" th:src="@{/notification-settings.js}"></script>
     </th:block>

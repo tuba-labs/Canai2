@@ -1469,23 +1469,38 @@ h1 {
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
 .notification-settings { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
+.notification-settings .settings-control { width: min(100%, 34rem); }
+.notification-settings .board-heading h2 { margin: 0; }
+.notification-settings .settings-group .board-heading { margin-bottom: .25rem; }
+.notification-settings .settings-group > .settings-note { margin-bottom: .4rem; }
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
-.notification-settings .settings-editor:not(:has(#provider option[value="Matrix"]:checked)) .matrix-access,
-.notification-settings .settings-editor:has(#provider option[value="Matrix"]:checked) .provider-access {
-  display: none;
+.notification-settings .settings-toggle:not([hidden]) { display: flex; min-height: 1.85rem; }
+.event-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: .5rem;
 }
-.notification-settings .settings-toggle { display: flex; min-height: 1.85rem; }
-.settings-editor:not(:has(#provider option[value="Slack"]:checked)) [data-for="Slack"],
-.settings-editor:not(:has(#provider option[value="Simulation"]:checked)) [data-for="Simulation"],
-.settings-editor:has(#provider option[value="Slack"]:checked) [data-for="other"] {
-  display: none;
+.notification-settings [role="group"] + [role="group"] {
+  border-top: 1px solid var(--divider);
+  margin-top: .45rem;
+  padding-top: .6rem;
 }
+.notification-settings .destination-row {
+  align-items: center;
+  margin-inline: -.55rem;
+  padding-inline: .55rem;
+}
+.destination-row + .destination-row { border-top: 1px solid var(--divider); }
+.destination-row:has([aria-current]) { background: var(--selected); }
+.destination-row .settings-note { margin: 0; font-weight: 400; }
 .notification-destination { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .notification-destination > div { flex: 1 1 9rem; overflow-wrap: anywhere; }
-.notification-destination .settings-note { margin: 0; }
 @media (max-width: 31.5rem) {
   .notification-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
+  .notification-settings .settings-label { padding-block: 0 .15rem; }
+  .notification-settings .settings-control { width: 100%; }
+  .notification-settings .destination-row { padding-block: .55rem; }
 }
 .settings-toggle + .settings-note { margin-top: 0; padding-bottom: .25rem; }
 .engine-inputs { padding-bottom: .4rem; }
