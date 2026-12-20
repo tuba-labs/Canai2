@@ -1,0 +1,22 @@
+id: "CA-261220-YYYGSG"
+version: 2
+title: "The applooks much better when zoomed out to 75%"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T01:37:13.8587802Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
