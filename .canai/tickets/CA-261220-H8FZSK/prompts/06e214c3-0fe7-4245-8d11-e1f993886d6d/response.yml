@@ -1,0 +1,20 @@
+ticketId: "CA-261220-H8FZSK"
+id: "06e214c3-0fe7-4245-8d11-e1f993886d6d"
+successfullyCalled: true
+timestamp: "2026-12-20T01:04:11.9153312Z"
+tokenUse:
+  inputTokens: 501271
+  cachedInputTokens: 477106
+  outputTokens: 1286
+sessionId: "01a290f8-e557-7e80-9361-61fff3ef3f51"
+timing:
+  elapsedMs: 91622
+  testMs: 25063
+  commandMs: 1993
+  modelMs: 55778
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.43560240"

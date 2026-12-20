@@ -1,0 +1,19 @@
+id: "5f76d412-eba8-3c54-8be2-78af125018c1"
+sequence: 31
+ticket: "CA-261220-H8FZSK"
+proposal: !<create>
+  filename: "68f2e212-a049-3ea1-935f-d71ba790931f.md"
+  categories:
+  - "prompts"
+  - "workflow"
+  content: "A clean merge with unchanged testing inputs can reuse successful checks\
+    \ that cover the merged content. Missing evidence, intervening changes and conflict\
+    \ resolutions call for checks proportionate to the combined changes. Resumed merges\
+    \ reassess prior results against current inputs. The handoff identifies checks\
+    \ run, the basis for reuse and remaining gaps so reviewers can assess coverage."
+origin:
+  ticketId: "CA-261220-H8FZSK"
+  exchange: "0e86cbff-7941-45b5-97b7-d88ffed25935"
+  source: "b7f2f7a6c529309c9765a9535e04bc7f6eb4d742"
+summary: "Reuse applicable implementation checks during clean merges into testing"
+entryId: "2c20cfcc-3026-308c-996e-0dcdd9bed6bb"

@@ -1,0 +1,11 @@
+ticketId: "CA-261220-H8FZSK"
+id: "22d0fe6a-841c-33d7-9ae7-7ab73b028a43"
+source: "b7f2f7a6c529309c9765a9535e04bc7f6eb4d742"
+inputs:
+  sourceBranch: "canai/CA-261220-H8FZSK"
+  source: "b7f2f7a6c529309c9765a9535e04bc7f6eb4d742"
+  targetBranch: "test"
+  target: "2d9cee5745393fbef39219529a66023a5e7289f3"
+verified: "29c594a51a29c1710aae4b98ee458e5e513a808b"
+knowledgeExchange: "0e86cbff-7941-45b5-97b7-d88ffed25935"
+reportExchange: "0e86cbff-7941-45b5-97b7-d88ffed25935"
