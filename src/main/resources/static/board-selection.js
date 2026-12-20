@@ -36,7 +36,7 @@ export function setupTicketSelection(board) {
     }
     if (restored !== selected.size) save(root);
     for (const button of root.querySelectorAll("[data-select-all]")) {
-      updateButton(button.closest(".lane"));
+      updateSelection(button.closest(".lane"));
     }
   }
 
@@ -46,12 +46,12 @@ export function setupTicketSelection(board) {
     const lane = button.closest(".lane");
     const check = !!lane.querySelector(checkbox + ":not(:checked)");
     for (const box of lane.querySelectorAll(checkbox)) box.checked = check;
-    updateButton(lane);
+    updateSelection(lane);
     save(board);
   });
   board.addEventListener("change", event => {
     if (!event.target.matches(checkbox)) return;
-    updateButton(event.target.closest(".lane"));
+    updateSelection(event.target.closest(".lane"));
     save(board);
   });
   board.addEventListener("submit", event => {
@@ -93,7 +93,7 @@ function confirmDeletion(checked) {
     + "including attachments and history?\n\n" + preview);
 }
 
-function updateButton(lane) {
+function updateSelection(lane) {
   const button = lane.querySelector("[data-select-all]");
   button.hidden = false;
   button.disabled = !lane.querySelector(checkbox);
@@ -102,10 +102,15 @@ function updateButton(lane) {
   button.title = all ? "Select none" : "Select all";
   button.setAttribute("aria-label", button.title);
 
+  const count = lane.querySelectorAll(checkbox + ":checked").length;
+  const heading = lane.querySelector("h2");
+  // Keep the total or filtered "visible of total" supplied by the board.
+  const prefix = count ? `(${count}/` : "(";
+  heading.textContent = heading.textContent.replace(/\((?:\d+\/)?(?=\d)/, prefix);
+
   const menu = lane.querySelector(".selection-menu");
   if (!menu) return;
   menu.hidden = false;
-  const checked = lane.querySelectorAll(checkbox + ":checked");
-  menu.querySelector("[aria-live]").textContent = checked.length + " selected";
-  for (const action of menu.querySelectorAll("button")) action.disabled = !checked.length;
+  menu.querySelector("[aria-live]").textContent = count + " selected";
+  for (const action of menu.querySelectorAll("button")) action.disabled = !count;
 }

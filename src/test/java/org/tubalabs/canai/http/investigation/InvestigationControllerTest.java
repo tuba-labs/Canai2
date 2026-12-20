@@ -183,7 +183,7 @@ class InvestigationControllerTest {
     final String home = "/r/" + board.id() + "/";
     final String archive = home + "investigations/archive";
     final String page = body(mvc.perform(get(home).session(session)).andReturn());
-    assertThat(page).containsSubsequence("href=\"" + path + "\"", "</a>",
+    assertThat(page).containsSubsequence("Investigations (3)", "href=\"" + path + "\"", "</a>",
         "type=\"checkbox\"", "form=\"investigation-actions\"", "name=\"selected\"",
         "value=\"" + selection(first) + "\"", "aria-label=\"Select investigation Questions\"")
         .contains("value=\"" + selection(second.read()) + "\"");
@@ -200,7 +200,8 @@ class InvestigationControllerTest {
     assertThat(room.read().header().archived()).isTrue();
     assertThat(room.read().turns()).isEqualTo(first.turns());
     assertThat(second.read().header().archived()).isTrue();
-    assertThat(body(mvc.perform(get(home)).andReturn())).contains("Keep active")
+    assertThat(body(mvc.perform(get(home)).andReturn()))
+        .contains("Investigations (1)", "Keep active")
         .contains("data-archived-chat=\"" + first.header().id() + "\"", "data-answer-count=\"1\"")
         .doesNotContain("href=\"" + path + "\"", "Select investigation Second");
     assertThat(body(mvc.perform(get(archive)).andReturn())).contains("Questions", "Second")

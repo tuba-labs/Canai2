@@ -152,8 +152,10 @@
       <th:block th:if="${placement == 'FIRST_COLUMN'}">
         <section th:replace="~{fragments/tickets :: running(${running})}"></section>
       </th:block>
-      <section class="lane" id="investigations-lane" data-stage="INVESTIGATIONS">
-        <h2>Investigations</h2>
+      <section class="lane" id="investigations-lane" data-stage="INVESTIGATIONS"
+               th:with="activeInvestigations=${investigations?.?[!item.archived]}">
+        <h2 th:text="${activeInvestigations == null ? 'Investigations'
+                       : 'Investigations (' + activeInvestigations.size() + ')'}"></h2>
         <div class="lane-toolbar" role="group" aria-label="Investigation actions">
           <form method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
             <input type="hidden" name="ticketToken" th:value="${ticketToken}">
@@ -194,7 +196,7 @@
               th:if="${entry.item.archived && !entry.answers.isEmpty()}"
               th:attr="data-archived-chat=${entry.item.id},data-answer-count=${entry.answers.size()}"></span>
         <div class="ticket-list">
-          <div th:each="entry : ${investigations}" th:unless="${entry.item.archived}"
+          <div th:each="entry : ${activeInvestigations}"
                class="investigation-choice"
                th:with="activity=${investigationProgress.get(entry.item.id)},
                         working=${activity != null}">
