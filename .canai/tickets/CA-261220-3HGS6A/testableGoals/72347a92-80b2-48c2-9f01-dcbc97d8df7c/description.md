@@ -1,0 +1,1 @@
+A stale merge proposal cannot overwrite intervening edits, and an interrupted merge can be recovered without losing category assignments or instructions.

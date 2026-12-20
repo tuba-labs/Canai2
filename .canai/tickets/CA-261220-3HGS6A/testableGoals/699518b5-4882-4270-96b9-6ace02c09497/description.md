@@ -1,0 +1,1 @@
+Discovery leaves the catalog unchanged until explicit human approval, including when automatic approval of other Dreaming changes is enabled.

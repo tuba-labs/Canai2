@@ -1,0 +1,1 @@
+Conflicting category instructions prevent a merge until the user resolves them, and the resulting instructions are included exactly once in applicable prompts.
