@@ -17,41 +17,23 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
-import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceException;
-import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceStorage;
+import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Response;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixNodeSelection;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Component
 @RequiredArgsConstructor
-final class MatrixProcess implements MatrixClient, MatrixDiscovery, MatrixSdkVerifier {
+final class MatrixProcess implements MatrixSdkVerifier {
   private static final List<String> SCRIPTS = List.of(
       "send.cjs", "api.cjs", "crypto.cjs", "devices.cjs", "state.cjs", "verify.cjs");
   private final CanaiRuntimeDirectory runtime;
   private final ObjectMapper json;
   private final MatrixNodeSelection selection;
 
-  @Override
-  public Response submit(Request request) {
-    return guarded(request.directory(), request.destination(), request);
-  }
-
-  @Override
-  public DeliveryFeedback refresh(Path directory, MatrixAddress destination) {
-    final Response result = guarded(Optional.of(directory), destination,
-        new Review(destination, true, true));
-    return DeliveryFeedback.valueOf(result.code());
-  }
-
-  private Response guarded(Optional<Path> session, MatrixAddress address, Object request) {
-    try {
-      return new MatrixDeviceStorage(runtime, json).legacy(session, address, () ->
-          run(session.orElseGet(() -> runtime.path().resolve("notifications/matrix")), request));
-    } catch (final MatrixDeviceException rejected) {
-      return new Response(rejected.getFeedback().name(), null, rejected.getRetryAt());
-    } catch (final IOException unavailable) {
-      return Response.failure(DeliveryFeedback.MATRIX_STORAGE);
-    }
+  Response legacy(Optional<Path> session, MatrixAddress address, Optional<MatrixClient.Request> send) {
+    final Object request = send.<Object>map(value -> value)
+        .orElseGet(() -> new Review(address, true, true));
+    return run(session.orElseGet(() -> runtime.path().resolve("notifications/matrix")), request);
   }
 
   private record Review(MatrixAddress destination, boolean managed, boolean review) {

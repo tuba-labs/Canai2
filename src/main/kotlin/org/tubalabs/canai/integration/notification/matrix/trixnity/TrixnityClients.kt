@@ -8,6 +8,7 @@ import de.connect2x.trixnity.client.create
 import de.connect2x.trixnity.client.createTrixnityBotModuleFactories
 import de.connect2x.trixnity.client.cryptodriver.vodozemac.vodozemac
 import de.connect2x.trixnity.client.media.inMemory
+import de.connect2x.trixnity.client.server.createServerModule
 import de.connect2x.trixnity.client.store.Authentication
 import de.connect2x.trixnity.client.store.repository.AuthenticationRepository
 import de.connect2x.trixnity.client.store.repository.InMemoryAuthenticationRepository
@@ -28,17 +29,19 @@ import org.springframework.stereotype.Component
 
 /** Keep the SDK and its background jobs within the device lock. No automatic sync. */
 @Component
-class TrixnityClients @JvmOverloads constructor(private val engine: HttpClientEngine? = null) {
+class TrixnityClients @JvmOverloads constructor(internal val engine: HttpClientEngine? = null) {
   fun <T> use(
     store: TrixnityStore, server: String, sender: String, device: String, token: String,
     operation: Function<MatrixClient, T>
-  ): T {
+  ): T = blocking {
+    open(store, server, sender, device, token) { operation.apply(it) }
+  }
+
+  internal fun <T> blocking(operation: suspend () -> T): T {
     // runBlocking can return on interruption while child jobs are still unwinding.
     val lifetime = Job()
     try {
-      return runBlocking(Dispatchers.IO + lifetime) {
-        open(store, server, sender, device, token, operation)
-      }
+      return runBlocking(Dispatchers.IO + lifetime) { operation() }
     } finally {
       lifetime.cancel()
       var interrupted = false
@@ -53,16 +56,16 @@ class TrixnityClients @JvmOverloads constructor(private val engine: HttpClientEn
     }
   }
 
-  private suspend fun <T> open(
+  internal suspend fun <T> open(
     store: TrixnityStore, server: String, sender: String, device: String, token: String,
-    operation: Function<MatrixClient, T>
+    operation: suspend (MatrixClient) -> T
   ): T {
     val module = CryptoDriverModule.vodozemac().create()
     val driver = koinApplication { modules(module) }
     try {
       val transactions = BotTransactions(sender, device, driver.koin.get<CryptoDriver>(), store)
-      val remote = DeviceCheck(engine, store)
-      val auth = ClassicMatrixClientAuthProviderData(Url(server), token, null, null)
+      val remote = DeviceCheck(engine, store::rateLimit)
+      val auth = ClassicMatrixClientAuthProviderData(Url("$server/"), token, null, null)
       remote.verify(server, sender, device, token, transactions.fingerprint, transactions.curve)
       val repositories = RepositoriesModule {
         transactions.repositories.module(transactions).apply {
@@ -80,7 +83,8 @@ class TrixnityClients @JvmOverloads constructor(private val engine: HttpClientEn
       ) {
         httpClientEngine = engine
         httpClientConfig = remote.configure
-        modulesFactories = createTrixnityBotModuleFactories()
+        // The media/capability poller is unrelated to device management or outbound text.
+        modulesFactories = createTrixnityBotModuleFactories() - ::createServerModule
         defaultKeyBackupEnabled = false
         autoJoinUpgradedRooms = false
         syncFilter = Filters(room = Filters.RoomFilter(rooms = emptySet()))
@@ -90,7 +94,7 @@ class TrixnityClients @JvmOverloads constructor(private val engine: HttpClientEn
         check(client.userId.full == sender && client.deviceId == device)
         check(client.signingKey.value.value == transactions.fingerprint)
         check(client.identityKey.value.value == transactions.curve)
-        return operation.apply(client)
+        return operation(client)
       } finally {
         withContext(NonCancellable) { client.closeSuspending() }
       }

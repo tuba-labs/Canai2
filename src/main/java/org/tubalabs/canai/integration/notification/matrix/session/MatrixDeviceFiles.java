@@ -102,23 +102,40 @@ final class MatrixDeviceFiles {
         || !owner.equals(files.load(binding, String.class)))) {
       throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
     }
-    storage.child(state, true);
+    prepare();
     synchronized (MatrixDeviceFiles.class) {
       storage.child(receipt.getParent(), true);
-    }
-    if (!files.exists(state.resolve("owner"))) {
-      files.save(state.resolve("owner"),
-          List.of(address.homeserver(), address.sender(), address.device()));
     }
     return new MatrixCheckpoint(files, state, receipt, binding, owner, profile.passphrase());
   }
 
-  MatrixDeviceProfile profile() {
-    final MatrixRoomState rooms = new MatrixRoomState(storage, root, address.device());
-    return new MatrixDeviceProfile(address, profile, rooms);
+  void prepare() throws IOException {
+    if ((files.exists(binding) || files.exists(receipt)) && !files.exists(state.resolve("owner"))) {
+      throw new MatrixDeviceException(DeliveryFeedback.ENCRYPTION);
+    }
+    storage.child(state, true);
+    if (!files.exists(state.resolve("owner"))) {
+      files.save(state.resolve("owner"),
+          List.of(address.homeserver(), address.sender(), address.device()));
+    }
   }
 
-  private boolean legacy() throws IOException {
+  MatrixDeviceProfile profile() {
+    return new MatrixDeviceProfile(address, profile, rooms(), this, files, state);
+  }
+
+  private MatrixRoomState rooms() {
+    return new MatrixRoomState(storage, root, address.device(), address.homeserver());
+  }
+
+  void synchronizeProtection() throws IOException {
+    final MatrixRoomState rooms = rooms();
+    if (rooms.encrypted(address.room())) {
+      rooms.remember(address.room());
+    }
+  }
+
+  boolean legacy() throws IOException {
     return rust.present() || !files.exists(receipt) && storage.entries(state).stream()
         .anyMatch(path -> path.getFileName().toString().startsWith("devices-"));
   }

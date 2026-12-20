@@ -10,7 +10,7 @@ import de.connect2x.trixnity.core.model.events.m.room.get
 import de.connect2x.trixnity.core.model.keys.EncryptionAlgorithm
 import io.ktor.client.plugins.resources.get
 import io.ktor.client.request.bearerAuth
-import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,14 +24,36 @@ internal suspend fun MatrixApiClient.checkRoom(credentials: Credentials, token: 
   val response = baseClient.get(endpoint) { bearerAuth(token) }
   // Inspect the wire algorithm before deserializing. EncryptionEventContent defaults to Megolm
   // even when the server omitted the algorithm. Ignore unrelated state content.
-  val state = json.decodeFromString<JsonArray>(response.bodyAsText())
+  val state = json.decodeFromString<JsonArray>(response.checkedBody("ROOM"))
+  val protection = json.inspectRoom(state, room, sender)
+  if (protection.encrypted) return "ENCRYPTED"
+  if (!credentials.allowPlain()) reject("CONSENT")
+  return "PLAIN"
+}
+
+internal class RoomProtection(val encrypted: Boolean, val joined: Set<UserId>)
+
+internal fun Json.inspectRoom(state: JsonArray, room: String, sender: String): RoomProtection {
+  val joined = mutableSetOf<UserId>()
+  val members = mutableSetOf<String>()
   val selected = mutableMapOf<String, JsonObject>()
   for (element in state) {
     val event = element as? JsonObject ?: reject("ROOM")
     if ("room_id" in event && event["room_id"] != JsonPrimitive(room)) reject("ROOM")
-    val type = (event["type"] as? JsonPrimitive)?.content ?: reject("ROOM")
+    val type = (event["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: reject("ROOM")
     when (type) {
-      "m.room.member" -> if (event["state_key"] != JsonPrimitive(sender)) continue
+      "m.room.member" -> {
+        val id = (event["state_key"] as? JsonPrimitive)?.content ?: reject("ROOM")
+        if (!UserId.isValid(id) || id.any { it.isWhitespace() } || !members.add(id)) reject("ROOM")
+        val content = event["content"] as? JsonObject ?: reject("ROOM")
+        when (content["membership"]) {
+          JsonPrimitive("join") -> joined.add(UserId(id))
+          JsonPrimitive("invite"), JsonPrimitive("leave"), JsonPrimitive("ban"),
+          JsonPrimitive("knock") -> Unit
+          else -> reject("ROOM")
+        }
+        continue
+      }
       "m.room.create", "m.room.power_levels", "m.room.encryption" ->
         if (event["state_key"] != JsonPrimitive("")) reject("ROOM")
       else -> continue
@@ -39,8 +61,7 @@ internal suspend fun MatrixApiClient.checkRoom(credentials: Credentials, token: 
     if (selected.put(type, event) != null) reject("ROOM")
   }
   val create = selected["m.room.create"] ?: reject("ROOM")
-  val member = selected["m.room.member"]?.get("content") as? JsonObject
-  if (member?.get("membership") != JsonPrimitive("join")) reject("MEMBERSHIP")
+  if (UserId(sender) !in joined) reject("MEMBERSHIP")
   val encryption = selected["m.room.encryption"]
   if (encryption != null) {
     val content = encryption["content"] as? JsonObject ?: reject("ENCRYPTION")
@@ -48,19 +69,17 @@ internal suspend fun MatrixApiClient.checkRoom(credentials: Credentials, token: 
   }
   val type = if (encryption == null) "m.room.message" else "m.room.encrypted"
   selected["m.room.power_levels"]?.let { checkPower(create, it, sender, type) }
-  if (encryption != null) return "ENCRYPTED"
-  if (!credentials.allowPlain()) reject("CONSENT")
-  return "PLAIN"
+  return RoomProtection(encryption != null, joined)
 }
 
-private fun MatrixApiClient.checkPower(
+private fun Json.checkPower(
   create: JsonObject, event: JsonObject, sender: String, type: String
 ) {
   val user = UserId(sender)
-  val room = json.decodeFromJsonElement<CreateEventContent>(create.getValue("content"))
+  val room = decodeFromJsonElement<CreateEventContent>(create.getValue("content"))
   if (room.roomVersion == "12" && (create["sender"] == JsonPrimitive(sender)
       || user in room.additionalCreators.orEmpty())) return
-  val power = json.decodeFromJsonElement<PowerLevelsEventContent>(event.getValue("content"))
+  val power = decodeFromJsonElement<PowerLevelsEventContent>(event.getValue("content"))
   val own = power.users[user] ?: power.usersDefault
   val required = power.events[type] ?: power.eventsDefault
   if (own < required) reject("PERMISSION")

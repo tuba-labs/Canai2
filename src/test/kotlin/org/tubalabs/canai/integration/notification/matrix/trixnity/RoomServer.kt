@@ -1,0 +1,104 @@
+package org.tubalabs.canai.integration.notification.matrix.trixnity
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+
+class RoomServer : AutoCloseable {
+  val phone = RecipientDevice("@reader:test", "PHONE")
+  val tablet = RecipientDevice("@reader:test", "TABLET")
+  val replacement = RecipientDevice("@reader:test", "PHONE")
+  var keys = """"PHONE":${phone.keys}"""
+  var sender = ""
+  var encryption = """,{"type":"m.room.encryption","state_key":"",
+    "content":{"algorithm":"m.megolm.v1.aes-sha2"}}"""
+  var member = true
+  var independentState = false
+  var unavailable = false
+  var provideKeys = true
+  var provideTablet = false
+  var limitClaim = false
+  var failures = false
+  var afterClaim = Runnable {}
+  var afterShare = Runnable {}
+  val calls = CopyOnWriteArrayList<String>()
+  val shares = mutableListOf<String>()
+  val posts = mutableListOf<String>()
+  val queries = mutableListOf<String>()
+  private val engine = MockEngine { request ->
+    val path = request.url.encodedPath
+    val body = request.body.toByteArray().decodeToString()
+    val headers = headersOf(HttpHeaders.ContentType, "application/json")
+    val prefix = "/proxy/chat/_matrix/client/v3/"
+    calls.add(request.method.value + " " + path)
+    check(path.startsWith(prefix)) { path }
+    if (!path.contains("/profile/")) check(request.headers[HttpHeaders.Authorization] == "Bearer fixture-token")
+    val endpoint = path.removePrefix(prefix)
+    val answer = when {
+      endpoint == "account/whoami" -> """{"user_id":"@bot:test","device_id":"BOT"}"""
+      endpoint == "rooms/!news:test/state" -> {
+        if (unavailable) return@MockEngine respond("{}", HttpStatusCode.ServiceUnavailable, headers)
+        val reader = if (member) join("@reader:test") else ""
+        """[{"type":"m.room.create","state_key":"","content":{}}
+          ${join("@bot:test")}$reader$encryption]"""
+      }
+      endpoint.startsWith("rooms/!news:test/state/m.room.encryption") -> {
+        if (!independentState) return@MockEngine respond(
+          """{"errcode":"M_NOT_FOUND","error":"absent"}""", HttpStatusCode.NotFound, headers
+        )
+        """{"algorithm":"m.megolm.v1.aes-sha2"}"""
+      }
+      endpoint.startsWith("profile/") -> "{}"
+      endpoint.endsWith("/filter") -> """{"filter_id":"1"}"""
+      endpoint == "keys/upload" -> {
+        sender = Json.parseToJsonElement(body).jsonObject.getValue("device_keys").toString()
+        """{"one_time_key_counts":{}}"""
+      }
+      endpoint == "keys/query" -> {
+        val bot = if (sender.isEmpty()) "" else """"BOT":$sender"""
+        val readers = if ("@reader:test" in body) ""","@reader:test":{$keys}""" else ""
+        queries.add(body)
+        val failed = if (failures && readers.isNotEmpty()) ""","failures":{"test":{}}""" else ""
+        """{"device_keys":{"@bot:test":{$bot}$readers}$failed}"""
+      }
+      endpoint == "keys/claim" -> {
+        if (limitClaim) return@MockEngine respond(
+          """{"retry_after_ms":60000}""", HttpStatusCode.TooManyRequests, headers
+        )
+        afterClaim.run()
+        val entry = if (provideKeys) """"PHONE":{"signed_curve25519:1":${phone.claim()}}""" else ""
+        val extra = if (provideTablet) ""","TABLET":{"signed_curve25519:2":${tablet.claim()}}""" else ""
+        """{"one_time_keys":{"@reader:test":{$entry$extra}}}"""
+      }
+      endpoint.startsWith("sendToDevice/m.room.encrypted/") -> {
+        shares.add(body)
+        afterShare.run()
+        "{}"
+      }
+      endpoint.startsWith("rooms/!news:test/send/") -> {
+        posts.add(body)
+        "{\"event_id\":\"\$event\"}"
+      }
+      else -> error("Unexpected endpoint $endpoint")
+    }
+    respond(answer, HttpStatusCode.OK, headers)
+  }
+
+  private fun join(id: String) =
+    """,{"type":"m.room.member","state_key":"$id","content":{"membership":"join"}}"""
+
+  fun rooms() = TrixnityRooms(TrixnityClients(engine))
+
+  override fun close() {
+    engine.close()
+    phone.close()
+    tablet.close()
+    replacement.close()
+  }
+}

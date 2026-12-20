@@ -15,9 +15,12 @@ import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
+import org.tubalabs.canai.integration.notification.matrix.session.MatrixDeviceStorage;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixNodeSelection;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixRoute;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixSessionFixture;
+import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityClients;
+import org.tubalabs.canai.integration.notification.matrix.trixnity.TrixnityRooms;
 
 @Tag("manual-integration")
 class MatrixIT {
@@ -59,8 +62,11 @@ class MatrixIT {
 
   private static MatrixProvider provider(CanaiRuntimeDirectory directory) {
     final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
-    return new MatrixProvider(new MatrixProcess(directory, json,
-        new MatrixNodeSelection(directory, json)), MatrixSessionFixture.sessions(directory));
+    final MatrixProcess legacy = new MatrixProcess(directory, json,
+        new MatrixNodeSelection(directory, json));
+    final MatrixTransport transport = new MatrixTransport(new MatrixDeviceStorage(directory, json),
+        new TrixnityRooms(new TrixnityClients()), legacy);
+    return new MatrixProvider(transport, MatrixSessionFixture.sessions(directory));
   }
 
   private static void verify(Result sent) {

@@ -6,10 +6,12 @@ Canai sends ordinary `m.text` messages and never interprets chat or accepts comm
 
 To check the [bundled JVM encryption driver](matrix-jvm.md) offline, run
 `java -jar Canai-1.0-SNAPSHOT.jar --check-matrix-encryption` with your Canai JAR.
-This checks local encryption only. Sign-in and room validation run in Canai
-through Trixnity. Device review and delivery still use the Node helper below.
+This checks local encryption only. Fresh senders use the bundled Trixnity
+client and Vodozemac for device review and delivery. You can skip installation.
+Senders with an existing Rust encryption store keep using the Node helper.
+To switch, [reconnect with a fresh device](#operation-and-recovery).
 
-## Install local dependencies
+## Install local dependencies for an existing Rust sender
 
 Open **Board settings → Publishing & notifications**, choose **Matrix** as
 the destination provider and select **Install with Codex** under **Local
@@ -41,11 +43,9 @@ can use it immediately for device review and delivery.
    and inherited file permissions to the service account and administrators.
    Use a protected volume and encrypted backups. Never put credentials or
    private device state in Git, prompts, command arguments or logs.
-3. If you skipped installation, plain rooms require Node.js 24+ on the
-   service PATH. For encrypted rooms see the manual option below.
-4. For a private certificate authority, include its CA certificate in the
+3. For a private certificate authority, include its CA certificate in the
    trust store used by the Canai JVM (for example, set `-Djavax.net.ssl.trustStore`
-   to a store containing all required trust anchors). For review and delivery,
+   to a store containing all required trust anchors). For legacy Rust devices,
    also point the service's `NODE_EXTRA_CA_CERTS` at the trusted PEM bundle.
    Restart Canai. Use the certificate's hostname. Certificate checks stay on.
 
@@ -75,7 +75,6 @@ homeserver and internal ID. If the sender has not joined, accept the invitation
 as that account. A failed check leaves existing destinations unchanged.
 Canai attempts to sign out a newly created device if setup fails.
 
-Finish installing local dependencies before device review or delivery.
 Leave delivery disabled until you've tested the room. For a plain room,
 explicitly select **Allow unencrypted delivery to this room**. In an encrypted
 room, open **Review devices** beside the saved destination.
@@ -86,7 +85,7 @@ For another room, add a destination and select the same saved sender, initially
 named after the first destination. Rooms share device keys, trust, synchronization
 and rate limits. Each destination keeps its own subscriptions and reply history.
 
-## Installation requirements and recovery
+## Legacy installation requirements and recovery
 
 Use a signed-in Codex CLI available to the Canai service with
 [permission profiles and the network proxy](https://developers.openai.com/codex/permissions).
@@ -117,9 +116,10 @@ remain usable when there is no Canai-managed `sdk` directory.
 ## Verify an encrypted room
 
 Open **Review devices** and select **Refresh devices**. Canai checks the room
-and asks the Matrix SDK to synchronize and publish the sender's public keys.
-This initializes the encrypted store on first use. It sends no room message
-and grants no trust. The page shows the last check, including the sender
+and queries device keys for joined accounts. On first use the SDK initializes
+the encrypted store and publishes the sender's public keys. Refresh sends no
+room message, shares no room key and grants no trust.
+The page shows the last check, including the sender
 account, device ID and Ed25519 fingerprint. Share these with recipients over
 a separate trusted channel so they can check the sender.
 
@@ -210,9 +210,11 @@ trusted channel. Compare the device ID and full Ed25519 fingerprint shown
 in their client's device details. Record the fingerprint without spaces
 under that account and device in `trusted`. Include other active devices
 of the sender. Retire unused devices. Canai checks its own device identity
-automatically. For recipients checking the sender, compare its local
-`state-CANAI/identity` fingerprint with that device's key through a trusted
-channel. This setup uses local fingerprint checks and does not run interactive
+automatically. For recipients checking a manual sender, compare the
+`identity` fingerprint in the private `state-CANAI/devices-<room hash>`
+snapshot with that device's key over a trusted channel. Legacy senders
+keep the fingerprint in `state-CANAI/identity`. Share only the fingerprint.
+This setup uses local fingerprint checks and does not run interactive
 emoji verification or cross-signing.
 
 Only list rooms deliberately allowed to receive plaintext in `plainRooms`.
@@ -263,7 +265,7 @@ Repeat for each destination that needs the new sender. A device change
 starts a new delivery route. Previous receipts remain on disk. Pending
 transactions and reply parents stay bound to their original route.
 
-The Java 21 application bundles a one-shot Node helper. The
+For existing Rust stores, Canai retains a one-shot Node helper. The
 [Matrix Rust SDK binding](https://matrix-org.github.io/matrix-rust-sdk-crypto-nodejs/)
 handles device keys, sessions and encryption in its encrypted SQLite store.
 This keeps native platform packaging optional for other providers. Each
@@ -293,7 +295,9 @@ A failed trust, key or encryption check stops delivery.
 
 Run `./mvnw '-Dtest=TrixnityLoginTest,MatrixConnectionsTest' test` for the
 local HTTPS homeserver fixture and session checks. Run
-`node --test src/test/js/matrix*.test.cjs` for device review and delivery.
+`./mvnw -Pautomated-integration '-Dtest=MatrixRoomTest,MatrixDeviceStorageTest' test`
+for Trixnity device protection and independent decryption across restarts.
+Run `node --test src/test/js/matrix*.test.cjs` for legacy device review and delivery.
 To include the real
 two-device SDK test, install the pinned package under `target/matrix`,
 set `NODE_PATH` to the absolute `target/matrix/node_modules` directory and
