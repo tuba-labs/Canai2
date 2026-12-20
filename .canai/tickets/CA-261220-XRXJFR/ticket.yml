@@ -1,0 +1,21 @@
+id: "CA-261220-XRXJFR"
+version: 2
+title: "Must have > 1% done before giving time estimates on progressbar in running"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-20T12:32:02.9463146Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
