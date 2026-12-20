@@ -428,15 +428,22 @@ class TicketRegistrationControllerTest {
     registerBoard("layout-menu", "Layout menu", true);
     final String page = mvc.perform(get("/r/layout-menu/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
+    for (final String label : List.of("New investigation", "View archive", "Create Ticket",
+        "Release Candidate")) {
+      assertThat(page).containsPattern("aria-label=\"" + label + "\"\\s+title=\"" + label
+          + "\"[^>]*>\\s*<svg[^>]*aria-hidden=\"true\"");
+    }
     assertThat(page)
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
         .containsSubsequence("id=\"running-toggle\"", "Running: 0 · Queued: 0",
             "id=\"toggle-investigations\"", "aria-controls=\"investigations-lane\"",
-            "data-stage=\"INVESTIGATIONS\"", "View archive", "data-select-all",
+            "data-stage=\"INVESTIGATIONS\"", "action=\"/r/layout-menu/investigations\"",
+            "New investigation", "View archive", "href=\"/r/layout-menu/investigations/archive\"",
+            "data-select-all",
             "id=\"investigations-menu\"", "id=\"investigation-actions\"",
             "action=\"/r/layout-menu/investigations/archive\"", "name=\"ticketToken\"",
             "disabled>Archive</button>", "data-stage=\"TODO\"",
-            "class=\"lane-toolbar\"", "href=\"/r/layout-menu/tickets/new\">Create Ticket</a>",
+            "class=\"lane-toolbar\"", "Create Ticket", "href=\"/r/layout-menu/tickets/new\"",
             "data-select-all", "id=\"todo-menu\"",
             "id=\"todo-actions\"", "action=\"/r/layout-menu/tickets/todo-actions\"",
             "name=\"ticketToken\"", "value=\"READY\"", "value=\"UNREADY\"", "value=\"DELETE\"",
@@ -921,6 +928,7 @@ class TicketRegistrationControllerTest {
         .andReturn().getResponse().getContentAsString();
     final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
     assertThat(boardHtml).containsOnlyOnce(releaseLink)
+        .doesNotContain("href=\"/r/snapshot/tickets/release-candidate/new\"")
         .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*<h2><a "
             + Pattern.quote(releaseLink));
     when(workers.activeTickets("snapshot")).thenReturn(Set.of(id));

@@ -148,10 +148,23 @@
         <div class="lane-toolbar" role="group" aria-label="Investigation actions">
           <form method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
             <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-            <button type="submit" class="secondary-action">+ New investigation</button>
+            <button type="submit" class="secondary-action"
+                    aria-label="New investigation" title="New investigation">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.5"/>
+                <path d="m16 16 5.5 5.5M7 10h6M10 7v6"/>
+              </svg>
+            </button>
           </form>
-          <a class="secondary-action"
-             th:href="@{/r/{id}/investigations/archive(id=${board.id})}">View archive</a>
+          <a class="secondary-action" aria-label="View archive" title="View archive"
+             th:href="@{/r/{id}/investigations/archive(id=${board.id})}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="5" rx="1"/>
+              <path d="M4 8v12h16V8M9 12h6"/>
+            </svg>
+          </a>
           <div class="lane-selection">
             <button th:replace="~{fragments/tickets :: selectAll}"></button>
             <details id="investigations-menu" class="selection-menu" hidden>

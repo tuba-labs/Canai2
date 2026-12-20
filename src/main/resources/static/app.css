@@ -677,6 +677,12 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 .lane-toolbar [hidden] { display: none; }
+.lane-toolbar :is(.primary-action, .secondary-action) {
+  justify-content: center;
+  width: 2.35rem;
+  padding: 0;
+}
+.lane-toolbar svg { width: 1.45rem; height: 1.45rem; }
 .lane-toolbar button:disabled { color: var(--muted); cursor: default; background: var(--surface); }
 
 .release-readiness {
@@ -850,7 +856,6 @@ details.dependency-review { margin-block: .6rem; }
   gap: inherit;
   margin-inline-start: auto;
 }
-.lane-selection svg { width: 1.2rem; height: 1.2rem; }
 [data-select-all]:not([data-all-selected]) .select-none,
 [data-all-selected] .select-all { display: none; }
 .selection-menu summary::-webkit-details-marker { display: none; }
