@@ -1,0 +1,10 @@
+id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+revision: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"
+base: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"
+deleted: true
+summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+count: 2
+origin:
+  ticketId: "CA-261219-6NP2Z3"
+  exchange: "cb0ca575-7f51-4288-b1b9-fd3ff5b90441"
+  source: "b5078eaf3b02679d8b8a8c347c9a68bf8e5fe786"

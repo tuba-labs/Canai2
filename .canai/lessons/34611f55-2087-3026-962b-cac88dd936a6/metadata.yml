@@ -1,0 +1,10 @@
+id: "34611f55-2087-3026-962b-cac88dd936a6"
+revision: "76418442-3ea5-436b-aa4a-c4470f8adcfb"
+base: "76418442-3ea5-436b-aa4a-c4470f8adcfb"
+deleted: true
+summary: "Validate recovered implementation evidence against the original reply contract"
+count: 2
+origin:
+  ticketId: "CA-261220-A2CNJH"
+  exchange: "76418442-3ea5-436b-aa4a-c4470f8adcfb"
+  source: "be90ea1cd9ced0cd48566e45c0a5185f1cd06fd2"

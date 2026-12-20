@@ -1,0 +1,1 @@
+The PowerShell launcher controls stdout and stderr destinations. Pass the actual output directory to Canai at startup because rollback can write logs outside the running JAR’s directory. Reinstall existing launcher copies after changing startup arguments. Verify the displayed directory against both redirected files using the deployment fixture.

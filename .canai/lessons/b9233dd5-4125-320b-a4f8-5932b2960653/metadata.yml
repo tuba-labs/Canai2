@@ -1,0 +1,11 @@
+id: "b9233dd5-4125-320b-a4f8-5932b2960653"
+revision: "9050a607-485a-490e-9a1d-7cb9cdfdbaf5"
+base: "9050a607-485a-490e-9a1d-7cb9cdfdbaf5"
+deleted: true
+summary: "Verify installer sandbox execution and independently authenticate native\
+  \ dependencies before activation."
+count: 2
+origin:
+  ticketId: "CA-261220-YZGEES"
+  exchange: "9050a607-485a-490e-9a1d-7cb9cdfdbaf5"
+  source: "1a3da99d827b2aa0766c341eb982bd76a1eacccb"

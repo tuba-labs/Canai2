@@ -1,0 +1,10 @@
+id: "9ee62e91-650e-3c92-96ae-3787e2ca0211"
+revision: "7ec90686-f180-4c98-8c31-1f5ff179568f"
+base: "9bd20704-1dd2-408b-b521-b8ac050a6398"
+deleted: false
+summary: "Report redirected application logs from the launcher"
+count: 1
+origin:
+  ticketId: "CA-261219-XXZU47"
+  exchange: "9bd20704-1dd2-408b-b521-b8ac050a6398"
+  source: "8819d4f605b696547a69599adaaa8fc00990a3de"

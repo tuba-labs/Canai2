@@ -1,0 +1,10 @@
+id: "057b90ad-05af-374d-a803-445c6a081479"
+revision: "b11585d2-b21b-49d9-851f-8b72074f6c0f"
+base: "b11585d2-b21b-49d9-851f-8b72074f6c0f"
+deleted: true
+summary: "Test background dependency verification separately from refresh submission"
+count: 2
+origin:
+  ticketId: "CA-261220-U8Z8ML"
+  exchange: "b11585d2-b21b-49d9-851f-8b72074f6c0f"
+  source: "c28a48929660113cd06a15c4dd017739af7cd236"

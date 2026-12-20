@@ -1,0 +1,10 @@
+id: "71ce3fd8-c216-359c-ac74-ffc16409fc89"
+revision: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+base: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+deleted: true
+summary: "Include independently refreshed card indicators in board row equality"
+count: 2
+origin:
+  ticketId: "CA-261220-6P3L9M"
+  exchange: "85e3b1a1-aa2a-4a9b-ab8d-4d26ca0c86a3"
+  source: "3a757423c987d152e95eb497daafbe2fc3e1d525"

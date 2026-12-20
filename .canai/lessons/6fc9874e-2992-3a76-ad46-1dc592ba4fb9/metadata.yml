@@ -1,0 +1,10 @@
+id: "6fc9874e-2992-3a76-ad46-1dc592ba4fb9"
+revision: "d1272369-468e-47ef-836d-eb0dd12285ef"
+base: "d1272369-468e-47ef-836d-eb0dd12285ef"
+deleted: true
+summary: "Run Matrix settings browser fixtures outside Git checkouts."
+count: 2
+origin:
+  ticketId: "CA-261220-6X7YXX"
+  exchange: "d1272369-468e-47ef-836d-eb0dd12285ef"
+  source: "32c697f40f32837d4370890c77ce21b78ee29deb"
