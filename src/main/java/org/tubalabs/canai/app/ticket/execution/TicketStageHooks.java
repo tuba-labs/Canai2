@@ -34,12 +34,16 @@ class TicketStageHooks {
   private final CanaiRuntimeDirectory runtime;
   private final HookProblems problems;
 
-  void run(TicketExecution execution, TicketHook hook, long stageVersion, Path workspace,
+  enum Outcome {
+    SKIPPED, FAILED, SUCCEEDED
+  }
+
+  Outcome run(TicketExecution execution, TicketHook hook, long stageVersion, Path workspace,
       PromptWork work) {
     try {
       final Hook configured = commands.load(execution.board()).commands().get(hook);
       if (configured == null || !configured.enabled()) {
-        return;
+        return Outcome.SKIPPED;
       }
       final Path logFile = claim(execution, hook, stageVersion);
       final HookCommand command = new HookCommand(configured.command());
@@ -47,12 +51,16 @@ class TicketStageHooks {
       final ProcessBuilder builder = command.process(values).directory(workspace.toFile())
           .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(
               logFile.toFile()));
-      execute(execution, builder, settings.hookTimeout()).ifPresent(reason -> {
-        log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
-        report(execution, hook, stageVersion, reason);
-      });
+      final Optional<String> failure = execute(execution, builder, settings.hookTimeout());
+      if (failure.isEmpty()) {
+        return Outcome.SUCCEEDED;
+      }
+      final String reason = failure.orElseThrow();
+      log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
+      report(execution, hook, stageVersion, reason);
     } catch (final FileAlreadyExistsException ignored) {
       // Each stage entry owns one log. A resumed worker must not repeat its side effects.
+      return Outcome.SKIPPED;
     } catch (final InterruptedException e) {
       report(execution, hook, stageVersion, "Hook interrupted.");
       Thread.currentThread().interrupt();
@@ -61,6 +69,7 @@ class TicketStageHooks {
       report(execution, hook, stageVersion, "Could not run the hook. Check the Canai log.");
       log.warn("Stage hook {} failed for {}", hook, execution.id(), e);
     }
+    return Outcome.FAILED;
   }
 
   Hook verifier(TicketExecution execution) throws IOException {

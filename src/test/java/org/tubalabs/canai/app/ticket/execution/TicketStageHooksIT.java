@@ -80,6 +80,35 @@ class TicketStageHooksIT {
   }
 
   @Test
+  void acceptsAQueuedRequestOnceWithoutWaitingForDownstreamWork() throws Exception {
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(directory.toString(), "");
+    final BoardBaseService boards = registrations(runtime);
+    final BoardBaseDbo board = new BoardBaseDbo("fixture", "Fixture", "local", null);
+    final Path checkout = Files.createDirectories(boards.sourceCheckoutDirectory(board));
+    final EngineChoice engine = new EngineChoice("fixture", null, null);
+    final TicketGitRepoStorage tickets = new TicketGitRepoStorage(checkout, new IdGenerator(),
+        Clock.systemUTC(), () -> BoardSettingsDbo.builder().build());
+    final TicketDbo ticket = tickets.tickets().createTicket(new TicketDraft("Queue", "",
+        TicketPriority.MEDIUM, true, engine, engine));
+    final TicketLeaseDbo lease = tickets.leases()
+        .claim(ticket.metadata(), UUID.randomUUID(), Instant.now()).orElseThrow();
+    final TicketExecution execution = new TicketExecution(board, tickets, lease);
+    final BoardHookSettings commands = createHookSettings(boards);
+    commands.save(board, new BoardHookSettingsDbo(Map.of(TicketHook.BEGIN_MANUAL_TEST,
+        new Hook(true, "cmd.exe /c echo queued>>requests.txt"))));
+    final TicketStageHooks hooks = new TicketStageHooks(commands,
+        createSettings(runtime, boards, new HarnessRegistry(List.of())), runtime,
+        hookProblems(runtime));
+
+    assertThat(hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, ticket.version(), checkout,
+        PromptWork.empty())).isEqualTo(TicketStageHooks.Outcome.SUCCEEDED);
+    assertThat(hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, ticket.version(), checkout,
+        PromptWork.empty())).isEqualTo(TicketStageHooks.Outcome.SKIPPED);
+    assertThat(Files.readAllLines(checkout.resolve("requests.txt"))).containsExactly("queued");
+    assertThat(hookProblems(runtime).list(board)).isEmpty();
+  }
+
+  @Test
   void timesOutAStageCommandAndReturnsToTheWorker() throws Exception {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(directory.toString(), "");
     final BoardBaseService boards = registrations(runtime);
@@ -103,8 +132,8 @@ class TicketStageHooksIT {
         hookProblems(runtime));
     final Instant started = Instant.now();
 
-    hooks.run(new TicketExecution(board, tickets, lease), TicketHook.BEGIN_DESIGN,
-        ticket.version(), checkout, PromptWork.empty());
+    assertThat(hooks.run(new TicketExecution(board, tickets, lease), TicketHook.BEGIN_DESIGN,
+        ticket.version(), checkout, PromptWork.empty())).isEqualTo(TicketStageHooks.Outcome.FAILED);
 
     assertThat(Duration.between(started, Instant.now())).isGreaterThanOrEqualTo(Duration.ofSeconds(1))
         .isLessThan(Duration.ofSeconds(8));
@@ -117,8 +146,9 @@ class TicketStageHooksIT {
     });
     commands.save(board, new BoardHookSettingsDbo(Map.of(TicketHook.BEGIN_RELEASE_CANDIDATE,
         new Hook(true, "cmd.exe /c exit 17"))));
-    hooks.run(new TicketExecution(board, tickets, lease), TicketHook.BEGIN_RELEASE_CANDIDATE,
-        ticket.version(), checkout, PromptWork.empty());
+    assertThat(hooks.run(new TicketExecution(board, tickets, lease),
+        TicketHook.BEGIN_RELEASE_CANDIDATE, ticket.version(), checkout, PromptWork.empty()))
+        .isEqualTo(TicketStageHooks.Outcome.FAILED);
     assertThat(hookProblems(runtime).list(board).getFirst().reason()).contains("status 17");
     assertThat(tickets.leases().current(ticket.id()).orElseThrow().child())
         .hasValueSatisfying(process -> assertThat(process.alive()).isFalse());

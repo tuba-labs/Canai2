@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import java.util.List;
 import java.util.Optional;
+import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -9,15 +10,18 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
 record BoardCard(TicketMetadata ticket, List<TicketMemoryCategoryDbo> categories,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
+                 Optional<TicketMergeDbo> tested,
                  boolean checkDependencies, TicketRepairView repair, Optional<String> mergeRetry) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     return new BoardCard(ticket, store.categories().list(ticket.id()), attention(store, ticket),
-        manual(store, ticket, estimator), needsCheck(store, ticket),
+        manual(store, ticket, estimator), ManualTestHookCoverage.tested(store, ticket),
+        needsCheck(store, ticket),
         TicketRepairView.read(store, ticket), new MergeRetries(store).progress(ticket));
   }
 

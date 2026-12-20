@@ -11,6 +11,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
@@ -46,6 +47,7 @@ class TicketIntegration {
   private final TicketStepHistory history;
   private final MergeVerification verification;
   private final TicketStageHooks hooks;
+  private final ManualTestHookSuccesses successes;
   private final CanaiRuntimeDirectory runtime;
   private final TicketKnowledge knowledge;
   private final DependencyGate dependencies;
@@ -178,9 +180,13 @@ class TicketIntegration {
           .diagnostic(result.diagnostics(), e, Optional.of(head)));
       return;
     }
-    hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, saved.version(), workspace,
+    final TicketStageHooks.Outcome outcome = hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST,
+        saved.version(), workspace,
         PromptWork.builder().sourceRef(Optional.of(refs.source()))
             .targetRef(Optional.of(head)).mergedCommits(List.of(head)).build());
+    if (outcome == TicketStageHooks.Outcome.SUCCEEDED && refs.tag().isEmpty()) {
+      successes.record(execution.board(), refs.targetBranch(), head);
+    }
   }
 
   private boolean publish(TicketMergePlan plan, MergeRefs refs, String head, List<String> reverts,

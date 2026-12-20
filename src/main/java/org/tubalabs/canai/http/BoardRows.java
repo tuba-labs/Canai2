@@ -15,7 +15,8 @@ import org.tubalabs.canai.board.ticket.TicketType;
 record BoardRows(Map<TicketId, Row> tickets) {
   static BoardRows from(List<BoardCard> cards, RunningTickets running,
       Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
-      Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting) {
+      Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting,
+      Set<TicketId> hookSucceeded) {
     final Map<TicketId, Row> rows = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketId id = card.ticket().id();
@@ -23,7 +24,8 @@ record BoardRows(Map<TicketId, Row> tickets) {
       final List<String> prerequisites = decision == null ? List.of() : decision.blockers().stream()
           .map(blocker -> titles.get(blocker.id())).toList();
       rows.put(id, new Row(card, running.queued().get(id), estimates.get(id.value()),
-          reviews.get(id), decision, prerequisites, promoting.contains(id)));
+          reviews.get(id), decision, prerequisites, promoting.contains(id),
+          hookSucceeded.contains(id)));
     }
     return new BoardRows(Map.copyOf(rows));
   }
@@ -41,6 +43,6 @@ record BoardRows(Map<TicketId, Row> tickets) {
   }
 
   record Row(BoardCard card, String queue, Estimate progress, Counts reviews, Decision waiting,
-             List<String> prerequisiteTitles, boolean promoting) {
+             List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded) {
   }
 }

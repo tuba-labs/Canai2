@@ -8,12 +8,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
@@ -49,6 +52,7 @@ import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.BoardOverviewCache.Overview;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 
@@ -64,6 +68,7 @@ class BoardController {
   private final BoardOverviewCache overviews;
   private final TicketProgress progress;
   private final DependencyGate dependencies;
+  private final ManualTestHookCoverage hooks;
   private final Optional<TicketWorkerActivity> activity;
   private final BoardCardCache cache;
   private final InvestigationManager investigations;
@@ -119,7 +124,8 @@ class BoardController {
     try {
       final TicketGitRepoStorage repository = tickets.display(board);
       model.addAttribute("ticketDataStale", repository.displayStale());
-      showTickets(board, repository, model);
+      showTickets(board, repository, model,
+          hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)));
       model.addAttribute("ticketActions", actions);
       model.addAttribute("ticketToken", FormToken.forSession(session));
       model.addAttribute("priorities", TicketPriority.values());
@@ -130,7 +136,8 @@ class BoardController {
     return "board/index";
   }
 
-  private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model) {
+  private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model,
+      Predicate<TicketMergeDbo> covered) {
     final String id = board.id();
     final List<BoardCard> cards = cache.active(repository);
     final List<TicketMetadata> active = cards.stream().map(BoardCard::ticket).toList();
@@ -145,12 +152,16 @@ class BoardController {
     final Set<TicketId> workers = activity.map(engine -> engine.activeTickets(id))
         .orElseGet(Set::of);
     final Map<TicketId, ManualTestCard> manual = new HashMap<>();
+    final Set<TicketId> hookSucceeded = new HashSet<>();
     final Map<TicketId, String> mergeRetries = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
       card.mergeRetry().ifPresent(label -> mergeRetries.put(ticket.id(), label));
       card.attention().ifPresent(view -> attention.put(ticket.id(), view));
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
+      if (card.tested().filter(covered).isPresent()) {
+        hookSucceeded.add(ticket.id());
+      }
       if (!card.checkDependencies() || workers.contains(ticket.id())) {
         continue;
       }
@@ -181,6 +192,7 @@ class BoardController {
     model.addAttribute("prerequisiteTitles", titles);
     model.addAttribute("promoting", promoting);
     model.addAttribute("manualTests", manual);
+    model.addAttribute("hookSucceeded", hookSucceeded);
     final Map<TicketId, Counts> reviews = reviewCounts(board, model);
     final Map<String, Estimate> estimates = progress.forBoard(id);
     model.addAttribute("estimates", estimates);
@@ -196,7 +208,7 @@ class BoardController {
         lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
-        waiting, titles, promoting));
+        waiting, titles, promoting, hookSucceeded));
     model.addAttribute("ticketsByStatus", lanes);
   }
 

@@ -6,9 +6,19 @@ document.addEventListener("click", event => {
   }
 });
 
+function showHookTip(event) {
+  event.target.closest(".manual-hook")?.classList.remove("dismissed");
+}
+
+document.addEventListener("focusin", showHookTip);
+document.addEventListener("pointerover", showHookTip);
 document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  for (const hook of document.querySelectorAll(".manual-hook:is(:hover, :focus)")) {
+    hook.classList.add("dismissed");
+  }
   const menu = event.target.closest(openMenu);
-  if (event.key === "Escape" && menu) {
+  if (menu) {
     menu.open = false;
     menu.querySelector("summary").focus();
   }

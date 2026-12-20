@@ -1,0 +1,76 @@
+package org.tubalabs.canai.app.board.data;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
+import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.MergeRefs;
+
+class ManualTestHookCoverageTest extends TicketRepositoryFixture {
+  private final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "local", null);
+  private final BoardBaseService boards = mock(BoardBaseService.class);
+  private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+  private final ManualTestHookSuccesses successes = mock(ManualTestHookSuccesses.class);
+  private final GitMerges git = mock(GitMerges.class);
+  private final ManualTestHookCoverage coverage =
+      new ManualTestHookCoverage(boards, settings, successes, git);
+
+  @Test
+  void retriesUnknownAncestryAndRequiresTheCurrentBranchAndVerifiedMerge() throws IOException {
+    final Path source = checkout.resolveSibling("source");
+    final Optional<String> branch = Optional.of("test");
+    final String head = "a".repeat(40);
+    final String commit = "b".repeat(40);
+    when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch, Optional.empty()));
+    when(successes.latest(board, "test")).thenReturn(
+        Optional.of(new ManualTestHookSuccessDbo("test", head)));
+    final TicketMergeDbo other = manual("other", Optional.of(commit));
+    manual("test", Optional.empty());
+    coverage.verifyForDisplay(board, store);
+    verifyNoInteractions(git);
+
+    final TicketMergeDbo current = manual("test", Optional.of(commit));
+    when(git.includes(source, head, commit)).thenThrow(new GitCheckoutException("Unavailable"))
+        .thenReturn(true);
+    coverage.verifyForDisplay(board, store);
+    assertThat(coverage.display(board, branch).test(current)).isFalse();
+    coverage.verifyForDisplay(board, store);
+    assertThat(coverage.display(board, branch).test(current)).isTrue();
+    assertThat(coverage.display(board, branch).test(other)).isFalse();
+    assertThat(coverage.display(board, Optional.of("other")).test(current)).isFalse();
+    assertThat(coverage.display(board, Optional.empty()).test(current)).isFalse();
+    coverage.verifyForDisplay(board, store);
+    verify(git, times(2)).includes(source, head, commit);
+    coverage.clear();
+    assertThat(coverage.display(board, branch).test(current)).isFalse();
+  }
+
+  private TicketMergeDbo manual(String branch, Optional<String> verified) {
+    final TicketDbo ticket = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.TEST).build());
+    final MergeRefs refs = new MergeRefs("feature", "1".repeat(40), branch, "2".repeat(40),
+        Optional.empty());
+    return store.merges().create(ticket.id(), () -> new TicketMergeDbo(ticket.id(),
+        TicketMergeDbo.testedKey(ticket.id(), 1), refs.source(), Optional.of(refs), verified));
+  }
+}

@@ -21,6 +21,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
@@ -54,12 +55,14 @@ final class BoardPollMeasurement {
     when(memories.suggestionsForBoard(board)).thenReturn(reviews);
     when(reviews.reviewCounts()).thenReturn(new ReviewCounts(0, Map.of()));
     final InvestigationManager chats = mock(InvestigationManager.class);
+    final ManualTestHookCoverage hooks = mock(ManualTestHookCoverage.class);
+    when(hooks.display(board, Optional.empty())).thenReturn(merge -> false);
     final BoardOverviewCache overviews = new BoardOverviewCache(boards, mock(BoardReadiness.class),
         mock(BoardSettingsManager.class), chats, mock(PromptUpdateNotices.class),
         new RestartAdmission());
     controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
-        mock(DependencyGate.class), Optional.empty(), cards, chats);
+        mock(DependencyGate.class), hooks, Optional.empty(), cards, chats);
     final ModelAndView page = page();
     poll.prepare(request, new MockHttpServletResponse(), page);
     request.addHeader("X-Canai-Board-Revision", page.getModel().get("boardRevision"));

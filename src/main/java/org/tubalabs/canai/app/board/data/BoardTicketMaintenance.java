@@ -27,6 +27,7 @@ import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 final class BoardTicketMaintenance {
   private final BoardTicketManager tickets;
   private final DependencyGate dependencies;
+  private final ManualTestHookCoverage hooks;
   private final RestartAdmission admission;
   private final Clock clock;
   private final Executor executor;
@@ -34,8 +35,8 @@ final class BoardTicketMaintenance {
 
   @Autowired
   BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
-      RestartAdmission admission) {
-    this(tickets, dependencies, admission, Clock.systemUTC(), Thread::startVirtualThread);
+      ManualTestHookCoverage hooks, RestartAdmission admission) {
+    this(tickets, dependencies, hooks, admission, Clock.systemUTC(), Thread::startVirtualThread);
   }
 
   @EventListener(OwnershipAcquired.class)
@@ -64,6 +65,7 @@ final class BoardTicketMaintenance {
         schedule(new Task(store.checkout(), Job.ARCHIVE), store::reconcileArchive);
         schedule(new Task(store.checkout(), Job.DEPENDENCIES),
             () -> dependencies.verifyForDisplay(board, store));
+        schedule(new Task(store.checkout(), Job.HOOKS), () -> hooks.verifyForDisplay(board, store));
       });
     }
   }
@@ -75,7 +77,7 @@ final class BoardTicketMaintenance {
     }
     final Optional<Permit> permit = switch (task.job()) {
       case ACTIVE, ARCHIVE -> admission.reconciliation();
-      case DEPENDENCIES -> admission.background();
+      case DEPENDENCIES, HOOKS -> admission.background();
     };
     permit.ifPresent(granted -> start(task, action, granted));
   }
@@ -106,7 +108,7 @@ final class BoardTicketMaintenance {
 
   @RequiredArgsConstructor
   private enum Job {
-    ACTIVE(5), ARCHIVE(300), DEPENDENCIES(15);
+    ACTIVE(5), ARCHIVE(300), DEPENDENCIES(15), HOOKS(5);
 
     private final long seconds;
   }
