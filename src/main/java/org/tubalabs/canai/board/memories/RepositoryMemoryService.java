@@ -13,12 +13,15 @@ import java.util.stream.Stream;
 /** Coordinates repository writes and updates the cache once they succeed. */
 final class RepositoryMemoryService implements MemoryService {
   private final MemoryFiles files;
+  private final CategoryInstructionFiles instructionFiles;
+  private Map<String, CategoryInstructionsDbo> instructions;
   private volatile MemoryCache cache;
   private volatile Optional<List<String>> categories;
   private List<String> savedCategories;
 
   RepositoryMemoryService(MemoryFiles files) throws IOException {
     this.files = files;
+    instructionFiles = files.instructions();
     refresh();
   }
 
@@ -33,6 +36,7 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized void refresh() throws IOException {
     final MemoryCache loaded = new MemoryCache(files.load());
     final List<String> categories = files.loadCategories();
+    instructions = instructionFiles.load();
     cache = loaded;
     savedCategories = categories;
     refreshCategories();
@@ -128,7 +132,9 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized List<String> listCategories() {
     final Map<String, String> categories = new TreeMap<>();
     try {
-      Stream.of(savedCategories, cache.categories(), files.lessonCategories())
+      final List<String> configured = instructions.values().stream()
+          .map(CategoryInstructionsDbo::category).toList();
+      Stream.of(savedCategories, configured, cache.categories(), files.lessonCategories())
           .flatMap(List::stream).forEach(name ->
               categories.putIfAbsent(MemoryCategoryName.key(name), name));
     } catch (final IOException e) {
@@ -137,6 +143,41 @@ final class RepositoryMemoryService implements MemoryService {
     final List<String> names = categories.values().stream().sorted().toList();
     this.categories = Optional.of(names);
     return names;
+  }
+
+  @Override
+  public synchronized List<CategoryInstructionsDbo> categoryInstructions(List<String> selected) {
+    final Map<String, CategoryInstructionsDbo> result = new TreeMap<>();
+    for (final String name : selected) {
+      final String key = MemoryCategoryName.key(name);
+      result.putIfAbsent(key, instructions.getOrDefault(key,
+          new CategoryInstructionsDbo(name, "")));
+    }
+    return List.copyOf(result.values());
+  }
+
+  @Override
+  public synchronized void saveCategoryInstructions(String category, String markdown,
+      String expectedRevision) throws IOException {
+    if (!listCategories().contains(category)) {
+      throw new MemoryReviewConflict("Category unavailable. Reopen the category list.");
+    }
+    final String key = MemoryCategoryName.key(category);
+    final CategoryInstructionsDbo current = instructions.getOrDefault(key,
+        new CategoryInstructionsDbo(category, ""));
+    if (!current.revision().equals(expectedRevision)) {
+      throw new MemoryReviewConflict("Category instructions changed. Reload before saving.");
+    }
+    if (markdown.isBlank()) {
+      instructionFiles.clear(key);
+      instructions.remove(key);
+    } else {
+      final CategoryInstructionsDbo entry = new CategoryInstructionsDbo(
+          MemoryCategoryName.require(category), markdown);
+      instructionFiles.save(entry);
+      instructions.put(key, entry);
+    }
+    refreshCategories();
   }
 
   @Override

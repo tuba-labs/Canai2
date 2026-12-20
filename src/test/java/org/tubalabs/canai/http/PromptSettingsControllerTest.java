@@ -75,6 +75,8 @@ class PromptSettingsControllerTest {
     final MvcResult boardPage = mvc.perform(get(BOARD)).andExpect(status().isOk())
         .andExpect(content().string(containsString("rewrite-v2")))
         .andExpect(content().string(containsString("value=\"${fullTicket}\"")))
+        .andExpect(content().string(containsString("value=\"${categoryInstructions}\"")))
+        .andExpect(content().string(containsString("Optional Markdown guidance")))
         .andExpect(content().string(containsString("App wording"))).andReturn();
     mvc.perform(submit(BOARD, boardPage, Choice.SAVE).param("text", "Board wording"))
         .andExpect(redirectedUrl(BOARD + "?type=" + TYPE));
@@ -99,13 +101,14 @@ class PromptSettingsControllerTest {
         .andExpect(content().string(containsString("rewrite-v2")))
         .andExpect(content().string(containsString("value=\"${ticket.priority}\"")))
         .andExpect(content().string(containsString("My ${invalid} draft")));
-    mvc.perform(submit(BOARD, boardUpdate, Choice.SAVE).param("text", "Revised board wording"))
+    final String revised = "Revised board wording\n${categoryInstructions}";
+    mvc.perform(submit(BOARD, boardUpdate, Choice.SAVE).param("text", revised))
         .andExpect(status().is3xxRedirection());
     mvc.perform(submit(BOARD, boardUpdate, Choice.USE_BUNDLED)).andExpect(status().isConflict());
     mvc.perform(get("/r/team/")).andExpect(content().string(
         not(containsString("Review board prompt updates"))));
     assertThat(checkout.resolve(".canai/prompts/ticket-rewrite.md"))
-        .hasContent("Revised board wording");
+        .hasContent(revised);
 
     final MvcResult appUpdate = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
     mvc.perform(submit(APP, appUpdate, Choice.KEEP)).andExpect(status().is3xxRedirection());

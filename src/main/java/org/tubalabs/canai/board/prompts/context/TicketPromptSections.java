@@ -51,6 +51,8 @@ final class TicketPromptSections {
   JsonNode section(String name) {
     return switch (name) {
       case "ticket.categories" -> YAML.valueToTree(categories());
+      case "categoryInstructions" -> YAML.valueToTree(
+          memories.get().categoryInstructions(categories()));
       case "ticket.testableGoals" -> YAML.valueToTree(draft == null
           ? goals().stream().filter(goal -> !goal.archived()).map(TicketTestableGoalDbo::text)
               .toList() : draft.testableGoals());

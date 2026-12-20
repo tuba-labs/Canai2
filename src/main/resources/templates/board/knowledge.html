@@ -6,19 +6,21 @@
 <main class="settings-page knowledge-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <h1>Knowledge</h1>
-  <div class="settings-shell" th:with="advice=${tab == 'lessons'}">
+  <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${!advice and tab != 'categories'}">
     <nav class="settings-tabs knowledge-tabs" aria-label="Knowledge">
       <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
-         th:attr="aria-current=${!advice ? 'page' : null}">Product knowledge</a>
+         th:attr="aria-current=${products ? 'page' : null}">Product knowledge</a>
       <a th:href="@{/r/{id}/knowledge/lessons(id=${board.id})}"
          th:attr="aria-current=${advice ? 'page' : null}">Lessons</a>
+      <a th:href="@{/r/{id}/knowledge/categories(id=${board.id})}"
+         th:attr="aria-current=${tab == 'categories' ? 'page' : null}">Category instructions</a>
     </nav>
     <div class="settings-pane">
       <p class="settings-note" th:if="${advice}">
         Canai records engineering advice automatically for future agents.
         Lessons cannot override Product knowledge or human instructions. Edits take effect immediately.
       </p>
-      <th:block th:unless="${advice}">
+      <th:block th:if="${products}">
         <p class="settings-note">
           Humans approve product behaviour, rules and decisions. AI suggestions require approval.
         </p>
@@ -81,6 +83,9 @@
         </th:block>
         <th:block th:case="'lessons'">
           <section th:replace="~{fragments/lessons :: library}"></section>
+        </th:block>
+        <th:block th:case="'categories'">
+          <section th:replace="~{fragments/knowledge :: categories}"></section>
         </th:block>
       </th:block>
     </div>

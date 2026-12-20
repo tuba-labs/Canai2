@@ -74,6 +74,12 @@ public interface MemoryService {
   /** Creates a board category or returns the existing category with a matching name. */
   String createCategory(String name) throws IOException;
 
+  /** Returns each selected category once in catalog key order, with empty Markdown by default. */
+  List<CategoryInstructionsDbo> categoryInstructions(List<String> selected);
+
+  void saveCategoryInstructions(String category, String markdown, String expectedRevision)
+      throws IOException;
+
   /** Reloads the approved catalog after an external change to the source checkout. */
   void refresh() throws IOException;
 }

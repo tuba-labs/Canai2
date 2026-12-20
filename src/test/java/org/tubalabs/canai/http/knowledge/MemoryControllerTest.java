@@ -426,6 +426,46 @@ class MemoryControllerTest {
   }
 
   @Test
+  void editsAndClearsOptionalCategoryInstructions(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "guidance");
+    final String path = "/r/guidance/knowledge/categories";
+    final MemoryService catalog = knowledge.forBoard(board);
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No categories yet")));
+    catalog.createCategory("UI");
+    knowledge.lessonsForBoard(board).create("Advice", "Body", List.of("Accessibility"),
+        Optional.empty());
+    catalog.createProduct("Policy", List.of("Design"), "Rule");
+    mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Category instructions")))
+        .andExpect(content().string(containsString("Accessibility")))
+        .andExpect(content().string(containsString("Design")))
+        .andExpect(content().string(containsString("combine instructions")))
+        .andExpect(content().string(containsString("No category takes priority")));
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(path).session(session).param("token", "wrong").param("category", "UI")
+        .param("instructions", "Draft").param("revision", "")).andExpect(status().isForbidden());
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("instructions", "A\r\n</textarea>\r\n${ticket.title}").param("revision", ""))
+        .andExpect(redirectedUrl(path + "?category=UI"));
+    mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("A\n&lt;/textarea&gt;\n${ticket.title}")));
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("instructions", "Unsaved edit").param("revision", ""))
+        .andExpect(status().isConflict())
+        .andExpect(content().string(containsString("Unsaved edit")));
+    final String revision = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("instructions", "").param("revision", revision))
+        .andExpect(redirectedUrl(path + "?category=UI"));
+    assertThat(catalog.categoryInstructions(List.of("UI")).getFirst().markdown()).isEmpty();
+    mvc.perform(get(path).param("category", "Unknown")).andExpect(status().isNotFound());
+  }
+
+  @Test
   void boardPollTracksProposalsWithoutActiveTickets(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {

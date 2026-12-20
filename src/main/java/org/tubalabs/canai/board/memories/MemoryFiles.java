@@ -158,6 +158,11 @@ final class MemoryFiles {
     physical.put(file, target);
   }
 
+  CategoryInstructionFiles instructions() throws IOException {
+    return new CategoryInstructionFiles(new RepositoryFiles(root),
+        directory.resolve(".categories"));
+  }
+
   List<String> loadCategories() throws IOException {
     if (!directoryExists()) {
       return List.of();

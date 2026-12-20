@@ -51,8 +51,8 @@ public final class PromptVariables {
 
   private static List<String> ticketVariables() {
     final List<String> names = new ArrayList<>(List.of("ticket", "fullTicket", "ticketCategories",
-        "allCategories", "comments", "productKnowledge", "lessons", "designDocument", "interview",
-        "testResults", "operation"));
+        "allCategories", "categoryInstructions", "comments", "productKnowledge", "lessons",
+        "designDocument", "interview", "testResults", "operation"));
     names.addAll(BRANCH_VARIABLES);
     for (final String root : List.of("ticket.", "fullTicket.")) {
       final List<String> fields = root.equals("ticket.") ? TICKET_FIELDS : FULL_TICKET_FIELDS;

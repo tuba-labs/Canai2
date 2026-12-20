@@ -18,7 +18,28 @@ final class PromptContextValues {
   private final Map<String, JsonNode> values = new HashMap<>();
 
   String render(String name) {
-    return PromptYaml.render(name, resolve(name));
+    final JsonNode value = resolve(name);
+    return name.equals("categoryInstructions")
+        ? instructions(value) : PromptYaml.render(name, value);
+  }
+
+  private static String instructions(JsonNode categories) {
+    final StringBuilder sections = new StringBuilder();
+    for (final JsonNode category : categories) {
+      final String markdown = category.required("markdown").textValue();
+      if (!markdown.isBlank()) {
+        sections.append("\n\n### ").append(category.required("category").textValue())
+            .append("\n\n").append(markdown);
+      }
+    }
+    if (sections.isEmpty()) {
+      return "";
+    }
+    return """
+        ## Category instructions
+        Combine this guidance from the ticket's selected categories. Order implies no priority.
+        Workflow constraints, human instructions, approved Product knowledge, communication
+        requirements and response contracts always take precedence.""" + sections;
   }
 
   static String sourceName(String name) {
