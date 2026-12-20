@@ -41,6 +41,8 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
+import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
+import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
@@ -113,6 +115,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   @Getter(AccessLevel.NONE)
   private final FileTickets core;
   private final TicketHistoryService history;
+  private final ChildRecords<TicketActivityDbo> activities;
+  private final ChildRecords<ManualHookDbo> manualHooks;
   private final ChildRecords<TicketOriginDbo> origins;
   @Getter(AccessLevel.NONE)
   private final FileAttachments attachments;
@@ -183,6 +187,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     core = new FileTickets(board, ids, batches,
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
+    activities = new ChildRecords<>(board, documents.ticketActivities());
+    manualHooks = new ChildRecords<>(board, documents.manualHooks());
     maintenanceEvents = new ChildRecords<>(board, documents.maintenanceEvents());
     merges = new ChildRecords<>(board, documents.merges());
     reviews = new DependencyReviews(core, new ChildRecords<>(board, documents.dependencyReviews()));
@@ -197,7 +203,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     final FilePromptDiagnostics diagnostics = new FilePromptDiagnostics(
         new ChildRecords<>(board, documents.diagnostics()));
     final FilePromptResponses responses = new FilePromptResponses(board, requests,
-        documents.promptResponses(), diagnostics, pricing);
+        documents.promptResponses(), diagnostics, pricing, activities);
     prompts = new FilePromptRequests(board, requests, responses, diagnostics,
         new ChildRecords<>(board, documents.invalidReplies()),
         new ChildRecords<>(board, documents.workFailures()));

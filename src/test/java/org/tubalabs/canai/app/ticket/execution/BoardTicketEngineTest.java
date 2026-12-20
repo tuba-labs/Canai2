@@ -138,6 +138,10 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
+import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptDefinition;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
@@ -1647,12 +1651,17 @@ class BoardTicketEngineTest {
     final HarnessRun run = mock(HarnessRun.class);
     when(run.completion()).thenReturn(stopped);
     final RunTiming timing = new RunTiming(10, 3, 0, OptionalLong.empty(), OptionalLong.empty());
-    when(run.timing()).thenReturn(Optional.of(timing));
+    final List<ActivityInterval> intervals = List.of(
+        new ActivityInterval(0, 7, AgentActivity.RESEARCHING, Source.REPORTED),
+        new ActivityInterval(7, 10, AgentActivity.RUNNING_TESTS, Source.MEASURED));
+    when(run.measurement()).thenReturn(Optional.of(new RunMeasurement(timing, intervals)));
     when(harness.start(any())).thenReturn(run);
     when(harness.runTimeout()).thenReturn(Duration.ofMillis(10));
     run(next(""));
     verify(run).cancel();
     assertThat(diagnostic(store, ticket).code()).isEqualTo("HARNESS_TIMEOUT");
+    assertThat(store.display().activities().list(ticket)).extracting(row -> row.interval())
+        .containsExactlyInAnyOrderElementsOf(intervals);
     assertThat(store.prompts().history(ticket).getFirst().response().orElseThrow().timing())
         .contains(timing);
     assertThat(store.leases().current(ticket)).isEmpty();

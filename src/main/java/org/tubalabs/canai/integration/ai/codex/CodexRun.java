@@ -16,6 +16,8 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
@@ -24,7 +26,7 @@ final class CodexRun implements HarnessRun {
   private final CodexProgress progress;
   private final CompletionStage<HarnessResult> completion;
   private final CodexTiming timing;
-  private volatile RunTiming measured;
+  private volatile RunMeasurement measured;
   private CompletableFuture<Void> stopping;
 
   CodexRun(Process process, CodexRunFiles files, ObjectMapper json, CodexTiming timing,
@@ -42,8 +44,7 @@ final class CodexRun implements HarnessRun {
           try {
             log.join();
           } finally {
-            measured = exited.exitValue() == 0
-                ? timing.completed(elapsed) : timing.snapshot(elapsed);
+            measured = timing.measure(elapsed, exited.exitValue() != 0);
           }
           return finish(exited.exitValue(), files, json);
         }, Thread::startVirtualThread)
@@ -62,8 +63,18 @@ final class CodexRun implements HarnessRun {
 
   @Override
   public Optional<RunTiming> timing() {
-    final RunTiming result = measured;
-    return Optional.of(result == null ? timing.snapshot(timing.elapsedMs()) : result);
+    return measurement().map(RunMeasurement::timing);
+  }
+
+  @Override
+  public Optional<RunMeasurement> measurement() {
+    final RunMeasurement result = measured;
+    return Optional.of(result == null ? timing.measure(timing.elapsedMs(), true) : result);
+  }
+
+  @Override
+  public Optional<LiveActivity> activity() {
+    return child.isAlive() ? timing.current() : Optional.empty();
   }
 
   @Override

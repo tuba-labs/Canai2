@@ -74,7 +74,7 @@ final class CodexOutput {
       }
       timing.command(event, time);
       if (terminated && line.size() <= MAX_PROGRESS_EVENT) {
-        progress.accept(event, json);
+        progress.accept(event, json, timing, time);
       }
     } catch (final IOException ignored) {
       // Malformed diagnostics are still available in stdout.jsonl.

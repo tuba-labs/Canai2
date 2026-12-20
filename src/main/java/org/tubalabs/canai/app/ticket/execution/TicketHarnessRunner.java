@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -28,7 +29,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
-import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
@@ -48,7 +50,8 @@ public class TicketHarnessRunner {
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
       throws IOException {
     return run(board, prompt, request, access, boards.checkoutDirectory(board),
-        (response, failure) -> record.accept(response), (process, timeout) -> {}, updates);
+        (response, failure, intervals) -> record.accept(response), (process, timeout) -> {},
+        updates);
   }
 
   PromptReply run(TicketExecution execution, RenderedPrompt prompt, TicketPromptRequestDbo request,
@@ -59,8 +62,9 @@ public class TicketHarnessRunner {
     Optional<String> video = Optional.empty();
     try {
       final PromptReply reply = run(execution.board(), prompt, request, access, workspace,
-          (response, failure) -> execution.record(response,
-              failure.map(reason -> reason.diagnostic(attempt))), execution::track, update -> {});
+          (response, failure, intervals) -> execution.record(response,
+              failure.map(reason -> reason.diagnostic(attempt)), intervals),
+          execution::track, update -> {});
       if (reply instanceof PromptReply.Implementation work) {
         video = work.report().flatMap(ImplementationReport::video);
       }
@@ -74,16 +78,21 @@ public class TicketHarnessRunner {
     }
   }
 
+  @FunctionalInterface
+  private interface Recorder {
+    void accept(TicketPromptResponseDbo response, Optional<HarnessFailure> failure,
+        List<ActivityInterval> intervals);
+  }
+
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
-      Access access, Path workspace,
-      BiConsumer<TicketPromptResponseDbo, Optional<HarnessFailure>> record,
+      Access access, Path workspace, Recorder record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates) {
     if ((request.type() == PromptType.REPAIR || request.type().maintenance())
         && access != Access.READ_ONLY) {
       throw new AgentException("Repairs and maintenance require a read-only harness.");
     }
     final HarnessResult result;
-    Optional<RunTiming> timing = Optional.empty();
+    Optional<RunMeasurement> measurement = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
     Duration timeout = Duration.ZERO;
     try {
@@ -109,14 +118,15 @@ public class TicketHarnessRunner {
         throw e;
       } finally {
         progress.stop(board.id(), request, run);
-        timing = run.timing();
+        measurement = RunMeasurement.read(run);
       }
     } catch (final AgentException e) {
       if (!Thread.currentThread().isInterrupted()) {
         final HarnessFailure failure = phase.details(e, timeout);
         final TicketPromptResponseDbo response = failed(request, failure.observed())
-            .toBuilder().timing(timing).build();
-        record.accept(response, Optional.of(failure));
+            .toBuilder().timing(measurement.map(RunMeasurement::timing)).build();
+        record.accept(response, Optional.of(failure),
+            measurement.map(RunMeasurement::intervals).orElseGet(List::of));
       }
       throw e;
     }
@@ -127,7 +137,8 @@ public class TicketHarnessRunner {
     sessions.record(board.id(), request, result);
     record.accept(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         message, OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
-        result.threadId().map(UUID::toString), timing), Optional.empty());
+        result.threadId().map(UUID::toString), measurement.map(RunMeasurement::timing)),
+        Optional.empty(), measurement.map(RunMeasurement::intervals).orElseGet(List::of));
     return prompt.validateReply(message);
   }
 

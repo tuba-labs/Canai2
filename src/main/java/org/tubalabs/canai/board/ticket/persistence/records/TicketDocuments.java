@@ -11,6 +11,8 @@ import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
+import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
@@ -42,7 +44,7 @@ public class TicketDocuments {
         checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
-        promptResponses(),
+        promptResponses(), ticketActivities(), manualHooks(),
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), ticketTimes(),
         ticketTransitions(), cancellations(), interviewQuestions(), blockerMessages());
   }
@@ -165,6 +167,16 @@ public class TicketDocuments {
   public TicketDocument<TicketWorkFailureDbo> workFailures() {
     return new TicketDocument<>(TicketWorkFailureDbo.class, "prompts", "work_failure.yml",
         Map.of("explanation", "work_failure.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketActivityDbo> ticketActivities() {
+    return new TicketDocument<>(TicketActivityDbo.class, "activities");
+  }
+
+  @Bean
+  public TicketDocument<ManualHookDbo> manualHooks() {
+    return new TicketDocument<>(ManualHookDbo.class, "manualHooks");
   }
 
   @Bean

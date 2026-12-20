@@ -28,7 +28,18 @@ public record FilePromptDiagnostics(ChildRecords<TicketDiagnosticDbo> records) {
       Optional<T> previous, UUID exchange, Optional<TicketDiagnosticDbo> diagnostic,
       boolean blocked)
       throws IOException {
-    if (diagnostic.isEmpty() && !blocked) {
+    return update(dir, children, value, previous, exchange, diagnostic, blocked, Optional.empty());
+  }
+
+  @FunctionalInterface
+  interface Evidence {
+    void stage(TicketWrite write) throws IOException;
+  }
+
+  <T extends TicketChild> T update(Path dir, ChildRecords<T> children, T value,
+      Optional<T> previous, UUID exchange, Optional<TicketDiagnosticDbo> diagnostic,
+      boolean blocked, Optional<Evidence> evidence) throws IOException {
+    if (diagnostic.isEmpty() && !blocked && evidence.isEmpty()) {
       return children.update(dir, value, previous);
     }
     final Optional<TicketDiagnosticDbo> existing = find(value.ticketId(), exchange);
@@ -37,6 +48,9 @@ public record FilePromptDiagnostics(ChildRecords<TicketDiagnosticDbo> records) {
     }
     try (final TicketWrite write = records.board().writes().begin(value.ticketId(), dir)) {
       children.stage(write, value, previous);
+      if (evidence.isPresent()) {
+        evidence.orElseThrow().stage(write);
+      }
       if (blocked) {
         final TicketMetadata ticket = records.board().metadata(dir);
         records.board().timeLog().stage(write, ticket.id(), ticket.version(), records.board().now(),

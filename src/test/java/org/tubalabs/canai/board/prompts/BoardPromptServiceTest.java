@@ -212,7 +212,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         default -> ticket.id().value();
       };
       assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().schema()));
-      assertThat(text.contains("{\"progress\":55}")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("\"activity\":\"coding\"")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("even at the same percentage")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("Checking existing goals"))
           .isEqualTo(type == PromptType.TICKET_REWRITE);
       assertThatThrownBy(() -> rendered.validateReply("{\"progress\":55}"))

@@ -34,6 +34,10 @@ function progressTitle(bar, now) {
 }
 
 export function updateProgressTitles(board, now = Date.now()) {
+  for (const label of board.querySelectorAll("[data-activity-start-ms]")) {
+    const elapsed = duration(Math.max(0, now - Number(label.dataset.activityStartMs)));
+    if (label.textContent !== elapsed) label.textContent = elapsed;
+  }
   for (const bar of board.querySelectorAll("progress[data-step-start-ms]")) {
     const title = progressTitle(bar, now);
     if (bar.title !== title) bar.title = title;

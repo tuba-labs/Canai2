@@ -32,6 +32,8 @@ import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -100,10 +102,17 @@ class TicketStageHooksIT {
         createSettings(runtime, boards, new HarnessRegistry(List.of())), runtime,
         hookProblems(runtime));
 
-    assertThat(hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, ticket.version(), checkout,
+    final TicketDbo arrived = tickets.tickets().saveTicket(
+        ticket.toBuilder().status(TicketStatus.TEST).ready(false).build());
+    assertThat(hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, arrived.version(), checkout,
         PromptWork.empty())).isEqualTo(TicketStageHooks.Outcome.SUCCEEDED);
-    assertThat(hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, ticket.version(), checkout,
+    assertThat(hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST, arrived.version(), checkout,
         PromptWork.empty())).isEqualTo(TicketStageHooks.Outcome.SKIPPED);
+    assertThat(tickets.manualHooks().list(ticket.id())).singleElement().satisfies(timing -> {
+      assertThat(timing.id()).isEqualTo(tickets.timeLog().history(ticket.id()).getLast().id());
+      assertThat(timing.outcome()).isEqualTo(ManualHookDbo.Outcome.SUCCEEDED);
+      assertThat(timing.started().orElseThrow()).isBeforeOrEqualTo(timing.finished().orElseThrow());
+    });
     assertThat(Files.readAllLines(checkout.resolve("requests.txt"))).containsExactly("queued");
     assertThat(hookProblems(runtime).list(board)).isEmpty();
   }
