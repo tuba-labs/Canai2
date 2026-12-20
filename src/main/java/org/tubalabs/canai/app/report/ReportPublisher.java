@@ -8,6 +8,12 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 public interface ReportPublisher {
+  default void initialize(BoardBaseDbo board, boolean hasPosts) throws IOException {
+  }
+
+  default void requestBuild(BoardBaseDbo board) throws IOException {
+  }
+
   /** Return the permanent article URL only after the destination confirms publication. */
   URI publish(BoardBaseDbo board, ReportSnapshot snapshot) throws IOException;
 

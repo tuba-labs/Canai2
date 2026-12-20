@@ -77,6 +77,36 @@ class BoardSettingsManagerTest {
   }
 
   @Test
+  void keepsLegacyPublishingUntilExplicitOptInAndValidatesPublicDirectory() throws IOException {
+    final BoardBaseDbo board = board("first").toBuilder()
+        .gitPath("https://github.com/team/project.git").build();
+    final Path checkout = Files.createDirectories(boards.checkoutDirectory(board));
+    assertThat(settings.blog(board).integrated()).isTrue();
+    Files.writeString(checkout.resolveSibling("blog-settings.yml"), """
+        repository: https://github.com/team/project.git
+        publish: true
+        details: false
+        """);
+    settings.savePublishing(board, false, true);
+    settings.savePublishing(board, true, true);
+    assertThat(settings.blog(board).integrated()).isFalse();
+    for (final String invalid : List.of("http://test.org", "https://example.org/../",
+        "https://127.0.0.1", "https://user@example.org", "https://example.org/#frag")) {
+      assertThatThrownBy(() ->
+          settings.savePublishing(board, true, true, true, Optional.of(invalid)))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThat(settings.blog(board).integrated()).isFalse();
+    settings.savePublishing(board, true, true, true, Optional.of("https://example.org/updates"));
+    settings.savePublishing(board, false, true);
+    settings.savePublishing(board, true, true);
+    assertThat(settings.blog(board).integrated()).isTrue();
+    assertThat(settings.blog(board).publicUrl()).contains("https://example.org/updates/");
+    assertThatThrownBy(() -> settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("canai-blog")).build())).hasMessageContaining("canai-blog");
+  }
+
+  @Test
   void publishingDoesNotCreateOrRewriteCheckoutSettings() throws IOException {
     final BoardBaseDbo board = board("first").toBuilder()
         .gitPath("git@github.com:team/project.git").build();

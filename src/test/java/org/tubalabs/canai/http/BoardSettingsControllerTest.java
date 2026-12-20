@@ -824,6 +824,12 @@ class BoardSettingsControllerTest {
         "<h1>Publishing &amp; notifications</h1>", "Development blog", publishing,
         "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
         "Save publishing settings", "Notification destinations", "Save destination");
+    assertThat(page.getResponse().getContentAsString()).contains("Create default homepage",
+        "canai-blog", "Workflows", "publicUrl", "homepage.zip");
+    mvc.perform(submit(page, path + "/homepage")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enable integrated publishing")));
+    mvc.perform(get(path + "/homepage.zip")).andExpect(status().isOk())
+        .andExpect(content().contentType("application/zip"));
     final UUID id = UUID.randomUUID();
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
             .param("name", "News").param("provider", "Simulation").param("withdrawal", "on")

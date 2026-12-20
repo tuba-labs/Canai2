@@ -1538,7 +1538,12 @@ h1 {
 .notification-settings .settings-actions { flex-wrap: wrap; gap: .5rem; }
 .notification-settings .settings-editor { border-top: 1px solid var(--line); }
 .publishing-warning { margin-block: .5rem; font-size: .9rem; }
-#publishing-help p + p { margin-top: .35rem; }
+#publishing-help p + p, #homepage-help p + p { margin-top: .35rem; }
+#publishing [hidden], #homepage[hidden] { display: none; }
+#homepage { margin-top: .6rem; padding-top: .55rem; border-top: 1px solid var(--divider); }
+#homepage .work-actions { align-items: center; font-size: .93rem; }
+#homepage button:disabled { opacity: .6; cursor: default; }
+#homepage-status:not(:empty) { margin-top: .5rem; font-size: .93rem; }
 #publishing .settings-actions { align-items: center; border: 0; padding-bottom: .25rem; }
 #publishing-status { color: var(--green); font-size: .93rem; }
 .notification-settings textarea { display: block; resize: vertical; font-size: .93rem; }

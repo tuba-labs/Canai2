@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -41,6 +42,7 @@ import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.report.video.VideoDelivery;
 import org.tubalabs.canai.app.report.video.YouTubeSettings;
 import org.tubalabs.canai.app.report.video.webm.VideoFixture;
+import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -62,6 +64,10 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.git.PagesBranch;
+import org.tubalabs.canai.integration.git.PagesBranch.Target;
+import org.tubalabs.canai.integration.github.GitHubAppException;
+import org.tubalabs.canai.integration.github.WebsiteRepository;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Channel;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Progress;
@@ -82,6 +88,8 @@ class ReportDeliveryTest {
   private final List<ReportSnapshot> posts = new ArrayList<>();
   private final BlogRenderer renderer = new BlogRenderer();
   private ReportDelivery delivery;
+  private final BoardTicketManager tickets = mock(BoardTicketManager.class);
+  private final BoardPromptManager prompts = mock(BoardPromptManager.class);
   private TicketGitRepoStorage store;
   private TicketDbo ticket;
   private UUID goal;
@@ -93,8 +101,6 @@ class ReportDeliveryTest {
 
   @BeforeEach
   void setup() throws IOException {
-    final BoardTicketManager tickets = mock(BoardTicketManager.class);
-    final BoardPromptManager prompts = mock(BoardPromptManager.class);
     final PromptContracts contracts = new PromptContracts();
     when(prompts.validateSaved(any(TicketPromptRequestDbo.class), anyString())).thenAnswer(call ->
         contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(), List.of())
@@ -128,6 +134,8 @@ class ReportDeliveryTest {
   }
 
   private void configure(boolean enabled, boolean details) throws IOException {
+    when(settings.blog(BOARD)).thenReturn(
+        new BlogSettingsDbo(BOARD.gitPath(), enabled, details, false, Optional.empty()));
     when(settings.boardOverrides(BOARD)).thenReturn(BoardSettingsDbo.builder()
         .publishBlog(enabled).includeBlogDetails(details).build());
   }
@@ -184,7 +192,69 @@ class ReportDeliveryTest {
   }
 
   @Test
+  void initializesBeforeTestingAndRetriesOnlyTheBuildAfterPublication() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final PagesBranch git = mock(PagesBranch.class);
+    final WebsiteRepository website = mock(WebsiteRepository.class);
+    final GitHubPagesPublisher publisher =
+        new GitHubPagesPublisher(boards, settings, git, renderer, website);
+    final BlogPublishing publishing = new BlogPublishing(boards, settings,
+        new ReportDelivery(tickets, settings, new ReportAssembler(prompts), publisher,
+            event -> events.add((ReportPublished) event)));
+    final String base = "https://news.example.org/updates/";
+    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
+        true, Optional.of(base)));
+    when(git.pendingBuild(any())).thenReturn(Optional.of("initial"))
+        .thenReturn(Optional.of("article")).thenReturn(Optional.of("article"))
+        .thenReturn(Optional.empty());
+    doThrow(new GitHubAppException("offline")).doNothing()
+        .when(website).requestBuild(any(), eq("article"));
+    publishing.deliver(BOARD);
+    verify(git).initialize(any(), any(), any(), eq(false));
+    verify(website).requestBuild(any(), eq("initial"));
+    assertThat(html(renderer.empty(), "index.html")).contains("No updates yet");
+    assertThat(events).isEmpty();
+
+    ticket = submit(ticket, "First post");
+    assertThatThrownBy(() -> publishing.deliver(BOARD)).isInstanceOf(WebsiteBuildException.class);
+    assertThat(publishing.status(BOARD)).contains("published", "unconfirmed");
+    publishing.deliver(BOARD);
+    publishing.deliver(BOARD);
+    assertThat(publishing.status(BOARD)).contains("accepted", "Check GitHub Actions");
+    verify(git).publish(any(), any(), eq(Target.INTEGRATED), any(), any());
+    verify(website, times(2)).requestBuild(any(), eq("article"));
+    verify(git).requested(any(), eq("article"));
+    assertThat(events).hasSize(1);
+    assertThat(events.getFirst().articleUrl()).isEqualTo(URI.create(base + ticket.id() + ".html"));
+    assertThat(events.getFirst().screenshot())
+        .contains(URI.create(base + ticket.id() + "-1-0.png"));
+  }
+
+  @Test
+  void standalonePublishesAtOriginalUrlWithoutSetupOrDispatch() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final PagesBranch git = mock(PagesBranch.class);
+    final WebsiteRepository website = mock(WebsiteRepository.class);
+    final GitHubPagesPublisher publisher =
+        new GitHubPagesPublisher(boards, settings, git, renderer, website);
+    final ReportDelivery standalone = new ReportDelivery(tickets, settings,
+        new ReportAssembler(prompts), publisher, event -> events.add((ReportPublished) event));
+    standalone.deliver(BOARD);
+    ticket = submit(ticket, "First post");
+    standalone.deliver(BOARD);
+    verify(git).publish(any(), any(), eq(Target.STANDALONE), any(), any());
+    verify(git, times(0)).initialize(any(), any(), any(), eq(false));
+    verify(website, times(0)).requestBuild(any(), any());
+    assertThat(events.getFirst().articleUrl())
+        .hasToString("https://team.github.io/app/" + ticket.id() + ".html");
+  }
+
+  @Test
   void linksLateVideosToTheirOwnIterationsWithoutReannouncing() throws Exception {
+    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
+        true, Optional.of("https://project.example.org/devblog/")));
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(root.resolve("checkout"));
     Files.writeString(root.resolve("youtube-client.yml"), """
@@ -239,9 +309,9 @@ class ReportDeliveryTest {
     delivery.deliver(BOARD);
     assertThat(new ReportJournal(store.checkout(), BOARD).pending()).hasSize(3);
     assertThat(metadata).containsExactly(new Upload("Using filters",
-        "Demo 1\n\nhttps://team.github.io/app/" + article, "unlisted", false, true),
+        "Demo 1\n\nhttps://project.example.org/devblog/" + article, "unlisted", false, true),
         new Upload("Clearing filters",
-            "Demo 2\n\nhttps://team.github.io/app/" + article, "unlisted", false, true));
+            "Demo 2\n\nhttps://project.example.org/devblog/" + article, "unlisted", false, true));
     verify(api, times(2)).send(any(), any(), any(), anyInt());
     assertThat(events).extracting(ReportPublished::status)
         .containsExactly(Status.TESTING, Status.RESUBMITTED, Status.APPROVED);

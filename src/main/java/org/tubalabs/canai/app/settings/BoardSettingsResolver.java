@@ -44,15 +44,15 @@ class BoardSettingsResolver {
     validateScheduling(settings);
     settings.branches();
     if (settings.publishBlog()) {
-      validateBlogBranches(settings);
+      validateBlogBranches(settings, "gh-pages");
     }
     engines.validate(settings, requireHarness);
   }
 
-  static void validateBlogBranches(BoardSettingsDbo settings) {
-    if (settings.testingBranch().filter("gh-pages"::equalsIgnoreCase).isPresent()
-        || settings.deploymentBranch().filter("gh-pages"::equalsIgnoreCase).isPresent()) {
-      throw new IllegalArgumentException("Reserve gh-pages for the development blog. "
+  static void validateBlogBranches(BoardSettingsDbo settings, String branch) {
+    if (settings.testingBranch().filter(branch::equalsIgnoreCase).isPresent()
+        || settings.deploymentBranch().filter(branch::equalsIgnoreCase).isPresent()) {
+      throw new IllegalArgumentException("Reserve " + branch + " for the development blog. "
           + "Choose other testing and deployment branches in Board settings.");
     }
   }

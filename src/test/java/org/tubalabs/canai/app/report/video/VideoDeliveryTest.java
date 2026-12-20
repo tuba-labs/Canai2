@@ -27,6 +27,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.report.video.webm.VideoFixture;
 import org.tubalabs.canai.app.report.video.webm.WebmRecording;
+import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -81,7 +82,8 @@ class VideoDeliveryTest {
   }
 
   private void testing(boolean blog) {
-    capture.testing(ID, 1, exchange, blog);
+    capture.testing(ID, 1, exchange,
+        new BlogSettingsDbo(BOARD.gitPath(), blog, false, false, Optional.empty()));
   }
 
   private void retry() throws IOException {

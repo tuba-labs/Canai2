@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.report.site;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.core.io.ClassPathResource;
@@ -23,20 +24,31 @@ public final class BlogRenderer {
     engine.setTemplateResolver(resolver);
   }
 
-  public Map<String, byte[]> render(ReportSnapshot report) throws IOException {
+  public Map<String, byte[]> empty() throws IOException {
+    return index(List.of());
+  }
+
+  private Map<String, byte[]> index(List<ReportSnapshot.Article> articles) throws IOException {
     final Map<String, byte[]> files = new LinkedHashMap<>();
+    final Context context = new Context(Locale.ENGLISH);
+    context.setVariable("fmt", new BlogFormat());
+    context.setVariable("index", articles);
+    files.put(".nojekyll", new byte[0]);
+    files.put("blog.css", new ClassPathResource("blog/blog.css").getContentAsByteArray());
+    files.put("index.html", page(context, "index", "Development log"));
+    return files;
+  }
+
+  public Map<String, byte[]> render(ReportSnapshot report) throws IOException {
+    final Map<String, byte[]> files = index(report.index());
     final String id = report.article().ticket().value();
     final Context context = new Context(Locale.ENGLISH);
     context.setVariable("fmt", new BlogFormat());
     context.setVariable("article", report.article());
-    context.setVariable("index", report.index());
     context.setVariable("iterations", report.iterations());
     context.setVariable("details", report.details().orElse(null));
     context.setVariable("id", id);
     context.setVariable("revision", report.revision());
-    files.put(".nojekyll", new byte[0]);
-    files.put("blog.css", new ClassPathResource("blog/blog.css").getContentAsByteArray());
-    files.put("index.html", page(context, "index", "Development log"));
     files.put(id + ".html", page(context, "article", report.article().title()));
     if (report.details().isPresent()) {
       context.setVariable("total", report.details().orElseThrow().runs().stream()

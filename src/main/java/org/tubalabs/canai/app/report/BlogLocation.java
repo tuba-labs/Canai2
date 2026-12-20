@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.UUID;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 
@@ -19,10 +20,18 @@ public final class BlogLocation {
     return checkout.resolveSibling(".blog-" + repository);
   }
 
-  public static URI url(BoardBaseDbo board, TicketId ticket) {
-    final GitHubRepository repo = GitHubRepository.fromCloneUrl(board.gitPath()).orElseThrow();
+  public static URI url(BlogSettingsDbo settings, TicketId ticket) {
+    return base(settings).resolve(ticket + ".html");
+  }
+
+  public static URI base(BlogSettingsDbo settings) {
+    if (settings.publicUrl().isPresent()) {
+      return URI.create(settings.publicUrl().get());
+    }
+    final GitHubRepository repo = GitHubRepository.fromCloneUrl(settings.repository())
+        .orElseThrow();
     final String host = repo.owner().toLowerCase(Locale.ROOT) + ".github.io";
     final String path = host.equalsIgnoreCase(repo.name()) ? "" : repo.name() + "/";
-    return URI.create("https://" + host + "/" + path + ticket + ".html");
+    return URI.create("https://" + host + "/" + path + (settings.integrated() ? "devblog/" : ""));
   }
 }

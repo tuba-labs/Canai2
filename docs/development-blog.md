@@ -6,11 +6,102 @@ select **Publish on GitHub Pages** for a registered GitHub project and choose
 stores these choices locally, bound to the repository URL. A cloned source
 checkout cannot enable public publishing.
 
-Reserve `gh-pages` for this blog. The configured Git identity needs permission
-to create and update that branch. Canai creates an independent history on first
-publication. In the repository's Pages settings, select branch deployment from
-the root of `gh-pages`. Canai leaves host configuration to the repository owner.
-Events use the default GitHub Pages URL. Custom domains are outside this version.
+## Set up a new blog
+
+Allow the publishing identity to create and update `canai-blog`. Keep testing
+and deployment branches separate. The next publishing check creates an
+independent branch with an empty development log, even before the first ticket.
+Saving alone leaves your project files and workflows unchanged. Refresh the
+settings page to see delivery status.
+
+For a project site, leave **Public blog URL** blank to use
+`https://OWNER.github.io/REPOSITORY/devblog/`. An owner site named
+`OWNER.github.io` uses `https://OWNER.github.io/devblog/`. For a different
+domain or path, enter the public HTTPS directory, such as
+`https://example.org/news/`. Use a public DNS name without a port, credentials,
+query or fragment. Serve article files directly there. This setting changes
+links in new announcements, screenshots and video descriptions. It does
+not move files, change DNS or rewrite already queued messages or recordings.
+
+### Use the optional homepage
+
+1. Enable Actions. In GitHub **Settings → Pages**, choose **GitHub Actions**
+   as the source. Review any environment approval rules for `github-pages`.
+   The [Pages workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+   deploys the entire site. If another workflow already does this, use the
+   existing-site instructions below.
+2. In **Development blog**, choose **Create default homepage**. This one-time
+   action requests **Contents** and **Workflows** write access through the
+   GitHub App. Approve those permissions for the installation. The action
+   adds `website/` and `.github/workflows/canai-pages.yml` together in one
+   commit on the repository's default branch. Repeating it leaves edits
+   alone. An existing conflicting path stops installation.
+3. If the branch is protected, the App lacks access or the repository tree
+   is too large to check, choose **Download setup files**. Inspect the ZIP
+   in a fresh directory, including the hidden `.github` folder. Add the
+   reviewed files on a topic branch and open a pull request into the default
+   branch. Preserve existing files and deployment rules.
+4. Edit the introduction in `website/index.html` and the design in
+   `website/style.css`. Copy the homepage to `website/getting-started.html`
+   to add a page. Keep the `<!-- navigation -->` comment. The build generates
+   menu links from flat HTML filenames, including on article and details pages.
+   Use ASCII letters, digits, underscores and hyphens. Only those HTML and CSS
+   files and the generated blog are included. Push changes to the default
+   branch to rebuild, or run **Project website** manually in GitHub Actions.
+5. To preview, check out `canai-blog` separately beside the project as
+   `../blog-checkout`. From the project root run
+   `node website/build.mjs ../blog-checkout ../preview` with Node 20 or later.
+   Choose a fresh output directory on every run. Serve it locally with
+   `python -m http.server --bind 127.0.0.1 --directory ../preview 8000`
+   and visit `http://127.0.0.1:8000/`.
+
+### Integrate an existing site
+
+Skip homepage creation. Keep your deployment workflow and add the
+[repository_dispatch event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#repository_dispatch)
+to its triggers on the default branch. Preserve your existing triggers.
+
+```yaml
+on:
+  repository_dispatch:
+    types: [canai-blog]
+```
+
+After building the main site, check out `refs/heads/canai-blog` in a
+separate directory. For example, if `public` is your build output, insert
+these steps before uploading it. Reserve a fresh destination for the blog.
+
+```yaml
+- uses: actions/checkout@v6
+  with:
+    ref: refs/heads/canai-blog
+    path: generated-blog
+    persist-credentials: false
+- name: Include the latest log
+  run: |
+    mkdir public/devblog
+    cd generated-blog
+    git archive HEAD | tar -x -C ../public/devblog
+```
+
+Link to that directory from your site. Keep all relative paths and the
+`canai-revision` meta tag near the start of article files. For a different
+output path, update **Public blog URL** too. A custom build can also consume
+the branch from another host. Build the latest confirmed branch on each
+trigger so retries are harmless. The event includes `client_payload.sha`
+for diagnostics. A first dispatch can precede workflow installation.
+Run the build once after setup.
+
+### Existing standalone sites
+
+Existing registrations stay on `gh-pages` with their original article URLs,
+including across disable and re-enable. Keep branch deployment from its root
+for standalone use. To opt in, first finish any pending standalone delivery.
+Select **Switch to integrated publishing** and save. This one-way choice
+seeds `canai-blog` with the last confirmed generated tree and retains the
+local journal, dates and disclosure choices. The old branch remains intact.
+Plan redirects or copies for old links before changing the Pages source.
+Future changes go only to the integrated branch.
 
 ## What becomes public
 
@@ -51,8 +142,22 @@ receipts and the isolated site repository. After a delivery failure, check the
 application log, repository access and branch state. Delivery retries after
 one minute. An unexpected remote head stops publication until the local
 publishing history and remote are reconciled. Preserve both histories.
-A confirmed branch update emits a Spring `ReportPublished` event. The hosting
-service may still be building the site when that event arrives.
+A confirmed article update emits a Spring `ReportPublished` event. For
+integrated sites Canai requests a build after confirmed branch changes,
+including initial setup and video updates. Publishing and
+[dispatch](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)
+use **Contents** write access only. Dispatch needs the GitHub App configured
+and installed on this repository even if Git pushes use SSH.
+
+**Build request accepted** means GitHub acknowledged the event. Check
+**Actions → Project website** or your own workflow for the actual build
+and deployment. If no run appears, check the default branch, event type,
+Actions permissions and Pages source. A failed workflow can be rerun there.
+If the request itself fails, Canai retries after one minute using the
+confirmed commit without republishing the article. A lost acknowledgement
+can cause another build. Pending notifications wait until the public HTTPS
+URL serves the requested revision or a newer one. Redirects, private
+addresses and stale deployments can keep notifications pending.
 
 ## Optional YouTube recordings
 

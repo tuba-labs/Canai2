@@ -60,23 +60,49 @@ public class BoardSettingsManager {
   /** Save general settings without changing the registration's publishing consent. */
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
     synchronized (branchLock(board)) {
+      final Optional<BlogSettingsDbo> active = store.blog(board).filter(BlogSettingsDbo::publish);
       final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings).toBuilder()
-          .publishBlog(store.blog(board).map(BlogSettingsDbo::publish).orElse(false)).build();
+          .publishBlog(active.isPresent()).build();
+      if (active.filter(BlogSettingsDbo::integrated).isPresent()) {
+        BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
+      }
       resolver.validate(overrides, false);
       store.saveBoard(board, overrides);
     }
   }
 
+  public BlogSettingsDbo blog(BoardBaseDbo board) throws IOException {
+    return store.readBlog(board).orElseGet(() ->
+        new BlogSettingsDbo(board.gitPath(), false, false, true, Optional.empty()));
+  }
+
   public void savePublishing(BoardBaseDbo board, boolean publish, boolean details)
       throws IOException {
+    savePublishing(board, publish, details, false, Optional.empty());
+  }
+
+  public void savePublishing(BoardBaseDbo board, boolean publish, boolean details,
+      boolean integrate, Optional<String> publicUrl) throws IOException {
     synchronized (branchLock(board)) {
+      final BlogSettingsDbo saved = blog(board);
+      final boolean integrated = saved.integrated() || integrate;
       if (publish) {
         if (board.gitPath() == null || GitHubRepository.fromCloneUrl(board.gitPath()).isEmpty()) {
           throw new IllegalArgumentException("Publishing requires a registered GitHub repository.");
         }
-        BoardSettingsResolver.validateBlogBranches(boardOverrides(board));
+        final BoardSettingsDbo branches = boardOverrides(board);
+        BoardSettingsResolver.validateBlogBranches(branches, "gh-pages");
+        if (integrated) {
+          BoardSettingsResolver.validateBlogBranches(branches, "canai-blog");
+        }
       }
-      store.saveBlog(board, new BlogSettingsDbo(board.gitPath(), publish, details));
+      final Optional<String> url = publicUrl.or(saved::publicUrl).map(String::strip)
+          .filter(value -> !value.isEmpty()).map(PublicBlogUrl::normalize);
+      if (!integrated && url.isPresent()) {
+        throw new IllegalArgumentException("Switch to integrated publishing for a custom URL.");
+      }
+      store.saveBlog(board, saved.toBuilder().publish(publish).details(details)
+          .integrated(integrated).publicUrl(url).build());
     }
   }
 

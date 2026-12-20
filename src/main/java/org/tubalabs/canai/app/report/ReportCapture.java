@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.report.ReportSnapshot.Goal;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
 import org.tubalabs.canai.app.report.video.VideoCapture;
+import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -35,12 +36,12 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
         .flatMap(TicketMergeDbo::reportExchange);
     try {
       if (exchange.isPresent()) {
-        final boolean blog = settings.boardOverrides(board).publishBlog();
+        final BlogSettingsDbo blog = settings.blog(board);
         if (ticket.status() == TicketStatus.TEST) {
           new VideoCapture(board, store.checkout()).testing(id, ticket.responseVersion(),
               exchange.get(), blog);
         }
-        if (blog) {
+        if (blog.publish()) {
           capture(ticket, exchange.get());
         }
       }

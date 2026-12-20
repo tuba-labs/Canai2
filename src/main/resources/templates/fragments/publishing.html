@@ -17,9 +17,35 @@
         <div class="settings-note" id="publishing-help">
           <p>From manual testing onward, ticket IDs, titles, reports, screenshots, goals and
             results become public. Turning this off stops new posts and updates. Existing posts stay online.</p>
-          <p>Use a dedicated <code>gh-pages</code> branch for this GitHub repository.
-            Select its root in GitHub Pages.</p>
+          <p id="integrated-help" th:hidden="${!blog.integrated}">Saving starts a development log on
+            <code>canai-blog</code>. Your homepage stays untouched. Allow Contents write access.
+            Website build requests also need the GitHub App installed on this repository.</p>
+          <p id="standalone-help" th:hidden="${blog.integrated}">Standalone publishing uses
+            the root of <code>gh-pages</code>. Keep that branch selected in GitHub Pages.</p>
         </div>
+      </div>
+    </div>
+    <div class="settings-row" id="integration-choice" th:unless="${blog.integrated}">
+      <span class="settings-label">Website integration</span>
+      <div class="settings-control">
+        <label class="settings-toggle">
+          <input type="checkbox" name="integrate" value="true">
+          Switch to integrated publishing
+        </label>
+        <p class="settings-note">One-way change. Copies existing posts to <code>canai-blog</code>
+          and leaves <code>gh-pages</code> unchanged. Configure your build and preserve old links
+          before changing Pages deployment.</p>
+      </div>
+    </div>
+    <div class="settings-row" id="blog-location" th:hidden="${!blog.integrated}">
+      <label class="settings-label" for="publicUrl">Public blog URL</label>
+      <div class="settings-control">
+        <input type="url" id="publicUrl" name="publicUrl" maxlength="1024"
+               th:value="${blog.publicUrl.orElse('')}" placeholder="https://example.org/devblog/"
+               aria-describedby="blog-url-help">
+        <p class="settings-note" id="blog-url-help">Leave blank for the project's GitHub Pages
+          URL under <code>/devblog/</code>. For your own site, enter its HTTPS blog directory.
+          New announcements and video descriptions use this address.</p>
       </div>
     </div>
     <div class="settings-row">
@@ -48,7 +74,37 @@
       <span role="status" id="publishing-status"></span>
       <button class="primary-action" type="submit">Save publishing settings</button>
     </div>
+    <div class="settings-row" id="blog-delivery" th:hidden="${!blog.publish}">
+      <span class="settings-label">Delivery</span>
+      <p class="settings-control settings-note" role="status" th:text="${blogStatus}"></p>
+    </div>
     <script type="module" th:src="@{/publishing.js}"></script>
+  </form>
+  <form id="homepage" method="post" th:if="${publishing != null}" th:hidden="${!blog.integrated}"
+        th:action="|${path}/homepage|">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <div class="settings-row">
+      <span class="settings-label">Project homepage</span>
+      <div class="settings-control">
+        <div class="work-actions">
+          <button class="secondary-action" type="submit" th:disabled="${!blog.publish}"
+                  aria-describedby="homepage-help">Create default homepage</button>
+          <a th:href="|${path}/homepage.zip|">Download setup files</a>
+        </div>
+        <div class="settings-note" id="homepage-help">
+          <p id="homepage-enable" th:hidden="${blog.publish}">Enable publishing and save first.</p>
+          <p>One optional commit adds <code>website/</code> and a Pages workflow to the default
+            branch. Requires Contents and Workflows write access. For protected branches,
+            review the download in a pull request.</p>
+          <p>Edit <code>website/index.html</code> and <code>style.css</code>. The build script
+            adds navigation and the blog. Set GitHub Pages source to GitHub Actions.
+            This workflow deploys the entire site.</p>
+          <p>Already have a site? Skip setup. Build from <code>canai-blog</code> on
+            <code>repository_dispatch</code> events of type <code>canai-blog</code>.</p>
+        </div>
+        <p id="homepage-status" role="status" th:text="${homepageNotice}"></p>
+      </div>
+    </div>
   </form>
 </section>
 </body>
