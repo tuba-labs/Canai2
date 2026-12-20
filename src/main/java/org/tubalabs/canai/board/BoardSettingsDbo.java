@@ -14,6 +14,7 @@ public record BoardSettingsDbo(
     Optional<Integer> readOnlyParallelism,
     Optional<Integer> maxResourceLeases,
     Optional<Integer> maxFactCharacters,
+    Optional<EngineChoice> suggestedClassificationEngine,
     Optional<EngineChoice> suggestedDesignEngine,
     Optional<EngineChoice> suggestedImplementationEngine,
     Optional<EngineChoice> suggestedInvestigationEngine,
@@ -37,6 +38,8 @@ public record BoardSettingsDbo(
     if (maxFactCharacters.orElse(1) < 1) {
       throw new IllegalArgumentException("Maximum fact length must be at least one character.");
     }
+    suggestedClassificationEngine =
+        Objects.requireNonNullElse(suggestedClassificationEngine, Optional.empty());
     suggestedDesignEngine = Objects.requireNonNullElse(suggestedDesignEngine, Optional.empty());
     suggestedImplementationEngine =
         Objects.requireNonNullElse(suggestedImplementationEngine, Optional.empty());

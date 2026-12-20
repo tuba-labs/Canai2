@@ -104,6 +104,8 @@ class BoardSettingsResolver {
         .maxFactCharacters(overrides.maxFactCharacters())
         .recoveryTimeoutSeconds(
             overrides.recoveryTimeoutSeconds().or(defaults::recoveryTimeoutSeconds))
+        .suggestedClassificationEngine(BoardEngineSettings.overlay(
+            defaults.suggestedClassificationEngine(), overrides.suggestedClassificationEngine()))
         .suggestedDesignEngine(BoardEngineSettings.overlay(defaults.suggestedDesignEngine(),
             overrides.suggestedDesignEngine()))
         .suggestedImplementationEngine(BoardEngineSettings.overlay(

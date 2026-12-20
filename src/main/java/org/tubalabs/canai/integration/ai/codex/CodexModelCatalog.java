@@ -35,6 +35,10 @@ final class CodexModelCatalog {
     this.cache = directory.resolve("models_cache.json");
   }
 
+  Path home() {
+    return cache.getParent();
+  }
+
   List<AIModel> models() {
     try (final InputStream input = Files.newInputStream(cache)) {
       final JsonNode catalog = json.readTree(input);

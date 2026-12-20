@@ -27,6 +27,10 @@ public record HarnessRequest(
       throw new IllegalArgumentException(
           "Implementation outputs require a separate run directory.");
     }
+    if (operation == Operation.TEXT_ONLY && (access != Access.READ_ONLY || thread.isPresent()
+        || mcp.isPresent() || responseText.isPresent())) {
+      throw new IllegalArgumentException("Text-only turns require an isolated read-only request.");
+    }
     if (operation == Operation.COMPACT && (access != Access.READ_ONLY || !prompt.isEmpty()
         || responseText.isPresent() || thread.filter(saved -> !saved.fork()).isEmpty())) {
       throw new IllegalArgumentException("Compaction requires a read-only, resumed thread.");
@@ -87,7 +91,7 @@ public record HarnessRequest(
   }
 
   public enum Operation {
-    PROMPT, IMPLEMENTATION, COMPACT
+    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY
   }
 
   public enum Access {

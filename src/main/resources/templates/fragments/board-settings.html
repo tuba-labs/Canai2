@@ -197,6 +197,11 @@
     <section class="settings-group" aria-labelledby="suggested-engines-title">
       <h2 id="suggested-engines-title">Suggested engines</h2>
       <div th:replace="~{fragments/engine-choice :: engine(
+          'Ticket categorization', 'Categorization harness', 'classificationEngine',
+          ${defaults?.classificationEngine}, ${boardOverrides}, 'app',
+          'Choose a lightweight model to match tickets to existing categories before design and implementation.')}">
+      </div>
+      <div th:replace="~{fragments/engine-choice :: engine(
           'Design', 'Design harness', 'designEngine',
           ${defaults?.designEngine}, ${boardOverrides}, 'app',
           'Use your strongest model to plan broad changes or clarify ambiguous requirements.')}">

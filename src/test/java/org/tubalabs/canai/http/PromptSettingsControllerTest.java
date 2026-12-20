@@ -122,6 +122,11 @@ class PromptSettingsControllerTest {
 
   @Test
   void showsHelpForTheOpenPrompt(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get(APP).param("type", "TICKET_CLASSIFICATION")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("classification-v1")))
+        .andExpect(content().string(containsString("available category names")))
+        .andExpect(content().string(containsString("value=\"${classificationScope}\"")))
+        .andExpect(content().string(not(containsString("value=\"${fullTicket}\""))));
     mvc.perform(get(APP).param("type", "CATEGORY_CHECK")).andExpect(status().isOk())
         .andExpect(content().string(containsString("category-v1")))
         .andExpect(content().string(containsString("Placeholder help")))

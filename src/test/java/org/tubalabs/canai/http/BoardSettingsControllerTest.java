@@ -281,6 +281,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Write parallelism")))
         .andExpect(content().string(containsString("Read-only parallelism")))
         .andExpect(content().string(containsString("Maximum resource leases")))
+        .andExpect(content().string(containsString("Categorization harness")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Investigation harness")))
         .andExpect(content().string(containsString("Withdraw ticket harness")))
@@ -300,6 +301,9 @@ class BoardSettingsControllerTest {
             .param("recoveryTimeoutSeconds", "200")
             .param("hookTimeoutSeconds", "40")
             .param("designEngine.harness", "codex")
+            .param("classificationEngine.harness", "codex")
+            .param("classificationEngine.model", "app-classifier")
+            .param("classificationEngine.effort", "LOW")
             .param("designEngine.model", "app-design")
             .param("designEngine.effort", "LOW")
             .param("implementationEngine.harness", "codex")
@@ -320,6 +324,8 @@ class BoardSettingsControllerTest {
         .maxResourceLeases(Optional.of(2))
         .recoveryTimeoutSeconds(Optional.of(200))
         .hookTimeoutSeconds(Optional.of(40))
+        .suggestedClassificationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("app-classifier"), AIEffort.LOW)))
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(new EngineChoice("codex", null, AIEffort.HIGH)))
@@ -398,6 +404,8 @@ class BoardSettingsControllerTest {
             .param("maxResourceLeases", "7")
             .param("recoveryTimeoutSeconds", "100")
             .param("designEngine.configured", "true")
+            .param("classificationEngine.configured", "true")
+            .param("classificationEngine.model", "board-classifier")
             .param("designEngine.effort", "EXTRA_HIGH")
             .param("investigationEngine.configured", "true")
             .param("investigationEngine.model", "board-investigation")
@@ -419,6 +427,8 @@ class BoardSettingsControllerTest {
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
         .recoveryTimeoutSeconds(Optional.of(100))
+        .suggestedClassificationEngine(Optional.of(
+            new EngineChoice(new AIModel("board-classifier"), null)))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
         .suggestedInvestigationEngine(Optional.of(investigation))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
@@ -444,6 +454,8 @@ class BoardSettingsControllerTest {
         .readOnlyParallelism(defaults.readOnlyParallelism())
         .maxResourceLeases(defaults.maxResourceLeases())
         .hookTimeoutSeconds(defaults.hookTimeoutSeconds())
+        .suggestedClassificationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("board-classifier"), null)))
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
         .suggestedImplementationEngine(defaults.suggestedImplementationEngine())
         .suggestedInvestigationEngine(Optional.of(
@@ -603,6 +615,16 @@ class BoardSettingsControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().string(
             containsString("Choose a registered harness for ticket withdrawal.")));
+    mvc.perform(submit(page, APP_SAVE)
+            .param("designEngine.harness", "codex")
+            .param("implementationEngine.harness", "codex")
+            .param("investigationEngine.harness", "codex")
+            .param("mergeEngine.harness", "codex")
+            .param("withdrawTicketEngine.harness", "codex")
+            .param("classificationEngine.harness", "unknown"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(
+            containsString("Choose a registered harness for ticket categorization.")));
     assertThat(settings.loadAppSettings()).isEqualTo(previous);
   }
 

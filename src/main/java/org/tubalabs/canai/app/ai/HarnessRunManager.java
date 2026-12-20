@@ -83,6 +83,13 @@ public class HarnessRunManager {
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout) {
+    if (exchange.type() == PromptType.TICKET_CLASSIFICATION) {
+      if (request.operation() != HarnessRequest.Operation.TEXT_ONLY || !harness.supportsTextOnly()) {
+        throw new AgentException("Ticket classification requires a text-only harness.");
+      }
+      // Already admitted as a ticket worker. Never provision board access for classification.
+      return startRun(harness, request);
+    }
     if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
       return launch(harness, request, access ->
           access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));

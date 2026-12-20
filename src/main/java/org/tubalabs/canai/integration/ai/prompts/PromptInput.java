@@ -50,6 +50,13 @@ public sealed interface PromptInput {
   record Fact(String entryText, int maxFactCharacters) implements PromptInput {
   }
 
+  record Classification(@NonNull TicketId id, boolean implementation, List<String> categories)
+      implements PromptInput {
+    public Classification {
+      categories = List.copyOf(categories);
+    }
+  }
+
   record Category(String categoryText) implements PromptInput {
     public Category {
       MemoryCategoryName.require(categoryText);

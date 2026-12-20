@@ -74,6 +74,7 @@ public final class ResponseContract {
         case REWRITE -> PromptReply.Rewrite.class;
         case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;
+        case CLASSIFICATION -> PromptReply.Classification.class;
         case INVESTIGATION -> PromptReply.Answer.class;
         case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;
         case MAINTENANCE_PLAN -> PromptReply.MaintenancePlan.class;

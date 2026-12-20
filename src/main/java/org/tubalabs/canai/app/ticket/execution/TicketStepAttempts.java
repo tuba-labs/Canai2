@@ -28,6 +28,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 @Slf4j
 class TicketStepAttempts {
   private final BoardPromptManager prompts;
+  private final TicketClassification classification;
   private final TicketHarnessRunner runner;
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
@@ -40,6 +41,11 @@ class TicketStepAttempts {
       return validated(execution, saved.request(),
           AttemptDiagnostics.forRequest(saved.request(), stage, invocation.work()),
           () -> prompts.validateSaved(saved.request(), saved.message()));
+    }
+    if (invocation.type() == PromptType.DESIGN || invocation.type() == PromptType.IMPLEMENTATION
+        || invocation.type() == PromptType.IMPLEMENTATION_RESUME) {
+      classification.consider(execution, ticket, invocation.type() != PromptType.DESIGN);
+      TicketExecution.checkInterrupted();
     }
     final RenderedPrompt prompt = render(execution, invocation);
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()

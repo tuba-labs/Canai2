@@ -97,6 +97,45 @@ class CodexCliTest {
   }
 
   @Test
+  void isolatesTextOnlyTurns(@TempDir Path directory) {
+    final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),
+        FixtureCodex.javaExecutable().toString());
+    final Path run = directory.resolve("run with spaces");
+    final HarnessRequest request = new HarnessRequest(new EngineChoice(null, null), "fixture",
+        directory, run).toBuilder().operation(HarnessRequest.Operation.TEXT_ONLY).build();
+    final ProcessBuilder process = cli.process(request, directory.resolve("reply"), List.of());
+    assertThat(process.command()).contains(
+        "model_instructions_file='''" + run.resolve("instructions.md") + "'''");
+    assertThat(process.command()).contains("--ignore-user-config", "--ephemeral",
+        "permissions.classify.filesystem={':workspace_roots'='read'}",
+        "default_permissions='classify'", "approval_policy='never'",
+        "skills.include_instructions=false", "mcp_servers={}", "project_doc_max_bytes=0",
+        "web_search='disabled'")
+        .doesNotContain("resume", "fork", "--add-dir", "--approve-for-me");
+    for (final String feature : List.of("shell_tool", "unified_exec", "view_image", "apps",
+        "multi_agent", "plugins", "memories", "hooks", "code_mode")) {
+      assertThat(process.command()).containsSequence("--disable", feature);
+    }
+    assertThat(process.environment()).doesNotContainKey(McpConnection.TOKEN_ENV);
+    assertThatThrownBy(() -> request.withMcp(mock(McpConnection.class)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> request.toBuilder().access(HarnessRequest.Access.WORKSPACE_WRITE)
+        .build()).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void preventsGlobalInstructionsFromEnteringTextOnlyTurns(@TempDir Path directory)
+      throws Exception {
+    final Path home = Files.createDirectory(directory.resolve("home"));
+    final Path run = Files.createDirectory(directory.resolve("run"));
+    Files.writeString(home.resolve("AGENTS.md"), "Private guidance");
+    assertThatThrownBy(() -> CodexTextOnly.prepare(run, home)).isInstanceOf(AgentException.class);
+    assertThat(run).isEmptyDirectory();
+    CodexTextOnly.prepare(run, Files.createDirectory(directory.resolve("empty")));
+    assertThat(Files.readString(run.resolve("instructions.md"))).doesNotContain("Private");
+  }
+
+  @Test
   void continuesAnExplicitReadOnlyThread(@TempDir Path directory) {
     final UUID id = UUID.randomUUID();
     final CodexCli cli = new CodexCli(mock(CodexCliSettingsService.class),

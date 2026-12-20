@@ -34,6 +34,7 @@ descriptions:
   ticket.categories: The names of the categories selected on the ticket.
   ticket.testableGoals: The text of each active testable goal, in ticket order.
   ticket.attachments: Attachment references. Saved files use paths relative to the checkout.
+  classificationScope: Title, description and active goals, plus available design and answered questions for implementation.
   allCategories: All board categories shared by Product knowledge and Lessons.
   categoryInstructions: Optional Markdown guidance grouped by selected category. Separate from ${fullTicket}. Expands to empty text when no instructions apply.
   categoryText: The proposed category name to check against the board’s catalog.
@@ -86,6 +87,10 @@ example:
   ticket.testableGoals: [Reopening the board restores the selected category.]
   ticket.attachments:
     - .canai/tickets/CA-261201-ABC234/attachments/d2bc8d3b-6f2e-4901-bd80-ad940949da99/filter.png
+  classificationScope:
+    title: Restore board filters
+    description: Keep the selected filters after refresh.
+    testableGoals: [Selected filters survive reload.]
   allCategories: [Interface, Storage]
   categoryInstructions:
     - category: Interface

@@ -107,7 +107,8 @@ public final class FilePromptResponses implements TicketPromptResponseService {
     });
   }
 
-  void stageInitial(TicketWrite write, EngineChoice requested, TicketPromptResponseDbo response)
+  public void stageInitial(TicketWrite write, EngineChoice requested,
+      TicketPromptResponseDbo response)
       throws IOException {
     records.stage(write, priced(requested, response), Optional.empty());
   }
