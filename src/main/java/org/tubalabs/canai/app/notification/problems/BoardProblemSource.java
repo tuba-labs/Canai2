@@ -32,6 +32,9 @@ final class BoardProblemSource {
     }
     try {
       for (final Problem problem : tickets.forBoard(board)) {
+        if (BoardTicketProblems.KNOWLEDGE_UNAVAILABLE.equals(problem.problemId())) {
+          unknown.add(Area.KNOWLEDGE_LINKS);
+        }
         if (!problem.problemId().startsWith("notification/")
             && !problem.problemId().startsWith("notifications/")) {
           issues.add(BoardIssue.ticket(problem));
@@ -39,6 +42,7 @@ final class BoardProblemSource {
       }
     } catch (final IOException | TicketStorageException failure) {
       unknown.add(Area.TICKETS);
+      unknown.add(Area.KNOWLEDGE_LINKS);
       unknown.add(Area.HISTORY);
       issues.add(new BoardIssue(Area.STORAGE, "unavailable", "Board data",
           "Cannot read tickets and knowledge"));

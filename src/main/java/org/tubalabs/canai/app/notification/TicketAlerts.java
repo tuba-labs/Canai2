@@ -2,9 +2,14 @@ package org.tubalabs.canai.app.notification;
 
 import java.util.List;
 import java.util.Optional;
-import org.tubalabs.canai.board.ticket.TicketBlocker;
+import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange.Failure;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange.Interview;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange.Transition;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
@@ -15,11 +20,23 @@ import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 
-record TicketAlerts(TicketGitRepoStorage store, TicketId id) {
+record TicketAlerts(TicketGitRepoStorage store, TicketWorkflowChange change) {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
   Optional<OperationalAlert> read() {
-    final TicketMetadata ticket = store.metadata(id);
+    final TicketMetadata ticket = store.metadata(change.ticket());
+    final boolean parked = ticket.status() == TicketStatus.RUNNING && !ticket.ready();
+    return switch (change) {
+      case Transition step -> ticket.version() == step.version()
+          ? transition(ticket) : Optional.empty();
+      case Interview interview -> store.input().current(ticket.id())
+          .filter(round -> parked && interview.round().equals(round.id()))
+          .map(round -> alert(Event.NEEDS_INPUT, round.id().toString(), "Needs human input"));
+      case Failure failure -> parked ? failure(failure.exchange()) : Optional.empty();
+    };
+  }
+
+  private Optional<OperationalAlert> transition(TicketMetadata ticket) {
     if (ticket.status() == TicketStatus.TEST) {
       return Optional.of(alert(Event.MANUAL_TEST, Integer.toString(ticket.responseVersion()),
           "Ready for manual testing · iteration " + ticket.responseVersion()));
@@ -38,31 +55,32 @@ record TicketAlerts(TicketGitRepoStorage store, TicketId id) {
           "Release preparation failed"));
     }
     if (ticket.ticketSubState().filter(STEPS.AWAITING_ACCEPTANCE::equals).isPresent()) {
-      final List<TicketTransitionDbo> changes = store.history().transitions(id);
+      final List<TicketTransitionDbo> changes = store.history().transitions(ticket.id());
       return changes.size() >= 2 && changes.get(changes.size() - 2).step()
           .filter(STEPS.RELEASING::equals).isPresent()
           ? Optional.of(alert(Event.EXECUTION_FAILURE, Long.toString(ticket.version()),
               "Release approval failed")) : Optional.empty();
     }
-    final Optional<TicketCancellationDbo> cleanup = store.cancellations().current(id);
-    if (cleanup.isPresent()) {
-      return cleanup.filter(TicketCancellationDbo::failed).map(job ->
-          alert(Event.EXECUTION_FAILURE, job.exchange().orElseThrow().toString(),
-              job.state() == State.INVALID_REPLY ? "Invalid cleanup reply" : "Cleanup failed"));
-    }
-    return store.blocker(id).map(this::blocker);
+    return Optional.empty();
   }
 
-  private OperationalAlert blocker(TicketBlocker blocker) {
-    final String reference = blocker.reference().toString();
-    return switch (blocker.kind()) {
-      case INTERVIEW -> alert(Event.NEEDS_INPUT, reference, "Needs human input");
-      case INVALID_REPLY -> alert(Event.EXECUTION_FAILURE, reference, "Invalid AI reply");
-      case EXECUTION_ERROR -> alert(Event.EXECUTION_FAILURE, reference, "Execution failed");
-    };
+  private Optional<OperationalAlert> failure(UUID exchange) {
+    final Optional<TicketCancellationDbo> cleanup = store.cancellations().current(change.ticket());
+    if (cleanup.isPresent()) {
+      return cleanup.filter(TicketCancellationDbo::failed)
+          .filter(job -> job.exchange().filter(exchange::equals).isPresent()).map(job ->
+          alert(Event.EXECUTION_FAILURE, exchange.toString(),
+              job.state() == State.INVALID_REPLY ? "Invalid cleanup reply" : "Cleanup failed"));
+    }
+    return store.blocker(change.ticket())
+        .filter(blocker -> blocker.kind() != Kind.INTERVIEW)
+        .filter(blocker -> exchange.equals(blocker.reference()))
+        .map(blocker -> alert(Event.EXECUTION_FAILURE, exchange.toString(),
+            blocker.kind() == Kind.INVALID_REPLY ? "Invalid AI reply" : "Execution failed"));
   }
 
   private OperationalAlert alert(Event event, String reference, String description) {
+    final TicketId id = change.ticket();
     return new OperationalAlert(event, event + "/" + id + "/" + reference, id.value(),
         description, "tickets/" + id);
   }

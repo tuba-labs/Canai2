@@ -33,6 +33,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
@@ -78,7 +79,7 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
         (url, revision) -> false, new DeliveryAttempt(records));
     schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
         mock(NotificationEvents.class), records, delivery, problems);
-    store.onWorkflowChange(id -> alerts.ticket(BOARD, store, id));
+    store.onWorkflowChange(change -> alerts.ticket(BOARD, store, change));
   }
 
   private void subscribe(String name, Subscriptions subscriptions) throws IOException {
@@ -130,7 +131,7 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
       assertThat(message.excerpt()).isEqualTo(BASE + "r/team/tickets/" + id);
     });
     restart();
-    alerts.ticket(BOARD, store, id);
+    alerts.ticket(BOARD, store, new TicketWorkflowChange.Interview(id, round.id()));
     assertThat(sent()).hasSize(1);
     final TicketInputDbo answered = store.input().answer(id, ticket.version(), round.id(),
         store.inputQuestions().list(id, round.id()).stream().collect(
@@ -139,6 +140,23 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
     store.input().request(id, resumed.ticketVersion(), "private follow-up");
     assertThat(sent()).extracting(Notification::event)
         .containsExactly(Event.NEEDS_INPUT, Event.NEEDS_INPUT);
+  }
+
+  @Test
+  void lateFailureCannotAnnounceAnOlderInterviewOrTestingIteration() throws IOException {
+    final TicketDbo interview = running();
+    final TicketPromptRequestDbo first = prompt(interview, true);
+    store.input().request(interview.id(), interview.version(), "private");
+    final TicketDbo implementation = running();
+    final TicketPromptRequestDbo second = prompt(implementation, true);
+    testing(implementation);
+    subscribe("Team", Subscriptions.builder().needsInput(true).manualTest(true)
+        .executionFailure(true).build());
+    for (final TicketPromptRequestDbo previous : List.of(first, second)) {
+      store.recordWorkFailure(new TicketWorkFailureDbo(previous.ticketId(), previous.id(),
+          "private late diagnostic"));
+    }
+    assertThat(sent()).isEmpty();
   }
 
   @Test
@@ -226,7 +244,8 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
         .status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
     final TicketDbo second = store.beginManualTest(correction);
-    alerts.ticket(BOARD, store, second.id());
+    alerts.ticket(BOARD, store,
+        new TicketWorkflowChange.Transition(second.id(), second.version()));
     store.tickets().saveTicket(second.toBuilder().status(TicketStatus.DONE).build());
     final TicketDbo withdrawn = testing(running());
     final TicketDbo reverting = store.tickets().saveTicket(withdrawn.toBuilder()

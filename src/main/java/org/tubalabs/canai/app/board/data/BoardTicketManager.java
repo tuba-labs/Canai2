@@ -47,7 +47,7 @@ public class BoardTicketManager {
         () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
             new TicketCostEstimator(pricing).estimate(requested, actual, usage));
     opened.onTestingChange(new ReportCapture(board, settings, opened));
-    opened.onWorkflowChange(id -> alerts.ticket(board, opened, id));
+    opened.onWorkflowChange(change -> alerts.ticket(board, opened, change));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
     return opened;

@@ -89,10 +89,17 @@ parameters or a fragment. Messages include the board name, relevant reference,
 event and optional link. Open Canai for questions, answers and diagnostics.
 
 Only new workflow changes trigger alerts. Each interview round and manual
-test iteration has its own alert. Ticket closures distinguish completion,
-cancellation, withdrawal and other outcomes. The first board check records
-existing problems silently. Canai checks again every minute and can announce
-a recurrence after a check confirms resolution. Delivery problems stay on
+test iteration has its own alert. Editing an answer or retrying delivery
+doesn't start a new round. Execution failures and invalid replies share one
+subscription. Ticket closures distinguish completion, cancellation,
+withdrawal and other outcomes. Investigations announce completed chat
+answers only. Stopped or failed runs, compaction and ticket suggestions
+stay silent.
+
+Canai records existing board problems silently when you enable alerts and
+checks again every minute. If it can't read tickets or knowledge links, it
+keeps their previous state until a successful check. A problem can trigger
+another alert after a check confirms resolution. Delivery problems stay on
 the **Problems** page to avoid sending alerts about failed alerts.
 
 Keep the runtime `notifications` directory private and outside Git. Its

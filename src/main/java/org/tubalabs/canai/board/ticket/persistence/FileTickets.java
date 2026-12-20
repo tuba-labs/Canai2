@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
@@ -262,7 +263,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
     board.headers.invalidate(input.id());
     if (moved && (updated.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE
         || updated.releaseCandidate().isPresent() && !updated.ready())) {
-      board.workflowChanged(input.id());
+      board.workflowChanged(new TicketWorkflowChange.Transition(updated.id(), updated.version()));
     }
     if (updated.responseVersion() > 0 && (updated.status() == TicketStatus.TEST
         || current.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE)) {

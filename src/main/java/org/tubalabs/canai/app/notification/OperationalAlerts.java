@@ -14,7 +14,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.board.investigation.TurnDbo;
-import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 
@@ -26,9 +26,9 @@ public final class OperationalAlerts {
   private final NotificationQueue queue;
   private final NotificationProblems problems;
 
-  public void ticket(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id) {
+  public void ticket(BoardBaseDbo board, TicketGitRepoStorage store, TicketWorkflowChange change) {
     publish(board.id(), board.name(),
-        () -> store.readSnapshot(id, new TicketAlerts(store, id)::read));
+        () -> store.readSnapshot(change.ticket(), () -> new TicketAlerts(store, change).read()));
   }
 
   public void answer(BoardBaseDbo board, TurnDbo turn) {

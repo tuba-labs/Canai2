@@ -155,6 +155,62 @@ class BoardProblemAlertsTest {
   }
 
   @Test
+  void unavailableCatalogCannotBaselineOrResolveMissingReferences() throws IOException {
+    subscribe("One");
+    final Problem missing = problem("CA-261219-ABC234/memory/private");
+    final Problem unavailable = problem(BoardTicketProblems.KNOWLEDGE_UNAVAILABLE);
+    when(tickets.forBoard(BOARD)).thenReturn(List.of(unavailable));
+    alerts.scan(BOARD);
+    restart();
+    when(tickets.forBoard(BOARD)).thenReturn(List.of(missing));
+    alerts.scan(BOARD);
+    verifyNoInteractions(queue);
+    when(tickets.forBoard(BOARD)).thenReturn(List.of(unavailable)).thenReturn(List.of(missing))
+        .thenReturn(List.of()).thenReturn(List.of(missing));
+    alerts.scan(BOARD);
+    alerts.scan(BOARD);
+    alerts.scan(BOARD);
+    alerts.scan(BOARD);
+    final ArgumentCaptor<Notification> messages = ArgumentCaptor.forClass(Notification.class);
+    verify(queue, times(2)).standalone(eq("team"), any(), any(), messages.capture());
+    assertThat(messages.getAllValues()).extracting(Notification::status)
+        .containsExactly("Cannot read knowledge categories", "Missing knowledge reference");
+  }
+
+  @Test
+  void failedTicketBaselineDoesNotHideNewBranchProblems() throws IOException {
+    subscribe("One");
+    when(tickets.forBoard(BOARD)).thenThrow(new IOException());
+    alerts.scan(BOARD);
+    when(branches.problems(BOARD)).thenReturn(List.of("private remote"));
+    alerts.scan(BOARD);
+    final ArgumentCaptor<Notification> message = ArgumentCaptor.forClass(Notification.class);
+    verify(queue).standalone(eq("team"), any(), any(), message.capture());
+    assertThat(message.getValue().title()).contains("Git branches");
+  }
+
+  @Test
+  void recoversPendingEnqueueAfterResolutionWithoutLeakingTheProblem() throws IOException {
+    subscribe("One");
+    alerts.scan(BOARD);
+    when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
+    doThrow(new IOException()).doNothing().when(queue).standalone(any(), any(), any(), any());
+    assertThatThrownBy(() -> alerts.scan(BOARD)).isInstanceOf(IOException.class);
+    restart();
+    when(tickets.forBoard(BOARD)).thenReturn(List.of());
+    alerts.scan(BOARD);
+    when(tickets.forBoard(BOARD)).thenReturn(List.of(ISSUE));
+    alerts.scan(BOARD);
+    final ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
+    final ArgumentCaptor<Notification> messages = ArgumentCaptor.forClass(Notification.class);
+    verify(queue, times(3)).standalone(eq("team"), any(), keys.capture(), messages.capture());
+    assertThat(keys.getAllValues().get(0)).isEqualTo(keys.getAllValues().get(1))
+        .isNotEqualTo(keys.getAllValues().get(2));
+    assertThat(messages.getAllValues()).containsOnly(messages.getValue());
+    assertThat(messages.getValue().toString()).doesNotContain("private");
+  }
+
+  @Test
   void lostAcknowledgementOfEnqueueReusesOccurrenceAfterRestart() throws IOException {
     subscribe("One");
     alerts.scan(BOARD);

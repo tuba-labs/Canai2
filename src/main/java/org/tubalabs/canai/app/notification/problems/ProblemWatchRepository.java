@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -25,12 +26,14 @@ final class ProblemWatchRepository {
     return directory;
   }
 
-  boolean initialized(ProblemWatchDbo watch) throws IOException {
+  Optional<ProblemWatchDbo> find(ProblemWatchDbo watch) throws IOException {
     return yaml.load(directory(watch.id()).resolve("watch.yml"), ProblemWatchDbo.class)
-        .filter(watch::equals).isPresent();
+        .filter(row -> row.id().equals(watch.id()) && row.board().equals(watch.board())
+            && row.destination().equals(watch.destination())
+            && row.subscription().equals(watch.subscription()));
   }
 
-  void initialize(ProblemWatchDbo watch) throws IOException {
+  void save(ProblemWatchDbo watch) throws IOException {
     yaml.save(directory(watch.id()).resolve("watch.yml"), watch);
   }
 

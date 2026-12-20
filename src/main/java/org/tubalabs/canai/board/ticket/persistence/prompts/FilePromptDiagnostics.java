@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketChild;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
@@ -47,7 +48,8 @@ public record FilePromptDiagnostics(ChildRecords<TicketDiagnosticDbo> records) {
       write.update();
     }
     if (blocked) {
-      records.board().workflowChanged(value.ticketId());
+      records.board().workflowChanged(
+          new TicketWorkflowChange.Failure(value.ticketId(), exchange));
     }
     return value;
   }
