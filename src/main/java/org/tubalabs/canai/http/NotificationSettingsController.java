@@ -23,6 +23,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
+import org.tubalabs.canai.app.notification.settings.BotConnections;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
@@ -50,6 +51,7 @@ class NotificationSettingsController {
   private final BlogPublishing publishing;
   private final Homepage homepage;
   private final NotificationSettings settings;
+  private final BotConnections bots;
   private final NotificationQueue queue;
   private final NotificationProblems problems;
   private final MatrixSessions sessions;
@@ -82,6 +84,7 @@ class NotificationSettingsController {
       }
     }
     try {
+      page.addObject("bots", id == null ? List.of() : bots.list(id));
       final List<View> destinations = settings.list(scope.id());
       final Map<UUID, String> tests = new LinkedHashMap<>();
       for (final View view : destinations) {
@@ -105,6 +108,7 @@ class NotificationSettingsController {
           .addObject("hasAnnouncements", destinations.stream()
               .anyMatch(view -> view.destination().events().blogAnnouncements()))
           .addObject("savedSession", selected.flatMap(View::matrixSession).orElse(null))
+          .addObject("savedBot", selected.flatMap(View::botConnection).orElse(null))
           .addObject("selected", selected.orElse(null))
           .addObject("item", selected.map(View::destination).orElseGet(() ->
               new Destination(UUID.randomUUID(), "", "", false,
@@ -184,12 +188,17 @@ class NotificationSettingsController {
       final String notice = switch (choice) {
         case SAVE, CONNECT -> {
           final Destination item = input(destination, fields);
+          final String bot = fields.getOrDefault("botConnection", "");
           if (choice == Action.CONNECT || item.provider().equals(MatrixAddress.PROVIDER)) {
+            if (!bot.isEmpty()) {
+              throw new IllegalArgumentException("Choose a Matrix sender.");
+            }
             yield matrix.save(scope.id(), item, revision, fields, choice == Action.CONNECT);
           }
           final Access access = new Access(fields.getOrDefault("address", ""),
               fields.getOrDefault("credential", ""));
-          settings.save(scope.id(), item, revision, access, fields.containsKey("clear"));
+          settings.save(scope.id(), item, revision, access, fields.containsKey("clear"),
+              bot.isEmpty() ? Optional.empty() : Optional.of(botId(bot)));
           yield "Destination saved.";
         }
         case REMOVE -> {
@@ -225,6 +234,14 @@ class NotificationSettingsController {
           ? DeliveryFeedback.MATRIX_STORAGE.getMessage() : "Could not update notification storage.");
     }
     return new ModelAndView("redirect:" + scope.path() + "/notifications");
+  }
+
+  private static UUID botId(String value) {
+    try {
+      return UUID.fromString(value);
+    } catch (final IllegalArgumentException invalid) {
+      throw new IllegalArgumentException("Choose a saved bot on this board.");
+    }
   }
 
   private static Destination input(UUID id, Map<String, String> fields) {

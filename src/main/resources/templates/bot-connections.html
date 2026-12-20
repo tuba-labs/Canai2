@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Bot connections')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page notification-settings"
+      th:with="destinations=|/r/${board.id}/settings/notifications|, path=|${destinations}/bots|">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <div class="board-heading">
+    <h1>Bot connections</h1>
+    <a class="secondary-action" th:href="|${destinations}#destinations|">Publishing &amp; notifications</a>
+  </div>
+  <div class="settings-shell settings-pane">
+    <p class="board-form-error" role="alert" th:if="${botError}" th:text="${botError}"></p>
+    <p class="settings-saved" role="status" th:if="${botNotice}" th:text="${botNotice}"></p>
+    <th:block th:unless="${readFailed}">
+      <section class="settings-group" aria-labelledby="connections">
+        <div class="board-heading">
+          <h2 id="connections">Discord and Slack</h2>
+          <a th:href="|${destinations}#destination-editor|">Add destination</a>
+        </div>
+        <p class="settings-note">Reuse a bot across channels on this board. Save each channel and its
+          subscriptions as a separate destination. Use Send test there to check posting permissions.</p>
+        <p class="settings-note" th:if="${connections.empty}">No bots connected.</p>
+        <div class="settings-row destination-row" th:each="bot : ${connections}">
+          <a class="settings-label" th:href="|${path}?edit=${bot.id}|" th:text="${bot.name}"
+             th:attr="aria-current=${selected == bot ? 'true' : null}"></a>
+          <span class="settings-note" th:text="|${bot.provider} · Token verified on save|"></span>
+        </div>
+      </section>
+      <form class="settings-editor" method="post" th:action="${path}" autocomplete="off">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <th:block th:if="${selected != null}">
+          <input type="hidden" name="connection" th:value="${selected.id}">
+          <input type="hidden" name="revision" th:value="${selected.revision}">
+          <input type="hidden" name="provider" th:value="${selected.provider}">
+        </th:block>
+        <section class="settings-group" aria-labelledby="editor">
+          <div class="board-heading">
+            <h2 id="editor" th:text="${selected == null ? 'New connection' : 'Edit connection'}"></h2>
+            <a th:if="${selected != null}" th:href="${path}">Add connection</a>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="bot-provider">Provider</label>
+            <div class="settings-control">
+              <select id="bot-provider" name="provider" th:disabled="${selected != null}">
+                <option value="Discord">Discord</option>
+                <option value="Slack" th:selected="${selected?.provider == 'Slack'}">Slack</option>
+              </select>
+              <p class="settings-note" id="discord-setup">
+                In the <a href="https://discord.com/developers/applications" rel="noreferrer">Discord Developer Portal</a>,
+                create an application and install its bot on your server. Allow View Channel, Send Messages,
+                Embed Links and Read Message History in each target channel. Copy the token from Bot
+                without the Bot prefix.
+              </p>
+              <p class="settings-note" id="slack-setup">
+                <a href="https://api.slack.com/apps" rel="noreferrer">Create a Slack app</a> and add the
+                <code>chat:write</code> bot scope under OAuth &amp; Permissions. Install the app in your
+                workspace, invite it to each channel and copy the Bot User OAuth Token.
+              </p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="name">Connection name</label>
+            <div class="settings-control">
+              <input id="name" name="name" type="text" maxlength="80" required placeholder="Release bot"
+                     th:value="${selected?.name}" aria-describedby="name-help">
+              <p class="settings-note" id="name-help">Use a unique name without private details.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="token">Bot token</label>
+            <div class="settings-control">
+              <input id="token" name="botToken" type="password" autocomplete="new-password"
+                     th:required="${selected == null}" aria-describedby="token-help">
+              <div id="token-help">
+                <p class="settings-note" th:if="${selected != null}">Leave blank to keep the saved token.
+                  Replacing it updates every linked destination. Use a token for the same bot.</p>
+                <p class="settings-note">Canai checks the token with the provider without sending a message.
+                  Tokens stay in private runtime storage outside Git.</p>
+              </div>
+            </div>
+          </div>
+          <div class="settings-row" th:if="${selected != null}">
+            <span class="settings-label">Linked destinations</span>
+            <div class="settings-control">
+              <p class="settings-note" th:if="${linked.empty}">No destinations use this bot.</p>
+              <p class="settings-note" th:each="item : ${linked}">
+                <a th:href="|${destinations}?edit=${item.id}#destination-editor|" th:text="${item.name}"></a>
+                <span th:text="${item.enabled ? ' · Enabled' : ' · Disabled'}"></span>
+              </p>
+              <p class="settings-note" th:unless="${linked.empty}">Change or remove these destinations
+                before removing this connection.</p>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button type="submit" class="primary-action" name="choice" value="SAVE"
+                  th:text="${selected == null ? 'Verify and save connection' : 'Save connection'}"></button>
+        </div>
+      </form>
+      <form class="settings-group" th:if="${selected != null and linked.empty}" method="post" th:action="${path}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <input type="hidden" name="connection" th:value="${selected.id}">
+        <input type="hidden" name="revision" th:value="${selected.revision}">
+        <div class="settings-row">
+          <span class="settings-label">Remove connection</span>
+          <div class="settings-control">
+            <label class="settings-toggle"><input type="checkbox" name="confirm" required>
+              Delete this board’s saved token</label>
+            <button type="submit" name="choice" value="REMOVE" class="secondary-action">Remove connection</button>
+          </div>
+        </div>
+      </form>
+      <script type="module" th:src="@{/bot-connections.js}"></script>
+    </th:block>
+  </div>
+</main>
+</body>
+</html>

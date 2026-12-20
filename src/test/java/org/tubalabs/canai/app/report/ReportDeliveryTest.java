@@ -287,7 +287,7 @@ class ReportDeliveryTest {
     when(api.refresh(any(), eq("refresh"))).thenReturn("access");
     when(api.channel("access")).thenReturn(new Channel("channel", "Team"));
     final YouTubeSettings youtube = new YouTubeSettings(boards, settings, api);
-    youtube.connect(BOARD, "code", "verifier");
+    youtube.connect(BOARD, "code", "verifier", youtube.client(BOARD).orElseThrow().revision());
     youtube.enable(BOARD, youtube.view(BOARD).authorization().orElseThrow(),
         new UploadOptions("{caption}", "Demo {iteration}", "unlisted", false, true));
     final VideoDelivery uploads = new VideoDelivery(youtube, api);

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.notification.settings;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,12 +26,14 @@ public final class NotificationSettings {
   private final Map<String, NotificationProvider> providers;
   private final ApplicationEventPublisher events;
   private final MatrixSessions sessions;
+  private final BotConnections bots;
 
   NotificationSettings(DestinationRepository repository, List<NotificationProvider> providers,
-      ApplicationEventPublisher events, MatrixSessions sessions) {
+      ApplicationEventPublisher events, MatrixSessions sessions, BotConnections bots) {
     this.repository = repository;
     this.events = events;
     this.sessions = sessions;
+    this.bots = bots;
     this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(
         NotificationProvider::id, Function.identity()));
   }
@@ -40,31 +43,42 @@ public final class NotificationSettings {
   }
 
   private Destinations effective(String board) throws IOException {
+    return effective(board, false);
+  }
+
+  private Destinations effective(String board, boolean selectingBot) throws IOException {
     final Map<UUID, DestinationDbo> rows = new LinkedHashMap<>();
     repository.load("", rows);
     final Set<UUID> defaults = Set.copyOf(rows.keySet());
     if (!board.isEmpty()) {
       repository.load(board, rows);
     }
-    return new Destinations(rows, defaults);
+    final boolean linked = rows.values().stream().anyMatch(row -> row.botConnection().isPresent());
+    return new Destinations(rows, defaults, selectingBot || linked ? bots.load(board) : Map.of());
   }
 
   public synchronized List<View> list(String board) throws IOException {
     final Destinations destinations = effective(board);
     return destinations.rows().values().stream()
-        .map(row -> new View(row.destination(), row.route(), row.revision(),
+        .map(row -> new View(row.destination(), row.route(), destinations.revision(row),
             !board.equals(row.board()), !row.board().isEmpty()
                 && destinations.defaults().contains(row.destination().id()),
             !row.access().address().isBlank(), row.problemSubscription(), row.matrixSession(),
-            row.access().trustAllDevices()))
+            row.access().trustAllDevices(), row.botConnection()))
         .sorted(Comparator.comparing(view -> view.destination().name(),
             String.CASE_INSENSITIVE_ORDER)).toList();
   }
 
   public synchronized Optional<Target> target(String board, UUID id) throws IOException {
-    return Optional.ofNullable(effective(board).rows().get(id))
-        .map(row -> new Target(row.destination(), row.route(), row.revision(), row.access(),
-            Optional.ofNullable(providers.get(row.destination().provider()))));
+    final Destinations destinations = effective(board);
+    final DestinationDbo row = destinations.rows().get(id);
+    if (row == null) {
+      return Optional.empty();
+    }
+    final Access access = destinations.bot(row)
+        .map(bot -> row.access().toBuilder().credential(bot.token()).build()).orElse(row.access());
+    return Optional.of(new Target(row.destination(), row.route(), destinations.revision(row),
+        access, Optional.ofNullable(providers.get(row.destination().provider()))));
   }
 
   public synchronized MatrixRoute matrixRoute(String board, UUID id, UUID revision)
@@ -86,29 +100,34 @@ public final class NotificationSettings {
       MatrixConnection connection, boolean trustAllDevices) throws IOException {
     final boolean changed = sessions.install(board, connection,
         access -> persist(board, destination, revision,
-            access.toBuilder().trustAllDevices(trustAllDevices).build(), false));
+            access.toBuilder().trustAllDevices(trustAllDevices).build(), false, Optional.empty()));
     if (changed) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
     }
   }
 
-  public synchronized void save(String board, Destination destination, Optional<UUID> revision,
+  public void save(String board, Destination destination, Optional<UUID> revision,
       Access input, boolean clear) throws IOException {
-    if (persist(board, destination, revision, input, clear)) {
+    save(board, destination, revision, input, clear, Optional.empty());
+  }
+
+  public synchronized void save(String board, Destination destination, Optional<UUID> revision,
+      Access input, boolean clear, Optional<UUID> bot) throws IOException {
+    if (persist(board, destination, revision, input, clear, bot)) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
     }
   }
 
   public synchronized void validateDestination(String board, Destination destination,
       Optional<UUID> revision) throws IOException {
-    checked(board, destination, revision);
+    checked(effective(board), destination, revision);
   }
 
-  private Optional<DestinationDbo> checked(String board, Destination destination,
-      Optional<UUID> revision) throws IOException {
-    final Map<UUID, DestinationDbo> rows = effective(board).rows();
+  private Optional<DestinationDbo> checked(Destinations destinations, Destination destination,
+      Optional<UUID> revision) {
+    final Map<UUID, DestinationDbo> rows = destinations.rows();
     final Optional<DestinationDbo> saved = Optional.ofNullable(rows.get(destination.id()));
-    if (!saved.map(DestinationDbo::revision).equals(revision)) {
+    if (!saved.map(destinations::revision).equals(revision)) {
       throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
     }
     if (destination.name().isBlank() || destination.name().length() > 80
@@ -121,34 +140,25 @@ public final class NotificationSettings {
   }
 
   private boolean persist(String board, Destination destination, Optional<UUID> revision,
-      Access input, boolean clear) throws IOException {
-    final Optional<DestinationDbo> saved = checked(board, destination, revision);
+      Access input, boolean clear, Optional<UUID> selected) throws IOException {
+    final Destinations destinations = effective(board, selected.isPresent());
+    final Optional<DestinationDbo> saved = checked(destinations, destination, revision);
     final NotificationProvider provider = providers.get(destination.provider());
     if (provider == null) {
       throw new IllegalArgumentException("Choose an installed provider.");
     }
     final Optional<DestinationDbo> same = saved.filter(row -> !clear
         && row.destination().provider().equals(destination.provider()));
-    final Access previous = same.map(DestinationDbo::access).orElse(new Access("", ""));
-    final Access access = input.toBuilder()
-        .address(input.address().isBlank() ? previous.address() : input.address())
-        .credential(input.credential().isBlank() ? previous.credential() : input.credential())
-        .build();
-    final boolean cleared = clear && access.address().isEmpty() && access.credential().isEmpty();
-    if (cleared && destination.enabled() && provider.validationError(access).isPresent()) {
-      throw new IllegalArgumentException("Disable notifications before clearing access.");
-    }
-    if (destination.enabled() || !cleared) {
-      provider.validate(access);
-    }
-    final UUID route = same.filter(row -> previous.address().equals(access.address()))
+    final DestinationAccess access = DestinationAccess.merge(same, input, clear, selected);
+    access.validate(destination, provider, destinations.bots(), clear);
+    final UUID route = same.filter(access::sameRoute)
         .map(DestinationDbo::route).orElseGet(UUID::randomUUID);
     final UUID subscription = same.filter(row -> row.route().equals(route))
         .filter(row -> row.board().equals(board) && row.destination().enabled()
             && row.destination().events().boardProblem())
         .map(DestinationDbo::problemSubscription).orElseGet(UUID::randomUUID);
     final DestinationDbo row = new DestinationDbo(board, destination, route, UUID.randomUUID(),
-        access, subscription);
+        access.stored(), subscription, access.bot());
     if (row.matrixSession().isPresent() && sessions.list(board).stream()
         .noneMatch(session -> row.matrixSession().get().equals(session.id()))) {
       throw new IllegalArgumentException("Choose a saved Matrix session on this board.");
@@ -156,6 +166,17 @@ public final class NotificationSettings {
     repository.save(row);
     return destination.enabled() && destination.events().boardProblem()
         && saved.map(DestinationDbo::problemSubscription).filter(subscription::equals).isEmpty();
+  }
+
+  public synchronized void removeBot(String board, UUID id, UUID revision) throws IOException {
+    final String names = list(board).stream()
+        .filter(view -> view.botConnection().filter(id::equals).isPresent())
+        .map(view -> view.destination().name()).collect(Collectors.joining(", "));
+    if (!names.isEmpty()) {
+      throw new IllegalArgumentException("Change or remove the destinations using this bot ("
+          + names + ") first.");
+    }
+    bots.remove(board, id, revision);
   }
 
   public synchronized void removeMatrixSession(String board, UUID id, UUID revision)
@@ -167,8 +188,9 @@ public final class NotificationSettings {
   }
 
   public synchronized void remove(String board, UUID id, UUID revision) throws IOException {
-    final DestinationDbo row = effective(board).rows().get(id);
-    if (row == null || !board.equals(row.board()) || !revision.equals(row.revision())) {
+    final Destinations destinations = effective(board);
+    final DestinationDbo row = destinations.rows().get(id);
+    if (row == null || !board.equals(row.board()) || !revision.equals(destinations.revision(row))) {
       throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
     }
     repository.remove(board, id);
@@ -180,12 +202,24 @@ public final class NotificationSettings {
   public record ProblemSubscriptionChanged(String board, Optional<UUID> removedOverride) {
   }
 
-  private record Destinations(Map<UUID, DestinationDbo> rows, Set<UUID> defaults) {
+  private record Destinations(Map<UUID, DestinationDbo> rows, Set<UUID> defaults,
+                              Map<UUID, BotConnectionDbo> bots) {
+    Optional<BotConnectionDbo> bot(DestinationDbo row) {
+      return row.botConnection().map(bots::get)
+          .filter(bot -> bot.provider().equals(row.destination().provider()));
+    }
+
+    // A rotated token invalidates test results and wakes unavailable deliveries, preserving routes.
+    UUID revision(DestinationDbo row) {
+      return bot(row).map(bot -> UUID.nameUUIDFromBytes((row.revision() + "/" + bot.revision())
+          .getBytes(StandardCharsets.UTF_8))).orElse(row.revision());
+    }
   }
 
   public record View(Destination destination, UUID route, UUID revision, boolean inherited,
                      boolean overridesDefault, boolean hasAccess, UUID problemSubscription,
-                     Optional<UUID> matrixSession, boolean trustAllDevices) {
+                     Optional<UUID> matrixSession, boolean trustAllDevices,
+                     Optional<UUID> botConnection) {
   }
 
   public record Target(Destination destination, UUID route, UUID revision, Access access,

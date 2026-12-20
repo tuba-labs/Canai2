@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -60,6 +61,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
+import org.tubalabs.canai.app.notification.settings.BotConnections;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.video.YouTubeSettings;
@@ -89,6 +91,7 @@ import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
+import org.tubalabs.canai.integration.notification.BotVerification;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.matrix.MatrixDiscovery;
 import org.tubalabs.canai.integration.notification.matrix.MatrixLogin;
@@ -124,6 +127,9 @@ class BoardSettingsControllerTest {
 
   @MockitoBean
   YouTubeApi youtube;
+
+  @MockitoBean
+  BotVerification verification;
 
   @MockitoSpyBean
   CodexHarness harness;
@@ -1355,6 +1361,127 @@ class BoardSettingsControllerTest {
         .doesNotContain("private.test", "BOT123", "ignored-secret");
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "REMOVE")
         .param("revision", target.revision().toString())).andExpect(redirectedUrl(path));
+  }
+
+  @Test
+  void botConnectionsStayPrivateToTheRegisteredBoard(@Autowired MockMvc mvc,
+      @Autowired BotConnections bots, @Autowired NotificationSettings destinations)
+      throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final String other = "/r/another/settings/notifications";
+    final Path home = Files.createDirectories(runtime.resolve("boards/another"));
+    Files.createDirectories(home.resolve("checkout"));
+    Files.createDirectories(home.resolve("board"));
+    Files.writeString(home.resolve("settings.yml"), """
+        id: another
+        name: Another
+        gitPath: https://github.com/team/another.git
+        """);
+    final MvcResult page = mvc.perform(get(path + "/bots")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Bot User OAuth Token"))).andReturn();
+    mvc.perform(post(path + "/bots").param("choice", "SAVE")).andExpect(status().isForbidden());
+    when(verification.identity("Slack", "xoxb-private")).thenReturn("T1/B2");
+    mvc.perform(submit(page, path + "/bots").param("choice", "SAVE").param("provider", "Slack")
+        .param("botToken", "xoxb-private").param("name", "Local sender"))
+        .andExpect(redirectedUrl(path + "/bots"));
+    final BotConnections.View bot = bots.list("team").getFirst();
+    verify(verification).identity("Slack", "xoxb-private");
+    final String key = bot.id().toString();
+    mvc.perform(get(other + "/bots")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("Local sender"))));
+    mvc.perform(get(other + "/bots").param("edit", key)).andExpect(status().isNotFound());
+    for (final String action : List.of("SAVE", "REMOVE")) {
+      mvc.perform(submit(page, other + "/bots").param("choice", action).param("connection", key)
+          .param("revision", bot.revision().toString()).param("confirm", "true")
+          .param("name", "Renamed").param("provider", "Slack"))
+          .andExpect(result -> assertThat(result.getFlashMap().get("botError")).isNotNull());
+    }
+    assertThat(bots.list("another")).isEmpty();
+    assertThat(bots.list("team")).containsExactly(bot);
+    final UUID destination = UUID.randomUUID();
+    for (final String scope : List.of(other, "/settings/notifications", path)) {
+      mvc.perform(submit(page, scope).header("X-Canai-Form", "1").param("choice", "SAVE")
+          .param("name", "Bot alerts").param("provider", scope.equals(path) ? "Discord" : "Slack")
+          .param("destination", destination.toString()).param("botConnection", key)
+          .param("address", "C123")).andExpect(status().isBadRequest())
+          .andExpect(content().string(not(containsString("xoxb-private"))));
+      assertThat(destinations.target(scope.equals(path) ? "team" : "another", destination))
+          .isEmpty();
+    }
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("name", "Bot alerts")
+        .param("destination", destination.toString()).param("provider", "Slack")
+        .param("address", "C123").param("botConnection", key))
+        .andExpect(redirectedUrl(path + "?edit=" + destination));
+    final String edited = mvc.perform(get(path).param("edit", destination.toString()))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(edited).contains("Local sender", "data-saved=\"" + key + "\"")
+        .doesNotContain("xoxb-private", "C123");
+    final String savedRevision =
+        destinations.target("team", destination).orElseThrow().revision().toString();
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("name", "Bot alerts")
+        .param("destination", destination.toString()).param("provider", "Slack")
+        .param("revision", savedRevision).param("address", "").param("manualTest", "on"))
+        .andExpect(redirectedUrl(path + "?edit=" + destination));
+    assertThat(destinations.target("team", destination).orElseThrow().access().credential())
+        .isEqualTo("xoxb-private");
+    final String linked = mvc.perform(get(path + "/bots").param("edit", key))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(linked).contains("Bot alerts", "Change or remove").doesNotContain("xoxb-private");
+    mvc.perform(submit(page, path + "/bots").param("choice", "REMOVE").param("connection", key)
+        .param("revision", bot.revision().toString()).param("confirm", "on"))
+        .andExpect(result -> assertThat(result.getFlashMap().get("botError").toString())
+            .contains("Bot alerts"));
+    destinations.remove("team", destination,
+        destinations.target("team", destination).orElseThrow().revision());
+    mvc.perform(submit(page, path + "/bots").param("choice", "REMOVE").param("connection", key)
+        .param("revision", bot.revision().toString()).param("confirm", "on"))
+        .andExpect(redirectedUrl(path + "/bots"));
+    assertThat(bots.list("team")).isEmpty();
+  }
+
+  @Test
+  void googleClientCanBeSetUpWithoutAFileAndSurvivesBlankAndInvalidEdits(@Autowired MockMvc mvc,
+      @Autowired YouTubeSettings videos) throws Exception {
+    final BoardBaseDbo board = registerBoard();
+    final String path = BOARD_SETTINGS + "/youtube";
+    final String callback = "https://canai.example:9443" + path + "/callback";
+    final String client = "example.apps.googleusercontent.com";
+    final MvcResult page = mvc.perform(get("https://canai.example:9443" + path))
+        .andExpect(status().isOk()).andExpect(content().string(containsString(callback)))
+        .andReturn();
+    mvc.perform(post(path + "/client")).andExpect(status().isForbidden());
+    mvc.perform(submit(page, path + "/client").param("clientId", client)
+        .param("clientSecret", "first-secret").param("redirectUri", callback))
+        .andExpect(redirectedUrl(path));
+    final Path file = runtime.resolve("boards/team/youtube-client.yml");
+    final String revision = videos.client(board).orElseThrow().revision().toString();
+    for (final String invalid : List.of(callback.replace("team", "another"),
+        callback.replace("https", "http"), callback + "?private", callback + "#fragment")) {
+      mvc.perform(submit(page, path + "/client").param("revision", revision)
+          .param("clientId", client).param("clientSecret", "bad-secret")
+          .param("redirectUri", invalid)).andExpect(result ->
+              assertThat(result.getFlashMap().get("error").toString())
+                  .contains("callback").doesNotContain("bad-secret", "first-secret"));
+    }
+    mvc.perform(submit(page, path + "/client").param("revision", revision)
+        .param("clientId", client).param("clientSecret", "").param("redirectUri", callback))
+        .andExpect(redirectedUrl(path));
+    assertThat(Files.readString(file)).contains("first-secret").doesNotContain("bad-secret");
+    final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+    assertThat(saved).contains("Client saved", callback).doesNotContain("first-secret");
+    assertThat(file.resolveSibling("checkout/youtube-client.yml")).doesNotExist();
+    assertThat(file.resolveSibling("board/youtube-client.yml")).doesNotExist();
+    when(youtube.authorize(any(), any(), any())).thenReturn(URI.create("https://example.test/"));
+    mvc.perform(submit(page, path + "/authorize").param("agree", "on"))
+        .andExpect(redirectedUrl(path + "/google"));
+    verify(youtube).authorize(eq(new YouTubeApi.Client(client, "first-secret",
+        URI.create(callback))), any(), any());
+    final UUID current = videos.client(board).orElseThrow().revision();
+    videos.configure(board, Optional.of(current), client, "second-secret", callback);
+    assertThatThrownBy(() -> videos.connect(board, "code", "verifier", current))
+        .isInstanceOf(IOException.class);
+    verify(youtube, never()).exchange(any(), any(), any());
   }
 
   @Test

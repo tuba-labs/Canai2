@@ -10,8 +10,54 @@
     <a class="secondary-action" th:href="@{/r/{id}/settings/notifications#blog-title(id=${board.id})}">Publishing &amp; notifications</a>
   </div>
   <p class="board-form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+  <p class="settings-saved" role="status" th:if="${notice}" th:text="${notice}"></p>
   <div class="settings-shell settings-pane" th:if="${youtube != null}"
        th:with="base=@{/r/{id}/settings/youtube(id=${board.id})}, options=${youtube.options}">
+    <form class="settings-group settings-editor" method="post" th:if="${callback != null}"
+          th:action="|${base}/client|" autocomplete="off">
+      <h2>Google OAuth client</h2>
+      <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+      <input type="hidden" name="revision" th:if="${client != null}" th:value="${client.revision}">
+      <div class="settings-row">
+        <span class="settings-label">Setup</span>
+        <div class="settings-control">
+          <strong th:text="${client == null ? 'Client required' : 'Client saved'}"></strong>
+          <p class="settings-note">In <a href="https://console.cloud.google.com/" rel="noreferrer">Google Cloud</a>,
+            enable YouTube Data API v3, configure the consent screen and create an OAuth client
+            of type Web application. Grant access to the account that manages your channel.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="redirectUri">Callback URL</label>
+        <div class="settings-control">
+          <input type="url" id="redirectUri" name="redirectUri" th:value="${callback}"
+                 spellcheck="false" required aria-describedby="callback-help">
+          <p class="settings-note" id="callback-help">Register this exact URL as an authorized redirect URI.
+            Use the same address to open Canai. Behind a proxy, adjust the HTTPS host and port,
+            keeping the board path. HTTP works only on localhost or 127.0.0.1.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="clientId">Client ID</label>
+        <div class="settings-control">
+          <input type="text" id="clientId" name="clientId" th:value="${client?.clientId}" required
+                 spellcheck="false" th:readonly="${client != null and youtube.channel.present}">
+          <p class="settings-note" th:if="${youtube.channel.present}">Disconnect the channel before changing client ID.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="clientSecret">Client secret</label>
+        <div class="settings-control">
+          <input type="password" id="clientSecret" name="clientSecret" th:required="${client == null}"
+                 autocomplete="new-password" aria-describedby="secret-help">
+          <p class="settings-note" id="secret-help">
+            <span th:if="${client != null}">Leave blank to keep the secret for this client ID.</span>
+            Canai stores it privately on this board’s server outside Git.
+          </p>
+          <button class="secondary-action" type="submit">Save Google client</button>
+        </div>
+      </div>
+    </form>
     <section class="settings-group">
       <h2>Channel</h2>
       <div class="settings-row">
@@ -20,8 +66,7 @@
           <strong th:text="${!youtube.enabled ? 'Off' : (youtube.blog ? 'On' : 'Paused')}"></strong>
           <p class="settings-note" th:unless="${youtube.blog}">Enable GitHub Pages in Publishing &amp; notifications first.</p>
           <p class="settings-note" th:if="${youtube.channel.empty}">
-            Set up a Google web client in <code>youtube-client.yml</code> in the board registration.
-            Connecting a channel leaves uploads off.
+            No channel connected. Connecting a channel leaves uploads off.
           </p>
         </div>
       </div>
@@ -33,8 +78,8 @@
             verify videos. It stores authorization, channel identity, upload progress and video IDs
             in private local files. Google receives recordings and metadata when uploads are on.
             GitHub Pages publishes video links. Contact your Canai administrator about access or deletion.</p>
-          <p class="settings-note">Disconnect to revoke access and clear local YouTube data and queued
-            clips. Existing YouTube videos and Git history remain. Manage videos in
+          <p class="settings-note">Disconnect to revoke access and clear channel data and queued
+            clips. The Google client, existing YouTube videos and Git history remain. Manage videos in
             <a href="https://studio.youtube.com/">YouTube Studio</a>. You can also
             <a href="https://security.google.com/settings/security/permissions">revoke Google access</a>.
             See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
@@ -46,7 +91,8 @@
         <div class="settings-control">
           <label><input type="checkbox" id="agree" name="agree" required>
             I agree to this privacy policy and the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</label>
-          <p><button class="primary-action" type="submit">Connect YouTube channel</button></p>
+          <p><button class="primary-action" type="submit" th:disabled="${client == null}">Connect YouTube channel</button></p>
+          <p class="settings-note" th:if="${client == null}">Save the Google client above first.</p>
         </div>
       </form>
       <form class="settings-row" method="post" th:if="${youtube.channel.present}" th:action="|${base}/disable|">

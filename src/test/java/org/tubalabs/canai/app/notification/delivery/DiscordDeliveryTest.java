@@ -25,6 +25,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.BlogAnnouncements;
 import org.tubalabs.canai.app.notification.NotificationEvents;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
+import org.tubalabs.canai.app.notification.settings.BotConnections;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
@@ -55,6 +56,7 @@ class DiscordDeliveryTest {
   private DiscordFixture discord;
   private final SlackFixture slack = new SlackFixture();
   private NotificationSettings settings;
+  private BotConnections bots;
   private NotificationSchedule schedule;
   private NotificationProblems problems;
   private BlogAnnouncements blog;
@@ -73,6 +75,7 @@ class DiscordDeliveryTest {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
     settings = NotificationFixture.settings(runtime, yaml, discord.provider(), slack.provider());
+    bots = NotificationFixture.bots(runtime, yaml);
     final DeliveryRepository deliveries = new DeliveryRepository(runtime, yaml);
     problems = new NotificationProblems(deliveries, settings);
     queue = new NotificationQueue(settings, deliveries);
@@ -89,6 +92,38 @@ class DiscordDeliveryTest {
     blog.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
         "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Article title",
         "Public excerpt", Optional.empty(), Optional.ofNullable(before), 1));
+  }
+
+  @Test
+  void linkedBoardOverridesUseTheRotatedTokenForDisabledTestsAfterRestart() throws Exception {
+    bots.save("team", Optional.empty(), Optional.empty(), "Discord", "Releases", "first-token");
+    final BotConnections.View bot = bots.list("team").getFirst();
+    final View inherited = settings.list("team").getFirst();
+    final Destination local = NEWS.toBuilder().enabled(false).build();
+    settings.save("team", local, Optional.of(inherited.revision()), new Access("", ""), false,
+        Optional.of(bot.id()));
+    final View override = settings.list("team").getFirst();
+    queue.test("team", local.id(), override.revision());
+    discord.reply(401, "{}");
+    schedule.dispatch(0);
+    assertThat(problems.testStatus("team", override)).contains("Replace the bot token");
+
+    bots.save("team", Optional.of(bot.id()), Optional.of(bot.revision()), "Discord",
+        bot.name(), "second-token");
+    restart();
+    final View updated = settings.list("team").getFirst();
+    assertThat(updated.route()).isEqualTo(override.route());
+    assertThat(updated.destination()).isEqualTo(local);
+    assertThat(problems.testStatus("team", updated)).isEmpty();
+    discord.reply(200, "{\"id\":\"104\"}");
+    schedule.dispatch(1);
+    assertThat(discord.requests()).hasSize(2);
+    assertThat(discord.requests().getLast().headers().firstValue("Authorization"))
+        .contains("Bot second-token");
+    assertThat(problems.testStatus("team", updated)).isEqualTo("Test delivered");
+    assertThat(settings.target("other", local.id()).orElseThrow().access()).isEqualTo(ACCESS);
+    settings.remove("team", local.id(), updated.revision());
+    assertThat(settings.list("team")).containsExactly(inherited);
   }
 
   @Test

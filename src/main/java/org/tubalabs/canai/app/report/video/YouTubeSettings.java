@@ -47,17 +47,59 @@ public class YouTubeSettings {
         settings.boardOverrides(board).publishBlog(), List.copyOf(pending));
   }
 
-  public URI authorize(BoardBaseDbo board, String state, String verifier) throws IOException {
-    return api.authorize(store(board).client(), state, verifier);
+  public Optional<ClientView> client(BoardBaseDbo board) throws IOException {
+    return store(board).savedClient().map(client -> new ClientView(client.clientId(),
+        client.redirectUri(), client.revision()));
   }
 
-  public void connect(BoardBaseDbo board, String code, String verifier) throws IOException {
+  public void configure(BoardBaseDbo board, Optional<UUID> revision, String id, String secret,
+      String redirect) throws IOException {
     final VideoStore store = store(board);
-    final Grant grant = api.exchange(store.client(), code, verifier);
+    final Optional<YouTubeClientDbo> saved = store.savedClient();
+    if (!saved.map(YouTubeClientDbo::revision).equals(revision)) {
+      throw new IllegalArgumentException("Google client changed. Reopen YouTube settings.");
+    }
+    final YouTubeClientDbo next = YouTubeClientSettings.prepare(saved, id.strip(), secret,
+        YouTubeClientSettings.callback(board.id(), redirect.strip()));
+    final Optional<YouTubeSettingsDbo> channel = store.settings();
+    if (channel.isPresent()) {
+      if (saved.isPresent() && !saved.get().clientId().equals(next.clientId())) {
+        throw new IllegalArgumentException("Disconnect the channel before changing client ID.");
+      }
+      if (saved.isEmpty() || !saved.get().clientSecret().equals(next.clientSecret())) {
+        YouTubeClientSettings.verify(api, next.client(), channel.get());
+      }
+    }
+    synchronized (this) {
+      if (!saved.equals(store.savedClient()) || !channel.map(YouTubeSettingsDbo::authorization)
+          .equals(store.settings().map(YouTubeSettingsDbo::authorization))) {
+        throw new IllegalArgumentException("Connection changed. Reopen YouTube settings.");
+      }
+      store.save(next);
+    }
+  }
+
+  public Authorization authorize(BoardBaseDbo board, String state, String verifier)
+      throws IOException {
+    final VideoStore store = store(board);
+    final YouTubeClientDbo client = store.savedClient().orElseThrow();
+    if (store.settings().isPresent()) {
+      throw new IOException("Disconnect the current channel first.");
+    }
+    return new Authorization(api.authorize(client.client(), state, verifier), client.revision());
+  }
+
+  public void connect(BoardBaseDbo board, String code, String verifier, UUID clientRevision)
+      throws IOException {
+    final VideoStore store = store(board);
+    final YouTubeClientDbo client = store.savedClient()
+        .filter(value -> value.revision().equals(clientRevision))
+        .orElseThrow(() -> new IOException("Google client changed."));
+    final Grant grant = api.exchange(client.client(), code, verifier);
     final Channel channel = api.channel(grant.access());
     synchronized (this) {
-      if (store.settings().isPresent()) {
-        throw new IOException("Disconnect the current channel first.");
+      if (store.settings().isPresent() || !store.savedClient().equals(Optional.of(client))) {
+        throw new IOException("YouTube connection changed.");
       }
       store.save(new YouTubeSettingsDbo(board.gitPath(), UUID.randomUUID(), channel,
           grant.refresh(), false, UploadOptions.defaults(), Instant.now()));
@@ -113,6 +155,12 @@ public class YouTubeSettings {
 
   boolean enabled(BoardBaseDbo board, VideoStore store, UUID authorization) throws IOException {
     return current(store, authorization).enabled() && settings.boardOverrides(board).publishBlog();
+  }
+
+  public record ClientView(String clientId, URI redirectUri, UUID revision) {
+  }
+
+  public record Authorization(URI url, UUID clientRevision) {
   }
 
   public record View(Optional<Channel> channel, Optional<UUID> authorization,
