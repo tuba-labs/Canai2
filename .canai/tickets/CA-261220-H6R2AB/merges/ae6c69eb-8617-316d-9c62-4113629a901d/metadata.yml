@@ -1,0 +1,13 @@
+ticketId: "CA-261220-H6R2AB"
+id: "ae6c69eb-8617-316d-9c62-4113629a901d"
+source: "bfebe78007c237b5e4e73fd14c60ff0b5809a2fb"
+inputs:
+  sourceBranch: "canai/CA-261220-H6R2AB"
+  source: "bfebe78007c237b5e4e73fd14c60ff0b5809a2fb"
+  targetBranch: "test"
+  target: "55fc90b25ef9735b1516d73f84713bb30268fef0"
+knowledgeExchange: "a13e1689-46aa-4ac6-80ad-d7919c50cf7b"
+reportExchange: "a13e1689-46aa-4ac6-80ad-d7919c50cf7b"
+implementation:
+  exchange: "a13e1689-46aa-4ac6-80ad-d7919c50cf7b"
+  source: "bfebe78007c237b5e4e73fd14c60ff0b5809a2fb"
