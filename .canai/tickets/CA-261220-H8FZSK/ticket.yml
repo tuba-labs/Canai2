@@ -1,9 +1,9 @@
 id: "CA-261220-H8FZSK"
-version: 3
+version: 5
 title: "Make merge verification selective and skip manual integration tests by default"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

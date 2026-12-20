@@ -1,0 +1,179 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Blocking questions
+When returning needs_input, prepare one ordered round within the current workflow invocation.
+Make each question independently understandable and answerable. In each question's Markdown
+text, explain the decision needed, why it matters and the relevant context. Where applicable,
+present meaningful alternatives with their trade-offs. Recommend an option and briefly explain
+the reasoning when the available evidence supports that choice. If the decision depends on an
+unknown user preference, explain that dependency and how it affects the alternatives without
+asserting an unsupported recommendation.
+Include recommendations in the question text and leave the final decision to the user.
+Do not populate or submit answers on the user's behalf.
+Return the questions in the existing questions array and end the invocation.
+
+## Live progress
+During long runs, send an intermediate message about once per minute when able. Use exactly `{"progress":55}` with 55 replaced by your estimate of percent complete for this step (integer 0–99). Skip unchanged values. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+Check the combined result. Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261220-H8FZSK"
+title: "Make merge verification selective and skip manual integration tests by default"
+description: |-
+  Reduce unnecessary testing during merges into the testing branch. Implementation already verifies the ticket changes. Merge verification should focus on risks introduced by combining those changes with the current testing branch.
+
+  ## Repository instructions
+
+  Update the verification section of `AGENTS.md` to distinguish implementation, merge and release verification.
+
+  - Keep existing implementation verification requirements, including relevant manual integration tests.
+  - For a clean merge with no intervening testing changes, reuse successful implementation checks when their applicability can be established.
+  - When testing has advanced, compile the combined Java code and run relevant unit tests. Preserve the existing lightweight verification guidance for frontend-only changes.
+  - When resolving conflicts, run focused unit tests and affected automated integration scenarios as appropriate.
+  - Run `mvnw verify` when interactions between changes are broad or their impact is uncertain. Avoid running it routinely during merges.
+  - Skip manual integration tests (`*IT.java`, `manual-integration`) during merge unless explicitly requested.
+  - Retain full `mvnw verify` verification for release candidates.
+
+  A clean Git merge can still introduce compilation failures or behavioral incompatibilities. Account for that risk when selecting checks. If previous verification cannot be established, perform appropriate focused checks instead of assuming success.
+
+  ## Merge prompts
+
+  Clarify the bundled `merge.md` and `merge-resume.md` prompts to direct agents toward verification proportionate to the combined changes. Encourage reuse of applicable verification evidence and avoidance of redundant expensive checks. On resume, reassess previous results against the current merge inputs. Report checks performed, reused evidence and remaining verification gaps in the existing response fields.
+
+  Keep both prompts technology-independent so they remain useful across repositories. Keep Maven-specific instructions in Canai's own engineering guide. Respect repository-specific verification requirements and explicit user requests.
+
+  ## Scope
+
+  Preserve existing Git verification, conflict-resolution boundaries, build-conflict handling, implementation rework and release behavior. Leave Maven profiles, test classifications, execution contracts and workflow orchestration unchanged. No new verification tracking infrastructure is required.
+
+  The existing Maven configuration already excludes manual integration tests from `verify`. The improvement concerns when agents choose to run checks and how they avoid repeating work.
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261220-H8FZSK"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.2-astra"
+  effort: null
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.2-astra"
+  effort: null
+categories:
+- "prompts"
+- "test"
+- "workflow"
+testableGoals:
+- "The engineering guide explicitly distinguishes implementation, merge and release verification while preserving existing implementation coverage and full release-candidate verification."
+- "A clean merge with unchanged testing inputs and applicable successful implementation evidence permits reuse without repeating the test suite. Missing evidence does not count as a successful check."
+- "The merge guidance requires appropriate compilation and focused checks when testing has advanced, including when Git reports no textual conflicts."
+- "Conflict resolution calls for relevant unit and automated integration checks, with full verify reserved for broad or uncertain interactions."
+- "Manual integration tests are explicitly skipped during merge unless requested, while remaining available under the existing implementation rules."
+- "Rendered initial and resumed merge prompts both describe selective verification without Maven-specific commands. Resumed merges require reassessment against current inputs."
+- "Merge summaries distinguish checks actually performed from reused evidence and identify outstanding verification gaps using the existing response contract."
+- "Focused prompt tests confirm that the revised guidance preserves existing merge safeguards, including conflict scope and build_conflict reporting."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts:
+  - id: "81eb7df8-ccbb-360a-87c8-4ff006bab072"
+    content: "Restart blocks new ticket runs on all boards. New AI requests pause for deployment once workers finish. Writes continue until AI drains. Pages keep drafts and auto-reconnect without replaying writes."
+  - id: "72c6adfd-f4ca-31b8-993e-89d7a16b5b80"
+    content: "Canai defaults to 1 lease per instance. Agents queue heavy work FIFO. Light work overlaps. Raises admit now, cuts spare holders. Waits use slots. Boards show global rank, tickets intact."
+  references:
+  - id: "a7b4c46c-3fc3-3aed-8ed0-24918e011544"
+    summary: "MCP installation status describes repository configuration independently of client authentication."
+  - id: "39688751-9c4e-3438-b0da-6f0b36c8c784"
+    summary: "Ready tickets wait for verified prerequisites"
+  - id: "717bafe7-4627-34bb-a1cb-7add34e9dd71"
+    summary: "Distinguish worker queues from resource waits on the board"
+  - id: "78bab869-9618-31f6-b9c7-4699196ea14a"
+    summary: "Allow one automatic build-conflict recovery before first testing publication"
+lessons:
+  references:
+  - id: "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4"
+    summary: "Distinguish rejected conversation setup from uncertain model submission."
+  - id: "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f"
+    summary: "Verify local conversation ownership independently of imported ticket history."
+  - id: "cfd3ceec-f0b4-31b7-be64-c358b7cfcc86"
+    summary: "Test mixed pricing histories using the same model and identical usage."
+  - id: "21f18f0c-c9d4-3f3b-8be6-836d76c9a950"
+    summary: "Separate Codex turn consumption from context occupancy and post-compaction estimates."
+  - id: "2a6363bb-325e-3c4f-99ef-c0f6ad1857c2"
+    summary: "Observe resource lease occupancy without draining the scheduling queue."
+  - id: "30851304-f727-324d-96ce-c2ec43a36bb0"
+    summary: "Initialize persistent runtime services on ownership acquisition and refresh caches on reacquisition."
+  - id: "30ffa873-b28c-3752-965e-9895eacefda1"
+    summary: "Measure MCP calls around SDK dispatch to include schema-validation failures."
+  - id: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+    summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps coincide"
+  - id: "44ee11da-a9fb-37d3-a636-6158d3543851"
+    summary: "Read existing ticket evidence before opening the write journal"
+  - id: "4848e479-6bf7-3f7c-86df-bba2ad18abf5"
+    summary: "Test cost rounding with component amounts whose rounded sum differs from the rounded total."
+  - id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+    summary: "Match Codex progress messages to the consuming interface"
+  - id: "610b612d-7618-3b88-b535-460caac384d1"
+    summary: "Evaluate configurable fact limits when rendering prompts."
+  - id: "643c2d6a-767b-3fc2-b937-f304499e5e64"
+    summary: "Verify deployed article revisions before announcing publication"
+  - id: "6901cca4-8b40-336a-aff4-a851aa31c592"
+    summary: "Resolve cancellation failures before ordinary execution blockers"
+  - id: "6917735c-d741-3e71-bd3a-0846929c61d0"
+    summary: "Recover uncertain publication acknowledgements before retrying delivery"
+  - id: "6b4484f0-e520-344c-8d7c-bdd2ff2073ba"
+    summary: "Track actual worker completion independently of Future cancellation."
+  - id: "6c5a44ab-6685-3362-861b-d4ee83fab2bd"
+    summary: "Avoid form control names that shadow browser form properties"
+  - id: "6d2e2b57-4c9d-34d6-ac8a-f5b24a24475a"
+    summary: "Verify project MCP discovery through Codex App Server without starting a model turn."
+  - id: "7133f9cb-afda-37d6-98c3-befbb6220876"
+    summary: "Preserve investigation draft edits across promotion updates"
+  - id: "71bb1fa7-da66-3213-9613-144c6c26bd3e"
+    summary: "Measure Codex MCP waiting through server timestamps and model sampling spans."
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "13 minutes"
+lastEditedAgo: "3 seconds"
+
+operation:
+  progress: null
+  sourceRef: "b7f2f7a6c529309c9765a9535e04bc7f6eb4d742"
+  targetRef: "2d9cee5745393fbef39219529a66023a5e7289f3"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+
