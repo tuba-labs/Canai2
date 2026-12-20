@@ -4,18 +4,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpHeaders;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentMap;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 final class DiscordRateLimits {
+  private final ConcurrentMap<String, Long> sharedChannels;
   private final Map<String, Long> channels = new HashMap<>();
   private long global;
 
   long due(String channel) {
-    return Math.max(global, channels.getOrDefault(channel, 0L));
+    return Math.max(global, Math.max(channels.getOrDefault(channel, 0L),
+        sharedChannels.getOrDefault(channel, 0L)));
   }
 
-  void observe(String channel, long now, int status, HttpHeaders headers, JsonNode body) {
+  void observe(String channel, long now, boolean limited, HttpHeaders headers, JsonNode body) {
     channels.values().removeIf(until -> until <= now);
-    if (status != 429 && !"0".equals(headers.firstValue("X-RateLimit-Remaining").orElse(""))) {
+    sharedChannels.values().removeIf(until -> until <= now);
+    if (!limited && !"0".equals(headers.firstValue("X-RateLimit-Remaining").orElse(""))) {
       return;
     }
     final long relative = millis(headers.firstValue("X-RateLimit-Reset-After").orElse(""));
@@ -25,10 +31,13 @@ final class DiscordRateLimits {
         millis(body.path("retry_after").asText()));
     final long wait = Math.max(reset, retry);
     final long until = now + (wait > 0 ? wait : 5000);
+    final String scope = headers.firstValue("X-RateLimit-Scope").orElse("");
     if (body.path("global").asBoolean()
         || headers.firstValue("X-RateLimit-Global").map(Boolean::parseBoolean).orElse(false)
-        || "global".equals(headers.firstValue("X-RateLimit-Scope").orElse(""))) {
+        || "global".equals(scope)) {
       global = until;
+    } else if ("shared".equals(scope)) {
+      sharedChannels.merge(channel, until, Math::max);
     } else {
       channels.put(channel, until);
     }

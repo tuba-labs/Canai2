@@ -105,11 +105,17 @@ you want. Use separate destinations for public blog posts and private alerts.
 
 Each blog update links to the article and replies to the first announcement
 in that channel. If Discord confirms the parent is gone, the update starts
-a new conversation. A missing channel requires a new channel ID. For a
-rejected token, replace just the token and save. For permission errors,
-check the bot’s channel overrides and save to retry.
+a new conversation. A missing channel requires a new channel ID. If a
+test succeeds but a reply fails, check **Read Message History** in the
+channel’s permission overrides. Restore access and save the destination
+to retry the reply against the original announcement.
 
-Canai respects Discord’s retry delay. If a request loses its response,
+If Discord rejects a bot token, Canai stops using it across destinations
+in the running instance. Replace the token in each affected destination
+and board override. Leave the channel ID blank to keep the saved channel.
+
+Canai respects Discord’s retry delay, including channel limits shared by
+multiple bots. If a request loses its response,
 check the channel and Problems. Discord’s duplicate protection is temporary,
 so an uncertain post stays pending and blocks later replies to that article.
 Other articles and destinations continue independently.

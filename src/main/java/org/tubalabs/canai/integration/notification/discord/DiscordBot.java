@@ -22,11 +22,15 @@ final class DiscordBot {
   private final ObjectMapper json;
   private final HttpClient client;
   private final Clock clock;
-  private final DiscordRateLimits limits = new DiscordRateLimits();
+  private final DiscordRateLimits limits;
+  private boolean rejected;
 
   // Concurrent queue workers for this bot must observe the previous response's limits.
   @Locked
   Result post(HttpRequest request, String channel, boolean reply) {
+    if (rejected) {
+      return DiscordResponse.REJECTED_TOKEN;
+    }
     final long due = limits.due(channel);
     if (due > clock.millis()) {
       return Result.rateLimitedUntil(due);
@@ -35,10 +39,12 @@ final class DiscordBot {
       final HttpResponse<String> response = client.send(request,
           HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
       final JsonNode body = parse(response.body());
-      final int status = response.statusCode();
-      limits.observe(channel, clock.millis(), status, response.headers(), body);
-      return status == 429 ? Result.rateLimitedUntil(limits.due(channel))
-          : DiscordResponse.interpret(status, body, channel, reply);
+      final DiscordResponse result = new DiscordResponse(response.statusCode(), body);
+      rejected = result.rejectedToken();
+      final boolean limited = result.rateLimited();
+      limits.observe(channel, clock.millis(), limited, response.headers(), body);
+      return limited ? Result.rateLimitedUntil(limits.due(channel))
+          : result.interpret(channel, reply);
     } catch (final ConnectException | HttpConnectTimeoutException beforeSubmission) {
       return Result.failure(Status.RETRY);
     } catch (final InterruptedException interrupted) {

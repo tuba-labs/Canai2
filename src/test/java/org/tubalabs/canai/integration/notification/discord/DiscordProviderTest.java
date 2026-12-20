@@ -104,12 +104,48 @@ class DiscordProviderTest {
 
   @ParameterizedTest
   @CsvSource({"401,0,bot token", "403,50013,permissions", "403,50001,permissions",
+      "400,160002,Read Message History", "400,160009,Read Message History",
       "404,10003,channel ID", "404,0,channel ID", "400,50035,rejected"})
   void onlyExplicitMissingMessageAllowsFallback(int status, int code, String advice) {
     discord.reply(status, "{\"message\":\"private-bot-token\",\"code\":" + code + "}");
     final Result result = provider.send(ACCESS, KEY, POST, Optional.of("1"));
     assertThat(result.status()).isEqualTo(Status.UNAVAILABLE);
     assertThat(result.advice().orElseThrow()).contains(advice).doesNotContain(ACCESS.credential());
+  }
+
+  @Test
+  void rejectedCredentialStopsOtherDestinationsUsingThatTokenUntilReplaced() {
+    discord.reply(401, "{\"code\":50014}");
+    discord.reply(200, "{\"id\":\"1\"}");
+    final Result rejected = send(ACCESS);
+    assertThat(rejected.status()).isEqualTo(Status.UNAVAILABLE);
+    assertThat(send(OTHER)).isEqualTo(rejected);
+    assertThat(send(new Access(OTHER.address(), "replacement"))).isEqualTo(Result.delivered("1"));
+    assertThat(discord.requests()).hasSize(2);
+  }
+
+  @Test
+  void sharesResourceLimitAcrossBotsOnlyForAffectedChannel() {
+    final Access second = new Access(ACCESS.address(), "another-token");
+    discord.reply(429, "{\"retry_after\":12.5}", Map.of("X-RateLimit-Scope", List.of("shared")));
+    discord.reply(200, "{\"id\":\"1\"}");
+    discord.reply(200, "{\"id\":\"2\"}");
+    assertThat(send(ACCESS)).isEqualTo(Result.rateLimitedUntil(12500));
+    assertThat(send(second)).isEqualTo(Result.rateLimitedUntil(12500));
+    assertThat(send(OTHER)).isEqualTo(Result.delivered("1"));
+    discord.now(12500);
+    assertThat(send(second)).isEqualTo(Result.delivered("2"));
+    assertThat(discord.requests()).hasSize(3);
+  }
+
+  @Test
+  void retriesWriteLimitsAndOverloadWithoutReplacingTheParent() {
+    discord.reply(400, "{\"code\":20028,\"retry_after\":7}");
+    discord.reply(400, "{\"code\":130000}");
+    assertThat(provider.send(ACCESS, KEY, POST, Optional.of("1")))
+        .isEqualTo(Result.rateLimitedUntil(7000));
+    discord.now(7000);
+    assertThat(provider.send(ACCESS, KEY, POST, Optional.of("1")).status()).isEqualTo(Status.RETRY);
   }
 
   @Test
@@ -160,8 +196,10 @@ class DiscordProviderTest {
     discord.reply(503, "not JSON");
     discord.reply(200, "{\"id\":\"private-bot-token\"}");
     discord.reply(200, "{\"id\":\"1\",\"channel_id\":\"2\"}");
+    discord.reply(200, "{\"id\":\"1\",\"channel_id\":null}");
     discord.reply(200, "not JSON");
     assertThat(send(ACCESS).status()).isEqualTo(Status.RETRY);
+    assertThat(send(ACCESS).status()).isEqualTo(Status.UNKNOWN);
     assertThat(send(ACCESS).status()).isEqualTo(Status.UNKNOWN);
     assertThat(send(ACCESS).status()).isEqualTo(Status.UNKNOWN);
     assertThat(send(ACCESS).status()).isEqualTo(Status.UNKNOWN);

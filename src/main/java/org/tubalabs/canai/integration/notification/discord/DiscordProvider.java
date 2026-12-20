@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.integration.notification.Notification;
@@ -22,6 +23,7 @@ final class DiscordProvider implements NotificationProvider {
   private final HttpClient client;
   private final Clock clock;
   private final Map<UUID, DiscordBot> bots = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, Long> sharedChannels = new ConcurrentHashMap<>();
 
   @Autowired
   DiscordProvider(ObjectMapper json) {
@@ -72,7 +74,8 @@ final class DiscordProvider implements NotificationProvider {
             DiscordMessage.render(key, message, parent).toString())).build();
     // Share rate limits across destinations without retaining their credentials.
     final UUID bot = UUID.nameUUIDFromBytes(access.credential().getBytes(StandardCharsets.UTF_8));
-    return bots.computeIfAbsent(bot, ignored -> new DiscordBot(json, client, clock))
-        .post(request, channel, parent.isPresent());
+    final DiscordBot sender = bots.computeIfAbsent(bot, ignored ->
+        new DiscordBot(json, client, clock, new DiscordRateLimits(sharedChannels)));
+    return sender.post(request, channel, parent.isPresent());
   }
 }

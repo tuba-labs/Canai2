@@ -124,6 +124,30 @@ class DiscordDeliveryTest {
   }
 
   @Test
+  void missingReplyPermissionKeepsTheOriginalAcrossRecovery() throws IOException {
+    discord.reply(200, "{\"id\":\"101\"}");
+    discord.reply(400, "{\"code\":160002,\"message\":\"private-token\"}");
+    publish(1, null, Status.TESTING);
+    schedule.dispatch(0);
+    publish(2, Status.TESTING, Status.REJECTED);
+    schedule.dispatch(1);
+    restart();
+    assertThat(discord.requests()).hasSize(2);
+    assertThat(problems.list("team")).singleElement().satisfies(issue ->
+        assertThat(issue.name()).contains("News", "Read Message History")
+            .doesNotContain(ACCESS.credential()));
+
+    final View saved = settings.list("").getFirst();
+    settings.save("", NEWS, Optional.of(saved.revision()), new Access("", ""), false);
+    discord.reply(200, "{\"id\":\"102\"}");
+    schedule.dispatch(2);
+    assertThat(discord.requests()).hasSize(3);
+    assertThat(discord.body(2)).isEqualTo(discord.body(1));
+    assertThat(discord.body(2).at("/message_reference/message_id").asText()).isEqualTo("101");
+    assertThat(problems.list("team")).isEmpty();
+  }
+
+  @Test
   void privateAlertOnlyReachesSubscribedChannel() throws IOException {
     final Destination ops = new Destination(UUID.randomUUID(), "Ops", "Discord", true,
         new Subscriptions(false, false, false, false, false, true));
