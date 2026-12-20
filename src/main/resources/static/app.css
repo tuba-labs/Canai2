@@ -558,7 +558,7 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval {
+#composer, .investigation dialog, #test-approval, #delete-ticket {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -591,14 +591,19 @@ h1 {
 #composer textarea { font: inherit; }
 #composer textarea:focus-visible { outline: none; }
 #composer .chat-info { flex: 1; }
-.investigation dialog, #test-approval { width: min(30rem, 94vw); padding: 1.3rem; }
-.investigation dialog::backdrop, #test-approval::backdrop { background: var(--backdrop); }
-#test-approval[open] { display: grid; gap: .85rem; }
+.investigation dialog, #test-approval, #delete-ticket { width: min(30rem, 94vw); padding: 1.3rem; }
+.investigation dialog::backdrop, :is(#test-approval, #delete-ticket)::backdrop {
+  background: var(--backdrop);
+}
+:is(#test-approval, #delete-ticket)[open] { display: grid; gap: .85rem; }
 #test-approval [hidden] { display: none; }
-#test-approval h2 { font-size: 1.2rem; }
+:is(#test-approval, #delete-ticket) h2 { font-size: 1.2rem; }
 #test-approval progress { width: 100%; accent-color: var(--green); }
 #test-approval ul { margin: 0; padding-left: 1.2rem; max-height: 40vh; overflow: auto; }
-#test-approval .ticket-feedback-actions { justify-content: end; }
+:is(#test-approval, #delete-ticket) .ticket-feedback-actions { justify-content: end; }
+#delete-ticket { overflow-wrap: anywhere; }
+#delete-target { font-weight: 650; }
+#delete-ticket .board-form-error { margin-bottom: .85rem; }
 #test-approval .ticket-feedback-actions:not(:has(button:not([hidden]))) { display: none; }
 .investigation dialog form, .ticket-proposals, .proposal-files {
   display: grid;
@@ -929,7 +934,13 @@ details.dependency-review { margin-block: .6rem; }
   height: .8rem;
   accent-color: var(--green);
 }
-.ticket-ready { min-height: 1.9rem; padding: .2rem .55rem; font-size: .85rem; }
+.ticket-ready, .ticket-delete-request button {
+  min-height: 1.9rem;
+  padding: .2rem .55rem;
+  font-size: .85rem;
+}
+.ticket-delete-request button { color: var(--error); }
+.ticket-delete-request button:hover { border-color: var(--error); background: var(--surface); }
 .ticket-ready[aria-pressed="true"] { border-color: var(--green); background: var(--selected); }
 [data-stage="MANUAL_TEST"] .ticket-card-header h3 { flex: 1; min-width: 0; }
 .manual-cost, .manual-selection {

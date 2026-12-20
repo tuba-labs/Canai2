@@ -176,21 +176,26 @@ class TicketDeletionControllerTest {
     final String url = ticketUrl(board, ticket);
     final Path checkout = boards.checkoutDirectory(boards.find(board).orElseThrow());
 
-    mvc.perform(get(boardUrl(board))).andExpect(status().isOk())
-        .andExpect(content().string(containsString("To do (1)")))
-        .andExpect(content().string(containsString(url + "/delete?from=board")));
+    final MvcResult page = mvc.perform(get(boardUrl(board))).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString(UTF_8))
+        .containsSubsequence("<dialog id=\"delete-ticket\"", "attachments and its history",
+            "name=\"ticketToken\"", "name=\"version\"", "Keep ticket", "Delete ticket</button>",
+            "To do (1)", "<footer class=\"ticket-card-footer\"", "ticket-ready", "</form>",
+            "class=\"ticket-delete-request\"", "action=\"" + url + "/delete\"",
+            "data-version=\"" + ticket.version() + "\"", "aria-haspopup=\"dialog\">Delete</button>",
+            "form=\"todo-actions\"", "</footer>")
+        .doesNotContain("ticket-delete-link");
     mvc.perform(get(url)).andExpect(status().isOk())
         .andExpect(content().string(containsString(url + "/delete?from=detail")));
     verifyNoInteractions(refs);
 
-    final MvcResult confirmation = mvc.perform(get(url + "/delete"))
+    mvc.perform(get(url + "/delete"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString(ticket.title())))
         .andExpect(content().string(containsString("removes its attachments and history")))
         .andExpect(content().string(containsString("action=\"" + url + "/delete\"")))
-        .andExpect(content().string(containsString("name=\"version\" value=\"1\"")))
-        .andReturn();
-    mvc.perform(submit(confirmation, url, ticket.version()))
+        .andExpect(content().string(containsString("name=\"version\" value=\"1\"")));
+    mvc.perform(submit(page, url, ticket.version()))
         .andExpect(redirectedUrl(boardUrl(board)));
 
     assertThat(store.checkout().resolve(".canai/tickets").resolve(ticket.id().value()))
@@ -298,7 +303,7 @@ class TicketDeletionControllerTest {
     final String testingUrl = ticketUrl(board, testing);
 
     mvc.perform(get(boardUrl(board))).andExpect(status().isOk())
-        .andExpect(content().string(containsString(releaseUrl + "/delete?from=board")))
+        .andExpect(content().string(containsString("action=\"" + releaseUrl + "/delete\"")))
         .andExpect(content().string(not(containsString(testingUrl + "/delete"))));
     mvc.perform(get(releaseUrl)).andExpect(status().isOk())
         .andExpect(content().string(containsString(releaseUrl + "/delete?from=detail")));
