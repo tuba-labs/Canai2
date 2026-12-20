@@ -3,13 +3,14 @@ package org.tubalabs.canai.integration.notification.matrix;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 
 interface MatrixClient {
   Response submit(Request request);
 
   record Request(MatrixAddress destination, UUID transaction, String body, Optional<String> parent,
-                 Optional<Path> directory, boolean trustAllDevices) {
+                 Optional<Path> directory, boolean trustAllDevices, Optional<BlogPost> preview) {
     @Override
     public String toString() {
       return "[private Matrix request]";

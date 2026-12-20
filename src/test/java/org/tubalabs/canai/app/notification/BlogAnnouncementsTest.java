@@ -42,6 +42,6 @@ class BlogAnnouncementsTest {
         before == null ? Type.PUBLISHED : Type.REPUBLISHED, "team",
         new TicketId("CA-261219-ABC234"), URI.create("https://team.github.io/post.html"),
         2, iteration, after, OffsetDateTime.now(), "Title", "Excerpt",
-        Optional.empty(), Optional.ofNullable(before), 1));
+        Optional.empty(), Optional.ofNullable(before), 1, Optional.empty()));
   }
 }

@@ -33,6 +33,7 @@ class RoomServer : AutoCloseable {
   val calls = CopyOnWriteArrayList<String>()
   val shares = mutableListOf<String>()
   val posts = mutableListOf<String>()
+  val uploads = mutableListOf<ByteArray>()
   val queries = mutableListOf<String>()
   val accepted = linkedMapOf<String, String>()
   var loseReply = false
@@ -53,6 +54,12 @@ class RoomServer : AutoCloseable {
     val headers = headersOf(HttpHeaders.ContentType, "application/json")
     val prefix = "/proxy/chat/_matrix/client/v3/"
     calls.add(request.method.value + " " + path)
+    if (path == "/proxy/chat/_matrix/media/v3/upload") {
+      check(request.headers[HttpHeaders.Authorization] == "Bearer fixture-token")
+      uploads.add(request.body.toByteArray())
+      return@MockEngine respond("""{"content_uri":"mxc://chat.test/preview"}""",
+        HttpStatusCode.OK, headers)
+    }
     check(path.startsWith(prefix)) { path }
     if (!path.contains("/profile/")) check(request.headers[HttpHeaders.Authorization] == "Bearer fixture-token")
     val endpoint = path.removePrefix(prefix)

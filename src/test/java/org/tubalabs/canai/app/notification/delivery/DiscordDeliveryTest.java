@@ -41,6 +41,7 @@ import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.discord.DiscordFixture;
 import org.tubalabs.canai.integration.notification.slack.SlackFixture;
@@ -91,7 +92,47 @@ class DiscordDeliveryTest {
   private void publish(int revision, Status before, Status after) throws IOException {
     blog.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
         "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Article title",
-        "Public excerpt", Optional.empty(), Optional.ofNullable(before), 1));
+        "Public excerpt", Optional.empty(), Optional.ofNullable(before), 1, Optional.empty()));
+  }
+
+  @Test
+  void visualAnnouncementThenOnlyTheBodyRetriesAndFurtherUpdatesKeepTheRoot() throws IOException {
+    final String video = "https://www.youtube.com/watch?v=first_video";
+    final BlogPost content = new BlogPost("team", "First paragraph\n\nSecond paragraph",
+        Optional.of(URI.create(video)), TICKET + "-1-", 4, "digest");
+    final ReportPublished post = new ReportPublished(Type.PUBLISHED, "team", TICKET, URL, 1,
+        1, Status.TESTING, OffsetDateTime.now(), "Article title", "What changed",
+        Optional.empty(), Optional.empty(), 0, Optional.of(content));
+    blog.accept(post);
+    publish(2, Status.TESTING, Status.APPROVED);
+    discord.reply(200, "{\"id\":\"101\"}");
+    discord.reply(503, "{}");
+    discord.reply(200, "{\"id\":\"102\"}");
+    discord.reply(200, "{\"id\":\"103\"}");
+    schedule.dispatch(0);
+    restart();
+    blog.accept(post);
+    schedule.dispatch(1);
+    restart();
+    schedule.dispatch(5001);
+    restart();
+    schedule.dispatch(5002);
+    assertThat(discord.requests()).hasSize(4);
+    final JsonNode lead = discord.body(0);
+    assertThat(lead.path("content").asText()).isEqualTo("What changed");
+    assertThat(lead.at("/embeds/0/title").asText()).isEqualTo("Article title");
+    assertThat(lead.at("/embeds/0/url").asText()).isEqualTo(video);
+    assertThat(lead.at("/embeds/3/image/url").asText())
+        .isEqualTo(URL.resolve(TICKET + "-1-3.png").toString());
+    assertThat(lead.toString()).doesNotContain("Second paragraph", URL.toString());
+    final JsonNode reply = discord.body(1);
+    assertThat(reply.at("/message_reference/message_id").asText()).isEqualTo("101");
+    assertThat(reply.at("/embeds/0/description").asText()).isEqualTo(content.body());
+    assertThat(reply.at("/embeds/0/url").asText()).isEqualTo(URL.toString());
+    assertThat(reply.toString()).doesNotContain(video, ".png");
+    assertThat(reply.path("nonce")).isNotEqualTo(lead.path("nonce"));
+    assertThat(discord.body(2)).isEqualTo(reply);
+    assertThat(discord.body(3).at("/message_reference/message_id").asText()).isEqualTo("101");
   }
 
   @Test

@@ -16,9 +16,10 @@ record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID con
                    long created, State state, int attempts, long due,
                    Optional<String> parent, boolean replacement, Optional<String> remoteId,
                    Optional<Issue> issue, Optional<DeliveryFeedback> feedback,
-                   Optional<String> advice) {
+                   Optional<String> advice, Optional<String> threadRoot) {
 
   DeliveryDbo {
+    threadRoot = threadRoot == null ? Optional.empty() : threadRoot;
     advice = advice == null ? Optional.empty() : advice;
     issue = issue == null ? Optional.empty() : issue;
     feedback = feedback == null ? Optional.empty() : feedback;
@@ -37,8 +38,19 @@ record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID con
   }
 
   UUID submissionKey() {
-    return replacement
-        ? UUID.nameUUIDFromBytes((id + "/replacement").getBytes(StandardCharsets.UTF_8)) : id;
+    if (!message.bodyReply() && !replacement) {
+      return id;
+    }
+    final String suffix = (message.bodyReply() ? "/body" : "")
+        + (replacement ? "/replacement" : "");
+    return UUID.nameUUIDFromBytes((id + suffix).getBytes(StandardCharsets.UTF_8));
+  }
+
+  Optional<String> rootReceipt() {
+    if (state == State.DELIVERED && parent.isEmpty()) {
+      return remoteId;
+    }
+    return threadRoot;
   }
 
   Conversation conversation() {

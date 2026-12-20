@@ -37,6 +37,7 @@ import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
@@ -86,6 +87,35 @@ class SlackDeliveryTest {
         assertThat(Files.readString(file)).doesNotContain(SlackFixture.TOKEN);
       }
     }
+  }
+
+  @Test
+  void visualUpdateAndBodyUseOriginalThreadAndEscapePublicCopy() throws IOException {
+    rootPost("1.000100");
+    final String video = "https://www.youtube.com/watch?v=first_video";
+    slack.post().andExpect(jsonPath("$.thread_ts").value("1.000100"))
+        .andExpect(jsonPath("$.blocks[0].text.text").value("Change"))
+        .andExpect(jsonPath("$.blocks[1].text.text").value("Title · Approved"))
+        .andExpect(jsonPath("$.blocks[2].text.text").value("<" + video + "|Watch on YouTube>"))
+        .andExpect(jsonPath("$.blocks[3].image_url")
+            .value(URL.resolve(TICKET + "-1-0.png").toString()))
+        .andExpect(jsonPath("$.blocks[4].image_url")
+            .value(URL.resolve(TICKET + "-1-1.png").toString()))
+        .andRespond(sent("2.000200"));
+    slack.post().andExpect(jsonPath("$.thread_ts").value("1.000100"))
+        .andExpect(jsonPath("$.blocks[0].text.text").value("One\n\nTwo &lt;!here&gt;"))
+        .andExpect(jsonPath("$.blocks[1].text.text").value("<" + URL + "|Read the article>"))
+        .andExpect(jsonPath("$.blocks[2]").doesNotExist()).andRespond(sent("3.000300"));
+    post(1, Event.PUBLICATION);
+    final BlogPost post = new BlogPost("team", "One\n\nTwo <!here>", Optional.of(URI.create(video)),
+        TICKET + "-1-", 2, "digest");
+    queue.publish("team", TICKET.value(), Optional.of(TICKET), 2, List.of(new Notification(
+        Event.APPROVAL, "Title", "Approved", "Change", Optional.of(URL), Optional.empty(),
+        Optional.of(post), false)));
+    advance(1);
+    restart();
+    advance(2);
+    assertThat(deliveries.pending()).isEmpty();
   }
 
   @Test

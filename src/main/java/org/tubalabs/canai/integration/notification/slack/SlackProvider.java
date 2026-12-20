@@ -51,6 +51,11 @@ final class SlackProvider implements NotificationProvider {
   }
 
   @Override
+  public String bodyParent(String root, String announcement) {
+    return root;
+  }
+
+  @Override
   public void validate(Access access) {
     if (!access.address().matches("[CG][A-Z0-9]+")) {
       throw new IllegalArgumentException("Enter the Slack channel ID from channel details.");

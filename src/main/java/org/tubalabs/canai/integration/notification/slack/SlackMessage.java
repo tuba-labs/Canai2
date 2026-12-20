@@ -22,6 +22,11 @@ final class SlackMessage {
     body.put("unfurl_links", false);
     body.put("unfurl_media", false);
 
+    if (message.post().isPresent()) {
+      SlackBlog.render(body, message, message.post().orElseThrow());
+      return body;
+    }
+
     final String title = plain(message.title(), 512);
     final String status = plain(message.status(), 80);
     final Optional<String> canai = message.canaiLink();
@@ -50,17 +55,17 @@ final class SlackMessage {
     return body;
   }
 
-  private static Map<String, String> label(String text) {
+  static Map<String, String> label(String text) {
     return Map.of("type", "plain_text", "text", text);
   }
 
-  private static String plain(String value, int limit) {
+  static String plain(String value, int limit) {
     final String text = value.codePointCount(0, value.length()) <= limit ? value
         : value.substring(0, value.offsetByCodePoints(0, limit - 1)) + "…";
     return escape(text);
   }
 
-  private static String escape(String text) {
+  static String escape(String text) {
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
 }

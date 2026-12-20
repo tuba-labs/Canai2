@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Repository;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.Conversation;
-import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
@@ -80,7 +79,7 @@ final class DeliveryRepository {
     } else {
       pending.put(row.id(), row);
     }
-    if (row.state() == State.DELIVERED && row.article().isPresent() && row.parent().isEmpty()) {
+    if (row.article().isPresent() && row.rootReceipt().isPresent()) {
       parents.merge(row.conversation(), row,
           (a, b) -> a.revision() > b.revision() ? a : b);
     }
@@ -97,7 +96,7 @@ final class DeliveryRepository {
 
   synchronized Optional<String> parent(Conversation conversation) throws IOException {
     load();
-    return Optional.ofNullable(parents.get(conversation)).flatMap(DeliveryDbo::remoteId);
+    return Optional.ofNullable(parents.get(conversation)).flatMap(DeliveryDbo::rootReceipt);
   }
 
   synchronized Optional<DeliveryDbo> test(String board, UUID destination) throws IOException {
