@@ -1,0 +1,1 @@
+YOLO tickets never generate development blog entries, public reports, screenshots, video publications or blog announcements, including when all publishing options are enabled.

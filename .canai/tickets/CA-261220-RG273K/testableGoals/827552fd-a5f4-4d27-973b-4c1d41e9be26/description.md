@@ -1,0 +1,1 @@
+Successful execution enters Test directly. Human acceptance archives the ticket and satisfies dependencies without a Git merge or release. Failed acceptance supports rework using the applicable planning policy.

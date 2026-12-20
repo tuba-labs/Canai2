@@ -1,0 +1,21 @@
+id: "066e9bc0-8124-31e4-9dab-b72992c3934f"
+sequence: 16
+ticket: "CA-261220-ZRV97B"
+proposal: !<create>
+  filename: "e88c94f4-a99a-32d0-89c6-16286a0987bc.md"
+  categories:
+  - "workflow"
+  content: "A board can reuse a named Discord or Slack connection across destinations.\
+    \ Each destination retains its own channel, subscriptions and delivery preferences.\
+    \ Verify replacement tokens against the original bot identity before saving so\
+    \ a credential update cannot silently redirect every linked destination to a different\
+    \ sender. Changing bots requires a separate connection and explicit destination\
+    \ selection. Prevent removal while any destination uses the connection, including\
+    \ disabled destinations, and identify those destinations."
+origin:
+  ticketId: "CA-261220-ZRV97B"
+  exchange: "1b78ee56-a905-41c7-b81e-14bf3006699e"
+  source: "82bf92c10d12ed8580da2acc8a80bea37ff61001"
+summary: "Keep reusable notification bots private to each board and preserve sender\
+  \ identity during token rotation."
+entryId: "06c9fcff-07a6-36d6-8d75-c9610d156810"

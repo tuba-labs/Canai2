@@ -1,0 +1,17 @@
+entryId: "6c5a44ab-6685-3362-861b-d4ee83fab2bd"
+summary: "Avoid form control names reserved by browser properties and Canai’s restart-aware\
+  \ submission handler."
+content: "A submit button named action shadows HTMLFormElement.action and can break\
+  \ the restart-aware form destination. Use a distinct name such as choice. The restart\
+  \ handler also replaces submitted fields named ticketToken, settingsToken, connectionToken\
+  \ or token with the current session token. Use a provider-specific name such as\
+  \ botToken for private credentials. MockMvc submissions bypass this JavaScript behavior.\
+  \ Verify guarded browser submissions against a fixture that checks the exact synthetic\
+  \ credential received, then check the redirect and saved state."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-ZRV97B"
+  exchange: "1b78ee56-a905-41c7-b81e-14bf3006699e"
+  source: "82bf92c10d12ed8580da2acc8a80bea37ff61001"
+revision: "1b78ee56-a905-41c7-b81e-14bf3006699e"
