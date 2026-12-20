@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
+import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
 import org.tubalabs.canai.app.investigation.InvestigationRunner;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.investigation.Conversation;
@@ -40,6 +41,10 @@ class InvestigationView {
   Progress progress(HarnessProgress report, Preview preview) {
     return new Progress(preview.attempt().orElse(null), report.message(),
         report.percent().isPresent() ? report.percent().getAsInt() : null);
+  }
+
+  Snapshot snapshot(BoardBaseDbo board, Signal update) {
+    return snapshot(board, update.chat().orElseThrow(), update.progress(), update.preview());
   }
 
   Snapshot snapshot(BoardBaseDbo board, Conversation chat, HarnessProgress report,

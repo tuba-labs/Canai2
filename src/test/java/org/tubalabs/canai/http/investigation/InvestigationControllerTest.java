@@ -947,6 +947,36 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void excessLegacyTabsReadFreshUnwrappedSnapshotsAndReleaseTheirConnections(
+      @Autowired MockMvc mvc) throws Exception {
+    final String events = path + "/events";
+    final MvcResult first = mvc.perform(get(events).session(session)).andReturn();
+    final MvcResult second = mvc.perform(get(events).session(session)).andReturn();
+    final MvcResult independent = mvc.perform(get(events).session(new MockHttpSession()))
+        .andReturn();
+    for (int tab = 3; tab <= 8; tab++) {
+      final String title = "Current " + tab;
+      room.change(room.read().revision(), title, false);
+      final MvcResult shortRead = mvc.perform(get(events).session(session))
+          .andExpect(status().isOk()).andReturn();
+      assertThat(shortRead.getAsyncResult(2000)).isNull();
+      assertThat(body(shortRead)).containsOnlyOnce("event:conversation")
+          .contains("data:{\"title\":\"" + title + "\"").doesNotContain("\"key\":");
+    }
+    for (final MvcResult live : List.of(first, second, independent)) {
+      events(live, "Current 8");
+    }
+    first.getRequest().getAsyncContext().complete();
+    final MvcResult reopened = mvc.perform(get(events).session(session)).andReturn();
+    events(reopened, "Current 8");
+    room.change(room.read().revision(), "Open again", false);
+    events(reopened, "Open again");
+    for (final MvcResult live : List.of(reopened, second, independent)) {
+      live.getRequest().getAsyncContext().complete();
+    }
+  }
+
+  @Test
   void streamsFullPrefixesToTwoWindowsAndReconnectsWithoutRecordingThem(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
       @Autowired InvestigationManager manager) throws Exception {

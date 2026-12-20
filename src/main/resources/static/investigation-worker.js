@@ -4,6 +4,7 @@ let source;
 let timer;
 
 function deliver(topic, type, data) {
+  topic.interrupted = type === "offline";
   if (type === "conversation") topic.snapshot = data;
   if (topic.snapshot && (type === "progress" || type === "preview")) {
     topic.snapshot[type] = data;
@@ -75,5 +76,6 @@ self.onconnect = ({ ports: [port] }) => {
     topic.ports.add(port);
     // Late joiners get the latest complete transcript, progress and preview together.
     if (topic.snapshot) port.postMessage({ type: "conversation", data: topic.snapshot });
+    if (topic.interrupted) port.postMessage({ type: "offline" });
   };
 };

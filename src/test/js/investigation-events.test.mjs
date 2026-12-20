@@ -90,6 +90,73 @@ test("reconnect restores subscriptions and rejects late events from the old stre
   assert.deepEqual(second.messages.map(message => message.type), ["offline", "unavailable"]);
 });
 
+test("a joiner sees cached history as interrupted until the fresh snapshot arrives", () => {
+  const { tab, flush } = browser();
+  const key = "a/first";
+  tab(key);
+  const stream = flush();
+  stream.send("conversation", key, { title: "Cached" });
+  stream.onerror();
+  const joining = tab(key);
+  assert.deepEqual(joining.messages.map(m => m.type), ["conversation", "offline"]);
+  const current = { title: "Updated", progress: { percent: 65 } };
+  flush().send("conversation", key, current);
+  assert.deepEqual(joining.messages.at(-1), { type: "conversation", data: current });
+});
+
+test("recovery cannot reopen hidden or permanently closed worker subscriptions", t => {
+  const page = globalThis.window = new EventTarget();
+  const ports = [];
+  globalThis.SharedWorker = class {
+    constructor() {
+      const messages = [];
+      this.port = { postMessage: data => messages.push(data), close() {}, addEventListener() {} };
+      ports.push(messages);
+    }
+  };
+  t.after(() => { delete globalThis.window; delete globalThis.SharedWorker; });
+  const watch = watchInvestigation("board", "chat", () => {});
+  const recover = () => page.dispatchEvent(new Event("canai-connected"));
+  const restore = () => page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  page.dispatchEvent(new Event("pagehide"));
+  recover();
+  assert.deepEqual(ports, [["board/chat", null]]);
+  restore();
+  watch.close();
+  restore();
+  recover();
+  assert.deepEqual(ports, [["board/chat", null], ["board/chat", null]]);
+});
+
+test("failed polling recovers with the latest transcript and no sensitive diagnostics", async t => {
+  globalThis.window = new EventTarget();
+  t.after(() => { delete globalThis.window; });
+  const diagnostics = [];
+  t.mock.method(console, "warn", (...args) => diagnostics.push(args));
+  const next = Promise.withResolvers();
+  const update = Promise.withResolvers();
+  const snapshot = { title: "private-title", preview: { attempt: "active" }, progress: { percent: 60 } };
+  let count = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    if (++count === 1) throw new Error("private-error");
+    return Response.json(snapshot);
+  });
+  t.mock.method(globalThis, "setTimeout", (callback, delay) => {
+    if (delay === 5000) next.resolve(callback);
+  });
+  const received = [];
+  const watcher = watchInvestigation("board", "private-chat", (type, data) => {
+    received.push(type);
+    if (type === "conversation") update.resolve(data);
+  });
+  await (await next.promise)();
+  assert.deepEqual(await update.promise, snapshot);
+  watcher.close();
+  assert.deepEqual(received, ["offline", "conversation"]);
+  assert.match(JSON.stringify(diagnostics), /live updates interrupted.*poll/);
+  assert.doesNotMatch(JSON.stringify(diagnostics), /private/);
+});
+
 test("a browser without shared workers reads a short snapshot and stops on page hide", async t => {
   const page = new EventTarget();
   globalThis.window = page;

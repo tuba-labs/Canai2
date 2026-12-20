@@ -1,4 +1,4 @@
-import { mutate } from "./restart.js";
+import { investigationPost } from "./investigation-post.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
@@ -50,28 +50,13 @@ function error(message = "") {
   byId("chat-error").textContent = message;
 }
 
-async function post(action, data = {}, report = error) {
-  const headers = { "X-Canai-Token": page.dataset.token };
-  let body;
-  if (action === "promote") {
-    headers["Content-Type"] = "application/json";
-    body = JSON.stringify({ revision: chat.revision, ...data });
-  } else {
-    body = data instanceof FormData ? data : new URLSearchParams(data);
-    body.set("revision", chat.revision);
-  }
-  report("");
-  try {
-    const response = await mutate(base + "/" + action, { method: "POST", body, headers },
-      action === "messages" || action === "retry" || action === "compact");
-    if (response.ok) return true;
-    report(response.headers.get("content-type")?.startsWith("text/plain")
-      ? await response.text() : "The operation failed. Check the investigation and try again.");
-  } catch {
-    report("Connection lost. Check the latest message before retrying.");
-  }
-  return false;
-}
+const post = investigationPost(page, () => chat.revision, error, action => {
+  const warning = byId("chat-unconfirmed");
+  const outcome = action === "messages" ? "Message delivery unconfirmed." : "Change unconfirmed.";
+  warning.replaceChildren(outcome + " Check the latest conversation before retrying. ",
+    button("I’ve checked", () => { warning.hidden = true; }));
+  warning.hidden = false;
+});
 
 function pick(files) {
   for (const file of files) {
@@ -91,7 +76,7 @@ function pick(files) {
       row.remove();
     }));
     row.firstChild.title = "Insert file reference";
-    pending.set(id, file);
+    pending.set(id, { file, row });
     byId("files").append(row);
   }
 }
@@ -130,26 +115,31 @@ composer.onsubmit = async event => {
   if (sending || byId("send").disabled || byId("send").hidden
       || (!text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
-  for (const [id, file] of pending) {
+  const submitted = new Map(pending);
+  for (const [id, { file }] of submitted) {
     form.append("attachments", file);
     form.append("attachmentIds", id);
   }
   sending = true;
   text.readOnly = true;
+  byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
   if (await post("messages", form)) {
     engine?.remove();
     text.value = "";
     text.dispatchEvent(new Event("input", { bubbles: true }));
-    pending.clear();
-    byId("files").replaceChildren();
+    for (const [id, { row }] of submitted) {
+      pending.delete(id);
+      row.remove();
+    }
     pinned = true;
     follow();
   } else if (engine) {
     engine.disabled = false;
   }
   text.readOnly = false;
+  byId("files").inert = false;
   sending = false;
   text.focus();
 };
@@ -361,6 +351,6 @@ const events = watchInvestigation(page.dataset.board, chatId, (type, update) => 
   } else if (type === "progress") {
     if (update.attempt && update.attempt === chat?.preview.attempt) showProgress(update);
   } else if (type === "offline") {
-    showProgress({ message: "Connection lost. Reconnecting…" });
+    showProgress({ message: "Live updates interrupted. Reconnecting…" });
   }
 });
