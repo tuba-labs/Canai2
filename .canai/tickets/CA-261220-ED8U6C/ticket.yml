@@ -1,9 +1,10 @@
 id: "CA-261220-ED8U6C"
-version: 2
+version: 3
 title: "Remove prerequisite content replay and allow dependent tickets to freely modify\
   \ earlier implementations"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -12,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T19:57:19.503961Z"
 responseVersion: 0
