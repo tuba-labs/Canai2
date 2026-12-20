@@ -64,8 +64,12 @@ public final class NotificationProblems implements ProblemProvider {
             && (row.state() == State.UNKNOWN || row.state() == State.UNAVAILABLE
             || row.attempts() >= 3)) {
           final String reason = switch (row.state()) {
-            case UNKNOWN, SENDING -> "Outcome uncertain. Checking before resending.";
-            case UNAVAILABLE -> "Destination unavailable. Check provider and credentials.";
+            case UNKNOWN, SENDING -> "Outcome uncertain. Waiting for confirmation before resending.";
+            case UNAVAILABLE -> row.issue().map(issue -> switch (issue) {
+              case CREDENTIAL -> "Credential rejected. Update the saved token.";
+              case PERMISSION -> "Permission denied. Check the app’s posting permissions.";
+              case CHANNEL -> "Channel unavailable. Check its ID and the app’s membership.";
+            }).orElse("Destination unavailable. Check provider and credentials.");
             case PAGES -> "Waiting for the published revision on GitHub Pages.";
             default -> "Delivery keeps failing. Canai will retry automatically.";
           };

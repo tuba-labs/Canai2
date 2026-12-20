@@ -10,6 +10,10 @@ import java.util.UUID;
 public interface NotificationProvider {
   String id();
 
+  /** Validate merged settings locally. Only safe instructions may appear in validation errors. */
+  default void validate(Access access) {
+  }
+
   default boolean replies() {
     return false;
   }
@@ -37,13 +41,30 @@ public interface NotificationProvider {
     DELIVERED, MISSING_PARENT, RETRY, UNKNOWN, UNAVAILABLE
   }
 
-  record Result(Status status, Optional<String> messageId) {
+  enum Issue {
+    CREDENTIAL, PERMISSION, CHANNEL
+  }
+
+  record Result(Status status, Optional<String> messageId, Optional<Issue> issue,
+                int retryAfterSeconds) {
+    public Result(Status status, Optional<String> messageId) {
+      this(status, messageId, Optional.empty(), 0);
+    }
+
     public static Result delivered(String messageId) {
       return new Result(Status.DELIVERED, Optional.ofNullable(messageId));
     }
 
     public static Result failure(Status status) {
       return new Result(status, Optional.empty());
+    }
+
+    public static Result unavailable(Issue issue) {
+      return new Result(Status.UNAVAILABLE, Optional.empty(), Optional.of(issue), 0);
+    }
+
+    public static Result retryAfter(int seconds) {
+      return new Result(Status.RETRY, Optional.empty(), Optional.empty(), seconds);
     }
   }
 }

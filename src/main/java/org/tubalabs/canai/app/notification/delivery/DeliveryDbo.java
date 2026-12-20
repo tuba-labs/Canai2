@@ -6,13 +6,15 @@ import java.util.UUID;
 import lombok.Builder;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Issue;
 
 /** SENDING is durable before remote I/O. A crash there requires reconciliation. */
 @Builder(toBuilder = true)
 record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID configuration,
                    Optional<TicketId> article, int revision, Notification message,
                    long created, State state, int attempts, long due,
-                   Optional<String> parent, boolean replacement, Optional<String> remoteId) {
+                   Optional<String> parent, boolean replacement, Optional<String> remoteId,
+                   Optional<Issue> issue) {
 
   enum State {
     PENDING, PAGES, SENDING, RETRY, UNKNOWN, UNAVAILABLE, DELIVERED, CANCELLED

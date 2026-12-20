@@ -64,7 +64,11 @@
                 <option th:each="provider : ${providers}" th:value="${provider}"
                         th:selected="${item.provider == provider}" th:text="${provider}"></option>
               </select>
-              <p class="settings-note">Simulation runs locally and sends nothing to a messaging platform.</p>
+              <p class="settings-note" data-for="Simulation">Simulation runs locally and sends nothing.</p>
+              <p class="settings-note" data-for="Slack">
+                Grant the Slack app the <code>chat:write</code> bot scope, install it in your
+                workspace and invite it to the channel. No history access is needed.
+              </p>
             </div>
           </div>
           <div class="settings-row">
@@ -110,19 +114,31 @@
         <section class="settings-group" aria-labelledby="access">
           <h2 id="access">Provider access</h2>
           <div class="settings-row">
-            <label class="settings-label" for="address">Destination address</label>
+            <label class="settings-label" for="address">
+              <span data-for="Slack">Channel ID</span>
+              <span data-for="other">Destination address</span>
+            </label>
             <div class="settings-control">
               <input id="address" type="password" name="address" autocomplete="new-password">
-              <p class="settings-note">Simulation needs no address or credential.</p>
+              <p class="settings-note" data-for="Simulation">Simulation needs no address or credential.</p>
+              <p class="settings-note" data-for="Slack">
+                Copy the ID from Slack channel details, for example <code>C0123456789</code>.
+              </p>
             </div>
           </div>
           <div class="settings-row">
-            <label class="settings-label" for="credential">Credential</label>
+            <label class="settings-label" for="credential">
+              <span data-for="Slack">Bot token</span>
+              <span data-for="other">Credential</span>
+            </label>
             <div class="settings-control">
               <input id="credential" type="password" name="credential" autocomplete="new-password">
+              <p class="settings-note" data-for="Slack">
+                Copy the Bot User OAuth Token from OAuth &amp; Permissions in your Slack app.
+              </p>
               <p class="settings-note">
-                Stored locally in Canai’s runtime directory. Leave either field blank to keep its saved value.
-                Changing provider clears both saved values.
+                Both fields are stored in Canai’s private runtime directory. Leave a field blank
+                to keep its saved value. Changing provider clears both saved values.
               </p>
               <label class="settings-toggle" th:if="${selected != null}">
                 <input type="checkbox" name="clear"> Clear saved address and credential

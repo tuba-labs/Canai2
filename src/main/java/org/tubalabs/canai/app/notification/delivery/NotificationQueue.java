@@ -52,6 +52,7 @@ public final class NotificationQueue {
     deliveries.enqueue(DeliveryDbo.builder().id(id).board(board)
         .destination(view.destination().id()).route(view.route()).configuration(view.revision())
         .article(article).revision(revision).message(message).created(System.currentTimeMillis())
-        .state(State.PENDING).parent(Optional.empty()).remoteId(Optional.empty()).build());
+        .state(State.PENDING).parent(Optional.empty()).remoteId(Optional.empty())
+        .issue(Optional.empty()).build());
   }
 }
