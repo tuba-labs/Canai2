@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -24,6 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -41,6 +44,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -169,6 +173,59 @@ class BoardSettingsControllerTest {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
     properties.add("canai.console-log-directory", () -> runtime.resolve("app & logs").toString());
     properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void appearanceIsLocalToOneBoardAndCanBeReset(@Autowired MockMvc mvc) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    registerBoard();
+    final Path root = runtime.resolve("boards/atlas");
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board"));
+    Files.writeString(root.resolve("settings.yml"), "id: atlas\nname: Atlas\ngitPath: git\n");
+    final String path = "/r/atlas/settings";
+    final String save = path + "/appearance";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
+    final String token = (String) page.getModelAndView().getModel().get("settingsToken");
+    mvc.perform(post(save)).andExpect(status().isForbidden());
+    final BufferedImage image = new BufferedImage(48, 48, BufferedImage.TYPE_INT_RGB);
+    for (int x = 0; x < 48; x++) {
+      for (int y = 0; y < 48; y++) {
+        image.setRGB(x, y, x + y < 48 ? 0x2164bf : 0x46cfc2);
+      }
+    }
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    ImageIO.write(image, "png", bytes);
+    mvc.perform(multipart(save).file("tabImage", bytes.toByteArray()).session(session)
+            .param("settingsToken", token).param("background", "#b5d9ee"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    mvc.perform(submit(page, save).param("background", "#ffffff;display:none"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(multipart(save).file("tabImage", new byte[] {1, 2, 3}).session(session)
+            .param("settingsToken", token).param("background", "#000000"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-active-tab=\"appearance\"")));
+    final String board = mvc.perform(get("/r/atlas/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(board).contains("--board-background:#b5d9ee", "rel=\"icon\" type=\"image/png\"")
+        .containsOnlyOnce("href=\"data:image/png;base64,")
+        .containsOnlyOnce("src=\"data:image/png;base64,");
+    final String other = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(other).contains("src=\"data:image/png;base64,",
+            "rel=\"icon\" type=\"image/svg+xml\"")
+        .doesNotContain("--board-background:");
+    mvc.perform(submit(page, save).param("themeBackground", "on").param("background", "#123456"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    mvc.perform(get("/r/atlas/"))
+        .andExpect(content().string(not(containsString("--board-background:"))))
+        .andExpect(content().string(containsString("rel=\"icon\" type=\"image/png\"")));
+    mvc.perform(submit(page, save).param("removeImage", "on").param("background", "#ffcc00"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    mvc.perform(get("/r/atlas/"))
+        .andExpect(content().string(containsString("--board-background:#ffcc00")))
+        .andExpect(content().string(not(containsString("data:image/png;base64,"))));
   }
 
   @Test

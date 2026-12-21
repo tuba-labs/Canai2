@@ -18,7 +18,7 @@
   /* Compact rem-based controls and spacing. Media queries use the same 75% scale. */
   font: calc(15px * .75)/1.5 Inter, "Segoe UI", sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--board-background, var(--paper));
 }
 
 :root[data-theme="dark"] {
@@ -198,6 +198,8 @@ nav a[aria-current] {
   white-space: nowrap;
 }
 
+.board-tabs img { vertical-align: middle; margin-inline-end: .4rem; }
+
 .board-tabs .board-add {
   display: grid;
   place-items: center;
@@ -322,6 +324,11 @@ h1 {
   margin-bottom: .75rem;
 }
 .board-filter label { font-weight: 650; }
+.custom-background .board-filter {
+  padding: .4rem .65rem;
+  background: var(--paper);
+  border-radius: 6px;
+}
 .board-filter .settings-control { flex: 1 1 16rem; max-width: 32rem; }
 #filter-hint { color: var(--muted); font-size: .93rem; }
 #filter-status { color: var(--green); font-weight: 600; }
@@ -1270,6 +1277,11 @@ details.dependency-review { margin-block: .6rem; }
 }
 
 .settings-control { width: min(100%, 24rem); min-width: 0; }
+.appearance-input { display: flex; gap: .65rem; align-items: center; }
+.appearance-input input[type="file"] { min-width: 0; font: inherit; }
+.appearance-input input[type="color"] { cursor: pointer; }
+.appearance-input img { flex: none; object-fit: contain; }
+#appearance label input { vertical-align: middle; margin-inline-start: 0; }
 .youtube-settings .settings-control > textarea { width: 100%; resize: vertical; }
 .youtube-settings { max-inline-size: 52rem; margin-inline: auto; }
 .youtube-settings .settings-control { width: 100%; overflow-wrap: anywhere; }
