@@ -135,7 +135,8 @@ class PromptSettingsControllerTest {
     for (final PromptType type : catalog.types()) {
       final String page = page(mvc, "/settings/permissions", type);
       assertThat(page).contains("href=\"/settings/prompts?type=" + type + "\"",
-          "value=\"" + type + "\" selected").doesNotContain("settingsToken", "method=\"post\"");
+          "selected=\"selected\">" + catalog.definition(type).filename())
+          .doesNotContain("settingsToken", "method=\"post\"");
       if (List.of(PromptType.CANCEL, PromptType.CATEGORY_CHECK, PromptType.RELEASE_CANDIDATE)
           .contains(type)) {
         assertThat(page).contains("Execution unavailable")
