@@ -527,6 +527,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           || leases.current(id).isPresent() || repairs.pending(id).isPresent()
           || ticket.ticketSubState().filter(step ->
           step == TicketStatus.RUNNING.substate().DESIGNING
+              || step == TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
               || step == TicketStatus.RUNNING.substate().IMPLEMENTING
               || step == TicketStatus.RUNNING.substate().MERGING).isEmpty()) {
         throw new TicketOptimisticLockingException("Check the current ticket before refreshing.");

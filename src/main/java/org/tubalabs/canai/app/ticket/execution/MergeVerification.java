@@ -35,7 +35,8 @@ class MergeVerification {
   private Optional<ImplementationVerification> load(TicketExecution execution,
       ImplementationRevision revision) {
     return execution.store().prompts().find(execution.id(), revision.exchange())
-        .filter(saved -> saved.type() == PromptType.IMPLEMENTATION
+        .filter(saved -> saved.type() == PromptType.MICRO_IMPLEMENTATION
+            || saved.type() == PromptType.IMPLEMENTATION
             || saved.type() == PromptType.IMPLEMENTATION_RESUME)
         .flatMap(request -> execution.store().promptResponses()
             .find(execution.id(), revision.exchange())
@@ -47,7 +48,11 @@ class MergeVerification {
 
   private Optional<String> summary(TicketPromptRequestDbo request, String message) {
     try {
-      if (prompts.validateSaved(request, message) instanceof PromptReply.Implementation work
+      final PromptReply reply = prompts.validateSaved(request, message);
+      if (reply instanceof PromptReply.MicroImplementation micro) {
+        return Optional.of(micro.evidence());
+      }
+      if (reply instanceof PromptReply.Implementation work
           && !work.summary().isBlank()) {
         return Optional.of(work.summary());
       }

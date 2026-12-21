@@ -104,6 +104,20 @@ public sealed interface PromptReply {
     }
   }
 
+  record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
+                             String browserVerification) implements PromptReply {
+    public MicroImplementation {
+      reviewedFiles = List.copyOf(reviewedFiles);
+    }
+
+    public String evidence() {
+      return summary + "\n\nBrowser verification\n" + browserVerification;
+    }
+  }
+
+  record Escalation(String outcome, String reason) implements PromptReply {
+  }
+
   record Implementation(String outcome, String summary,
                         List<KnowledgeChange> proposedProductKnowledge,
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,

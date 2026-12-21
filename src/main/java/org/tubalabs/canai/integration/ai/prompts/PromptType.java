@@ -11,6 +11,7 @@ public enum PromptType {
   MAINTENANCE_PLAN,
   MAINTENANCE_EXECUTE,
   MAINTENANCE_VERIFY,
+  MICRO_IMPLEMENTATION,
   IMPLEMENTATION,
   MEMORY_CHOICE,
   ADVICE,
@@ -28,7 +29,8 @@ public enum PromptType {
   boolean supportsBlockingQuestions() {
     return switch (this) {
       case DESIGN, YOLO_PLAN, YOLO_EXECUTE, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
-          IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+          MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+          MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
       default -> false;
     };
@@ -48,7 +50,8 @@ public enum PromptType {
 
   public boolean usesResourceLeases() {
     return switch (this) {
-      case IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+          MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME -> true;
       default -> false;
     };

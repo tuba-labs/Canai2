@@ -1930,6 +1930,9 @@ details.dependency-review { margin-block: .6rem; }
 }
 .ticket-registration [data-ticket-ready][hidden],
 .ticket-registration [data-yolo-only][hidden],
+.ticket-registration [data-micro-only][hidden],
+.ticket-registration:has(#ticket-type option[value="MICRO_IMPLEMENTATION"]:checked)
+  .engine-settings:has([name="designEngine.harness"]),
 .ticket-registration [data-maintenance-only][hidden],
 .ticket-registration [data-implementation-only][hidden],
 .ticket-registration [data-maintenance-file][hidden] { display: none; }

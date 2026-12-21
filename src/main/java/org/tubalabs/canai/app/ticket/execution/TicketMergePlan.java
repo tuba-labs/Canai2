@@ -9,6 +9,7 @@ import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
@@ -35,7 +36,9 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
       final MergeRefs pinned = merge.inputs().orElseThrow();
       checkBranches(branches, ticket, pinned);
       // A saved agent reply only applies to its original checkout.
-      if (TicketStepHistory.reusableReply(execution, ticket).isPresent()) {
+      if (ticket.ticketSubState().orElseThrow()
+          != TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
+          && TicketStepHistory.reusableReply(execution, ticket).isPresent()) {
         return pinned;
       }
     }

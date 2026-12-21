@@ -218,7 +218,7 @@ public final class DependencyGate {
               first.needsInput() ? State.MANUAL : State.WAITING, List.copyOf(blockers),
               Optional.empty());
         }
-        if (!required.isEmpty() && ticket.type() == TicketType.IMPLEMENTATION
+        if (!required.isEmpty() && ticket.type().implementation()
             && ticket.status() == TicketStatus.RUNNING) {
           return checkCheckout(ticket, required);
         }

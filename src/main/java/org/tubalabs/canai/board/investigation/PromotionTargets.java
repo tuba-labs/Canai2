@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** Resolve actual allocations even if the process stopped before updating a receipt. */
@@ -19,7 +18,7 @@ final class PromotionTargets {
     for (final TicketId id : tickets.history().allIds()) {
       for (final TicketOriginDbo origin : tickets.origins().requireAll(id)) {
         if (origins.put(origin.id(), origin) != null
-            || tickets.metadata(id).type() != TicketType.IMPLEMENTATION) {
+            || !tickets.metadata(id).type().implementation()) {
           throw new InvestigationConflict("Resolve conflicting ticket origins before resuming.");
         }
       }

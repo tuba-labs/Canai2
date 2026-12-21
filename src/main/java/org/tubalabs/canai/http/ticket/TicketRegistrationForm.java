@@ -14,6 +14,7 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -113,14 +114,16 @@ record TicketRegistrationForm(
     }
     final boolean markReady = checked(ready, "ready", binding);
     final boolean skip = checked(skipDesign, "skipDesign", binding);
-    final Optional<EngineChoice> design = withDefault(designEngine, defaultDesign)
-        .choice("designEngine", harnesses, binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
+    final Optional<EngineChoice> design = "MICRO_IMPLEMENTATION".equals(ticketType)
+        ? implementation : withDefault(designEngine, defaultDesign)
+            .choice("designEngine", harnesses, binding);
     if (yolo && implementation.filter(engine -> !"codex".equals(engine.harness())).isPresent()) {
       binding.rejectValue("implementationEngine", "codex");
     }
-    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder().yolo(yolo)
+    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
+        .type(TicketType.valueOf(ticketType))
         .title(title).text(description).priority(selected.orElseThrow())
         .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
         .ready(markReady).skipDesign(maintenance.isEmpty() && skip).designEngine(design.orElseThrow())
@@ -128,7 +131,8 @@ record TicketRegistrationForm(
   }
 
   private Optional<Maintenance> maintenance(BindingResult binding) {
-    if ("IMPLEMENTATION".equals(ticketType) || "YOLO".equals(ticketType)) {
+    if ("IMPLEMENTATION".equals(ticketType) || "MICRO_IMPLEMENTATION".equals(ticketType)
+        || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }
     try {

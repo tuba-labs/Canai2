@@ -49,6 +49,9 @@ public interface GitTicketWorkspace {
     }
   }
 
+  /** All paths changed by the ticket, including both sides of a rename. */
+  List<String> changedFiles(Path board, String base, String source);
+
   String publish(Path board, Checkout checkout, String commitMessage);
 
   record Checkout(Path directory, String branch, String head, String base,

@@ -14,7 +14,6 @@ import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.evidence.TicketLifecycle;
 import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
@@ -28,7 +27,7 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
   @Override
   public void accept(TicketId id) {
     final TicketMetadata ticket = store.metadata(id);
-    if (ticket.type() != TicketType.IMPLEMENTATION || ticket.responseVersion() == 0) {
+    if (!ticket.type().implementation() || ticket.responseVersion() == 0) {
       return;
     }
     final Optional<UUID> exchange = store.tested(id, ticket.responseVersion())

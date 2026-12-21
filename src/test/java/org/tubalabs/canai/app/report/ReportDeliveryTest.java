@@ -49,6 +49,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -199,7 +200,7 @@ class ReportDeliveryTest {
     store.allowYoloWhen(() -> true);
     final EngineChoice codex = new EngineChoice("codex", null, null);
     final TicketDraft task = new TicketDraft("Local task", "Private instructions",
-        TicketPriority.MEDIUM, false, codex, codex).toBuilder().yolo(true).build();
+        TicketPriority.MEDIUM, false, codex, codex).toBuilder().type(TicketType.YOLO).build();
     final TicketDbo local = store.tickets().createTicket(task);
     final UUID check = store.goals().add(local.id(), 0, "tester", "Read spreadsheet").id();
     final TicketDbo testing = store.tickets().saveTicket(local.toBuilder()

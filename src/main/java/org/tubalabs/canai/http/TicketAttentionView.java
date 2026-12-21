@@ -107,6 +107,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
       case "MAINTENANCE_EXECUTE" -> "Maintenance execution";
       case "MAINTENANCE_VERIFY" -> "Maintenance verification";
       case "DESIGNING" -> "Design";
+      case "MICRO_IMPLEMENTATION" -> "Micro implementation";
       case "IMPLEMENTING" -> "Implementation";
       case "MERGING" -> "Merge";
       case "REVERTING" -> "Revert";

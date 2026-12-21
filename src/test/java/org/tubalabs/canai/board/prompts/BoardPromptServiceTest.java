@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
@@ -33,6 +35,7 @@ import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
   @Test
@@ -76,8 +79,35 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void microOverridesAndUpgradeReviewsAreIndependent() throws IOException {
+    final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
+    final PromptInput.Saved input = new PromptInput.Saved(create().id());
+    final String bundled = prompts.render(micro, input).text();
+    assertThat(bundled).contains("micro-implementation-v1", "reviewedFiles", "browserVerification",
+        "escalate", "needs_input", "failed").doesNotContain("Public development report",
+        "proposedProductKnowledge", "CANAI_REPORT_DIR");
+    assertThat(catalog.definition(micro).filename()).isEqualTo("micro-implementation.md");
+    appTemplates.save(PromptType.IMPLEMENTATION, "Regular");
+    appTemplates.save(micro, "App micro");
+    assertThat(prompts.render(micro, input).text()).contains("App micro");
+    prompts.templates().save(micro, "Board micro");
+    final String baseline = "prompts/.baselines/micro-implementation.md";
+    Files.writeString(checkout.resolve(baseline), "Previous");
+    Files.writeString(checkout.resolve(CanaiDirectory.NAME).resolve(baseline), "Previous");
+    assertThat(appTemplates.updates()).containsExactly(micro);
+    assertThat(prompts.templates().updates()).containsExactly(micro);
+    prompts.templates().reset(micro);
+    assertThat(prompts.render(micro, input).text()).contains("App micro");
+    assertThat(appTemplates.updates()).containsExactly(micro);
+    appTemplates.reset(micro);
+    assertThat(prompts.render(micro, input).text()).isEqualTo(bundled);
+    assertThat(prompts.render(PromptType.IMPLEMENTATION, input).text()).contains("Regular");
+  }
+
+  @Test
   void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
-    final List<PromptType> writes = List.of(PromptType.IMPLEMENTATION,
+    final List<PromptType> writes = List.of(PromptType.MICRO_IMPLEMENTATION,
+        PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE, PromptType.MERGE_RESUME,
         PromptType.REVERT, PromptType.REVERT_RESUME);
     final PromptInput input = new PromptInput.Saved(create().id(), PromptWork.builder()
@@ -179,7 +209,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     store.allowYoloWhen(() -> true);
     final TicketDbo yolo = store.tickets().createTicket(new TicketDraft("Local task", "",
         TicketPriority.HIGH, false, ENGINE, new EngineChoice("codex", null, null))
-        .toBuilder().yolo(true).build());
+        .toBuilder().type(TicketType.YOLO).build());
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
@@ -188,7 +218,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
-        PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
+        PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
     for (final PromptType type : types) {

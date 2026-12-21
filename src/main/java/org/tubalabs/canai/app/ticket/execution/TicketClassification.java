@@ -11,7 +11,6 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
@@ -32,7 +31,7 @@ class TicketClassification {
   private final TicketHarnessRunner runner;
 
   void consider(TicketExecution execution, TicketDbo ticket, boolean implementation) {
-    if (ticket.type() != TicketType.IMPLEMENTATION) {
+    if (!ticket.type().implementation()) {
       return;
     }
     try {
