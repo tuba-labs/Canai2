@@ -1,0 +1,9 @@
+ticketId: "CA-261220-U2KSJF"
+id: "c6c22e35-0c42-48b5-b863-3bde26e053db"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T01:57:22.5937556Z"

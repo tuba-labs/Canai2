@@ -1,0 +1,18 @@
+ticketId: "CA-261220-U2KSJF"
+id: "c6c22e35-0c42-48b5-b863-3bde26e053db"
+successfullyCalled: true
+timestamp: "2026-12-21T01:57:25.0395998Z"
+tokenUse:
+  inputTokens: 5221
+  cachedInputTokens: 0
+  outputTokens: 13
+timing:
+  elapsedMs: 2409
+  testMs: 0
+  commandMs: 0
+  modelMs: 982
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00052860"

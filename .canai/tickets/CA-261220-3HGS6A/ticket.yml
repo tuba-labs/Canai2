@@ -1,5 +1,5 @@
 id: "CA-261220-3HGS6A"
-version: 1
+version: 2
 title: "Discover and consolidate equivalent knowledge categories"
 priority: "MEDIUM"
 status: "TODO"
@@ -11,7 +11,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T20:47:06.0464256Z"
 responseVersion: 0

@@ -1,9 +1,10 @@
 id: "CA-261220-U2KSJF"
-version: 3
+version: 5
 title: "Let each board choose between draining current work and draining all work\
   \ before restart"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
