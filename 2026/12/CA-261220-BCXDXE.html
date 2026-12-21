@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Keep ticket refreshes running while a restart is pending</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-21T23:00:11.693074100Z">21 Dec 2026 · 23:00 UTC</time></span>
+      <strong class="APPROVED">Approved</strong>
+    </div>
+    <h1>Keep ticket refreshes running while a restart is pending</h1>
+    <div class="meta">
+      <span>CA-261220-BCXDXE</span>
+      <a href="CA-261220-BCXDXE-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>The board keeps refreshing while a managed restart waits for running tickets to finish. Keep the board open to follow ticket changes and archived updates throughout deployment preparation.</p>
+      <p>If ticket storage genuinely stops refreshing, the existing warning still appears after 30 seconds. It clears automatically when refreshes succeed again. No configuration changes are needed.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:29.612349600Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>With healthy ticket storage and a running worker keeping restart preparation pending for more than 30 seconds, the board continues refreshing without displaying the ticket refresh delay warning.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Active ticket changes made externally during restart preparation become visible through scheduled reconciliation, and archive reconciliation continues when due.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>New ticket workers, dependency verification and unrelated background jobs remain blocked during restart preparation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Restart preparation completes once the work it must wait for finishes, even when periodic ticket reconciliation continues.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The final handover prevents new reconciliation scans and waits for any in-flight scans to finish before releasing storage ownership.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Normal scheduled reconciliation continues after a successful deployment or recovery from an abandoned handover, without duplicate maintenance jobs.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A genuine active ticket reconciliation failure lasting 30 seconds still displays the warning during restart preparation. A successful reconciliation clears it.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automated regression tests verify refresh continuity, genuine failure reporting, handover safety and standalone shutdown behavior.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer><a href="../../index.html">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>
