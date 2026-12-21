@@ -284,7 +284,8 @@ class TicketRegistrationControllerTest {
     final String detail = path + "/" + id;
     final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     assertThat(editor.getResponse().getContentAsString())
-        .containsPattern("option value=\"MICRO_IMPLEMENTATION\"[^>]*selected");
+        .containsPattern("option value=\"MICRO_IMPLEMENTATION\"[^>]*selected[^>]*>\\s*"
+            + "<span>Micro implementation</span>\\s*<svg class=\"ticket-type-icon\"");
     mvc.perform(edit(post(detail + "/edit"), editor, ticket.version())
         .param("ticketType", "MICRO_IMPLEMENTATION").param("goals", "Check focus"))
         .andExpect(redirectedUrl(detail));
@@ -302,8 +303,11 @@ class TicketRegistrationControllerTest {
         """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
-    mvc.perform(get("/r/micro/")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Micro implementation")));
+    final String cards = mvc.perform(get("/r/micro/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(cards).contains("aria-label=\"Micro implementation\"",
+            "title=\"Micro implementation\"")
+        .doesNotContain(">Micro implementation</span>");
     mvc.perform(get(detail)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Chrome showed blue on focus.")));
   }

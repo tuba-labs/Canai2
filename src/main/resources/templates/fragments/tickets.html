@@ -123,7 +123,7 @@
       <span class="ticket-card-type" role="img" th:unless="${type == 'IMPLEMENTATION'}"
             th:with="label=${ {'MICRO_IMPLEMENTATION':'Micro implementation',
                               'MAINTENANCE':'Maintenance', 'YOLO':'YOLO', 'DREAMING':'Dreaming',
-                              'RELEASE_CANDIDATE':'Release Candidate'}[type] }"
+                              'RELEASE_CANDIDATE':'Release Candidate'}.get(type) }"
             th:title="${label}" th:attr="aria-label=${label}">
         <svg th:replace="~{fragments/tickets :: typeIcon(${type})}"></svg>
       </span>
