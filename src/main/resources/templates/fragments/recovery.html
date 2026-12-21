@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="draft" th:if="${recoveryDraft != null}" role="alert" aria-labelledby="recovery-title"
+         class="settings-shell settings-pane ticket-attention-panel recovery-warning" data-tone="waiting">
+  <h2 id="recovery-title">Review recovery for
+    <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${recoveryDraft.request.original.value})}"
+       th:text="${recoveryDraft.request.original.value}"></a>
+  </h2>
+  <p><strong>Separate work may consume agent tokens and cause irreversible changes.</strong>
+    Local files, the environment, shared resources and other tickets may be affected.
+    <span th:text="${recoveryDraft.risk}"></span></p>
+  <p th:text="${recoveryDraft.recommendation}"></p>
+  <p class="settings-note">Review the type, access and goals before registering. Maintenance requires
+    local plan approval. Destructive and administrator actions require additional authorization.
+    The original stays paused until you confirm recovery and retry.</p>
+</section>
+
+<div th:fragment="history" th:if="${recoveryHistory != null && !recoveryHistory.isEmpty()}"
+     class="ticket-notice">
+  <p th:each="link : ${recoveryHistory}" th:id="|recovery-${link.id}|"
+     th:with="origin=${editorTicket.id.equals(link.recovery)},
+              other=${origin ? link.request.original : link.recovery}">
+    <span th:text="${origin ? 'Recovery for' : 'Recovery ticket'}"></span>
+    <a th:href="|@{/r/{id}/tickets/{key}(id=${board.id},key=${other.value})}#recovery-${link.id}|"
+       th:text="${other.value}"></a>
+    <span class="settings-note" th:text="| · attempt ${link.request.attempt}|"></span>
+  </p>
+</div>
+
+<div th:fragment="action" class="ticket-recovery"
+     th:id="${recoveryStatus == null ? null : 'recovery-' + recoveryStatus.link.id}"
+     th:if="${recoveryRequest != null || recoveryStatus != null}">
+  <th:block th:if="${recoveryStatus != null}">
+    <strong>Paused for recovery</strong>
+    <a th:href="|@{/r/{id}/tickets/{key}(id=${board.id},key=${recoveryStatus.link.recovery.value})}#recovery-${recoveryStatus.link.id}|"
+       th:text="${recoveryStatus.link.recovery.value}"></a>
+    <span class="settings-note" th:text="|Attempt ${recoveryStatus.link.request.attempt}|"></span>
+    <p th:text="${recoveryStatus.message}"></p>
+  </th:block>
+  <a class="secondary-action" th:if="${recoveryRequest != null}"
+     th:href="@{/r/{id}/tickets/new(id=${board.id},recovery=${recoveryRequest})}"
+     th:text="${recoveryStatus == null ? 'Draft recovery ticket' : 'Draft another recovery ticket'}"></a>
+</div>
+
+<label th:fragment="confirm" class="settings-toggle"
+       th:if="${recoveryStatus != null && recoveryStatus.confirmation.isPresent()}">
+  <input type="checkbox" name="recoveryConfirmation" required
+         th:value="${recoveryStatus.confirmation.orElseThrow()}">
+  I verified the cause is resolved in the affected environment, including any required deployment.
+</label>
+
+<section th:fragment="release" class="settings-shell settings-pane ticket-attention-panel"
+         data-tone="error" th:if="${releaseFailure != null}">
+  <h2 th:text="${releaseFailure == 'APPROVAL' ? 'Release approval failed' : 'Release preparation failed'}"></h2>
+  <div th:replace="~{fragments/recovery :: action}"></div>
+  <form method="post" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}"
+        th:action="@{/r/{id}/tickets/{key}/release-candidate/{decision}(id=${board.id},
+          key=${editorTicket.id.value},decision=${releaseFailure == 'APPROVAL' ? 'accept' : 'retry'})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <input type="hidden" name="commit" th:value="${editorTicket.releaseCandidate.orElseThrow().commitId}">
+    <label th:replace="~{fragments/recovery :: confirm}"></label>
+    <button type="submit" class="primary-action"
+            th:text="${releaseFailure == 'APPROVAL' ? 'Retry approval and tag release' : 'Retry deployment preparation'}"></button>
+  </form>
+</section>
+</body>
+</html>

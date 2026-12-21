@@ -26,6 +26,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveryDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
@@ -40,8 +41,8 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(dependencies(), origins(), maintenanceEvents(), releaseMembers(), merges(),
-        checkoutRefreshes(), dependencyReviews(),
+    return List.of(dependencies(), origins(), recoveries(), maintenanceEvents(), releaseMembers(),
+        merges(), checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
         promptResponses(), ticketActivities(), manualHooks(),
@@ -58,6 +59,11 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketDependencyDbo> dependencies() {
     return new TicketDocument<>(TicketDependencyDbo.class, "dependencies");
+  }
+
+  @Bean
+  public TicketDocument<TicketRecoveryDbo> recoveries() {
+    return new TicketDocument<>(TicketRecoveryDbo.class, "recoveries");
   }
 
   @Bean

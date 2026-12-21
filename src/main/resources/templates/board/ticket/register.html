@@ -23,6 +23,8 @@
     Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>
     at <code th:text="${testMerge.verified.orElseThrow()}"></code>
   </p>
+  <section th:replace="~{fragments/recovery :: draft}"></section>
+  <div th:replace="~{fragments/recovery :: history}"></div>
   <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
   <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
        th:remove="${editorTicket == null ? 'tag' : 'none'}">
@@ -80,6 +82,8 @@
       <input type="hidden" name="reviewed" value="true">
       <input type="hidden" name="reviewOptions" th:value="${reviewOptions}">
     </th:block>
+    <input type="hidden" th:if="${recoveryDraft != null}" name="recovery"
+           th:value="${recoveryDraft.request.reference()}">
     <input type="hidden" th:if="${editorTicket == null}" th:field="*{rewriteKey}">
     <th:block th:if="${editorTicket != null}">
       <input type="hidden" name="version" th:value="${editorVersion}">
@@ -423,7 +427,7 @@
         <button class="primary-action" type="submit"
                 th:text="${editorTicket == null ? 'Register ticket' : 'Save changes'}">Save</button>
         <button class="secondary-action" type="submit" name="registerAnother" value="true"
-                th:if="${editorTicket == null}">
+                th:if="${editorTicket == null && recoveryDraft == null}">
           Register and add another
         </button>
         <button class="secondary-action" type="button" id="ticket-rewrite" aria-haspopup="dialog"

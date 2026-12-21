@@ -54,7 +54,8 @@ public record TicketDiagnostics(TicketGitRepoStorage store) {
     final Diagnosis diagnosis = job.state() == State.INVALID_REPLY ? invalid(step, evidence)
         : evidence.map(data -> Diagnosis.execution(step, data))
             .orElseGet(() -> Diagnosis.unknown(step));
-    return Optional.of(explain(step, RecoveryActions.cleanup(), diagnosis, evidence));
+    final boolean linked = store.recoveries().linked(job.ticketId(), job.exchange().orElseThrow());
+    return Optional.of(explain(step, RecoveryActions.cleanup(linked), diagnosis, evidence));
   }
 
   public static String workflow(TicketMetadata ticket) {

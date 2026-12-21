@@ -184,10 +184,11 @@ class ReleaseCandidateController {
     return detail;
   }
 
-  @PostMapping("/{ticketId}/release-candidate/{decision:start|accept|abandon}")
+  @PostMapping("/{ticketId}/release-candidate/{decision:start|accept|abandon|retry}")
   String decide(@PathVariable String id, @PathVariable String ticketId,
       @PathVariable String decision, @RequestParam long version,
       @RequestParam(defaultValue = "") String commit,
+      @RequestParam(defaultValue = "") String recoveryConfirmation,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the board to review this release.");
@@ -207,11 +208,15 @@ class ReleaseCandidateController {
         releases.start(board, store, release, () -> store.tickets().find(key)
             .filter(ticket -> ticket.version() == version).orElseThrow(() ->
                 new TicketOptimisticLockingException("The release draft changed.")));
+      } else if ("retry".equals(decision)) {
+        store.releases().retryPreparation(key, version, recoveryConfirmation);
       } else {
-        store.releases().decide(key, version, "accept".equals(decision), commit);
+        store.releases().decide(key, version, "accept".equals(decision), commit,
+            recoveryConfirmation);
       }
       redirect.addFlashAttribute("releaseNotice", switch (decision) {
         case "accept" -> "Approval queued. Canai will tag the candidate and archive its tickets.";
+        case "retry" -> "Release preparation queued for the saved commit.";
         case "abandon" -> "Candidate abandoned. Both branches are unchanged.";
         default -> "Release started. Preparing the selected testing commit.";
       });

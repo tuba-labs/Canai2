@@ -81,6 +81,7 @@ class TicketDetailPage {
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
+    new TicketRecoveryPanel(store, ticket).show(view);
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))
         .ifPresent(origin -> {
