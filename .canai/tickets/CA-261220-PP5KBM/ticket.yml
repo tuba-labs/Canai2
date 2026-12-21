@@ -1,9 +1,10 @@
 id: "CA-261220-PP5KBM"
-version: 10
+version: 12
 title: "Add an optional whip to Running tickets with humorous, task-specific Codex\
   \ reactions"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
