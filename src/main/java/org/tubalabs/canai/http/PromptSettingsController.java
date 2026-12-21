@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.prompts.context.PromptPlaceholderHelp;
 import org.tubalabs.canai.http.permissions.AgentPermissions;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
@@ -36,6 +37,7 @@ class PromptSettingsController {
   private final BoardBaseService boards;
   private final BoardPromptManager prompts;
   private final PromptCatalog catalog;
+  private final BoardSettingsManager settings;
   private final PromptContracts contracts;
   private final PromptPlaceholderHelp placeholderHelp;
   private final AgentPermissions permissions;
@@ -91,7 +93,8 @@ class PromptSettingsController {
     return page("prompt-settings", scope, type)
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("placeholders", placeholderHelp.forType(type))
-        .addObject("sharedInstructions", catalog.instructions(type))
+        .addObject("sharedInstructions", catalog.instructions(type,
+            scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
         .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()))
         .addObject("updates", updates)
         .addObject("review", review)

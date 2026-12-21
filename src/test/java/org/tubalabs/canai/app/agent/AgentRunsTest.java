@@ -42,6 +42,9 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.WhipReaction;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 class AgentRunsTest {
@@ -89,8 +92,12 @@ class AgentRunsTest {
   void secondHarnessSurvivesOwnerChangeAndLostAcknowledgementWithoutNativeResume()
       throws Exception {
     final RunSubmission input = request(id, Duration.ofMinutes(1));
+    final LiveActivity activity = new LiveActivity(AgentActivity.CODING, 100,
+        Optional.of("Drawing maps"), Optional.of(new WhipReaction(UUID.randomUUID(), 1, "More ink!")));
+    when(running.activity()).thenReturn(Optional.of(activity));
     final String encoded = AgentJson.encode(input);
     final RunSnapshot first = AgentJson.decode(service.submit("first", encoded), RunSnapshot.class);
+    assertThat(first.activity()).contains(activity);
     service.bind("second", 2, 1);
     assertThat(service.submit("second", encoded)).isEqualTo(AgentJson.encode(first));
     assertThatThrownBy(() -> service.cancel("first", id.toString()))
@@ -106,6 +113,7 @@ class AgentRunsTest {
     final AgentRuns restored = open();
     assertThat(restored.submit(input)).isEqualTo(runs.inspect(id));
     assertThat(restored.inspect(id).result()).contains(reply);
+    assertThat(restored.inspect(id).activity()).isEmpty();
     assertThat(restored.inspect(id).measurement().orElseThrow().timing().resourceWaitMs())
         .hasValue(70);
     restored.acknowledge(id);
@@ -136,6 +144,8 @@ class AgentRunsTest {
 
   @Test
   void onlyNewOwnerCanCancelAndOnlyOnce() throws Exception {
+    when(running.activity()).thenReturn(Optional.of(new LiveActivity(AgentActivity.CODING, 100,
+        Optional.empty(), Optional.of(new WhipReaction(UUID.randomUUID(), 1, "More ink!")))));
     runs.submit(request(id, Duration.ofMinutes(1)));
     service.bind("second", 2, 1);
     service.cancel("second", id.toString());
@@ -146,6 +156,7 @@ class AgentRunsTest {
         .isInstanceOf(IllegalStateException.class);
     completion.cancel(false);
     await().until(() -> runs.inspect(id).state() == State.CANCELLED);
+    assertThat(open().inspect(id).activity()).isEmpty();
   }
 
   @Test

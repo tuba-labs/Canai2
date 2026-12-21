@@ -20,6 +20,7 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.activity.WhipReaction;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 /** Live attempts only. Progress updates never change persisted ticket state or activity. */
@@ -105,10 +106,20 @@ public final class TicketProgress {
     }
   }
 
-  public record Activity(String label, long startedAtMs, String status) {
+  public record Activity(String label, long startedAtMs, String status,
+                         @JsonIgnore WhipReaction whip) {
+    public Activity(String label, long startedAtMs, String status) {
+      this(label, startedAtMs, status, null);
+    }
+
     static Activity from(LiveActivity live) {
       return new Activity(live.activity().label(), live.startedAtMs(),
-          live.status().filter(text -> EvidenceText.safe(text).equals(text)).orElse(null));
+          live.status().filter(Activity::safe).orElse(null),
+          live.whip().filter(reaction -> safe(reaction.text())).orElse(null));
+    }
+
+    private static boolean safe(String text) {
+      return EvidenceText.safe(text).equals(text);
     }
   }
 

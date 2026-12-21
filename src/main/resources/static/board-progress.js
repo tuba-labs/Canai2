@@ -20,6 +20,7 @@ function duration(milliseconds) {
 function progressTitle(bar, now) {
   const percent = bar.hasAttribute("value") ? bar.value : null;
   const lines = percent === null ? [] : [`Estimated ${percent}%`];
+  if (bar.dataset.status) lines.push(bar.dataset.status);
   const start = Number(bar.dataset.stepStartMs);
   if (start > 0 && start <= now) {
     const elapsed = now - start;

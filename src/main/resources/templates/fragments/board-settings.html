@@ -94,6 +94,17 @@
           </p>
         </div>
       </div>
+      <div class="settings-row">
+        <label class="settings-label" for="showWhip">Show whip</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="showWhip" th:field="*{showWhip}" aria-describedby="whip-help">
+          </div>
+          <p data-search-description class="settings-note" id="whip-help">
+            Show a whip beside Running. New runs include a playful reaction with each progress update.
+          </p>
+        </div>
+      </div>
     </section>
     <section class="settings-group" aria-labelledby="ticket-defaults-title"
              th:if="${part == 'board-defaults'}">

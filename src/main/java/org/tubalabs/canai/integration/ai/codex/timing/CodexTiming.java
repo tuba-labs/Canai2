@@ -13,6 +13,7 @@ import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.activity.WhipReaction;
 import org.tubalabs.canai.integration.ai.codex.timing.TimingIntervals.Activity;
 
 /** Correlates monotonic stdout arrival times with Codex's Unix sampling timestamps. */
@@ -37,13 +38,18 @@ public final class CodexTiming {
     return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - origin);
   }
 
-  public synchronized void report(AgentActivity activity, Optional<String> status, long time) {
+  public synchronized void report(AgentActivity activity, Optional<String> status,
+      Optional<WhipReaction> whip, long time) {
     final Optional<LiveActivity> same = current.filter(value -> value.activity() == activity);
     if (same.isEmpty()) {
       intervals.report(time, activity);
     }
     current = Optional.of(new LiveActivity(activity,
-        same.map(LiveActivity::startedAtMs).orElse(epochMs + time), status));
+        same.map(LiveActivity::startedAtMs).orElse(epochMs + time), status, whip));
+  }
+
+  public synchronized void clearReaction() {
+    current = current.map(live -> live.toBuilder().whip(Optional.empty()).build());
   }
 
   public synchronized Optional<LiveActivity> current() {

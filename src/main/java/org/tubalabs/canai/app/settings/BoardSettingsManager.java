@@ -126,6 +126,10 @@ public class BoardSettingsManager {
       final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
           : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
       store.saveBoard(board, updated);
+      if (!updated.showWhip().equals(previous.showWhip())
+          || !updated.runningPlacement().equals(previous.runningPlacement())) {
+        events.publishEvent(new BoardLayoutChanged(board));
+      }
       if (!updated.testingBranch().equals(previous.testingBranch())) {
         events.publishEvent(new HookCoverageChanged(board));
       }
