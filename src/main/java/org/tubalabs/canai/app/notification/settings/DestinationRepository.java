@@ -3,12 +3,15 @@ package org.tubalabs.canai.app.notification.settings;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Repository
@@ -46,6 +49,28 @@ final class DestinationRepository {
     final Path directory = directory(row.board());
     new RepositoryFiles(runtime.path()).createDirectories(directory);
     yaml.save(directory.resolve(row.destination().id() + ".yml"), row);
+  }
+
+  Map<UUID, MatrixShareDbo> shares(String board, Collection<DestinationDbo> rows)
+      throws IOException {
+    final Map<UUID, MatrixShareDbo> shares = new HashMap<>();
+    if (board.isEmpty()) {
+      return shares;
+    }
+    final RepositoryFiles files = new RepositoryFiles(runtime.path());
+    final Path directory = directory(board).resolve("matrix-shares");
+    for (final DestinationDbo row : rows) {
+      if (board.equals(row.board()) && MatrixAddress.PROVIDER.equals(row.destination().provider())
+          && row.access().address().isEmpty()) {
+        final UUID id = row.destination().id();
+        final Path file = directory.resolve(id + ".yml");
+        if (files.regular(file)) {
+          yaml.load(file, MatrixShareDbo.class).filter(share -> share.appliesTo(row))
+              .ifPresent(share -> shares.put(id, share));
+        }
+      }
+    }
+    return shares;
   }
 
   void remove(String board, UUID id) throws IOException {

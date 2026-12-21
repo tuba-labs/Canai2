@@ -66,6 +66,39 @@ named after the first destination. Rooms share device keys, manually verified
 fingerprints, synchronization and rate limits. Each destination keeps its own
 device policy, subscriptions and reply history.
 
+## Share a sender with one room on another board
+
+A server administrator can let a second board send to one room through an
+existing managed session. The owner keeps the token, device keys and device
+trust controls. Both boards use the same device lock and encryption store.
+The receiving board controls its subscriptions, delivery switch and room
+policy. Choose a room the sender has already joined and can post to.
+
+Start with a disabled, board-specific Matrix destination with empty
+`access.address` and `access.credential`. In the private runtime, open
+`notifications/destinations/boards/<recipient>/<destination-id>.yml`.
+Use its board, destination ID and route UUID in a separate file named
+`matrix-shares/<destination-id>.yml` under that same board directory.
+Use the owner's managed session UUID and the intended room's internal ID.
+Keep this file private and outside Git.
+
+```yaml
+board: "recipient"
+destination: "9b58f09a-cefa-4f04-8b71-77dad69a5c46"
+route: "9e02190e-fef5-415c-941a-d3927ee54911"
+sender:
+  board: "owner"
+  session: "86a80b06-4ab4-4a52-9ca2-dfe8e81382d8"
+  room: "!news:example.org"
+```
+
+Reopen **Publishing & notifications** and check **Shared from owner**.
+The sender and room are fixed in the editor. Removing the share file revokes
+access for subsequent deliveries. Changing the room or session cancels
+pending deliveries for the old route. Recreating a destination requires a
+new grant because its route changes. Disable delivery before revoking the
+share. A send already in progress can finish.
+
 ## Encrypted delivery
 
 **Trust all devices in this room** is off by default for new and existing
