@@ -5,11 +5,12 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 
 /** Reconstruct the current request from the same ordered messages used for retry and reopen. */
 public record RequirementsInterview(Kind mode, String instructions, boolean ready,
                                     Optional<TicketOrder> order, UUID round,
-                                    List<String> questions) {
+                                    List<InputQuestion> questions) {
   static Optional<RequirementsInterview> active(InvestigationDbo header, List<Turn> turns) {
     final List<Turn> rounds = rounds(header, turns);
     if (rounds.isEmpty()) {
@@ -19,7 +20,7 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     final InterviewStep step = request.message().interview().orElseThrow();
     final Kind mode = step == InterviewStep.SINGLE ? Kind.SINGLE : Kind.BREAKDOWN;
     final Turn last = rounds.getLast();
-    final List<String> questions = last.assessment().map(reply -> reply.questions())
+    final List<InputQuestion> questions = last.assessment().map(reply -> reply.questions())
         .orElse(List.of());
     return Optional.of(new RequirementsInterview(mode, request.text(),
         last.assessment().isPresent() && questions.isEmpty(), request.message().order(),
@@ -53,6 +54,9 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     }
     final StringBuilder text = new StringBuilder();
     for (int i = 0; i < answers.size(); i++) {
+      if (!InputQuestion.NO_ANSWER.equals(answers.get(i))) {
+        questions.get(i).validate(answers.get(i));
+      }
       text.append(i + 1).append(". ").append(answers.get(i).strip().replace("\n", "\n   "))
           .append("\n");
     }

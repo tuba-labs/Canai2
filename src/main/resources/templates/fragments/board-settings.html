@@ -8,11 +8,12 @@
      th:text="${appDefaultsError}"></p>
   <p class="settings-saved" role="status" th:if="${settingsSaved == true and (savedTab == null or savedTab == part)}">Settings saved.</p>
   <form class="settings-editor" method="post" th:action="${action}" th:object="${__${editedTab != null and editedTab != part ? 'savedForm' : 'settingsForm'}__}"
+        th:with="engines=${part == 'board-defaults' or part == 'app'}"
         th:unless="${settingsReadFailed}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <input th:if="${boardOverrides}" type="hidden" name="section"
-           th:value="${part == 'general' ? 'GENERAL' : 'DEFAULTS'}">
-    <th:block th:unless="${part == 'general'}"><template th:replace="~{fragments/engine-choice :: models}"></template></th:block>
+           th:value="${part == 'general' ? 'GENERAL' : (part == 'appearance' ? 'LAYOUT' : 'DEFAULTS')}">
+    <th:block th:if="${engines}"><template th:replace="~{fragments/engine-choice :: models}"></template></th:block>
     <section class="settings-group" aria-labelledby="board-branches-title" th:if="${part == 'general'}">
       <h2 id="board-branches-title">Git branches</h2>
       <div class="settings-row">
@@ -74,7 +75,7 @@
       </div>
       <div th:replace="~{fragments/mcp-catalog :: catalog(${mcpCatalog})}"></div>
     </section>
-    <section class="settings-group" aria-labelledby="layout-title" th:if="${part == 'board-defaults'}">
+    <section class="settings-group" aria-labelledby="layout-title" th:if="${part == 'appearance'}">
       <h2 id="layout-title">Board layout</h2>
       <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
         <label class="settings-label" for="runningPlacement">Running placement</label>
@@ -103,6 +104,9 @@
           </div>
           <p data-search-description class="settings-note" id="whip-help">
             Show a whip beside Running. New runs include a playful reaction with each progress update.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('showWhip')}">
+            Choose whether to show the whip.
           </p>
         </div>
       </div>
@@ -213,7 +217,7 @@
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-label="Scheduling" th:unless="${boardOverrides}">
+    <section class="settings-group" aria-label="Scheduling" th:if="${part == 'app'}">
       <th:block
                 th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
                          readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},
@@ -290,7 +294,7 @@
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-labelledby="suggested-engines-title" th:unless="${part == 'general'}">
+    <section class="settings-group" aria-labelledby="suggested-engines-title" th:if="${engines}">
       <h2 id="suggested-engines-title">Suggested engines</h2>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Ticket categorization', 'Categorization harness', 'classificationEngine',
@@ -323,7 +327,8 @@
       </div>
     </section>
     <div class="settings-actions">
-      <button class="primary-action" type="submit">Save settings</button>
+      <button class="primary-action" type="submit"
+              th:text="${part == 'appearance' ? 'Save board layout' : 'Save settings'}">Save settings</button>
     </div>
   </form>
   <form id="mcp-form" th:if="${part == 'general' and settingsReadFailed != true}" method="post"

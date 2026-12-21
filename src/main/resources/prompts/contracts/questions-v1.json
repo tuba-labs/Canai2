@@ -3,7 +3,8 @@
   "examples": [
     {
       "outcome": "needs_input",
-      "questions": ["Which filter should open if the saved category has been deleted?"],
+      "questions": [{"question":"Which filter should open if the saved category has been deleted?",
+                     "type":"CHOICE", "options":["All tickets","Uncategorized"]}],
       "progress": "Located the saved category in the board preferences."
     }
   ],

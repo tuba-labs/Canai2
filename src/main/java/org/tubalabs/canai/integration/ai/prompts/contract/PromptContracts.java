@@ -16,6 +16,7 @@ public final class PromptContracts {
   private final Map<ReplyKind, ReplySchema> schemas = new EnumMap<>(ReplyKind.class);
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
+  private final Map<ReplyKind, ReplySchema> textOnly = new EnumMap<>(ReplyKind.class);
   private final List<ResponseContract> previousImplementations;
   private final ReplySchema implementationV9;
   private final ResponseContract mergeV1;
@@ -25,8 +26,10 @@ public final class PromptContracts {
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
+    final ReplySchema items = ReplySchema.read("question-v2");
+    final ReplySchema typed = questions.withQuestionItems(items);
     discovery = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v1",
-        ReplySchema.read("deep-dream-v1").withWorkflowOutcomes(questions, failure).json());
+        ReplySchema.read("deep-dream-v1").withWorkflowOutcomes(typed, failure).json());
     implementationV9 = ReplySchema.read("implementation-v9")
         .withWorkflowOutcomes(questions, failure);
     previousImplementations = List.of(
@@ -47,8 +50,14 @@ public final class PromptContracts {
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
       final ReplySchema bundled = ReplySchema.read(version(kind));
-      final ReplySchema schema = kind == ReplyKind.CANCEL
-          ? bundled.withWorkflowOutcomes(failure) : bundled.withWorkflowOutcomes(questions, failure);
+      if (bundled.json().has("oneOf") && kind != ReplyKind.CANCEL) {
+        textOnly.put(kind, bundled.withWorkflowOutcomes(questions, failure));
+      }
+      final ReplySchema schema = switch (kind) {
+        case CANCEL -> bundled.withWorkflowOutcomes(failure);
+        case INVESTIGATION_INTERVIEW -> bundled.withQuestionItems(items);
+        default -> bundled.withWorkflowOutcomes(typed, failure);
+      };
       schemas.put(kind, schema);
       if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
           && kind != ReplyKind.CLASSIFICATION && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
@@ -102,6 +111,10 @@ public final class PromptContracts {
     if (kind == ReplyKind.DREAMING && matches(prompt, discovery)) {
       return discovery;
     }
+    final ReplySchema previousSchema = textOnly.get(kind);
+    if (previousSchema != null && matches(prompt, version(kind), previousSchema.json().toString())) {
+      return contract(kind, previousSchema.json());
+    }
     // Publication and goal verification independently used the v10 header.
     // Match the fixed publication schema before trying the historical v9 + goals shape.
     if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, fixed.get(kind))) {
@@ -113,10 +126,15 @@ public final class PromptContracts {
       final ResponseContract contract = legacy
           ? GoalContract.build(kind, implementationV9.json().deepCopy(), goals)
           : forGoals(kind, goals);
-      if (!matches(prompt, contract)) {
-        throw new IllegalArgumentException("Saved goal contract has changed.");
+      if (matches(prompt, contract)) {
+        return contract;
       }
-      return contract;
+      final ResponseContract previous = GoalContract.build(kind,
+          previousSchema.json().deepCopy(), goals);
+      if (matches(prompt, previous)) {
+        return previous;
+      }
+      throw new IllegalArgumentException("Saved goal contract has changed.");
     }
     if (kind == ReplyKind.IMPLEMENTATION) {
       for (final ResponseContract previous : previousImplementations) {
@@ -141,13 +159,16 @@ public final class PromptContracts {
   }
 
   private static boolean matches(String prompt, ResponseContract contract) {
+    return matches(prompt, contract.version(), contract.schema());
+  }
+
+  private static boolean matches(String prompt, String version, String schema) {
     final String header = "## Final reply (";
     final int start = prompt.indexOf(header);
     if (start >= 0) {
-      return prompt.startsWith(header + contract.version() + ")\n" + contract.schema(), start);
+      return prompt.startsWith(header + version + ")\n" + schema, start);
     }
-    return prompt.endsWith("Return one JSON object matching " + contract.version() + ".\n"
-        + contract.schema());
+    return prompt.endsWith("Return one JSON object matching " + version + ".\n" + schema);
   }
 
   /** The response format before a request supplies its permitted engines or categories. */

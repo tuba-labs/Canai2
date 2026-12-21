@@ -166,6 +166,7 @@
       ? 'Ready. You can edit the answer until work resumes.'
       : 'Ready. You can edit the answers until work resumes.'}">
   </p>
+  <script type="module" th:src="@{/answer-field.js}"></script>
   <article class="ticket-feedback-item" th:each="question : ${round.questions}"
            th:id="|question-${question.id}|">
     <div th:id="|question-text-${question.id}|">
@@ -177,11 +178,22 @@
             key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
-      <div class="ticket-feedback-form-field">
+      <div class="ticket-feedback-form-field"
+           th:with="skipped=${question.type.name() != 'TEXT' && question.answer.orElse('') == 'Use your best judgement.'}">
         <label th:for="|answer-${question.id}|">Answer</label>
+        <span class="settings-note" th:if="${skipped}">Skipped</span>
+        <noscript th:switch="${question.type.name()}">
+          <span th:case="'BOOLEAN'">Enter Yes or No.</span>
+          <span th:case="'INTEGER'">Enter a whole number.</span>
+          <span th:case="'RGB'">Enter a color as #RRGGBB.</span>
+          <span th:case="'DATE'">Enter a date as YYYY-MM-DD.</span>
+          <span th:case="'CHOICE'">Enter one of the following choices.</span>
+        </noscript>
+        <span data-option th:each="option : ${question.definition().options}" th:text="${option}"></span>
         <textarea name="answer" th:id="|answer-${question.id}|"
-                  th:attr="aria-describedby=|question-text-${question.id}|" rows="3" required>
-[[${question.answer.orElse('')}]]</textarea>
+                  th:attr="aria-describedby=|question-text-${question.id}|,data-answer-type=${question.type}"
+                  rows="3" required>
+[[${skipped ? '' : question.answer.orElse('')}]]</textarea>
       </div>
       <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
       <div class="ticket-feedback-actions">

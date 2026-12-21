@@ -747,7 +747,38 @@ h1 {
 #interview-question { overflow-wrap: anywhere; max-height: 18dvh; overflow: auto; }
 #interview-question > * + * { margin-top: .5rem; }
 #interview-question img { max-width: 100%; }
-#interview-answer {
+.answer-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: .45rem;
+}
+.answer-field > :is(input:not([type=color]), select) {
+  width: min(100%, 24rem);
+  min-width: 0;
+  height: 2.4rem;
+  padding: 0 .55rem;
+  border: 1px solid var(--control-line);
+  border-radius: .4rem;
+  background: var(--surface);
+  font: inherit;
+  color: var(--ink);
+}
+.answer-field > input[type=color] {
+  width: 3.25rem;
+  height: 2.4rem;
+  cursor: pointer;
+}
+.answer-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  width: 100%;
+}
+.answer-suggestions button { overflow-wrap: anywhere; white-space: normal; }
+textarea#interview-answer {
   width: 100%;
   resize: vertical;
   color: var(--ink);

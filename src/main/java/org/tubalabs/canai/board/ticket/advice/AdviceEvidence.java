@@ -42,6 +42,9 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
         .ifPresent(value -> text.append("\nTarget commit ").append(value));
     text.append("\nInterview question ").append(item.position()).append(" of ")
         .append(round.questionCount()).append("\n").append(EvidenceText.safe(item.question()));
+    text.append("\nAnswer type ").append(item.type());
+    item.optionText().ifPresent(options -> text.append("\nOptions\n")
+        .append(EvidenceText.safe(options)));
     return text.toString();
   }
 

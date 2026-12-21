@@ -1575,15 +1575,23 @@ class BoardTicketEngineTest {
     verify(harness).start(any());
   }
 
-  @Test
-  void resolvesEachQuestionToItsOwnInvocationAfterEditsFollowupAndArchive() throws IOException {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void resolvesEachQuestionToItsOwnInvocationAfterEditsFollowupAndArchive(boolean typed)
+      throws IOException {
+    if (typed) {
+      currentContracts();
+    }
+    final String questionsJson = typed ? """
+        {"question":"Which region?","type":"TEXT","options":["Europe","Asia"]},"Why?"
+        """ : "\"Which region?\",\"Why?\"";
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = implementationTicket(store);
     final List<UUID> threads = List.of(UUID.randomUUID(), UUID.randomUUID());
     final List<HarnessRequest> sent = new ArrayList<>();
     when(harness.start(any())).thenAnswer(call -> {
       sent.add(call.getArgument(0));
-      return completed(QUESTION.replace("\"Which region?\"", "\"Which region?\",\"Why?\""),
+      return completed(QUESTION.replace("\"Which region?\"", questionsJson),
           Optional.of(threads.get(sent.size() - 1)));
     });
     run(next(""));
@@ -1599,6 +1607,9 @@ class BoardTicketEngineTest {
     assertThat(sent).hasSize(2).allMatch(request -> request.thread().isEmpty());
     assertThat(sent.getLast().prompt()).contains("Europe", "Found the settings.")
         .doesNotContain(threads.getFirst().toString());
+    if (typed) {
+      assertThat(sent.getLast().prompt()).contains("Asia");
+    }
     final TicketDbo archived = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
         .toBuilder().status(TicketStatus.DONE).ticketSubState(Optional.empty()).build());
     final TicketGitRepoStorage opened = reopened();

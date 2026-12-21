@@ -1,0 +1,29 @@
+{
+  "examples": [],
+  "oneOf": [
+    {"type": "string", "pattern": "\\S"},
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question", "type"],
+      "properties": {
+        "question": {"type": "string", "pattern": "\\S"},
+        "type": {"enum": ["TEXT", "INTEGER", "BOOLEAN", "RGB", "CHOICE", "DATE"]},
+        "options": {
+          "type": "array", "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^\\S(?:[^\\r\\n]*\\S)?$",
+                    "not": {"enum": ["No answer", "Use your best judgement."]}}
+        }
+      },
+      "oneOf": [
+        {"properties": {"type": {"const": "CHOICE"}, "options": {"minItems": 2}},
+         "required": ["options"]},
+        {"properties": {"type": {"const": "INTEGER"},
+                        "options": {"items": {"pattern": "^-?[0-9]+$"}}}},
+        {"properties": {"type": {"const": "TEXT"}}},
+        {"properties": {"type": {"enum": ["BOOLEAN", "RGB", "DATE"]},
+                        "options": {"maxItems": 0}}}
+      ]
+    }
+  ]
+}

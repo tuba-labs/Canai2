@@ -33,6 +33,7 @@ import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
 import org.tubalabs.canai.board.ticket.persistence.AiTestReview;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
@@ -50,7 +51,6 @@ import org.tubalabs.canai.http.YoloAccess;
 @RequiredArgsConstructor
 @Slf4j
 class TicketFeedbackController {
-  private static final String SKIPPED_ANSWER = "Use your best judgement.";
 
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
@@ -150,7 +150,7 @@ class TicketFeedbackController {
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before answering.");
-    final String text = skip ? SKIPPED_ANSWER : answer;
+    final String text = skip ? InputQuestion.SKIPPED : answer;
     return change(id, ticketId, "#ticket-input", "Answer saved.",
         redirect, (store, key) -> store.input().saveAnswer(key, version, TicketFields.uuid(roundId),
             new Answer(TicketFields.uuid(questionId), text, userId(user),

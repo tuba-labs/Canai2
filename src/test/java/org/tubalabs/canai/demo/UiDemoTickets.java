@@ -16,6 +16,7 @@ import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
@@ -62,6 +63,7 @@ final class UiDemoTickets {
     store.input().answer(answered.ticketId(), answered.ticketVersion(), answered.id(),
         "Yes, keep it with this board.");
     followUp(steps.DESIGNING);
+    typedQuestions(steps.DESIGNING);
     final TicketId invalid = invalidReply(prompts, PromptType.DESIGN, steps.DESIGNING,
         "Design · Invalid AI reply", """
         {"outcome":"designed","designDocument":["Unexpected array","Expected a string"]}
@@ -86,6 +88,22 @@ final class UiDemoTickets {
     }
     store.tickets().saveTicket(passed.toBuilder().status(TicketStatus.DONE).build());
     return new Seeded(passed.id(), invalid, invalidMerge, awaiting.id());
+  }
+
+  private void typedQuestions(TicketSubState step) {
+    final TicketDbo ticket = startStep(create("Saved filter preferences", TicketPriority.MEDIUM,
+        false), step);
+    store.input().requestQuestions(ticket.id(), ticket.version(), List.of(
+        new InputQuestion("Which tickets should appear first?", InputQuestion.Type.CHOICE,
+            List.of("All tickets", "Assigned to me", "Recently updated")),
+        new InputQuestion("How many recent filters should we keep?", InputQuestion.Type.INTEGER,
+            List.of("3", "5", "10")),
+        new InputQuestion("What should we call the default view?", InputQuestion.Type.TEXT,
+            List.of("My filters", "Saved views")),
+        new InputQuestion("Remember the last filter?", InputQuestion.Type.BOOLEAN, List.of()),
+        new InputQuestion("Which highlight color?", InputQuestion.Type.RGB, List.of()),
+        new InputQuestion("When should old filters expire?", InputQuestion.Type.DATE, List.of())),
+        Optional.empty(), Optional.empty(), Optional.empty());
   }
 
   private void followUp(TicketSubState step) {

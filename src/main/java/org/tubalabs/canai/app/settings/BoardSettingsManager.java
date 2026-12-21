@@ -105,7 +105,7 @@ public class BoardSettingsManager {
   }
 
   public enum Section {
-    ALL, GENERAL, DEFAULTS
+    ALL, GENERAL, DEFAULTS, LAYOUT
   }
 
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings, Section section)
@@ -114,7 +114,8 @@ public class BoardSettingsManager {
       final BoardSettingsDbo previous = boardOverrides(board);
       final BoardSettingsDbo scoped = switch (section) {
         case GENERAL -> generalFields(previous, settings);
-        case DEFAULTS -> generalFields(settings, previous);
+        case DEFAULTS -> layoutFields(generalFields(settings, previous), previous);
+        case LAYOUT -> layoutFields(previous, settings);
         case ALL -> settings;
       };
       final BoardSettingsDbo overrides = validateOverrides(board, scoped);
@@ -136,6 +137,11 @@ public class BoardSettingsManager {
     return base.toBuilder().testingBranch(source.testingBranch())
         .deploymentBranch(source.deploymentBranch()).maxFactCharacters(source.maxFactCharacters())
         .build();
+  }
+
+  private static BoardSettingsDbo layoutFields(BoardSettingsDbo base, BoardSettingsDbo source) {
+    return base.toBuilder().runningPlacement(source.runningPlacement())
+        .showWhip(source.showWhip()).build();
   }
 
   public DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {

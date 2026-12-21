@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
@@ -80,7 +81,7 @@ public sealed interface PromptReply {
   record Answer(String answer) implements PromptReply {
   }
 
-  record Interview(String answer, List<String> questions) implements PromptReply {
+  record Interview(String answer, List<InputQuestion> questions) implements PromptReply {
     public Interview {
       questions = List.copyOf(questions);
     }
@@ -89,7 +90,7 @@ public sealed interface PromptReply {
       final StringBuilder result = new StringBuilder(answer);
       for (int i = 0; i < questions.size(); i++) {
         result.append("\n\n").append(i + 1).append(". ")
-            .append(questions.get(i).strip().replace("\n", "\n   "));
+            .append(questions.get(i).question().strip().replace("\n", "\n   "));
       }
       return result.toString();
     }
@@ -133,7 +134,8 @@ public sealed interface PromptReply {
   record Design(String outcome, String designDocument) implements PromptReply {
   }
 
-  record Questions(String outcome, List<String> questions, String progress) implements PromptReply {
+  record Questions(String outcome, List<InputQuestion> questions, String progress)
+      implements PromptReply {
     public Questions {
       questions = List.copyOf(questions);
     }
