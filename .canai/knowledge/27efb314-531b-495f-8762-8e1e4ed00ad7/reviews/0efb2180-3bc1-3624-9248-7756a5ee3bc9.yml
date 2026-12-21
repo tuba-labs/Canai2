@@ -1,0 +1,16 @@
+id: "0efb2180-3bc1-3624-9248-7756a5ee3bc9"
+sequence: 52
+ticket: "CA-261221-NUFL29"
+proposal: !<create>
+  filename: "e07c7f77-67a9-3f19-a594-13d061a306ef.md"
+  categories:
+  - "workflow"
+  content: "YOLO investigations stay local and use board-specific operator access.\
+    \ Each send or approved plan authorizes one attempt. Never replay interrupted\
+    \ work or create tickets from these conversations."
+origin:
+  ticketId: "CA-261221-NUFL29"
+  exchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"
+  source: "2800714b49114996110bf44207dea1a738b96715"
+summary: "Keep YOLO investigations private and authorize each attempt separately."
+entryId: "09206ee0-dd18-3673-9009-9598e9e60e09"

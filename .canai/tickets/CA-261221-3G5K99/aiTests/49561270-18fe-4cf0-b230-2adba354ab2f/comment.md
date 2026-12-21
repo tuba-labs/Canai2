@@ -1,0 +1,2 @@
+Opened all three editor states in Chrome on a fixture board with AI tests disabled. Ran SkillControllerTest and InstructionControllerTest.
+Observed: Ask AI opened and returned a reviewable suggestion for a new skill, an existing skill and Category instructions.

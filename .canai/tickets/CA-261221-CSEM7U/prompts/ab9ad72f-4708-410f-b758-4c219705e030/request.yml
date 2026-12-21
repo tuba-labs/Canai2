@@ -1,0 +1,9 @@
+ticketId: "CA-261221-CSEM7U"
+id: "ab9ad72f-4708-410f-b758-4c219705e030"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T18:35:09.0345877Z"

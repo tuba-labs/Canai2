@@ -1,0 +1,10 @@
+ticketId: "CA-261221-3EVHEM"
+id: "ea0ef28e-5b55-495e-bdef-a08e62e8847e"
+successfullyCalled: false
+timestamp: "2026-12-21T18:33:59.0476232Z"
+timing:
+  elapsedMs: 3600124
+  testMs: 1993197
+  commandMs: 103001
+  modelMs: 1275972
+  resourceWaitMs: 0

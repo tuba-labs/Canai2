@@ -1,0 +1,15 @@
+ticketId: "CA-261221-NUFL29"
+id: "c838f719-61a2-3467-9766-f78e41a276b8"
+source: "2800714b49114996110bf44207dea1a738b96715"
+inputs:
+  sourceBranch: "canai/CA-261221-NUFL29"
+  source: "2800714b49114996110bf44207dea1a738b96715"
+  targetBranch: "test"
+  target: "8182206e0070fc472e9c4f43228b4364aed24a61"
+verified: "40f07c00dd55849c8434a9a26459f4a423d628f6"
+knowledgeExchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"
+reportExchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"
+implementation:
+  exchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"
+  source: "2800714b49114996110bf44207dea1a738b96715"
+publicationIteration: 1

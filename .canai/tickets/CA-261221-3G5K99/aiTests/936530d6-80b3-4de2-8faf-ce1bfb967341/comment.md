@@ -1,0 +1,2 @@
+Compared Product knowledge, Lessons and category records before and after suggestions in InstructionControllerTest. Checked Git interactions and reopened skills in Chrome.
+Observed: Knowledge and unrelated entries remained unchanged. The suggestion endpoint did not read or publish repository skills and the browser fixture recorded no Git publication.

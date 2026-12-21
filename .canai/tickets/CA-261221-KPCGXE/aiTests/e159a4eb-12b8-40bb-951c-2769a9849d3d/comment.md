@@ -1,0 +1,2 @@
+Exercised the board action, return link, ticket drill-down and Metrics in Chrome at 1360 and 390 px. Ran UiDemoApplicationTest, MetricsServiceTest and TicketStatisticsTest.
+Observed: The correct board opened, the mobile page fit without horizontal page overflow, Back returned to that board, and archived ticket statistics and global Metrics loaded.

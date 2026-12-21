@@ -1,0 +1,16 @@
+ticketId: "CA-261221-CSEM7U"
+id: "6d99fdfd-7ade-4cb7-8afe-70a95f9d6093"
+timing:
+  started: "2026-12-21T18:35:03.617330300Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 12
+    CLASSIFICATION: 2719
+    FIRST_INVOCATION: 5460
+    FETCH: 1937
+    INVOCATION: 8676
+    CHECKOUT: 322
+    SCHEDULING: 0
+    WORKSPACE: 3059
+    PROMPT: 232

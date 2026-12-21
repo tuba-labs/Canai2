@@ -1,0 +1,1 @@
+The weekday and hour heatmap reconciles with reported token totals across hour and day boundaries. Incremental and completion-only telemetry are handled without double-counting, and the display time zone is visible.

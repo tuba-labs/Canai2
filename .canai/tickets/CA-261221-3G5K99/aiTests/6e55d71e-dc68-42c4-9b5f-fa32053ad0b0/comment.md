@@ -1,0 +1,2 @@
+Filtered and selected Lessons in Chrome. Captured harness requests with and without a Lesson and changed its revision in InstructionControllerTest.
+Observed: Only editor fields, the request and selected advice reached the isolated text-only turn. Unselected content, saved drafts and provenance were absent. Stale selections stopped before launch.

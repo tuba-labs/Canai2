@@ -1,0 +1,1 @@
+A fixture containing overlapping categories, changing model prices, repeated queue entries, merge waits and resource waits produces correct historical totals and per-ticket queue averages across multiple days.

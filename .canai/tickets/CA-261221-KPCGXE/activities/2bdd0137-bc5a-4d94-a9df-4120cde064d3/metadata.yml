@@ -1,0 +1,10 @@
+ticketId: "CA-261221-KPCGXE"
+id: "2bdd0137-bc5a-4d94-a9df-4120cde064d3"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6285608c-70e1-4723-af58-80e1d7d01b34"
+interval:
+  startMs: 867291
+  endMs: 956331
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

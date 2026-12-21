@@ -1,0 +1,15 @@
+ticketId: "CA-261221-3G5K99"
+id: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"
+successfullyCalled: true
+timestamp: "2026-12-21T18:02:09.2953327Z"
+tokenUse:
+  inputTokens: 21894206
+  cachedInputTokens: 21690878
+  outputTokens: 38383
+sessionId: "01a299aa-c161-7e70-8af0-cc2888bc9844"
+timing:
+  elapsedMs: 1694981
+  testMs: 644327
+  commandMs: 65143
+  modelMs: 869880
+  resourceWaitMs: 0

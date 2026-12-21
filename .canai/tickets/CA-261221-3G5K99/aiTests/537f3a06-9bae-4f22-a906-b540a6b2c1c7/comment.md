@@ -1,0 +1,2 @@
+Requested a draft from a skill description with empty instructions and requested changes to unsaved Markdown in Chrome using a simulated engine.
+Observed: The first review showed an empty original and a procedure. Subsequent requests sent the unsaved text and displayed it as the original.

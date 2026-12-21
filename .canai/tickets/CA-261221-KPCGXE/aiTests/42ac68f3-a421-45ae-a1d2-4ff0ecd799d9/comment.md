@@ -1,0 +1,2 @@
+Ran concurrent append and report, restart, interrupted summary, torn log and pending queue recovery tests. Checked fixture files for private payloads in BoardAttributionTest.
+Observed: Thirty concurrent writes with repeated IDs produced 16 unique lines after restart. A torn line flagged partial coverage while preserving valid entries. Queue replay was idempotent. Fixture prompts, replies, credentials and workspace paths were absent.

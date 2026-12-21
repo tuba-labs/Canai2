@@ -1,0 +1,2 @@
+Toggled the rendered draft in Chrome at 1280, 390 and 320 pixels in both themes and inspected screenshots.
+Observed: The warning and light or dark red tint appeared immediately. Navigation and editor colors stayed unchanged. Deselecting restored the original view with no horizontal overflow.

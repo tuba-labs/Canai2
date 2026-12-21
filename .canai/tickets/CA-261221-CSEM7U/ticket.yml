@@ -1,0 +1,23 @@
+id: "CA-261221-CSEM7U"
+version: 2
+title: "Start investigation about a dream"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T17:48:07.5907831Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

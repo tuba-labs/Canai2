@@ -1,0 +1,2 @@
+Captured consecutive harness requests and ran Codex CLI argument tests.
+Observed: The follow-up included the earlier request, outcome and attachment reference. It used a fresh run directory, the same workspace and engine, and no thread or board MCP connection.

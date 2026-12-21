@@ -1,0 +1,16 @@
+id: "d3760961-f718-3a4c-9bb8-9b46c322efe0"
+sequence: 54
+ticket: "CA-261221-KPCGXE"
+proposal: !<create>
+  filename: "66db3c8f-dd64-31f1-b8f7-27e024104967.md"
+  categories:
+  - "Board layout"
+  content: "Board usage history stays local to the installation. Dashboard snapshots\
+    \ update on opening, selection changes and Refresh. An idle dashboard performs\
+    \ no recurring requests."
+origin:
+  ticketId: "CA-261221-KPCGXE"
+  exchange: "6285608c-70e1-4723-af58-80e1d7d01b34"
+  source: "23449eaa1513e2c7b88c0d66b2cb27546a0994d7"
+summary: "Keep board usage snapshots local and manually refreshed."
+entryId: "c7ed8f4c-a5a3-3429-a04a-b1ec99596330"

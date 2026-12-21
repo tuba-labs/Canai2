@@ -1,0 +1,2 @@
+Checked Chrome with missing token, price and timing data. Ran BoardUsageTest and UsageYearTest with known skill counts and measured zero tokens.
+Observed: The page showed 1,182,531 uncached, 89,000 cached and 17,800 output tokens, 403 tools, 90 prompts, six sessions, runtime, queue average and a partial $2.55 estimate. Missing skills were unavailable. Explicit skill counts and zero-token buckets survived aggregation.

@@ -1,0 +1,2 @@
+Submitted a no-plan task through MockMvc with an isolated Codex double and checked the running and completed snapshots.
+Observed: One unrestricted request produced progress and a verified-result reply directly in chat without Git refresh or a ticket workflow.

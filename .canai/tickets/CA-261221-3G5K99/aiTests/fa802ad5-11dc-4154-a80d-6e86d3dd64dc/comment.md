@@ -1,0 +1,2 @@
+Delayed replies in Chrome, edited the draft, switched categories and changed skill metadata. Also changed a field without an input event just before acceptance.
+Observed: Late suggestions could not replace edits or appear on the other entry. Clear field and metadata changes invalidated review. Acceptance rechecked the current draft.

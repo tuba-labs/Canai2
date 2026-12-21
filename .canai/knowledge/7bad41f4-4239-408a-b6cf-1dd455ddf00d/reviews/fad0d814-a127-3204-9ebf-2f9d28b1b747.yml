@@ -1,0 +1,16 @@
+id: "fad0d814-a127-3204-9ebf-2f9d28b1b747"
+sequence: 53
+ticket: "CA-261221-3G5K99"
+proposal: !<create>
+  filename: "0e772080-4cce-33ab-8354-8de883c16f16.md"
+  categories:
+  - "prompts"
+  content: "For Category and repository skill instructions, Ask AI uses only the current\
+    \ editor, request and selected Lessons. Acceptance updates the unsaved draft.\
+    \ A person must save explicitly."
+origin:
+  ticketId: "CA-261221-3G5K99"
+  exchange: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"
+  source: "b832fc254a01042bc9eb5b9141bde055e60cfbd6"
+summary: "Keep instruction assistance scoped to the editor and under human control."
+entryId: "22ec2745-648a-3ea4-b037-cbf5b607f68d"

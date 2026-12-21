@@ -1,0 +1,14 @@
+entryId: "ac3ab24d-5b73-3179-b609-d6753c4f4db8"
+summary: "Recheck asynchronous suggestions when accepting them into an editor."
+content: "Capture the entry identity, editable fields, request and selected supporting\
+  \ revisions when asking for a suggestion. Check them both when the response arrives\
+  \ and immediately before acceptance. Test delayed replies, entry changes and programmatic\
+  \ edits that do not emit an input event. Keep assistance controls unnamed so they\
+  \ cannot alter the existing save submission."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261221-3G5K99"
+  exchange: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"
+  source: "b832fc254a01042bc9eb5b9141bde055e60cfbd6"
+revision: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"

@@ -1,0 +1,2 @@
+Exercised all three review actions in Chrome and checked plan revisions, rejection and duplicate approval through MockMvc.
+Observed: Planning and revision used read-only calls. Reject started no execution. Only approval of the current plan launched one unrestricted attempt.

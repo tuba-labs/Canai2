@@ -1,0 +1,2 @@
+Selected all ten period options in Chrome, applied all five filters together and sorted the category table. Tested invalid custom dates with MockMvc.
+Observed: The selection narrowed 90 attempts to 30. The heatmap and category rows matched 428,985 tokens, and rankings showed 105 Shell and 30 Canai calls. Reversed dates were rejected.

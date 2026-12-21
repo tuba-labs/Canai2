@@ -1,0 +1,2 @@
+Ran the two-day BoardUsageTest fixture with overlapping categories, two rates for the same model, repeated and clipped worker waits, merge and resource waits. Tested deletion of a queued ticket.
+Observed: Two attempts cost $0.000060 and appeared in both categories. Each of two tickets accumulated 300 ms of worker wait, averaging 300 ms. Merge wait was 50 ms and 400 ms of resource wait stayed within 1,400 ms runtime. Deletion stopped accrual.

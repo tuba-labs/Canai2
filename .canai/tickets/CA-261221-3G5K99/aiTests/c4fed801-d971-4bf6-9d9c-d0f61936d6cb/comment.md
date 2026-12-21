@@ -1,0 +1,2 @@
+Saved and reopened a category in Chrome. Ran CategoryInstructionsPromptTest, InvestigationPromptTest and the same-thread guidance refresh scenario in InvestigationControllerTest.
+Observed: Applicable design and implementation prompts combined selected guidance. The next question picked up an instruction-only edit on the same thread. Prior exchanges stayed intact.

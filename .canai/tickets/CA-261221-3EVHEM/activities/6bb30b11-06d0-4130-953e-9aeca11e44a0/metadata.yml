@@ -1,0 +1,10 @@
+ticketId: "CA-261221-3EVHEM"
+id: "6bb30b11-06d0-4130-953e-9aeca11e44a0"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "ea0ef28e-5b55-495e-bdef-a08e62e8847e"
+interval:
+  startMs: 2854616
+  endMs: 2923349
+  activity: "RESOLVING_CONFLICTS"
+  source: "REPORTED"

@@ -1,0 +1,15 @@
+entryId: "5476b38a-0054-3310-a9d8-5dd3fd92d234"
+summary: "Recheck remote operator grants before asynchronous execution and streaming\
+  \ updates."
+content: "Capture the authenticated transport identity during the servlet request.\
+  \ Recheck its certificate validity and board grant before asynchronous execution\
+  \ and before delivering private stream updates. Avoid retaining the servlet request\
+  \ or caching a successful authorization. Test revocation after submission and before\
+  \ harness startup."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-NUFL29"
+  exchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"
+  source: "2800714b49114996110bf44207dea1a738b96715"
+revision: "27efb314-531b-495f-8762-8e1e4ed00ad7"

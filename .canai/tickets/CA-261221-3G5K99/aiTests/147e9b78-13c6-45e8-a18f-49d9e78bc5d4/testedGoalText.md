@@ -1,0 +1,1 @@
+Unavailable engines, timeouts and invalid responses produce understandable feedback while preserving the current draft and manual editing.

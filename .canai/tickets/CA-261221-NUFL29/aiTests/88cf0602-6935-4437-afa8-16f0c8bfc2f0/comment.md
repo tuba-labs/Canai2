@@ -1,0 +1,2 @@
+Tested local, forwarded and HTTPS certificate requests with valid, wrong and revoked grants, stale approvals, disabled policy and authorization expiry before launch.
+Observed: Unauthorized requests and stale approvals were rejected. Expired authority prevented launch. Disabled boards blocked execution while authorized users could still read history.

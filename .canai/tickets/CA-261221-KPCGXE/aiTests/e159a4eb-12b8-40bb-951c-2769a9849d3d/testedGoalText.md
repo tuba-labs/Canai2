@@ -1,0 +1,1 @@
+A Dashboard action opens a responsive board-specific page with working Back to board navigation, while existing global Metrics and ticket statistics remain available.

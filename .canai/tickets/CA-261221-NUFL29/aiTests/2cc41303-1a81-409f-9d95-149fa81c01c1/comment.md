@@ -1,0 +1,2 @@
+Ran without a testing branch, checked local storage and downloads, exercised ticket action rejection and ran the YOLO reporting exclusion test.
+Observed: History, attachments and runs used host-local storage. Git refresh was never called. Ticket creation and drafting were unavailable and no public report workflow started.

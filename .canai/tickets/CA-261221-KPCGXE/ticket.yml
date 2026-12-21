@@ -1,10 +1,9 @@
 id: "CA-261221-KPCGXE"
-version: 3
+version: 5
 title: "Add a board usage dashboard with daily activity logs, hourly summaries and\
   \ manual refresh"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-21T17:22:45.0274652Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

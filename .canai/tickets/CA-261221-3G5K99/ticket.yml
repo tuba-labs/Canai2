@@ -1,9 +1,8 @@
 id: "CA-261221-3G5K99"
-version: 3
+version: 5
 title: "Add Ask AI to draft and improve Category instructions and skill instructions"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
@@ -12,6 +11,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-21T16:41:59.7551966Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

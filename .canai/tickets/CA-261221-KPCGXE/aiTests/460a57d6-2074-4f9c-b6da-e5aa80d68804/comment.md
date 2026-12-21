@@ -1,0 +1,2 @@
+Ran BoardAttributionTest with controlled ticket, Dreaming, maintenance, investigation, compaction, advice, draft, fact and discovery calls. Ran instruction and investigation controller scenarios.
+Observed: Ten controlled attempts including an interrupted worker stayed on one board. The other board had only its independent MCP call. App-wide work was excluded. Instruction drafting was attributed and private investigation details omitted ticket and session IDs.

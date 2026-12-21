@@ -1,0 +1,2 @@
+Exercised the comparison, Discard, Ask again and Accept into draft in Chrome.
+Observed: Both Markdown versions appeared together. Discard retained the original. Asking again produced a replacement suggestion and acceptance changed only the editable instructions.

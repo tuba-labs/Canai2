@@ -1,0 +1,2 @@
+Ran BoardUsageTest across midnight with repeated cumulative samples, a completion remainder and a completion-only run. Summed the rendered UTC heatmap in Chrome.
+Observed: Hourly counts of 8, 12 and 20 reconciled to 40 tokens. The partial range excluded the later remainder. The displayed UTC heatmap summed to the filtered 428,985 tokens.
