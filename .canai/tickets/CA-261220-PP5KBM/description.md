@@ -1,4 +1,4 @@
-Add a playful way to see what Codex is working on without interrupting its work.
+Add a playful way to see what Codex is working on without interrupting its work. This is a very exciting ticket.
 
 ## Board interaction
 
