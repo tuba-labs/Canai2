@@ -165,10 +165,10 @@
       <span class="manual-hook" th:if="${hookSucceeded.contains(ticket.id)}"
             tabindex="0" role="note" aria-label="Hook succeeded"
             th:attr="aria-describedby=|hook-tip-${ticket.id.value}|">
-        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/>
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+          <path fill-rule="evenodd" d="M22 2Q14 2 9 9H5L1 13l5 1 4 4 1 5 4-4v-4Q22 10 22 2Z
+              M18 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM5 16q-2 0-3 6 6-1 6-3Z"/>
         </svg>
-        Hook succeeded
         <span role="tooltip" th:id="|hook-tip-${ticket.id.value}|">The Begin manual test hook
           exited successfully on a testing revision that includes this ticket’s current merge.
           Any work it queued may still be running.</span>
