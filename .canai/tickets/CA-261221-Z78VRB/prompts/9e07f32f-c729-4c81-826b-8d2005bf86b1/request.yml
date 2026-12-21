@@ -1,0 +1,10 @@
+ticketId: "CA-261221-Z78VRB"
+id: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T00:55:14.6819145Z"
+contextRevision: "41f767581a576f94fd9a93a45bd1babfc78e55b8"
