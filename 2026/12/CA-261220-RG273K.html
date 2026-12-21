@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Support YOLO tickets for autonomous computer tasks with optional planning and board-level controls</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T00:49:24.575625900Z">21 Dec 2026 · 00:49 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Support YOLO tickets for autonomous computer tasks with optional planning and board-level controls</h1>
     <div class="meta">
@@ -91,6 +92,59 @@
           <li>
             <span>A cloned checkout or synchronized ticket marked Ready cannot enable YOLO or authorize unrestricted execution on another machine. Ticket history synchronization follows the privacy decision agreed during design.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:11.519358500Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>New and existing boards default to YOLO disabled and planning required. Both settings persist independently per board across restarts. The planning control is disabled while YOLO is disabled.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Enabling YOLO makes the ticket type available for registration and clearly identifies its unrestricted access. Disabling it prevents new registrations and queued executions while preserving existing ticket history.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>YOLO tickets support explicit readiness, priorities, dependencies, engine choices, goals, comments and attachments. Ordinary Mark ready and Skip design defaults cannot bypass YOLO authorization or planning.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With planning required, Ready initiates read-only planning and presents a reviewable plan. No unrestricted execution occurs before approval. Request changes produces a revised plan and Reject prevents execution.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With planning disabled, an explicit local Ready action queues autonomous execution without an intervening planning or approval step.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Codex receives unrestricted execution access only during authorized YOLO execution. Read-only planning, ordinary Implementation, Maintenance and other existing workflows retain their current access policies.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An offline workflow scenario using test doubles demonstrates checking software availability, retrieving website data, producing a spreadsheet outside the repository and invoking a program with that spreadsheet, without requiring a Git change.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Execution progress, results, verification evidence, timing and supplied token usage are available in ticket history. Interrupted execution preserves information about possible partial effects and avoids automatically repeating uncertain operations.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Successful execution enters Test directly. Human acceptance archives the ticket and satisfies dependencies without a Git merge or release. Failed acceptance supports rework using the applicable planning policy.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>YOLO tickets never generate development blog entries, public reports, screenshots, video publications or blog announcements, including when all publishing options are enabled.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A cloned checkout or synchronized ticket marked Ready cannot enable YOLO or authorize unrestricted execution on another machine. Ticket history synchronization follows the privacy decision agreed during design.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
