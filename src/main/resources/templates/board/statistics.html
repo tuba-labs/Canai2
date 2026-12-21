@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Manual test statistics')}"></head>
+<body>
+<header th:replace="~{layout :: nav('statistics')}"></header>
+<main class="settings-page test-statistics" th:with="total=${report.total}">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Manual test statistics</h1>
+  <dl class="stat-summary">
+    <div><dt>Selected tickets</dt><dd th:text="${report.tickets.size()}"></dd></div>
+    <div><dt>Estimated cost</dt><dd th:text="${total.cost()}"></dd></div>
+    <div><dt>Tokens</dt><dd th:text="${total.tokens()}"></dd></div>
+    <div><dt>Active</dt><dd th:text="${total.active}"></dd></div>
+    <div><dt>Elapsed</dt><dd th:text="${total.elapsed}"></dd></div>
+  </dl>
+  <p class="settings-note">Estimates sum known USD charges before rounding. Actual billing may differ.</p>
+  <p class="settings-note" th:if="${!total.usage.note.isEmpty()}" th:text="${total.usage.note}"></p>
+  <p class="settings-note" th:if="${report.unranked > 0}"
+     th:text="|${report.unranked} of ${report.tickets.size()} tickets lack complete pricing. Only fully priced tickets appear in the rankings.|"></p>
+  <div class="settings-group test-comparisons">
+    <section th:each="ranking, position : ${ {report.highest, report.lowest} }">
+      <h2 th:text="${position.first ? 'Most expensive' : 'Cheapest'}"></h2>
+      <ol>
+        <li th:each="ticket : ${ranking}">
+          <a th:href="@{/r/{id}/tickets/{key}#ticket-statistics(id=${board.id},key=${ticket.id.value})}"
+             th:text="${ticket.title}" th:title="${ticket.id.value}"></a>
+          <strong th:text="${ticket.totals.cost()}"></strong>
+        </li>
+      </ol>
+      <p th:if="${ranking.isEmpty()}" class="settings-note">No fully priced tickets</p>
+    </section>
+    <section>
+      <h2>Tickets by category</h2>
+      <dl>
+        <div th:each="category : ${report.categories}">
+          <dt th:text="${category.key}"></dt><dd th:text="${category.value}"></dd>
+        </div>
+        <div th:if="${report.uncategorized > 0}">
+          <dt>Uncategorized</dt><dd th:text="${report.uncategorized}"></dd>
+        </div>
+      </dl>
+      <p class="settings-note">A ticket counts once in each of its categories.</p>
+    </section>
+  </div>
+  <section class="settings-group">
+    <h2 id="by-ticket">Usage by ticket</h2>
+    <p class="settings-note">Select a ticket to see its activity. Elapsed time runs from creation to this report.
+      Active time includes queues and excludes pauses, human input and manual testing.</p>
+    <div class="stat-scroll">
+      <table class="work-table statistics" aria-labelledby="by-ticket">
+        <thead>
+        <tr>
+          <th scope="col">Ticket</th><th scope="col">Elapsed</th><th scope="col">Active</th>
+          <th scope="col" title="Uncached input tokens">Input</th>
+          <th scope="col" title="Cached input tokens">Cached</th>
+          <th scope="col">Output</th><th scope="col">Tokens</th><th scope="col">Cost</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="ticket : ${report.tickets}" th:with="metrics=${ticket.totals}">
+          <th scope="row">
+            <a th:href="@{/r/{id}/tickets/{key}#ticket-statistics(id=${board.id},key=${ticket.id.value})}"
+               th:text="${ticket.title}"></a>
+            <code th:text="${ticket.id.value}"></code>
+          </th>
+          <th:block th:fragment="values">
+            <td th:text="${metrics.elapsed}"></td><td th:text="${metrics.active}"></td>
+            <td th:if="${metrics.usage.rows.isEmpty()}" colspan="3">Unavailable</td>
+            <td th:each="row : ${metrics.usage.rows}" th:title="|${row.label} · ${row.cost}|"
+                th:text="${row.tokens}"></td>
+            <td th:title="${metrics.usage.note}" th:text="${metrics.tokens()}"></td>
+            <td th:title="${metrics.usage.note}" th:text="${metrics.cost()}"></td>
+          </th:block>
+        </tr>
+        </tbody>
+        <tfoot>
+        <tr th:with="metrics=${total}">
+          <th scope="row">Total</th>
+          <th:block th:replace="~{:: values}"></th:block>
+        </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
