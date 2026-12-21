@@ -1,0 +1,14 @@
+ticketId: "CA-261221-2D3DKM"
+id: "f9c49cb4-5c2e-389f-959f-ed60c9f81d59"
+source: "58015080eac9452bade6f3be378cf82d928179c6"
+inputs:
+  sourceBranch: "canai/CA-261221-2D3DKM"
+  source: "58015080eac9452bade6f3be378cf82d928179c6"
+  targetBranch: "test"
+  target: "59dddf885d921f27e930dbb48ea93e6bb69d5150"
+verified: "86448bf5af9cec73cb9b976d444ab6d28588b77c"
+reportExchange: "8414119d-6abc-4e86-adad-97e557339c37"
+implementation:
+  exchange: "8414119d-6abc-4e86-adad-97e557339c37"
+  source: "58015080eac9452bade6f3be378cf82d928179c6"
+publicationIteration: 1
