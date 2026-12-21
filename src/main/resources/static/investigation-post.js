@@ -30,7 +30,7 @@ export function investigationPost(page, revision, error, reconcile) {
   return async function post(action, data = {}, report = error) {
     const headers = { "X-Canai-Token": page.dataset.token };
     const submitted = revision();
-    const ai = ["messages", "draft", "retry", "compact"].includes(action);
+    const ai = ["messages", "draft", "retry", "compact", "review"].includes(action);
     let body;
     if (action === "promote") {
       headers["Content-Type"] = "application/json";

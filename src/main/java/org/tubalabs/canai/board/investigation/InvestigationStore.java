@@ -32,6 +32,7 @@ public final class InvestigationStore {
   private final Map<UUID, Card> summaries = new HashMap<>();
   private Instant loaded = Instant.MIN;
   private final InvestigationFiles files;
+  private final boolean yolo;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
   private final InvestigationExchanges exchanges;
@@ -39,6 +40,11 @@ public final class InvestigationStore {
   final PromotionAttempts attempts;
 
   public InvestigationStore(Path checkout) throws IOException {
+    this(checkout, false);
+  }
+
+  public InvestigationStore(Path checkout, boolean yolo) throws IOException {
+    this.yolo = yolo;
     files = new InvestigationFiles(checkout);
     attachments = new InvestigationAttachments(files);
     exchanges = new InvestigationExchanges(files);
@@ -60,6 +66,19 @@ public final class InvestigationStore {
     return List.copyOf(timings);
   }
 
+  public boolean yolo() {
+    return yolo;
+  }
+
+  public Path workspace(UUID id) throws IOException {
+    if (!header(id).yolo()) {
+      throw new InvestigationConflict("Expected a YOLO investigation.");
+    }
+    final Path workspace = files.home(id).resolve("workspace");
+    files.createDirectories(workspace);
+    return workspace;
+  }
+
   public InvestigationExchanges exchanges() {
     return exchanges;
   }
@@ -74,6 +93,9 @@ public final class InvestigationStore {
   }
 
   public void save(InvestigationDbo item) throws IOException {
+    if (item.yolo() != yolo) {
+      throw new InvestigationConflict("The investigation mode cannot change.");
+    }
     files.save(files.home(item.id()).resolve("investigation.yml"), item);
     invalidate(item.id());
   }
@@ -84,7 +106,7 @@ public final class InvestigationStore {
       throw new NoSuchElementException("Unknown investigation");
     }
     final InvestigationDbo item = files.read(file, InvestigationDbo.class);
-    if (!item.id().equals(id)) {
+    if (!item.id().equals(id) || item.yolo() != yolo) {
       throw new IOException("Invalid investigation identity.");
     }
     return item;
@@ -133,9 +155,10 @@ public final class InvestigationStore {
       latest = Optional.of(exchange);
       if (turn.kind() != Kind.COMPACT) {
         message = latest;
-        review = turn.kind() == Kind.CHAT ? Optional.empty() : Optional.of(turn);
+        review = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN
+            ? Optional.of(turn) : Optional.empty();
       }
-      if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
+      if (turn.kind().answer() && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
       }
     }
@@ -186,18 +209,24 @@ public final class InvestigationStore {
   }
 
   public void start(InvestigationDbo item, InvestigationMessage message) throws IOException {
+    if (!message.kind().answer()) {
+      throw new InvestigationConflict("Start an investigation with a message.");
+    }
     final Conversation chat = new Conversation(item, List.of());
     validate(chat, message);
     messages.create(chat, message);
     invalidate(item.id());
   }
 
-  private static void validate(Conversation chat, InvestigationMessage message) {
+  private void validate(Conversation chat, InvestigationMessage message) {
     final Kind kind = message.kind();
     final String text = message.text();
     final List<TicketAttachmentUpload> uploads = message.uploads();
     final Optional<EngineChoice> initialEngine = message.initialEngine();
-    if (initialEngine.isPresent() && (!chat.turns().isEmpty() || kind != Kind.CHAT)) {
+    if (chat.header().yolo() != yolo || kind.yolo() != yolo) {
+      throw new InvestigationConflict("The investigation mode cannot change.");
+    }
+    if (initialEngine.isPresent() && (!chat.turns().isEmpty() || !kind.answer())) {
       throw new InvestigationConflict("Choose model and effort only before the first message.");
     }
     initialEngine.ifPresent(TicketFields::ticketEngine);
@@ -209,7 +238,7 @@ public final class InvestigationStore {
         && chat.interview().isEmpty()) {
       throw new InvestigationConflict("This interview has ended. Review the conversation.");
     }
-    if (kind == Kind.CHAT && (!starting && text.isBlank() && uploads.isEmpty()
+    if (kind.answer() && (!starting && text.isBlank() && uploads.isEmpty()
         || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
     }
@@ -217,7 +246,7 @@ public final class InvestigationStore {
         || chat.lastAnswer().flatMap(ExchangeDbo::thread).isEmpty())) {
       throw new InvestigationConflict("Compaction requires an existing investigation session.");
     }
-    if (kind != Kind.CHAT && chat.lastAnswer().isEmpty()) {
+    if (!yolo && kind != Kind.CHAT && chat.lastAnswer().isEmpty()) {
       throw new InvestigationConflict("Wait for a chat reply before creating tickets.");
     }
     final Set<UUID> ids = new HashSet<>(chat.files().map(InvestigationFileDbo::id).toList());
@@ -229,7 +258,8 @@ public final class InvestigationStore {
 
   public TurnDbo retry(Conversation chat) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
-    if (turn.message().kind() == Kind.COMPACT || turn.attempt().status() != Status.FAILED
+    if (yolo || turn.message().kind() == Kind.COMPACT
+        || turn.attempt().status() != Status.FAILED
         && turn.attempt().status() != Status.STOPPED) {
       throw new InvestigationConflict("Only a failed or stopped message can be retried.");
     }
