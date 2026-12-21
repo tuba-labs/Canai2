@@ -20,6 +20,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
+import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
@@ -55,12 +56,18 @@ public class TicketHarnessRunner {
   public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates)
       throws IOException {
+    return run(board, prompt, request, access, record, updates, Attempt.ticket(board.id(), request));
+  }
+
+  public PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
+      Access access, Consumer<TicketPromptResponseDbo> record, Consumer<HarnessProgress> updates,
+      Attempt usage) throws IOException {
     if (request.type().yolo() || access == Access.YOLO) {
       throw new AgentException("YOLO requires a ticket worker.");
     }
     return run(board, prompt, request, access, boards.checkoutDirectory(board),
         (response, failure, intervals) -> record.accept(response), (process, timeout) -> {},
-        updates, Optional.empty(), Optional.empty());
+        updates, Optional.empty(), Optional.empty(), usage);
   }
 
   PromptReply run(TicketExecution execution, RenderedPrompt prompt, TicketPromptRequestDbo request,
@@ -75,7 +82,8 @@ public class TicketHarnessRunner {
           (response, failure, intervals) -> {
             execution.record(response, failure.map(reason -> reason.diagnostic(attempt)), intervals);
             managed.ifPresent(TicketAgentTurn::recorded);
-          }, execution::track, update -> {}, managed, Optional.of(execution));
+          }, execution::track, update -> {}, managed, Optional.of(execution),
+          Attempt.ticket(execution.board().id(), request));
       if (reply instanceof PromptReply.Implementation work) {
         video = work.report().flatMap(ImplementationReport::video);
       }
@@ -99,7 +107,8 @@ public class TicketHarnessRunner {
   TicketPromptResponseDbo classify(TicketExecution execution, TicketPromptRequestDbo request) {
     final Completion completion = invoke(execution.board(), request, Access.READ_ONLY,
         (response, failure, intervals) -> execution.record(response), execution::track,
-        () -> files.classification(request), Optional.empty(), Optional.of(execution));
+        () -> files.classification(request), Optional.empty(), Optional.of(execution),
+        Attempt.ticket(execution.board().id(), request));
     final HarnessResult result = completion.result();
     return new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
@@ -113,7 +122,7 @@ public class TicketHarnessRunner {
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, Recorder record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates,
-      Optional<TicketAgentTurn> managed, Optional<TicketExecution> worker) {
+      Optional<TicketAgentTurn> managed, Optional<TicketExecution> worker, Attempt usage) {
     if ((access == Access.YOLO) != (request.type() == PromptType.YOLO_EXECUTE)) {
       throw new AgentException("Unrestricted access requires a YOLO execution request.");
     }
@@ -124,7 +133,8 @@ public class TicketHarnessRunner {
       throw new AgentException("This step requires a read-only harness.");
     }
     final Completion completion = invoke(board, request, access, record, track,
-        () -> files.prepare(board, request, workspace, access, updates), managed, worker);
+        () -> files.prepare(board, request, workspace, access, updates), managed, worker,
+        usage);
     final HarnessResult result = completion.result();
     final Optional<RunMeasurement> measurement = completion.measurement();
     final String message = prompt.type() == PromptType.REPAIR
@@ -144,7 +154,7 @@ public class TicketHarnessRunner {
 
   private Completion invoke(BoardBaseDbo board, TicketPromptRequestDbo request, Access access,
       Recorder record, BiConsumer<ProcessHandle, Duration> track, Supplier<HarnessRequest> prepare,
-      Optional<TicketAgentTurn> managed, Optional<TicketExecution> worker) {
+      Optional<TicketAgentTurn> managed, Optional<TicketExecution> worker, Attempt usage) {
     final HarnessResult result;
     Optional<RunMeasurement> measurement = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
@@ -155,7 +165,7 @@ public class TicketHarnessRunner {
       final Optional<AgentRun> pending = managed.flatMap(TicketAgentTurn::pending);
       if (pending.isPresent()) {
         timeout = Duration.ofMillis(pending.orElseThrow().timeoutMs());
-        run = runs.observe(() -> managed.orElseThrow().client().attach(request.id()));
+        run = runs.attach(board, request, () -> managed.orElseThrow().client().attach(request.id()));
       } else {
         final Harness harness = harnesses.find(request.requestedEngine().harness())
             .filter(Harness::enabled)
@@ -175,7 +185,7 @@ public class TicketHarnessRunner {
         }
         final Duration budget = timeout;
         run = runs.start(harness, invocation, board, request, timeout,
-            managed.map(turn -> turn.start(invocation, budget)));
+            managed.map(turn -> turn.start(invocation, budget)), usage);
       }
       phase = HarnessFailure.RUN;
       try {

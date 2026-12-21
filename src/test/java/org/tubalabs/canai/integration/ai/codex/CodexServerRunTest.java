@@ -114,10 +114,11 @@ class CodexServerRunTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"server-compact", "server-no-estimate"})
-  void compactsOnlyTheResumedThreadAndIgnoresSummaryCallTokens(String mode) throws Exception {
+  void separatesCompactionConsumptionFromRecomputedContext(String mode) throws Exception {
     final HarnessResult result = HarnessRun.await(compact(mode), Duration.ofSeconds(5));
     assertThat(result.threadId()).contains(THREAD);
     assertThat(result.response()).isEmpty();
+    assertThat(result.usage()).contains(new TokenUsage(31, OptionalLong.of(10), 10));
     assertThat(result.context()).isEqualTo(mode.equals("server-compact")
         ? Optional.of(new ContextUsage(9362, 95000, true)) : Optional.empty());
     assertThat(progress).containsExactly("Compacting context…");

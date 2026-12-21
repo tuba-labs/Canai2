@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.app.agent.RunSnapshot.State;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
@@ -36,6 +37,7 @@ import org.tubalabs.canai.http.mcp.AgentBoardRoute;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -97,6 +99,11 @@ class AgentRunsTest {
     when(running.activity()).thenReturn(Optional.of(activity));
     final String encoded = AgentJson.encode(input);
     final RunSnapshot first = AgentJson.decode(service.submit("first", encoded), RunSnapshot.class);
+    final ArgumentCaptor<HarnessRequest> started =
+        ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(started.capture());
+    started.getValue().counters().tool("first", "Shell", false);
+    started.getValue().counters().sample(100, new TokenUsage(8, OptionalLong.of(1), 3));
     assertThat(first.activity()).contains(activity);
     assertThat(first.startup()).isPresent();
     service.bind("second", 2, 1);
@@ -116,6 +123,8 @@ class AgentRunsTest {
     final AgentRuns restored = open();
     assertThat(restored.submit(input)).isEqualTo(runs.inspect(id));
     assertThat(restored.inspect(id).result()).contains(reply);
+    assertThat(restored.inspect(id).usage().tools()).containsEntry("Shell", 1L);
+    assertThat(restored.inspect(id).usage().samples()).hasSize(1);
     assertThat(restored.inspect(id).startup().orElseThrow().firstRequest())
         .contains(first.startup().orElseThrow().invoked().plusMillis(420));
     assertThat(restored.inspect(id).activity()).isEmpty();

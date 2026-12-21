@@ -75,7 +75,8 @@ public class CategoryDiscovery {
     final Path workspace = Files.createDirectory(directory.resolve("empty"));
     final HarnessRequest request = new HarnessRequest(choice, prompt.text(), workspace, directory)
         .toBuilder().operation(PromptType.CATEGORY_DISCOVERY.operation()).build();
-    final HarnessRun run = runs.start(harness, request);
+    final HarnessRun run = runs.isolated(harness, request, board,
+        PromptType.CATEGORY_DISCOVERY);
     try {
       final String reply = HarnessRun.await(run, harness.runTimeout()).response();
       return (Discovery) prompt.validateReply(reply);

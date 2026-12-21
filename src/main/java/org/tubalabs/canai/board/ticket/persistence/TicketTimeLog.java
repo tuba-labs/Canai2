@@ -6,18 +6,36 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 
+@Slf4j
 @RequiredArgsConstructor
 public final class TicketTimeLog {
   private final ChildRecords<TicketTimeDbo> entries;
+
+  private Consumer<TicketTimeDbo> listener = ignored -> {};
+
+  public void onChange(Consumer<TicketTimeDbo> listener) {
+    this.listener = listener;
+  }
+
+  private void published(TicketTimeDbo event) {
+    try {
+      listener.accept(event);
+    } catch (final RuntimeException unavailable) {
+      log.warn("Could not observe timing change.");
+    }
+  }
 
   public List<TicketTimeDbo> history(TicketId ticket) {
     return entries.list(ticket).stream().sorted(Comparator
@@ -32,8 +50,9 @@ public final class TicketTimeLog {
 
   public void stage(TicketWrite write, TicketId id, long version, OffsetDateTime at, Phase phase)
       throws IOException {
-    entries.stage(write, new TicketTimeDbo(id, UUID.randomUUID(), version, at, phase),
-        Optional.empty());
+    final TicketTimeDbo event = new TicketTimeDbo(id, UUID.randomUUID(), version, at, phase);
+    entries.stage(write, event, Optional.empty());
+    write.afterCommit(() -> published(event));
   }
 
   void changed(TicketWrite write, TicketDbo ticket, OffsetDateTime now) throws IOException {
@@ -55,13 +74,20 @@ public final class TicketTimeLog {
     stage(write, ticket.id(), ticket.version(), now, phase);
   }
 
+  void deleted(TicketMetadata ticket) {
+    if (ticket.ready()) {
+      published(new TicketTimeDbo(ticket.id(), UUID.randomUUID(), ticket.version(), now(),
+          Phase.PAUSED));
+    }
+  }
+
   /** Worker admission has no accompanying core edit. */
   public void record(TicketDbo ticket, Phase phase) {
     record(ticket, phase, now());
   }
 
   public void record(TicketDbo ticket, Phase phase, OffsetDateTime at) {
-    entries.create(ticket.id(), () -> new TicketTimeDbo(ticket.id(), UUID.randomUUID(),
-        ticket.version(), at, phase));
+    published(entries.create(ticket.id(), () -> new TicketTimeDbo(ticket.id(), UUID.randomUUID(),
+        ticket.version(), at, phase)));
   }
 }

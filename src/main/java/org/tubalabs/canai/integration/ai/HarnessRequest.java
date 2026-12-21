@@ -21,15 +21,17 @@ public record HarnessRequest(
     @NonNull Optional<ResponseText> responseText,
     @NonNull Optional<McpConnection> mcp,
     @NonNull Operation operation,
-    Optional<PreparationTimer> timer) {
+    Optional<PreparationTimer> timer,
+    RunCounters counters) {
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
       Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
       Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
     this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
-        operation, Optional.empty());
+        operation, Optional.empty(), new RunCounters());
   }
 
   public HarnessRequest {
+    counters = counters == null ? new RunCounters() : counters;
     timer = timer == null ? Optional.empty() : timer;
     if (operation == Operation.YOLO_PLAN && (access != Access.READ_ONLY || thread.isPresent())) {
       throw new IllegalArgumentException("YOLO planning requires a fresh read-only invocation.");
@@ -81,6 +83,7 @@ public record HarnessRequest(
   }
 
   public HarnessRequest withMcp(McpConnection connection) {
+    counters.connect(connection.counters());
     return toBuilder().mcp(Optional.of(connection)).build();
   }
 

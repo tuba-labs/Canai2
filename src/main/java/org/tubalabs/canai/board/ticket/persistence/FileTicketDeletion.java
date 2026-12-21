@@ -61,6 +61,7 @@ public final class FileTicketDeletion {
       board.writes().deleteTicket(id, directory, () -> {
         board.locations.deleted(id);
         board.headers.invalidate(id);
+        board.timeLog().deleted(ticket);
       });
       return null;
     });

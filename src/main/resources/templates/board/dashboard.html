@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Dashboard')}"></head>
+<body>
+<header th:replace="~{layout :: nav('dashboard')}"></header>
+<link rel="stylesheet" th:href="@{/dashboard.css}">
+<main class="settings-page dashboard" th:attr="data-url=@{/r/{id}/dashboard(id=${board.id})}">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <div class="board-heading">
+    <h1>Dashboard</h1>
+    <div class="board-actions">
+      <span id="snapshot"></span>
+      <button type="button" class="primary-action" id="refresh">Refresh</button>
+    </div>
+  </div>
+  <form id="selection">
+    <label>Period<select name="range">
+      <option value="15m">15 minutes</option>
+      <option value="current">Current hour</option>
+      <option value="1h">1 hour</option>
+      <option value="6h">6 hours</option>
+      <option value="24h">24 hours</option>
+      <option value="7d" selected>7 days</option>
+      <option value="30d">30 days</option>
+      <option value="90d">90 days</option>
+      <option value="1y">1 year</option>
+      <option value="custom">Custom range</option>
+    </select></label>
+    <div id="custom" hidden>
+      <label>From (UTC)<input type="datetime-local" name="from" required disabled></label>
+      <label>Until (UTC)<input type="datetime-local" name="to" required disabled></label>
+    </div>
+    <div id="filters"></div>
+  </form>
+  <p id="coverage"></p>
+  <p id="status" role="status">Loading usage…</p>
+  <div id="results" hidden>
+    <dl id="totals"></dl>
+    <section>
+      <div class="board-heading"><h2>Token trend</h2><span id="scale"></span></div>
+      <div id="trend"></div>
+      <div class="axis"><span id="first"></span><span id="last"></span></div>
+      <h2>Tokens by weekday and hour · UTC</h2>
+      <div class="scroll"><div id="heatmap"></div></div>
+      <p id="legend"></p>
+    </section>
+    <section id="rankings">
+      <div><h2>All observed tools</h2><ol id="tools"></ol></div>
+      <div><h2>Canai MCP</h2><ol id="internal"></ol></div>
+      <div><h2>Skill activations</h2><ol id="skills"></ol></div>
+    </section>
+    <section>
+      <div class="board-heading">
+        <h2>Breakdown</h2>
+        <label>Group by<select id="group"></select></label>
+      </div>
+      <div class="scroll"><table id="breakdown"></table></div>
+      <p>Tickets can appear in several categories. Overall totals count each attempt once.</p>
+    </section>
+    <section id="inspect">
+      <div class="board-heading">
+        <h2>Contributing executions</h2>
+        <label>Hour (UTC)<select id="hour"></select></label>
+      </div>
+      <p id="detail-status" role="status"></p>
+      <div class="scroll"><table id="details"></table></div>
+    </section>
+  </div>
+</main>
+<script type="module" th:src="@{/dashboard.js}"></script>
+</body>
+</html>

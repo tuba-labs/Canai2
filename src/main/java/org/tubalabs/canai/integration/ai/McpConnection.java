@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 /** Short-lived run credentials. Never serialize into a prompt, command line or event. */
 public final class McpConnection implements AutoCloseable {
   public static final String TOKEN_ENV = "CANAI_MCP_TOKEN";
+  private final RunCounters counters = new RunCounters();
   private final URI endpoint;
   private final String token;
   private final Optional<Duration> leaseTimeout;
@@ -33,6 +34,10 @@ public final class McpConnection implements AutoCloseable {
     this.leaseTimeout = Objects.requireNonNull(leaseTimeout);
     this.waits = Objects.requireNonNull(waits);
     this.revoke = Objects.requireNonNull(revoke);
+  }
+
+  public RunCounters counters() {
+    return counters;
   }
 
   public URI endpoint() {

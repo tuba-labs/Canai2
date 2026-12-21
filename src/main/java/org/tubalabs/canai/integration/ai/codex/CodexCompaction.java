@@ -17,6 +17,7 @@ final class CodexCompaction {
   private final UUID thread;
   private final Consumer<String> started;
   private final Consumer<HarnessProgress> progress;
+  private final CodexTurnUsage usage;
   private String turn;
   private String item;
   private boolean itemCompleted;
@@ -30,7 +31,7 @@ final class CodexCompaction {
   }
 
   HarnessResult result() {
-    return new HarnessResult("", Optional.empty(), Optional.empty(), Optional.of(thread), context);
+    return new HarnessResult("", Optional.empty(), usage.usage(), Optional.of(thread), context);
   }
 
   void accept(JsonNode event) {
@@ -49,6 +50,7 @@ final class CodexCompaction {
     final String method = event.path("method").asText();
     if (turn == null) {
       if ("thread/tokenUsage/updated".equals(method)) {
+        usage.resume(params.path("tokenUsage"));
         previous = CodexContext.read(params.path("tokenUsage"));
       } else if ("turn/started".equals(method) && state.path("id").isTextual()
           && !state.path("id").textValue().isBlank()) {
@@ -76,7 +78,12 @@ final class CodexCompaction {
         itemCompleted = true;
       }
     } else if (item != null && "thread/tokenUsage/updated".equals(method)) {
-      context = CodexContext.recomputed(params.path("tokenUsage"))
+      final JsonNode counters = params.path("tokenUsage");
+      final JsonNode last = counters.path("last");
+      if (last.path("inputTokens").asLong() > 0 || last.path("outputTokens").asLong() > 0) {
+        usage.update(counters);
+      }
+      context = CodexContext.recomputed(counters)
           .filter(value -> previous.filter(value::equals).isEmpty());
     }
   }

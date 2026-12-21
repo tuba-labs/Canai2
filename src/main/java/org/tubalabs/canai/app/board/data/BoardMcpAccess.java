@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.board.registration.BoardLookup;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
+import org.tubalabs.canai.integration.ai.RunCounters;
 
 @Component
 @RequiredArgsConstructor
@@ -72,13 +73,14 @@ public class BoardMcpAccess {
     final Instant expires = now.plusSeconds(7200);
     final Optional<Run> run = write.map(attempt ->
         leases.open(board.id(), attempt.exchange(), attempt.timeout(), expires));
-    tokens.put(token, new Scope(board, revision, expires, Origin.MANAGED, run,
-        write.filter(ManagedWrite::testing).map(ManagedWrite::exchange)));
-    return Optional.of(new McpConnection(url, token, write.map(ManagedWrite::timeout),
+    final McpConnection connection = new McpConnection(url, token, write.map(ManagedWrite::timeout),
         () -> run.map(Run::waits).orElseGet(List::of), () -> {
           run.ifPresent(Run::close);
           tokens.remove(token);
-        }));
+        });
+    tokens.put(token, new Scope(board, revision, expires, Origin.MANAGED, run,
+        write.filter(ManagedWrite::testing).map(ManagedWrite::exchange), Optional.of(connection.counters())));
+    return Optional.of(connection);
   }
 
   private String newToken() {
@@ -131,10 +133,11 @@ public class BoardMcpAccess {
   }
 
   public record Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
-                      Origin origin, Optional<Run> run, Optional<UUID> implementation) {
+                      Origin origin, Optional<Run> run, Optional<UUID> implementation,
+                      Optional<RunCounters> counters) {
     public Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
         Origin origin, Optional<Run> run) {
-      this(board, revision, expires, origin, run, Optional.empty());
+      this(board, revision, expires, origin, run, Optional.empty(), Optional.empty());
     }
   }
 }

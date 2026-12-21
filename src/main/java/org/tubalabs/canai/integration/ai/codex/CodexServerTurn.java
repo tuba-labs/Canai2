@@ -18,6 +18,7 @@ final class CodexServerTurn {
   private final CodexProgress progress;
   private final ObjectReader reader;
   private final CodexTurnUsage usage;
+  private final CodexTools tools;
   private String active;
   private String commentary;
   private String response;
@@ -29,6 +30,7 @@ final class CodexServerTurn {
     this.turn = turn;
     this.reader = reader;
     this.usage = usage;
+    tools = new CodexTools(request.counters());
     listener = request.responseText().orElseThrow();
     progress = new CodexProgress(request.progress());
   }
@@ -91,6 +93,7 @@ final class CodexServerTurn {
   }
 
   private void complete(JsonNode item) {
+    tools.completed(item);
     final String id = item.path("id").textValue();
     final String text = item.path("text").textValue();
     if (!"agentMessage".equals(item.path("type").textValue()) || id == null || text == null) {

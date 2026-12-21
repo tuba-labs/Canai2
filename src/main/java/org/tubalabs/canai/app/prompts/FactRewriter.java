@@ -46,7 +46,8 @@ public class FactRewriter {
     final Duration timeout = harness.runTimeout();
     final HarnessRequest request = new HarnessRequest(choice, prompt.text(), workspace, directory,
         HarnessRequest.Access.READ_ONLY);
-    final HarnessRun run = runs.start(harness, request);
+    final HarnessRun run = runs.isolated(harness, request, board,
+        PromptType.FACT_REWRITE);
     final String reply;
     try {
       reply = HarnessRun.await(run, timeout).response();

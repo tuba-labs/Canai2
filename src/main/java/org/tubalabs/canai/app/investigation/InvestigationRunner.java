@@ -17,6 +17,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -117,7 +118,8 @@ public class InvestigationRunner {
           updates.progress(), session);
       final HarnessResult result = runs.converse(board, harness,
           request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
-          started);
+          started, Optional.empty(), Attempt.interactive(board.id(), latest.attempt().id(),
+              choice, "INVESTIGATION_COMPACTION", chat.categories()));
       if (result.threadId().filter(session::equals).isEmpty()) {
         throw new AgentException("Compaction returned a different investigation session.");
       }
@@ -145,7 +147,8 @@ public class InvestigationRunner {
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
     final HarnessResult result = runs.converse(board, harness,
         request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
-        started, rendered.contextRevision());
+        started, rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
+            choice, rendered.type().name(), chat.categories()));
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {

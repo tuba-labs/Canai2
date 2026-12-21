@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.ticket.advice;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -14,6 +15,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
+import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.investigation.AdviceStore;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
@@ -96,7 +98,9 @@ class AdviceRunner {
         boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY,
         updates.progress(), session.thread(), Optional.of((id, delta) -> {}));
     final HarnessResult result = runs.converse(board, harness, request, () -> {},
-        updates.started());
+        updates.started(), Optional.empty(), new Attempt(board.id(), turn.attempt().id(),
+            System.currentTimeMillis(), session.engine(), "Ask AI", Optional.of(topic.ticket()),
+            List.of()));
     store.exchanges().record(turn.message(), result);
     prompt.validateReply(result.response());
     final UUID thread = session.validate(result);
