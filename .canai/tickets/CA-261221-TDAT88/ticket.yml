@@ -1,15 +1,15 @@
 id: "CA-261221-TDAT88"
-version: 3
+version: 4
 title: "Restore automatic devlog updates while preserving the existing remotely customized\
   \ website"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:
   harness: "codex"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-21T01:08:59.6652427Z"
 responseVersion: 0

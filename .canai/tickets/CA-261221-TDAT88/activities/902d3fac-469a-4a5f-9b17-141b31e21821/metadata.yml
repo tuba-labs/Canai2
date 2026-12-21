@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TDAT88"
+id: "902d3fac-469a-4a5f-9b17-141b31e21821"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "ee7c389b-15ec-4f25-b708-094d50f67c96"
+interval:
+  startMs: 911343
+  endMs: 968472
+  activity: "WRITING_DOCUMENTATION"
+  source: "REPORTED"

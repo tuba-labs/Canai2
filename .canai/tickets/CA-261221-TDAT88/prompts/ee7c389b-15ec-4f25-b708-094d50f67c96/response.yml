@@ -1,0 +1,15 @@
+ticketId: "CA-261221-TDAT88"
+id: "ee7c389b-15ec-4f25-b708-094d50f67c96"
+successfullyCalled: true
+timestamp: "2026-12-21T01:36:14.8250697Z"
+tokenUse:
+  inputTokens: 8140882
+  cachedInputTokens: 8018746
+  outputTokens: 31603
+sessionId: "01a2962d-08a0-7991-bd7e-efad466241af"
+timing:
+  elapsedMs: 1111557
+  testMs: 41155
+  commandMs: 62928
+  modelMs: 956379
+  resourceWaitMs: 0
