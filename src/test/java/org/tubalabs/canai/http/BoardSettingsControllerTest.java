@@ -334,7 +334,7 @@ class BoardSettingsControllerTest {
         .runningPlacement(Optional.of(RunningPlacement.FIRST_COLUMN)).build();
     settings.saveBoardSettings(board, original);
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
-    assertThat(page.getResponse().getContentAsString())
+    assertThat(page.getResponse().getContentAsString().replaceAll("\\s+", " "))
         .containsOnlyOnce("name=\"runningPlacement\"").containsOnlyOnce("name=\"showWhip\"")
         .containsSubsequence("data-settings-panel=\"appearance\"", "Save appearance", "</form>",
             "name=\"section\" value=\"LAYOUT\"", "Board layout", "name=\"runningPlacement\"",
