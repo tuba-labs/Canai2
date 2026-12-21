@@ -1,0 +1,21 @@
+id: "05065135-f199-3e46-9c34-7777d3d35521"
+sequence: 35
+ticket: "CA-261220-UEM68T"
+proposal: !<create>
+  filename: "69974efd-e1b5-38ab-bb77-de9cd74c7617.md"
+  categories:
+  - "workflow"
+  content: "Ordinary managed Canai deployments must preserve active ticket executions,\
+    \ their original deadlines, scheduling capacity and resource queue positions.\
+    \ The replacement owner reconnects to existing exchanges and records retained\
+    \ results once. Interactive operations finish before handover. If execution status\
+    \ cannot be established, preserve the workspace and block competing work until\
+    \ reconciliation confirms the outcome or that the original process has stopped.\
+    \ This prevents duplicate agent charges and conflicting workspace changes."
+origin:
+  ticketId: "CA-261220-UEM68T"
+  exchange: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"
+  source: "b7e1965d9a1f372a0d093bc08f4821a971534f3d"
+summary: "Preserve managed ticket executions across application deployment and reconcile\
+  \ uncertain runs before retrying."
+entryId: "d342549f-fbb7-3c53-8ffe-bf5b0cf6e3be"

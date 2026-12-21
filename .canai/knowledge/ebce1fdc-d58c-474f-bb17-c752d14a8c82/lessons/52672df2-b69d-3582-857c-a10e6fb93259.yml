@@ -1,0 +1,16 @@
+entryId: "52672df2-b69d-3582-857c-a10e6fb93259"
+summary: "Synchronize deployment probes with worker detachment and admission state."
+content: "A launcher message announcing drain can precede application preparation\
+  \ and worker detachment. In managed handover tests, hold an admitted write open,\
+  \ verify the original owner remains active, and wait for admission to close and\
+  \ the worker count to reach zero before asserting the serving phase. Keep the harness\
+  \ blocked independently until the replacement has taken ownership. This distinguishes\
+  \ successful detachment from ordinary completion and avoids timing-dependent routing\
+  \ failures."
+categories:
+- "test"
+origin:
+  ticketId: "CA-261220-UEM68T"
+  exchange: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"
+  source: "b7e1965d9a1f372a0d093bc08f4821a971534f3d"
+revision: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"

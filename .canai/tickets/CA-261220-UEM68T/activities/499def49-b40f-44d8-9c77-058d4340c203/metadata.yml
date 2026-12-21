@@ -1,0 +1,10 @@
+ticketId: "CA-261220-UEM68T"
+id: "499def49-b40f-44d8-9c77-058d4340c203"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"
+interval:
+  startMs: 1413260
+  endMs: 1469954
+  activity: "CODING"
+  source: "REPORTED"

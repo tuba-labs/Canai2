@@ -1,0 +1,10 @@
+ticketId: "CA-261220-UEM68T"
+id: "0bd7e48a-16fa-4bc9-83a9-b124667ec59e"
+iteration: 1
+stage: "MERGE"
+exchange: "c90df4bc-7774-4b7e-a1c7-93401087eb46"
+interval:
+  startMs: 0
+  endMs: 4096
+  activity: "OTHER"
+  source: "UNREPORTED"

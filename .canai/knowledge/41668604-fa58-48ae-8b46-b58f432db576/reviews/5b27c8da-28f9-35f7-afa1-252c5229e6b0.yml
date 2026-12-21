@@ -1,0 +1,19 @@
+id: "5b27c8da-28f9-35f7-afa1-252c5229e6b0"
+sequence: 33
+ticket: "CA-261220-UQE4WP"
+proposal: !<create>
+  filename: "7b359c42-6e1b-3fc7-b7f5-a4e7ced6407e.md"
+  categories:
+  - "workflow"
+  content: "Show development log publications and ticket-related channel notifications\
+    \ in a dedicated Publication log. Distinguish confirmed article publication from\
+    \ channel delivery. Show each destination's delivery state and available receipts,\
+    \ including separate announcement and body receipts, so operators can investigate\
+    \ partial delivery without searching AI exchanges. Never infer missing historical\
+    \ receipts."
+origin:
+  ticketId: "CA-261220-UQE4WP"
+  exchange: "41668604-fa58-48ae-8b46-b58f432db576"
+  source: "a63d1b8a4bd80366218bc0cdc6a561fa607ed262"
+summary: "Keep ticket publication evidence separate from AI history."
+entryId: "597b1640-4e41-3dac-976f-1cb8654e21b1"

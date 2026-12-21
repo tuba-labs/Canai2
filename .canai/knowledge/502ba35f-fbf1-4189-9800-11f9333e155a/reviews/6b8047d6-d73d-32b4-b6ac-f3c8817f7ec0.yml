@@ -1,0 +1,22 @@
+id: "6b8047d6-d73d-32b4-b6ac-f3c8817f7ec0"
+sequence: 34
+ticket: "CA-261220-U2KSJF"
+proposal: !<create>
+  filename: "31aaeaa4-4f65-371f-803a-0b24cadc8698.md"
+  categories:
+  - "workflow"
+  content: "Drain current work is the default for new boards and boards without a\
+    \ saved choice. It finishes admitted ticket workers. Drain all work also processes\
+    \ the queue selected when preparation begins, including automatic continuations\
+    \ and existing Ready tickets whose prerequisites become verified during the drain.\
+    \ Preserve normal scheduling limits, dependency checks and application-wide pauses.\
+    \ Leave new submissions, human intervention and external recovery for the replacement\
+    \ so continuing arrivals cannot postpone deployment indefinitely. Keep blog publishing\
+    \ and notification delivery available until final handover, then wait for admitted\
+    \ attempts to persist their outcomes before transferring ownership."
+origin:
+  ticketId: "CA-261220-U2KSJF"
+  exchange: "502ba35f-fbf1-4189-9800-11f9333e155a"
+  source: "8d26cd4ffdcd3bfae072a0aba006f1f347f64432"
+summary: "Keep managed restart queues finite and respect each board’s restart behaviour."
+entryId: "e508112d-89e9-328c-90d6-62fd831d4c75"

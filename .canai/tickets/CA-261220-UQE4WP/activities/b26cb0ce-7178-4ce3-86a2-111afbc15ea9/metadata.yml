@@ -1,0 +1,10 @@
+ticketId: "CA-261220-UQE4WP"
+id: "b26cb0ce-7178-4ce3-86a2-111afbc15ea9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "41668604-fa58-48ae-8b46-b58f432db576"
+interval:
+  startMs: 70854
+  endMs: 101444
+  activity: "PLANNING"
+  source: "REPORTED"

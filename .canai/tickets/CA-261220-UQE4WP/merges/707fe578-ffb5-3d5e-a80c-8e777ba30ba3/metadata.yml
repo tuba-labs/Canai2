@@ -1,0 +1,14 @@
+ticketId: "CA-261220-UQE4WP"
+id: "707fe578-ffb5-3d5e-a80c-8e777ba30ba3"
+source: "a63d1b8a4bd80366218bc0cdc6a561fa607ed262"
+inputs:
+  sourceBranch: "canai/CA-261220-UQE4WP"
+  source: "a63d1b8a4bd80366218bc0cdc6a561fa607ed262"
+  targetBranch: "test"
+  target: "c591465d9c44193aeb94ba56fdafcc11326cb8ed"
+verified: "f503c45e1fddcbe6a351dd047440de3850a9b45b"
+knowledgeExchange: "41668604-fa58-48ae-8b46-b58f432db576"
+reportExchange: "41668604-fa58-48ae-8b46-b58f432db576"
+implementation:
+  exchange: "41668604-fa58-48ae-8b46-b58f432db576"
+  source: "a63d1b8a4bd80366218bc0cdc6a561fa607ed262"

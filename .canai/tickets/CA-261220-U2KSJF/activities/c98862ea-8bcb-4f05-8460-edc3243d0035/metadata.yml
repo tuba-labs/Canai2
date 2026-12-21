@@ -1,0 +1,10 @@
+ticketId: "CA-261220-U2KSJF"
+id: "c98862ea-8bcb-4f05-8460-edc3243d0035"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "502ba35f-fbf1-4189-9800-11f9333e155a"
+interval:
+  startMs: 306330
+  endMs: 360784
+  activity: "CODING"
+  source: "REPORTED"

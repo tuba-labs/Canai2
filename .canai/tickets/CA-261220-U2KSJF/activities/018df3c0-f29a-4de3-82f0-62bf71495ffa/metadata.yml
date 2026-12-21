@@ -1,0 +1,10 @@
+ticketId: "CA-261220-U2KSJF"
+id: "018df3c0-f29a-4de3-82f0-62bf71495ffa"
+iteration: 1
+stage: "MERGE"
+exchange: "99272ea3-20b6-4b48-bcb5-8fc0efc342dd"
+interval:
+  startMs: 5227
+  endMs: 14661
+  activity: "RESEARCHING"
+  source: "REPORTED"
