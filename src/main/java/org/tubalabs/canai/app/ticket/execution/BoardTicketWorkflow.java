@@ -142,8 +142,7 @@ class BoardTicketWorkflow {
     final boolean integration = ticket.ticketSubState()
         .filter(step -> step == STEPS.MERGING || step == STEPS.REVERTING).isPresent();
     if (integration || (input.isEmpty() && ticket.ready())) {
-      execution.store().timeLog().record(execution.ticket(),
-          integration ? Phase.MERGE_QUEUE : Phase.WORKING);
+      execution.store().timeLog().record(execution.ticket(), Phase.WORKING);
     }
     return Optional.of(execution.ticket());
   }

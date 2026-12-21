@@ -109,7 +109,7 @@ class UiDemoApplicationTest {
         .andExpect(content().string(containsString("Saved board filters")))
         .andExpect(content().string(containsString("Keep focus on Clear")))
         .andExpect(content().string(containsString("3m 0s")))
-        .andExpect(content().string(containsString("Breakdown by run (2)")));
+        .andExpect(content().string(not(containsString("Breakdown by run (2)"))));
     final TicketMetadata failed = active.stream()
         .filter(item -> item.title().equals("Implementation · Execution error")).findFirst()
         .orElseThrow();

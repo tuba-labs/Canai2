@@ -39,6 +39,22 @@ public final class ResponseContract {
     validator = FACTORY.getSchema(schema);
   }
 
+  /** Check the same goal IDs and evidence before allowing a testing branch write. */
+  public boolean permitsPublication(List<?> results) {
+    final JsonNode properties = requirements.at("/oneOf/0/properties");
+    if (!properties.has("testingCommit")) {
+      return false;
+    }
+    if (!properties.has("goalResults")) {
+      return results.isEmpty();
+    }
+    final ObjectNode goals = properties.path("goalResults").deepCopy();
+    goals.set("$defs", requirements.required("$defs"));
+    final JsonNode supplied = JSON.valueToTree(results);
+    return FACTORY.getSchema(goals).validate(supplied).isEmpty()
+        && supplied.findValuesAsText("verdict").stream().noneMatch("FAILED"::equals);
+  }
+
   public PromptReply validate(String supplied) {
     if (supplied == null || supplied.isBlank()) {
       throw new InvalidPromptReplyException("Missing reply for " + version,

@@ -48,15 +48,14 @@ public final class TicketTimeLog {
     } else if (ticket.status() == TicketStatus.DONE) {
       phase = Phase.DONE;
     } else if (ticket.ready()) {
-      phase = ticket.ticketSubState().filter(TicketStatus.RUNNING.substate().MERGING::equals)
-          .isPresent() ? Phase.MERGE_QUEUE : Phase.QUEUED;
+      phase = Phase.QUEUED;
     } else {
       phase = Phase.WORKING;
     }
     stage(write, ticket.id(), ticket.version(), now, phase);
   }
 
-  /** Worker admission and entering the merge lock have no accompanying core edit. */
+  /** Worker admission has no accompanying core edit. */
   public void record(TicketDbo ticket, Phase phase) {
     entries.create(ticket.id(), () -> new TicketTimeDbo(ticket.id(), UUID.randomUUID(),
         ticket.version(), now(), phase));

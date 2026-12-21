@@ -3,7 +3,6 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +24,8 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
-import org.tubalabs.canai.integration.ai.prompts.contract.GoalContract;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
-import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
@@ -38,6 +36,7 @@ class TicketImplementation {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final TicketSource sources;
+  private final TestingHandoff handoff;
   private final TicketKnowledge knowledge;
   private final TicketRunFiles files;
 
@@ -56,7 +55,7 @@ class TicketImplementation {
         || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder()
-        .progress(history.progress(execution, ticket).or(() -> escalation))
+        .progress(history.implementationProgress(execution, ticket).or(() -> escalation))
         .targetRef(checkout.reworkTarget())
         .reason(review.map(DependencyReviewDbo::correction)
             .or(() -> rework.flatMap(id ->
@@ -97,6 +96,20 @@ class TicketImplementation {
           conflict.getMessage());
       return;
     }
+    if (work.testingCommit().isPresent()) {
+      handoff.complete(execution, board, checkout, result, work.testingCommit().orElseThrow(),
+          staged, images);
+      return;
+    }
+    // Failed goals and historical replies have no publication receipt. Never replace an
+    // uncertain publication with a checkpoint eligible for cancellation or another merge.
+    final Optional<String> attempted = TestingSession.active(execution)
+        .flatMap(TicketMergeDbo::verified);
+    if (attempted.isPresent()) {
+      TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED.diagnostic(
+          result.diagnostics(), GitFailure.PRIOR_PUBLICATION_UNCONFIRMED.failure(), attempted));
+      return;
+    }
     final Optional<String> source = sources.publish(execution, board, checkout, result);
     if (source.isEmpty()) {
       return;
@@ -107,7 +120,7 @@ class TicketImplementation {
       final UUID exchange = result.request().id();
       final TicketMergeDbo checkpoint = TicketSource.checkpoint(result, source.orElseThrow());
       final ImplementationRevision revision = checkpoint.implementation().orElseThrow();
-      final List<AiTestDbo> tests = evidence(result, work, revision);
+      final List<AiTestDbo> tests = ImplementationEvidence.from(result, revision);
       final boolean failed = tests.stream().anyMatch(test -> test.verdict() == Verdict.FAILED);
       final TicketDbo next = execution.ticket().toBuilder().ready(!failed)
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
@@ -116,18 +129,6 @@ class TicketImplementation {
           .reportExchange(work.report().map(report -> exchange)).build();
       return execution.store().beginIntegration(next, merge, images, tests);
     });
-  }
-
-  private static List<AiTestDbo> evidence(Result result, PromptReply.Implementation work,
-      ImplementationRevision revision) {
-    if (work.goalResults().isEmpty()) {
-      return List.of();
-    }
-    final Map<UUID, String> goals = GoalContract.goals(result.request().message(),
-        ReplyKind.IMPLEMENTATION);
-    return work.goalResults().stream().map(item -> new AiTestDbo(result.request().ticketId(),
-        UUID.randomUUID(), item.goalId(), goals.get(item.goalId()), revision,
-        result.request().timestamp(), item.verdict(), item.evidence(), Optional.empty())).toList();
   }
 
   private static Invocation invocation(TicketDbo ticket, PromptType type, PromptWork work,

@@ -288,7 +288,8 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.MICRO_IMPLEMENTATION,
         running.suggestedImplementationEngine(), "Fixture", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, """
-        {"outcome":"cosmetic","summary":"Updated Save button.","reviewedFiles":["button.css"],
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"cosmetic","summary":"Updated Save button.","reviewedFiles":["button.css"],
          "browserVerification":"Chrome showed blue on focus. Clicking Save saved the form."}
         """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
     store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
@@ -1191,7 +1192,8 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo merge = store.prompts().create(ticket.id(),
         PromptType.MERGE, engine, "Private merge", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), work.id(), true, """
-        {"outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending.",
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Restored <filter>. 6 tests passed. UI check pending.",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}
@@ -1214,7 +1216,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Activity reports unavailable")))
         .andExpect(content().string(containsString("Other or unreported")))
         .andExpect(content().string(containsString("Timing log")))
-        .andExpect(content().string(containsString("Merge queue")))
+        .andExpect(content().string(not(containsString("Merge queue"))))
         .andExpect(content().string(containsString("Resource wait")))
         .andExpect(content().string(not(containsString("In progress as of"))))
         .andExpect(content().string(containsString("Agent time")))
@@ -2648,7 +2650,7 @@ class TicketRegistrationControllerTest {
     }
     mvc.perform(get("/r/jobs/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Running: 0 · Queued: 3")))
-        .andExpect(content().string(containsString("Waiting for merge")))
+        .andExpect(content().string(containsString("Merge recovery")))
         .andExpect(content().string(containsString("Waiting for revert")))
         .andExpect(content().string(containsString("Waiting for cleanup")))
         .andExpect(content().string(not(containsString("<progress"))));

@@ -47,7 +47,8 @@ public final class BoardTools {
     final List<Entry> entries = tools(board).map(tool -> {
       final Tool definition = tool.definition();
       return new Entry(definition.name(), definition.description(), definition.inputSchema(),
-          tool.access() == BoardTool.Access.ELIGIBLE_MANAGED_RUN,
+          tool.access() != BoardTool.Access.AUTHENTICATED,
+          tool.access() == BoardTool.Access.IMPLEMENTATION,
           usage.read(board.id(), definition.name()));
     }).sorted(Comparator.comparing(Entry::name)).toList();
     final List<McpToolUsage> counts = entries.stream()
@@ -67,6 +68,7 @@ public final class BoardTools {
   }
 
   public record Entry(String name, String description, Map<String, Object> inputSchema,
-                      boolean eligibleManagedOnly, Optional<McpToolUsage> usage) {
+                      boolean eligibleManagedOnly, boolean implementationOnly,
+                      Optional<McpToolUsage> usage) {
   }
 }

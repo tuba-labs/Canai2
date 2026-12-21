@@ -69,12 +69,16 @@ public final class AiTests {
         .filter(TicketStatus.RUNNING.substate().MERGING::equals).isEmpty()) {
       return Optional.empty();
     }
-    return revision(ticket.id()).filter(rev -> reviews.find(ticket.id(), rev.exchange())
-        .filter(review -> review.decision() == Decision.MERGE
-            && review.source().equals(rev.source())).isEmpty())
+    return revision(ticket.id()).filter(rev -> !confirmed(ticket.id(), rev))
         .filter(rev -> results.requireAll(ticket.id()).stream().anyMatch(item ->
             item.implementation().equals(rev) && item.verdict() == Verdict.FAILED))
         .map(rev -> new TicketBlocker(TicketBlocker.Kind.AI_TESTS, rev.exchange()));
+  }
+
+  public boolean confirmed(TicketId id, ImplementationRevision revision) {
+    return reviews.find(id, revision.exchange())
+        .filter(review -> review.decision() == Decision.MERGE
+            && review.source().equals(revision.source())).isPresent();
   }
 
   public Optional<AiReviewDbo> revisionRequest(TicketId id) {

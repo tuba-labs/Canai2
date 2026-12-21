@@ -13,7 +13,7 @@ import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 record BoardTool(Tool definition, Access access,
                  BiFunction<McpTransportContext, CallToolRequest, CallToolResult> handler) {
   enum Access {
-    AUTHENTICATED, ELIGIBLE_MANAGED_RUN
+    AUTHENTICATED, ELIGIBLE_MANAGED_RUN, IMPLEMENTATION
   }
 
   void register(StatelessSyncSpecification server) {
@@ -21,7 +21,16 @@ record BoardTool(Tool definition, Access access,
       server.addToolFilter((context, tool) ->
           !definition.name().equals(tool.name()) || run(context).isPresent());
     }
+    if (access == Access.IMPLEMENTATION) {
+      server.addToolFilter((context, tool) ->
+          !definition.name().equals(tool.name()) || implementation(context).isPresent());
+    }
     server.toolCall(definition, handler);
+  }
+
+  static Optional<Scope> implementation(McpTransportContext context) {
+    return BoardMcpController.scope(context)
+        .filter(scope -> scope.implementation().isPresent() && run(context).isPresent());
   }
 
   static BoardTool forLeaseRun(Tool definition,

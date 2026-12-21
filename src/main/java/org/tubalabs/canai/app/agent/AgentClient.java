@@ -2,10 +2,12 @@ package org.tubalabs.canai.app.agent;
 
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
+import javax.management.ReflectionException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,6 +60,19 @@ public final class AgentClient {
       api.unbind(owner);
     } finally {
       link.close();
+    }
+  }
+
+  /** A retained pre-upgrade service lacks the implementation tools on its MCP listener. */
+  public boolean testingTools() {
+    try {
+      return api.testingTools();
+    } catch (final UndeclaredThrowableException failure) {
+      if (failure.getCause() instanceof ReflectionException missing
+          && missing.getCause() instanceof NoSuchMethodException) {
+        return false;
+      }
+      throw failure;
     }
   }
 

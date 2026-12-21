@@ -11,7 +11,8 @@ import java.util.UUID;
 
 /** Recover only the choices from a prompt. Never execute a schema from ticket history. */
 public final class GoalContract {
-  private static final String IMPLEMENTATION = "implementation-v10";
+  private static final String LEGACY = "implementation-v10";
+  private static final String IMPLEMENTATION = "implementation-v11";
   private static final String MERGE = "merge-v3";
 
   private GoalContract() {
@@ -19,8 +20,12 @@ public final class GoalContract {
 
   static ResponseContract build(ReplyKind kind, ObjectNode schema, Map<UUID, String> goals) {
     final boolean merge = kind == ReplyKind.MERGE;
-    final String field = merge ? "invalidatedGoals" : "goalResults";
     final ObjectNode outcome = (ObjectNode) schema.path("oneOf").get(merge ? 1 : 0);
+    final boolean publication = outcome.path("properties").has("testingCommit");
+    if (publication) {
+      requirePublicationUnlessFailed(outcome);
+    }
+    final String field = merge ? "invalidatedGoals" : "goalResults";
     outcome.withArray("required").add(field);
     final ObjectNode array = outcome.withObject("/properties").putObject(field)
         .put("type", "array").put("uniqueItems", true);
@@ -47,7 +52,17 @@ public final class GoalContract {
       array.remove("items");
       array.put("maxItems", 0);
     }
-    return new ResponseContract(kind, merge ? MERGE : IMPLEMENTATION, schema);
+    return new ResponseContract(kind, merge ? MERGE : publication ? IMPLEMENTATION : LEGACY,
+        schema);
+  }
+
+  private static void requirePublicationUnlessFailed(ObjectNode outcome) {
+    outcome.withArray("required").removeIf(field -> "testingCommit".equals(field.asText()));
+    outcome.putObject("if").putObject("properties").putObject("goalResults")
+        .putObject("contains").putObject("properties").putObject("verdict")
+        .put("const", "FAILED");
+    outcome.putObject("then").putObject("not").putArray("required").add("testingCommit");
+    outcome.putObject("else").putArray("required").add("testingCommit");
   }
 
   private static void variant(ArrayNode variants, String verdict, List<String> fields) {
@@ -65,17 +80,26 @@ public final class GoalContract {
     });
   }
 
-  public static boolean present(String prompt, ReplyKind kind) {
+  static boolean present(String prompt, ReplyKind kind) {
     return (kind == ReplyKind.IMPLEMENTATION || kind == ReplyKind.MERGE)
-        && prompt.startsWith(header(kind), prompt.indexOf("## Final reply ("));
+        && prompt.startsWith(header(prompt, kind), prompt.indexOf("## Final reply ("));
   }
 
-  private static String header(ReplyKind kind) {
-    return "## Final reply (" + (kind == ReplyKind.MERGE ? MERGE : IMPLEMENTATION) + ")\n";
+  static boolean legacy(String prompt) {
+    return prompt.startsWith(header(LEGACY), prompt.indexOf("## Final reply ("));
+  }
+
+  private static String header(String prompt, ReplyKind kind) {
+    return header(kind == ReplyKind.MERGE ? MERGE : legacy(prompt) ? LEGACY : IMPLEMENTATION);
+  }
+
+  private static String header(String version) {
+    return "## Final reply (" + version + ")\n";
   }
 
   public static Map<UUID, String> goals(String prompt, ReplyKind kind) {
-    final int start = prompt.indexOf(header(kind)) + header(kind).length();
+    final String header = header(prompt, kind);
+    final int start = prompt.indexOf(header) + header.length();
     final int end = prompt.indexOf('\n', start);
     try {
       final JsonNode schema = ResponseContract.JSON.readTree(

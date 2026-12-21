@@ -46,7 +46,9 @@ record GitPublication(Path board, GitRemote remote) {
         }
         throw GitFailure.TARGET_CHANGED.mismatch(parent, current);
       }
-      publish(branch, parent, result);
+      if (!publish(branch, parent, result, acceptDescendant)) {
+        return;
+      }
     }
     try {
       run(board, "update-ref", "refs/remotes/origin/" + targetBranch, result)
@@ -70,38 +72,48 @@ record GitPublication(Path board, GitRemote remote) {
     }
   }
 
-  private void publish(String branch, String parent, String result) {
+  /** A descendant is already recorded by fetch. Never move that tracking ref backwards. */
+  private boolean publish(String branch, String parent, String result, boolean acceptDescendant) {
+    GitCheckoutException failure = null;
     try {
       push(Map.of(branch, result), Map.of(branch, parent));
     } catch (final GitCheckoutException e) {
-      throw pushFailure(branch, parent, result, e);
+      if (Thread.currentThread().isInterrupted()) {
+        throw GitFailure.PUSH_FAILED.causedBy(e, result, null);
+      }
+      failure = e;
     }
     final String observed;
     try {
       observed = read(Set.of(branch)).get(branch);
-    } catch (final GitCheckoutException e) {
-      throw GitFailure.PUBLICATION_UNCONFIRMED.causedBy(e, result, null);
-    }
-    if (!result.equals(observed)) {
-      throw GitFailure.PUBLICATION_UNCONFIRMED.mismatch(result, observed);
-    }
-  }
-
-  private GitOperationException pushFailure(String branch, String parent, String result,
-      GitCheckoutException failure) {
-    // A competing update can also land between the preflight read and the leased push.
-    if (!Thread.currentThread().isInterrupted()) {
-      try {
-        final String tip = read(Set.of(branch)).get(branch);
-        if (tip != null && !tip.equals(parent) && !tip.equals(result)) {
-          return GitFailure.TARGET_CHANGED_DURING_PUSH.causedBy(failure, parent, tip);
-        }
-        return GitFailure.PUSH_FAILED.causedBy(failure, result, tip);
-      } catch (final GitCheckoutException unavailable) {
+    } catch (final GitCheckoutException unavailable) {
+      if (failure != null) {
         failure.addSuppressed(unavailable);
+        throw GitFailure.PUSH_FAILED.causedBy(failure, result, null);
       }
+      throw GitFailure.PUBLICATION_UNCONFIRMED.causedBy(unavailable, result, null);
     }
-    return GitFailure.PUSH_FAILED.causedBy(failure, result, null);
+    if (result.equals(observed)) {
+      return true;
+    }
+    if (acceptDescendant && observed != null && !parent.equals(observed)) {
+      try {
+        if (includesResult(branch.substring("refs/heads/".length()), parent, observed, result)) {
+          return false;
+        }
+      } catch (final GitOperationException unknown) {
+        if (failure != null) {
+          failure.addSuppressed(unknown);
+          throw GitFailure.TARGET_CHANGED_DURING_PUSH.causedBy(failure, parent, observed);
+        }
+        throw GitFailure.PUBLICATION_UNCONFIRMED.causedBy(unknown, result, observed);
+      }
+      throw GitFailure.TARGET_CHANGED.mismatch(parent, observed);
+    }
+    if (failure != null) {
+      throw GitFailure.PUSH_FAILED.causedBy(failure, result, observed);
+    }
+    throw GitFailure.PUBLICATION_UNCONFIRMED.mismatch(result, observed);
   }
 
   void tag(MergeRefs refs) {

@@ -17,12 +17,18 @@ public final class PromptContracts {
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
   private final List<ResponseContract> previousImplementations;
+  private final ReplySchema implementationV9;
   private final ResponseContract mergeV1;
+  private final ResponseContract microV1;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
+    implementationV9 = ReplySchema.read("implementation-v9")
+        .withWorkflowOutcomes(questions, failure);
     previousImplementations = List.of(
+        new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v9",
+            implementationV9.json()),
         previousImplementation("implementation-v8", questions, failure),
         previousImplementation("implementation-v7", questions, failure),
         previousImplementation("implementation-v6", questions, failure),
@@ -31,6 +37,9 @@ public final class PromptContracts {
         previousImplementation("implementation-v3", questions, failure),
         previousImplementation("implementation-v2", questions, failure),
         previousImplementation("implementation-v1", questions, failure));
+    microV1 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v1",
+        ReplySchema.read("micro-implementation-v1")
+            .withWorkflowOutcomes(questions, failure).json());
     mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
         ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
@@ -83,8 +92,17 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    // Publication and goal verification independently used the v10 header.
+    // Match the fixed publication schema before trying the historical v9 + goals shape.
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, fixed.get(kind))) {
+      return fixed.get(kind);
+    }
     if (GoalContract.present(prompt, kind)) {
-      final ResponseContract contract = forGoals(kind, GoalContract.goals(prompt, kind));
+      final Map<UUID, String> goals = GoalContract.goals(prompt, kind);
+      final boolean legacy = kind == ReplyKind.IMPLEMENTATION && GoalContract.legacy(prompt);
+      final ResponseContract contract = legacy
+          ? GoalContract.build(kind, implementationV9.json().deepCopy(), goals)
+          : forGoals(kind, goals);
       if (!matches(prompt, contract)) {
         throw new IllegalArgumentException("Saved goal contract has changed.");
       }
@@ -96,6 +114,9 @@ public final class PromptContracts {
           return previous;
         }
       }
+    }
+    if (kind == ReplyKind.MICRO_IMPLEMENTATION && matches(prompt, microV1)) {
+      return microV1;
     }
     if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
       return mergeV1;
@@ -131,8 +152,8 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE, MERGE -> "-v2";
-      case IMPLEMENTATION -> "-v9";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case IMPLEMENTATION -> "-v10";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

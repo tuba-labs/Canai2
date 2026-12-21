@@ -117,7 +117,8 @@ public class HarnessRunManager {
     }
     if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
       return launch(harness, request, access ->
-          access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout));
+          access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout,
+                exchange.type().integratesTesting()));
     }
     if (exchange.type() == PromptType.DESIGN || exchange.type() == PromptType.REPAIR
         || exchange.type().maintenance()) {

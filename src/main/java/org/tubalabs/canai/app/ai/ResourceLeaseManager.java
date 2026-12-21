@@ -169,6 +169,7 @@ public final class ResourceLeaseManager {
     private boolean closed;
     private UUID lease;
     private UUID released;
+    private UUID delegated;
 
     public boolean available() {
       synchronized (ResourceLeaseManager.this) {
@@ -180,7 +181,17 @@ public final class ResourceLeaseManager {
       if (service.isPresent()) {
         final Build build = new Build(board, exchange, timeout, expires);
         final String id = service.get().resources("acquire", AgentJson.encode(build));
-        return id.isEmpty() ? Optional.empty() : Optional.of(UUID.fromString(id));
+        synchronized (ResourceLeaseManager.this) {
+          if (id.isEmpty()) {
+            return Optional.empty();
+          }
+          if (!available()) {
+            service.get().resources("close", exchange.toString());
+            return Optional.empty();
+          }
+          delegated = UUID.fromString(id);
+          return Optional.of(delegated);
+        }
       }
       final Pending pending;
       synchronized (ResourceLeaseManager.this) {
@@ -236,6 +247,15 @@ public final class ResourceLeaseManager {
       synchronized (ResourceLeaseManager.this) {
         if (!available()) {
           return false;
+        }
+        if (service.isPresent()) {
+          if (!id.equals(delegated)) {
+            return delegated == null && id.equals(released);
+          }
+          service.get().resources("close", exchange.toString());
+          released = delegated;
+          delegated = null;
+          return true;
         }
         if (!id.equals(lease)) {
           return lease == null && id.equals(released);

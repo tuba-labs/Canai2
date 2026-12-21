@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.registration.BoardLookup;
 import org.tubalabs.canai.app.mcp.McpUsage;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 
 @Component
 @ConditionalOnProperty(name = "canai.agent.pid")
@@ -24,6 +25,25 @@ public class AgentBoard implements AgentBoardMBean {
   private final BoardTicketTools tickets;
   private final KnowledgeTools knowledge;
   private final McpUsage usage;
+  private final TestingOperations testing;
+
+  @ManagedOperation
+  @Override
+  public String integrate(String request) {
+    final Optional<RestartAdmission.Permit> permit = admission.write();
+    if (permit.isEmpty()) {
+      return "";
+    }
+    try (final RestartAdmission.Permit ignored = permit.orElseThrow()) {
+      final TestingTools.Call call = AgentJson.decode(request, TestingTools.Call.class);
+      if (boards.find(call.board().id()).filter(call.board()::equals).isPresent()) {
+        return call.execute(testing).orElse("");
+      }
+    } catch (final IOException unavailable) {
+      return "UNAVAILABLE";
+    }
+    return "NOT_AUTHORIZED";
+  }
 
   @ManagedOperation
   @Override

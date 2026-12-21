@@ -53,7 +53,8 @@ class PromptContractsTest {
   void microRequiresBrowserEvidenceAndReviewedFiles() {
     final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
     final String valid = """
-        {"outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
          "browserVerification":"Chrome showed the star. Keyboard activation worked."}
         """;
     assertThat(micro.validate(valid)).isInstanceOf(PromptReply.MicroImplementation.class);
@@ -152,14 +153,15 @@ class PromptContractsTest {
   }
 
   @Test
-  void goalRepliesBindEveryIdAndTheOriginalTestedText() {
+  void goalRepliesBindEveryIdAndTheOriginalTestedText() throws IOException {
     final UUID first = UUID.randomUUID();
     final UUID second = UUID.randomUUID();
     final Map<UUID, String> goals = Map.of(first, "Open settings", second, "Inspect filter");
     final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
     final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.schema();
     final String reply = """
-        {"outcome":"implemented","summary":"Verified layout",
+        {"outcome":"implemented","testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "summary":"Verified layout",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[],"goalResults":[
@@ -167,6 +169,18 @@ class PromptContractsTest {
          {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
           "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
     final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+    assertThat(saved.version()).isEqualTo("implementation-v11");
+    final String unpublished = reply.replace("\"testingCommit\":\"" + "c".repeat(40) + "\",", "");
+    rejects(saved, unpublished);
+    final ResponseContract previous = SavedImplementation.withGoals(goals);
+    final String historical = "## Final reply (implementation-v10)\n" + previous.schema();
+    final ResponseContract recovered = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        historical + "\n" + prompt);
+    assertThat(recovered.validate(unpublished)).isEqualTo(previous.validate(unpublished));
+    rejects(recovered, reply);
+    assertThatThrownBy(() -> contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        historical.replace("minItems\":2", "minItems\":1")))
+        .isInstanceOf(IllegalArgumentException.class);
     assertThat(GoalContract.goals(prompt, ReplyKind.IMPLEMENTATION)).isEqualTo(goals);
     assertThat(saved.validate(reply)).isEqualTo(contract.validate(reply));
     rejects(saved, reply.replace(second.toString(), first.toString()),
@@ -187,20 +201,43 @@ class PromptContractsTest {
     assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original).validate(oldReply))
         .isInstanceOfSatisfying(PromptReply.Implementation.class,
             work -> assertThat(work.goalResults()).isEmpty());
+    rejects(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original), unpublished);
+  }
+
+  @Test
+  void failedGoalsRequireAnUnpublishedReplyAndCannotAuthorizeAPush() throws IOException {
+    final UUID goal = UUID.randomUUID();
+    final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION,
+        Map.of(goal, "Save settings"));
+    final String result = """
+        {"goalId":"%s","verdict":"FAILED","comment":"Still fails","expected":"Saved",
+         "observed":"Timeout","repairs":"Retried after reconnecting"}""".formatted(goal);
+    final String reply = """
+        {"outcome":"implemented","summary":"Failed to save",
+         "report":{"excitement":"AVERAGE","paragraphs":["Saving settings.","Retry."],"images":[]},
+         "proposedProductKnowledge":[],"lessons":[],"goalResults":[%s]}""".formatted(result);
+    assertThat(contract.validate(reply)).isInstanceOfSatisfying(PromptReply.Implementation.class,
+        work -> assertThat(work.testingCommit()).isEmpty());
+    rejects(contract, reply.replace("\"summary\"", "\"testingCommit\":\"" + "c".repeat(40)
+        + "\",\"summary\""));
+    assertThat(contract.permitsPublication(List.of(ResponseContract.JSON.readTree(result))))
+        .isFalse();
+    assertThat(contract.permitsPublication(List.of())).isFalse();
   }
 
   @Test
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
-        {"outcome":"implemented","summary":"Verified layout",
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Verified layout",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v9");
+    assertThat(current.version()).isEqualTo("implementation-v10");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -246,7 +283,8 @@ class PromptContractsTest {
   void validatesPublicContentAndPortableImageNames() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String template = """
-        {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
          "report":{"excitement":"EXCITING","paragraphs":[%s],"images":[%s]}}""";
     final String image = """
         {"file":"filters.png","alt":"Selected board categories"}""";
@@ -285,7 +323,8 @@ class PromptContractsTest {
          "summary":"Verify keyboard focus","content":"Inspect document.activeElement.",
          "category":"Testing"}""";
     final String reply = """
-        {"outcome":"implemented","summary":"Verified",
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Verified",
          "report":{"excitement":"UNEXCITING",
            "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[%s],"lessons":[%s]}""";

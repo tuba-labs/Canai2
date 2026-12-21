@@ -4,6 +4,7 @@ import static org.tubalabs.canai.http.ticket.TimingBreakdown.duration;
 import static org.tubalabs.canai.http.ticket.TimingBreakdown.share;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import org.tubalabs.canai.board.ticket.history.TicketElapsed;
 import org.tubalabs.canai.board.ticket.history.TicketElapsed.Period;
@@ -14,12 +15,15 @@ record TicketTimeView(TimingBreakdown total, List<Entry> log, String asOf, boole
                       WorkflowSummary workflow) {
   static TicketTimeView from(TicketElapsed time, OffsetDateTime now, WorkflowHistory workflow) {
     final long elapsed = time.totalMs();
-    final TimingBreakdown total = new TimingBreakdown(duration(elapsed), List.of(
-        share("Worker queue", time.workerMs(), elapsed),
-        share("Merge queue", time.mergeMs(), elapsed),
-        share("Resource wait", time.resourceMs(), elapsed),
-        share("Agent work", time.agentMs(), elapsed),
-        share("Workflow and other", time.workflowMs(), elapsed)), null);
+    final List<TimingBreakdown.Share> shares = new ArrayList<>();
+    shares.add(share("Worker queue", time.workerMs(), elapsed));
+    if (time.mergeMs() > 0) {
+      shares.add(share("Merge queue", time.mergeMs(), elapsed));
+    }
+    shares.add(share("Resource wait", time.resourceMs(), elapsed));
+    shares.add(share("Agent work", time.agentMs(), elapsed));
+    shares.add(share("Workflow and other", time.workflowMs(), elapsed));
+    final TimingBreakdown total = new TimingBreakdown(duration(elapsed), List.copyOf(shares), null);
     final List<Period> periods = time.periods();
     return new TicketTimeView(total, periods.stream().map(p -> Entry.from(p, workflow)).toList(),
         periods.getLast().active() ? TicketTimeline.format(now) : null,

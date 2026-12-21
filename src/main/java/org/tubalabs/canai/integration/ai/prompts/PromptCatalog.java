@@ -24,6 +24,7 @@ public final class PromptCatalog {
   private final String progress;
   private final String resourceLease;
   private final String implementationReport;
+  private final String testing;
   private final String aiTests;
   private final String mergeTests;
   private final String rewriteProgress;
@@ -37,6 +38,7 @@ public final class PromptCatalog {
     progress = shared("progress");
     resourceLease = shared("resource-lease");
     implementationReport = shared("implementation-report");
+    testing = shared("testing");
     aiTests = shared("ai-tests");
     mergeTests = shared("merge-ai-tests");
     rewriteProgress = shared("rewrite-progress");
@@ -82,8 +84,10 @@ public final class PromptCatalog {
     final String common = instructions + "\n\n" + progress;
     final String instructionsForRun = type.usesResourceLeases()
         ? common + "\n\n" + resourceLease : common;
+    final String workflow = type.integratesTesting()
+        ? instructionsForRun + "\n\n" + testing : instructionsForRun;
     return definition(type).reply() == ReplyKind.IMPLEMENTATION
-        ? instructionsForRun + "\n\n" + implementationReport : instructionsForRun;
+        ? workflow + "\n\n" + implementationReport : workflow;
   }
 
   public List<PromptType> types() {

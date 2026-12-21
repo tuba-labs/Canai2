@@ -149,7 +149,8 @@ final class UiDemoTickets {
 
   private TicketDbo manualTest(String title) {
     return manualTest(title, """
-        {"outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Saved filter preferences. All six tests passed.",
          "report":{"excitement":"AVERAGE",
            "paragraphs":["Board filters are saved.","Return to view them."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}
@@ -164,12 +165,8 @@ final class UiDemoTickets {
     store.design().saveDesign(draft.id(), "Save the selected filter in board preferences.");
     final TicketDbo implementing = startStep(designing, steps.IMPLEMENTING);
     report(implementing.id(), PromptType.IMPLEMENTATION, implementation,
-        new RunTiming(160000, 51000, 16000, OptionalLong.of(90000), OptionalLong.of(81000)));
-    final TicketDbo merging = startStep(implementing, steps.MERGING);
-    report(merging.id(), PromptType.MERGE, """
-        {"outcome":"merged","summary":"Merged the filter changes into test.","commits":[]}
-        """, new RunTiming(20000, 3000, 2000, OptionalLong.of(13000), OptionalLong.empty()));
-    return store.tickets().saveTicket(merging.toBuilder().status(TicketStatus.TEST)
+        new RunTiming(180000, 54000, 18000, OptionalLong.of(103000), OptionalLong.of(81000)));
+    return store.tickets().saveTicket(implementing.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
   }
 

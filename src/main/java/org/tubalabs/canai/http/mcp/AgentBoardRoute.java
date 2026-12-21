@@ -45,7 +45,8 @@ public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoClose
 
   @Override
   public List<BoardTool> tools(BoardBaseDbo board) {
-    return Stream.concat(Arrays.stream(TicketTool.values()).map(TicketTool::definition),
+    final Stream<BoardTool> reads = Stream.concat(
+        Arrays.stream(TicketTool.values()).map(TicketTool::definition),
         Arrays.stream(KnowledgeTool.values()).map(KnowledgeTool::definition))
         .map(tool -> new BoardTool(tool, BoardTool.Access.AUTHENTICATED, (context, request) -> {
           final Scope scope = BoardMcpController.scope(context).orElseThrow();
@@ -55,7 +56,11 @@ public final class AgentBoardRoute implements BoardToolSet, ToolUsage, AutoClose
           return result.isEmpty()
               ? CallToolResult.builder().isError(true).addTextContent("UNAVAILABLE").build()
               : AgentJson.decode(result, CallToolResult.class);
-        })).toList();
+        }));
+    final List<BoardTool> testing = TestingTools.definitions((call, expiry) ->
+        await(api -> api.integrate(AgentJson.encode(call)), String::isEmpty,
+            "UNAVAILABLE", expiry));
+    return Stream.concat(reads, testing.stream()).toList();
   }
 
   @Override

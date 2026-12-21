@@ -83,7 +83,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
     final PromptInput.Saved input = new PromptInput.Saved(create().id());
     final String bundled = prompts.render(micro, input).text();
-    assertThat(bundled).contains("micro-implementation-v1", "reviewedFiles", "browserVerification",
+    assertThat(bundled).contains("micro-implementation-v2", "reviewedFiles", "browserVerification",
         "escalate", "needs_input", "failed").doesNotContain("Public development report",
         "proposedProductKnowledge", "CANAI_REPORT_DIR");
     assertThat(catalog.definition(micro).filename()).isEqualTo("micro-implementation.md");
@@ -113,7 +113,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME);
     for (final PromptType type : types) {
-      assertThat(prompts.render(type, input).text()).contains("implementation-v9",
+      assertThat(prompts.render(type, input).text()).contains("implementation-v10", "testingCommit",
           "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
     }
     store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
@@ -125,7 +125,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(app).contains("Prior override");
       assertThat(board).contains("Board override").doesNotContain("Prior override");
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
-          .containsOnlyOnce("## AI tests").contains("implementation-v10", "goalResults",
+          .containsOnlyOnce("## AI tests").contains("implementation-v11", "goalResults",
+              "stop before publish_testing", "testingCommit", "full goalResults array",
               goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease"));
     }
     assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
@@ -167,7 +168,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resumed = prompts.render(PromptType.MERGE_RESUME, input).text();
 
     assertThat(List.of(initial, resumed)).allSatisfy(text -> assertThat(text)
-        .contains("operation.implementationVerification", "merge base", "final content",
+        .contains("explicitly confirmed for manual testing after failed AI tests",
+            "operation.implementationVerification", "merge base", "final content",
             "edits after each check", "clean merge with unchanged testing inputs",
             "reuse successful implementation checks without rerunning them",
             "missing, incomplete or inapplicable, run focused checks",
@@ -388,7 +390,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
-        .contains("implementation-v9", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v10", "proposedProductKnowledge", "lessons", "human review",
             "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "each check or command, its result and scope", "remaining verification gaps",

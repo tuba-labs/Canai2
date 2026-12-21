@@ -132,6 +132,9 @@ class ManagedLeaseTest {
         final boolean eligible = type.usesResourceLeases() && mode == Access.WORKSPACE_WRITE;
         assertThat(scope.revision()).isEqualTo(exchange.contextRevision());
         assertThat(scope.run().isPresent()).isEqualTo(eligible);
+        assertThat(scope.implementation()).isEqualTo(eligible && (type == PromptType.IMPLEMENTATION
+            || type == PromptType.IMPLEMENTATION_RESUME || type == PromptType.MICRO_IMPLEMENTATION)
+            ? Optional.of(exchange.id()) : Optional.empty());
         assertThat(connection.leaseTimeout()).isEqualTo(eligible
             ? Optional.of(TIMEOUT) : Optional.empty());
         completion.complete(null);

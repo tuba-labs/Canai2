@@ -639,10 +639,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     if (!next.id().equals(merge.ticketId())) {
       throw new IllegalArgumentException("Wrong merge ticket.");
     }
+    final boolean failed = evidence.stream().anyMatch(item ->
+        item.verdict() == AiTestDbo.Verdict.FAILED);
     final TicketDbo saved = core.saveWithChildren(next, (ticket, write) -> {
       merges.stage(write, merge, Optional.empty());
       aiTests.stage(write, evidence);
-      if (evidence.stream().anyMatch(item -> item.verdict() == AiTestDbo.Verdict.FAILED)) {
+      if (failed) {
         timeLog().stage(write, ticket.id(), ticket.version(), board.now(), Phase.NEEDS_INPUT);
       }
       for (final ReportScreenshot image : images) {
@@ -654,7 +656,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
             .build(), Optional.empty());
       }
     });
-    if (!saved.ready() && !evidence.isEmpty()) {
+    if (!saved.ready() && failed) {
       board.workflowChanged(new TicketWorkflowChange.Failure(saved.id(),
           merge.implementation().orElseThrow().exchange()));
     }

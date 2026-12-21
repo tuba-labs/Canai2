@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 record RecoveryPlan(TicketType type, String subject, String recommendation, String uncertainty,
                     String steps, String risk, String goal) {
@@ -21,7 +22,12 @@ record RecoveryPlan(TicketType type, String subject, String recommendation, Stri
       RecoveryFailure failure) {
     final String code = new TicketDiagnostics(store).read(ticket.id(), failure.attempt(),
         ticket.ticketSubState().orElseThrow()).map(data -> data.code()).orElse("");
-    if (ticket.releaseCandidate().isPresent() || List.of("PUSH_FAILED", "PUBLICATION_FAILED",
+    if (ticket.releaseCandidate().isPresent()
+        || store.merges().find(ticket.id(), TicketMergeDbo.key(ticket.id()))
+            .filter(merge -> merge.verified().isPresent()
+            && merge.publicationIteration().filter(iteration ->
+                iteration == ticket.responseVersion() + 1).isPresent()).isPresent()
+        || List.of("PUSH_FAILED", "PUBLICATION_FAILED",
         "PUBLICATION_UNCONFIRMED", "TARGET_CHANGED_DURING_PUSH", "TRACKING_UPDATE_FAILED",
         "TICKET_PUBLICATION_FAILED", "TICKET_PUBLICATION_UNCONFIRMED").contains(code)) {
       return inspection("publication", "Access restrictions, workflow permissions or concurrent"
