@@ -4,9 +4,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.memories.MemorySuggestionService.Counts;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -16,7 +18,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
   static BoardRows from(List<BoardCard> cards, RunningTickets running,
       Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
       Map<TicketId, Decision> waiting, Map<TicketId, String> titles, List<TicketId> promoting,
-      Set<TicketId> hookSucceeded) {
+      Set<TicketId> hookSucceeded, Map<String, CardColor> colors) {
     final Map<TicketId, Row> rows = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketId id = card.ticket().id();
@@ -25,7 +27,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
           .map(blocker -> titles.get(blocker.id())).toList();
       rows.put(id, new Row(card, running.queued().get(id), estimates.get(id.value()),
           reviews.get(id), decision, prerequisites, promoting.contains(id),
-          hookSucceeded.contains(id)));
+          hookSucceeded.contains(id), card.color(colors)));
     }
     return new BoardRows(Map.copyOf(rows));
   }
@@ -43,6 +45,7 @@ record BoardRows(Map<TicketId, Row> tickets) {
   }
 
   record Row(BoardCard card, String queue, Estimate progress, Counts reviews, Decision waiting,
-             List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded) {
+             List<String> prerequisiteTitles, boolean promoting, boolean hookSucceeded,
+             Optional<CardColor> color) {
   }
 }

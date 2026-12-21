@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 
 /** Product knowledge and compatibility access for existing memory links. */
@@ -82,6 +84,12 @@ public interface MemoryService {
 
   /** Returns each selected category once in catalog key order, with empty Markdown by default. */
   List<CategoryInstructionsDbo> categoryInstructions(List<String> selected);
+
+  /** Board card defaults indexed by normalized category key. */
+  Map<String, CardColor> categoryColors();
+
+  void saveCategoryColor(String category, Optional<CardColor> color, Optional<CardColor> expected)
+      throws IOException;
 
   void saveCategoryInstructions(String category, String markdown, String expectedRevision)
       throws IOException;
