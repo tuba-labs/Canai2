@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Automatically create large ticket breakdowns from investigations with configurable execution options</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T19:05:20.270364200Z">21 Dec 2026 · 19:05 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Automatically create large ticket breakdowns from investigations with configurable execution options</h1>
     <div class="meta">
@@ -95,6 +96,63 @@
           <li>
             <span>Offline workflow fixtures verify large orders, authorization, dependency resolution and failure recovery. Browser checks verify the ordering controls, progress display and registration interactions.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:47.605507100Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The investigation Create tickets dialog allows users to configure automatic registration, maximum ticket count, Mark ready, independent design and implementation engines, design stage and AI tests before submitting an order.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With automatic registration disabled, users retain the existing review and editing workflow, with their order settings preselected on generated suggestions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With automatic registration enabled, a synthetic order containing 1,000 distinct tickets can be processed across multiple batches without individual registration or a review interface containing every possible dependency combination.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Every generated ticket, including automatically included prerequisites, retains the explicitly selected engines, design and AI testing settings across generation batches, retries and restarts.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automatic registration defaults to unready tickets. Explicitly selecting Mark ready makes completed, correctly linked tickets eligible for the existing scheduler while respecting their prerequisites.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The configured maximum is enforced across the entire operation, including retries and additional generation batches, with an actionable explanation when the limit is reached.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Dependencies spanning generation batches resolve to the correct allocated ticket IDs. Missing, cyclic or invalid dependencies cannot produce runnable work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Only an authorized automatic creation operation can use the new ticket-writing MCP capabilities, and attempts from ordinary investigations, unrelated runs or other boards are rejected.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can monitor progress, pause, resume and stop creation from the investigation, close and reopen the browser, and continue the conversation without losing the operation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An interrupted registration can resume after application restart without creating duplicate tickets, losing completed registrations or overwriting subsequent human edits.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>View generated tickets opens a board view containing only tickets belonging to the selected creation operation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Offline workflow fixtures verify large orders, authorization, dependency resolution and failure recovery. Browser checks verify the ordering controls, progress display and registration interactions.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
