@@ -74,8 +74,29 @@
         </th:block>
       </div>
       <p class="settings-note" th:if="${state == 'REGRESSION'}">
-        Check the implementation against the approved requirement. Acknowledging leaves it unchanged.
+        Update knowledge saves AI-generated wording directly. Fix regression creates a To do ticket
+        that waits for you to mark it Ready. Starting an investigation leaves this finding open.
       </p>
+      <div th:if="${state == 'UPDATE_KNOWLEDGE' or state == 'FIX_REGRESSION'}"
+           th:with="result=${item.result.present ? item.result.get().name() : 'UNCONFIRMED'}">
+        <p th:if="${item.ticket.present}">
+          Follow-up ticket ·
+          <a th:href="@{/r/{id}/tickets/{ticket}(id=${board.id},ticket=${item.ticket.get().value})}"
+             th:text="${item.ticket.get().value}"></a>
+        </p>
+        <p th:if="${state == 'UPDATE_KNOWLEDGE' and result == 'SAVED'}">Knowledge updated.</p>
+        <p class="knowledge-warning" th:if="${result == 'CONFLICT'}">
+          Knowledge unchanged. Check the current entry and any conflicting proposals.
+        </p>
+        <p class="knowledge-warning" th:if="${result == 'UNCHANGED'}">
+          Knowledge unchanged. AI returned the existing wording.
+        </p>
+        <p class="knowledge-warning" role="alert"
+           th:if="${result == 'FAILED' or result == 'UNCONFIRMED'}"
+           th:text="${state == 'UPDATE_KNOWLEDGE'
+             ? 'Update unconfirmed. Refresh history and check the entry and investigation engine.'
+             : 'Registration unconfirmed. Refresh history and check the board and ticket defaults.'}"></p>
+      </div>
       <p class="settings-note" th:if="${state == 'PENDING' and !f.eligible()}">
         Manual approval required. Product removals and changes without a completed ticket citation
         stay in review.
@@ -107,12 +128,29 @@
           <button th:if="${publishing and state == 'PENDING'}" type="submit" name="choice"
                   value="PUBLISH" class="secondary-action"
                   th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>
-          <button type="submit" name="choice" value="REJECT" class="secondary-action" formnovalidate
-                  th:text="${state == 'REGRESSION' ? 'Acknowledge' : 'Reject'}"></button>
+          <button th:if="${state == 'PENDING'}" type="submit" name="choice" value="REJECT"
+                  class="secondary-action" formnovalidate>Reject</button>
+          <th:block th:if="${state == 'REGRESSION'}">
+            <button type="submit" name="choice" value="UPDATE_KNOWLEDGE"
+                    class="secondary-action">Update knowledge</button>
+            <button type="submit" name="choice" value="FIX_REGRESSION"
+                    class="secondary-action">Fix regression</button>
+          </th:block>
           <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action" formnovalidate>
             Start investigation
           </button>
         </div>
+      </form>
+      <form method="post" th:if="${state == 'REGRESSION'}" class="board-actions knowledge-review-actions"
+            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <label th:for="|reason-${item.id}|">Dismissal reason</label>
+        <select name="reason" required th:id="|reason-${item.id}|">
+          <option value="">Select a reason</option>
+          <option th:each="reason : ${reasons}" th:value="${reason.name()}"
+                  th:text="${reason.label()}"></option>
+        </select>
+        <button type="submit" name="choice" value="DISMISS" class="secondary-action">Dismiss finding</button>
       </form>
     </article>
   </section>

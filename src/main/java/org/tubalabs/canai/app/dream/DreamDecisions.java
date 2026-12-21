@@ -16,9 +16,7 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
   }
 
   void decide(DreamReviewDbo review, boolean accept, Optional<String> summary) throws IOException {
-    if (review.state() == State.REGRESSION && !accept) {
-      journal.save(decide(review, State.DISMISSED));
-    } else if (review.state() != State.PENDING) {
+    if (review.state() != State.PENDING) {
       throw new IllegalStateException("This finding is no longer awaiting a decision.");
     } else if (accept) {
       final Optional<String> wording = summary.map(String::strip);

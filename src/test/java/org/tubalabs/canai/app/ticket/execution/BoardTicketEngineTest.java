@@ -119,6 +119,7 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketSubtype;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -1917,14 +1918,15 @@ class BoardTicketEngineTest {
         .isInstanceOf(TicketOptimisticLockingException.class);
   }
 
-  @Test
-  void failedGoalsPauseUntilRevisionSpecificConfirmation() throws IOException {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void failedGoalsPauseUntilRevisionSpecificConfirmation(boolean followup) throws IOException {
     currentContracts();
     settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", new AIModel("revert"),
             AIEffort.LOW))).build());
     final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId id = aiTicket(store);
+    final TicketId id = aiTicket(store, followup);
     final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
@@ -2152,8 +2154,14 @@ class BoardTicketEngineTest {
   }
 
   private static TicketId aiTicket(TicketGitRepoStorage store) {
+    return aiTicket(store, false);
+  }
+
+  private static TicketId aiTicket(TicketGitRepoStorage store, boolean followup) {
     return store.tickets().createTicket(new TicketDraft("Region", "Settings", TicketPriority.HIGH,
-        true, ENGINE, ENGINE).toBuilder().skipDesign(true).aiTests(true).build()).id();
+        true, ENGINE, ENGINE).toBuilder().skipDesign(true).aiTests(true)
+        .subtype(followup ? Optional.of(TicketSubtype.DREAMING_FOLLOWUP) : Optional.empty())
+        .build()).id();
   }
 
   private static AiTestReview review(TicketGitRepoStorage store, TicketId id, String comment)

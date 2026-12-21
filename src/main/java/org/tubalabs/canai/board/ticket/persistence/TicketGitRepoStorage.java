@@ -842,6 +842,20 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
       List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
       Optional<Origin> origin, List<TicketId> dependsOn, Optional<RecoveryRequest> recovery) {
+    return register(draft, categoryIds, goalTexts, uploads, userId, attempts, origin, dependsOn,
+        recovery, ignored -> {});
+  }
+
+  /** Record the actual reserved ID before the ticket can become visible. */
+  @FunctionalInterface
+  public interface Allocation {
+    void record(TicketId id) throws IOException;
+  }
+
+  public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
+      List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
+      Optional<Origin> origin, List<TicketId> dependsOn, Optional<RecoveryRequest> recovery,
+      Allocation allocation) {
     if (recovery.isPresent() && (origin.isPresent()
         || draft.type() != TicketType.MAINTENANCE && draft.type() != TicketType.IMPLEMENTATION)) {
       throw new IllegalArgumentException("Choose Maintenance or Implementation for recovery.");
@@ -868,6 +882,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         if (recovery.isPresent()) {
           recoveries.stage(write, recovery.get(), ticket.id());
         }
+        allocation.record(ticket.id());
       };
       if (recovery.isEmpty()) {
         return core.createTicket(draft, children);

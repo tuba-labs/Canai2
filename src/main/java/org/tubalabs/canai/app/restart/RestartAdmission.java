@@ -264,7 +264,7 @@ public final class RestartAdmission {
 
   public enum Operation {
     INVESTIGATION, RETRY, SUGGESTION, REWRITE, FACT_REWRITE, PRICING, ADVICE, CATEGORY_DISCOVERY,
-    INSTRUCTION_DRAFT
+    INSTRUCTION_DRAFT, DREAM_UPDATE
   }
 
   public enum Phase {

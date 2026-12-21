@@ -1845,7 +1845,16 @@ details.dependency-review { margin-block: .6rem; }
 .dream-history article h3 { margin-block: .4rem; font-size: 1rem; }
 .dream-history .knowledge-sources, .dream-history .knowledge-review-actions { margin-block: .65rem; }
 .dream-history .knowledge-sources { display: block; }
-.dream-history .knowledge-review-actions { justify-content: flex-start; }
+.dream-history .knowledge-review-actions { justify-content: flex-start; align-items: center; }
+.dream-history select {
+  min-height: 2.25rem;
+  padding: .4rem .55rem;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
 #dreaming input[type=checkbox] { width: 1.1rem; margin: 0; accent-color: var(--green); }
 .knowledge-page details summary { cursor: pointer; font-weight: 600; }
 .lesson-delete summary, .lesson-delete button { color: var(--error); }
