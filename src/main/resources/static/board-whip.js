@@ -46,7 +46,7 @@ export function setupWhip(board) {
     open.delete(ticket);
   }
 
-  function reveal(card) {
+  function reveal(card, event) {
     const report = card.querySelector("progress[data-whip-id]")?.dataset;
     if (!report?.whip || !report.whipRun || !report.whipId) return;
     const ticket = card.dataset.boardCard;
@@ -62,7 +62,7 @@ export function setupWhip(board) {
     clearTimeout(current.timer);
     current.timer = setTimeout(() => dismiss(ticket), 5000);
     playWhip();
-    strike(current.bubble);
+    strike(current.bubble, event);
   }
 
   board.addEventListener("click", event => {
@@ -78,7 +78,7 @@ export function setupWhip(board) {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (card.closest("#running-tickets")) reveal(card);
+    if (card.closest("#running-tickets")) reveal(card, event);
   }, true);
 
   document.addEventListener("keydown", event => {
