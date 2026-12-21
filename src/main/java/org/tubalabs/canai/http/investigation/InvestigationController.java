@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -193,6 +194,7 @@ class InvestigationController {
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
       @ModelAttribute TicketOrderForm order,
       @RequestParam Optional<InterviewStep> interview,
+      @RequestParam MultiValueMap<String, String> fields,
       @RequestParam(defaultValue = "") String text,
       @RequestParam(defaultValue = "false") boolean yolo,
       @RequestParam(required = false) Boolean planning,
@@ -223,6 +225,14 @@ class InvestigationController {
     final Optional<List<String>> expertise = categories == null || kind != Kind.CHAT
         ? Optional.empty() : Optional.of(categories.isEmpty() ? List.of()
             : InvestigationMessage.existingCategories(memories.forBoard(board), categories));
+    if (interview.filter(InterviewStep.REPLY::equals).isPresent()) {
+      if (kind != Kind.CHAT || !text.isEmpty() || selected.isPresent()) {
+        throw new IllegalArgumentException("Submit only answers for this interview round.");
+      }
+      access.room(board, key).answer(revision, fields.getOrDefault("answer", List.of()),
+          TicketRegistrationChildren.uploads(attachments, attachmentIds), expertise);
+      return;
+    }
     access.room(board, key).send(revision, new InvestigationMessage(kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview, order.selection(harnesses,
@@ -236,6 +246,13 @@ class InvestigationController {
       @RequestParam(defaultValue = "") String feedback) throws IOException {
     final BooleanSupplier authorized = access.require(board);
     access.room(board, key).review(revision, digest, decision, feedback, authorized);
+  }
+
+  @PostMapping("/{key}/end-interview")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void endInterview(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    access.room(board, key).endInterview(revision);
   }
 
   @PostMapping("/{key}/draft")
