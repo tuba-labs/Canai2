@@ -1,0 +1,9 @@
+ticketId: "CA-261221-D4LCVA"
+id: "02843f2b-74c3-313e-abd0-6d0be627ddc8"
+source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+inputs:
+  sourceBranch: "canai/CA-261221-D4LCVA"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+  targetBranch: "test"
+  target: "601ee6fd8ef4025b97001dc2fc6792bd3c19b4ca"
+publicationIteration: 1
