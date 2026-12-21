@@ -32,7 +32,8 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
     final Map<String, String> commit = Map.of("type", "string",
         "pattern", "^[0-9a-f]{40}([0-9a-f]{24})?$");
     return List.of(
-        tool("refresh_testing", "Commit reviewed edits and integrate testing into this ticket.",
+        tool("refresh_testing", "Commit reviewed edits and integrate testing. Implement first "
+            + "unless reconciling a possible publication. On NO_CHANGES, continue implementing.",
             Map.of(), execute),
         tool("publish_testing", "Publish the READY source against its exact target. "
             + "Use [] for reviewedFiles except for Micro. When AI tests are enabled, "

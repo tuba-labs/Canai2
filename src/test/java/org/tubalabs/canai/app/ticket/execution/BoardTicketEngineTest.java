@@ -448,6 +448,60 @@ class BoardTicketEngineTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
+  void prematureRefreshAllowsImplementationInTheSameTurn(boolean cosmetic) throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = cosmetic ? micro(store) : implementationTicket(store);
+    final AtomicReference<String> revision = new AtomicReference<>(BASE);
+    doAnswer(call -> new Checkout(Files.createDirectories(call.getArgument(1)),
+        call.getArgument(2), revision.get(), BASE)).when(git)
+        .open(any(), any(), any(), any(), anyBoolean());
+    when(git.publish(any(), any(), anyString())).thenAnswer(call -> {
+      final Checkout checkout = call.getArgument(1);
+      if (!Files.exists(checkout.directory().resolve("button.css"))) {
+        throw GitFailure.NO_TICKET_COMMIT.failure();
+      }
+      revision.set(SOURCE);
+      return SOURCE;
+    });
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("NO_CHANGES").contains("review your edits");
+      assertThat(store.merges().find(id, TicketMergeDbo.key(id))).isEmpty();
+      verify(merges, never()).publish(any(), any(), any(), any());
+      Files.writeString(request.workspace().resolve("button.css"), "button { color: blue; }");
+      assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
+      final List<String> files = cosmetic ? List.of("button.css") : List.of();
+      assertThat(publish(exchange, SOURCE, BASE, files)).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(cosmetic ? COSMETIC : IMPLEMENT, HEAD));
+    });
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(harness).start(any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+  }
+
+  @Test
+  void refreshStillBlocksProtectedDataChanges() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(git.publish(any(), any(), anyString()))
+        .thenThrow(GitFailure.PROTECTED_DATA_CHANGED.failure());
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("BLOCKED").contains("board data");
+      return completed(QUESTION);
+    });
+    run(next(""));
+    assertThat(store.merges().find(id, TicketMergeDbo.key(id))).isEmpty();
+    verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
   void implementationPublishesInTheOriginalTurn(boolean cosmetic) throws IOException {
     currentContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);

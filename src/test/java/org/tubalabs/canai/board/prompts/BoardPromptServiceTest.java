@@ -190,7 +190,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
       final String text = prompts.render(type, input).text();
       assertThat(text).doesNotContain("HEAD", "operation.sourceRef", "Check branchName",
-              "Check the prepared ticket branch")
+              "Check the prepared ticket branch", "Integrate into testing now")
+          .containsSubsequence("Implement the ticket before calling refresh_testing",
+              "if a prior publication may have succeeded", "refresh_testing before editing",
+              "On NO_CHANGES, continue implementing", "BLOCKED or unavailable tools")
           .contains("checkout Canai validated", "resolve conflicts", "merge base to target",
               "Verify combined", "refresh_testing", "publish_testing", "ADVANCED",
               "Lost acknowledgement", "Never switch branches", "Only PUBLISHED confirms success");

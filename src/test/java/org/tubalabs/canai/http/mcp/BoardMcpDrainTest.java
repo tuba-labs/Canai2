@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,7 @@ import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.git.GitCheckout;
@@ -70,6 +72,9 @@ class BoardMcpDrainTest {
 
   @MockitoSpyBean
   YamlSettingsStore yaml;
+
+  @MockitoSpyBean
+  TestingOperations testing;
 
   @TempDir
   static Path runtime;
@@ -116,6 +121,23 @@ class BoardMcpDrainTest {
     mvc.perform(post("/r/team-1/tickets")).andExpect(status().isServiceUnavailable());
     mvc.perform(post(PATH + "/edit")).andExpect(status().isServiceUnavailable());
     mvc.perform(put(PATH)).andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void emptyRefreshIsRecoverableButBlockedRefreshIsAnError(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access) throws Exception {
+    final UUID exchange = UUID.randomUUID();
+    doReturn(Optional.of("NO_CHANGES Implement first."), Optional.of("BLOCKED Wrong branch."))
+        .when(testing).invoke(board, exchange, Optional.empty(), Optional.empty(),
+            List.of(), List.of());
+    try (final McpConnection writer = access.connectWrite(board, Optional.empty(),
+        exchange, Duration.ofMinutes(1), true).orElseThrow()) {
+      final JsonNode result = call(mvc, writer.token(), "refresh_testing", Map.of());
+      assertThat(result.path("isError").asBoolean()).isFalse();
+      assertThat(result.at("/content/0/text").asText()).startsWith("NO_CHANGES");
+      assertThat(call(mvc, writer.token(), "refresh_testing", Map.of())
+          .path("isError").asBoolean()).isTrue();
+    }
   }
 
   @Test
