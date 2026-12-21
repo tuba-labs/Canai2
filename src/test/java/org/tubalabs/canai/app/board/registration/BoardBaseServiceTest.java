@@ -37,7 +37,7 @@ class BoardBaseServiceTest {
     doAnswer(call -> {
       Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
       return null;
-    }).when(git).cloneRepository(eq(GIT_URL), eq(Optional.of(key)), any(Path.class));
+    }).when(git).cloneRepository(eq(GIT_URL), eq(Optional.of(key)), any(Path.class), any());
     final BoardBaseStore store = new BoardBaseStore(runtime, yaml);
     final BoardBaseService boards = new BoardBaseService(store, new BoardGitAccess(git, githubApp));
 
@@ -70,7 +70,7 @@ class BoardBaseServiceTest {
     doAnswer(call -> {
       Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
       return null;
-    }).when(git).cloneRepository(eq(GIT_URL), eq(Optional.empty()), any(Path.class));
+    }).when(git).cloneRepository(eq(GIT_URL), eq(Optional.empty()), any(Path.class), any());
     final BoardBaseService boards = new BoardBaseService(store, new BoardGitAccess(git, githubApp));
     final BoardBaseDbo request = BoardBaseDbo.builder().name("Team board").id("team")
         .gitPath(GIT_URL).localFolder("boards/team/source").build();
@@ -90,9 +90,12 @@ class BoardBaseServiceTest {
     final BoardBaseStore store = new BoardBaseStore(runtime, yaml);
     final GitCheckout git = mock(GitCheckout.class);
     doAnswer(call -> {
-      Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
+      final Path pack = call.getArgument(2, Path.class).resolve(".git/objects/pack");
+      Files.createDirectories(pack);
+      final Path partial = Files.writeString(pack.resolve("tmp_pack_fixture"), "partial");
+      assertThat(partial.toFile().setReadOnly()).isTrue();
       throw new GitCheckoutException("Fixture connection failed");
-    }).when(git).cloneRepository(eq(GIT_URL), eq(Optional.empty()), any(Path.class));
+    }).when(git).cloneRepository(eq(GIT_URL), eq(Optional.empty()), any(Path.class), any());
     final BoardBaseService boards = new BoardBaseService(store, new BoardGitAccess(git, githubApp));
 
     assertThatThrownBy(() -> boards.connect("Team board", "team", GIT_URL, ""))

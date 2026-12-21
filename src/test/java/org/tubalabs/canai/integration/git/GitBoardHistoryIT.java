@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Tag("manual-integration")
 class GitBoardHistoryIT {
@@ -52,7 +53,7 @@ class GitBoardHistoryIT {
     final GitRemote remote = new GitRemote(source.toString(), Optional.empty(), Optional.empty());
     final Path first = root.resolve("first");
     final Path second = root.resolve("second");
-    new GitBoardCheckout(first).create(source, remote);
+    new GitBoardCheckout(first).create(source, remote, ProgressReporter.NONE);
     final BoardHistory history = new GitBoardHistory();
     final String file = ".canai/tickets/CA-261218-H2YSXB/description.md";
     final Path record = first.resolve(file);
@@ -68,7 +69,7 @@ class GitBoardHistoryIT {
     final String initial = history.checkpoint(first, remote.url());
     assertThat(history.checkpoint(first, remote.url())).isEqualTo(initial);
     assertThat(history.synchronize(first, remote, initial)).isEmpty();
-    new GitBoardCheckout(second).create(source, remote);
+    new GitBoardCheckout(second).create(source, remote, ProgressReporter.NONE);
     assertThat(second.resolve(file)).hasContent("first");
     assertThat(second.resolve(batch)).hasContent("receipt");
     assertThat(second.resolve(".canai/investigations")).doesNotExist();

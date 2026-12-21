@@ -26,6 +26,7 @@ import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.path.PathToolManager;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 /** Loaded explicitly by the demo launcher. */
 class UiDemoConfiguration {
@@ -102,8 +103,8 @@ class UiDemoConfiguration {
   private static final class FixtureCheckout implements GitCheckout {
     @Override
     public void createBoard(Path source, Path destination,
-        org.tubalabs.canai.integration.git.GitRemote remote) {
-      cloneRepository(remote.url(), Optional.empty(), destination);
+        org.tubalabs.canai.integration.git.GitRemote remote, ProgressReporter progress) {
+      cloneRepository(remote.url(), Optional.empty(), destination, progress);
     }
 
     @Override
@@ -112,7 +113,8 @@ class UiDemoConfiguration {
     }
 
     @Override
-    public void cloneRepository(String url, Optional<Path> sshKey, Path destination) {
+    public void cloneRepository(String url, Optional<Path> sshKey, Path destination,
+        ProgressReporter progress) {
       try {
         Files.createDirectory(destination);
       } catch (final IOException e) {
@@ -122,8 +124,8 @@ class UiDemoConfiguration {
 
     @Override
     public void cloneRepository(GitHubRepository repository, GitHubInstallationToken token,
-        Path destination) {
-      cloneRepository(repository.cloneUrl(), Optional.empty(), destination);
+        Path destination, ProgressReporter progress) {
+      cloneRepository(repository.cloneUrl(), Optional.empty(), destination, progress);
     }
 
     @Override

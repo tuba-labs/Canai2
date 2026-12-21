@@ -40,7 +40,7 @@ final class LocalGitCommand {
     return run(directory, git(arguments), Optional.empty(), true).require("Read Git object");
   }
 
-  private static ProcessBuilder git(String... arguments) {
+  static ProcessBuilder git(String... arguments) {
     final String disabledHooks = File.separatorChar == '\\' ? "NUL" : "/dev/null";
     final List<String> command = new ArrayList<>(List.of("git", "-c",
         "core.hooksPath=" + disabledHooks));
@@ -52,21 +52,25 @@ final class LocalGitCommand {
     return run(directory, command, Optional.empty(), false);
   }
 
+  static ProcessBuilder prepare(Path directory, ProcessBuilder command) {
+    command.environment().put("GIT_TERMINAL_PROMPT", "0");
+    command.environment().put("GIT_NO_REPLACE_OBJECTS", "1");
+    command.environment().remove("GIT_DIR");
+    command.environment().remove("GIT_WORK_TREE");
+    command.environment().remove("GIT_INDEX_FILE");
+    return command.directory(directory.toFile());
+  }
+
   private static Result run(Path directory, ProcessBuilder command, Optional<Path> index,
       boolean exact) {
     try {
       final Path output = Files.createTempFile("canai-local-git-", ".log");
       try {
-        final ProcessBuilder builder = command.directory(directory.toFile())
+        final ProcessBuilder builder = prepare(directory, command)
             .redirectErrorStream(!exact).redirectOutput(output.toFile());
         if (exact) {
           builder.redirectError(ProcessBuilder.Redirect.DISCARD);
         }
-        builder.environment().put("GIT_TERMINAL_PROMPT", "0");
-        builder.environment().put("GIT_NO_REPLACE_OBJECTS", "1");
-        builder.environment().remove("GIT_DIR");
-        builder.environment().remove("GIT_WORK_TREE");
-        builder.environment().remove("GIT_INDEX_FILE");
         index.ifPresent(path -> builder.environment().put("GIT_INDEX_FILE", path.toString()));
         final Process process = builder.start();
         try {

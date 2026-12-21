@@ -377,6 +377,16 @@ h1 {
 
 .add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
+.board-form .connection-feedback {
+  border-top: 1px solid var(--line);
+  padding-block: .8rem;
+  font-size: .93rem;
+}
+.connection-line { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
+.connection-numbers { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.connection-feedback progress { display: block; width: 100%; height: .6rem; margin-block: .5rem; accent-color: var(--green); }
+.board-form .settings-actions[inert] .secondary-action { opacity: .55; }
+.board-form .settings-actions[inert] { cursor: progress; }
 
 .settings-filter input, .settings-control > input, .settings-control > select,
 .notification-settings textarea, .youtube-settings textarea {

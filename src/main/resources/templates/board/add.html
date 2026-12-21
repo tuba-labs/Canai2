@@ -7,7 +7,6 @@
   <h1>Add board</h1>
   <form class="board-form settings-shell settings-pane settings-editor" method="post" th:action="@{/boards}">
     <input type="hidden" name="connectionToken" th:value="${connectionToken}">
-    <p class="board-form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
     <section class="settings-group" aria-label="Board details">
       <div class="settings-row">
         <label class="settings-label" for="board-name">Board name</label>
@@ -66,6 +65,19 @@
         </dd>
       </dl>
     </section>
+    <div class="connection-feedback" hidden>
+      <div class="connection-line">
+        <strong id="connection-stage" role="status" aria-live="polite"></strong>
+        <span class="connection-numbers" aria-hidden="true"></span>
+      </div>
+      <progress max="100" aria-labelledby="connection-stage"></progress>
+      <p class="settings-note">Progress is for the current step. Large repositories can take several minutes.</p>
+      <a hidden data-open-board>Open board</a>
+    </div>
+    <div class="board-form-error" role="alert" data-connection-error th:hidden="${error == null}">
+      <span th:text="${error}"></span>
+      <a hidden th:href="@{/}">View boards</a>
+    </div>
     <div class="settings-actions">
       <a class="secondary-action" th:href="@{/}">Cancel</a>
       <button class="primary-action" type="submit">Connect board</button>
@@ -74,5 +86,6 @@
 </main>
 <script type="module" th:src="@{/board-form-validation.js}"></script>
 <script type="module" th:src="@{/board-github-access.js}"></script>
+<script type="module" th:src="@{/board-connection.js}"></script>
 </body>
 </html>

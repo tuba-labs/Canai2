@@ -11,6 +11,14 @@ import org.tubalabs.canai.integration.github.GitHubRepository;
 /** Short-lived access to the registered remote. Never stored in the agent checkout. */
 public record GitRemote(String url, Optional<Path> key, Optional<GitHubInstallationToken> token) {
   String run(Path board, List<String> operation, String description) {
+    final LocalGitCommand.Result result = LocalGitCommand.run(board, command(operation));
+    if (!result.ok()) {
+      throw new GitRemoteException(result.output());
+    }
+    return result.output();
+  }
+
+  ProcessBuilder command(List<String> operation) {
     final List<String> args = new ArrayList<>(List.of("-c",
         "core.hooksPath=" + (File.separatorChar == '\\' ? "NUL" : "/dev/null")));
     args.addAll(operation);
@@ -25,10 +33,6 @@ public record GitRemote(String url, Optional<Path> key, Optional<GitHubInstallat
         GitCli.configureSsh(command, GitCli.sshCommand(key));
       }
     }
-    final LocalGitCommand.Result result = LocalGitCommand.run(board, command);
-    if (!result.ok()) {
-      throw new GitRemoteException(result.output());
-    }
-    return result.output();
+    return command;
   }
 }

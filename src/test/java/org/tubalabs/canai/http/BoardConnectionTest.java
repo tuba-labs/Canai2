@@ -21,12 +21,14 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -41,6 +43,7 @@ import org.tubalabs.canai.integration.github.GitHubApp;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Tag("automated-integration")
 @SpringBootTest
@@ -73,11 +76,12 @@ class BoardConnectionTest {
     final GitHubInstallationToken access = new GitHubInstallationToken(321, "fixture-app-token");
     when(githubApp.authorize(repository)).thenReturn(access);
     doAnswer(call -> {
+      call.getArgument(3, ProgressReporter.class).update(OptionalInt.of(42), "Receiving objects");
       Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
       return null;
-    }).when(git).cloneRepository(eq(repository), eq(access), any(Path.class));
+    }).when(git).cloneRepository(eq(repository), eq(access), any(Path.class), any());
     doAnswer(call -> Files.createDirectory(call.getArgument(1, Path.class)))
-        .when(git).createBoard(any(), any(), any());
+        .when(git).createBoard(any(), any(), any(), any());
     final String home = mvc.perform(get("/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"/boards/new\">Setup first board")))
@@ -103,6 +107,8 @@ class BoardConnectionTest {
     final MvcResult page = mvc.perform(get("/boards/new"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Git clone URL")))
+        .andExpect(content().string(containsString("src=\"/board-connection.js\"")))
+        .andExpect(content().string(containsString("id=\"connection-stage\"")))
         .andExpect(content().string(containsString("GitHub App")))
         .andExpect(content().string(containsString("Grant access on GitHub")))
         .andExpect(content().string(not(containsString("name=\"folder\""))))
@@ -145,7 +151,18 @@ class BoardConnectionTest {
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
         .andExpect(content().string(containsString("aria-label=\"Add board\"")));
 
-    boards.connect("Review board", "review", gitUrl, "");
+    final String stream = mvc.perform(post("/boards").session(session)
+            .param("connectionToken", token).param("progress", "true")
+            .param("name", "Review").param("gitPath", gitUrl).accept(MediaType.APPLICATION_NDJSON))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_NDJSON))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(stream).containsSubsequence("Checking board details", "Checking GitHub App access",
+            "Cloning the source repository", "\"progress\":42", "Receiving objects",
+            "Preparing board history", "Saving the board", "\"type\":\"result\"",
+            "\"path\":\"/r/review/\"")
+        .doesNotContain(gitUrl, "fixture-app-token", token, ".connecting-");
+    assertThat(boards.find("review")).isPresent();
     mvc.perform(get("/r/team-board/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
@@ -186,6 +203,16 @@ class BoardConnectionTest {
         .andExpect(content().string(containsString("Check the clone URL")))
         .andExpect(content().string(containsString("href=\"/boards/github-access?gitPath=")))
         .andExpect(content().string(containsString("Grant access on GitHub")));
+    final String failure = mvc.perform(post("/boards").session(session)
+            .param("connectionToken", token).param("progress", "true")
+            .param("name", "Private board").param("gitPath", gitUrl)
+            .accept(MediaType.APPLICATION_NDJSON))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_NDJSON))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(failure).containsSubsequence("Checking GitHub App access", "\"type\":\"error\"",
+            "grant the GitHub App access")
+        .doesNotContain("\"result\"", "Cloning the source repository", token, gitUrl);
     verifyNoInteractions(git);
 
     mvc.perform(get("/boards/github-access").param("gitPath", gitUrl))
@@ -216,6 +243,9 @@ class BoardConnectionTest {
   @Test
   void requiresTheBoardFormSession(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post("/boards").param("connectionToken", "absent"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/boards").param("connectionToken", "absent").param("progress", "true")
+            .accept(MediaType.APPLICATION_NDJSON))
         .andExpect(status().isForbidden());
     verifyNoInteractions(git);
   }

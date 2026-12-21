@@ -31,6 +31,20 @@ that still apply to the same suggestions. These drafts live in the open tab.
   requests while accepted requests and earlier writes finish. Other edits
   remain available until the final handover.
 
+## Connecting a board
+
+Select **Connect board** once and keep the page open. The timer covers the whole
+attempt. The progress bar shows the current step, so it can start over when Git
+moves from receiving objects to resolving deltas or opening board history.
+Canai shows the transferred size when Git reports it. Large transfers can run
+as long as Git continues to produce output. Three minutes of silence stops the
+transfer.
+
+If Canai reports an error, the form keeps both fields. Follow the message and
+submit again when ready. If the response was interrupted, check **View boards**
+first. The server may still finish the connection. The browser never retries it
+automatically.
+
 ## Investigations
 
 The shared event stream reconnects after two seconds and starts with a full

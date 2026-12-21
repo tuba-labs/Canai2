@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import org.springframework.util.FileSystemUtils;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.integration.git.TemporaryGitDirectory;
 
 @Component
 final class BoardBaseStore {
@@ -58,7 +58,7 @@ final class BoardBaseStore {
 
   Staging stage(BoardBaseDbo board) throws IOException {
     final Path root = prepareRoot();
-    return new Staging(root, Files.createTempDirectory(root, STAGING_PREFIX),
+    return new Staging(root, new TemporaryGitDirectory(root, STAGING_PREFIX),
         BoardFolders.checkoutName(board));
   }
 
@@ -112,18 +112,24 @@ final class BoardBaseStore {
         : board.toBuilder().localFolder(checkout).build());
   }
 
-  record Staging(Path root, Path directory, String checkoutName) implements AutoCloseable {
+  record Staging(Path root, TemporaryGitDirectory temp, String checkoutName)
+      implements AutoCloseable {
+    Path directory() {
+      return temp.path();
+    }
+
     Path checkout() {
-      return directory.resolve(checkoutName);
+      return directory().resolve(checkoutName);
     }
 
     @Override
     public void close() throws IOException {
-      FileSystemUtils.deleteRecursively(checkedDirectory());
+      checkedDirectory();
+      temp.close();
     }
 
     private Path checkedDirectory() throws IOException {
-      final Path target = directory.toAbsolutePath().normalize();
+      final Path target = directory().toAbsolutePath().normalize();
       if (!root.equals(target.getParent())
           || !target.getFileName().toString().startsWith(STAGING_PREFIX)) {
         throw new IOException("Cannot clean up a directory outside board connection staging.");
