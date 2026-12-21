@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -34,6 +35,7 @@ class TicketAiHistoryController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final ModelPricingService pricing;
+  private final TicketProgress progress;
 
   @GetMapping
   ModelAndView history(@PathVariable String id, @PathVariable String ticketId,
@@ -43,7 +45,8 @@ class TicketAiHistoryController {
     response.setHeader("Cache-Control", "no-store");
     return new ModelAndView("fragments/ticket-history :: history", "history",
         store.readConsistently(key, () ->
-            TicketAiHistory.read(store, key, new TicketCostEstimator(pricing))));
+            TicketAiHistory.read(store, key, new TicketCostEstimator(pricing),
+                progress.running(id, key))));
   }
 
   @GetMapping(value = "/{exchange}", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -22,7 +22,8 @@ record ExchangeView(TicketPromptExchange exchange, ExchangeOutcome outcome, Exch
   }
 
   public String step() {
-    return TicketRunTimes.label(exchange.request().type());
+    final String name = exchange.request().type().name().replace('_', ' ').toLowerCase(Locale.ROOT);
+    return Character.toUpperCase(name.charAt(0)) + name.substring(1);
   }
 
   public String model() {

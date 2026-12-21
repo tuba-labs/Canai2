@@ -1,0 +1,96 @@
+let section = document.getElementById("ticket-statistics");
+const expanded = new Map();
+let sampled = performance.now();
+
+function duration(ms) {
+  if (!ms) return "0s";
+  if (ms < 1000) return ms + "ms";
+  if (ms < 10000 && ms % 1000) return (Math.round(ms / 100) / 10).toFixed(1) + "s";
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return (minutes >= 60 ? Math.floor(minutes / 60) + "h " : "")
+      + (minutes ? minutes % 60 + "m " : "") + seconds % 60 + "s";
+}
+
+function tick() {
+  const delta = Math.floor(performance.now() - sampled);
+  const total = Number(section.dataset.elapsed) + delta;
+  for (const time of section.querySelectorAll("[data-elapsed-time]")) {
+    time.textContent = duration(total);
+  }
+  const active = section.querySelector("[data-active]");
+  if (active.dataset.ticking === "true") active.textContent = duration(Number(active.dataset.active) + delta);
+  for (const row of section.querySelectorAll("[data-ms]")) {
+    const running = row.dataset.running === "true";
+    const ms = Number(row.dataset.ms) + (running ? delta : 0);
+    if (running) row.querySelector(".stat-time").textContent = duration(ms);
+    const percent = total ? ms * 100 / total : 0;
+    const share = row.querySelector(".stat-share");
+    if (share.textContent === "N/A") continue;
+    share.textContent = percent > 0 && percent < 1 ? "<1%" : Math.round(percent) + "%";
+    share.style.setProperty("--share", percent + "%");
+  }
+}
+
+function display() {
+  const visible = [true];
+  for (const row of section.querySelectorAll("[data-depth]")) {
+    const depth = Number(row.dataset.depth);
+    row.hidden = !visible[depth];
+    for (const button of row.querySelectorAll("button")) {
+      const key = row.dataset.key + button.className;
+      const open = expanded.get(key) ?? button.getAttribute("aria-expanded") === "true";
+      button.setAttribute("aria-expanded", String(open));
+      if (button.classList.contains("stat-info")) row.nextElementSibling.hidden = row.hidden || !open;
+      else visible[depth + 1] = !row.hidden && open;
+    }
+  }
+}
+
+function initialize() {
+  sampled = performance.now();
+  display();
+  section.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const key = button.closest("tr").dataset.key + button.className;
+    expanded.set(key, button.getAttribute("aria-expanded") !== "true");
+    display();
+  });
+}
+
+async function refresh() {
+  if (section.dataset.live !== "true") return;
+  try {
+    if (document.hidden || section.closest("[hidden]") || !window.getSelection().isCollapsed) return;
+    const response = await fetch(location.pathname, {cache: "no-store", signal: AbortSignal.timeout(8000)});
+    if (!response.ok || response.redirected) return;
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const updated = page.getElementById(section.id);
+    if (!updated || !window.getSelection().isCollapsed) return;
+    const focus = section.contains(document.activeElement) ? document.activeElement : null;
+    const scroll = section.querySelector(".stat-scroll").scrollLeft;
+    section.replaceWith(updated);
+    section = updated;
+    initialize();
+    section.querySelector(".stat-scroll").scrollLeft = scroll;
+    if (focus?.closest("tr")) {
+      const key = focus.closest("tr").dataset.key;
+      section.querySelector('[data-key="' + key + '"] .' + focus.className)?.focus({preventScroll: true});
+    }
+  } catch {
+    // Keep the last snapshot during a network interruption.
+  } finally {
+    if (section.dataset.live === "true") setTimeout(refresh, 15000);
+  }
+}
+
+if (section) {
+  initialize();
+  if (section.dataset.live === "true") {
+    setInterval(() => {
+      if (!document.hidden && section.dataset.live === "true") tick();
+    }, 1000);
+    setTimeout(refresh, 15000);
+  }
+}

@@ -160,3 +160,12 @@ test("a request without a response remains inspectable", async () => {
   assert.equal(target.messages[1], status);
   assert.equal(status.textContent, "No response recorded.");
 });
+
+test("a live exchange shows progress while its reply is pending", async () => {
+  globalThis.fetch = async () => ({ok: true, json: async () => ({request: "pending"})});
+  const {details, status} = exchangeFixture();
+  details.dataset = {running: "true"};
+  details.open = true;
+  await details.toggle();
+  assert.equal(status.textContent, "In progress");
+});

@@ -1,52 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<section th:fragment="activities" class="settings-group ticket-timing" aria-labelledby="activity-title">
-  <h2 id="activity-title">Agent activity</h2>
-  <div th:replace="~{fragments/ticket-timing :: activityTable(${activityView.total})}"></div>
-  <p class="settings-note">
-    Activity reports are approximate. Measured tests take priority. Resource waits are excluded.
-  </p>
-  <p class="settings-note" th:if="${activityView.unreported > 0}"
-     th:text="|Activity reports unavailable for ${activityView.unreported} timed runs. Only measured tests can be identified in those runs.|"></p>
-  <p class="settings-note" th:if="${activityView.missing > 0}"
-     th:text="|Runs without timing are excluded (${activityView.missing}).|"></p>
-  <details class="stage-activity" th:each="stage : ${activityView.stages}">
-    <summary><span th:text="${stage.label}"></span><span th:text="${stage.time}"></span></summary>
-    <div th:replace="~{fragments/ticket-timing :: activityTable(${stage})}"></div>
-  </details>
-</section>
-
-<th:block th:fragment="activityTable(group)">
-  <p class="settings-note" th:if="${#lists.isEmpty(group.rows)}"
-     th:text="${group.time == 'Unavailable' ? 'Activity timing unavailable.' : 'No agent work recorded.'}"></p>
-  <table class="work-table activities" th:unless="${#lists.isEmpty(group.rows)}"
-         th:attr="aria-label=|${group.label} agent activity|">
-    <thead>
-    <tr><th scope="col">Activity</th><th scope="col">Time</th><th scope="col">Share</th></tr>
-    </thead>
-    <tbody>
-    <tr th:each="row : ${group.rows}">
-      <th scope="row">
-        <details>
-          <summary th:text="${row.share.label}"></summary>
-          <div class="activity-run" th:each="run : ${row.runs}">
-            <span th:text="${run.label}"></span>
-            <span th:text="${run.time}"></span>
-          </div>
-        </details>
-      </th>
-      <td th:text="${row.share.duration}"></td>
-      <td><meter aria-hidden="true" min="0" max="100" th:value="${row.share.percent}"></meter>
-        <span th:text="|${row.share.percent}%|"></span></td>
-    </tr>
-    </tbody>
-    <tfoot>
-    <tr><th scope="row">Total agent work</th><td th:text="${group.time}"></td><td>100%</td></tr>
-    </tfoot>
-  </table>
-</th:block>
-
 <section th:fragment="hooks" class="settings-group ticket-timing" aria-labelledby="hooks-title">
   <h2 id="hooks-title">Begin manual test hook</h2>
   <table class="work-table" aria-labelledby="hooks-title">
@@ -65,91 +19,6 @@
   </table>
   <p class="settings-note">Delay starts at Manual test. Execution ends when the hook exits.
     Both are outside ticket processing time. A dash means no measurement.</p>
-</section>
-
-<section th:fragment="elapsed" class="settings-group ticket-timing" aria-labelledby="elapsed-title"
-         th:with="flow=${ticketTime.workflow}">
-  <h2 id="elapsed-title">Ticket time</h2>
-  <dl class="time-facts">
-    <div><dt>Ready to first Manual test</dt><dd th:text="${flow.wall}"></dd></div>
-    <div><dt>Active time · all iterations</dt><dd th:text="${ticketTime.total.elapsed}"></dd></div>
-  </dl>
-  <table class="work-table stages" th:unless="${#lists.isEmpty(flow.stages)}" aria-label="Workflow stages">
-    <thead>
-    <tr><th scope="col">Stage</th><th scope="col">Elapsed</th>
-      <th scope="col">Agent work</th><th scope="col">Waiting</th></tr>
-    </thead>
-    <tbody>
-    <th:block th:each="stage, index : ${flow.stages}">
-      <tr class="iteration" th:if="${index.first or flow.stages[index.index - 1].iteration != stage.iteration}">
-        <th colspan="4" th:text="|Iteration ${stage.iteration}|"></th>
-      </tr>
-      <tr>
-        <th scope="row" th:text="${stage.label}"></th>
-        <td th:text="${stage.elapsed}"></td>
-        <td th:text="${stage.work}"></td>
-        <td th:text="${stage.waiting}"></td>
-      </tr>
-    </th:block>
-    </tbody>
-  </table>
-  <dl class="time-facts">
-    <div><dt>Initial Ready wait in To do</dt><dd th:text="${flow.initial}"></dd></div>
-    <div><dt>Worker queue after Ready</dt><dd th:text="${flow.worker}"></dd></div>
-    <div th:if="${flow.lock != null}"><dt>Merge queue (historical)</dt><dd th:text="${flow.lock}"></dd></div>
-    <div th:if="${flow.merging != null}"><dt>Merge execution</dt><dd th:text="${flow.merging}"></dd></div>
-    <div><dt>Resource waits</dt><dd th:text="${flow.resource}"></dd></div>
-    <div><dt>Human input</dt><dd th:text="${flow.input}"></dd></div>
-    <div><dt>Paused</dt><dd th:text="${flow.paused}"></dd></div>
-  </dl>
-  <p class="settings-note">Elapsed time includes interruptions. Active time includes queues and
-    resource waits, and stops for human input, pauses and Manual test. Stage time includes setup
-    and other workflow steps. Implementation includes integration and publication to testing.</p>
-  <p class="settings-note" th:if="${ticketTime.partial}">Tracking started partway through this ticket.</p>
-  <p class="settings-note" th:if="${ticketTime.asOf != null}"
-     th:text="|In progress as of ${ticketTime.asOf}. Refresh for updated times.|"></p>
-  <details>
-    <summary>Timing log</summary>
-    <div th:replace="~{fragments/ticket-timing :: timingRows('Active time', ${ticketTime.total})}"></div>
-    <div class="settings-row" th:each="entry : ${ticketTime.log}">
-      <span class="settings-label" th:text="${entry.label}"></span>
-      <div class="timing-entry">
-        <span th:text="${entry.time}"></span>
-        <strong th:text="${entry.counted}"></strong>
-        <small th:if="${entry.resourceWait != null}"
-               th:text="|Includes ${entry.resourceWait} waiting for resources|"></small>
-      </div>
-    </div>
-  </details>
-</section>
-
-<section th:fragment="timing" class="settings-group ticket-timing" aria-labelledby="timing-title"
-         th:with="count=${#lists.size(runTimes.runs)}">
-  <h2 id="timing-title">Agent time</h2>
-  <p class="settings-note" th:if="${ticketTime != null}">
-    Completed attempts include resource waits. These times overlap with ticket time.
-  </p>
-  <div th:replace="~{fragments/ticket-timing :: timingRows(${runTimes.total.label}, ${runTimes.total.timing})}"></div>
-  <p class="settings-note" th:if="${runTimes.timed > 0}">
-    Model response includes network time. Test commands include build and setup time.
-    Overlaps count once, with tests first.
-  </p>
-  <p class="settings-note" th:if="${runTimes.timed > 0 and runTimes.timed < count}"
-     th:text="|Elapsed time includes ${runTimes.timed} of ${count} runs with timing data.|"></p>
-  <p class="settings-note" th:if="${runTimes.sampled < runTimes.timed}"
-     th:text="|Model timing available for ${runTimes.sampled} of ${runTimes.timed} runs. Gaps count as unattributed.|"></p>
-  <div th:replace="~{fragments/ticket-timing :: tokens(${runTimes.total.usage})}"></div>
-  <p class="settings-note" th:unless="${#lists.isEmpty(runTimes.total.usage.rows)}">
-    Estimates use saved rates when available. Totals are rounded after adding all costs.
-  </p>
-  <details th:if="${count > 1}">
-    <summary th:text="|Breakdown by run (${count})|"></summary>
-    <div class="timing-attempt" th:each="run, index : ${runTimes.runs}"
-         th:with="label=|${index.count}. ${run.label}|">
-      <div th:replace="~{fragments/ticket-timing :: timingRows(${label}, ${run.timing})}"></div>
-      <div th:replace="~{fragments/ticket-timing :: tokens(${run.usage})}"></div>
-    </div>
-  </details>
 </section>
 
 <div th:fragment="timingRows(label, timing)">
@@ -171,31 +40,5 @@
      th:text="|The provider reported ${timing.inference} of inference time. This is measured separately.|"></p>
 </div>
 
-<div th:fragment="tokens(usage)">
-  <table class="timing-tokens" th:unless="${#lists.isEmpty(usage.rows)}">
-    <thead>
-    <tr>
-      <th scope="col">Token type</th>
-      <th scope="col">Tokens</th>
-      <th scope="col">Estimated cost (USD)</th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr th:each="row : ${usage.rows}">
-      <th scope="row" th:text="${row.label}"></th>
-      <td th:text="${row.tokens}"></td>
-      <td th:text="${row.cost}"></td>
-    </tr>
-    </tbody>
-    <tfoot>
-    <tr>
-      <th scope="row">Total</th>
-      <td th:text="${usage.totalTokens}"></td>
-      <td th:text="${usage.totalCost}"></td>
-    </tr>
-    </tfoot>
-  </table>
-  <p class="settings-note" th:unless="${#strings.isEmpty(usage.note)}" th:text="${usage.note}"></p>
-</div>
 </body>
 </html>

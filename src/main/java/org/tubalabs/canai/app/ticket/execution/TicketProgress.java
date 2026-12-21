@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
+import org.tubalabs.canai.board.ticket.history.WorkStage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
@@ -51,13 +52,17 @@ public final class TicketProgress {
   }
 
   void start(String board, TicketPromptRequestDbo request, HarnessRun run) {
-    if (request.type().reportsProgress()) {
+    if (WorkStage.counts(request.type()) || request.type() == PromptType.TICKET_CLASSIFICATION) {
       active.put(new Key(board, request.ticketId()), new Attempt(request, run));
     }
   }
 
   void stop(String board, TicketPromptRequestDbo request, HarnessRun run) {
     active.remove(new Key(board, request.ticketId()), new Attempt(request, run));
+  }
+
+  public Optional<UUID> running(String board, TicketId ticket) {
+    return Optional.ofNullable(active.get(new Key(board, ticket))).map(Attempt::exchange);
   }
 
   public Optional<RunTiming> timing(String board, TicketId ticket, UUID exchange) {
@@ -74,7 +79,7 @@ public final class TicketProgress {
     final Map<UUID, Integer> positions = leases.positions(board);
     final Map<String, Estimate> estimates = new HashMap<>();
     active.forEach((key, attempt) -> {
-      if (key.boardId().equals(board)) {
+      if (key.boardId().equals(board) && attempt.type().reportsProgress()) {
         final Integer position = positions.get(attempt.exchange());
         final OptionalInt value = position == null ? attempt.run().progress() : OptionalInt.empty();
         final String retry = mergeRetries.get(key);

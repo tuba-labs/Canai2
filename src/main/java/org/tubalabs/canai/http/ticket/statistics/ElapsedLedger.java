@@ -1,0 +1,60 @@
+package org.tubalabs.canai.http.ticket.statistics;
+
+import java.time.Instant;
+import java.util.Deque;
+import java.util.List;
+import lombok.Getter;
+import lombok.experimental.Accessors;
+import org.tubalabs.canai.board.ticket.history.WorkStage;
+import org.tubalabs.canai.http.ticket.statistics.StatisticsHierarchy.Row;
+
+/** A monotonic cursor partitions each workflow interval, even with overlapping requests. */
+final class ElapsedLedger {
+  private final StatisticsHierarchy hierarchy = new StatisticsHierarchy();
+  private final Deque<StatisticsRun> runs;
+  private long cursor;
+  @Getter
+  @Accessors(fluent = true)
+  private long active;
+
+  ElapsedLedger(Deque<StatisticsRun> runs, long start) {
+    this.runs = runs;
+    cursor = start;
+  }
+
+  void accept(WorkflowWindow window, long boundary, boolean last, boolean live) {
+    final long end = Math.max(cursor, boundary);
+    if (window.active()) {
+      active += end - cursor;
+    }
+    boolean pending = false;
+    final String label = window.label().equals("Merge execution") && !runs.isEmpty()
+        && runs.getFirst().start() < end && runs.getFirst().attempt().stage() == WorkStage.MERGE
+        ? "Workflow overhead" : window.label();
+    while (!runs.isEmpty() && (last || runs.getFirst().start() < end)) {
+      final StatisticsRun run = runs.removeFirst();
+      final long start = Math.clamp(run.start(), cursor, end);
+      gap(window.iteration(), label, start, false);
+      final long until = runs.isEmpty() ? end : Math.clamp(runs.getFirst().start(), start, end);
+      final long before = Math.max(0, start - run.start());
+      final long ms = Math.clamp(run.duration(end) - before, 0, until - start);
+      final Statistic item = RunActivities.row(run, ms);
+      pending = run.pending();
+      hierarchy.add(window.iteration() == 0 ? 0 : run.attempt().iteration(), item);
+      cursor += ms;
+    }
+    gap(window.iteration(), label, end, live && !pending);
+  }
+
+  private void gap(int iteration, String label, long end, boolean live) {
+    if (end > cursor || live) {
+      hierarchy.add(iteration, Statistic.leaf(label,
+          "From " + Instant.ofEpochMilli(cursor), end - cursor, live));
+    }
+    cursor = end;
+  }
+
+  List<Row> rows() {
+    return hierarchy.rows();
+  }
+}

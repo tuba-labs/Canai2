@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="statistics" class="settings-group ticket-timing" id="ticket-statistics"
+         th:with="total=${statistics.total}, cost=${total.usage.cost()}"
+         th:data-live="${statistics.live}" th:data-elapsed="${total.total}"
+         aria-labelledby="statistics-title">
+  <h2 id="statistics-title">Ticket statistics</h2>
+  <dl class="stat-summary">
+    <div th:title="${statistics.hint}">
+      <dt>Elapsed</dt><dd data-elapsed-time th:text="${total.duration()}"></dd>
+    </div>
+    <div title="Includes Ready, queues and resource waits. Stops for human input, pauses and manual testing.">
+      <dt>Active</dt><dd th:data-active="${statistics.active}" th:data-ticking="${statistics.ticking}"
+                        th:text="${statistics.activeTime()}"></dd>
+    </div>
+    <div th:title="${cost.title}"><dt>Estimated cost</dt><dd th:text="${cost.text}"></dd></div>
+    <div><dt>Status</dt><dd th:text="${statistics.status}"></dd></div>
+  </dl>
+  <div class="stat-scroll">
+    <table class="work-table statistics" aria-labelledby="statistics-title">
+      <thead>
+      <tr>
+        <th scope="col" title="Activities are approximate. Measured tests take priority. Resource waits are separate.">Activity</th>
+        <th scope="col" title="Includes child rows. Workflow overhead covers remaining processing time.">Time</th>
+        <th scope="col" title="Percentage of total ticket elapsed time">Share</th>
+        <th scope="col" title="Uncached input tokens">Input</th>
+        <th scope="col" title="Cached input tokens">Cached</th>
+        <th scope="col" title="Output tokens">Output</th>
+        <th scope="col" title="Estimated USD at saved rates where available. Totals use unrounded costs.">Cost</th>
+      </tr>
+      </thead>
+      <tbody>
+      <th:block th:each="row : ${statistics.rows}"
+                th:with="item=${row.item}, group=${!item.children.isEmpty()}">
+        <tr th:data-depth="${row.depth}" th:data-key="${item.key}" th:data-ms="${item.ms}"
+            th:data-running="${item.live}" th:classappend="${group ? 'stat-group' : ''}">
+          <th scope="row" th:style="|--depth:${row.depth}|">
+            <div class="stat-label">
+              <button th:if="${group}" type="button" class="stat-toggle"
+                      th:attr="aria-expanded=${row.open}" th:title="${item.hint}"
+                      th:text="${item.label}"></button>
+              <span th:unless="${group}" th:title="${item.hint}" th:text="${item.label}"></span>
+              <button th:if="${item.run()}" type="button" class="stat-info" aria-expanded="false"
+                      th:attr="aria-label=|Execution details for ${item.label}|,aria-controls=|details-${item.key}|"
+                      title="Execution details"><svg aria-hidden="true" viewBox="0 0 16 16">
+                <circle cx="8" cy="8" r="6.5"/><path d="M8 7v5M8 4v1.5"/></svg></button>
+              <span th:if="${item.live}" class="stat-spinner" role="img" aria-label="In progress"></span>
+            </div>
+          </th>
+          <td class="stat-time" th:text="${row.duration()}"></td>
+          <td><span class="stat-share" th:style="|--share:${row.percent()}%|" th:text="${row.share()}"></span></td>
+          <td th:each="cell : ${row.usage.cells}" th:title="${cell.title}" th:text="${cell.text}"></td>
+        </tr>
+        <tr th:if="${item.run()}" class="stat-details" th:id="|details-${item.key}|" hidden>
+          <td colspan="7" title="Separate measurements overlap with activities. Model response includes network time. Tests include build and setup.">
+            <strong>Execution details</strong>
+            <span th:if="${item.timing == null}" th:text="${item.live ? 'Timing pending' : 'Timing unavailable'}"></span>
+            <dl th:if="${item.timing != null}" class="stat-summary">
+              <div><dt>Measured time</dt><dd th:text="${item.timing.elapsed}"></dd></div>
+              <div th:each="share : ${item.timing.shares}">
+                <dt th:text="${share.label}"></dt><dd th:text="${share.duration}"></dd>
+              </div>
+              <div th:if="${item.timing.inference != null}">
+                <dt>Provider inference</dt><dd th:text="${item.timing.inference}"></dd>
+              </div>
+            </dl>
+          </td>
+        </tr>
+      </th:block>
+      </tbody>
+      <tfoot>
+      <tr><th scope="row">Total</th><td data-elapsed-time th:text="${total.duration()}"></td>
+        <td>100%</td>
+        <td th:each="cell : ${total.usage.cells}" th:title="${cell.title}" th:text="${cell.text}"></td>
+      </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+</body>
+</html>
