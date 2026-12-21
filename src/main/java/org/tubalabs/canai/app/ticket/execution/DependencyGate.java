@@ -39,6 +39,9 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitMerges.Membership;
@@ -172,6 +175,12 @@ public final class DependencyGate {
     private final Map<TicketId, Map<TicketId, TicketMergeDbo>> verified = new HashMap<>();
     private final Map<TicketId, Waiting> blocked = new HashMap<>();
     private Optional<Source> current;
+    private Optional<PreparationTimer> timer = Optional.empty();
+
+    Snapshot measuring(PreparationTimer preparation) {
+      timer = Optional.of(preparation);
+      return this;
+    }
 
     Optional<Source> validatedTip() {
       return current == null ? Optional.empty() : current;
@@ -179,7 +188,10 @@ public final class DependencyGate {
 
     Optional<Source> source() {
       if (current == null) {
-        current = readiness.refresh(board);
+        try (final Span ignored = timer.map(value -> value.measure(Phase.FETCH))
+            .orElse(() -> {})) {
+          current = readiness.refresh(board);
+        }
       }
       return current;
     }

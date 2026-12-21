@@ -36,6 +36,7 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
 import org.tubalabs.canai.board.ticket.history.AgentAttempt;
+import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
@@ -55,7 +56,9 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 import org.tubalabs.canai.http.TicketRepairView;
 import org.tubalabs.canai.http.knowledge.ReviewPage;
+import org.tubalabs.canai.http.preparation.PreparationView;
 import org.tubalabs.canai.http.ticket.statistics.TicketStatistics;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
@@ -137,6 +140,7 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
+        .addObject("preparations", snapshot.preparations())
         .addObject("hookTimes", snapshot.hooks())
         .addObject("statistics", snapshot.statistics().summarize(
             new TicketCostEstimator(pricing).estimateRuns(snapshot.history())));
@@ -145,7 +149,8 @@ class TicketDetailPage {
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
                           List<TicketWorkReports.Report> reports,
                           List<TicketPromptExchange> history,
-                          TicketStatistics.History statistics, List<HookView> hooks) {
+                          TicketStatistics.History statistics, List<HookView> hooks,
+                          List<PreparationView> preparations) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports,
         TicketProgress progress, String board) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
@@ -162,9 +167,13 @@ class TicketDetailPage {
             changes, workflow, attempts, progress.running(board, key), now);
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children, changes),
             reports.read(store, ticket, history), history, statistics,
-            HookView.from(ticket.responseVersion(), events, workflow, store.manualHooks().list(key)));
+            HookView.from(ticket.responseVersion(), events, workflow, store.manualHooks().list(key)),
+            store.preparations().list(key).stream().map(TicketPreparationDbo::timing)
+                .sorted(Comparator.comparing(Preparation::started)
+                    .thenComparing(timing -> !timing.operation().equals("TICKET_CLASSIFICATION")))
+                .map(PreparationView::from).toList());
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), history, null, List.of());
+        return new Snapshot(ticket, children, null, List.of(), history, null, List.of(), List.of());
       }
     }
   }

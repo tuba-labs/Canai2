@@ -2,12 +2,15 @@ package org.tubalabs.canai.app.investigation;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -29,7 +32,12 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Mode;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -37,6 +45,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Component
+@Slf4j
 @RequiredArgsConstructor
 public class InvestigationRunner {
   private final BoardBaseService boards;
@@ -48,7 +57,7 @@ public class InvestigationRunner {
   private final HarnessRunManager runs;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
-                 Runnable discard) {
+                 Runnable discard, PreparationTimer timer) {
   }
 
   public boolean canCompact(Conversation chat) {
@@ -62,6 +71,33 @@ public class InvestigationRunner {
 
   UUID run(BoardBaseDbo board, InvestigationStore store, Conversation chat,
       Updates updates) throws IOException {
+    final Conversation.Turn latest = chat.turns().getLast();
+    final TurnDbo turn = latest.message();
+    final PreparationTimer timer = updates.timer();
+    timer.scheduled();
+    timer.mode(turn.sequence() == 1 ? Mode.NEW_CHAT : Mode.FOLLOW_UP);
+    final AtomicReference<HarnessRun> launched = new AtomicReference<>();
+    try {
+      return execute(board, store, chat, updates, launched::set);
+    } finally {
+      final Optional<Instant> first = Optional.ofNullable(launched.get())
+          .flatMap(HarnessRun::firstModelRequest);
+      final String operation = turn.kind() == Kind.CHAT ? "INVESTIGATION" : turn.kind().name();
+      final boolean interrupted = Thread.interrupted();
+      try {
+        store.exchanges().measured(turn, latest.attempt().id(), timer.snapshot(operation, first));
+      } catch (final IOException failure) {
+        log.warn("Could not save preparation for {}", latest.attempt().id(), failure);
+      } finally {
+        if (interrupted) {
+          Thread.currentThread().interrupt();
+        }
+      }
+    }
+  }
+
+  private UUID execute(BoardBaseDbo board, InvestigationStore store, Conversation chat,
+      Updates updates, Consumer<HarnessRun> started) throws IOException {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
@@ -78,7 +114,9 @@ public class InvestigationRunner {
       final UUID session = thread.orElseThrow().id();
       final HarnessRequest request = HarnessRequest.compact(choice, checkout, directory,
           updates.progress(), session);
-      final HarnessResult result = runs.converse(board, harness, request, updates.discard());
+      final HarnessResult result = runs.converse(board, harness,
+          request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
+          started);
       if (result.threadId().filter(session::equals).isEmpty()) {
         throw new AgentException("Compaction returned a different investigation session.");
       }
@@ -87,22 +125,27 @@ public class InvestigationRunner {
     }
     final String branch = settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
-    final String commit = git.refresh(checkout, boards.remote(board), branch);
-    final Investigation input = new Investigation(branch, commit,
-        previous.flatMap(ExchangeDbo::commit), store.references(chat, fork),
-        instructions(turn.kind(), latest.text()));
-    final BoardPromptService service = prompts.forBoard(board);
-    final RenderedPrompt rendered = !fork && thread.isPresent()
-        ? service.investigationFollowUp(input)
-        : service.render(fork ? PromptType.INVESTIGATION_TO_TICKETS : PromptType.INVESTIGATION,
-            input);
-    store.exchanges().prepare(turn, branch, commit, choice, rendered.text());
+    final String commit = git.refresh(checkout, boards.remote(board), branch, updates.timer());
+    final RenderedPrompt rendered;
+    try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
+      final Investigation input = new Investigation(branch, commit,
+          previous.flatMap(ExchangeDbo::commit), store.references(chat, fork),
+          instructions(turn.kind(), latest.text()));
+      final BoardPromptService service = prompts.forBoard(board);
+      rendered = !fork && thread.isPresent()
+          ? service.investigationFollowUp(input)
+          : service.render(fork ? PromptType.INVESTIGATION_TO_TICKETS : PromptType.INVESTIGATION,
+              input);
+      store.exchanges().prepare(turn, branch, commit, choice, rendered.text());
+    }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
         fork ? "Drafting tickets…" : "Investigating " + branch + "…"));
     final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
-    final HarnessResult result = runs.converse(board, harness, request, updates.discard());
+    final HarnessResult result = runs.converse(board, harness,
+          request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
+          started);
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {

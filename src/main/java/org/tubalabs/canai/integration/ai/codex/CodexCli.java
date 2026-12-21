@@ -85,17 +85,22 @@ class CodexCli {
   }
 
   ProcessBuilder appServer() {
-    return command(List.of("app-server", "--listen", "stdio://"));
+    return appServer(Optional.empty(), List.of());
   }
 
   ProcessBuilder appServer(McpConnection connection) {
-    if (connection.leaseTimeout().isPresent()) {
+    return appServer(Optional.of(connection), List.of());
+  }
+
+  ProcessBuilder appServer(Optional<McpConnection> connection, List<String> telemetry) {
+    if (connection.flatMap(McpConnection::leaseTimeout).isPresent()) {
       throw new AgentException("Read-only conversations cannot use a write connection.");
     }
-    final List<String> options = new ArrayList<>(boardOptions(connection));
+    final List<String> options = new ArrayList<>(telemetry);
+    connection.ifPresent(value -> options.addAll(boardOptions(value)));
     options.addAll(List.of("app-server", "--listen", "stdio://"));
     final ProcessBuilder server = command(options);
-    server.environment().put(McpConnection.TOKEN_ENV, connection.token());
+    connection.ifPresent(value -> server.environment().put(McpConnection.TOKEN_ENV, value.token()));
     return server;
   }
 

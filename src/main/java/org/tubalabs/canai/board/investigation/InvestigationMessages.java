@@ -101,7 +101,8 @@ final class InvestigationMessages {
   }
 
   Turn read(TurnDbo message) throws IOException {
-    final ExchangeDbo current = exchanges.latest(message);
+    final List<ExchangeDbo> history = exchanges.history(message);
+    final ExchangeDbo current = history.getLast();
     String answer = "";
     List<PromptReply.Proposal> drafts = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT) {
@@ -115,6 +116,6 @@ final class InvestigationMessages {
     return new Turn(message, files.text(files.turn(message).resolve("message.md")),
         attachments.list(message), current, answer, drafts, receipts.list(message),
         attempts.pending(message).stream().flatMap(batch -> batch.items().stream())
-            .map(PromotionAttempt.Item::selection).toList());
+            .map(PromotionAttempt.Item::selection).toList(), history);
   }
 }

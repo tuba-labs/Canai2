@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +49,10 @@ public class InvestigationManager {
 
   public InvestigationDbo create(BoardBaseDbo board, String title) throws IOException {
     return store(board).create(title);
+  }
+
+  public List<Preparation> preparations(BoardBaseDbo board) throws IOException {
+    return store(board).preparations();
   }
 
   public List<Card> list(BoardBaseDbo board) throws IOException {

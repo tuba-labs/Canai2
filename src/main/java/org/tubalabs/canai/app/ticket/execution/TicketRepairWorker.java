@@ -20,6 +20,8 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo.State;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -73,15 +75,21 @@ class TicketRepairWorker {
       throws IOException, InterruptedException {
     final TicketRepairs repairs = execution.store().repairs();
     final Source source = check(execution, queued);
-    final RepairWorkspace workspace = RepairWorkspace.inspect(execution, queued, git,
-        boards.sourceCheckoutDirectory(execution.board()), runtime, source);
+    final RepairWorkspace workspace;
+    try (final Span ignored = execution.timer().measure(Phase.WORKSPACE)) {
+      workspace = RepairWorkspace.inspect(execution, queued, git,
+          boards.sourceCheckoutDirectory(execution.board()), runtime, source);
+    }
     final TicketDbo ticket = execution.ticket();
     final EngineChoice engine = workspace.failure().stage() == TicketStatus.RUNNING.substate()
         .DESIGNING ? ticket.suggestedDesignEngine() : ticket.suggestedImplementationEngine();
-    final PromptInput.Repair input = new RepairEvidence(execution.store(), queued)
-        .input(ticket, source, workspace.exists());
-    final RenderedPrompt prompt = prompts.forBoard(execution.board()).render(PromptType.REPAIR,
-        input);
+    final RenderedPrompt prompt;
+    try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
+      final PromptInput.Repair input = new RepairEvidence(execution.store(), queued)
+          .input(ticket, source, workspace.exists());
+      prompt = prompts.forBoard(execution.board()).render(PromptType.REPAIR,
+          input);
+    }
     if (!RepairEvidence.safe(prompt.text()).equals(prompt.text())) {
       throw new RepairStopped("Sensitive data detected. Review the repair prompt template.");
     }
@@ -162,7 +170,7 @@ class TicketRepairWorker {
         return null;
       });
       final DependencyGate.Snapshot snapshot =
-          dependencies.snapshot(execution.board(), execution.store());
+          dependencies.snapshot(execution.board(), execution.store()).measuring(execution.timer());
       if (!snapshot.check(execution.ticket().metadata()).allowed()) {
         throw new RepairStopped("Prerequisites could not be verified. Review Depends on.");
       }

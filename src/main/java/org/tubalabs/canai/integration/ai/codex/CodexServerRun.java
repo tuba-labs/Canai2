@@ -5,6 +5,7 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -18,9 +19,12 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
+import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 @Slf4j
 final class CodexServerRun implements HarnessRun {
+  private final CodexTiming timing;
   private final Process process;
   private final CodexServer server;
   private final CodexTurnUsage usage;
@@ -35,12 +39,21 @@ final class CodexServerRun implements HarnessRun {
   }
 
   CodexServerRun(Process process, CodexRunFiles files, ObjectMapper json, HarnessRequest request,
-      Exec exec) {
+      CodexTiming timing, Optional<CodexTelemetry> telemetry, Exec exec) {
+    this.timing = timing;
     this.process = process;
     usage = new CodexTurnUsage(request.thread().isPresent());
     server = new CodexServer(process, json, request, usage);
     completion = CompletableFuture.supplyAsync(() -> execute(files, exec),
-        Thread::startVirtualThread).minimalCompletionStage();
+        Thread::startVirtualThread)
+        .whenComplete((result, failure) -> telemetry.ifPresent(CodexTelemetry::close))
+        .minimalCompletionStage();
+  }
+
+  @Override
+  public Optional<Instant> firstModelRequest() {
+    final HarnessRun run = fallback;
+    return run == null ? timing.firstModelRequest() : run.firstModelRequest();
   }
 
   @Override

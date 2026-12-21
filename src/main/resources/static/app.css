@@ -2166,6 +2166,23 @@ details.dependency-review { margin-block: .6rem; }
 .stat-summary div { display: flex; gap: .5rem; }
 .stat-summary dd { margin: 0; color: var(--ink); font-weight: 600; }
 .stat-scroll { overflow-x: auto; }
+.preparation-page { max-inline-size: 54rem; margin-inline: auto; }
+.preparation-page .work-table { width: 100%; min-width: 32rem; font-size: .93rem; }
+.preparation-page .work-table th:first-child { width: 43%; }
+.preparation-list { margin-block-start: 1rem; }
+.preparation-list h3 { margin: 0; font-size: 1rem; }
+.preparation-list a { display: inline-block; margin-block-start: .5rem; }
+.preparation { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.preparation summary { padding-block: .35rem; color: var(--green); cursor: pointer; }
+.preparation-readings { max-width: 32rem; margin: .25rem 0 .75rem; }
+.preparation-readings div {
+  display: flex;
+  justify-content: space-between;
+  padding-block: .25rem;
+  border-block-start: 1px solid var(--divider);
+  color: var(--muted);
+}
+.preparation-readings dd { margin: 0 0 0 .5rem; white-space: nowrap; color: var(--ink); }
 .statistics { width: 100%; min-width: 49rem; table-layout: auto; }
 .statistics :is(td, th) { white-space: nowrap; vertical-align: middle; padding: .43rem .55rem; }
 .statistics thead th:first-child { width: 34%; }

@@ -98,8 +98,11 @@ class AgentRunsTest {
     final String encoded = AgentJson.encode(input);
     final RunSnapshot first = AgentJson.decode(service.submit("first", encoded), RunSnapshot.class);
     assertThat(first.activity()).contains(activity);
+    assertThat(first.startup()).isPresent();
     service.bind("second", 2, 1);
     assertThat(service.submit("second", encoded)).isEqualTo(AgentJson.encode(first));
+    when(running.firstModelRequest()).thenReturn(Optional.of(
+        first.startup().orElseThrow().invoked().plusMillis(420)));
     assertThatThrownBy(() -> service.cancel("first", id.toString()))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> runs.submit(request(id, Duration.ofMinutes(2))))
@@ -113,6 +116,8 @@ class AgentRunsTest {
     final AgentRuns restored = open();
     assertThat(restored.submit(input)).isEqualTo(runs.inspect(id));
     assertThat(restored.inspect(id).result()).contains(reply);
+    assertThat(restored.inspect(id).startup().orElseThrow().firstRequest())
+        .contains(first.startup().orElseThrow().invoked().plusMillis(420));
     assertThat(restored.inspect(id).activity()).isEmpty();
     assertThat(restored.inspect(id).measurement().orElseThrow().timing().resourceWaitMs())
         .hasValue(70);

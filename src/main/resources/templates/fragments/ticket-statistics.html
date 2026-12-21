@@ -77,6 +77,23 @@
       </tfoot>
     </table>
   </div>
+  <div class="preparation-list">
+    <h3>AI preparation</h3>
+    <p class="settings-note" th:if="${#lists.isEmpty(preparations)}">Preparation timing unavailable.</p>
+    <p class="settings-note" th:unless="${#lists.isEmpty(preparations)}">
+      Totals start at pickup. These measurements overlap with ticket activities.
+    </p>
+    <details class="preparation" th:each="item : ${preparations}">
+      <summary th:text="|${itemStat.count}. ${item.group} &middot; ${item.summary}|"></summary>
+      <dl class="preparation-readings">
+        <div th:each="reading : ${item.readings}">
+          <dt th:text="${reading.label}"></dt>
+          <dd th:text="${reading.duration}"></dd>
+        </div>
+      </dl>
+    </details>
+    <a th:href="@{/r/{id}/preparation(id=${board.id})}">Board benchmarks</a>
+  </div>
 </section>
 </body>
 </html>

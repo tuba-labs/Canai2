@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.Builder;
 import lombok.NonNull;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
 /** The caller supplies an existing workspace and a unique run directory for each attempt. */
 @Builder(toBuilder = true)
@@ -19,8 +20,17 @@ public record HarnessRequest(
     @NonNull Optional<HarnessThread> thread,
     @NonNull Optional<ResponseText> responseText,
     @NonNull Optional<McpConnection> mcp,
-    @NonNull Operation operation) {
+    @NonNull Operation operation,
+    Optional<PreparationTimer> timer) {
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
+      Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
+        operation, Optional.empty());
+  }
+
   public HarnessRequest {
+    timer = timer == null ? Optional.empty() : timer;
     if (operation == Operation.YOLO_PLAN && (access != Access.READ_ONLY || thread.isPresent())) {
       throw new IllegalArgumentException("YOLO planning requires a fresh read-only invocation.");
     }

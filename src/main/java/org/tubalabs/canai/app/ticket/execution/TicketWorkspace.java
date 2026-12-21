@@ -1,6 +1,8 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,9 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Mode;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -43,22 +48,26 @@ class TicketWorkspace {
       Checkout checkout, long entry, PromptType type, PromptWork context) throws IOException {
     final Invocation invocation = new Invocation(type, context,
         ticket.suggestedImplementationEngine(), checkout.directory(), () -> {
-          final Checkout prepared = preparedCheckout(checkout, type);
+          final Checkout prepared = preparedCheckout(execution, checkout, type);
           hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, checkout.directory(),
               context);
           TicketExecution.checkInterrupted();
-          git.verifyImplementation(board, prepared);
+          try (final Span ignored = execution.timer().measure(Phase.CHECKOUT)) {
+            git.verifyImplementation(board, prepared);
+          }
           TicketExecution.checkInterrupted();
         });
     return attempts.obtain(execution, ticket, invocation);
   }
 
-  private Checkout preparedCheckout(Checkout checkout, PromptType type) {
+  private Checkout preparedCheckout(TicketExecution execution, Checkout checkout, PromptType type) {
     if (type == PromptType.IMPLEMENTATION || checkout.reworkTarget().isPresent()) {
       return checkout;
     }
     // An interrupted refresh_testing can leave a pinned merge without a failed merge exchange.
-    return checkout.toBuilder().reworkTarget(git.pending(checkout.directory())).build();
+    try (final Span ignored = execution.timer().measure(Phase.CHECKOUT)) {
+      return checkout.toBuilder().reworkTarget(git.pending(checkout.directory())).build();
+    }
   }
 
   Optional<Checkout> open(TicketExecution execution, Path board, TicketDbo ticket, Source source,
@@ -72,7 +81,12 @@ class TicketWorkspace {
           || source.branches().deploymentBranch().filter(branch::equals).isPresent()) {
         throw GitFailure.BRANCH_COLLISION.failure();
       }
-      final Checkout checkout = git.open(board, directory, branch, source.commit(), starting);
+      final Checkout checkout;
+      execution.timer().mode(Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+          ? Mode.RESUMED : Mode.FRESH);
+      try (final Span ignored = execution.timer().measure(Phase.WORKSPACE)) {
+        checkout = git.open(board, directory, branch, source.commit(), starting);
+      }
       if (design && !checkout.head().equals(checkout.base())) {
         throw GitFailure.DESIGN_HEAD_CHANGED.mismatch(checkout.base(), checkout.head());
       }
@@ -84,7 +98,9 @@ class TicketWorkspace {
           final MergeRefs previous = rework.orElseThrow().inputs()
               .filter(refs -> source.branches().testingBranch().filter(refs.targetBranch()::equals)
                   .isPresent()).orElseThrow(GitFailure.REWORK_INPUT_CHANGED::failure);
-          return Optional.of(git.rework(board, checkout, previous, source.commit()));
+          try (final Span ignored = execution.timer().measure(Phase.SYNC)) {
+            return Optional.of(git.rework(board, checkout, previous, source.commit()));
+          }
         }
       }
       return Optional.of(checkout);

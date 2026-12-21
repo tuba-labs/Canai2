@@ -42,6 +42,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -76,6 +77,7 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
@@ -100,6 +102,9 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -154,7 +159,16 @@ class InvestigationControllerTest {
       pending.add(run);
       return run;
     });
-    when(git.refresh(any(), any(), any())).thenReturn(FIRST, NEXT);
+    final AtomicInteger refreshes = new AtomicInteger();
+    when(git.refresh(any(), any(), any(), any())).thenAnswer(call -> {
+      final PreparationTimer timer = call.getArgument(3);
+      try (final Span ignored = timer.measure(Preparation.Phase.FETCH)) {
+        refreshes.incrementAndGet();
+      }
+      try (final Span ignored = timer.measure(Preparation.Phase.SYNC)) {
+        return refreshes.get() == 1 ? FIRST : NEXT;
+      }
+    });
     final String id = "board-" + UUID.randomUUID();
     final Path root = Files.createDirectories(runtime.resolve("boards").resolve(id));
     Files.createDirectory(root.resolve("checkout"));
@@ -720,6 +734,22 @@ class InvestigationControllerTest {
         .param("attachmentIds", file.toString()).param("revision", first.revision())
         .param("text", "follow up " + reference)).andExpect(status().isAccepted());
     final Conversation second = finished();
+    final Conversation reopened = room.read();
+    assertThat(reopened.turns()).extracting(turn ->
+        turn.attempt().preparation().orElseThrow().mode())
+        .containsExactly(Preparation.Mode.NEW_CHAT, Preparation.Mode.FOLLOW_UP);
+    assertThat(reopened.turns()).allSatisfy(turn ->
+        assertThat(turn.attempt().preparation().orElseThrow().milliseconds())
+            .containsKeys(Preparation.Phase.FETCH, Preparation.Phase.SYNC, Preparation.Phase.PROMPT,
+                Preparation.Phase.CAPACITY, Preparation.Phase.LAUNCH, Preparation.Phase.INVOCATION)
+            .doesNotContainKey(Preparation.Phase.MODEL_REQUEST));
+    assertThat(snapshot(view, reopened).history().getLast().attempts().getFirst().preparation()
+        .readings()).anyMatch(row -> row.label().equals("Total to first model request")
+            && row.duration().equals("Unavailable"));
+    mvc.perform(get("/r/" + board.id() + "/preparation")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("New chat")))
+        .andExpect(content().string(containsString("Follow-up")))
+        .andExpect(content().string(containsString("Harness capacity wait")));
     assertThat(snapshot(view, second).history().getLast().inputHtml())
         .contains("evidence.txt", "/files/" + file).doesNotContain(reference);
     assertThat(snapshot(view, second).history().getLast().html())
@@ -811,7 +841,7 @@ class InvestigationControllerTest {
       assertThat(run.request().prompt()).isEmpty();
       assertThat(run.request().choice()).isEqualTo(answer.lastAnswer().orElseThrow()
           .engine().orElseThrow());
-      verify(git, times(2)).refresh(any(), any(), any());
+      verify(git, times(2)).refresh(any(), any(), any(), any());
       run.request().progress().accept(new HarnessProgress(OptionalInt.empty(), "Compacting…"));
       final InvestigationView.Snapshot busy = snapshot(view, room.read());
       assertThat(busy.progress().message()).isEqualTo("Compacting…");
@@ -1161,6 +1191,12 @@ class InvestigationControllerTest {
     assertThat(invalid.lastAnswer()).isEmpty();
     assertThat(invalid.turns()).hasSize(1);
     assertThat(invalid.turns().getFirst().text()).isEqualTo("original");
+    assertThat(invalid.turns().getFirst().attempts()).hasSize(2).allSatisfy(attempt ->
+        assertThat(attempt.preparation().orElseThrow().milliseconds())
+            .containsKeys(Preparation.Phase.FETCH, Preparation.Phase.CAPACITY,
+                Preparation.Phase.INVOCATION));
+    assertThat(invalid.turns().getFirst().attempts()).extracting(ExchangeDbo::status)
+        .containsExactly(Status.STOPPED, Status.FAILED);
     assertThat(invalid.turns().getFirst().attempt().status()).isEqualTo(Status.FAILED);
     assertThat(room.await(-1, -1).preview().answer()).isEmpty();
   }

@@ -50,7 +50,7 @@ class UiDemoConfiguration {
   @Bean
   @Primary
   GitInvestigation demoInvestigation() {
-    return (path, remote, testing) -> "a5b462c0123456789abcdef0123456789abcdef0";
+    return (path, remote, testing, timer) -> "a5b462c0123456789abcdef0123456789abcdef0";
   }
 
   @Bean

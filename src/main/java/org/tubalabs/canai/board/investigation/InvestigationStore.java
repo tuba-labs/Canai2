@@ -24,6 +24,7 @@ import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation.File;
 
 /** Board listing reads message headers only. The application serializes writes per conversation. */
@@ -44,6 +45,18 @@ public final class InvestigationStore {
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
     messages = new InvestigationMessages(files, attachments, exchanges, receipts, attempts);
+  }
+
+  public List<Preparation> preparations() throws IOException {
+    final List<Preparation> timings = new ArrayList<>();
+    for (final Card card : list()) {
+      for (final TurnDbo turn : messages.list(card.item().id())) {
+        for (final ExchangeDbo attempt : exchanges.history(turn)) {
+          attempt.preparation().ifPresent(timings::add);
+        }
+      }
+    }
+    return List.copyOf(timings);
   }
 
   public InvestigationExchanges exchanges() {

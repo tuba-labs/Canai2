@@ -73,7 +73,7 @@ class BoardTicketWorkflow {
     final Optional<Checkout> checkout;
     synchronized (execution.store().dependencies()) {
       final DependencyGate.Snapshot snapshot =
-          dependencies.snapshot(execution.board(), execution.store());
+          dependencies.snapshot(execution.board(), execution.store()).measuring(execution.timer());
       if (!snapshot.check(expected).allowed()) {
         return;
       }
@@ -114,14 +114,14 @@ class BoardTicketWorkflow {
         final Optional<MicroMerge> micro =
             microImplementation.run(execution, board, checkout.orElseThrow());
         if (micro.isPresent()) {
-          integration.run(execution, board, micro);
+          integration.run(execution.preparation().next(execution), board, micro);
         }
         return;
       }
       implementation.run(execution, board, checkout.orElseThrow());
       if (execution.ticket().ready() && execution.ticket().ticketSubState()
           .filter(step -> step == STEPS.MERGING).isPresent()) {
-        integration.run(execution, board);
+        integration.run(execution.preparation().next(execution), board);
       }
     }
   }

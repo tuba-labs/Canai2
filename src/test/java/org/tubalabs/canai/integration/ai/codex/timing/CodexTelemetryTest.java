@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.integration.ai.RunTiming;
@@ -48,6 +49,8 @@ class CodexTelemetryTest {
       assertThat(send(client, metrics, metrics(1, 120))).isEqualTo(200);
       assertThat(send(client, metrics, metrics(1, 100))).isEqualTo(200);
       final RunTiming result = timing.snapshot(10000);
+      assertThat(timing.firstModelRequest()).contains(Instant.ofEpochMilli(start / 1000000));
+      assertThat(second.firstModelRequest()).isEmpty();
       assertThat(result.modelMs()).hasValue(380);
       assertThat(result.inferenceMs()).hasValue(220);
       assertThat(result.otherMs()).isEqualTo(9620);

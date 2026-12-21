@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -141,9 +143,12 @@ class TicketStageHooksIT {
         hookProblems(runtime));
     final Instant started = Instant.now();
 
-    assertThat(hooks.run(new TicketExecution(board, tickets, lease), TicketHook.BEGIN_DESIGN,
+    final TicketExecution execution = new TicketExecution(board, tickets, lease);
+    assertThat(hooks.run(execution, TicketHook.BEGIN_DESIGN,
         ticket.version(), checkout, PromptWork.empty())).isEqualTo(TicketStageHooks.Outcome.FAILED);
 
+    assertThat(execution.timer().snapshot("DESIGN", Optional.empty()).milliseconds()
+        .get(Phase.SETUP)).isGreaterThanOrEqualTo(1000);
     assertThat(Duration.between(started, Instant.now())).isGreaterThanOrEqualTo(Duration.ofSeconds(1))
         .isLessThan(Duration.ofSeconds(8));
     final Path log = runtime.path().resolve("runs/fixture").resolve(ticket.id().value())

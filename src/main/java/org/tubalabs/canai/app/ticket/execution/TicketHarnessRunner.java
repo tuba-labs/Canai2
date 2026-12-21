@@ -34,6 +34,8 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
@@ -58,7 +60,7 @@ public class TicketHarnessRunner {
     }
     return run(board, prompt, request, access, boards.checkoutDirectory(board),
         (response, failure, intervals) -> record.accept(response), (process, timeout) -> {},
-        updates, Optional.empty());
+        updates, Optional.empty(), Optional.empty());
   }
 
   PromptReply run(TicketExecution execution, RenderedPrompt prompt, TicketPromptRequestDbo request,
@@ -73,7 +75,7 @@ public class TicketHarnessRunner {
           (response, failure, intervals) -> {
             execution.record(response, failure.map(reason -> reason.diagnostic(attempt)), intervals);
             managed.ifPresent(TicketAgentTurn::recorded);
-          }, execution::track, update -> {}, managed);
+          }, execution::track, update -> {}, managed, Optional.of(execution));
       if (reply instanceof PromptReply.Implementation work) {
         video = work.report().flatMap(ImplementationReport::video);
       }
@@ -97,7 +99,7 @@ public class TicketHarnessRunner {
   TicketPromptResponseDbo classify(TicketExecution execution, TicketPromptRequestDbo request) {
     final Completion completion = invoke(execution.board(), request, Access.READ_ONLY,
         (response, failure, intervals) -> execution.record(response), execution::track,
-        () -> files.classification(request), Optional.empty());
+        () -> files.classification(request), Optional.empty(), Optional.of(execution));
     final HarnessResult result = completion.result();
     return new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
         result.response(), OffsetDateTime.now(ZoneOffset.UTC), result.usedEngine(), result.usage(),
@@ -111,7 +113,7 @@ public class TicketHarnessRunner {
   private PromptReply run(BoardBaseDbo board, RenderedPrompt prompt, TicketPromptRequestDbo request,
       Access access, Path workspace, Recorder record,
       BiConsumer<ProcessHandle, Duration> track, Consumer<HarnessProgress> updates,
-      Optional<TicketAgentTurn> managed) {
+      Optional<TicketAgentTurn> managed, Optional<TicketExecution> worker) {
     if ((access == Access.YOLO) != (request.type() == PromptType.YOLO_EXECUTE)) {
       throw new AgentException("Unrestricted access requires a YOLO execution request.");
     }
@@ -122,7 +124,7 @@ public class TicketHarnessRunner {
       throw new AgentException("This step requires a read-only harness.");
     }
     final Completion completion = invoke(board, request, access, record, track,
-        () -> files.prepare(board, request, workspace, access, updates), managed);
+        () -> files.prepare(board, request, workspace, access, updates), managed, worker);
     final HarnessResult result = completion.result();
     final Optional<RunMeasurement> measurement = completion.measurement();
     final String message = prompt.type() == PromptType.REPAIR
@@ -142,7 +144,7 @@ public class TicketHarnessRunner {
 
   private Completion invoke(BoardBaseDbo board, TicketPromptRequestDbo request, Access access,
       Recorder record, BiConsumer<ProcessHandle, Duration> track, Supplier<HarnessRequest> prepare,
-      Optional<TicketAgentTurn> managed) {
+      Optional<TicketAgentTurn> managed, Optional<TicketExecution> worker) {
     final HarnessResult result;
     Optional<RunMeasurement> measurement = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
@@ -166,7 +168,11 @@ public class TicketHarnessRunner {
         final Duration limit = harness.runTimeout();
         timeout = request.type() == PromptType.TICKET_CLASSIFICATION && limit.toSeconds() >= 30
             ? Duration.ofSeconds(30) : limit;
-        final HarnessRequest invocation = prepare.get();
+        final HarnessRequest invocation;
+        try (final Span ignored = worker.map(value -> value.timer().measure(Phase.PROMPT))
+            .orElse(() -> {})) {
+          invocation = prepare.get().toBuilder().timer(worker.map(TicketExecution::timer)).build();
+        }
         final Duration budget = timeout;
         run = runs.start(harness, invocation, board, request, timeout,
             managed.map(turn -> turn.start(invocation, budget)));
@@ -178,6 +184,7 @@ public class TicketHarnessRunner {
         if (process.isPresent()) {
           track.accept(process.orElseThrow(), timeout);
         }
+        worker.ifPresent(value -> value.preparation().record(value, request, Optional.of(run)));
         if (run instanceof AgentObservation observation) {
           remote = observation;
           result = observation.collect();
@@ -192,8 +199,12 @@ public class TicketHarnessRunner {
       } finally {
         progress.stop(board.id(), request, run);
         measurement = RunMeasurement.read(run);
+        worker.ifPresent(value -> value.preparation().record(value, request, Optional.of(run)));
       }
     } catch (final AgentException e) {
+      if (phase != HarnessFailure.RUN) {
+        worker.ifPresent(value -> value.preparation().record(value, request, Optional.empty()));
+      }
       if (!Thread.currentThread().isInterrupted()) {
         if (remote != null && remote.launchFailed()) {
           phase = HarnessFailure.START;

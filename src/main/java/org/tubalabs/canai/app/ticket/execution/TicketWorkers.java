@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,8 +22,10 @@ import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 
 @RequiredArgsConstructor
@@ -190,7 +193,7 @@ class TicketWorkers {
       if (execution.lease().agent().isPresent()) {
         workflow.recover(execution, candidate.ticket());
       } else {
-        workflow.run(execution, candidate.ticket());
+        runClaimed(execution, candidate);
       }
       if (!Thread.currentThread().isInterrupted()) {
         release(execution, candidate);
@@ -200,6 +203,39 @@ class TicketWorkers {
     } catch (final IOException | RuntimeException e) {
       if (!Thread.currentThread().isInterrupted()) {
         log.warn("Ticket work stopped for {} on {}", execution.id(), candidate.board().id(), e);
+      }
+    }
+  }
+
+  private void runClaimed(TicketExecution execution, TicketWorkCandidate candidate)
+      throws IOException {
+    TicketExecution.checkInterrupted();
+    execution.timer().scheduled();
+    final boolean queued = candidate.ticket().ready();
+    if (queued) {
+      execution.owned(() -> {
+        final TicketDbo ticket = execution.ticket();
+        if (ticket.version() == candidate.ticket().version()) {
+          execution.store().timeLog().record(ticket, Phase.WORKING,
+              execution.lease().heartbeat().atOffset(ZoneOffset.UTC));
+        }
+        return null;
+      });
+    }
+    try {
+      workflow.run(execution, candidate.ticket());
+    } finally {
+      final String step = candidate.repair() ? "REPAIR" : candidate.ticket().ticketSubState()
+          .orElseGet(() -> TicketWorkEligibility.initialStep(candidate.ticket())).name();
+      execution.preparation().partial(execution, step);
+      if (queued && !Thread.currentThread().isInterrupted()) {
+        execution.owned(() -> {
+          final TicketDbo ticket = execution.ticket();
+          if (ticket.version() == candidate.ticket().version() && ticket.ready()) {
+            execution.store().timeLog().record(ticket, Phase.QUEUED);
+          }
+          return null;
+        });
       }
     }
   }

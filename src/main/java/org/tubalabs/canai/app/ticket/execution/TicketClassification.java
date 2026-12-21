@@ -15,6 +15,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -35,21 +37,26 @@ class TicketClassification {
       return;
     }
     try {
-      final MemoryService catalog = memories.forBoard(execution.board());
-      final List<String> names = catalog.listCategories();
-      if (names.isEmpty()) {
-        return;
+      final MemoryService catalog;
+      final RenderedPrompt prompt;
+      final Optional<TicketPromptRequestDbo> request;
+      try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
+        catalog = memories.forBoard(execution.board());
+        final List<String> names = catalog.listCategories();
+        if (names.isEmpty()) {
+          return;
+        }
+        prompt = prompts.forBoard(execution.board()).render(
+            PromptType.TICKET_CLASSIFICATION,
+            new PromptInput.Classification(ticket.id(), implementation, names));
+        final Optional<EngineChoice> engine = settings.loadTicketDefaults(execution.board())
+            .suggestedClassificationEngine().filter(choice -> choice.harness() != null);
+        if (engine.isEmpty()) {
+          return;
+        }
+        request = execution.owned(() ->
+            begin(execution, ticket, prompt, engine.orElseThrow()));
       }
-      final RenderedPrompt prompt = prompts.forBoard(execution.board()).render(
-          PromptType.TICKET_CLASSIFICATION,
-          new PromptInput.Classification(ticket.id(), implementation, names));
-      final Optional<EngineChoice> engine = settings.loadTicketDefaults(execution.board())
-          .suggestedClassificationEngine().filter(choice -> choice.harness() != null);
-      if (engine.isEmpty()) {
-        return;
-      }
-      final Optional<TicketPromptRequestDbo> request = execution.owned(() ->
-          begin(execution, ticket, prompt, engine.orElseThrow()));
       if (request.isPresent()) {
         final TicketPromptResponseDbo response = runner.classify(execution, request.orElseThrow());
         final List<String> selected = selected(prompt, response);

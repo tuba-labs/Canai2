@@ -25,6 +25,8 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
@@ -134,7 +136,7 @@ public class HarnessRunManager {
       if (!harness.supportsCompaction()) {
         throw new AgentException("The selected engine cannot compact context.");
       }
-      return harness.start(request);
+      return invoke(harness, request);
     }
     if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
       return startRun(harness, request);
@@ -157,7 +159,12 @@ public class HarnessRunManager {
   }
 
   private HarnessRun startRun(Harness harness, HarnessRequest request) {
-    return observe(() -> harness.start(request));
+    return observe(() -> invoke(harness, request));
+  }
+
+  private static HarnessRun invoke(Harness harness, HarnessRequest request) {
+    return request.timer().map(timer -> timer.launch(harness, request))
+        .orElseGet(() -> harness.start(request));
   }
 
   public HarnessRun observe(Supplier<HarnessRun> start) {
@@ -173,7 +180,10 @@ public class HarnessRunManager {
     if (request.access() != Access.READ_ONLY) {
       return launch.get();
     }
-    acquire();
+    try (final Span ignored = request.timer().map(timer -> timer.measure(Phase.CAPACITY))
+        .orElse(() -> {})) {
+      acquire();
+    }
     try {
       final HarnessRun run = launch.get();
       // Cancellation can return before the process stops. Count it until completion.
