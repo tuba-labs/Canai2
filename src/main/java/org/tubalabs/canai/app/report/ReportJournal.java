@@ -23,11 +23,13 @@ final class ReportJournal {
   private final Path root;
   private final RepositoryFiles files;
   private final ReportGoals goals;
+  private final BlogReceipts receipts;
 
   ReportJournal(Path checkout, BoardBaseDbo board) throws IOException {
     root = directory(checkout, board);
     files = new RepositoryFiles(root.getParent());
     goals = new ReportGoals(files);
+    receipts = new BlogReceipts(root, files);
   }
 
   static Path directory(Path checkout, BoardBaseDbo board) {
@@ -81,9 +83,7 @@ final class ReportJournal {
   }
 
   Optional<PublicationDbo> publication(TicketId ticket) throws IOException {
-    final Path path = root.resolve("published").resolve(ticket + ".yml");
-    return files.regular(path)
-        ? Optional.of(TicketYaml.read(files, path, PublicationDbo.class)) : Optional.empty();
+    return receipts.publication(ticket);
   }
 
   List<PublicationDbo> published() throws IOException {
@@ -94,6 +94,10 @@ final class ReportJournal {
       }
     }
     return List.copyOf(articles);
+  }
+
+  BlogReceipts receipts() {
+    return receipts;
   }
 
   void confirm(PublicationDbo article, ReportPublished event) throws IOException {

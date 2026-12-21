@@ -16,13 +16,23 @@ record DeliveryDbo(UUID id, String board, UUID destination, UUID route, UUID con
                    long created, State state, int attempts, long due,
                    Optional<String> parent, boolean replacement, Optional<String> remoteId,
                    Optional<Issue> issue, Optional<DeliveryFeedback> feedback,
-                   Optional<String> advice, Optional<String> threadRoot) {
+                   Optional<String> advice, Optional<String> threadRoot,
+                   Optional<TicketId> alertTicket, Optional<String> channel,
+                   Optional<String> leadId, Optional<Long> updated) {
 
   DeliveryDbo {
+    alertTicket = alertTicket == null ? Optional.empty() : alertTicket;
+    channel = channel == null ? Optional.empty() : channel;
+    leadId = leadId == null ? Optional.empty() : leadId;
+    updated = updated == null ? Optional.empty() : updated;
     threadRoot = threadRoot == null ? Optional.empty() : threadRoot;
     advice = advice == null ? Optional.empty() : advice;
     issue = issue == null ? Optional.empty() : issue;
     feedback = feedback == null ? Optional.empty() : feedback;
+  }
+
+  Optional<TicketId> ticket() {
+    return article.or(() -> alertTicket);
   }
 
   enum State {

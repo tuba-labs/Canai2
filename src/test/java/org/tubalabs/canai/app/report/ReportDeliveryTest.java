@@ -648,6 +648,8 @@ class ReportDeliveryTest {
     ticket = submit(ticket, "Public filter");
     fail = true;
     assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    final BlogReceipts log = new BlogReceipts(store.checkout(), BOARD);
+    assertThat(log.history(ticket.id())).isEmpty();
     replay.drain(BOARD, events::add);
     assertThat(events).isEmpty();
     confirmedRemotely = true;
@@ -662,6 +664,13 @@ class ReportDeliveryTest {
     new ReportOutbox(boards).drain(BOARD, recovered::add);
     replay.drain(BOARD, recovered::add);
     assertThat(recovered).containsExactlyElementsOf(events).hasSize(2);
+    final List<BlogReceiptDbo> receipts = log.history(ticket.id());
+    assertThat(receipts).extracting(BlogReceiptDbo::revision)
+        .containsExactlyInAnyOrder(1, 2);
+    assertThat(receipts).allSatisfy(receipt -> {
+      assertThat(receipt.article()).contains(URL);
+      assertThat(receipt.body()).contains("Public filter").doesNotContain("private");
+    });
     assertThat(recovered.getFirst().title()).isEqualTo("Better <filters>");
     assertThat(recovered.getFirst().excerpt()).isEqualTo("Public filter");
     assertThat(recovered.getFirst().screenshot()).contains(URL.resolve(ticket.id() + "-1-0.png"));

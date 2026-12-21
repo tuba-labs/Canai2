@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -15,6 +17,7 @@ import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.Conversation;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
@@ -26,6 +29,7 @@ final class DeliveryRepository {
   private final Map<UUID, DeliveryDbo> pending = new HashMap<>();
   private final Map<Conversation, DeliveryDbo> parents = new HashMap<>();
   private final Map<TestKey, DeliveryDbo> tests = new HashMap<>();
+  private final Map<TicketKey, Set<UUID>> history = new HashMap<>();
   private boolean loaded;
 
   @EventListener(OwnershipAcquired.class)
@@ -34,6 +38,7 @@ final class DeliveryRepository {
     pending.clear();
     parents.clear();
     tests.clear();
+    history.clear();
   }
 
   private Path directory() {
@@ -82,13 +87,18 @@ final class DeliveryRepository {
   }
 
   synchronized void save(DeliveryDbo row) throws IOException {
-    yaml.save(directory().resolve(row.id() + ".yml"), row);
+    final DeliveryDbo saved = row.toBuilder().updated(Optional.of(System.currentTimeMillis()))
+        .build();
+    yaml.save(directory().resolve(saved.id() + ".yml"), saved);
     if (loaded) {
-      index(row);
+      index(saved);
     }
   }
 
   private void index(DeliveryDbo row) {
+    row.ticket().ifPresent(ticket -> history
+        .computeIfAbsent(new TicketKey(row.board(), ticket), ignored -> new HashSet<>())
+        .add(row.id()));
     if (row.complete()) {
       pending.remove(row.id());
     } else {
@@ -117,6 +127,19 @@ final class DeliveryRepository {
   synchronized Optional<DeliveryDbo> test(String board, UUID destination) throws IOException {
     load();
     return Optional.ofNullable(tests.get(new TestKey(board, destination)));
+  }
+
+  synchronized Set<UUID> ids(String board, TicketId ticket) throws IOException {
+    load();
+    return Set.copyOf(history.getOrDefault(new TicketKey(board, ticket), Set.of()));
+  }
+
+  DeliveryDbo read(UUID id) throws IOException {
+    return yaml.load(directory().resolve(id + ".yml"), DeliveryDbo.class)
+        .orElseThrow(() -> new IOException("Missing delivery."));
+  }
+
+  private record TicketKey(String board, TicketId ticket) {
   }
 
   private record TestKey(String board, UUID destination) {
