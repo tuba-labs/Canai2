@@ -23,21 +23,19 @@ import org.tubalabs.canai.integration.notification.matrix.session.MatrixDevicePr
 
 /** A single Canai submission. Send through the room endpoint without enqueuing an SDK message. */
 internal class RoomNotification(
-  private val profile: MatrixDeviceProfile, private val id: UUID, body: String,
-  private val parent: String?, private val png: ByteArray?
+  private val profile: MatrixDeviceProfile, private val id: UUID, private val body: String,
+  private val parent: String?, private val png: ByteArray?, private val fallback: String
 ) {
   private val transaction = profile.transaction(id, parent.orEmpty())
   private val reply = parent?.let { RelatesTo.Reply(RelatesTo.ReplyTo(EventId(it))) }
-  private val caption = Text(body, relatesTo = reply)
   val hasImage = png != null
 
   suspend fun content(api: MatrixApiClient, encrypted: Boolean): MessageEventContent {
-    if (png == null) return caption
+    if (png == null) return Text(fallback, relatesTo = reply)
     return try {
-      RoomImage(profile, png).upload(api, caption, encrypted)
-    } catch (failure: Refused) {
-      // Media uploads may be disabled or limited. Keep the public image links in the text.
-      caption
+      RoomImage(profile, png).upload(api, Text(body, relatesTo = reply), encrypted)
+    } catch (_: Refused) {
+      Text(fallback, relatesTo = reply)
     }
   }
 

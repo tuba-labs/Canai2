@@ -252,9 +252,9 @@ fields blank to retain access. To change manual rooms, provide the full route ag
 Each destination has its own subscriptions and article history.
 
 Announcements show a short description, title, status and any available
-YouTube link. Screenshots appear together in one captioned image with
-links to the originals. If the preview is unavailable or the room refuses
-media, use those links. In encrypted rooms the image is encrypted before
+YouTube link. Screenshots appear together in one captioned image.
+If the preview is unavailable or the room refuses media, the announcement
+includes links to the originals instead. In encrypted rooms the image is encrypted before
 upload. Open the reply for the report and article link. Significant updates reply to
 the original event. A confirmed missing or redacted original starts a new
 conversation. Access errors keep delivery pending. Operational alerts and

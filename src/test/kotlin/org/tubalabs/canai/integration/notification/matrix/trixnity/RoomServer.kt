@@ -34,6 +34,7 @@ class RoomServer : AutoCloseable {
   val shares = mutableListOf<String>()
   val posts = mutableListOf<String>()
   val uploads = mutableListOf<ByteArray>()
+  var refuseUpload = false
   val queries = mutableListOf<String>()
   val accepted = linkedMapOf<String, String>()
   var loseReply = false
@@ -57,6 +58,7 @@ class RoomServer : AutoCloseable {
     if (path == "/proxy/chat/_matrix/media/v3/upload") {
       check(request.headers[HttpHeaders.Authorization] == "Bearer fixture-token")
       uploads.add(request.body.toByteArray())
+      if (refuseUpload) return@MockEngine respond("{}", HttpStatusCode.Forbidden, headers)
       return@MockEngine respond("""{"content_uri":"mxc://chat.test/preview"}""",
         HttpStatusCode.OK, headers)
     }

@@ -18,10 +18,10 @@ class TrixnityRooms(private val clients: TrixnityClients) {
 
   fun send(
     profile: MatrixDeviceProfile, transaction: UUID, body: String, parent: String?,
-    trustAllDevices: Boolean, png: ByteArray?
+    trustAllDevices: Boolean, png: ByteArray?, fallback: String
   ): Result {
     val message = try {
-      RoomNotification(profile, transaction, body, parent, png)
+      RoomNotification(profile, transaction, body, parent, png, fallback)
     } catch (failure: MatrixDeviceException) {
       throw failure
     } catch (_: IOException) {

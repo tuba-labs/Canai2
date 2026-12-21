@@ -9,8 +9,11 @@ import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 interface MatrixClient {
   Response submit(Request request);
 
+  record Preview(BlogPost post, String fallback) {
+  }
+
   record Request(MatrixAddress destination, UUID transaction, String body, Optional<String> parent,
-                 Optional<Path> directory, boolean trustAllDevices, Optional<BlogPost> preview) {
+                 Optional<Path> directory, boolean trustAllDevices, Optional<Preview> preview) {
     @Override
     public String toString() {
       return "[private Matrix request]";
