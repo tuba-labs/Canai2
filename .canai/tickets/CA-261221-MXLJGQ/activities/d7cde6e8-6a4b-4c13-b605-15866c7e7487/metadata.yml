@@ -1,0 +1,10 @@
+ticketId: "CA-261221-MXLJGQ"
+id: "d7cde6e8-6a4b-4c13-b605-15866c7e7487"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6f06e714-8dbd-45ae-b36b-e975e7c2dfe0"
+interval:
+  startMs: 0
+  endMs: 7109
+  activity: "OTHER"
+  source: "UNREPORTED"

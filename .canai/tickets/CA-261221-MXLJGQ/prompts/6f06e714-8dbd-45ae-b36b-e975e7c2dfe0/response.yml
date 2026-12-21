@@ -1,0 +1,20 @@
+ticketId: "CA-261221-MXLJGQ"
+id: "6f06e714-8dbd-45ae-b36b-e975e7c2dfe0"
+successfullyCalled: true
+timestamp: "2026-12-21T19:50:37.1848868Z"
+tokenUse:
+  inputTokens: 988829
+  cachedInputTokens: 953476
+  outputTokens: 4988
+sessionId: "01a29a23-0089-7971-9715-587883784781"
+timing:
+  elapsedMs: 322395
+  testMs: 0
+  commandMs: 104104
+  modelMs: 193054
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.86373440"

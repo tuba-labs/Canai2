@@ -1,9 +1,8 @@
 id: "CA-261221-MXLJGQ"
-version: 2
+version: 4
 title: "Use icon for sound on / sound of / sound unavailable"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-21T19:06:09.3726865Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"
