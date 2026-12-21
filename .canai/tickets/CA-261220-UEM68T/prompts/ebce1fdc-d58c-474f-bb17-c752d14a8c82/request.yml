@@ -1,0 +1,9 @@
+ticketId: "CA-261220-UEM68T"
+id: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-21T03:26:41.9683972Z"
+contextRevision: "43278bb33d1ad3af340e7e2091a21142e4acdf91"

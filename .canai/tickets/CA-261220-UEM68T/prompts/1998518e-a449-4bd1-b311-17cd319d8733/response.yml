@@ -1,0 +1,18 @@
+ticketId: "CA-261220-UEM68T"
+id: "1998518e-a449-4bd1-b311-17cd319d8733"
+successfullyCalled: true
+timestamp: "2026-12-21T03:26:41.6284937Z"
+tokenUse:
+  inputTokens: 5793
+  cachedInputTokens: 0
+  outputTokens: 12
+timing:
+  elapsedMs: 2348
+  testMs: 0
+  commandMs: 0
+  modelMs: 711
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00058530"

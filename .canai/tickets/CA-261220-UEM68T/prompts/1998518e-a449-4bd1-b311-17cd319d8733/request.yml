@@ -1,0 +1,9 @@
+ticketId: "CA-261220-UEM68T"
+id: "1998518e-a449-4bd1-b311-17cd319d8733"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T03:26:39.1998524Z"
