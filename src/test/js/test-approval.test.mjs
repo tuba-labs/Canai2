@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupTestApproval } from "../../main/resources/static/test-approval.js";
+import { setupBoardActions } from "../../main/resources/static/board-actions.js";
 
 function ticket(value, unapproved, replacements = 0) {
   return { name: "selected", checked: true, value,
+    matches() { return this.checked && !this.disabled && !this.filtered; },
     dataset: { unapproved, replacements, revision: "snapshot" } };
 }
 
-function approval(checks, mutate) {
+function approval(checks, mutate, id = "approve-tests") {
   const buttons = ["all", "unanswered", "cancel", "done"].map(value => ({ value, focus() {} }));
   const status = { after(node) { this.bar = node; } };
   const progress = { hidden: false, setAttribute(name, value) { this[name] = value; } };
@@ -15,7 +16,7 @@ function approval(checks, mutate) {
   const nodes = { "h2": {}, "[role=status]": status, '[value="done"]': buttons[3],
     ul: { append(item) { issues.push(item.textContent); } } };
   const dialog = {
-    ownerDocument: { createElement: tag => tag === "progress" ? progress : {} },
+    ownerDocument: { defaultView: new EventTarget(), createElement: tag => tag === "progress" ? progress : {} },
     addEventListener(type, handler) { this[type + "Handler"] = handler; },
     querySelector: name => nodes[name],
     querySelectorAll: () => buttons,
@@ -23,23 +24,26 @@ function approval(checks, mutate) {
     close() { this.open = false; this.closeHandler(); }
   };
   const board = { addEventListener(type, handler) { this[type] = handler; }, querySelector: () => dialog };
-  setupTestApproval(board, mutate);
+  setupBoardActions(board, mutate);
   const elements = Object.assign(checks, { ticketToken: { value: "token" } });
-  const form = { id: "approve-tests", action: "/approve", elements };
+  const form = { id, getAttribute: () => "/submit", elements };
   const submit = (event = {}) => board.submit({ target: form, preventDefault() {}, ...event });
   const click = value => dialog.clickHandler({ target: { closest: () => buttons.find(b => b.value === value) } });
   return { submit, click, dialog, status, progress, issues,
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
 
-test("statistics submits to its own action without opening approval", () => {
+test("statistics shows indeterminate progress and submits to its own action", () => {
   const view = approval([ticket("first:1", 2)], () => assert.fail("unexpected approval"));
   let stopped = false;
   view.submit({ submitter: { value: "statistics" },
     preventDefault() { assert.fail("statistics blocked"); },
     stopPropagation() { stopped = true; } });
   assert.ok(stopped);
-  assert.ok(!view.dialog.open);
+  assert.ok(view.dialog.open);
+  assert.equal(view.status.bar, view.progress);
+  assert.equal(view.progress.value, undefined);
+  assert.deepEqual(view.visible(), ["done"]);
 });
 
 test("empty, complete and cancelled selections send no approval", async () => {
@@ -141,3 +145,39 @@ test("unanswered only never authorizes replacements or retries interrupted write
   assert.match(view.status.textContent, /Check the board/);
   assert.deepEqual(view.visible(), ["done"]);
 });
+
+for (const [id, value, outcome] of [
+  ["todo-actions", "READY", "marked ready"],
+  ["todo-actions", "UNREADY", "marked unready"],
+  ["todo-actions", "DELETE", "deleted"],
+  ["investigation-actions", "", "archived"],
+  ["investigation-actions", "TRASH", "trashed"]
+]) {
+  test("streams one request for visible checked items when " + outcome, async () => {
+    const checks = [ticket("first:2"), ticket("second:4"), { ...ticket("hidden:1"), filtered: true },
+      { ...ticket("working:1"), disabled: true }, { ...ticket("other:3"), checked: false }];
+    const requests = [];
+    const result = { total: 2, succeeded: 1, issues: ["Skipped 1"] };
+    const view = approval(checks, (url, options) => {
+      requests.push({ url, ...options });
+      return new Response(JSON.stringify({ type: "result", result }) + "\n",
+        { headers: { "Content-Type": "application/x-ndjson" } });
+    }, id);
+    const submitter = { value, hasAttribute: () => value === "TRASH", formAction: "/trash" };
+    view.submit({ submitter, defaultPrevented: true });
+    assert.equal(requests.length, 0);
+    view.submit({ submitter });
+    view.submit({ submitter });
+    assert.equal(requests.length, 1);
+    const { url, body, headers } = requests[0];
+    assert.equal(url, value === "TRASH" ? "/trash" : "/submit");
+    assert.equal(headers.Accept, "application/x-ndjson");
+    assert.equal(body.get("action"), id === "todo-actions" ? value : null);
+    assert.deepEqual(body.getAll("selected"), ["first:2", "second:4"]);
+    assert.equal(view.progress.value, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(view.progress.value, 100);
+    assert.deepEqual(view.issues, result.issues);
+    assert.equal(view.status.textContent, "2 of 2 processed. 1 " + outcome + ".");
+  });
+}

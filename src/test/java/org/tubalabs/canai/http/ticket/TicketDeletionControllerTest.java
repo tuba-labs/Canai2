@@ -132,6 +132,31 @@ class TicketDeletionControllerTest {
   }
 
   @Test
+  void streamsProgressForEachDistinctTodoAndReportsSkippedTickets() throws Exception {
+    final String board = "todo-progress";
+    final TicketGitRepoStorage store = store(board);
+    final TicketDbo current = draft(store, false, "");
+    final TicketDbo stale = draft(store, false, "");
+    final MvcResult page = mvc.perform(get(boardUrl(board))).andReturn();
+    when(refs.find(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+    for (final String action : new String[]{"READY", "UNREADY", "DELETE"}) {
+      final String selected = current.id() + ":" + store.metadata(current.id()).version();
+      final String stream = mvc.perform(todo(page, board, action)
+          .param("selected", stale.id() + ":2", selected, selected)
+          .accept("application/x-ndjson")).andExpect(status().isOk())
+          .andExpect(content().contentTypeCompatibleWith("application/x-ndjson"))
+          .andReturn().getResponse().getContentAsString(UTF_8);
+      assertThat(stream).containsSubsequence("\"progress\":0", "0 of 2 processed",
+          "\"progress\":50", "1 of 2 processed", "\"type\":\"result\"", "\"total\":2",
+          "\"succeeded\":1", stale.id() + " skipped");
+      if (!action.equals("DELETE")) {
+        assertThat(store.metadata(current.id()).ready()).isEqualTo(action.equals("READY"));
+      }
+    }
+    assertThat(store.tickets().listActive()).containsExactly(stale.metadata());
+  }
+
+  @Test
   void validatesTheWholeSelectionBeforeDeletingAndReportsIndividualBlockers() throws Exception {
     final String board = "todo-delete";
     final TicketGitRepoStorage store = store(board);

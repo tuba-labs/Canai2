@@ -806,6 +806,26 @@ class InvestigationControllerTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"archive", "trash"})
+  void streamsInvestigationProgressAndReturnsOnlySuccessfullyTrashedIds(String action,
+      @Autowired MockMvc mvc) throws Exception {
+    final Conversation current = room.read();
+    final String path = "/r/" + board.id() + "/investigations/" + action;
+    final String stream = body(mvc.perform(post(path).session(session).param("ticketToken", token)
+        .param("selected", UUID.randomUUID() + ":gone", selection(current), selection(current))
+        .accept("application/x-ndjson")).andExpect(status().isOk()).andReturn());
+    assertThat(stream).containsSubsequence("\"progress\":0", "0 of 2 processed",
+        "\"progress\":50", "1 of 2 processed", "\"type\":\"result\"", "\"total\":2",
+        "\"succeeded\":1", "Skipped 1");
+    if (action.equals("trash")) {
+      assertThat(stream).contains("\"trashed\":[\"" + current.header().id() + "\"]");
+    } else {
+      assertThat(stream).contains("\"trashed\":[]");
+      assertThat(room.read().header().archived()).isTrue();
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"archive", "trash"})
   void skipsChangedRunningAndMissingInvestigationsWithoutBlockingOthers(String action,
       @Autowired MockMvc mvc, @Autowired InvestigationManager manager) throws Exception {
     final InvestigationRoom changed = manager.room(board, manager.create(board, "Before").id());

@@ -1,6 +1,6 @@
 import { restarting, observeRestart, mutate, MutationBlocked } from "./restart.js";
 import { connectionDiagnostics } from "./connection-diagnostics.js";
-import { setupTestApproval } from "./test-approval.js";
+import { setupBoardActions } from "./board-actions.js";
 import { setupRunningToggle } from "./board-layout.js";
 import { updateProgressTitles } from "./board-progress.js";
 import { setupWhip } from "./board-whip.js";
@@ -15,7 +15,7 @@ updateProgressTitles(board);
 const applyRunningVisibility = setupRunningToggle(board);
 const refreshWhip = setupWhip(board);
 const applyTicketFilter = setupTicketFilter(board, setupTicketSelection(board));
-setupTestApproval(board, mutate);
+setupBoardActions(board, mutate);
 const column = investigationColumn(board);
 column.render(board);
 const notifyChanges = boardNotifications(board, setupSounds());

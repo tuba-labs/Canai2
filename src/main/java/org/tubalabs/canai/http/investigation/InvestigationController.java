@@ -1,11 +1,11 @@
 package org.tubalabs.canai.http.investigation;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.Principal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -52,7 +54,9 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.http.BoardBatchResponse;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.investigation.InvestigationBatch.Action;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -67,6 +71,7 @@ class InvestigationController {
   private final InvestigationManager investigations;
   private final InvestigationAccess access;
   private final InvestigationStream stream;
+  private final BoardBatchResponse batches;
   private final LegacyStreams legacy = new LegacyStreams();
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
@@ -102,57 +107,18 @@ class InvestigationController {
 
   @PostMapping("/archive")
   String archiveSelected(@ModelAttribute("board") BoardBaseDbo board,
-      @RequestParam(defaultValue = "") List<String> selected, RedirectAttributes redirect) {
-    return applySelection(board, selected, SelectionAction.ARCHIVE, redirect);
+      @RequestParam(defaultValue = "") List<String> selected, @RequestHeader HttpHeaders headers,
+      HttpServletResponse response, RedirectAttributes redirect) {
+    final InvestigationBatch batch = new InvestigationBatch(board, access, selected, Action.ARCHIVE);
+    return batches.send(headers, response, redirect, batch::run);
   }
 
   @PostMapping("/trash")
   String trashSelected(@ModelAttribute("board") BoardBaseDbo board,
-      @RequestParam(defaultValue = "") List<String> selected, RedirectAttributes redirect) {
-    return applySelection(board, selected, SelectionAction.TRASH, redirect);
-  }
-
-  private enum SelectionAction {
-    ARCHIVE, TRASH
-  }
-
-  private String applySelection(BoardBaseDbo board, List<String> selected, SelectionAction action,
-      RedirectAttributes redirect) {
-    final List<UUID> trashed = new ArrayList<>();
-    final String verb = action == SelectionAction.TRASH ? "trash" : "archive";
-    int skipped = 0;
-    int failed = 0;
-    for (final InvestigationSelection check : InvestigationSelection.parse(selected)) {
-      try {
-        final InvestigationRoom room = access.room(board, check.id());
-        if (action == SelectionAction.TRASH) {
-          room.trash(check.revision());
-          trashed.add(check.id());
-        } else {
-          room.archive(check.revision());
-        }
-      } catch (final InvestigationConflict | NoSuchElementException e) {
-        skipped++;
-      } catch (final IOException e) {
-        log.error("Could not {} investigation {} on board {}", verb, check.id(), board.id(), e);
-        failed++;
-      }
-    }
-    if (!trashed.isEmpty()) {
-      redirect.addFlashAttribute("trashedInvestigations", trashed);
-    }
-    if (skipped + failed > 0) {
-      final String changed = skipped == 0 ? "" : "Skipped " + skipped
-          + " changed, running or missing " + noun(skipped) + ". ";
-      final String unavailable = failed == 0 ? "" : "Could not " + verb + " " + failed
-          + " " + noun(failed) + ". Check the application log.";
-      redirect.addFlashAttribute("ticketActionError", (changed + unavailable).strip());
-    }
-    return "redirect:/r/{id}/";
-  }
-
-  private static String noun(int count) {
-    return count == 1 ? "investigation" : "investigations";
+      @RequestParam(defaultValue = "") List<String> selected, @RequestHeader HttpHeaders headers,
+      HttpServletResponse response, RedirectAttributes redirect) {
+    final InvestigationBatch batch = new InvestigationBatch(board, access, selected, Action.TRASH);
+    return batches.send(headers, response, redirect, batch::run);
   }
 
   @GetMapping("/{key}")
