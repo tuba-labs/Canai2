@@ -1,0 +1,9 @@
+ticketId: "CA-261221-UJ4FXS"
+id: "edc9d87f-f05b-42a5-a66c-c7824c789ab2"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-21T01:48:00.8660902Z"
+contextRevision: "814cb00bc686d5aac8712db6990c8f29fa99efd9"

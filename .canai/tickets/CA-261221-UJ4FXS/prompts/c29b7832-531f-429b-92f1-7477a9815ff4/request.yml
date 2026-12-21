@@ -1,0 +1,9 @@
+ticketId: "CA-261221-UJ4FXS"
+id: "c29b7832-531f-429b-92f1-7477a9815ff4"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T01:47:58.4096824Z"
