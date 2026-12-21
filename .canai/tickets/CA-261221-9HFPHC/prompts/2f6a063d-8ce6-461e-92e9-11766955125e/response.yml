@@ -1,0 +1,20 @@
+ticketId: "CA-261221-9HFPHC"
+id: "2f6a063d-8ce6-461e-92e9-11766955125e"
+successfullyCalled: true
+timestamp: "2026-12-21T14:28:52.4654834Z"
+tokenUse:
+  inputTokens: 5562993
+  cachedInputTokens: 5456488
+  outputTokens: 16309
+sessionId: "01a298f2-08f7-7d42-a32c-0b3ff9351542"
+timing:
+  elapsedMs: 1004154
+  testMs: 471021
+  commandMs: 14368
+  modelMs: 463735
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.68699520"

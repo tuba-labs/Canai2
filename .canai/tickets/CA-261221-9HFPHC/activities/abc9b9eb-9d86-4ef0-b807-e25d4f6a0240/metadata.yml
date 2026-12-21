@@ -1,0 +1,10 @@
+ticketId: "CA-261221-9HFPHC"
+id: "abc9b9eb-9d86-4ef0-b807-e25d4f6a0240"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2f6a063d-8ce6-461e-92e9-11766955125e"
+interval:
+  startMs: 87030
+  endMs: 94821
+  activity: "PLANNING"
+  source: "REPORTED"
