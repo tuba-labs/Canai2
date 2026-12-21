@@ -1639,7 +1639,7 @@ details.dependency-review { margin-block: .6rem; }
 .dream-history article { padding-inline-start: 1rem; border-inline-start: 2px solid var(--line); }
 .dream-history article:target { border-inline-start-color: var(--green); scroll-margin: 5rem; }
 .dream-history article h3 { margin-block: .4rem; font-size: 1rem; }
-.dream-history .knowledge-sources, .dream-history form { margin-block: .65rem; }
+.dream-history .knowledge-sources, .dream-history .knowledge-review-actions { margin-block: .65rem; }
 .dream-history .knowledge-sources { display: block; }
 .dream-history .knowledge-review-actions { justify-content: flex-start; }
 #dreaming input[type=checkbox] { width: 1.1rem; margin: 0; accent-color: var(--green); }
