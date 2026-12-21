@@ -6,12 +6,14 @@
 <main class="settings-page knowledge-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <h1>Knowledge</h1>
-  <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${!advice and tab != 'categories' and tab != 'merges'}">
+  <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${tab == 'entries' or tab == 'proposals' or tab == 'history'}">
     <nav class="settings-tabs knowledge-tabs" aria-label="Knowledge">
       <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
          th:attr="aria-current=${products ? 'page' : null}">Product knowledge</a>
       <a th:href="@{/r/{id}/knowledge/lessons(id=${board.id})}"
          th:attr="aria-current=${advice ? 'page' : null}">Lessons</a>
+      <a th:href="@{/r/{id}/knowledge/skills(id=${board.id})}"
+         th:attr="aria-current=${tab == 'skills' ? 'page' : null}">Skills</a>
       <a th:href="@{/r/{id}/knowledge/categories(id=${board.id})}"
          th:attr="aria-current=${tab == 'categories' ? 'page' : null}">Category instructions</a>
       <a th:href="@{/r/{id}/knowledge/merges(id=${board.id})}"
@@ -88,6 +90,9 @@
         <th:block th:case="'lessons'">
           <section th:replace="~{fragments/lessons :: library}"></section>
         </th:block>
+        <th:block th:case="'skills'">
+          <section th:replace="~{fragments/skills :: library}"></section>
+        </th:block>
         <th:block th:case="'merges'">
           <section th:replace="~{fragments/category-merges :: reviews}"></section>
         </th:block>
@@ -99,5 +104,6 @@
   </div>
 </main>
 <script type="module" th:src="@{/knowledge-editor.js}"></script>
+<script type="module" th:if="${tab == 'skills'}" th:src="@{/skill-editor.js}"></script>
 </body>
 </html>

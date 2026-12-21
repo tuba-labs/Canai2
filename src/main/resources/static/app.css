@@ -1538,6 +1538,33 @@ details.dependency-review { margin-block: .6rem; }
 .knowledge-editor .settings-control { width: 100%; }
 .knowledge-value { padding-block: .37rem; overflow-wrap: anywhere; }
 .knowledge-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.skill-toolbar { justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.knowledge-list small { display: block; font-weight: 400; color: var(--muted); }
+#skill-instructions, .skill-comparison pre {
+  font: .9rem/1.5 ui-monospace, Consolas, monospace;
+  tab-size: 2;
+}
+#skill-review {
+  width: min(72rem, 94vw);
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+#skill-review::backdrop { background: var(--backdrop); }
+.skill-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  max-height: 55vh;
+  overflow: auto;
+  margin-bottom: 1rem;
+}
+.skill-comparison section { flex: 1 1 22rem; min-width: 0; }
+.skill-comparison h3 { margin: .4rem 0; font-size: .95rem; }
+.skill-comparison pre { margin: 0; padding: .75rem; background: var(--paper); }
+.skill-comparison [data-after] { background: var(--selected); }
 .dream-history { overflow-wrap: anywhere; }
 .dream-history article { padding-inline-start: 1rem; border-inline-start: 2px solid var(--line); }
 .dream-history article:target { border-inline-start-color: var(--green); scroll-margin: 5rem; }
