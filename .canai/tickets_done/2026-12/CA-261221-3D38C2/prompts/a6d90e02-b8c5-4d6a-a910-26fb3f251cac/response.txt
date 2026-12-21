@@ -1,0 +1,105 @@
+{
+  "examined": "Verified all ten due entries against testing 7a0ac0aa and board 1425f64d. Compared all 92 knowledge entries at revision 70f67991 and inspected 49 recorded Product knowledge reviews. Examined the nine originating tickets, their goals, saved prompts, replies and failure records, plus related integration and migration tickets. All nine originating tickets remain in TEST without recorded human test responses. The completed-ticket list was empty. No previous testing checkpoint was supplied, so I inspected the latest merge and relevant changes since the entries’ source revisions. Matrix connection validation, advice fallback, conversation ownership, historical reply contracts, deployment scheduling, paged evidence selection and Dreaming approval protections remain supported. Found one possible product regression, six outdated Lessons and one recurring integration practice. Static review only. No builds, tests, edits or external services.",
+  "checked": [
+    "8631c3e1-2b03-32ef-a802-ef0d87bce68c",
+    "8c77fb6d-90eb-34de-8f96-2525d3bdd0a4",
+    "8d9da9fd-e4df-3d49-a8a6-c449e1af8b78",
+    "90d7abc0-9aac-3a7b-90b8-a29f9a9bfc6f",
+    "99ba7cae-88f7-315d-8bce-91989a61ba83",
+    "99c250ac-8e28-3aed-86e7-3a434ccdecee",
+    "9dc026f6-cb02-3e31-9fbf-ad236eaec6e8",
+    "9ee62e91-650e-3c92-96ae-3787e2ca0211",
+    "a3920537-ab5a-3bbb-97e0-8673761f3345",
+    "aee0b916-c395-3f41-8c7b-10c9f8939842"
+  ],
+  "tickets": [],
+  "findings": [
+    {
+      "action": "REGRESSION",
+      "kind": "PRODUCT",
+      "target": "9dc026f6-cb02-3e31-9fbf-ad236eaec6e8",
+      "summary": "Retry can invoke AI again when confirmation fails after an implementation has published successfully.",
+      "category": "",
+      "content": "",
+      "citation": "src/main/java/org/tubalabs/canai/app/ticket/execution/TestingHandoff.java",
+      "evidence": "CA-261221-UJ4FXS explicitly requires recovery without another AI invocation when testing already contains the verified result. Review 11c77bb8-dfdb-3a03-87b3-1d40e5f85a30 accepted this requirement on 2026-12-21. The later CA-261221-2J87N9 workflow stages the validated implementation reply without changing its step in TestingHandoff.java lines 51–66, then requests confirmation at lines 77–78. TicketPublication.java lines 68–73 records confirmation failures. PublicationRetry.java lines 19–26 restrict direct recovery to MERGING. TicketStepHistory.java lines 34–40 excludes saved replies whenever a retry exists, and TicketStepAttempts.java lines 77–116 can consequently launch another harness invocation. BoardTicketEngineTest.java lines 4075–4141 covers direct retries of separate merge exchanges. Lines 505–536 cover successful in-turn publication. Neither scenario exercises an explicit retry after failed handoff confirmation of an already published implementation.",
+      "reason": "The new publication workflow appears to bypass the approved direct-retry guarantee. Investigate a successful publish followed by a transient confirmation failure and explicit Retry. Check that the saved validated reply completes handoff without another AI invocation or push. Runtime reproduction remains unverified."
+    },
+    {
+      "action": "UPDATE",
+      "kind": "LESSON",
+      "target": "9ee62e91-650e-3c92-96ae-3787e2ca0211",
+      "summary": "Report the launcher's actual console log directory across deployment handovers.",
+      "category": "workflow",
+      "content": "Pass the directory used for stdout and stderr redirection to Canai through canai.console-log-directory. The managed launcher starts each standby with its release directory and restores the previous running instance if handover fails. Keep application console logs, optional Spring file logging and harness run logs distinct. Reinstall existing launcher copies after changing startup arguments. Verify the displayed directory against app.log and app-errors.log in the deployment fixture, including after ownership changes.",
+      "citation": "scripts/canai-process.ps1",
+      "evidence": "Lines 128–145 use the same release directory for the startup property and both redirected files. scripts/restart-test.ps1 lines 140–161 resume the previous owner during recovery. The earlier implementation at 8819d4f6 relaunched the old JAR into a separate rollback directory. CA-261219-9CZ9WW replaced that mechanism. deployment-drain.ps1 lines 125–131 checks the displayed directory and both files, and lines 251–286 exercise recovery.",
+      "reason": "The original explanation describes a retired rollback mechanism. The launcher remains authoritative for console destinations."
+    },
+    {
+      "action": "UPDATE",
+      "kind": "LESSON",
+      "target": "a3920537-ab5a-3bbb-97e0-8673761f3345",
+      "summary": "Keep lane controls consistent while distinguishing the two primary creation actions.",
+      "category": "Board layout",
+      "content": "Reuse lane-icon for icon-only board actions. Keep resting backgrounds transparent and preserve the clickable area, accessible label, keyboard focus and disabled state. Secondary actions use currentColor outline SVGs with consistent strokes and rounded ends. Create Ticket and New investigation use lane-create for a larger shared accent. Preserve the filled ticket silhouette with its cutout plus and the outlined investigation symbol. Check light and dark themes, hover, focus, selection menus and adjacent controls at their rendered sizes.",
+      "citation": "src/main/resources/templates/fragments/tickets.html",
+      "evidence": "Lines 25–33 render Create Ticket as a filled currentColor silhouette. board/index.html lines 165–172 render the accented investigation outline. app.css lines 749–769 distinguish the larger lane-create SVGs from secondary icons while retaining shared control dimensions. CA-261221-253G45 explicitly requested greater prominence for these actions. Its saved browser verification reports both theme and keyboard checks.",
+      "reason": "The earlier universal outline recommendation would undo the intentional creation-action distinction introduced after CA-261221-Z78VRB."
+    },
+    {
+      "action": "UPDATE",
+      "kind": "LESSON",
+      "target": "c12cb81b-c740-339d-a0d4-7b220d8e172c",
+      "summary": "Check board icon meanings together with their accessible labels and supporting evidence.",
+      "category": "Board layout",
+      "content": "Review adjacent board actions and status indicators before choosing an icon. Give distinct actions recognizable silhouettes without relying on color or background. Reserve the rocket for Release Candidate. The circled checkmark in Manual test communicates coverage of the current merge. Check its accessible label and tooltip in both configurations. Managed boards show Deployed when the confirmed running revision includes the merge. Other boards show Hook succeeded when the recorded hook revision includes it. Verify that queued work alone cannot produce a deployment confirmation.",
+      "citation": "src/main/resources/templates/fragments/tickets.html",
+      "evidence": "Lines 52–60 retain the Release Candidate rocket. Lines 194–208 use the circled checkmark with separate Deployed and Hook succeeded labels and explanations. ManualTestHookCoverage.java lines 82–109 select and validate the corresponding evidence. ManualTestHookCoverageTest.java lines 40–62 covers managed revisions, later tickets and queued hooks. CA-261221-7P62V6 introduced this distinction.",
+      "reason": "The existing Lesson reserves the checkmark exclusively for hook success. The managed deployment UI now uses it for confirmed deployment coverage as well."
+    },
+    {
+      "action": "UPDATE",
+      "kind": "LESSON",
+      "target": "dc6c0cda-cd0c-3b96-90a5-3632a2eedeeb",
+      "summary": "Validate live Matrix recipient signatures independently of cached device inventory.",
+      "category": "workflow",
+      "content": "Use the live device-key response for each recipient check. Verify the account and device identifiers, supported algorithms, signing and identity key identifiers, and device signature before accepting a recipient. Keep the saved inventory for review. Test a valid device followed by an invalid signature for the same account and device ID, including after reopening the sender. Exercise changed fingerprints, malformed keys, missing devices and duplicated identity keys. Confirm that failed checks prevent key sharing and room delivery under each supported device acceptance mode.",
+      "citation": "src/main/kotlin/org/tubalabs/canai/integration/notification/matrix/trixnity/RecipientQuery.kt",
+      "evidence": "Lines 39–68 read and recheck live device maps. Lines 78–101 validate device identity, algorithms, key identifiers and signatures. Recipients.kt lines 12–13 and 59–71 separate review inventory from delivery authorization. MatrixRoomTest.java lines 197–217 exercise changed and invalid keys. CA-261220-ULE5HE removed the legacy Node helper and its SDK lookup tests.",
+      "reason": "The current Lesson depends on a removed Node SDK and its cache API. Live recipient validation remains independently useful alongside sender initialization and complete key-sharing checks."
+    },
+    {
+      "action": "UPDATE",
+      "kind": "LESSON",
+      "target": "3b2ea701-c422-3632-adc5-fe87839873f5",
+      "summary": "Verify Matrix device checkpoints against independent identity and room protection receipts.",
+      "category": "workflow",
+      "content": "Keep the device binding and identity receipt outside the device-state directory. For Trixnity, verify ownership and the receipt-selected encrypted checkpoint before initialization. Check its digest and both public keys. Publish the next checkpoint before advancing the receipt. A failed read must stop initialization without silently selecting an older slot or creating a replacement identity. Test corrupted checkpoints, missing bindings or receipts, loss of the whole state directory and incompatible legacy stores. Preserve room encryption observations independently at homeserver and room scope so another sender with earlier plaintext permission cannot downgrade delivery.",
+      "citation": "src/main/java/org/tubalabs/canai/integration/notification/matrix/session/MatrixCheckpoint.java",
+      "evidence": "Lines 21–56 validate the receipt and selected checkpoint. Lines 60–80 verify identity and publish alternating checkpoints before saving the receipt. MatrixDeviceFiles.java lines 40–49 and 133–151 enforce independent bindings and reject incompatible state. MatrixDeviceStorageTest.java lines 208–235 and 265–311 exercise incompatible stores, corruption, receipt loss and directory loss. docs/matrix-jvm.md lines 24–41 describes the current storage model.",
+      "reason": "The active Lesson still describes SQLite initialization and native SQLite file handles. The JVM migration replaced that storage mechanism while retaining the independent identity and encryption safeguards."
+    },
+    {
+      "action": "UPDATE",
+      "kind": "LESSON",
+      "target": "5f089baf-8c07-379f-a7ba-6223bc4ed9e4",
+      "summary": "Distinguish interactive Codex progress, workflow activity and transient reactions.",
+      "category": "workflow",
+      "content": "Numeric-only progress updates feed polling. A two-field progress and message report supplies an interactive HarnessProgress callback, including an explicit null percentage. Workflow reports carry activity with optional status and whip fields. A progress, message and whip report represents workflow activity with the message as its factual status. Keep status and reactions transient and scoped to the active attempt. Identify successive reactions independently even when their text and percentage match. Test malformed reactions, numeric-only updates, unchanged activity with changed status and changed activity at the same percentage. Timestamp activity changes on receipt and partition overlapping test, command and resource waits once.",
+      "citation": "src/main/java/org/tubalabs/canai/integration/ai/codex/CodexProgress.java",
+      "evidence": "Lines 47–70 route activity and whip reports separately, assign reaction sequence numbers and support the paired message form. Lines 88–106 restrict interactive messages to two fields. CodexProgressTest.java lines 91–152 covers unchanged percentages, repeated reactions, malformed reactions and numeric-only updates. TimingIntervalsTest.java lines 46–77 covers exclusive waits and activity overlays.",
+      "reason": "CA-261220-PP5KBM added a second report shape containing progress and message. The previous Lesson can lead callers to expect an interactive callback for a workflow reaction."
+    },
+    {
+      "action": "CREATE",
+      "kind": "LESSON",
+      "summary": "Trace changed APIs and workflow contracts into cleanly merged callers and test fixtures.",
+      "category": "workflow",
+      "content": "When testing advances, compare intervening changes with the ticket’s changed interfaces and workflow boundaries. Search both directions for new callers, mocks, fixtures, schema versions and lifecycle assumptions, including files Git merged cleanly. For Java changes, compile the combined production and test sources and exercise the affected workflows. Check saved reply compatibility and handoff evidence when parallel changes touch the same operation. During implementation integration, correct affected files within the authorized scope and preserve existing assertions. Follow the narrower permissions of historical merge prompts when applicable.",
+      "citation": "src/test/java/org/tubalabs/canai/app/ticket/execution/BoardTicketEngineTest.java",
+      "evidence": "Lines 540–583 exercise a conflict resolution that also requires a fixture correction while preserving unrelated work. Four pinned board failure records show this recurring problem. CA-261219-EWJULH missed a compaction caller after an invocation API moved. CA-261219-9CZ9WW exposed a standby initialization violation outside the conflict list. CA-261220-ULE5HE retained incompatible Matrix login mocks. CA-261221-2J87N9 combined independently assigned implementation-v10 schemas and initially bypassed goal evidence. src/main/resources/prompts/shared/testing.md lines 15–22 now permits affected implementation corrections and requires review of clean merges.",
+      "reason": "Four independent integrations failed because textual conflict resolution missed interacting code or test assumptions. The existing schema and ownership Lessons cover individual cases. This practice addresses the recurring integration failure across features."
+    }
+  ]
+}
