@@ -1,0 +1,1 @@
+An independently advanced testing branch triggers the existing merge and verification workflow against the updated target without overwriting newer changes.

@@ -1,0 +1,1 @@
+Retrying publication with unchanged, valid merge inputs publishes the exact saved commit without another AI invocation or merge commit.
