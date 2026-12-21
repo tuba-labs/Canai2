@@ -26,6 +26,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
+import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -62,8 +63,7 @@ class BoardSettingsController {
   @PostMapping("/appearance")
   ModelAndView saveAppearance(@PathVariable String id,
       @RequestParam(defaultValue = "") String settingsToken,
-      @RequestParam(defaultValue = "") String background,
-      @RequestParam(defaultValue = "false") boolean themeBackground,
+      @RequestParam(defaultValue = "") String theme,
       @RequestParam(defaultValue = "false") boolean removeImage,
       @RequestParam(required = false) MultipartFile tabImage,
       HttpSession session, RedirectAttributes redirect) throws IOException {
@@ -75,7 +75,7 @@ class BoardSettingsController {
           && !tabImage.getOriginalFilename().isEmpty()) {
         throw new IllegalArgumentException("Choose a non-empty tab image.");
       }
-      appearance.save(board, themeBackground ? "" : background, removeImage, input);
+      appearance.save(board, BoardTheme.parse(theme), removeImage, input);
     } catch (final IllegalArgumentException e) {
       return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (final IOException e) {
@@ -208,6 +208,7 @@ class BoardSettingsController {
       throws IOException {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
+        .addObject("boardThemes", BoardTheme.values())
         .addObject("yolo", settings.yolo(board))
         .addObject("dream", settings.dreaming(board))
         .addObject("zone", ZoneId.systemDefault().getId())

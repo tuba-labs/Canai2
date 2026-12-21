@@ -75,6 +75,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
@@ -177,7 +178,27 @@ class BoardSettingsControllerTest {
   }
 
   @Test
-  void appearanceIsLocalToOneBoardAndCanBeReset(@Autowired MockMvc mvc) throws Exception {
+  void savesEachNamedThemeAndRestoresTheSelection(@Autowired MockMvc mvc) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    registerBoard();
+    final MvcResult page = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk()).andReturn();
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).doesNotContain("board-background", "themeBackground", "Use theme default");
+    assertThat(html.split("name=\"theme\"", -1)).hasSize(11);
+    for (final BoardTheme theme : BoardTheme.values()) {
+      assertThat(html).contains(">" + theme.getLabel() + "<");
+      mvc.perform(submit(page, BOARD_SETTINGS + "/appearance").param("theme", theme.name()))
+          .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
+      mvc.perform(get("/r/team/")).andExpect(status().isOk())
+          .andExpect(content().string(containsString("data-palette=\"" + theme + "\"")));
+      final String saved = mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk()).andReturn()
+          .getResponse().getContentAsString();
+      assertThat(saved).containsPattern("name=\"theme\"[^>]*value=\"" + theme + "\"[^>]*checked");
+    }
+  }
+
+  @Test
+  void themeAndTabImageAreIndependentAndLocalToOneBoard(@Autowired MockMvc mvc) throws Exception {
     when(startup.ready()).thenReturn(true);
     registerBoard();
     final Path root = runtime.resolve("boards/atlas");
@@ -186,6 +207,9 @@ class BoardSettingsControllerTest {
     Files.writeString(root.resolve("settings.yml"), "id: atlas\nname: Atlas\ngitPath: git\n");
     final String path = "/r/atlas/settings";
     final String save = path + "/appearance";
+    final MvcResult team = mvc.perform(get(BOARD_SETTINGS)).andReturn();
+    mvc.perform(submit(team, BOARD_SETTINGS + "/appearance").param("theme", "HAPPY"))
+        .andExpect(redirectedUrl(BOARD_SETTINGS + "#appearance"));
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
     final String token = (String) page.getModelAndView().getModel().get("settingsToken");
@@ -198,34 +222,48 @@ class BoardSettingsControllerTest {
     }
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     ImageIO.write(image, "png", bytes);
-    mvc.perform(multipart(save).file("tabImage", bytes.toByteArray()).session(session)
-            .param("settingsToken", token).param("background", "#b5d9ee"))
+    mvc.perform(submit(page, save).param("theme", "HIGH_TIDE"))
         .andExpect(redirectedUrl(path + "#appearance"));
-    mvc.perform(submit(page, save).param("background", "#ffffff;display:none"))
-        .andExpect(status().isBadRequest());
+    mvc.perform(multipart(save).file("tabImage", bytes.toByteArray()).session(session)
+            .param("settingsToken", token).param("theme", "HIGH_TIDE"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    final Path file = root.resolve("appearance.yml");
+    final String original = Files.readString(file);
+    mvc.perform(submit(page, save).param("theme", "UNSUPPORTED").param("removeImage", "on"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Choose a listed board theme.")))
+        .andExpect(content().string(containsString("data-active-tab=\"appearance\"")));
     mvc.perform(multipart(save).file("tabImage", new byte[] {1, 2, 3}).session(session)
-            .param("settingsToken", token).param("background", "#000000"))
+            .param("settingsToken", token).param("theme", "INCOGNITO"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("data-active-tab=\"appearance\"")));
+    assertThat(Files.readString(file)).isEqualTo(original);
     final String board = mvc.perform(get("/r/atlas/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(board).contains("--board-background:#b5d9ee", "rel=\"icon\" type=\"image/png\"")
+    assertThat(board).contains("data-palette=\"HIGH_TIDE\"", "rel=\"icon\" type=\"image/png\"")
         .containsOnlyOnce("href=\"data:image/png;base64,")
         .containsOnlyOnce("src=\"data:image/png;base64,");
+    bytes.reset();
+    ImageIO.write(new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB), "png", bytes);
+    mvc.perform(multipart(save).file("tabImage", bytes.toByteArray()).session(session)
+            .param("settingsToken", token).param("theme", "HIGH_TIDE"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    final String replacement = Files.readString(file);
+    assertThat(replacement).isNotEqualTo(original).contains("HIGH_TIDE");
+    mvc.perform(submit(page, save).param("theme", "MYSTERIOUS"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    assertThat(Files.readString(file)).isEqualTo(replacement.replace("HIGH_TIDE", "MYSTERIOUS"));
+    mvc.perform(get("/r/atlas/"))
+        .andExpect(content().string(containsString("data-palette=\"MYSTERIOUS\"")))
+        .andExpect(content().string(containsString("rel=\"icon\" type=\"image/png\"")));
     final String other = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(other).contains("src=\"data:image/png;base64,",
-            "rel=\"icon\" type=\"image/svg+xml\"")
-        .doesNotContain("--board-background:");
-    mvc.perform(submit(page, save).param("themeBackground", "on").param("background", "#123456"))
+        "rel=\"icon\" type=\"image/svg+xml\"", "data-palette=\"HAPPY\"");
+    mvc.perform(submit(page, save).param("removeImage", "on").param("theme", "MYSTERIOUS"))
         .andExpect(redirectedUrl(path + "#appearance"));
     mvc.perform(get("/r/atlas/"))
-        .andExpect(content().string(not(containsString("--board-background:"))))
-        .andExpect(content().string(containsString("rel=\"icon\" type=\"image/png\"")));
-    mvc.perform(submit(page, save).param("removeImage", "on").param("background", "#ffcc00"))
-        .andExpect(redirectedUrl(path + "#appearance"));
-    mvc.perform(get("/r/atlas/"))
-        .andExpect(content().string(containsString("--board-background:#ffcc00")))
+        .andExpect(content().string(containsString("data-palette=\"MYSTERIOUS\"")))
         .andExpect(content().string(not(containsString("data:image/png;base64,"))));
   }
 
