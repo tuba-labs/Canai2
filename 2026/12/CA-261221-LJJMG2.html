@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Organize Board settings into searchable tabs and simplify cache configuration</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T10:12:12.050873500Z">21 Dec 2026 · 10:12 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Organize Board settings into searchable tabs and simplify cache configuration</h1>
     <div class="meta">
@@ -102,6 +103,71 @@
           <li>
             <span>Existing board configuration containing retired interval fields and recovery overrides loads successfully. Retained cache values and unrelated preferences survive subsequent saves and application restarts.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:58.677530800Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Board settings displays General, Board defaults, Publishing &amp; notifications, Prompt templates, Stage hooks and Caching as six consistently styled tabs, without redundant header navigation buttons.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ticket defaults, Board layout and Suggested engines appear together under Board defaults. General retains repository, branch, MCP and Product knowledge controls.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Every Board settings tab matches the ticket editor&#39;s 1200px maximum page width and centered alignment on desktop, remains usable on narrow screens and preserves full-width global navigation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing direct links, keyboard navigation, browser history, save actions and validation errors open the appropriate tab. Saving one section preserves unrelated settings.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Typing a case-insensitive search such as &#39;branch&#39;, &#39;engine&#39; or &#39;hook&#39; identifies matching settings across tabs. An unmatched query shows an empty state, and clearing the filter restores the complete view without changing entered values or submitting forms.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Recovery timeout is editable only in App settings. Boards with previously saved recovery overrides use the application value, including the 300-second fallback when unset.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Caching exposes the five retained cache lifetimes and one shared Background status checks field. Each displays its unit and defaults to 3600 seconds. No individual board refresh interval controls remain.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Clearing a cache field restores its default. Zero, negative, fractional and overflowing values produce visible validation errors without changing saved settings.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Passive Codex MCP and manual test hook status inspections use the shared interval. Changing it affects subsequent checks, while explicit MCP checks and newly recorded hook results remain promptly available.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Creating, editing, commenting on, archiving and reopening tickets updates subsequent display snapshots immediately. Managed Git updates refresh affected data without waiting for cache expiry.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>After initial loading, unchanged active and archived ticket trees are no longer repeatedly scanned at the former five-second and five-minute intervals. Expiry of the ticket cache lifetime reloads both indexes, including externally changed content with unchanged file timestamps.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Initial archive loading still starts promptly. Failed or stalled refreshes produce meaningful warnings and recover without waiting through an entire normal cache lifetime. Healthy caches do not produce premature warnings.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The board continues polling every five seconds, and live worker activity, dependency decisions and actual hook execution remain responsive independently of the background status setting.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing board configuration containing retired interval fields and recovery overrides loads successfully. Retained cache values and unrelated preferences survive subsequent saves and application restarts.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
