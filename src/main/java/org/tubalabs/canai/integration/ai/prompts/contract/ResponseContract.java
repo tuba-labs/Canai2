@@ -92,6 +92,7 @@ public final class ResponseContract {
         case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;
         case CATEGORY_DISCOVERY -> PromptReply.Discovery.class;
+        case INSTRUCTION_DRAFT -> PromptReply.Instructions.class;
         case CLASSIFICATION -> PromptReply.Classification.class;
         case INVESTIGATION -> PromptReply.Answer.class;
         case INVESTIGATION_INTERVIEW -> PromptReply.Interview.class;

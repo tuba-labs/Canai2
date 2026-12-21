@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<details th:fragment="assistant" id="instruction-assistant" hidden
+         th:attr="data-url=@{/r/{id}/knowledge/instructions(id=${board.id})}">
+  <summary>Ask AI</summary>
+  <div class="settings-row">
+    <label class="settings-label" for="instruction-request">Request</label>
+    <div class="settings-control">
+      <textarea id="instruction-request" rows="2" aria-describedby="instruction-context"
+                placeholder="Describe the instructions or what you want to improve"></textarea>
+      <p class="settings-note" id="instruction-context">
+        The design engine receives this request, the current
+        <span th:text="${tab == 'skills' ? 'skill name and description' : 'category name'}"></span>,
+        your draft and any Lessons you select.
+      </p>
+    </div>
+  </div>
+  <div class="settings-row">
+    <span class="settings-label">Lessons</span>
+    <details class="settings-control" id="instruction-lessons">
+      <summary>Choose supporting advice <span class="settings-note" data-count>(optional)</span></summary>
+      <input type="search" aria-label="Filter Lessons" placeholder="Filter by summary or category" hidden>
+      <p class="settings-note" role="status"></p>
+      <div class="instruction-options"></div>
+    </details>
+  </div>
+  <div class="instruction-actions">
+    <p role="status" class="settings-note" data-feedback></p>
+    <button type="button" class="secondary-action" data-ask>Get suggestion</button>
+  </div>
+  <section data-comparison hidden aria-label="Compare instructions">
+    <div class="skill-comparison" tabindex="0">
+      <section><h3>Original draft</h3><pre data-before></pre></section>
+      <section><h3>AI suggestion</h3><pre data-after></pre></section>
+    </div>
+    <div class="instruction-actions">
+      <p class="settings-note">Accepting updates the editor only. Save separately.</p>
+      <button type="button" class="secondary-action" data-discard>Discard</button>
+      <button type="button" class="primary-action" data-accept>Accept into draft</button>
+    </div>
+  </section>
+</details>
+</body>
+</html>

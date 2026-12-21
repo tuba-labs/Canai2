@@ -40,6 +40,7 @@ descriptions:
   categoryInstructions: Optional Markdown guidance grouped by selected category. Separate from ${fullTicket}. Expands to empty text when no instructions apply.
   categoryText: The proposed category name to check against the board’s catalog.
   categoryEvidence: Category names, instructions, usage counts and sample entries and ticket titles.
+  instructionDraft: Editor type, category or skill name, skill description if applicable, unsaved Markdown, request and selected Lessons as JSON.
   entryText: The current result text in the Product knowledge review.
   maxFactCharacters: Inclusive maximum number of Unicode code points in a fact on this board.
   comments: The ticket’s comments with each author, age and ticket state when posted.
@@ -100,6 +101,7 @@ example:
       markdown: "Check **keyboard navigation** after restoring the filter."
   categoryText: User interface
   categoryEvidence: '[{"category":"Interface","ticketCount":3,"ticketTitles":["Align toolbar"]}]'
+  instructionDraft: '{"editor":"CATEGORY","name":"Interface","markdown":"","request":"Cover keyboard navigation.","lessons":[]}'
   entryText: Keep active board filters when the page refreshes so operators can monitor one queue.
   maxFactCharacters: 199
   comments:

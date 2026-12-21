@@ -7,6 +7,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 public enum PromptType {
   TICKET_REWRITE,
   FACT_REWRITE,
+  INSTRUCTION_DRAFT,
   DREAMING,
   INVESTIGATION,
   INVESTIGATION_INTERVIEW,
@@ -72,7 +73,7 @@ public enum PromptType {
   public Operation operation() {
     return switch (this) {
       case IMPLEMENTATION, IMPLEMENTATION_RESUME -> Operation.IMPLEMENTATION;
-      case TICKET_CLASSIFICATION, CATEGORY_DISCOVERY -> Operation.TEXT_ONLY;
+      case TICKET_CLASSIFICATION, CATEGORY_DISCOVERY, INSTRUCTION_DRAFT -> Operation.TEXT_ONLY;
       case YOLO_PLAN -> Operation.YOLO_PLAN;
       default -> Operation.PROMPT;
     };

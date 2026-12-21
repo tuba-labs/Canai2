@@ -32,6 +32,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition instructionDraftPrompt() {
+    return new PromptDefinition(PromptType.INSTRUCTION_DRAFT, ReplyKind.INSTRUCTION_DRAFT);
+  }
+
+  @Bean
   PromptDefinition investigationPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION);
   }

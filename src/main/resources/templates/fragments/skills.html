@@ -68,6 +68,7 @@
           <p class="settings-note" id="skill-instructions-help">Write the steps and how to verify the result in Markdown.</p>
         </div>
       </div>
+      <details th:replace="~{fragments/instruction-assistant :: assistant}"></details>
       <p class="board-form-error" role="alert" hidden></p>
       <div class="settings-actions">
         <a target="_blank" rel="noopener" th:href="${selected == null} ? ${skillsUrl}
