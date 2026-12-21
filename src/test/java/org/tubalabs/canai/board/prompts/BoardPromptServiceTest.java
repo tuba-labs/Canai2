@@ -112,11 +112,12 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       settings = settings.toBuilder().showWhip(true).build();
       final RenderedPrompt enabled = prompts.render(type, input);
       assertThat(enabled.text()).contains("\"progress\":55", "\"status\":", "factual status",
-          "\"whip\"", "medieval servant", "same work", "about once per minute");
+          "\"whip\"", "tired worker", "C&C Generals", "same work", "about once per minute")
+          .doesNotContain("medieval servant", "my lord");
       settings = settings.toBuilder().showWhip(false).build();
       final RenderedPrompt disabled = prompts.render(type, input);
       assertThat(disabled.text()).contains("\"progress\":55", "factual status")
-          .doesNotContain("whip", "medieval servant", "humorous");
+          .doesNotContain("whip", "tired worker", "humorous");
       assertThat(disabled.contract().schema()).isEqualTo(enabled.contract().schema());
     }
   }

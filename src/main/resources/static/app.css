@@ -770,6 +770,16 @@ h1 {
 [data-whip-mode] [data-board-card]:not(:has([data-whip])) * { cursor: not-allowed; }
 [data-whip-mode] .ticket-card:has([data-whip]):hover { border-color: var(--focus-ring); }
 .board-running .ticket-card { position: relative; }
+.whip-strike {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 6;
+  pointer-events: none;
+  width: 500px;
+  height: 320px;
+  transform-origin: 60px 260px;
+  filter: drop-shadow(0 3px 3px #21120740);
+}
 .whip-bubble {
   position: absolute;
   z-index: 5;
