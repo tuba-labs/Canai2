@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Make the missing MCP configuration warning clearer in Board settings</title>
@@ -12,10 +12,11 @@
 <nav><a href="index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-20T23:03:31.447153Z">20 Dec 2026 · 23:03 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Make the missing MCP configuration warning clearer in Board settings</h1>
     <div class="meta">
@@ -68,6 +69,43 @@
           <li>
             <span>The revised status remains readable on desktop and narrow screens without overlapping or overflowing adjacent controls.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:15.630812100Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>When the repository MCP configuration is missing, Board settings explicitly identifies what is missing.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The missing configuration warning explains that independently launched Codex sessions use this configuration and that Canai-managed runs and ticket processing remain unaffected.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Whenever a revision is available, its first ten characters appear separately with the label &#39;Checked commit&#39;.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When no revision is available, no empty commit label or previous revision remains visible.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Checking the status again updates the displayed state and commit correctly, while preserving any diagnostic messages.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing installation and refresh actions retain their behavior and availability rules.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The revised status remains readable on desktop and narrow screens without overlapping or overflowing adjacent controls.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
