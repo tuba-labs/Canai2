@@ -1,0 +1,21 @@
+id: "CA-261221-C7RYYH"
+version: 3
+title: "Verify Testable goals during implementation with independent AI and human\
+  \ results"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+created: "2026-12-21T01:27:20.6928293Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,1 @@
+Reimplementation produces fresh AI results. Earlier evidence remains accessible in history and cannot appear as current after relevant goal or implementation changes.

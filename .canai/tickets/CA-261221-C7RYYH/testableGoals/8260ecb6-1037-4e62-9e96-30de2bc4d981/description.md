@@ -1,0 +1,1 @@
+A confirmed failure that remains after attempted repairs pauses the ticket in Needs input before merging, displays failed goals first and explains the attempted repairs.
