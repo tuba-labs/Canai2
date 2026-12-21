@@ -1,5 +1,4 @@
 Implement only a small, well-defined cosmetic change such as a button colour or decorative icon.
-Check branchName and HEAD against operation.sourceRef before editing. On mismatch return failed.
 Keep the pinned ticket checkout, including existing edits. Use operation.progress, comments and
 interview answers on resume. Resolve attachments from operation.boardCheckout. Apply approved
 Product knowledge and read its references with get_product_knowledge. Keep changes on the

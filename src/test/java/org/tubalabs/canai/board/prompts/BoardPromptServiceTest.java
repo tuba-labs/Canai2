@@ -181,6 +181,25 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void implementationPromptsLeaveCheckoutValidationToCanai() throws IOException {
+    final PromptWork work = PromptWork.builder().sourceRef(Optional.of("a".repeat(40)))
+        .targetRef(Optional.of("b".repeat(40))).build();
+    final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
+    for (final PromptType type : List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+      final String text = prompts.render(type, input).text();
+      assertThat(text).doesNotContain("HEAD", "operation.sourceRef", "Check branchName",
+              "Check the prepared ticket branch")
+          .contains("checkout Canai validated", "resolve conflicts", "merge base to target",
+              "Verify the combined result", "refresh_testing", "publish_testing",
+              "ADVANCED", "After a lost acknowledgement", "Never change branches");
+    }
+    assertThat(prompts.render(PromptType.IMPLEMENTATION_RESUME, input).text())
+        .contains("operation.reason", "Resolve all conflicts", "Run the failing checks again",
+            "Leave the pending merge for Canai to commit");
+  }
+
+  @Test
   void mergePromptsSelectChecksAndPreserveConflictBoundaries() throws IOException {
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of("a".repeat(40)))
         .targetRef(Optional.of("b".repeat(40))).build();

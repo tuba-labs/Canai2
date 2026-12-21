@@ -1,6 +1,6 @@
-Resume on the existing ticket branch. Check branchName and HEAD against operation.sourceRef before editing. On mismatch, stop and report failure.
+Resume on the existing ticket branch.
 Follow the supplied design when present. When `designDocument` is null, determine the implementation approach from the ticket context, active goals and repository code. Use saved progress, goals, interview answers and human test feedback. Resolve attachments from operation.boardCheckout. Preserve existing work. Follow the testing publication protocol before reporting completion.
-When operation.targetRef is present, Canai brought that testing commit into the ticket branch to repair a failed merge. Check MERGE_HEAD against targetRef or verify HEAD already includes it. Use the failed merge's explanation and progress in operation.reason. Resolve all conflicts and preserve testing changes and the original ticket implementation.
+When operation.targetRef is present, Canai prepared that testing revision for integration. Use any failed merge explanation and progress in operation.reason. Resolve all conflicts and preserve testing changes and the original ticket implementation.
 During this rework you may correct affected production code, tests and fixtures outside Git's conflicted files. Preserve the intent and coverage of existing tests. Never weaken assertions merely to make tests pass. Run the failing checks again and verify the affected behaviour. Leave the pending merge for Canai to commit. Do not fetch, reset, abort or switch branches.
 Verify the correction following the repository's implementation requirements. Human acceptance stays separate.
 

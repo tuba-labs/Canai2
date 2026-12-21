@@ -13,6 +13,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -64,6 +65,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentFixture;
 import org.tubalabs.canai.app.agent.AgentJson;
@@ -340,18 +342,19 @@ class BoardTicketEngineTest {
     approvals = new MaintenanceApproval(prompts, operations);
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
+    final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
         new TicketDesign(attempts, history, hooks),
-        new TicketImplementation(attempts, history, hooks, sources, handoff, knowledge, files),
-        new TicketMicroImplementation(attempts, history, hooks, sources, handoff),
+        new TicketImplementation(workspaces, history, hooks, sources, handoff, knowledge, files),
+        new TicketMicroImplementation(workspaces, history, hooks, sources, handoff),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
             new MergeVerification(prompts),
             publication,
             runtime, dependencies, progress),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
-        new TicketWorkspace(runtime, git, attempts), dependencies,
+        workspaces, dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
             new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)), attempts);
     queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
@@ -390,6 +393,48 @@ class BoardTicketEngineTest {
 
   private static String published(String reply, String head) {
     return reply.replace("{\"outcome\"", "{\"testingCommit\":\"" + head + "\",\"outcome\"");
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = PromptType.class, names = {"IMPLEMENTATION", "IMPLEMENTATION_RESUME",
+      "MICRO_IMPLEMENTATION"})
+  void checksThePreparedCheckoutAfterSetupOnlyForNewLaunches(PromptType type) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = type == PromptType.MICRO_IMPLEMENTATION
+        ? micro(store) : implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    final InOrder launch = inOrder(git, hooks, harness);
+    if (type == PromptType.IMPLEMENTATION_RESUME) {
+      run(next(""));
+      launch.verify(harness).start(any());
+      final TicketInputDbo input = store.input().current(id).orElseThrow();
+      store.input().answer(id, input.ticketVersion(), input.id(), "North");
+      when(git.pending(any())).thenReturn(Optional.of(HEAD));
+    }
+    final Optional<String> pending = type == PromptType.IMPLEMENTATION_RESUME
+        ? Optional.of(HEAD) : Optional.empty();
+    doThrow(GitFailure.IMPLEMENTATION_HEAD_CHANGED.mismatch(BASE, SOURCE)).doNothing()
+        .when(git).verifyImplementation(any(), any());
+    run(next(""));
+    launch.verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
+    launch.verify(git).verifyImplementation(eq(boards.sourceCheckoutDirectory(board)),
+        argThat(checkout -> checkout.head().equals(BASE) && checkout.base().equals(BASE)
+            && checkout.branch().equals(TicketBranchName.forTicket(store.metadata(id)))
+            && checkout.reworkTarget().equals(pending)));
+    launch.verify(harness, never()).start(any());
+    final TicketDiagnosticDbo failure = diagnostic(store, id);
+    assertThat(failure.origin()).isEqualTo(TicketDiagnosticDbo.Origin.CHECKOUT);
+    assertThat(failure.code()).isEqualTo("IMPLEMENTATION_HEAD_CHANGED");
+    assertThat(failure.expectedRevision()).contains(BASE);
+    assertThat(failure.observedRevision()).contains(SOURCE);
+    assertThat(failure.targetRevision()).isEqualTo(pending);
+    assertThat(store.prompts().find(id, failure.id()).orElseThrow().type()).isEqualTo(type);
+    store.retryExecution(id, store.metadata(id).version(), failure.id());
+    run(next(""));
+    launch.verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
+    launch.verify(git).verifyImplementation(any(), any());
+    launch.verify(harness).start(any());
+    assertThat(store.input().current(id)).isPresent();
   }
 
   @ParameterizedTest
@@ -1815,6 +1860,8 @@ class BoardTicketEngineTest {
     assertThat(saved.aiTests().current(saved.metadata(id))).hasSize(1);
     assertThat(saved.tested(id, 1).orElseThrow().verified()).contains(HEAD);
     verify(harness).start(any());
+    verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
+    verify(git).verifyImplementation(any(), any());
     verify(merges).publish(any(), any(), any(), eq(HEAD));
     verify(merges).confirm(any(), any(), any(), eq(HEAD));
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
@@ -2939,6 +2986,8 @@ class BoardTicketEngineTest {
         assertThat(store.tested(id, 1).orElseThrow().reportExchange()).contains(exchange);
         assertThat(active.outstanding()).isEmpty();
         verify(harness, times(2)).start(any());
+        verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
+        verify(git).verifyImplementation(any(), any());
         verify(run, never()).cancel();
       } finally {
         resumed.stop();
@@ -3210,6 +3259,8 @@ class BoardTicketEngineTest {
     prepareRework(HEAD);
     run(next(""));
     verify(git).rework(any(), any(), eq(original.inputs().orElseThrow()), eq(HEAD));
+    verify(git).verifyImplementation(any(), argThat(checkout ->
+        checkout.head().equals(SOURCE) && checkout.reworkTarget().equals(Optional.of(HEAD))));
     final List<TicketPromptExchange> history = store.prompts().history(id);
     assertThat(history).extracting(entry -> entry.request().type()).containsExactly(
         PromptType.DESIGN, PromptType.IMPLEMENTATION, PromptType.MERGE,

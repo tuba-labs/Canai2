@@ -1,4 +1,4 @@
-Implement the ticket and active goals. Follow the supplied design when present. When `designDocument` is null, determine the implementation approach from the ticket context, active goals and repository code. Check the prepared ticket branch against branchName and HEAD against operation.sourceRef before editing. New branches start from testingBranch. Keep the pinned checkout on resume. On mismatch, stop and report failure.
+Implement the ticket and active goals. Follow the supplied design when present. When `designDocument` is null, determine the implementation approach from the ticket context, active goals and repository code.
 Resolve attachment paths from operation.boardCheckout. Keep all changes on the ticket branch. Follow the testing publication protocol before reporting completion.
 Run relevant checks following the repository's implementation requirements. Human acceptance stays separate.
 

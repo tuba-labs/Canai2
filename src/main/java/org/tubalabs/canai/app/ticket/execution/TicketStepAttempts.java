@@ -25,6 +25,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 
 @Component
 @RequiredArgsConstructor
@@ -85,6 +86,16 @@ class TicketStepAttempts {
       TicketExecution.checkInterrupted();
     }
     final RenderedPrompt prompt = renderer.get();
+    try {
+      invocation.beforeStart().run();
+    } catch (final GitCheckoutException e) {
+      if (Thread.currentThread().isInterrupted()) {
+        throw e;
+      }
+      log.warn("Could not verify the implementation checkout for {}", ticket.id(), e);
+      reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e, prompt);
+      return Optional.empty();
+    }
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,
@@ -95,7 +106,11 @@ class TicketStepAttempts {
 
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
       RepositoryStep step, RuntimeException cause) throws IOException {
-    final RenderedPrompt prompt = render(execution, invocation);
+    reject(execution, ticket, invocation, step, cause, render(execution, invocation));
+  }
+
+  private static void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
+      RepositoryStep step, RuntimeException cause, RenderedPrompt prompt) {
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request,
@@ -149,7 +164,11 @@ class TicketStepAttempts {
     });
   }
 
-  record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace) {
+  record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace,
+                    Runnable beforeStart) {
+    Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace) {
+      this(type, work, engine, workspace, () -> {});
+    }
   }
 
   record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics) {

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.integration.git.GitMerges.Membership;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Pin;
@@ -62,6 +63,66 @@ class GitMergeIT {
   }
 
   @Test
+  void verifiesResumedWorkAgainstItsOriginalBaseWhenTestingAdvances() throws IOException {
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Checkout start = tickets.open(board, workspace, "canai/resume", refs.target(), true);
+    tickets.verifyImplementation(board, start);
+    Files.writeString(workspace.resolve("feature.txt"), "committed");
+    git(workspace, "commit", "-am", "Ticket work");
+    final String head = git(workspace, "rev-parse", "HEAD");
+    Files.writeString(workspace.resolve("feature.txt"), "staged");
+    git(workspace, "add", "feature.txt");
+    Files.writeString(workspace.resolve("feature.txt"), "unstaged");
+    Files.writeString(workspace.resolve("draft"), "untracked");
+    git(board, "push", server.toString(), "canai/ticket:refs/heads/test");
+    final String advanced = merges.fetch(board, remote, "test");
+    assertThat(advanced).isNotEqualTo(start.base());
+    final Checkout resumed = tickets.open(board, workspace, start.branch(), advanced, false);
+    tickets.verifyImplementation(board, resumed);
+    assertThat(resumed.base()).isEqualTo(start.base());
+    assertThat(resumed.head()).isEqualTo(head);
+    assertThat(git(workspace, "show", "HEAD:feature.txt")).isEqualTo("committed");
+    assertThat(git(workspace, "show", ":feature.txt")).isEqualTo("staged");
+    assertThat(workspace.resolve("feature.txt")).hasContent("unstaged");
+    assertThat(workspace.resolve("draft")).hasContent("untracked");
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = GitFailure.class, names = {"WRONG_BRANCH", "DETACHED_HEAD",
+      "IMPLEMENTATION_HEAD_CHANGED", "BASE_CHANGED", "BASE_MISSING", "BASE_NOT_INCLUDED"})
+  void rejectsCheckoutDriftWithoutDiscardingWork(GitFailure failure) throws IOException {
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Checkout start = tickets.open(board, workspace, "canai/check", refs.target(), true);
+    final String pin = GitRefNames.TICKET_BASES + start.branch();
+    final Checkout prepared;
+    if (failure == GitFailure.BASE_NOT_INCLUDED) {
+      git(workspace, "fetch", board.toString(), refs.source());
+      git(workspace, "update-ref", GitTicketCli.BASE, refs.source());
+      git(board, "update-ref", pin, refs.source());
+      prepared = tickets.open(board, workspace, start.branch(), refs.target(), false);
+    } else {
+      prepared = start;
+      switch (failure) {
+        case WRONG_BRANCH -> git(workspace, "switch", "-c", "other");
+        case DETACHED_HEAD -> git(workspace, "switch", "--detach");
+        case IMPLEMENTATION_HEAD_CHANGED -> git(workspace, "commit", "--allow-empty", "-m", "Hook");
+        case BASE_CHANGED -> git(board, "update-ref", pin, refs.source());
+        case BASE_MISSING -> git(workspace, "update-ref", "-d", GitTicketCli.BASE);
+        default -> throw new AssertionError(failure);
+      }
+    }
+    Files.writeString(workspace.resolve("feature.txt"), "keep");
+    Files.writeString(workspace.resolve("draft"), "unfinished");
+    final String head = git(workspace, "rev-parse", "HEAD");
+    assertThatThrownBy(() -> tickets.verifyImplementation(board, prepared))
+        .isInstanceOfSatisfying(GitOperationException.class,
+            error -> assertThat(error.failure()).isEqualTo(failure));
+    assertThat(git(workspace, "rev-parse", "HEAD")).isEqualTo(head);
+    assertThat(workspace.resolve("feature.txt")).hasContent("keep");
+    assertThat(workspace.resolve("draft")).hasContent("unfinished");
+  }
+
+  @Test
   void combinesTestingAndTicketBeforePublicationAndReconcilesLostAcknowledgement()
       throws IOException {
     final GitTicketWorkspace tickets = new GitTicketCli();
@@ -75,9 +136,30 @@ class GitMergeIT {
     final String target = merges.fetch(board, remote, "test");
     final Checkout conflict = tickets.rework(board, ticket, refs, target);
     assertThat(tickets.pending(workspace)).contains(target);
+    final String unmerged = git(workspace, "ls-files", "-u");
+    assertThat(unmerged).isNotEmpty();
+    tickets.verifyImplementation(board, conflict);
+    assertThat(git(workspace, "ls-files", "-u")).isEqualTo(unmerged);
+    git(workspace, "update-ref", "MERGE_HEAD", ticket.head());
+    assertThatThrownBy(() -> tickets.verifyImplementation(board, conflict))
+        .isInstanceOf(GitCheckoutException.class);
+    assertThat(git(workspace, "rev-parse", "MERGE_HEAD")).isEqualTo(ticket.head());
+    git(workspace, "update-ref", "-d", "MERGE_HEAD");
+    assertThatThrownBy(() -> tickets.verifyImplementation(board, conflict))
+        .isInstanceOfSatisfying(GitOperationException.class,
+            error -> assertThat(error.failure()).isEqualTo(GitFailure.REWORK_MISSING));
+    git(workspace, "update-ref", "MERGE_HEAD", target);
+    assertThat(git(workspace, "ls-files", "-u")).isEqualTo(unmerged);
     Files.writeString(workspace.resolve("feature.txt"), "combined\n");
+    tickets.verifyImplementation(board, conflict);
+    assertThat(workspace.resolve("feature.txt")).hasContent("combined");
     Files.writeString(workspace.resolve("fixture.txt"), "combined expectation\n");
     final String source = tickets.publish(board, conflict, "Combine and update fixture");
+    final Checkout incorporated = tickets.rework(board,
+        tickets.open(board, workspace, ticket.branch(), target, false), refs, target);
+    assertThat(incorporated.reworkTarget()).contains(target);
+    assertThat(tickets.pending(workspace)).isEmpty();
+    tickets.verifyImplementation(board, incorporated);
     final MergeRefs combined = new MergeRefs(ticket.branch(), source, "test", target,
         Optional.empty());
     final String result = merges.integrated(board, combined);

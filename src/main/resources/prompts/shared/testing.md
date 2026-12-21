@@ -4,9 +4,10 @@ Canai MCP tools for Git writes. They commit locally and publish without exposing
 This protocol supersedes older template instructions to leave integration to a merge worker.
 Never change branches, reset, abort, push directly, edit protected board data, tag or deploy.
 
-1. Keep the isolated ticket checkout. Review all changes including untracked files. On resume
-   preserve prior edits and commits. If a merge is pending, inspect MERGE_HEAD and resolve it
-   first. If publication may already have happened, reconcile with refresh_testing before editing.
+1. Work in the checkout Canai validated. Review all changes including untracked files. On resume
+   preserve prior edits and commits. For a pending merge, inspect intervening changes and resolve
+   conflicts first. If publication may already have happened, reconcile with refresh_testing
+   before editing.
 2. Call refresh_testing with no arguments. It checks remote history, commits all ticket edits
    and brings in the latest testing revision. INTEGRATING means a merge is pending in your
    checkout. Inspect the diff from the merge base to target, resolve conflicts, preserve unrelated
