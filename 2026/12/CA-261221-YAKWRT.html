@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Create and edit repository skills from board Knowledge</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T17:26:22.023767700Z">21 Dec 2026 · 17:26 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Create and edit repository skills from board Knowledge</h1>
     <div class="meta">
@@ -82,6 +83,51 @@
           <li>
             <span>Managing skills leaves Product knowledge, Lessons, Category instructions and personal or system skills unchanged.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:51.711407100Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Users can open Skills from board Knowledge and browse existing repository skills, including an informative empty state.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can create a skill with a valid name, description and Markdown instructions using the same editor used for existing skills.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The existing UI design skill opens correctly despite its directory and declared name differing.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Editing a skill preserves unrelated metadata, supporting files and other repository content.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Invalid names, duplicate creation attempts and attempts to access files outside the repository skill directories are rejected with understandable feedback.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Users can review the target branch and proposed changes before explicitly confirming a save. Cancelling leaves repository content unchanged.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Confirmed changes are version-controlled in the source repository and remain visible when the editor is reopened.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Concurrent repository changes cannot silently overwrite another edit. A conflict or failed save preserves the user&#39;s draft for recovery.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Managing skills leaves Product knowledge, Lessons, Category instructions and personal or system skills unchanged.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
