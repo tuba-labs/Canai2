@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Generate server-side operational alerts for tickets, investigations and board problems</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-21T22:59:11.541059Z">21 Dec 2026 · 22:59 UTC</time></span>
+      <strong class="APPROVED">Approved</strong>
+    </div>
+    <h1>Generate server-side operational alerts for tickets, investigations and board problems</h1>
+    <div class="meta">
+      <span>CA-261219-ZKMQ8C</span>
+      <a href="CA-261219-ZKMQ8C-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai can now send private alerts when tickets need input, reach manual testing, fail or close, when investigation answers arrive, and when new board problems appear. Alerts work while your browser is closed.</p>
+      <p>Open App settings → Notifications or Board settings → Notifications. Choose a private destination, enable delivery and select the events you want under Private alerts. Enter an optional Canai URL so recipients can open the relevant page directly.</p>
+      <p>Existing activity stays silent when alerts are enabled. Each new interview round and testing iteration gets its own alert. Browser notifications, sounds and public blog subscriptions remain independent.</p>
+      
+      <figure>
+        <a href="CA-261219-ZKMQ8C-1-0.png">
+          <img src="CA-261219-ZKMQ8C-1-0.png" alt="Private alerts settings with all six operational events selected and an example Canai URL.">
+        </a>
+        <figcaption>Private alerts settings with all six operational events selected and an example Canai URL.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:34.754986800Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Each supported operational event can be independently enabled or disabled for a destination and is delivered without an open browser session.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A new interview round generates one needs-input alert. Editing answers or repeatedly reading the board does not repeat it.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An execution failure or invalid reply produces the appropriate failure alert without a duplicate interview alert.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Each new manual testing iteration generates one alert, including a later iteration following corrections.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A completed investigation chat answer generates one notification. Failed, stopped, compacted and ticket-suggestion turns do not generate answer-ready alerts.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Completion messages accurately describe the recorded outcome without presenting cancellation or withdrawal as successful implementation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>New board problems are announced once per occurrence. Resolved and recurring problems are handled correctly, and delivery failures cannot create notification loops.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Enabling notifications or restarting Canai does not replay historical activity or resend confirmed alerts. Existing browser notifications continue working.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Operational messages exclude raw exchanges, private feedback, credentials and diagnostic logs.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer><a href="../../index.html">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>
