@@ -67,7 +67,7 @@ final class InvestigationMessages {
     }
   }
 
-  void create(Conversation chat, String text, List<TicketAttachmentUpload> uploads,
+  void create(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine) throws IOException {
     final InvestigationDbo item = chat.header();
     final Path destination = files.home(item.id());
@@ -77,7 +77,7 @@ final class InvestigationMessages {
     files.prepareIgnoredDirectory(files.root);
     final Path staging = Files.createTempDirectory(files.root, ".investigation-");
     try {
-      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, Kind.CHAT,
+      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, kind,
           item.created(), initialEngine);
       files.save(staging.resolve("investigation.yml"), item);
       stage(staging.resolve("messages").resolve(turn.id().toString()), turn, text, uploads, chat);
@@ -105,9 +105,10 @@ final class InvestigationMessages {
     final ExchangeDbo current = history.getLast();
     String answer = "";
     List<PromptReply.Proposal> drafts = List.of();
-    if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT) {
+    if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
+        && message.kind() != Kind.REJECT) {
       final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
-      if (message.kind() == Kind.CHAT) {
+      if (message.kind().answer()) {
         answer = JSON.readValue(raw, PromptReply.Answer.class).answer();
       } else {
         drafts = JSON.readValue(raw, PromptReply.Proposals.class).tickets();

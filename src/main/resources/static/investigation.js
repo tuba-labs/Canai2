@@ -1,3 +1,4 @@
+import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
@@ -14,6 +15,7 @@ const base = location.pathname;
 const composer = byId("composer");
 const text = composer.elements.text;
 const picker = byId("picker");
+const mode = investigationMode(page, text);
 const pending = new Map();
 const transcript = byId("transcript");
 const history = byId("history");
@@ -70,7 +72,10 @@ function updateActions() {
   const resuming = latestReview?.pending;
   byId("send").hidden = busy;
   byId("send").disabled = locked || busy;
-  byId("suggest").disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
+  const suggest = byId("suggest");
+  if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
+  const plan = history.querySelector(".yolo-review");
+  if (plan) plan.inert = locked || busy;
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
@@ -180,6 +185,7 @@ composer.onsubmit = async event => {
   if (sending || byId("send").disabled || byId("send").hidden
       || (!text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
+  mode.submit(form);
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
     form.append("attachments", file);
@@ -220,8 +226,8 @@ async function compact() {
 }
 
 byId("stop").onclick = () => post("stop");
-byId("suggest").onclick = () => options.showModal();
-options.querySelector("form").onsubmit = async event => {
+if (options) byId("suggest").onclick = () => options.showModal();
+if (options) options.querySelector("form").onsubmit = async event => {
   if (event.submitter.value === "cancel") return;
   event.preventDefault();
   options.close();
@@ -348,14 +354,18 @@ function show(next) {
   }
   chat = next;
   const latest = chat.history.at(-1);
-  if (latest) byId("investigation-engine")?.remove();
+  if (latest) {
+    byId("investigation-engine")?.remove();
+    mode.display(chat.yolo);
+  }
   const resuming = Boolean(lastMessage?.pending?.length);
   const indicator = chat.canCompact ? latestContext(chat.history) : null;
   byId("chat-title").textContent = chat.title;
   const revision = chat.history.findLast(turn => turn.commit);
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
-  composer.hidden = chat.archived || resuming;
+  composer.hidden = chat.archived || resuming || Boolean(chat.planDigest)
+    || (chat.yolo && page.dataset.enabled !== "true");
   preview = null;
   const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
@@ -375,8 +385,9 @@ function show(next) {
       continue;
     }
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
-    const user = message("You", turn.inputHtml, turn.input, turn.kind === "CHAT" ? ""
-      : turn.kind === "SINGLE" ? "Suggest one ticket" : "Suggest a breakdown");
+    const labels = { SINGLE: "Suggest one ticket", BREAKDOWN: "Suggest a breakdown",
+      PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
+    const user = message("You", turn.inputHtml, turn.input, labels[turn.kind]);
     for (const file of turn.attachments) {
       const link = element("a", file.name, "file-link");
       link.href = base + "/files/" + file.id;
@@ -389,11 +400,16 @@ function show(next) {
       }
     }
     if (turn.answer) {
-      const answer = message("Assistant", turn.html, turn.answer, metrics);
+      const author = turn.kind === "PLAN" ? "Read-only plan" : "Assistant";
+      const answer = message(author, turn.html, turn.answer, metrics);
       answer.dataset.answer = turn.id;
-      answer.append(contextFooter(turn, action));
-      preparation(answer, turn);
-    } else {
+      if (!chat.yolo) {
+        answer.append(contextFooter(turn, action));
+        preparation(answer, turn);
+      } else if (turn === latest && chat.planDigest && !chat.archived) {
+        answer.append(planReview(page, chat, post));
+      }
+    } else if (!chat.yolo) {
       preparation(user, turn);
     }
     if (turn.proposals.length) {
@@ -409,7 +425,7 @@ function show(next) {
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");
-      if (turn === latest && !chat.archived) {
+      if (turn === latest && !chat.archived && !chat.yolo) {
         const retry = button("Retry", () => post("retry"));
         retry.dataset.retryMessage = "";
         warning.append(retry);

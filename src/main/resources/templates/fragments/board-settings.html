@@ -156,10 +156,10 @@
       </div>
     </section>
     <section class="settings-group" aria-labelledby="yolo-title" th:if="${part == 'board-defaults'}">
-      <h2 id="yolo-title">YOLO tickets</h2>
+      <h2 id="yolo-title">YOLO tickets and investigations</h2>
       <input type="hidden" name="yoloSettings" value="true" disabled id="yolo-change">
       <div class="settings-row">
-        <label class="settings-label" for="yolo-enabled">Enable YOLO tickets</label>
+        <label class="settings-label" for="yolo-enabled">Enable YOLO</label>
         <div class="settings-control">
           <div class="settings-toggle">
             <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
@@ -167,13 +167,15 @@
           </div>
           <p data-search-description class="settings-note" id="yolo-risk">Codex runs without a sandbox or routine permission prompts.
             It can read or delete personal files, use installed programs and act on untrusted web content
-            with all the privileges of this account. Disabling pauses queued work. Running processes continue.</p>
-          <p data-search-description class="settings-note">These settings and tickets stay on this machine. Approval in Test
+            with all the privileges of this account. Disabling pauses queued tickets and blocks new
+            investigation attempts. Running processes continue.</p>
+          <p data-search-description class="settings-note">YOLO settings, tickets and investigations stay on this machine.
+            Open Canai locally to use YOLO investigations. Approval in Test
             deletes the ticket, attachments and exchanges. Only local dependency IDs remain.</p>
         </div>
       </div>
       <div class="settings-row">
-        <label class="settings-label" for="yolo-planning">Require YOLO tickets to be planned first</label>
+        <label class="settings-label" for="yolo-planning">Require a plan first</label>
         <div class="settings-control">
           <div class="settings-toggle">
             <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
@@ -182,7 +184,7 @@
           </div>
           <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan before approving execution.
             Approval cannot technically constrain an unrestricted process. With planning off, marking
-            a ticket Ready locally authorizes execution immediately.</p>
+            a ticket Ready locally or sending an investigation message authorizes one attempt immediately.</p>
         </div>
       </div>
     </section>

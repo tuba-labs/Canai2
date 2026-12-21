@@ -72,6 +72,11 @@ public class HarnessRunManager {
       throw new AgentException("Cannot start a read-only conversation.");
     }
     final HarnessRun run = start(harness, request, board, Optional.empty());
+    return awaitConversation(harness, run, discard, started);
+  }
+
+  public HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,
+      Consumer<HarnessRun> started) {
     try {
       started.accept(run);
       return HarnessRun.await(run, harness.runTimeout());

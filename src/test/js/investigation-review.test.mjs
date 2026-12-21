@@ -43,6 +43,7 @@ function card() {
   item.fields = { "h3 button": new Element("button"), ".ticket-category-labels": new Element("ul"),
     footer, dialog: new Element("dialog") };
   footer.fields = { "[name=ready]": new Element("input"), "[name=skipDesign]": new Element("input"),
+    "[name=aiTests]": new Element("input"),
     "[data-review]": new Element("a"), "[data-register]": new Element("button"),
     ".chat-info": new Element("span"), "[role=alert]": new Element("span") };
   item.append(...Object.values(item.fields));
@@ -114,6 +115,7 @@ test("quick and full registration carry per-ticket choices and omit unrelated ed
   const footers = form.find("footer");
   footers[0].querySelector("[name=skipDesign]").checked = true;
   footers[1].querySelector("[name=ready]").checked = true;
+  footers[1].querySelector("[name=aiTests]").checked = true;
   rows[3][3].checked = false;
   rows[2][1].checked = false;
   form.input();
@@ -122,9 +124,9 @@ test("quick and full registration carry per-ticket choices and omit unrelated ed
   const params = new URL(join.querySelector("[data-review]").href).searchParams;
   assert.deepEqual(params.getAll("prerequisites"), ["2"]);
   assert.deepEqual(JSON.parse(params.get("reviewOptions")), [
-    { number: 1, ready: false, skipDesign: true, dependsOn: [] },
-    { number: 2, ready: true, skipDesign: false, dependsOn: [1] },
-    { number: 3, ready: false, skipDesign: false, dependsOn: [] }
+    { number: 1, ready: false, skipDesign: true, aiTests: false, dependsOn: [] },
+    { number: 2, ready: true, skipDesign: false, aiTests: true, dependsOn: [1] },
+    { number: 3, ready: false, skipDesign: false, aiTests: false, dependsOn: [] }
   ]);
   await join.querySelector("[data-register]").onclick();
   assert.deepEqual(result().map(item => [item.number, item.ready, item.skipDesign]),

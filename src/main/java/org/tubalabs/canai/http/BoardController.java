@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -88,6 +89,7 @@ class BoardController {
 
   @GetMapping("/r/{id}/")
   String board(@PathVariable("id") String id, HttpSession session, Model model,
+      HttpServletRequest request,
       @RequestHeader(name = "X-Canai-Board-Revision", required = false) String revision)
       throws IOException {
     final Optional<Overview> cached = revision == null ? Optional.empty() : overviews.cached(id);
@@ -103,7 +105,9 @@ class BoardController {
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());
     if (overview.chats().isPresent()) {
-      final List<Card> chats = overview.chats().get();
+      final boolean local = LocalRequest.direct(request);
+      final List<Card> chats = overview.chats().get().stream()
+          .filter(chat -> local || !chat.item().yolo()).toList();
       final Map<UUID, HarnessProgress> activity = new HashMap<>();
       for (final Card chat : chats) {
         final UUID key = chat.item().id();

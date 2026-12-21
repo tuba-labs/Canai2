@@ -4,12 +4,14 @@ import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -32,51 +34,69 @@ public class InvestigationManager {
   private final BoardSettingsManager settings;
   private final InvestigationRunner runner;
   private final InvestigationLogs logs;
+  private final YoloInvestigation yolo;
   private final RestartAdmission admission;
   private final OperationalAlerts alerts;
-  private final Map<Path, InvestigationStore> stores = new HashMap<>();
+  private final Map<Path, InvestigationStores> stores = new HashMap<>();
   private final Map<Key, InvestigationRoom> rooms = new ConcurrentHashMap<>();
 
-  private synchronized InvestigationStore store(BoardBaseDbo board) throws IOException {
-    final Path path = boards.checkoutDirectory(board);
+  private synchronized InvestigationStores stores(BoardBaseDbo board) throws IOException {
+    final Path path = boards.sourceCheckoutDirectory(board);
     if (!stores.containsKey(path)) {
       final InvestigationStore opened = new InvestigationStore(path);
       opened.exchanges().onAnswer(turn -> alerts.answer(board, turn));
-      stores.put(path, opened);
+      stores.put(path, new InvestigationStores(opened,
+          new InvestigationStore(path.getParent(), true)));
     }
     return stores.get(path);
   }
 
   public InvestigationDbo create(BoardBaseDbo board, String title) throws IOException {
-    return store(board).create(title);
+    return stores(board).ordinary().create(title);
   }
 
   public List<Preparation> preparations(BoardBaseDbo board) throws IOException {
-    return store(board).preparations();
+    return stores(board).ordinary().preparations();
   }
 
   public List<Card> list(BoardBaseDbo board) throws IOException {
-    return store(board).list(settings.cacheLifetimes(board).investigations(), Instant.now());
+    final InvestigationStores pair = stores(board);
+    final Instant now = Instant.now();
+    final int lifetime = settings.cacheLifetimes(board).investigations();
+    return Stream.concat(pair.ordinary().list(lifetime, now).stream(),
+        pair.local().list(lifetime, now).stream())
+        .sorted(Comparator.comparing(Card::activity).reversed().thenComparing(c -> c.item().id()))
+        .toList();
   }
 
   public boolean exists(BoardBaseDbo board, UUID id) {
     try {
-      return store(board).exists(id);
+      return stores(board).ordinary().exists(id);
     } catch (final IOException unavailable) {
       return false;
     }
   }
 
+  public boolean privateChat(BoardBaseDbo board, UUID id) throws IOException {
+    return stores(board).local().exists(id);
+  }
+
   public Optional<HarnessProgress> progress(BoardBaseDbo board, UUID id) {
-    final InvestigationRoom room = rooms.get(new Key(board.id(), id));
-    return room == null ? Optional.empty() : room.activeProgress();
+    return Stream.of(false, true).map(local -> rooms.get(new Key(board.id(), id, local)))
+        .flatMap(room -> room == null ? Stream.empty() : room.activeProgress().stream())
+        .findFirst();
   }
 
   public InvestigationRoom room(BoardBaseDbo board, UUID id) throws IOException {
-    final InvestigationStore store = store(board);
-    final Key key = new Key(board.id(), id);
-    return rooms.computeIfAbsent(key, ignored -> new InvestigationRoom(board, id, store,
-        runner, tickets, logs, admission, () -> rooms.remove(key)));
+    return room(board, id, false);
+  }
+
+  public InvestigationRoom room(BoardBaseDbo board, UUID id, boolean local) throws IOException {
+    final InvestigationStores pair = stores(board);
+    final Key key = new Key(board.id(), id, local);
+    return rooms.computeIfAbsent(key, ignored -> new InvestigationRoom(board, id, pair,
+        local ? pair.local() : pair.ordinary(), runner, yolo, tickets, logs, admission,
+        () -> rooms.remove(key)));
   }
 
   @PreDestroy
@@ -84,6 +104,6 @@ public class InvestigationManager {
     rooms.values().forEach(InvestigationRoom::shutdown);
   }
 
-  private record Key(String board, UUID investigation) {
+  private record Key(String board, UUID investigation, boolean local) {
   }
 }
