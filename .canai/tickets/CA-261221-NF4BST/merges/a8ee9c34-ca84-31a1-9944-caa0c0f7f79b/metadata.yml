@@ -1,0 +1,9 @@
+ticketId: "CA-261221-NF4BST"
+id: "a8ee9c34-ca84-31a1-9944-caa0c0f7f79b"
+source: "e306f296e87568d16cd7f759131be3b5bf2fb15a"
+inputs:
+  sourceBranch: "canai/CA-261221-NF4BST"
+  source: "e306f296e87568d16cd7f759131be3b5bf2fb15a"
+  targetBranch: "test"
+  target: "ef927902c99ca68ba6adb7ae1ae28246649ee89c"
+publicationIteration: 1
