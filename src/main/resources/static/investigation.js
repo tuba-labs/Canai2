@@ -1,6 +1,7 @@
 import { investigationPost } from "./investigation-post.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
+import { investigationExpertise } from "./investigation-expertise.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
@@ -12,6 +13,8 @@ const byId = id => document.getElementById(id);
 const page = document.querySelector(".investigation");
 const base = location.pathname;
 const composer = byId("composer");
+const expertise = byId("investigation-expertise");
+const showExpertise = investigationExpertise(expertise);
 const text = composer.elements.text;
 const picker = byId("picker");
 const pending = new Map();
@@ -180,6 +183,7 @@ composer.onsubmit = async event => {
   if (sending || byId("send").disabled || byId("send").hidden
       || (!text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
+  if (!form.has("categories")) form.set("categories", "");
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
     form.append("attachments", file);
@@ -187,6 +191,7 @@ composer.onsubmit = async event => {
   }
   sending = true;
   text.readOnly = true;
+  expertise.inert = true;
   byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
@@ -210,6 +215,7 @@ composer.onsubmit = async event => {
     engine.disabled = false;
   }
   text.readOnly = false;
+  expertise.inert = false;
   byId("files").inert = false;
   sending = false;
   text.focus();
@@ -331,6 +337,7 @@ function showProgress({ message, percent, attempt }) {
 }
 
 function show(next) {
+  showExpertise(next.categories);
   byId("chat-actions").hidden = false;
   notifyChanges(next);
   showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
@@ -466,6 +473,7 @@ function connect(refresh = false) {
 
 if (page.dataset.draft === "true") {
   chat = { revision: "new" };
+  showExpertise([]);
   composer.hidden = false;
   showProgress({ message: "" });
   history.append(element("p", "Send your first message to save this investigation.", "chat-info"));

@@ -17,9 +17,10 @@ public record ExchangeDbo(@NonNull UUID turnId, @NonNull UUID id, int number,
                           Optional<EngineChoice> engine, Optional<UUID> thread,
                           Optional<TokenUsage> usage, Optional<String> error,
                           Optional<ContextUsage> context, Optional<ContextUsage> beforeContext,
-                          Optional<Preparation> preparation) {
+                          Optional<Preparation> preparation, Optional<UUID> guidance) {
   public ExchangeDbo {
     preparation = preparation == null ? Optional.empty() : preparation;
+    guidance = guidance == null ? Optional.empty() : guidance;
   }
 
   public enum Status {
@@ -29,6 +30,7 @@ public record ExchangeDbo(@NonNull UUID turnId, @NonNull UUID id, int number,
   static ExchangeDbo begin(UUID turn, int number) {
     return new ExchangeDbo(turn, UUID.randomUUID(), number, Instant.now(), Optional.empty(),
         Status.RUNNING, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty());
   }
 }

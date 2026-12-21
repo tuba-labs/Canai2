@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
@@ -33,6 +34,7 @@ class InvestigationView {
   private final MarkdownRenderer markdown;
   private final ModelPricingService pricing;
   private final InvestigationRunner runner;
+  private final BoardMemoryManager memories;
 
   PreviewView preview(Preview preview) {
     return new PreviewView(preview.attempt().orElse(null), preview.revision(),
@@ -68,7 +70,7 @@ class InvestigationView {
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.lastAnswer().isPresent(), runner.canCompact(chat), history, progress(report, preview),
-        preview(preview));
+        preview(preview), memories.aliases(board).selection(chat.categories()));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -106,7 +108,7 @@ class InvestigationView {
 
   record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,
-                  PreviewView preview) {
+                  PreviewView preview, List<String> categories) {
   }
 
   record Attempt(int number, PreparationView preparation) {

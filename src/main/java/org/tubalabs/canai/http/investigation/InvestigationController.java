@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.investigation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
@@ -40,6 +42,7 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
+import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
@@ -61,6 +64,7 @@ class InvestigationController {
   private final LegacyStreams legacy = new LegacyStreams();
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
+  private final BoardMemoryManager memories;
 
   @ModelAttribute("board")
   BoardBaseDbo board(@PathVariable String id, HttpServletRequest request) throws IOException {
@@ -153,6 +157,7 @@ class InvestigationController {
     return new ModelAndView("board/investigation")
         .addObject("draft", unsaved)
         .addObject("chat", chat.header())
+        .addObject("categories", categories(board))
         .addObject("answerCount", chat.turns().stream()
             .filter(turn -> !turn.answer().isEmpty()).count())
         .addObject("ticketDefaults", defaults)
@@ -160,6 +165,15 @@ class InvestigationController {
         .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
         .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
         .addObject("ticketToken", FormToken.forSession(session));
+  }
+
+  private List<String> categories(BoardBaseDbo board) {
+    try {
+      return memories.forBoard(board).listCategories();
+    } catch (final IOException | UncheckedIOException failure) {
+      log.warn("Could not load investigation categories for board {}", board.id(), failure);
+      return List.of();
+    }
   }
 
   private Optional<InvestigationEngine> engine(BoardSettingsDbo defaults) {
@@ -187,6 +201,7 @@ class InvestigationController {
   void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
       @RequestParam(defaultValue = "") String text,
+      @RequestParam(required = false) List<String> categories,
       @RequestParam(required = false) String model, @RequestParam(required = false) String effort,
       @RequestParam(required = false) List<MultipartFile> attachments,
       @RequestParam(required = false) String[] attachmentIds) throws IOException {
@@ -199,8 +214,11 @@ class InvestigationController {
             .orElseThrow(() -> new IllegalArgumentException(
                 "Choose an investigation engine in settings."))
             .select(model, effort));
-    investigations.room(board, key).send(revision, kind, text,
-        TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);
+    final Optional<List<String>> expertise = categories == null || kind != Kind.CHAT
+        ? Optional.empty() : Optional.of(categories.isEmpty() ? List.of()
+            : InvestigationMessage.existingCategories(memories.forBoard(board), categories));
+    investigations.room(board, key).send(revision, new InvestigationMessage(kind, text,
+        TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise));
   }
 
   @PostMapping("/{key}/compact")

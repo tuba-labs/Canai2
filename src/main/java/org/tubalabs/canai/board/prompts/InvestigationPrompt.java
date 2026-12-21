@@ -1,0 +1,79 @@
+package org.tubalabs.canai.board.prompts;
+
+import java.io.IOException;
+import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.ExchangeDbo;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+
+/** Expertise is independent of editable first-message templates and ticket conversion. */
+public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidance) {
+  private static final String CLEAR = """
+      Return to general-purpose read-only investigation. Discard all earlier category guidance.
+      Keep conversation decisions. You may still consult relevant board knowledge.
+      """;
+  private static final String CONVERT = """
+      Choose relevant categories separately for each proposal from the available catalog.
+      Investigation expertise does not assign categories to tickets.
+      """;
+
+  public static InvestigationPrompt render(BoardPromptService service, Investigation input,
+      Conversation chat, boolean tools) throws IOException {
+    final Turn current = chat.turns().getLast();
+    if (current.message().kind() != Kind.CHAT) {
+      final RenderedPrompt draft = service.render(PromptType.INVESTIGATION_TO_TICKETS, input);
+      final String note = chat.categories().isEmpty() ? "" : CONVERT;
+      return new InvestigationPrompt(withContext(draft, note, Optional.empty()), Optional.empty());
+    }
+    final boolean resume = chat.lastAnswer().flatMap(ExchangeDbo::thread).isPresent();
+    final RenderedPrompt base = resume ? service.investigationFollowUp(input)
+        : service.render(PromptType.INVESTIGATION, input);
+    if (current.categories().isEmpty()) {
+      final String reset = resume && previouslySelected(chat) ? CLEAR : "";
+      return new InvestigationPrompt(withContext(base, reset, Optional.empty()), Optional.empty());
+    }
+    final InvestigationGuidance context = service.guidance(current.categories(), tools);
+    final boolean reuse = resume && current.attempt().number() == 1
+        && reusable(chat).filter(context.fingerprint()::equals).isPresent();
+    return new InvestigationPrompt(withContext(base, reuse ? "" : context.text(),
+        Optional.of(context.revision())), Optional.of(context.fingerprint()));
+  }
+
+  // Proposal forks leave the original thread untouched. Compaction or uncertain delivery
+  // may have changed its context, so only reuse a confirmed answer on that thread.
+  private static Optional<UUID> reusable(Conversation chat) {
+    return chat.turns().reversed().stream().skip(1)
+        .filter(turn -> turn.message().kind() == Kind.CHAT || turn.message().kind() == Kind.COMPACT)
+        .findFirst().filter(turn -> turn.message().kind() == Kind.CHAT)
+        .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED)
+        .flatMap(ExchangeDbo::guidance);
+  }
+
+  private static boolean previouslySelected(Conversation chat) {
+    for (final Turn turn : chat.turns().reversed().subList(1, chat.turns().size())) {
+      if (turn.message().kind() == Kind.CHAT) {
+        if (!turn.categories().isEmpty()) {
+          return true;
+        }
+        if (turn.attempt().status() == Status.COMPLETED) {
+          return false;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static RenderedPrompt withContext(RenderedPrompt base, String guidance,
+      Optional<String> revision) {
+    final String text = guidance.isEmpty() ? base.text() : guidance + "\n" + base.text();
+    return new RenderedPrompt(base.type(), text, base.contract(), base.knowledgeRevisions(),
+        revision);
+  }
+}

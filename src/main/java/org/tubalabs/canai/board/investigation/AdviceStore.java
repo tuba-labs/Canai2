@@ -21,8 +21,9 @@ public final class AdviceStore {
   public AdviceStore(Path checkout, String board, AdviceTopic topic) throws IOException {
     files = new InvestigationFiles(checkout, "advice");
     exchanges = new InvestigationExchanges(files);
-    messages = new InvestigationMessages(files, new InvestigationAttachments(files), exchanges,
-        new PromotionReceipts(files), new PromotionAttempts(files));
+    messages = new InvestigationMessages(files, new InvestigationAttachments(files),
+        new InvestigationCategories(files), exchanges, new PromotionReceipts(files),
+        new PromotionAttempts(files));
     key = new AdviceDbo(topic.conversation(board), board, topic, Instant.now());
     metadata = files.home(key.id()).resolve("metadata.yml");
   }
@@ -61,7 +62,8 @@ public final class AdviceStore {
       files.save(metadata, key);
     }
     final Conversation chat = previous.isPresent() ? previous.get() : read().orElseThrow();
-    messages.append(chat, TurnDbo.Kind.CHAT, text, List.of(), Optional.empty());
+    messages.append(chat, new InvestigationMessage(TurnDbo.Kind.CHAT, text, List.of(),
+        Optional.empty(), Optional.empty()));
     return read().orElseThrow();
   }
 

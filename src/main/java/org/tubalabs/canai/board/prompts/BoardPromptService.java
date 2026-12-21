@@ -12,9 +12,11 @@ import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
+import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -55,6 +57,17 @@ public final class BoardPromptService implements PromptGeneratorService {
     final TicketDraft identified = draft.candidateId().isPresent() ? draft : draft.toBuilder()
         .candidateId(Optional.of(tickets.get().tickets().newDraftId())).build();
     return new PromptInput.Draft(identified, categories, goals);
+  }
+
+  InvestigationGuidance guidance(List<String> selection, boolean tools) throws IOException {
+    final MemoryService source = memories.get();
+    final KnowledgeVersion version;
+    final List<CategoryInstructionsDbo> instructions;
+    synchronized (source) {
+      version = source.current();
+      instructions = source.categoryInstructions(selection);
+    }
+    return InvestigationGuidance.resolve(version, instructions, settings.get().factLimit(), tools);
   }
 
   public RenderedPrompt investigationFollowUp(PromptInput.Investigation input) {
