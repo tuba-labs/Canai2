@@ -1,0 +1,9 @@
+ticketId: "CA-261221-9HFPHC"
+id: "bb1711a1-08ed-33cc-958b-1ea1f9cceaf2"
+source: "65f85845bf1502af9f826018181911bbffe1aa44"
+inputs:
+  sourceBranch: "canai/CA-261221-9HFPHC"
+  source: "65f85845bf1502af9f826018181911bbffe1aa44"
+  targetBranch: "test"
+  target: "760f0fb0d8404683c81c4959d2e1700380d0bef5"
+publicationIteration: 1
