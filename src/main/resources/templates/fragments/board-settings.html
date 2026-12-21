@@ -163,13 +163,20 @@
         <div class="settings-control">
           <div class="settings-toggle">
             <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
-                 th:checked="${yolo.enabled}" aria-describedby="yolo-risk">
+                 th:checked="${yolo.enabled}" th:disabled="${canManageYolo != true}"
+                 aria-describedby="yolo-risk yolo-access">
           </div>
-          <p data-search-description class="settings-note" id="yolo-risk">Codex runs without a sandbox or routine permission prompts.
-            It can read or delete personal files, use installed programs and act on untrusted web content
-            with all the privileges of this account. Disabling pauses queued work. Running processes continue.</p>
-          <p data-search-description class="settings-note">These settings and tickets stay on this machine. Approval in Test
-            deletes the ticket, attachments and exchanges. Only local dependency IDs remain.</p>
+          <p data-search-description class="settings-note" id="yolo-risk">Codex has unrestricted access
+            on the Canai server without a sandbox or routine permission prompts. With sufficient
+            server account privileges it can delete all server data or restart the server.
+            Disabling pauses queued work. Running processes continue.</p>
+          <p data-search-description class="settings-note" id="yolo-access">
+            <strong th:if="${canManageYolo != true}">Read-only here.</strong>
+            Manage YOLO directly on the server or remotely over HTTPS with a client certificate
+            authorized for this board.</p>
+          <p data-search-description class="settings-note">Settings and tickets stay on the server.
+            Approval in Test deletes the ticket, attachments and execution history.
+            Dependency IDs and separately saved outputs remain.</p>
         </div>
       </div>
       <div class="settings-row">
@@ -177,12 +184,12 @@
         <div class="settings-control">
           <div class="settings-toggle">
             <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
-                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
+                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled || canManageYolo != true}"
                  aria-describedby="yolo-planning-help">
           </div>
-          <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan before approving execution.
-            Approval cannot technically constrain an unrestricted process. With planning off, marking
-            a ticket Ready locally authorizes execution immediately.</p>
+          <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan
+            before approving one execution attempt. The plan cannot enforce limits during execution.
+            With planning off, marking a ticket Ready authorizes one attempt.</p>
         </div>
       </div>
     </section>

@@ -52,10 +52,12 @@ export function guardForms(mutate, refresh) {
 
 async function failure(response) {
   if (response.headers.has("X-Canai-Restart")) return response.text();
-  if (response.status === 403) return "Session changed. Check your entries and submit again.";
+  if (response.status === 403) return response.headers.get("X-Canai-Forbidden")
+    || "Session changed. Check your entries and submit again.";
   const page = new DOMParser().parseFromString(await response.text(), "text/html");
   const messages = Array.from(page.querySelectorAll(".field-error, .board-form-error, [role=alert]"))
-    .filter(item => !item.hidden).map(item => item.textContent.trim()).filter(Boolean);
+    .filter(item => !item.hidden && !item.hasAttribute("data-yolo-only"))
+    .map(item => item.textContent.trim()).filter(Boolean);
   return [...new Set(messages)].join(" ") || "Check your entries and try again.";
 }
 

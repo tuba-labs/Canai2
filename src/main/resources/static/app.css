@@ -272,7 +272,7 @@ h1 {
 }
 
 .ticket-merge-result { flex-wrap: wrap; overflow-wrap: anywhere; }
-.branch-warning, .publishing-warning {
+.branch-warning, .publishing-warning, .yolo-warning {
   padding: .65rem .85rem;
   border-inline-start: 3px solid light-dark(#ad6633, #efa764);
   background: light-dark(#fff5e6, #3d3021);
@@ -289,6 +289,13 @@ h1 {
 .branch-warning h2 { font-size: 1rem; margin: 0 0 .15rem; }
 .branch-warning p { font-size: .9rem; margin: 0; }
 .branch-warning .settings-note { margin-top: .25rem; }
+.yolo-warning {
+  margin-top: .55rem;
+  border-inline-start: 4px solid var(--error);
+  line-height: 1.45;
+}
+.yolo-warning strong { color: var(--error); }
+.yolo-warning p { margin: .35rem 0 0; font-size: .93rem; }
 #branches code { overflow-wrap: anywhere; }
 
 .active-release {

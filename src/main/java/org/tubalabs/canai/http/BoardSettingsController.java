@@ -36,6 +36,7 @@ class BoardSettingsController {
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
   private final BoardTools tools;
+  private final YoloAccess access;
 
   @GetMapping
   ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
@@ -117,15 +118,15 @@ class BoardSettingsController {
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
+    if (yoloSettings) {
+      access.require(request, board);
+    }
     if (binding.hasErrors()) {
       final Section invalid = section == Section.ALL && binding.hasFieldErrors("runningPlacement")
           ? Section.DEFAULTS : section;
       return saveError(board, session, HttpStatus.BAD_REQUEST, invalid);
     }
     try {
-      if (yoloSettings && !LocalRequest.direct(request)) {
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Change YOLO settings locally.");
-      }
       settings.saveBoardSettings(board, form.toSettings(true), section);
       if (yoloSettings) {
         settings.saveYolo(board, yoloEnabled, yoloPlanning);

@@ -7,7 +7,12 @@ function updateScope() {
   const micro = type.value === "MICRO_IMPLEMENTATION";
   document.querySelector("[data-micro-only]").hidden = !micro;
   const yolo = type.value === "YOLO";
-  document.querySelector("[data-yolo-only]").hidden = !yolo;
+  const warning = document.querySelector("[data-yolo-only]");
+  if (warning) {
+    warning.hidden = !yolo;
+    if (yolo) type.setAttribute("aria-describedby", warning.id);
+    else type.removeAttribute("aria-describedby");
+  }
   const ready = document.querySelector("[data-ticket-ready]");
   const dreaming = type.value === "DREAMING";
   if (ready) {
