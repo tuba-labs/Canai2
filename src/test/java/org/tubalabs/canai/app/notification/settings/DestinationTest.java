@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
@@ -35,6 +36,8 @@ class DestinationTest {
           credential: ""
         """, DestinationDbo.class);
     assertThat(legacy.destination().canaiUrl()).isEmpty();
+    assertThat(legacy.destination().events().levels())
+        .containsExactlyInAnyOrder(Excitement.values());
     assertThat(Event.values()).filteredOn(legacy.destination().events()::includes)
         .containsExactlyInAnyOrder(Event.PUBLICATION, Event.HOOK_FAILURE, Event.TEST);
   }

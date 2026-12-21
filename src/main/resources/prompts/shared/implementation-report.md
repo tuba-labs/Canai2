@@ -3,6 +3,11 @@ For an implemented outcome, write the report in this invocation. In two to four 
 plain-text paragraphs, explain what changed for product users and show how to use it.
 Keep verification notes for the tester in the separate summary.
 
+Set report.excitement for notification filtering. Rate the change from a product
+user's perspective. Use UNEXCITING for routine technical changes such as adjusting
+a timeout, AVERAGE for a minor feature, and EXCITING for a major feature or a new
+asset such as a game model. Rate bug fixes by the impact of the bug on users.
+
 Reuse up to four useful screenshots from verification. Save public screenshots
 directly in the writable directory given by the CANAI_REPORT_DIR environment variable.
 Keep them outside the source checkout. Give each a distinct filename starting with

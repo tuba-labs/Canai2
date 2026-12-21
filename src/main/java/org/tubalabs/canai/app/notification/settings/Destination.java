@@ -2,8 +2,12 @@ package org.tubalabs.canai.app.notification.settings;
 
 import java.net.URI;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.Builder;
+import org.tubalabs.canai.board.ticket.report.Excitement;
+import org.tubalabs.canai.integration.notification.BlogPost;
+import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 
 /** Safe for display. The destination ID survives renames and per-board overrides. */
@@ -44,15 +48,25 @@ public record Destination(UUID id, String name, String provider, boolean enabled
                               boolean resubmission, boolean withdrawal, boolean hookFailure,
                               boolean needsInput, boolean manualTest, boolean executionFailure,
                               boolean ticketClosed, boolean investigationAnswer,
-                              boolean boardProblem) {
+                              boolean boardProblem, Set<Excitement> levels) {
+    public Subscriptions {
+      levels = levels == null ? Set.of(Excitement.values()) : Set.copyOf(levels);
+    }
+
     public Subscriptions(boolean publication, boolean approval, boolean rejection,
         boolean resubmission, boolean withdrawal, boolean hookFailure) {
       this(publication, approval, rejection, resubmission, withdrawal, hookFailure,
-          false, false, false, false, false, false);
+          false, false, false, false, false, false, Set.of(Excitement.values()));
     }
 
     public boolean blogAnnouncements() {
-      return publication || approval || rejection || resubmission || withdrawal;
+      return !levels.isEmpty() && (publication || approval || rejection || resubmission
+          || withdrawal);
+    }
+
+    public boolean includes(Notification message) {
+      return includes(message.event()) && (message.article().isEmpty()
+          || levels.contains(message.post().map(BlogPost::excitement).orElse(Excitement.AVERAGE)));
     }
 
     public boolean includes(Event event) {

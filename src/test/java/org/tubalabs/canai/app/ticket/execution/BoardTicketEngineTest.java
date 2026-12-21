@@ -178,7 +178,8 @@ class BoardTicketEngineTest {
       """;
   private static final String IMPLEMENT = """
       {"outcome":"implemented","summary":"Saved the region. Unit tests passed.",
-       "report":{"paragraphs":["Your region is saved.","Choose a region to use it."],"images":[]},
+       "report":{"excitement":"AVERAGE",
+         "paragraphs":["Your region is saved.","Choose a region to use it."],"images":[]},
        "proposedProductKnowledge":[{"operation":"create","summary":"Tenant region",
          "category":"Regions",
          "content":"Infer the region from the tenant because operators work across borders."}],
@@ -194,7 +195,8 @@ class BoardTicketEngineTest {
       """;
   private static final String EMPTY = """
       {"outcome":"implemented","summary":"Checked.","proposedProductKnowledge":[],"lessons":[],
-       "report":{"paragraphs":["Your region is saved.","Choose a region."],"images":[]}}
+       "report":{"excitement":"AVERAGE",
+         "paragraphs":["Your region is saved.","Choose a region."],"images":[]}}
       """;
   private static final String UPDATE = """
       {"operation":"update","entryId":"%s","summary":"%s",
@@ -1286,7 +1288,8 @@ class BoardTicketEngineTest {
     store.categories().add(nextId, "Regions", "Tester");
     final String update = """
         {"outcome":"implemented","summary":"Updated region handling",
-         "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "proposedProductKnowledge":[%s],"lessons":[%s]}
         """.formatted(UPDATE.formatted(productId, "Region", "Keep the selected region."),
         UPDATE.formatted(lesson.entryId(), "Fixtures", "Use two isolated tenant fixtures."));
@@ -1332,7 +1335,8 @@ class BoardTicketEngineTest {
     memories.forBoard(board).saveMemory(product);
     final String wrongKind = """
         {"outcome":"implemented","summary":"Done",
-         "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "proposedProductKnowledge":[{"operation":"create","summary":"New",
          "category":"Regions","content":"New rule."}],"lessons":[%s]}
         """.formatted(UPDATE.formatted(product.entryId(), "Lesson", "Technique"));
@@ -1360,7 +1364,8 @@ class BoardTicketEngineTest {
     memories.forBoard(board).saveMemory(product);
     final String changes = """
         {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[%s],
-         "report":{"paragraphs":["The region is saved.","Choose a region."],"images":[]},
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["The region is saved.","Choose a region."],"images":[]},
          "lessons":[{"operation":"create","summary":"Time","content":"Use a fixed clock.",
          "category":"Testing"}]}
         """.formatted(UPDATE.formatted(product.entryId(), "Policy", "Use the tenant region."));
@@ -1562,7 +1567,7 @@ class BoardTicketEngineTest {
 
     assertThat(sent.get(2).workspace()).isEqualTo(sent.get(1).workspace());
     assertThat(sent.get(2).prompt()).contains("Found the settings.", "Europe",
-        "implementation-v8");
+        "implementation-v9");
     assertThat(sent.get(1).reportDirectory().orElseThrow())
         .isNotEqualTo(sent.get(2).reportDirectory().orElseThrow());
     assertThat(sent.getFirst().reportDirectory()).isEmpty();
@@ -2543,7 +2548,7 @@ class BoardTicketEngineTest {
     store.retryExecution(id, store.metadata(id).version(), launch.id());
     run(next(""));
     final TicketDiagnosticDbo invalid = diagnostic(store, id);
-    assertThat(invalid.contract()).contains("implementation-v8");
+    assertThat(invalid.contract()).contains("implementation-v9");
     assertThat(invalid.observed()).contains("Missing proposedProductKnowledge", "Unexpected field",
         "summary failed type");
     assertThat(invalid.expected()).contains("implemented", "lessons", "summary (string)");

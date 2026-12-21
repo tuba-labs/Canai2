@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -29,7 +30,7 @@ public record ReportSnapshot(int revision, Article article, List<Article> index,
   }
 
   public record Iteration(int number, List<String> paragraphs, List<Image> images,
-                          List<Update> updates, Optional<Video> video) {
+                          List<Update> updates, Optional<Video> video, Excitement excitement) {
     public Iteration {
       paragraphs = List.copyOf(paragraphs);
       images = List.copyOf(images);

@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.report.ReportSnapshot.Article;
 import org.tubalabs.canai.app.report.ReportSnapshot.Iteration;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 
 @Tag("manual-integration")
@@ -76,7 +77,7 @@ class HomepageBuildIT {
     catalog.removeIf(row -> row.ticket().equals(ticket));
     catalog.add(article);
     final Iteration iteration = new Iteration(1, List.of(text), List.of(), List.of(),
-        Optional.empty());
+        Optional.empty(), Excitement.AVERAGE);
     write(blog, renderer.render(new ReportSnapshot(1, article, catalog, List.of(iteration),
         Optional.empty(), Optional.empty())));
     return path;

@@ -28,10 +28,14 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const choices = Object.assign(new EventTarget(), {
     querySelector: selector => selector === "input:checked" && draft.checked ? draft : null
   });
+  const level = { checked: true };
+  const levels = Object.assign(new EventTarget(), {
+    querySelector: () => level.checked ? level : null
+  });
   globalThis.document = {
     querySelector: selector => ({
       "#publishing": form, "#homepage": homepage, "#saved-announcements": saved,
-      "#announcement-choices": choices, "#announcement-warning": warning
+      "#announcement-choices": choices, "#announcement-warning": warning, "#announcement-levels": levels
     })[selector]
   };
   t.after(() => { delete globalThis.document; });
@@ -41,6 +45,12 @@ test("announcement warnings use saved publishing consent and keep destination ed
 
   draft.checked = true;
   choices.dispatchEvent(new Event("change"));
+  assert.equal(warning.hidden, false);
+  level.checked = false;
+  levels.dispatchEvent(new Event("change"));
+  assert.equal(warning.hidden, true);
+  level.checked = true;
+  levels.dispatchEvent(new Event("change"));
   assert.equal(warning.hidden, false);
   publishBlog.checked = true;
   form.dispatchEvent(new Event("input"));

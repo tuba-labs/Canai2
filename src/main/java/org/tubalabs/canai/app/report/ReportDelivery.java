@@ -119,7 +119,8 @@ class ReportDelivery {
     final BlogPost post = new BlogPost(board, String.join("\n\n", iteration.paragraphs()),
         iteration.video().map(video -> URI.create(video.url())),
         row.folder() + row.ticket() + "-" + iteration.number() + "-", iteration.images().size(),
-        BlogScreenshots.digest(iteration.images().stream().map(ReportSnapshot.Image::png)));
+        BlogScreenshots.digest(iteration.images().stream().map(ReportSnapshot.Image::png)),
+        iteration.excitement());
     final Preview preview = new Preview(excerpt, !iteration.images().isEmpty(), Optional.of(post));
     return row.toBuilder().preview(Optional.of(preview)).build();
   }
