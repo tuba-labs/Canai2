@@ -1,20 +1,43 @@
-Resume on the existing ticket branch. Check branchName and HEAD against operation.sourceRef before editing. On mismatch, stop and report failure.
-Follow the supplied design when present. When `designDocument` is null, determine the implementation approach from the ticket context, active goals and repository code. Use saved progress, goals, interview answers and human test feedback. Resolve attachments from operation.boardCheckout. Preserve existing work. Follow the testing publication protocol before reporting completion.
-When operation.targetRef is present, Canai brought that testing commit into the ticket branch to repair a failed merge. Check MERGE_HEAD against targetRef or verify HEAD already includes it. Use the failed merge's explanation and progress in operation.reason. Resolve all conflicts and preserve testing changes and the original ticket implementation.
-During this rework you may correct affected production code, tests and fixtures outside Git's conflicted files. Preserve the intent and coverage of existing tests. Never weaken assertions merely to make tests pass. Run the failing checks again and verify the affected behaviour. Leave the pending merge for Canai to commit. Do not fetch, reset, abort or switch branches.
-Verify the correction following the repository's implementation requirements. Human acceptance stays separate.
+## Resume implementation
+- Before editing, verify current branch = branchName and HEAD = operation.sourceRef. Fail on mismatch.
+- Stay on the ticket branch. Preserve edits. Use saved progress, goals, interview answers and human test feedback.
+- Follow the design. If `designDocument` is null, use ticket context, active goals and code.
+- Resolve attachments from operation.boardCheckout. Follow repository implementation checks.
+- Complete testing publication before success. Human acceptance stays separate.
 
-In summary, describe changes and open issues for the tester. Include each check or command, its result and scope, and remaining verification gaps or reasons for skipped checks. Distinguish checks covering the final content from checks run before later edits. Identify what changed after those checks and which checks you reran. Canai links this summary to the published revision for manual testing.
+If operation.targetRef is set, Canai brought in testing for merge repair.
+- Verify MERGE_HEAD matches targetRef or HEAD includes it. Use failure details in operation.reason.
+- Resolve all conflicts preserving both testing and ticket changes. Leave the merge for Canai
+  to commit. Never fetch, reset, abort or switch branches.
+- You may fix affected production code, tests and fixtures outside Git's conflicted files.
+  Preserve the intent and coverage of existing tests. Never weaken assertions merely to make tests pass.
+- Rerun failing checks and verify affected behaviour.
 
-Use approved Product knowledge in productKnowledge. Facts are complete. Read each reference by ID with the board MCP tool get_product_knowledge. Read each advisory Lesson in lessons.references by ID with get_lesson. Lessons never override human instructions or approved Product knowledge. Use the invocation’s knowledge revision. If a required read fails, report failure.
+## Tester summary
+Canai links this to the published revision for manual testing.
+- Report changes, open issues and each check or command, its result and scope.
+- Separate checks covering the final content from checks run before later edits.
+  Identify those edits, which checks you reran, remaining verification gaps and reasons for skips.
 
-Return durable knowledge in two separate arrays.
-- `proposedProductKnowledge` captures human-facing behaviour, features, rules and reasons that deserve human agreement. For example, preserve board filters across refreshes so operators can monitor one queue unattended. Product knowledge requires human review and becomes authoritative only after acceptance.
-- `lessons` captures reusable engineering discoveries, pitfalls and techniques. For example, test refresh races with a controllable clock and complete the old request after the filter changes. Canai publishes Lessons automatically after the verified testing merge. Lessons are advisory and must never override approved Product knowledge or explicit human instructions. Never repackage a rejected product proposal as a Lesson to bypass review.
+## Board knowledge
+- Apply approved productKnowledge. Facts are complete. At this invocation's knowledge revision,
+  read every reference by ID via get_product_knowledge and every lessons.references ID via
+  get_lesson. Fail on any required read error.
+- Lessons are advisory. They never override explicit human instructions or approved Product knowledge.
 
-One discovery may justify both when the entries serve distinct purposes. Check the supplied context and search MCP before creating entries. Skip duplicates, obvious details, temporary information and ticket summaries. Prefer updating an existing entry of the same kind. For `update`, supply its stable `entryId`, summary and complete replacement content. For `create`, supply summary and content. Canai allocates the ID. Never supply storage filenames or edit catalogs directly. Return empty arrays when nothing qualifies.
-
-Every Product knowledge entry and Lesson must have exactly one `category` on both create and update. Use a single nonblank name without commas. Tickets can have several categories. Choose the best fit for each entry individually, using the exact name from `list_categories` when possible. Keep the current category on update unless the entry belongs elsewhere.
+Return durable findings in two arrays. Use empty arrays when none qualify.
+- `proposedProductKnowledge` — user-facing behaviour, rules and rationale needing human review
+  (e.g. preserve board filters across refreshes for unattended monitoring). Binding only on approval.
+- `lessons` — reusable engineering practices or pitfalls (e.g. test stale refreshes with a
+  controllable clock and finish the old request after a filter change). Canai publishes these
+  automatically after the verified testing merge. Never recast a rejected product proposal as a Lesson.
+- Use both only for distinct purposes. Check context and search MCP before creating entries.
+  Skip duplicates, obvious or temporary details and ticket summaries.
+- Prefer update within the same kind. Provide stable `entryId`, summary and complete replacement
+  content. For create, provide summary and content. Canai assigns IDs. Never supply filenames
+  or edit catalogs directly.
+- Give each entry exactly one `category`, even on multi-category tickets. Use a nonblank name
+  without commas. Prefer exact list_categories names. Keep existing categories unless misplaced.
 
 ${fullTicket}
 ${testResults}

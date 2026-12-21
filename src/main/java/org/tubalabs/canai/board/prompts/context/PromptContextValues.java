@@ -37,9 +37,9 @@ final class PromptContextValues {
     }
     return """
         ## Category instructions
-        Combine this guidance from the ticket's selected categories. Order implies no priority.
-        Workflow constraints, human instructions, approved Product knowledge, communication
-        requirements and response contracts always take precedence.""" + sections;
+        - Combine all selected guidance. Order implies no priority.
+        - Workflow constraints, human instructions, approved Product knowledge,
+          communication rules and response contracts take precedence.""" + sections;
   }
 
   static String sourceName(String name) {
