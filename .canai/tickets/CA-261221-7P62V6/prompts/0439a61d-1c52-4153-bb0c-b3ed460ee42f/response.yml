@@ -1,0 +1,20 @@
+ticketId: "CA-261221-7P62V6"
+id: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
+successfullyCalled: true
+timestamp: "2026-12-21T16:08:31.0850821Z"
+tokenUse:
+  inputTokens: 32458096
+  cachedInputTokens: 32175704
+  outputTokens: 50852
+sessionId: "01a29929-dfc2-7523-8284-9ecf0504c1f9"
+timing:
+  elapsedMs: 3323109
+  testMs: 2160795
+  commandMs: 11840
+  modelMs: 1050621
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "17.16349760"

@@ -1,0 +1,2 @@
+PowerShellDeploymentIT migrated the installation and published two commits between checks. TicketStageHooksTest exercised the old hook.
+Observed: The direct deployment hook was skipped and legacy queuing refused. One scheduled build deployed the second commit.

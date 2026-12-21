@@ -1,0 +1,2 @@
+BoardSettingsControllerTest and Windows browser checks exercised validation and replacement.
+Observed: The default was 10 minutes. Blank, zero, negative, fractional, nonnumeric and overflowing inputs were rejected. One minute took effect live and persisted through replacement.

@@ -1,0 +1,2 @@
+Observed browser feedback during build failure and retry. Injected readiness, activation and proxy failures in PowerShellDeploymentIT.
+Observed: Requested and underway appeared before confirmation. Failure left the previous owner serving reads and writes. Retry showed the deployed commit after handover.

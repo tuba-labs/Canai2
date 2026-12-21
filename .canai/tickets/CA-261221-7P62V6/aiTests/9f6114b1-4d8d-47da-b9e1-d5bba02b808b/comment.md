@@ -1,0 +1,2 @@
+Ran the extended PowerShellDeploymentIT twice with headless browser probes, including the final toolbar checks.
+Observed: Branch advancement during drain, handover, rollback, both settings pages, status refresh and selection recovery passed. Both final routing probes recorded zero errors.

@@ -1,0 +1,17 @@
+id: "5068ab90-3a88-35a7-8634-99d9f242d1b9"
+sequence: 48
+ticket: "CA-261221-7P62V6"
+proposal: !<create>
+  filename: "56541269-9572-3172-a269-fc833aae69d5.md"
+  categories:
+  - "workflow"
+  content: "On the managed testing board, mark a ticket deployed only when its current\
+    \ verified merge is included in the confirmed running revision. A successful hook\
+    \ or queued request cannot establish coverage. One deployment can cover several\
+    \ tickets while excluding changes published later."
+origin:
+  ticketId: "CA-261221-7P62V6"
+  exchange: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
+  source: "57b0a838f6e9fb5616c39a9c5d526740b94eb6ee"
+summary: "Use the confirmed running revision for managed Manual test coverage."
+entryId: "40c93a77-11b9-3423-85c1-05ce1cf44c0f"

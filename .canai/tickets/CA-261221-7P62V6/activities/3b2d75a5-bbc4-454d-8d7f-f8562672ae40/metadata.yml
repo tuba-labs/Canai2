@@ -1,0 +1,10 @@
+ticketId: "CA-261221-7P62V6"
+id: "3b2d75a5-bbc4-454d-8d7f-f8562672ae40"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"
+interval:
+  startMs: 751175
+  endMs: 753892
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

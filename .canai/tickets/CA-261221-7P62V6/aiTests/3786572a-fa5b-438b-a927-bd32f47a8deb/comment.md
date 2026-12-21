@@ -1,0 +1,2 @@
+Checked browser selection and response revision across replacement and ran approval, Statistics and release controller scenarios.
+Observed: Selection and response revision survived. Approval stayed closed, both menu actions remained enabled and the Release Candidate link was unchanged.

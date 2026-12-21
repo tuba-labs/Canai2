@@ -1,10 +1,9 @@
 id: "CA-261221-7P62V6"
-version: 3
+version: 5
 title: "Schedule Canai test deployments at configurable intervals and add Deploy now\
   \ to Manual test"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-21T14:56:23.416291Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"
