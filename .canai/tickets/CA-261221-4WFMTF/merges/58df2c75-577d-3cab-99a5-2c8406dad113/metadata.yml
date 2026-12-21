@@ -1,0 +1,9 @@
+ticketId: "CA-261221-4WFMTF"
+id: "58df2c75-577d-3cab-99a5-2c8406dad113"
+source: "c48fb0ac9f03cbb1466bf0eaa7a58ea3fb4434b7"
+inputs:
+  sourceBranch: "canai/CA-261221-4WFMTF"
+  source: "c48fb0ac9f03cbb1466bf0eaa7a58ea3fb4434b7"
+  targetBranch: "test"
+  target: "7b0839ab5a95adcc3c0cf78b44f57299e523c549"
+publicationIteration: 1
