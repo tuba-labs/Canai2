@@ -136,7 +136,7 @@ public class BoardSettingsManager {
   private static BoardSettingsDbo generalFields(BoardSettingsDbo base, BoardSettingsDbo source) {
     return base.toBuilder().testingBranch(source.testingBranch())
         .deploymentBranch(source.deploymentBranch()).maxFactCharacters(source.maxFactCharacters())
-        .restartBehaviour(source.restartBehaviour()).build();
+        .build();
   }
 
   private static BoardSettingsDbo layoutFields(BoardSettingsDbo base, BoardSettingsDbo source) {

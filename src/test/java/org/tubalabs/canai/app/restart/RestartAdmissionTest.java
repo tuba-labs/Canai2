@@ -26,18 +26,18 @@ class RestartAdmissionTest {
   @Test
   void managedHandoverClosesNewOperationsEvenIfAnInteractiveRequestIsStillRunning()
       throws Exception {
+    final Permit worker = admission.worker().orElseThrow();
     admission.beginPreparation();
-    admission.drainQueue();
     assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
-    assertThat(admission.status().drainingQueue()).isTrue();
+    assertThat(admission.status().handover()).isTrue();
     assertThat(admission.status().aiPaused()).isFalse();
     admission.interactive(Operation.INVESTIGATION).close();
     assertThat(admission.worker()).isEmpty();
     assertThat(admission.background()).isEmpty();
-    admission.queuedWorker().orElseThrow().close();
+    worker.close();
     final Permit delivery = admission.reconciliation().orElseThrow();
     admission.awaitPrepared();
-    assertThat(admission.queuedWorker()).isEmpty();
+    assertThat(admission.worker()).isEmpty();
     assertThat(admission.status().aiPaused()).isFalse();
     final Permit interactive = admission.interactive(Operation.ADVICE);
     admission.request();
@@ -49,7 +49,7 @@ class RestartAdmissionTest {
     delivery.close();
     admission.seal();
     admission.open();
-    assertThat(admission.status().drainingQueue()).isFalse();
+    assertThat(admission.status().handover()).isFalse();
     admission.worker().orElseThrow().close();
     admission.reconciliation().orElseThrow().close();
   }

@@ -31,6 +31,9 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.ticket.execution.TicketStageHooks.Outcome;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
+import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketTimeLog;
@@ -81,6 +84,23 @@ class TicketStageHooksTest {
   }
 
   @Test
+  void scheduledDeploymentOnlySuspendsTheImmediateManualTestHook() throws Exception {
+    final Hook hook = new Hook(true, "fixture");
+    final BoardHookSettingsDbo configured = new BoardHookSettingsDbo(
+        Map.of(BEGIN_MANUAL_TEST, hook, TicketHook.END_DESIGN, hook),
+        new DeploymentSettingsDbo(Mode.DAILY, 1, "02:02", 60, "publish"));
+    when(commands.load(board)).thenReturn(configured);
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    verifyNoInteractions(process);
+    when(process.waitFor(5, TimeUnit.SECONDS)).thenReturn(true);
+    assertThat(run(TicketHook.END_DESIGN)).isEqualTo(Outcome.SUCCEEDED);
+    when(commands.load(board)).thenReturn(configured.toBuilder()
+        .deployment(DeploymentSettingsDbo.OFF).build());
+    assertThat(run()).isEqualTo(Outcome.SUCCEEDED);
+    verifyNoInteractions(problems);
+  }
+
+  @Test
   void skipsMigratedDeploymentBeforeStartingAnyCommand() {
     when(commands.replaced(board, "fixture")).thenReturn(true);
     assertThat(run()).isEqualTo(Outcome.SKIPPED);
@@ -115,10 +135,14 @@ class TicketStageHooksTest {
   }
 
   private Outcome run() {
+    return run(BEGIN_MANUAL_TEST);
+  }
+
+  private Outcome run(TicketHook stage) {
     try (final MockedConstruction<ProcessBuilder> builders = mockConstruction(ProcessBuilder.class,
         withSettings().defaultAnswer(RETURNS_SELF),
         (builder, context) -> when(builder.start()).thenReturn(process))) {
-      return hooks.run(execution, BEGIN_MANUAL_TEST, 3, directory, PromptWork.empty());
+      return hooks.run(execution, stage, 3, directory, PromptWork.empty());
     }
   }
 }

@@ -9,15 +9,18 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.DeploymentLauncher;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
@@ -33,8 +36,9 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
   private final ManualTestHookSuccesses successes = mock(ManualTestHookSuccesses.class);
   private final GitMerges git = mock(GitMerges.class);
   private final DeploymentLauncher launcher = mock(DeploymentLauncher.class);
+  private final BoardHookSettings hooks = mock(BoardHookSettings.class);
   private final ManualTestHookCoverage coverage =
-      new ManualTestHookCoverage(boards, settings, successes, git, launcher);
+      new ManualTestHookCoverage(boards, settings, successes, git, launcher, hooks);
 
   @Test
   void managedReceiptCoversMultipleMergesButNotLaterTicketsOrQueuedHooks() throws IOException {
@@ -63,6 +67,7 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
 
   @Test
   void retriesUnknownAncestryAndRequiresTheCurrentBranchAndVerifiedMerge() throws IOException {
+    when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of()));
     final Path source = checkout.resolveSibling("source");
     final Optional<String> branch = Optional.of("test");
     final String head = "a".repeat(40);

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Objects;
 import java.util.Optional;
@@ -8,6 +9,7 @@ import lombok.Builder;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
+@JsonIgnoreProperties("restartBehaviour")
 @Builder(toBuilder = true)
 public record BoardSettingsDbo(
     @JsonAlias("maxParallelism") Optional<Integer> writeParallelism,
@@ -24,7 +26,6 @@ public record BoardSettingsDbo(
     Optional<String> deploymentBranch,
     Optional<RunningPlacement> runningPlacement,
     Boolean showWhip,
-    RestartBehaviour restartBehaviour,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
     Boolean aiTestsByDefault,
@@ -64,7 +65,6 @@ public record BoardSettingsDbo(
     testingBranch = Objects.requireNonNullElse(testingBranch, Optional.empty());
     deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
     runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
-    restartBehaviour = Objects.requireNonNullElse(restartBehaviour, RestartBehaviour.DRAIN_CURRENT);
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
     cacheSeconds = Objects.requireNonNullElse(cacheSeconds, Optional.empty());
     cacheSeconds.ifPresent(CacheLifetimesDbo::validate);

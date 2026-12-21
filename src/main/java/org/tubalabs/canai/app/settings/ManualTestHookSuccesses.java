@@ -24,7 +24,8 @@ public class ManualTestHookSuccesses {
 
   public void record(BoardBaseDbo board, String branch, String commit) {
     try {
-      yaml.save(file(board, branch), new ManualTestHookSuccessDbo(branch, commit));
+      yaml.save(file(board, branch, "manual-test-hook-"),
+          new ManualTestHookSuccessDbo(branch, commit));
       events.publishEvent(new HookCoverageChanged(board));
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not save manual test hook success for {}", board.id(), e);
@@ -33,12 +34,23 @@ public class ManualTestHookSuccesses {
 
   public Optional<ManualTestHookSuccessDbo> latest(BoardBaseDbo board, String branch)
       throws IOException {
-    return yaml.load(file(board, branch), ManualTestHookSuccessDbo.class)
+    return yaml.load(file(board, branch, "manual-test-hook-"), ManualTestHookSuccessDbo.class)
         .filter(success -> branch.equals(success.testingBranch()));
   }
 
-  private Path file(BoardBaseDbo board, String branch) throws IOException {
+  public void deployed(BoardBaseDbo board, DeploymentSuccessDbo success) throws IOException {
+    yaml.save(file(board, success.revision().testingBranch(), "test-deployment-"), success);
+    events.publishEvent(new HookCoverageChanged(board));
+  }
+
+  public Optional<DeploymentSuccessDbo> deployment(BoardBaseDbo board, String branch)
+      throws IOException {
+    return yaml.load(file(board, branch, "test-deployment-"), DeploymentSuccessDbo.class)
+        .filter(success -> branch.equals(success.revision().testingBranch()));
+  }
+
+  private Path file(BoardBaseDbo board, String branch, String prefix) throws IOException {
     final UUID key = UUID.nameUUIDFromBytes(branch.getBytes(StandardCharsets.UTF_8));
-    return boards.sourceCheckoutDirectory(board).resolveSibling("manual-test-hook-" + key + ".yml");
+    return boards.sourceCheckoutDirectory(board).resolveSibling(prefix + key + ".yml");
   }
 }

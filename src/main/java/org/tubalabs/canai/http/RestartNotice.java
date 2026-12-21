@@ -20,9 +20,10 @@ record RestartNotice(Status status, String heading, String detail) {
   }
 
   private static RestartNotice waiting(Status status) {
-    if (status.drainingQueue()) {
+    if (status.handover()) {
       return new RestartNotice(status, "Restart pending",
-          "Draining queued work on boards set to Drain all work. " + restrictions(status));
+          "Eligible Codex runs continue through handover. Canai waits for local changes and "
+              + "interactive work. " + restrictions(status));
     }
     final String heading = status.paused() && status.phase() == Phase.NORMAL && !status.aiPaused()
         ? "Ticket work paused" : "Restart pending";
@@ -39,6 +40,9 @@ record RestartNotice(Status status, String heading, String detail) {
   private static String reason(Status status) {
     if (!status.reason().isBlank()) {
       return status.reason();
+    }
+    if (status.handover() && status.resumesOnStart()) {
+      return "Queued work resumes on the replacement.";
     }
     return status.resumesOnStart() ? "New tickets will start after restart."
         : "Resume work in App settings to start new tickets.";

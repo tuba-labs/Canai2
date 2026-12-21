@@ -34,8 +34,6 @@ class TicketWorkers {
   private final BoardTicketWorkflow workflow;
   private final RestartAdmission admission;
   private final Optional<AgentClient> service;
-  private long completions;
-  private volatile RestartQueue restart;
   private boolean exclusive;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -86,30 +84,22 @@ class TicketWorkers {
     }
   }
 
-  boolean start(TicketWorkCandidate candidate) {
+  synchronized boolean start(TicketWorkCandidate candidate) {
     return start(candidate, Optional.empty());
   }
 
-  synchronized boolean start(TicketWorkCandidate candidate, Optional<RestartQueue> queue) {
-    return start(candidate, queue, Optional.empty());
-  }
-
   synchronized boolean recover(TicketWorkCandidate candidate, TicketLeaseDbo lease) {
-    return start(candidate, Optional.empty(), Optional.of(lease));
+    return start(candidate, Optional.of(lease));
   }
 
-  private boolean start(TicketWorkCandidate candidate, Optional<RestartQueue> queue,
+  private boolean start(TicketWorkCandidate candidate,
       Optional<TicketLeaseDbo> previous) {
     final boolean maintenance = candidate.ticket().maintenance().isPresent();
     if (exclusive || maintenance && !running.isEmpty() || isActive(candidate.key())) {
       return false;
     }
-    final Optional<Permit> reservation;
-    if (previous.isPresent()) {
-      reservation = admission.recovery();
-    } else {
-      reservation = queue.isPresent() ? admission.queuedWorker() : admission.worker();
-    }
+    final Optional<Permit> reservation = previous.isPresent()
+        ? admission.recovery() : admission.worker();
     if (reservation.isEmpty()) {
       return false;
     }
@@ -140,7 +130,6 @@ class TicketWorkers {
           }
         }
       });
-      queue.ifPresent(work -> work.started(candidate));
       exclusive = maintenance;
       submitted = true;
       running.put(candidate.key(), new Active(execution, task));
@@ -158,34 +147,6 @@ class TicketWorkers {
   private synchronized void finished(Key key) {
     running.remove(key);
     exclusive = false;
-    completions++;
-    notifyAll();
-  }
-
-  synchronized RestartQueue beginPreparation() {
-    restart = new RestartQueue(admission.beginPreparation());
-    return restart;
-  }
-
-  void endPreparation() {
-    restart = null;
-  }
-
-  synchronized boolean participating(RestartQueue queue) {
-    return running.keySet().stream().anyMatch(key -> queue.includes(key.boardId()))
-        || queue.hasQueue();
-  }
-
-  synchronized long completions() {
-    return completions;
-  }
-
-  /** A worker may have finished during the scan, including the last worker in a full pool. */
-  synchronized boolean awaitChange(long before) throws InterruptedException {
-    if (before == completions && !running.isEmpty()) {
-      wait(1000);
-    }
-    return before != completions || !running.isEmpty();
   }
 
   private void perform(TicketExecution execution, TicketWorkCandidate candidate) {
@@ -196,7 +157,7 @@ class TicketWorkers {
         runClaimed(execution, candidate);
       }
       if (!Thread.currentThread().isInterrupted()) {
-        release(execution, candidate);
+        execution.store().leases().release(execution.lease());
       }
     } catch (final RunDetached detached) {
       // The next owner adopts the reservation, even after the ordinary lease timeout.
@@ -238,22 +199,6 @@ class TicketWorkers {
         });
       }
     }
-  }
-
-  /** Capture and release under one lock so a simultaneous cutoff cannot miss a continuation. */
-  private void release(TicketExecution execution, TicketWorkCandidate candidate) {
-    execution.store().readConsistently(execution.id(), () -> {
-      final RestartQueue queue = restart;
-      try {
-        if (queue != null) {
-          execution.store().leases().check(execution.lease());
-          queue.completed(candidate);
-        }
-      } finally {
-        execution.store().leases().release(execution.lease());
-      }
-      return null;
-    });
   }
 
   synchronized void beginDrain() {

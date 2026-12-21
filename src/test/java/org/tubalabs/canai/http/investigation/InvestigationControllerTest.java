@@ -2033,7 +2033,7 @@ class InvestigationControllerTest {
 
   @Test
   @DirtiesContext
-  void managedRestartAcceptsMessagesUntilTheLastTicketFinishes(
+  void managedRestartAcceptsMessagesUntilTheLastWorkerDetaches(
       @Autowired MockMvc mvc, @Autowired RestartAdmission admission) throws Exception {
     try (final Permit first = admission.worker().orElseThrow();
          final Permit second = admission.worker().orElseThrow()) {
@@ -2043,7 +2043,8 @@ class InvestigationControllerTest {
           .andExpect(jsonPath("$.status.aiPaused").value(false));
       mvc.perform(get(path)).andExpect(status().isOk())
           .andExpect(content().string(containsString("data-ai-paused=\"false\"")))
-          .andExpect(content().string(containsString("Waiting for 2 running tickets")));
+          .andExpect(content().string(containsString(
+              "Eligible Codex runs continue through handover")));
       mvc.perform(post(path + "/messages").session(session).header("X-Canai-Token", token)
           .param("revision", room.read().revision()).param("text", "Finish this"))
           .andExpect(status().isAccepted());

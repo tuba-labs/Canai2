@@ -119,7 +119,6 @@ class BoardSettingsResolver {
         .deploymentBranch(overrides.deploymentBranch())
         .runningPlacement(overrides.runningPlacement())
         .showWhip(overrides.showWhip())
-        .restartBehaviour(overrides.restartBehaviour())
         .markReadyByDefault(overrides.markReadyByDefault())
         .skipDesignByDefault(overrides.skipDesignByDefault())
         .aiTestsByDefault(overrides.aiTestsByDefault())

@@ -24,6 +24,7 @@
           <p data-search-description class="settings-note" id="testing-branch-help">
             New tickets start here. Implementation workers integrate and publish verified changes
             to this branch for manual testing.
+            <a th:href="@{/r/{id}/settings/hooks#deploymentMode(id=${board.id})}">Schedule test deployments</a>
           </p>
         </div>
       </div>
@@ -216,30 +217,8 @@
         </div>
       </div>
     </section>
-    <section class="settings-group" aria-labelledby="scheduling-title" th:if="${part == 'general' or part == 'app'}">
-      <h2 id="scheduling-title" th:if="${boardOverrides}">Scheduling</h2>
-      <div class="settings-row" th:if="${boardOverrides}"
-           th:with="invalid=${#fields.hasErrors('restartBehaviour')}">
-        <label class="settings-label" for="restartBehaviour">Restart behaviour</label>
-        <div class="settings-control">
-          <select th:field="*{restartBehaviour}" required
-                  th:attr="aria-invalid=${invalid ? 'true' : null},
-                           aria-describedby=${invalid ? 'restart-error restart-help' : 'restart-help'}">
-            <option value="DRAIN_CURRENT">Restart as soon as safe</option>
-            <option value="DRAIN_ALL">Drain all work</option>
-          </select>
-          <p class="settings-note field-error" id="restart-error" th:if="${invalid}">
-            Choose a restart behaviour from the list.
-          </p>
-          <p data-search-description class="settings-note" id="restart-help">
-            Restart as soon as safe lets eligible managed Codex runs continue through replacement.
-            Interactive operations, application writes and other local work finish first.
-            Queued work resumes on the replacement. Drain all work also processes the existing
-            queue and automatic next steps until they finish or need input.
-          </p>
-        </div>
-      </div>
-      <th:block th:unless="${boardOverrides}"
+    <section class="settings-group" aria-label="Scheduling" th:if="${part == 'app'}">
+      <th:block
                 th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
                          readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},
                          leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
@@ -256,7 +235,7 @@
             'Limits simultaneous builds, test suites and application launches across all boards. Workers can keep doing lightweight work without a lease.')}">
         </div>
       </th:block>
-      <div class="settings-row" th:unless="${boardOverrides}">
+      <div class="settings-row">
         <label class="settings-label" for="automaticDeployment">Automatic test deployments</label>
         <div class="settings-control">
           <div class="settings-toggle">
@@ -264,7 +243,7 @@
                    aria-describedby="deployment-help">
           </div>
           <p data-search-description class="settings-note" id="deployment-help">
-            Check the managed Windows installation’s testing branch for changes.
+            Check Canai’s own testing branch with the managed Windows launcher.
             One deployment replaces Canai for all boards. Deploy now works even when this is off.
             <span th:if="${deploymentBoard == null}">Managed deployment is unavailable.
               Start Canai with a launcher bound to the testing board.</span>
@@ -272,7 +251,7 @@
           </p>
         </div>
       </div>
-      <div class="settings-row" th:unless="${boardOverrides}">
+      <div class="settings-row">
         <label class="settings-label" for="deploymentMinutes">Deployment interval (minutes)</label>
         <div class="settings-control">
           <input type="number" min="1" step="1" required th:field="*{deploymentMinutes}"
@@ -285,7 +264,7 @@
           </p>
         </div>
       </div>
-      <div class="settings-row" th:unless="${boardOverrides}">
+      <div class="settings-row">
         <label class="settings-label" for="recoveryTimeoutSeconds">Recovery timeout</label>
         <div class="settings-control">
           <input type="number" min="1" step="1" th:field="*{recoveryTimeoutSeconds}"
@@ -300,7 +279,7 @@
           </p>
         </div>
       </div>
-      <div class="settings-row" th:unless="${boardOverrides}">
+      <div class="settings-row">
         <label class="settings-label" for="hookTimeoutSeconds">Stage hook timeout</label>
         <div class="settings-control">
           <input type="number" min="1" step="1" th:field="*{hookTimeoutSeconds}"

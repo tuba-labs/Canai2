@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.DeploymentLogs;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
@@ -35,6 +36,7 @@ class BoardProblemsController {
   private final StartupChecks startup;
   private final BoardTicketProblems tickets;
   private final HookProblems hooks;
+  private final DeploymentLogs deployments;
   private final BoardReadiness readiness;
   private final BoardMcpStatus mcp;
   private final NotificationProblems notifications;
@@ -55,6 +57,7 @@ class BoardProblemsController {
         .addObject("ticketProblems", tickets.forBoard(board))
         .addObject("notificationProblems", notifications.list(id))
         .addObject("matrixRooms", matrixRooms(id))
+        .addObject("deploymentProblem", deployments.latestFailure(board).orElse(null))
         .addObject("hookProblems", hooks.list(board));
   }
 

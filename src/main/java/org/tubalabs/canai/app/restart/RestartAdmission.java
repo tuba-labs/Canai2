@@ -1,7 +1,6 @@
 package org.tubalabs.canai.app.restart;
 
 import jakarta.annotation.PostConstruct;
-import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -25,7 +24,6 @@ public final class RestartAdmission {
   private int background;
   private int reconciliations;
   private Set<Permit> pending = Set.of();
-  private boolean drainingQueue;
   private int readers;
 
   @PostConstruct
@@ -40,42 +38,35 @@ public final class RestartAdmission {
   }
 
   public void prepare(boolean handover) throws InterruptedException {
-    beginPreparation();
-    awaitPrepared(handover);
+    beginPreparation(handover);
+    awaitPrepared();
   }
 
   public synchronized boolean detaching() {
     return detach && gate == Gate.PREPARING;
   }
 
-  public synchronized Instant beginPreparation() {
+  public void beginPreparation() {
+    beginPreparation(true);
+  }
+
+  private synchronized void beginPreparation(boolean handover) {
     if (gate != Gate.OPEN) {
       throw new IllegalStateException("Only an active instance can prepare for handover.");
     }
-    detach = false;
+    detach = handover;
     prepared = false;
     gate = Gate.PREPARING;
     pending = Set.copyOf(writes);
-    return Instant.now();
   }
 
-  public synchronized void drainQueue() {
-    drainingQueue = gate == Gate.PREPARING && !work.paused();
-  }
-
-  public void awaitPrepared() throws InterruptedException {
-    awaitPrepared(true);
-  }
-
-  private synchronized void awaitPrepared(boolean handover) throws InterruptedException {
-    detach = handover;
-    drainingQueue = false;
+  public synchronized void awaitPrepared() throws InterruptedException {
     while (workers > 0 || background > 0 || !operations.isEmpty()
         || pending.stream().anyMatch(writes::contains)) {
       wait();
     }
     pending = Set.of();
-    prepared = handover;
+    prepared = detach;
   }
 
   public synchronized void request() {
@@ -89,7 +80,7 @@ public final class RestartAdmission {
 
   synchronized void open() {
     pending = Set.of();
-    drainingQueue = false;
+    detach = false;
     gate = Gate.OPEN;
     notifyAll();
   }
@@ -149,15 +140,7 @@ public final class RestartAdmission {
   }
 
   public synchronized Optional<Permit> worker() {
-    return reserveWorker(acceptingWork());
-  }
-
-  public synchronized Optional<Permit> queuedWorker() {
-    return reserveWorker(gate == Gate.PREPARING && drainingQueue && !work.paused());
-  }
-
-  private Optional<Permit> reserveWorker(boolean allowed) {
-    if (!allowed) {
+    if (!acceptingWork()) {
       return Optional.empty();
     }
     workers++;
@@ -194,7 +177,7 @@ public final class RestartAdmission {
     final Phase phase = phase();
     return new Status(instance, phase, workers, Map.copyOf(operations),
         acceptingWork(), aiPaused(phase), work.paused(), work.paused() ? work.reason() : "",
-        !work.paused() || work.enableOnStart(), drainingQueue && !work.paused());
+        !work.paused() || work.enableOnStart(), detaching());
   }
 
   // Close admission after ticket work ends, then let already accepted requests finish.
@@ -209,9 +192,6 @@ public final class RestartAdmission {
   private Phase phase() {
     if (gate == Gate.HANDOVER) {
       return Phase.RESTARTING;
-    }
-    if (gate == Gate.PREPARING && drainingQueue && !work.paused()) {
-      return Phase.TICKETS;
     }
     if (gate == Gate.OPEN || gate == Gate.PREPARING && workers == 0 && operations.isEmpty()) {
       return Phase.NORMAL;
@@ -274,6 +254,6 @@ public final class RestartAdmission {
   public record Status(UUID instance, Phase phase, int workers,
                        Map<Operation, Integer> operations, boolean acceptingWork,
                        boolean aiPaused, boolean paused, String reason, boolean resumesOnStart,
-                       boolean drainingQueue) {
+                       boolean handover) {
   }
 }

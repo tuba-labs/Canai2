@@ -57,7 +57,8 @@ final class BoardPollMeasurement {
     when(reviews.reviewCounts()).thenReturn(new ReviewCounts(0, Map.of()));
     final InvestigationManager chats = mock(InvestigationManager.class);
     final ManualTestHookCoverage hooks = mock(ManualTestHookCoverage.class);
-    when(hooks.display(board, Optional.empty())).thenReturn(merge -> false);
+    when(hooks.display(board, Optional.empty()))
+        .thenReturn(new ManualTestHookCoverage.Display(false, Map.of()));
     final BoardOverviewCache overviews = new BoardOverviewCache(boards, mock(BoardReadiness.class),
         mock(BoardSettingsManager.class), chats, mock(PromptUpdateNotices.class),
         new RestartAdmission());

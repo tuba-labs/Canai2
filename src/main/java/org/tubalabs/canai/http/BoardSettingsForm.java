@@ -3,7 +3,6 @@ package org.tubalabs.canai.http;
 import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
@@ -27,8 +26,7 @@ record BoardSettingsForm(
     String testingBranch,
     String deploymentBranch,
     RunningPlacement runningPlacement,
-    Boolean showWhip,
-    RestartBehaviour restartBehaviour) {
+    Boolean showWhip) {
   BoardSettingsForm {
     classificationEngine = Objects.requireNonNullElse(classificationEngine, EngineChoiceForm.EMPTY);
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
@@ -62,8 +60,7 @@ record BoardSettingsForm(
         values.testingBranch().orElse(""),
         values.deploymentBranch().orElse(""),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
-        values.showWhip(),
-        values.restartBehaviour());
+        values.showWhip());
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
@@ -98,7 +95,6 @@ record BoardSettingsForm(
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
         .showWhip(!boardOverrides || !Boolean.FALSE.equals(showWhip))
-        .restartBehaviour(boardOverrides ? restartBehaviour : RestartBehaviour.DRAIN_CURRENT)
         .build();
   }
 

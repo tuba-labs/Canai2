@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.HookCommand;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -45,10 +46,12 @@ class TicketStageHooks {
       PromptWork work) {
     final ManualHookTiming timing = new ManualHookTiming(execution, hook, stageVersion);
     try {
-      final Hook configured = commands.load(execution.board()).commands().get(hook);
+      final BoardHookSettingsDbo hooks = commands.load(execution.board());
+      final Hook configured = hooks.commands().get(hook);
       if (configured == null || !configured.enabled()
           || hook == TicketHook.BEGIN_MANUAL_TEST
-          && commands.replaced(execution.board(), configured.command())) {
+          && (hooks.deployment().enabled()
+              || commands.replaced(execution.board(), configured.command()))) {
         timing.record(ManualHookDbo.Outcome.SKIPPED);
         return Outcome.SKIPPED;
       }

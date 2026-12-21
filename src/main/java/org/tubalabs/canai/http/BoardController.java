@@ -16,7 +16,6 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,7 +54,6 @@ import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
-import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.BoardOverviewCache.Overview;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 
@@ -154,7 +152,8 @@ class BoardController {
   }
 
   private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model,
-      Optional<UUID> creation, Predicate<TicketMergeDbo> covered) {
+      Optional<UUID> creation, ManualTestHookCoverage.Display covered) {
+    model.addAttribute("deployed", covered.deployed());
     final String id = board.id();
     final List<BoardCard> cards = cache.active(repository).stream()
         .filter(card -> creation.isEmpty() || creation.equals(card.dependencies().creation()))

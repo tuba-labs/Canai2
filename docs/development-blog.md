@@ -153,7 +153,7 @@ Legacy implementations without a report have no article.
 
 New notifications also trigger delivery as soon as they enter the queue.
 Canai checks both queues every five seconds for missed work and due retries.
-Publishing and delivery continue while a restart waits for running tickets.
+Publishing and delivery continue during managed restart preparation.
 At handover Canai finishes active operations and saves their results. The
 next owner checks the queues on startup and respects saved retry times.
 
