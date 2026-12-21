@@ -81,8 +81,9 @@ function Start-Probes($round) {
         ('"' + $folder + '"'), $port, ('"' + $browser + '"')) -WindowStyle Hidden `
         -RedirectStandardOutput "$folder\probe.log" -RedirectStandardError "$folder\probe.err" -PassThru
     Wait-For 'browser' {
+        if (Test-Path -LiteralPath "$folder\probes-ready") { return $true }
         if ($monitor.HasExited) { throw "Probe failed: $(Get-Content "$folder\probe.err")" }
-        Test-Path -LiteralPath "$folder\probes-ready"
+        return $false
     }
 }
 
@@ -238,6 +239,11 @@ try {
     Assert-Serving $current
     Assert-Mcp
     if (@(Get-ChildItem (Join-Path $state 'releases')).Count -ne $before + 1) { throw 'Expected one scheduled build.' }
+    $saved = (Invoke-WebRequest "$url/settings" -UseBasicParsing -TimeoutSec 30).Content
+    if ($saved -notmatch '<input[^>]*name="automaticDeployment"[^>]*checked' -or
+        $saved -notmatch '<input[^>]*name="deploymentMinutes"[^>]*value="1"') {
+        throw 'The replacement lost the deployment schedule.'
+    }
     if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
         throw 'Manual or scheduled replacement interrupted the harness.'
     }
