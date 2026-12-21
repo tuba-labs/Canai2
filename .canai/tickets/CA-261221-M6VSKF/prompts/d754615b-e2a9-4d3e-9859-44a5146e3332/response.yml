@@ -1,0 +1,20 @@
+ticketId: "CA-261221-M6VSKF"
+id: "d754615b-e2a9-4d3e-9859-44a5146e3332"
+successfullyCalled: true
+timestamp: "2026-12-21T01:16:36.0937983Z"
+tokenUse:
+  inputTokens: 454150
+  cachedInputTokens: 429780
+  outputTokens: 1258
+sessionId: "01a29629-0f6a-7611-9078-11f391a5ee79"
+timing:
+  elapsedMs: 193219
+  testMs: 138538
+  commandMs: 883
+  modelMs: 46676
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.41719200"

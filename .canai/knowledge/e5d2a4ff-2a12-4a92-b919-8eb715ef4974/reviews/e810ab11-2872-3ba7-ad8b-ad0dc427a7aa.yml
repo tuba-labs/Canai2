@@ -1,0 +1,19 @@
+id: "e810ab11-2872-3ba7-ad8b-ad0dc427a7aa"
+sequence: 26
+ticket: "CA-261221-M6VSKF"
+proposal: !<create>
+  filename: "680c865a-65ed-3431-bd72-c1e37f77bcc5.md"
+  categories:
+  - "Board layout"
+  content: "Show tickets and investigations newest activity first within each board\
+    \ group. Keep active workers above queued tickets. Count recorded changes such\
+    \ as comments, messages, replies and renames independently of unread-answer counts.\
+    \ Opening a new investigation starts an unsaved draft. Save it with the first\
+    \ accepted message, including an attachment-only message, so abandoned or rejected\
+    \ drafts leave no empty board cards."
+origin:
+  ticketId: "CA-261221-M6VSKF"
+  exchange: "e5d2a4ff-2a12-4a92-b919-8eb715ef4974"
+  source: "b33296e90bc893d8aa689563f5a8ecb67253ee46"
+summary: "Order board cards by recent activity and save investigations on first send."
+entryId: "10577307-b4cc-313b-9698-ec95e0a61674"

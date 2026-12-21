@@ -1,0 +1,10 @@
+ticketId: "CA-261221-M6VSKF"
+id: "9f2bbee4-2417-4018-8428-c849709b89d4"
+iteration: 1
+stage: "MERGE"
+exchange: "d754615b-e2a9-4d3e-9859-44a5146e3332"
+interval:
+  startMs: 33503
+  endMs: 137846
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

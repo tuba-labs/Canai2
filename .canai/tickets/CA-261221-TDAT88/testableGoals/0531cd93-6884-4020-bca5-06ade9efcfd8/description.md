@@ -1,0 +1,1 @@
+Legacy flat article URLs and new year/month article URLs both work, including associated screenshots and details pages.

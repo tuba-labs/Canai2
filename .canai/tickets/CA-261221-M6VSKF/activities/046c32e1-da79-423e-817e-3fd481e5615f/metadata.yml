@@ -1,0 +1,10 @@
+ticketId: "CA-261221-M6VSKF"
+id: "046c32e1-da79-423e-817e-3fd481e5615f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "e5d2a4ff-2a12-4a92-b919-8eb715ef4974"
+interval:
+  startMs: 718641
+  endMs: 797421
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"
