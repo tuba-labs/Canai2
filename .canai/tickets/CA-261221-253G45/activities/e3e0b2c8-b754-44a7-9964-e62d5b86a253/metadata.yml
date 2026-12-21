@@ -1,0 +1,10 @@
+ticketId: "CA-261221-253G45"
+id: "e3e0b2c8-b754-44a7-9964-e62d5b86a253"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "7ef4b75c-d4e5-4c9d-9b0a-780cc91d40ee"
+interval:
+  startMs: 408395
+  endMs: 418412
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
