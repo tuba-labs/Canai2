@@ -29,7 +29,7 @@ final class UsageReader {
       }
       if (time >= from && time + HOUR <= to) {
         entry.getValue().groups().forEach(row -> report.accept(time, row.dimensions(),
-            row.totals()));
+            row.totals(), row.dreams()));
       } else {
         partial(source, time, entry.getValue(), null);
       }
@@ -53,7 +53,7 @@ final class UsageReader {
             Math.min(time + HOUR, to)).get(time);
         if (slice != null) {
           if (details == null) {
-            report.accept(time, item.dimensions(), slice);
+            report.accept(time, item.dimensions(), slice, DreamUsage.slice(item, slice));
           } else if (item.kind() == UsageDbo.Kind.ATTEMPT && report.matches(item.dimensions())) {
             details.add(item);
           }

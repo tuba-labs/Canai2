@@ -105,6 +105,7 @@ class BoardAttributionTest {
     final long now = System.currentTimeMillis();
     final UsageReport report = history.report("one", now - 60000, now + 1, Map.of());
     assertThat(report.totals.attempts).isEqualTo(10);
+    assertThat(report.dreaming()).hasSize(1);
     assertThat(report.totals.samples).isEqualTo(10);
     assertThat(report.totals.tools).isEmpty();
     assertThat(report.groups.get("Work type")).hasSize(10);

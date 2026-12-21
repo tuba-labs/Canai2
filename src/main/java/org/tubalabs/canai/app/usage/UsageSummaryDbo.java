@@ -11,7 +11,7 @@ import java.util.UUID;
 /** Source-day rollup. Earlier runs may deliver samples for later UTC dates. */
 record UsageSummaryDbo(int version, LogStamp stamp, Map<Long, Hour> hours, UsageTotals totals,
                        Set<UUID> seen, boolean incomplete, long boundary) {
-  static final int VERSION = 1;
+  static final int VERSION = 2;
 
   static UsageSummaryDbo empty() {
     return new UsageSummaryDbo(VERSION, null, new HashMap<>(), new UsageTotals(),
@@ -28,11 +28,12 @@ record UsageSummaryDbo(int version, LogStamp stamp, Map<Long, Hour> hours, Usage
       final Group group = hour.groups().stream()
           .filter(row -> row.dimensions().equals(item.dimensions())).findFirst()
           .orElseGet(() -> {
-            final Group created = new Group(item.dimensions(), new UsageTotals());
+            final Group created = new Group(item.dimensions(), new UsageTotals(), new HashMap<>());
             hour.groups().add(created);
             return created;
           });
       group.totals().include(part);
+      group.dreams().putAll(DreamUsage.slice(item, part));
       totals.include(part);
       hour.records().add(new Position(offset, length));
     });
@@ -41,7 +42,7 @@ record UsageSummaryDbo(int version, LogStamp stamp, Map<Long, Hour> hours, Usage
   record Position(long offset, int length) {
   }
 
-  record Group(Dimensions dimensions, UsageTotals totals) {
+  record Group(Dimensions dimensions, UsageTotals totals, Map<UUID, DreamUsage> dreams) {
   }
 
   record Hour(List<Group> groups, List<Position> records) {

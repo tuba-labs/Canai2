@@ -1,17 +1,21 @@
 package org.tubalabs.canai.app.usage;
 
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 
 /** A fresh accumulator per snapshot. Never combine category rows to get the overall total. */
 @RequiredArgsConstructor
 public final class UsageReport {
   private final Map<String, String> filters;
+  private final Map<UUID, DreamUsage> dreams = new HashMap<>();
   public final UsageTotals totals = new UsageTotals();
   public final Map<String, Set<String>> choices = new LinkedHashMap<>();
   public final Map<String, Map<String, UsageTotals>> groups = new LinkedHashMap<>();
@@ -26,7 +30,12 @@ public final class UsageReport {
     });
   }
 
-  void accept(long hour, Dimensions dimensions, UsageTotals part) {
+  public List<DreamUsage> dreaming() {
+    return dreams.values().stream().sorted(Comparator.comparingLong(DreamUsage::start).reversed())
+        .toList();
+  }
+
+  void accept(long hour, Dimensions dimensions, UsageTotals part, Map<UUID, DreamUsage> runs) {
     final Map<String, List<String>> values = dimensions.values();
     values.forEach((name, labels) ->
         choices.computeIfAbsent(name, key -> new TreeSet<>()).addAll(labels));
@@ -34,6 +43,7 @@ public final class UsageReport {
       return;
     }
     totals.include(part);
+    runs.forEach((id, run) -> dreams.merge(id, run, DreamUsage::combine));
     if (part.attempts > 0 || part.samples > 0) {
       executions.add(hour);
     }

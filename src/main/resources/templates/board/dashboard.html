@@ -53,6 +53,30 @@
   <p id="coverage"></p>
   <p id="status" role="status">Loading usage…</p>
   <dl id="totals" hidden></dl>
+  <section id="dreaming" aria-label="Dreaming" hidden>
+    <p id="dream-empty">No Dreaming runs recorded for this selection.</p>
+    <details id="dream-runs">
+      <summary>
+        <strong>Dreaming</strong>
+        <span id="dream-cost"></span>
+        <span id="dream-count"></span>
+        <span id="dream-latest"></span>
+      </summary>
+      <div class="scroll">
+        <table aria-label="Dreaming runs">
+          <thead>
+          <tr>
+            <th>Started (UTC)</th>
+            <th>Finished (UTC)</th>
+            <th>Outcome</th>
+            <th>Estimated USD in period</th>
+          </tr>
+          </thead>
+          <tbody id="dream-history"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
   <section id="resources" aria-labelledby="resource-title" hidden>
     <div class="board-heading">
       <h2 id="resource-title">Machine resources</h2>
