@@ -1,0 +1,14 @@
+entryId: "a3920537-ab5a-3bbb-97e0-8673761f3345"
+summary: "Use consistent outline styling for board toolbar icons"
+content: "Reuse the lane-icon class for icon-only actions in board lanes. Keep resting\
+  \ backgrounds transparent and use currentColor outline SVGs with consistent stroke\
+  \ widths and rounded ends. Preserve the clickable area, accessible label, keyboard\
+  \ focus and disabled state. Check light and dark themes with menus both open and\
+  \ closed."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261221-Z78VRB"
+  exchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+  source: "568d6bfc7aaaf3b69f2cd6cf2a316541b6bbc96a"
+revision: "9e07f32f-c729-4c81-826b-8d2005bf86b1"

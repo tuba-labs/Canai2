@@ -1,0 +1,14 @@
+entryId: "c12cb81b-c740-339d-a0d4-7b220d8e172c"
+summary: "Check existing icon meanings before introducing a new symbol"
+content: "Review existing board actions and status indicators together before choosing\
+  \ an icon. Give distinct meanings distinguishable silhouettes, even without color\
+  \ or background. Reserve the rocket for Release Candidate and the circled checkmark\
+  \ for successful manual test hooks. Verify adjacent actions and indicators together\
+  \ at their rendered size."
+categories:
+- "Board layout"
+origin:
+  ticketId: "CA-261221-Z78VRB"
+  exchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+  source: "568d6bfc7aaaf3b69f2cd6cf2a316541b6bbc96a"
+revision: "9e07f32f-c729-4c81-826b-8d2005bf86b1"

@@ -1,0 +1,14 @@
+ticketId: "CA-261221-Z78VRB"
+id: "79b89e4b-6d20-3a88-9d54-20a8bd8ba59b"
+source: "568d6bfc7aaaf3b69f2cd6cf2a316541b6bbc96a"
+inputs:
+  sourceBranch: "canai/CA-261221-Z78VRB"
+  source: "568d6bfc7aaaf3b69f2cd6cf2a316541b6bbc96a"
+  targetBranch: "test"
+  target: "769bfd5e6ff9f0489b8fd2ef16d29205c903a8c4"
+verified: "2d791e3eeb60d3b7272ced02cd543e7042cdd9a2"
+knowledgeExchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+reportExchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+implementation:
+  exchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+  source: "568d6bfc7aaaf3b69f2cd6cf2a316541b6bbc96a"
