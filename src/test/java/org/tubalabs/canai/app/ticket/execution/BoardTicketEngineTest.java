@@ -813,8 +813,9 @@ class BoardTicketEngineTest {
     final DreamAgent.Review review = mock(DreamAgent.Review.class);
     when(dreams.open(board, id)).thenReturn(Optional.of(review));
     when(review.source()).thenReturn(boards.sourceCheckoutDirectory(board));
-    when(review.render()).thenReturn(prompts.forBoard(board).render(PromptType.DREAMING,
-        new PromptInput.Dream("Pinned evidence")));
+    final RenderedPrompt rendered = prompts.forBoard(board).render(PromptType.DREAMING,
+        new PromptInput.Dream("Pinned evidence"));
+    when(review.render()).thenReturn(rendered);
     when(harness.supportsBoardMcp()).thenReturn(true);
     when(access.connect(eq(board), any())).thenReturn(Optional.of(mock(McpConnection.class)));
     when(harness.start(any())).thenAnswer(call -> {

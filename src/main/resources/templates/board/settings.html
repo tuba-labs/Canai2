@@ -6,7 +6,8 @@
 <main class="settings-page board-settings-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div th:replace="~{fragments/board-settings-nav :: navigation(
-      ${cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')})}"></div>
+      ${dreamError != null or dreamSaved == true ? 'dreaming' :
+        (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general'))})}"></div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
     <section class="settings-pane" id="general" aria-label="General" data-settings-panel="general">
@@ -35,7 +36,7 @@
         </div>
         <div class="settings-row">
           <span class="settings-label">Review tools</span>
-          <div class="settings-control">
+          <div class="settings-control work-actions">
             <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
             <a th:href="@{/r/{id}/settings/prompts(id=${board.id},type='DREAMING')}">Edit Dreaming prompt</a>
           </div>

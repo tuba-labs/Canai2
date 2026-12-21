@@ -194,7 +194,8 @@ class BoardSettingsControllerTest {
     mvc.perform(post(save).param("start", "23:00").param("end", "04:15"))
         .andExpect(status().isForbidden());
     mvc.perform(submit(page, save).param("start", "02:00").param("end", "02:00"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-active-tab=\"dreaming\"")));
     mvc.perform(submit(page, save).param("start", "23:00").param("end", "04:15")
         .param("enabled", "true").param("autoApprove", "true"))
         .andExpect(redirectedUrl(path + "#dreaming"));
