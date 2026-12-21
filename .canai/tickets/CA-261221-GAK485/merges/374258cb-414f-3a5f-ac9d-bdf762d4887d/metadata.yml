@@ -1,0 +1,14 @@
+ticketId: "CA-261221-GAK485"
+id: "374258cb-414f-3a5f-ac9d-bdf762d4887d"
+source: "35c0ec2d4a625a02c1ecfc3d1b20ce860fabdcf7"
+inputs:
+  sourceBranch: "canai/CA-261221-GAK485"
+  source: "35c0ec2d4a625a02c1ecfc3d1b20ce860fabdcf7"
+  targetBranch: "test"
+  target: "e7052d121e600e05dcdf860dee65ecab642be2ee"
+verified: "e7e243e60740ebaf6e560c12a1a1532bbddd9320"
+knowledgeExchange: "29974b79-b16e-487c-9388-164aecf77252"
+reportExchange: "29974b79-b16e-487c-9388-164aecf77252"
+implementation:
+  exchange: "29974b79-b16e-487c-9388-164aecf77252"
+  source: "35c0ec2d4a625a02c1ecfc3d1b20ce860fabdcf7"

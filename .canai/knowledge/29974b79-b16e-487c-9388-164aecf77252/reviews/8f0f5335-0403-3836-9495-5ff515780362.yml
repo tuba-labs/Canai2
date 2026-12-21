@@ -1,0 +1,19 @@
+id: "8f0f5335-0403-3836-9495-5ff515780362"
+sequence: 39
+ticket: "CA-261221-GAK485"
+proposal: !<create>
+  filename: "0c113193-8501-3d28-93ac-4baf18ea541b.md"
+  categories:
+  - "Board layout"
+  content: "The board filter searches active investigation titles and ticket titles,\
+    \ descriptions, categories and IDs using case-insensitive regular expressions.\
+    \ An ID match includes dependent tickets through the dependency chains represented\
+    \ on the board, so users can see which work relies on a ticket. Ordinary text\
+    \ matches do not expand dependency chains. Filtered-out cards are excluded from\
+    \ bulk selection and actions."
+origin:
+  ticketId: "CA-261221-GAK485"
+  exchange: "29974b79-b16e-487c-9388-164aecf77252"
+  source: "35c0ec2d4a625a02c1ecfc3d1b20ce860fabdcf7"
+summary: "Board filtering includes investigations and follows ticket dependencies"
+entryId: "605e22d8-57bd-3a03-b03d-eb1d1ed260c1"
