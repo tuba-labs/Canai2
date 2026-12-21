@@ -1,0 +1,1 @@
+Implementation still integrates and publishes through the existing Canai testing tools, including re-verification when testing advances and reconciliation of uncertain publication outcomes.

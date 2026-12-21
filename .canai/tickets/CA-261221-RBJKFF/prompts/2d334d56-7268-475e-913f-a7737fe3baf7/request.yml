@@ -1,0 +1,9 @@
+ticketId: "CA-261221-RBJKFF"
+id: "2d334d56-7268-475e-913f-a7737fe3baf7"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T14:15:44.9377412Z"
