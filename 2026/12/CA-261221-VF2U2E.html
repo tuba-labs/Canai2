@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Replace Dreaming regression acknowledgements with actionable outcomes</title>
@@ -16,7 +16,7 @@
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T21:33:54.590853Z">21 Dec 2026 · 21:33 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Replace Dreaming regression acknowledgements with actionable outcomes</h1>
     <div class="meta">
@@ -80,6 +80,55 @@
           <li>
             <span>Automatic approval cannot resolve a regression or silently rewrite its approved requirement. Existing non-regression reviews and Lesson handling retain their behaviour.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:43.551751Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An unresolved Dreaming regression offers Update knowledge, Fix regression, Dismiss finding and Start investigation. The previous Acknowledge action is absent.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Update knowledge generates relevant replacement text using AI and the finding&#39;s evidence. Saving preserves the targeted entry&#39;s identity and prevents stale changes from overwriting newer knowledge.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Fix regression automatically registers exactly one non-ready To do ticket containing the affected requirement, regression evidence and testable correction goals, without an additional registration step.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The generated ticket is distinguishable as dreaming-followup for statistics and follows the ordinary Implementation workflow, including editing, engine selection, scheduling, AI testing and manual testing.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Dismiss finding requires a valid predefined reason. Missing or unsupported reasons are rejected, and no free-text explanation is accepted.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Selecting any valid outcome immediately resolves the finding without waiting for follow-up work. Editing, overriding or deleting a generated ticket leaves the finding resolved.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Dreaming history retains the original evidence, reviewed entry, chosen outcome, decision time and applicable dismissal reason or ticket reference across restarts. Earlier acknowledgements remain readable.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Starting an investigation preserves the unresolved finding and supplies its existing evidence and requirement to the investigation.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated or concurrent submissions cannot produce duplicate tickets, duplicate knowledge changes or conflicting recorded outcomes.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Automatic approval cannot resolve a regression or silently rewrite its approved requirement. Existing non-regression reviews and Lesson handling retain their behaviour.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
