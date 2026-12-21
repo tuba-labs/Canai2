@@ -1,5 +1,5 @@
 id: "CA-261220-UEM68T"
-version: 2
+version: 3
 title: "Keep AI harnesses running across Canai deployments with an independent agent\
   \ service"
 priority: "LOW"
@@ -12,7 +12,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-20T13:43:44.1499684Z"
 responseVersion: 0
