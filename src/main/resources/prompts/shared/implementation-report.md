@@ -9,6 +9,7 @@ Set report.excitement for notifications by user impact, including bug fixes.
 - EXCITING for major features or new assets (game model).
 
 Save media directly in CANAI_REPORT_DIR outside the checkout.
+- Use dark-theme verification screenshots and video for the development blog when supported.
 - Reuse up to four useful verification screenshots. Return filename and descriptive alt text,
   or images=[] if none help. Unique ASCII names starting with a letter or digit, then letters,
   digits, underscores or hyphens. Use .png, .jpg or .jpeg. Max 10 MiB, 12 MP and 8192 px per side.

@@ -354,6 +354,15 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(text.contains("\"activity\":\"coding\"")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("\"whip\"")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("even at the same percentage")).isEqualTo(type.reportsProgress());
+      if (type == PromptType.IMPLEMENTATION || type == PromptType.IMPLEMENTATION_RESUME
+          || type == PromptType.MICRO_IMPLEMENTATION || type == PromptType.MERGE
+          || type == PromptType.MERGE_RESUME) {
+        assertThat(text).containsOnlyOnce("## Screenshots and video")
+            .contains("dark theme in an isolated session", "before taking screenshots",
+                "recording video", "saved preferences unchanged", "no dark theme");
+      } else {
+        assertThat(text).doesNotContain("## Screenshots and video");
+      }
       assertThat(text.contains("Checking existing goals"))
           .isEqualTo(type == PromptType.TICKET_REWRITE);
       assertThatThrownBy(() -> rendered.validateReply("{\"progress\":55}"))
@@ -464,6 +473,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             "checks covering the final content", "checks run before later edits",
             "which checks you reran", "published revision",
             "CANAI_REPORT_DIR", "report", "product users",
+            "dark-theme verification screenshots and video for the development blog",
             "board filters across refreshes", "controllable clock", "Lessons are advisory",
             "explicit human instructions", "rejected product proposal", "search MCP",
             "entryId", "complete replacement", "empty arrays", "edit catalogs directly")
