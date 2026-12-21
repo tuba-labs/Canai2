@@ -54,6 +54,7 @@ import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
@@ -157,9 +158,11 @@ class ReportDeliveryTest {
     }
     final String reply = """
         {"outcome":"implemented","summary":"private summary","lessons":[],
-        "proposedProductKnowledge":[],"report":{"paragraphs":["%s","Choose <script> & save."],
+        "proposedProductKnowledge":[],"report":{"excitement":"%s",
+        "paragraphs":["%s","Choose <script> & save."],
         %s"images":[{"file":"filters.png","alt":"Filter menu"}]}}
-        """.formatted(change, video ? "\"video\":\"" + change + "\"," : "");
+        """.formatted(input.responseVersion() == 0 ? "EXCITING" : "UNEXCITING",
+            change, video ? "\"video\":\"" + change + "\"," : "");
     final RunTiming timing = new RunTiming(5000, 1500, 500, OptionalLong.of(2000),
         OptionalLong.empty(), OptionalLong.of(250));
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, reply,
@@ -336,7 +339,9 @@ class ReportDeliveryTest {
     confirmedRemotely = true;
     delivery.deliver(BOARD);
     delivery.deliver(BOARD);
-    assertThat(new ReportJournal(store.checkout(), BOARD).pending()).hasSize(3);
+    assertThat(new ReportJournal(store.checkout(), BOARD).pending())
+        .extracting(event -> event.post().orElseThrow().excitement())
+        .containsExactly(Excitement.EXCITING, Excitement.UNEXCITING, Excitement.UNEXCITING);
     assertThat(metadata).containsExactly(new Upload("Using filters",
         "Demo 1\n\nhttps://project.example.org/devblog/" + article, "unlisted", false, true),
         new Upload("Clearing filters",

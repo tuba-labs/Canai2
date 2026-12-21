@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,7 @@ import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
@@ -87,6 +89,39 @@ class NotificationDeliveryTest {
     listener.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
         "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Public title",
         "Public excerpt", Optional.of(IMAGE), Optional.ofNullable(before), 1, Optional.empty()));
+  }
+
+  @Test
+  void filtersByReportAtQueueAndDeliveryAcrossRestarts() throws IOException {
+    final Subscriptions highlights = ALL.toBuilder().levels(Set.of(Excitement.EXCITING)).build();
+    final Destination news = new Destination(UUID.randomUUID(), "News", provider.id(), true,
+        highlights);
+    settings.save("", news, Optional.empty(), ACCESS, false);
+    add("All changes", ACCESS);
+    publish(1, null, Status.TESTING);
+    assertThat(deliveries.pending()).singleElement().satisfies(row ->
+        assertThat(row.destination()).isNotEqualTo(news.id()));
+    schedule.dispatch(0);
+
+    final BlogPost post = new BlogPost("team", "New asset", Optional.empty(),
+        TICKET + "-2-", 0, "digest", Excitement.EXCITING);
+    listener.accept(new ReportPublished(Type.REPUBLISHED, "team", TICKET, URL, 2, 2,
+        Status.APPROVED, OffsetDateTime.now(), "Title", "New asset", Optional.empty(),
+        Optional.of(Status.TESTING), 1, Optional.of(post)));
+    restart();
+    assertThat(deliveries.pending()).hasSize(2);
+    final View all = settings.list("team").stream()
+        .filter(view -> !view.destination().id().equals(news.id())).findFirst().orElseThrow();
+    final Subscriptions quieter = ALL.toBuilder().levels(Set.of(Excitement.AVERAGE)).build();
+    settings.save("team", all.destination().toBuilder().events(quieter).build(),
+        Optional.of(all.revision()), new Access("", ""), false);
+    schedule.dispatch(1);
+    schedule.dispatch(2);
+    assertThat(provider.sent).extracting(call -> call.message().event())
+        .containsExactly(Event.PUBLICATION, Event.RESUBMISSION, Event.RESUBMISSION);
+    assertThat(provider.sent.get(1).parent()).isEmpty();
+    assertThat(provider.sent.getLast().message().bodyReply()).isTrue();
+    assertThat(deliveries.pending()).isEmpty();
   }
 
   @Test
@@ -272,7 +307,8 @@ class NotificationDeliveryTest {
   @Test
   void testsAndHookAlertsStaySeparateFromPublicBlogSubscriptions() throws IOException {
     add("News", ACCESS);
-    final Subscriptions privateOnly = new Subscriptions(false, false, false, false, false, true);
+    final Subscriptions privateOnly = ALL.toBuilder().hookFailure(true).levels(Set.of()).build();
+    assertThat(privateOnly.blogAnnouncements()).isFalse();
     final UUID id = UUID.randomUUID();
     settings.save("team", new Destination(id, "Operations", provider.id(), true, privateOnly),
         Optional.empty(), ACCESS, false);

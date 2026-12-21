@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.BlogPublishing;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.MatrixAddress;
@@ -61,6 +63,7 @@ class NotificationSettingsController {
         .addObject("title", id == null ? "Notifications" : "Publishing & notifications")
         .addObject("board", scope.board()).addObject("settingsPath", scope.path())
         .addObject("settingsToken", FormToken.forSession(session))
+        .addObject("levels", Excitement.values())
         .addObject("providers", settings.providers());
     if (scope.board() != null) {
       try {
@@ -211,6 +214,10 @@ class NotificationSettingsController {
   }
 
   private static Destination input(UUID id, Map<String, String> fields) {
+    final EnumSet<Excitement> levels = EnumSet.allOf(Excitement.class);
+    if (fields.containsKey("filterExcitement")) {
+      levels.removeIf(level -> !fields.containsKey("level-" + level.name()));
+    }
     return new Destination(id, fields.getOrDefault("name", "").strip(),
         fields.getOrDefault("provider", ""), fields.containsKey("enabled"),
         Subscriptions.builder()
@@ -225,7 +232,8 @@ class NotificationSettingsController {
             .executionFailure(fields.containsKey("executionFailure"))
             .ticketClosed(fields.containsKey("ticketClosed"))
             .investigationAnswer(fields.containsKey("investigationAnswer"))
-            .boardProblem(fields.containsKey("boardProblem")).build(),
+            .boardProblem(fields.containsKey("boardProblem"))
+            .levels(levels).build(),
         fields.getOrDefault("canaiUrl", ""));
   }
 

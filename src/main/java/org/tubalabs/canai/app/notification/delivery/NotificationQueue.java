@@ -27,7 +27,7 @@ public final class NotificationQueue {
     for (final View view : settings.list(board)) {
       final Destination destination = view.destination();
       final Optional<Notification> message = alternatives.stream()
-          .filter(option -> destination.events().includes(option.event())).findFirst();
+          .filter(destination.events()::includes).findFirst();
       if (destination.enabled() && message.isPresent()) {
         publish(board, view, source, article, revision, message.orElseThrow());
       }
@@ -36,7 +36,7 @@ public final class NotificationQueue {
 
   public void standalone(String board, View view, String source, Notification message)
       throws IOException {
-    if (view.destination().enabled() && view.destination().events().includes(message.event())) {
+    if (view.destination().enabled() && view.destination().events().includes(message)) {
       publish(board, view, source, Optional.empty(), 0, message);
     }
   }

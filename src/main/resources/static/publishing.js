@@ -2,6 +2,7 @@ const form = document.querySelector("#publishing");
 const status = form.querySelector("#publishing-status");
 const saved = document.querySelector("#saved-announcements");
 const choices = document.querySelector("#announcement-choices");
+const levels = document.querySelector("#announcement-levels");
 const warning = document.querySelector("#announcement-warning");
 const options = () => form.querySelectorAll('input[type="checkbox"]');
 const url = form.elements.publicUrl;
@@ -11,7 +12,10 @@ const delivery = form.querySelector("#blog-delivery");
 function updateWarnings() {
   const published = form.elements.publishBlog.defaultChecked;
   if (saved) saved.hidden = published;
-  if (warning) warning.hidden = published || !choices.querySelector("input:checked");
+  if (warning) {
+    warning.hidden = published || !choices.querySelector("input:checked") ||
+      !levels.querySelector("input:checked");
+  }
 }
 
 // Keep the destination draft in the browser, including any unsaved connection fields.
@@ -123,4 +127,5 @@ dialog.querySelector("#homepage-overwrite").addEventListener("click", () => {
   if (key) setup("/replace", "Replacing homepage and pushing to GitHub…", key);
 });
 choices?.addEventListener("change", updateWarnings);
+levels?.addEventListener("change", updateWarnings);
 updateWarnings();

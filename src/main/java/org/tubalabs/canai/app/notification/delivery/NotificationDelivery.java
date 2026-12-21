@@ -9,6 +9,7 @@ import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.Target;
 import org.tubalabs.canai.integration.notification.ArticleAvailability;
+import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
 
 @Component
@@ -25,7 +26,7 @@ final class NotificationDelivery {
     }
     final Optional<Target> current = settings.target(row.board(), row.destination());
     if (current.isEmpty() || !current.get().route().equals(row.route())
-        || !accepts(current.get().destination(), row.message().event())) {
+        || !accepts(current.get().destination(), row.message())) {
       // Never transfer queued messages or remote parent IDs to a different recipient.
       deliveries.save(row.toBuilder().state(State.CANCELLED).build());
       return;
@@ -45,7 +46,8 @@ final class NotificationDelivery {
     }
   }
 
-  private static boolean accepts(Destination destination, Event event) {
-    return event == Event.TEST || destination.enabled() && destination.events().includes(event);
+  private static boolean accepts(Destination destination, Notification message) {
+    return message.event() == Event.TEST
+        || destination.enabled() && destination.events().includes(message);
   }
 }

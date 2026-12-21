@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.ticket.report;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -8,8 +9,10 @@ import org.tubalabs.canai.tools.PortableFilename;
 
 /** The only public content supplied by the implementation agent. */
 public record ImplementationReport(List<String> paragraphs, List<Image> images,
-                                   Optional<String> video) {
+                                   Optional<String> video, Excitement excitement) {
   public ImplementationReport {
+    // Saved replies through implementation-v8 have no rating.
+    excitement = Objects.requireNonNullElse(excitement, Excitement.AVERAGE);
     paragraphs = List.copyOf(paragraphs);
     images = List.copyOf(images);
     if (paragraphs.size() < 2 || paragraphs.size() > 4

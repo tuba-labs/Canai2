@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 
 class PromptContractsTest {
   private static final PromptEngineChoice ENGINE = new PromptEngineChoice("fixture", null, null);
@@ -139,12 +140,13 @@ class PromptContractsTest {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
         {"outcome":"implemented","summary":"Verified layout",
-         "report":{"paragraphs":["Filters persist.","Refresh the board."],"images":[]},
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[],"lessons":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v8");
+    assertThat(current.version()).isEqualTo("implementation-v9");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -191,7 +193,7 @@ class PromptContractsTest {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String template = """
         {"outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
-         "report":{"paragraphs":[%s],"images":[%s]}}""";
+         "report":{"excitement":"EXCITING","paragraphs":[%s],"images":[%s]}}""";
     final String image = """
         {"file":"filters.png","alt":"Selected board categories"}""";
     final String pair = "\"Filters persist.\",\"Refresh the board.\"";
@@ -202,6 +204,9 @@ class PromptContractsTest {
         current.validate(template.formatted(pair + "," + pair, four));
     assertThat(parsed.report().orElseThrow().images()).hasSize(4);
     assertThat(parsed.report().orElseThrow().paragraphs()).hasSize(4);
+    assertThat(parsed.report().orElseThrow().excitement()).isEqualTo(Excitement.EXCITING);
+    rejects(current, valid.replace("\"excitement\":\"EXCITING\",", ""),
+        valid.replace("EXCITING", "UNKNOWN"), valid.replace("\"EXCITING\"", "null"));
     rejects(current, template.formatted("", ""), template.formatted("\"x\"", ""),
         template.formatted(pair + "," + pair + ",\"x\"", ""),
         template.formatted(pair, four + "," + image.replace("filters", "another")),
@@ -227,7 +232,8 @@ class PromptContractsTest {
          "category":"Testing"}""";
     final String reply = """
         {"outcome":"implemented","summary":"Verified",
-         "report":{"paragraphs":["Filters persist.","Refresh the board."],"images":[]},
+         "report":{"excitement":"UNEXCITING",
+           "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
          "proposedProductKnowledge":[%s],"lessons":[%s]}""";
     final String valid = reply.formatted(create, proposal);
     final PromptReply.Implementation parsed = (PromptReply.Implementation) current.validate(valid);
@@ -258,7 +264,7 @@ class PromptContractsTest {
   void recoversSavedImplementationsBeforeAndAfterProposalsWereRemoved() throws IOException {
     for (final String version : List.of("implementation-v1", "implementation-v2",
         "implementation-v3", "implementation-v4", "implementation-v5", "implementation-v6",
-        "implementation-v7")) {
+        "implementation-v7", "implementation-v8")) {
       final ReplySchema schema = ReplySchema.read(version)
           .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
       final String prompt = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
@@ -271,12 +277,16 @@ class PromptContractsTest {
           .isEqualTo(reply);
       assertThat(reply.proposedMemories()).hasSize(switch (version) {
         case "implementation-v1" -> 1;
-        case "implementation-v3", "implementation-v5", "implementation-v6", "implementation-v7" -> 0;
+        case "implementation-v3", "implementation-v5", "implementation-v6", "implementation-v7",
+             "implementation-v8" -> 0;
         default -> 2;
       });
       assertThat(reply.proposedTestableGoals()).hasSize(
           version.endsWith("v1") || version.endsWith("v2") ? 1 : 0);
-      final boolean hasReport = version.endsWith("v6") || version.endsWith("v7");
+      final boolean hasReport = version.endsWith("v6") || version.endsWith("v7")
+          || version.endsWith("v8");
+      reply.report().ifPresent(report ->
+          assertThat(report.excitement()).isEqualTo(Excitement.AVERAGE));
       assertThat(reply.report().isPresent()).isEqualTo(hasReport);
       final int changes = version.endsWith("v5") || hasReport ? 1 : 0;
       assertThat(reply.proposedProductKnowledge()).hasSize(changes);

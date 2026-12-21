@@ -355,6 +355,23 @@
               </p>
             </div>
           </div>
+          <div class="settings-row" role="group" aria-labelledby="blog-levels" aria-describedby="levels-help">
+            <span class="settings-label" id="blog-levels">Blog excitement levels</span>
+            <div class="settings-control">
+              <input type="hidden" name="filterExcitement" value="true">
+              <div class="event-choices" id="announcement-levels">
+                <label class="settings-toggle" th:each="level : ${levels}">
+                  <input type="checkbox" th:name="|level-${level.name()}|"
+                         th:checked="${item.events.levels.contains(level)}">
+                  <span th:text="${#strings.capitalize(#strings.toLowerCase(level.name()))}"></span>
+                </label>
+              </div>
+              <p class="settings-note" id="levels-help">
+                Only announce selected events for reports the AI rates at these levels.
+                Older reports count as Average. Clear all to mute blog announcements here.
+              </p>
+            </div>
+          </div>
           <div class="settings-row" role="group" aria-labelledby="private-alerts" aria-describedby="private-help">
             <span class="settings-label" id="private-alerts">Private alerts</span>
             <div class="settings-control">

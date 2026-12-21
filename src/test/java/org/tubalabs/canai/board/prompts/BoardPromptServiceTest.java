@@ -326,7 +326,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
-        .contains("implementation-v8", "proposedProductKnowledge", "lessons", "human review",
+        .contains("implementation-v9", "proposedProductKnowledge", "lessons", "human review",
+            "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "each check or command, its result and scope", "remaining verification gaps",
             "checks covering the final content", "checks run before later edits",

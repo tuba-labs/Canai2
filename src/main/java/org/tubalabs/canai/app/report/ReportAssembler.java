@@ -57,7 +57,7 @@ class ReportAssembler {
       final Optional<Video> video = links.url(id, number, exchange)
           .flatMap(url -> report.video().map(caption -> new Video(url, caption)));
       iterations.add(new Iteration(number, report.paragraphs(), images,
-          updates.get(number), video));
+          updates.get(number), video, report.excitement()));
     }
     final List<Article> index = new ArrayList<>();
     catalog.stream().filter(row -> !row.ticket().equals(id)).map(ReportAssembler::article)
