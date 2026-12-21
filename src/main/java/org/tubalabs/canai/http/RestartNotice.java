@@ -56,6 +56,7 @@ record RestartNotice(Status status, String heading, String detail) {
           case REWRITE -> "ticket rewrite";
           case FACT_REWRITE -> "fact rewrite";
           case CATEGORY_DISCOVERY -> "category scan";
+          case INSTRUCTION_DRAFT -> "instruction draft";
           case PRICING -> "pricing suggestion";
           case ADVICE -> "advice request";
         };

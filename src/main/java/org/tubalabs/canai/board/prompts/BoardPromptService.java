@@ -137,6 +137,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (input instanceof PromptInput.Investigation) {
       throw new IllegalArgumentException("Expected investigation prompt.");
     }
+    if (kind == ReplyKind.INSTRUCTION_DRAFT && input instanceof PromptInput.Instructions draft) {
+      return assemble(template, Map.of("instructionDraft", draft.context()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.INSTRUCTION_DRAFT || input instanceof PromptInput.Instructions) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
     if (kind == ReplyKind.CATEGORY_DISCOVERY && input instanceof PromptInput.Discovery scan) {
       return assemble(template, Map.of("categoryEvidence", scan.evidence()),
           contracts.forRequest(kind, List.of(), List.of()));

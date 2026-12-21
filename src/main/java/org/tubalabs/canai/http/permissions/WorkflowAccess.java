@@ -55,6 +55,9 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
       case TICKET_CLASSIFICATION -> rows.add(new Permission("Ticket categories",
           "Match existing names", CANAI, "Canai validates the suggested names against the"
               + " current catalog before recording matches on the ticket."));
+      case INSTRUCTION_DRAFT -> rows.add(new Permission("Instructions", "Draft only", CANAI,
+          "Only selected Lessons accompany the editor text and request. Accepting a suggestion"
+              + " updates the draft. Saving requires a separate action."));
       case CATEGORY_DISCOVERY -> rows.add(new Permission("Category merges",
           "Suggestions require human approval", CANAI,
           "Canai queues proposals so a reviewer can decide which category survives."));

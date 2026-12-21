@@ -20,7 +20,7 @@ async function review(event) {
   if (form.inert) return;
   const error = form.querySelector("[role=alert]");
   error.hidden = true;
-  const button = form.querySelector("button");
+  const button = form.querySelector("button[type=submit]");
   const body = new URLSearchParams(new FormData(form));
   form.inert = true;
   button.textContent = "Reviewing…";
