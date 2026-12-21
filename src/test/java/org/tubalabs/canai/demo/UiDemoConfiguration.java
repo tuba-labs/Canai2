@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.git.GitBranchSetup;
 import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -52,6 +53,12 @@ class UiDemoConfiguration {
   @Primary
   GitInvestigation demoInvestigation() {
     return (path, remote, testing, timer) -> "a5b462c0123456789abcdef0123456789abcdef0";
+  }
+
+  @Bean
+  @Primary
+  GitBranchSetup demoSetup() {
+    return new UiDemoBranches();
   }
 
   @Bean

@@ -2,7 +2,6 @@ package org.tubalabs.canai.app.dream;
 
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
-import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 
 final class DreamInvestigation {
   private static final int EXCERPT_LENGTH = 32000;
@@ -30,7 +29,7 @@ final class DreamInvestigation {
         Source: %s
 
         Evidence: %s""".formatted(finding.summary(), question,
-        finding.kind() == Kind.PRODUCT ? "Product knowledge" : "Lesson", finding.action(),
+        finding.kind().label(), finding.action(),
         run.testing(), run.knowledge(), finding.reason(), finding.citation(), finding.evidence());
     final StringBuilder message = new StringBuilder(context);
     finding.target().ifPresent(id -> section(message, "Reviewed entry " + id, review.previous()));

@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.dream.DreamReports;
+import org.tubalabs.canai.board.memories.CategoryRequiredException;
 import org.tubalabs.canai.board.ticket.TicketId;
 
 @Controller
@@ -69,6 +70,9 @@ class DreamController {
       dreams.decide(board, run, review, choice == Choice.ACCEPT);
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown finding.", e);
+    } catch (final CategoryRequiredException e) {
+      redirect.addFlashAttribute("runError", e.getMessage());
+      return "redirect:/r/{id}/dreams";
     } catch (final IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Refresh Dreaming history.", e);
     }

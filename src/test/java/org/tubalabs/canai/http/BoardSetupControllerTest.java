@@ -1,0 +1,285 @@
+package org.tubalabs.canai.http;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamAgent;
+import org.tubalabs.canai.app.dream.DreamReports;
+import org.tubalabs.canai.app.dream.DreamReviewDbo;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.BranchPlan;
+import org.tubalabs.canai.app.settings.DreamSettingsDbo;
+import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
+import org.tubalabs.canai.integration.git.DreamEvidence;
+import org.tubalabs.canai.integration.git.GitBranchSetup;
+import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitInvestigation;
+
+@Tag("automated-integration")
+@SpringBootTest
+@AutoConfigureMockMvc
+class BoardSetupControllerTest {
+  private static final String HEAD = "a".repeat(40);
+
+  @TempDir
+  static Path runtime;
+  @MockitoBean
+  GitBranchSetup git;
+  @MockitoBean
+  GitCheckout checkout;
+  @MockitoBean
+  GitInvestigation source;
+  @MockitoBean
+  DreamEvidence evidence;
+  @MockitoBean
+  StartupChecks startup;
+  @MockitoSpyBean
+  CodexHarness harness;
+  @Autowired
+  MockMvc mvc;
+  @Autowired
+  BoardBaseService boards;
+  @Autowired
+  BoardSettingsManager settings;
+  @Autowired
+  BoardMemoryManager knowledge;
+  @Autowired
+  BoardTicketManager tickets;
+
+  private final MockHttpSession session = new MockHttpSession();
+  private final Map<String, String> heads = new HashMap<>(Map.of("main", HEAD));
+  private BoardBaseDbo board;
+  private String setup;
+
+  @DynamicPropertySource
+  static void configure(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @BeforeEach
+  void register() throws Exception {
+    when(startup.ready()).thenReturn(true);
+    when(git.heads(any(), any())).thenReturn(heads);
+    doAnswer(call -> Files.createDirectory(call.getArgument(2, Path.class)))
+        .when(checkout).cloneRepository(any(String.class), any(), any(), any());
+    doAnswer(call -> Files.createDirectory(call.getArgument(1, Path.class)))
+        .when(checkout).createBoard(any(), any(), any(), any());
+    final String name = "Setup" + System.nanoTime();
+    board = boards.connect(name, "https://example.invalid/" + name + ".git");
+    setup = "/r/" + board.id() + "/setup";
+  }
+
+  @Test
+  void rechecksRemoteBeforeCreatingAndRecoversWithoutAnotherCheckout() throws Exception {
+    when(git.heads(any(), any())).thenThrow(new GitCheckoutException("denied")).thenReturn(heads);
+    mvc.perform(get(setup)).andExpect(content().string(containsString("repository read access")));
+    final String page = mvc.perform(get(setup)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(page).contains("Finish later", "value=\"test\"", "value=\"rc\"", "main", HEAD,
+        "manual testing", "selected tested commit");
+    for (final String name : Set.of("canai-board", "HEAD", "bad..name", "rc")) {
+      mvc.perform(get(setup + "/review").param("testing", name).param("deployment", "rc")
+          .param("source", "main")).andExpect(redirectedUrl(setup))
+          .andExpect(flash().attributeExists("setupError"));
+    }
+    final BranchPlan plan = review("test", "rc");
+    assertThat(plan.missing()).containsExactlyInAnyOrder("test", "rc");
+    assertThat(plan.commit()).isEqualTo(HEAD);
+    mvc.perform(post(setup).param("confirmation", plan.confirmation().toString()))
+        .andExpect(status().isForbidden());
+    heads.put("rc", "b".repeat(40));
+    mvc.perform(confirm(plan)).andExpect(redirectedUrl(setup))
+        .andExpect(flash().attribute("setupError", containsString("now exists")));
+    verify(git, never()).create(any(), any(), any(), any(), any());
+    doThrow(new GitCheckoutException("denied")).doAnswer(call -> heads.put("test", HEAD))
+        .when(git).create(any(), any(), eq("main"), eq(HEAD), eq(Set.of("test")));
+    mvc.perform(confirm(review("test", "rc"))).andExpect(redirectedUrl(setup))
+        .andExpect(flash().attribute("setupError", containsString("write permission")));
+    assertThat(settings.loadBranches(board).testingBranch()).isEmpty();
+    mvc.perform(confirm(review("test", "rc"))).andExpect(redirectedUrl(setup + "/discovery"));
+    assertThat(settings.loadBranches(board).testingBranch()).contains("test");
+    assertThat(heads.get("rc")).isEqualTo("b".repeat(40));
+    verify(checkout).cloneRepository(any(String.class), any(), any(), any());
+  }
+
+  @Test
+  void preservesOtherSettingsAndKnowledgeWhenRerun() throws Exception {
+    heads.put("qa", HEAD);
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("Filters");
+    catalog.createProduct("Filter", List.of("Filters"), "Save selections");
+    final String revision = catalog.current().revision();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().showWhip(false)
+        .maxFactCharacters(Optional.of(113)).build());
+    settings.saveDreaming(board, true, "01:00", "03:00", true);
+    final DreamSettingsDbo schedule = settings.dreaming(board);
+    doAnswer(call -> heads.put("ship", HEAD)).when(git)
+        .create(any(), any(), eq("main"), eq(HEAD), eq(Set.of("ship")));
+    mvc.perform(confirm(review("qa", "ship"))).andExpect(redirectedUrl(setup + "/discovery"));
+    final BoardSettingsDbo saved = settings.boardOverrides(board);
+    assertThat(saved.showWhip()).isFalse();
+    assertThat(saved.factLimit()).isEqualTo(113);
+    mvc.perform(get("/r/" + board.id() + "/settings"))
+        .andExpect(content().string(containsString("Run setup wizard")));
+    final String page = mvc.perform(get(setup)).andReturn().getResponse().getContentAsString();
+    assertThat(page).contains("value=\"qa\" selected", "value=\"ship\" selected");
+    final BranchPlan same = review("qa", "ship");
+    assertThat(same.missing()).isEmpty();
+    mvc.perform(confirm(same)).andExpect(redirectedUrl(setup + "/discovery"));
+    mvc.perform(finish()).andExpect(redirectedUrl("/r/" + board.id() + "/"));
+    assertThat(settings.boardOverrides(board)).isEqualTo(saved);
+    assertThat(settings.dreaming(board)).isEqualTo(schedule);
+    assertThat(catalog.current().revision()).isEqualTo(revision);
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    verify(git).create(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void discoversFromPinnedSourceAndRecordsOnlyHumanReviewedAdditions(@Autowired DreamAgent agent,
+      @Autowired DreamReports reports, @Autowired PromptContracts contracts) throws Exception {
+    doReturn(true).when(harness).enabled();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
+        .deploymentBranch(Optional.of("ship")).suggestedInvestigationEngine(
+            Optional.of(new EngineChoice("codex", null, null))).build());
+    settings.saveDreaming(board, true, "02:00", "05:00", true);
+    when(source.refresh(any(), any(), eq("qa"))).thenReturn(HEAD);
+    when(evidence.file(any(), eq(HEAD), eq("src/Filters.java"))).thenReturn(true);
+    final MockHttpServletRequestBuilder request = finish()
+        .param("choices", "CATEGORY", "INSTRUCTIONS", "PRODUCT", "LESSON");
+    mvc.perform(request).andExpect(redirectedUrl("/r/" + board.id() + "/"));
+    mvc.perform(request).andExpect(redirectedUrl(setup + "/discovery"));
+    verify(source).refresh(any(), any(), eq("qa"));
+    mvc.perform(finish().param("choices", "CATEGORY"))
+        .andExpect(flash().attribute("setupError", containsString("already active")));
+    assertThat(tickets.forBoard(board).tickets().listActive()).hasSize(1);
+    final TicketMetadata ticket = tickets.forBoard(board).tickets().listActive().getFirst();
+    assertThat(ticket.title()).isEqualTo("Deep Dream");
+    final DreamAgent.Review review = agent.open(board, ticket.id()).orElseThrow();
+    final RenderedPrompt prompt = review.render();
+    assertThat(prompt.text()).contains(HEAD, "git ls-tree", "documentation", "deep-dream-v1",
+        "PRODUCT, LESSON, CATEGORY, INSTRUCTIONS");
+    assertThat(contracts.forSavedWorkflow(ReplyKind.DREAMING, prompt.text()).version())
+        .isEqualTo("deep-dream-v1");
+    assertThatThrownBy(() -> review.record(reply(prompt, "missing.txt")))
+        .isInstanceOf(IllegalArgumentException.class);
+    review.record(reply(prompt, "src/Filters.java"));
+    assertThat(agent.open(board, ticket.id())).isEmpty();
+    final DreamReports.Report report = reports.history(board).getFirst();
+    assertThat(report.run().autoApprove()).isFalse();
+    assertThat(report.reviews()).hasSize(4)
+        .allMatch(row -> row.state() == DreamReviewDbo.State.PENDING);
+    final MemoryService catalog = knowledge.forBoard(board);
+    assertThat(catalog.listCategories()).isEmpty();
+    final String path = "/r/" + board.id() + "/dreams";
+    mvc.perform(get(path)).andExpect(content().string(containsString("src/Filters.java")))
+        .andExpect(content().string(containsString("Start investigation")))
+        .andExpect(content().string(containsString("Needs review")));
+    final DreamReviewDbo dependent = report.reviews().stream()
+        .filter(row -> row.finding().kind() == Kind.PRODUCT).findFirst().orElseThrow();
+    mvc.perform(post(path + "/" + dependent.run() + "/" + dependent.id()).session(session)
+        .param("settingsToken", FormToken.forSession(session)).param("choice", "ACCEPT"))
+        .andExpect(flash().attribute("runError", containsString("category")));
+    assertThat(catalog.getMemories()).isEmpty();
+    for (final DreamReviewDbo row : report.reviews()) {
+      final String action = path + "/" + row.run() + "/" + row.id();
+      mvc.perform(post(action).session(session)
+          .param("settingsToken", FormToken.forSession(session))
+          .param("choice", "ACCEPT")).andExpect(redirectedUrl(path + "#review-" + row.id()));
+    }
+    assertThat(catalog.listCategories()).containsExactly("Filters");
+    assertThat(catalog.getMemories()).hasSize(1);
+    assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);
+    assertThat(catalog.categoryInstructions(catalog.listCategories()).getFirst().markdown())
+        .contains("INSTRUCTIONS");
+  }
+
+  private Dream reply(RenderedPrompt prompt, String path) {
+    final String findings = Arrays.stream(Kind.values()).map(kind -> """
+        {"action":"CREATE","kind":"%s","summary":"Discover %s","category":"Filters",
+         "content":"%s for filters","citation":"%s","evidence":"Selection persists at line 5",
+         "reason":"Avoid losing the selection"}
+        """.formatted(kind, kind, kind, path)).collect(Collectors.joining(","));
+    return (Dream) prompt.validateReply("""
+        {"examined":"Checked filter source and tests","checked":[],"tickets":[],"findings":[%s]}
+        """.formatted(findings));
+  }
+
+  private BranchPlan review(String test, String deploy) throws Exception {
+    final MvcResult page = mvc.perform(get(setup + "/review").session(session)
+        .param("testing", heads.containsKey(test) ? test : "").param("newTesting", test)
+        .param("deployment", heads.containsKey(deploy) ? deploy : "").param("newDeployment", deploy)
+        .param("source", "main"))
+        .andExpect(status().isOk()).andReturn();
+    return (BranchPlan) page.getModelAndView().getModel().get("plan");
+  }
+
+  private MockHttpServletRequestBuilder confirm(BranchPlan plan) {
+    return post(setup).session(session).param("settingsToken", FormToken.forSession(session))
+        .param("confirmation", plan.confirmation().toString());
+  }
+
+  private MockHttpServletRequestBuilder finish() throws Exception {
+    final String url = setup + "/discovery";
+    final MvcResult page = mvc.perform(get(url).session(session)).andExpect(status().isOk())
+        .andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsOnlyOnce("Finish wizard")
+        .contains("Categories", "Category instructions", "Product knowledge", "Lessons",
+            "agent allowance");
+    return post(url).session(session).param("settingsToken", FormToken.forSession(session))
+        .param("confirmation", page.getModelAndView().getModel().get("confirmation").toString());
+  }
+}

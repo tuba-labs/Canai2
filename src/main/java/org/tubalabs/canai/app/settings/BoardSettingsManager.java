@@ -112,18 +112,12 @@ public class BoardSettingsManager {
       throws IOException {
     synchronized (branchLock(board)) {
       final BoardSettingsDbo previous = boardOverrides(board);
-      final Optional<BlogSettingsDbo> active = store.blog(board).filter(BlogSettingsDbo::publish);
       final BoardSettingsDbo scoped = switch (section) {
         case GENERAL -> generalFields(previous, settings);
         case DEFAULTS -> generalFields(settings, previous);
         case ALL -> settings;
       };
-      final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(scoped).toBuilder()
-          .publishBlog(active.isPresent()).build();
-      if (active.filter(BlogSettingsDbo::integrated).isPresent()) {
-        BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
-      }
-      resolver.validate(overrides, false);
+      final BoardSettingsDbo overrides = validateOverrides(board, scoped);
       final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
           : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
       store.saveBoard(board, updated);
@@ -208,6 +202,17 @@ public class BoardSettingsManager {
         events.publishEvent(new ReportReady(board));
       }
     }
+  }
+
+  BoardSettingsDbo validateOverrides(BoardBaseDbo board, BoardSettingsDbo scoped) {
+    final Optional<BlogSettingsDbo> active = store.blog(board).filter(BlogSettingsDbo::publish);
+    final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(scoped).toBuilder()
+        .publishBlog(active.isPresent()).build();
+    if (active.filter(BlogSettingsDbo::integrated).isPresent()) {
+      BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
+    }
+    resolver.validate(overrides, false);
+    return overrides;
   }
 
   Object branchLock(BoardBaseDbo board) {

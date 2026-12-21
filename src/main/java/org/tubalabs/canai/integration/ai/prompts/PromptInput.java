@@ -47,7 +47,10 @@ public sealed interface PromptInput {
     }
   }
 
-  record Dream(@NonNull String evidence) implements PromptInput {
+  record Dream(@NonNull String evidence, boolean discovery) implements PromptInput {
+    public Dream(String evidence) {
+      this(evidence, false);
+    }
   }
 
   record Fact(String entryText, int maxFactCharacters) implements PromptInput {

@@ -86,7 +86,7 @@ public final class DreamReports {
     synchronized (lock(board)) {
       final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
           scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
-          scope.description(), reply.examined(), automatic);
+          scope.description(), reply.examined(), automatic, scope.discovery());
       journal.record(run, scope.checks(), reviews);
       finish(board, journal, run);
     }

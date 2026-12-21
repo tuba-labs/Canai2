@@ -125,7 +125,7 @@ class BoardConnectionTest {
             .param("sshKey", "ignored")
             .param("gitPath", gitUrl))
         .andExpect(status().is3xxRedirection())
-        .andExpect(redirectedUrl("/r/team-board/"));
+        .andExpect(redirectedUrl("/r/team-board/setup"));
     final BoardBaseDbo connected = boards.find("team-board").orElseThrow();
     assertThat(boards.remote(connected).token()).contains(access);
     verify(githubApp, never()).authorizePublication(any());
@@ -160,7 +160,7 @@ class BoardConnectionTest {
     assertThat(stream).containsSubsequence("Checking board details", "Checking GitHub App access",
             "Cloning the source repository", "\"progress\":42", "Receiving objects",
             "Preparing board history", "Saving the board", "\"type\":\"result\"",
-            "\"path\":\"/r/review/\"")
+            "\"path\":\"/r/review/setup\"")
         .doesNotContain(gitUrl, "fixture-app-token", token, ".connecting-");
     assertThat(boards.find("review")).isPresent();
     mvc.perform(get("/r/team-board/"))

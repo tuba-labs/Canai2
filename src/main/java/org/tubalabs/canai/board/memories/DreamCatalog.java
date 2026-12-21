@@ -21,9 +21,33 @@ public final class DreamCatalog {
 
   public boolean apply(DreamFinding change, UUID decision, String expected, String retained,
       boolean recovering, Approval approval) throws IOException {
+    return apply(change, decision, expected, retained, recovering, false, approval);
+  }
+
+  public boolean apply(DreamFinding change, UUID decision, String expected, String retained,
+      boolean recovering, boolean discovery, Approval approval) throws IOException {
     synchronized (products) {
       products.refreshProducts();
       products.refreshCategories();
+      if (discovery) {
+        if (change.action() != DreamFinding.Action.CREATE) {
+          throw new IllegalStateException("Discovery can only add findings.");
+        }
+        if (change.kind() == Kind.CATEGORY) {
+          return category(change.category(), recovering, approval);
+        }
+        if (!products.listCategories().contains(change.category())) {
+          if (recovering) {
+            return false;
+          }
+          throw new CategoryRequiredException();
+        }
+        if (change.kind() == Kind.INSTRUCTIONS) {
+          return instructions(change, recovering, approval);
+        }
+      } else if (change.kind() == Kind.CATEGORY || change.kind() == Kind.INSTRUCTIONS) {
+        throw new IllegalStateException("Only discovery may propose category changes.");
+      }
       final UUID id = change.target().orElse(decision);
       final KnowledgeSnapshot current = products.cache().snapshot();
       final Optional<String> revision = revision(current, change.kind(), id);
@@ -48,6 +72,29 @@ public final class DreamCatalog {
     }
   }
 
+  private boolean category(String name, boolean recovering, Approval approval) throws IOException {
+    if (!products.aliases().canonical(name).equals(name)
+        || MemoryCategoryName.keys(products.listCategories())
+            .contains(MemoryCategoryName.key(name))) {
+      return recovering && products.listCategories().contains(name);
+    }
+    approval.record();
+    products.createCategory(name);
+    return true;
+  }
+
+  private boolean instructions(DreamFinding change, boolean recovering, Approval approval)
+      throws IOException {
+    final String name = change.category();
+    final CategoryInstructionsDbo current = products.categoryInstructions(List.of(name)).getFirst();
+    if (!current.markdown().isEmpty()) {
+      return recovering && current.markdown().equals(change.content());
+    }
+    approval.record();
+    products.saveCategoryInstructions(name, change.content(), "");
+    return true;
+  }
+
   private boolean conflicts(UUID id, DreamFinding change) {
     return change.kind() == Kind.PRODUCT && products.cache().reviews().pending().stream()
         .anyMatch(review -> review.entryId().equals(id)
@@ -55,7 +102,8 @@ public final class DreamCatalog {
   }
 
   public static boolean duplicate(KnowledgeSnapshot snapshot, UUID id, DreamFinding change) {
-    if (change.content().isEmpty()) {
+    if (change.content().isEmpty() || change.kind() == Kind.CATEGORY
+        || change.kind() == Kind.INSTRUCTIONS) {
       return false;
     }
     if (change.kind() == Kind.LESSON) {

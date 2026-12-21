@@ -13,6 +13,13 @@
   <div class="settings-shell">
     <section class="settings-pane" id="general" aria-label="General" data-settings-panel="general">
       <dl class="settings-row">
+        <dt class="settings-label">Board setup</dt>
+        <dd class="settings-control">
+          <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Run setup wizard</a>
+          <p class="settings-note">Review Git branches or discover project knowledge with Deep Dream.</p>
+        </dd>
+      </dl>
+      <dl class="settings-row">
         <dt class="settings-label">Local repository path</dt>
         <dd class="runtime-value">
           <code class="runtime-path" th:text="${checkoutPath}"></code>

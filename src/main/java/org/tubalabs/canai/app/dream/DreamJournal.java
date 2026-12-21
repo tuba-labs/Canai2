@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
@@ -25,7 +26,7 @@ final class DreamJournal {
 
   void pin(TicketId ticket, DreamScope scope, boolean automatic) throws IOException {
     write(planPath(ticket), new DreamPlanDbo(ticket, scope.id(), scope.at(), scope.testing(),
-        scope.history(), scope.catalog().revision(), automatic));
+        scope.history(), scope.catalog().revision(), automatic, scope.discovery()));
   }
 
   DreamPlanDbo plan(TicketId ticket) throws IOException {
@@ -52,6 +53,10 @@ final class DreamJournal {
       write(stage.resolve("reviews").resolve(review.id() + ".yml"), review);
     }
     TicketFiles.move(stage, path(run.id()));
+  }
+
+  List<DreamRunDbo> maintenanceRuns() throws IOException {
+    return runs().stream().filter(run -> run.discovery().isEmpty()).toList();
   }
 
   List<DreamRunDbo> runs() throws IOException {
@@ -94,6 +99,7 @@ final class DreamJournal {
       require(run, item.run(), file, item.id());
       reviews.add(item);
     }
+    reviews.sort(Comparator.comparing(item -> item.finding().kind() != Kind.CATEGORY));
     return reviews;
   }
 

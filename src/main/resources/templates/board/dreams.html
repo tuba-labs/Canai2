@@ -37,6 +37,10 @@
   </details>
   <section class="settings-group" th:each="report : ${reports}">
     <h2 th:text="${#temporals.format(report.run.at, 'd MMM yyyy · HH:mm z', 'UTC')}"></h2>
+    <p th:if="${report.run.discovery.present}" class="settings-note">
+      <strong>Deep Dream</strong> · Review each suggestion. Accept new categories before their
+      findings. Observed behavior may differ from product intent.
+    </p>
     <p class="knowledge-warning" th:unless="${report.complete}">Recording changes</p>
     <p th:text="${report.run.examined}"></p>
     <details class="knowledge-sources">
@@ -51,7 +55,7 @@
       <strong th:text="${item.label()}"
               th:class="${state == 'REGRESSION' ? 'knowledge-warning' : 'knowledge-fact'}"></strong>
       <span class="settings-note" th:if="${item.decided.present}" th:text="${item.decided.get()}"></span>
-      <p class="settings-note" th:text="|${f.kind.name() == 'PRODUCT' ? 'Product knowledge' : 'Lesson'} · ${#strings.capitalize(#strings.toLowerCase(f.action.name()))}|"></p>
+      <p class="settings-note" th:text="|${f.kind.label()} · ${#strings.capitalize(#strings.toLowerCase(f.action.name()))}|"></p>
       <h3 th:text="${f.summary}"></h3>
       <p th:text="${f.reason}"></p>
       <p class="settings-note"><strong th:text="${f.citation}"></strong> · <span th:text="${f.evidence}"></span></p>
@@ -65,7 +69,7 @@
           <pre th:text="${item.survivor}"></pre>
         </th:block>
         <th:block th:unless="${f.content.isEmpty()}">
-          <h3 th:text="|Proposed text · ${f.category}|"></h3>
+          <h3 th:text="|${f.kind.name() == 'CATEGORY' ? 'Proposed category' : 'Proposed text'} · ${f.category}|"></h3>
           <pre th:text="${f.content}"></pre>
         </th:block>
       </div>

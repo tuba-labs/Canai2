@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Board setup')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page add-board board-setup">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <p class="settings-note">Board setup · Step 3 of 3</p>
+  <h1>Deep Dream</h1>
+  <p class="board-form-error" role="alert" th:if="${setupError}" th:text="${setupError}"></p>
+  <form class="board-form settings-shell settings-pane settings-editor" method="post"
+        th:action="@{/r/{id}/setup/discovery(id=${board.id})}" th:data-empty="${needsCategories}">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <input type="hidden" name="confirmation" th:value="${confirmation}">
+    <section class="settings-group">
+      <h2>Optional discovery</h2>
+      <p class="settings-note">Select what to look for on <strong th:text="${testing}"></strong>.
+        Background discovery uses your agent allowance. Leave all boxes clear to skip it.</p>
+      <p class="settings-note" th:if="${needsCategories}">This board has no categories.
+        Selecting another option also selects Categories so findings have a home.</p>
+      <div class="settings-row">
+        <label class="settings-label" for="CATEGORY">Categories</label>
+        <div class="settings-control">
+          <label class="settings-toggle"><input id="CATEGORY" type="checkbox" name="choices" value="CATEGORY"
+                 aria-describedby="CATEGORY-help"> Discover categories</label>
+          <p class="settings-note" id="CATEGORY-help">Identify project areas for organizing tickets and knowledge.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="PRODUCT">Product knowledge</label>
+        <div class="settings-control">
+          <label class="settings-toggle"><input id="PRODUCT" type="checkbox" name="choices" value="PRODUCT"
+                 aria-describedby="PRODUCT-help"> Discover product knowledge</label>
+          <p class="settings-note" id="PRODUCT-help">Find evidence of existing product behavior and requirements.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="INSTRUCTIONS">Category instructions</label>
+        <div class="settings-control">
+          <label class="settings-toggle"><input id="INSTRUCTIONS" type="checkbox" name="choices" value="INSTRUCTIONS"
+                 aria-describedby="INSTRUCTIONS-help"> Discover category instructions</label>
+          <p class="settings-note" id="INSTRUCTIONS-help">Suggest guidance for AI working in particular project areas.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="LESSON">Lessons</label>
+        <div class="settings-control">
+          <label class="settings-toggle"><input id="LESSON" type="checkbox" name="choices" value="LESSON"
+                 aria-describedby="LESSON-help"> Discover lessons</label>
+          <p class="settings-note" id="LESSON-help">Find reusable engineering, testing and maintenance practices.</p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group">
+      <p class="settings-note">Keep using the board while discovery runs. Review findings and
+        evidence in Dreaming. Only suggestions you accept are added.</p>
+    </section>
+    <div class="settings-actions">
+      <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Back to branches</a>
+      <button class="primary-action" type="submit">Finish wizard</button>
+    </div>
+  </form>
+</main>
+<script type="module" th:src="@{/board-setup.js}"></script>
+</body>
+</html>
