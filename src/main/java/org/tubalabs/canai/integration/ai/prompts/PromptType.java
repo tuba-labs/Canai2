@@ -1,5 +1,9 @@
 package org.tubalabs.canai.integration.ai.prompts;
 
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
+
 public enum PromptType {
   TICKET_REWRITE,
   FACT_REWRITE,
@@ -52,6 +56,34 @@ public enum PromptType {
 
   public boolean integratesTesting() {
     return this == IMPLEMENTATION || this == IMPLEMENTATION_RESUME || this == MICRO_IMPLEMENTATION;
+  }
+
+  public Access access() {
+    return switch (this) {
+      case YOLO_EXECUTE -> Access.YOLO;
+      case CANCEL -> Access.REPOSITORY_CLEANUP;
+      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+          REVERT, REVERT_RESUME -> Access.WORKSPACE_WRITE;
+      default -> Access.READ_ONLY;
+    };
+  }
+
+  public Operation operation() {
+    return switch (this) {
+      case IMPLEMENTATION, IMPLEMENTATION_RESUME -> Operation.IMPLEMENTATION;
+      case TICKET_CLASSIFICATION, CATEGORY_DISCOVERY -> Operation.TEXT_ONLY;
+      case YOLO_PLAN -> Operation.YOLO_PLAN;
+      default -> Operation.PROMPT;
+    };
+  }
+
+  public boolean allowsResourceLeases(Access requested) {
+    return requested == Access.WORKSPACE_WRITE && usesResourceLeases();
+  }
+
+  public boolean connectsBoard(Harness harness, Access requested, Operation operation) {
+    return harness.supportsBoardMcp() && !yolo() && operation != Operation.TEXT_ONLY
+        && requested != Access.REPOSITORY_CLEANUP;
   }
 
   public boolean usesResourceLeases() {

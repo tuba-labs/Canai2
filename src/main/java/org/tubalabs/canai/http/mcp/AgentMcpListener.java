@@ -13,7 +13,6 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.tubalabs.canai.app.agent.RunSubmission;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
 
@@ -35,8 +34,7 @@ public final class AgentMcpListener extends HttpServlet implements AutoCloseable
   }
 
   public McpConnection connect(RunSubmission submission) {
-    final boolean write = submission.access() == Access.WORKSPACE_WRITE
-        && submission.request().type().usesResourceLeases();
+    final boolean write = submission.request().type().allowsResourceLeases(submission.access());
     return (write ? access.connectWrite(submission.board(), submission.request().contextRevision(),
         submission.id(), submission.timeout(), submission.request().type().integratesTesting())
         : access.connect(submission.board(), submission.request().contextRevision())).orElseThrow();

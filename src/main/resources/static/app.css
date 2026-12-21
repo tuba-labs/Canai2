@@ -1581,6 +1581,25 @@ details.dependency-review { margin-block: .6rem; }
 }
 .prompt-settings summary { cursor: pointer; padding-block: .37rem; }
 .prompt-settings .settings-editor + .settings-group { border-top: 1px solid var(--line); }
+.permissions-page { max-inline-size: 1040px; margin-inline: auto; }
+.permission-preview > div, .permission-row dd { padding-block: .37rem; margin: 0; }
+.permission-preview :is(span, a) + a, .permission-links a { margin-inline-start: .75rem; }
+.permission-row dd { max-width: 65rem; overflow-wrap: anywhere; }
+.permission-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem .7rem; }
+.permission-value strong { font-size: .93rem; font-weight: 600; }
+.permission-source {
+  background: var(--selected);
+  color: var(--green);
+  font-size: .82rem;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: .06rem .45rem;
+}
+.permission-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .3rem; }
+.permission-links a:first-child { margin-inline-start: 0; }
+.permissions-page details { color: var(--muted); font-size: .9rem; }
+.permissions-page details p { margin-block: .25rem; }
+.permission-row:focus { outline-offset: 1px; }
 .prompt-settings details pre + pre { margin-top: .5rem; }
 .prompt-title { display: flex; align-items: center; gap: .55rem; min-width: 0; }
 .prompt-help {

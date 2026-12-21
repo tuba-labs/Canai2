@@ -58,9 +58,8 @@ final class AgentRuns {
     final HarnessRequest request = submission.invocation();
     final Harness harness = harnesses.find(request.choice().harness())
         .filter(Harness::enabled).orElseThrow();
-    final boolean mcp = harness.supportsBoardMcp() && !submission.request().type().yolo()
-        && request.operation() != HarnessRequest.Operation.TEXT_ONLY
-        && request.access() != HarnessRequest.Access.REPOSITORY_CLEANUP;
+    final boolean mcp = submission.request().type().connectsBoard(harness, request.access(),
+        request.operation());
     final Optional<McpConnection> connection = mcp
         ? Optional.of(connect.apply(submission)) : Optional.empty();
     try {

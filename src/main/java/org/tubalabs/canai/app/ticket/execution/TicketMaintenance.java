@@ -19,7 +19,6 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -157,7 +156,7 @@ class TicketMaintenance {
         .boardCheckout(Optional.of(execution.store().checkout().toString())).build();
     return attempts.obtain(execution, ticket, new Invocation(type, work,
         type == PromptType.MAINTENANCE_PLAN ? ticket.suggestedDesignEngine()
-            : ticket.suggestedImplementationEngine(), source, Access.READ_ONLY));
+            : ticket.suggestedImplementationEngine(), source));
   }
 
   private static Optional<MaintenanceEventDbo> latest(TicketExecution execution) {

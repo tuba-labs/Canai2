@@ -18,7 +18,6 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -52,11 +51,10 @@ class TicketStepAttempts {
       return saved.get().successfullyCalled() ? validated(execution, request, attempt,
           () -> prompts.validateSaved(request, saved.get().message())) : Optional.empty();
     }
-    final Access access = request.type() == PromptType.YOLO_EXECUTE ? Access.YOLO
-        : request.type().usesResourceLeases() ? Access.WORKSPACE_WRITE : Access.READ_ONLY;
     // Attachment bypasses workspace preparation and opening a provider conversation.
     return validated(execution, request, attempt, () -> runner.run(execution,
-        prompts.restore(request), request, access, execution.store().checkout(), attempt));
+        prompts.restore(request), request, request.type().access(), execution.store().checkout(),
+        attempt));
   }
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
@@ -86,7 +84,7 @@ class TicketStepAttempts {
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,
         invocation.work());
     return validated(execution, request, attempt, () -> runner.run(execution, prompt, request,
-        invocation.access(), invocation.workspace(), attempt));
+        invocation.type().access(), invocation.workspace(), attempt));
   }
 
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
@@ -145,8 +143,7 @@ class TicketStepAttempts {
     });
   }
 
-  record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace,
-                    Access access) {
+  record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace) {
   }
 
   record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics) {

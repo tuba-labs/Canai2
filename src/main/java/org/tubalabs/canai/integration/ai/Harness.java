@@ -40,6 +40,11 @@ public interface Harness {
     return false;
   }
 
+  /** Routes eligible requests to a separate automatic reviewer. */
+  default boolean automaticReview(HarnessRequest.Access access) {
+    return false;
+  }
+
   default Duration runTimeout() {
     return Duration.ofHours(1);
   }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${board == null ? 'Agent permissions' : board.name + ' agent permissions'})}"></head>
+<body>
+<header th:replace="~{layout :: nav(${board == null ? 'settings' : 'board'})}"></header>
+<main class="settings-page prompt-settings permissions-page"
+      th:classappend="${board != null ? 'board-settings-page' : null}">
+  <th:block th:if="${board != null}">
+    <a th:replace="~{layout :: boardBackLink}"></a>
+    <div th:replace="~{fragments/board-settings-nav :: navigation('permissions')}"></div>
+  </th:block>
+  <div class="board-heading" th:if="${board == null}">
+    <h1>Agent permissions</h1>
+    <a class="secondary-action" th:href="@{/settings}">Back to settings</a>
+  </div>
+  <div class="settings-shell settings-pane" data-settings-panel="permissions">
+    <section class="settings-group">
+      <h2 th:if="${board != null}">Agent permissions</h2>
+      <form class="settings-row" method="get" th:action="@{|${settingsPath}/permissions|}">
+        <label class="settings-label" for="prompt-type">Activity</label>
+        <div class="prompt-picker">
+          <select id="prompt-type" name="type">
+            <option th:each="prompt : ${prompts}" th:value="${prompt.type}"
+                    th:selected="${prompt.type == activity}" th:text="${prompt.filename()}"
+                    data-search-activity></option>
+          </select>
+          <button class="secondary-action" type="submit">Open</button>
+        </div>
+      </form>
+      <dl class="settings-row permission-row">
+        <dt class="settings-label" th:text="${board == null ? 'App default' : 'Board default'}"></dt>
+        <dd>
+          <div class="permission-value" data-search-description>
+            <strong th:unless="${permissions.harness.isEmpty()}" th:text="${permissions.harness}"></strong>
+            <span th:text="${permissions.summary}"></span>
+          </div>
+          <p class="settings-note" data-search-description>
+            Access rules are fixed for the activity and harness. Tickets and conversations can use a
+            different engine. Editing prompt text cannot grant permissions.
+          </p>
+          <p class="settings-note" th:if="${activity.name() == 'REPAIR'}">
+            Design failures use the ticket’s design engine. Other repairs use its implementation engine.
+          </p>
+          <p class="settings-note" th:if="${activity.name() == 'MERGE' or activity.name() == 'MERGE_RESUME'}">
+            A human-confirmed merge after failed AI tests uses the ticket’s implementation engine.
+          </p>
+          <div class="permission-links">
+            <a th:href="@{|${settingsPath}/prompts|(type=${activity})}">View prompt template</a>
+            <a th:href="@{|${settingsPath}#suggested-engines-title|}">Suggested engines</a>
+            <a th:href="@{/settings#harnesses}">Harness settings</a>
+          </div>
+        </dd>
+      </dl>
+      <div class="settings-row">
+        <span class="settings-label">Enforcement</span>
+        <details>
+          <summary>How to read the labels</summary>
+          <p><strong>Sandbox</strong> — The agent harness applies these restrictions.</p>
+          <p><strong>Canai</strong> — Application code controls access or performs the operation.</p>
+          <p><strong>Automatic review</strong> — A separate AI reviewer evaluates eligible requests.</p>
+          <p><strong>Instruction only</strong> — The agent must follow the instructions.
+            A prompt alone cannot enforce them.</p>
+        </details>
+      </div>
+    </section>
+    <th:block th:each="group : ${ {'agent', 'workflow'} }"
+              th:with="rows=${group == 'agent' ? permissions.agent : permissions.workflow}">
+      <section class="settings-group" th:unless="${#lists.isEmpty(rows)}">
+        <h2 th:text="${group == 'agent' ? 'Agent access' : 'Board and workflow'}"></h2>
+        <dl class="settings-row permission-row" th:each="row : ${rows}">
+          <dt class="settings-label" th:text="${row.label}"></dt>
+          <dd data-search-description>
+            <div class="permission-value">
+              <strong th:text="${row.value}"></strong>
+              <span class="permission-source" th:text="${row.enforcement.label()}"></span>
+            </div>
+            <p class="settings-note" th:text="${row.description}"></p>
+          </dd>
+        </dl>
+      </section>
+    </th:block>
+    <div class="settings-group" th:if="${permissions.leases or activity.yolo() or activity.name() == 'DREAMING'}">
+      <div class="settings-row permission-preview">
+        <span class="settings-label">Related settings</span>
+        <div th:if="${permissions.leases}">
+          <a th:href="@{/settings#maxResourceLeases}">Maximum resource leases</a>
+        </div>
+        <div th:unless="${permissions.leases}"
+             th:with="anchor=${activity.yolo() ? '#yolo-title' : '#dreaming'},
+                      title=${activity.yolo() ? 'YOLO tickets' : 'Dreaming'}">
+          <a th:if="${board != null}" th:href="@{|${settingsPath}${anchor}|}" th:text="${title}"></a>
+          <th:block th:if="${board == null}">
+            <span>Configure this locally for each board.</span>
+            <a th:each="entry : ${boards}" th:href="@{|/r/${entry.id}/settings${anchor}|}"
+               th:text="${entry.name}"></a>
+          </th:block>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

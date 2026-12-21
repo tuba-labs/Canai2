@@ -24,7 +24,6 @@ import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -164,7 +163,7 @@ class TicketIntegration {
     final PromptType type = revert ? (resume ? PromptType.REVERT_RESUME : PromptType.REVERT)
         : resume ? PromptType.MERGE_RESUME : PromptType.MERGE;
     return new Invocation(type, work.toBuilder().progress(history.progress(execution, ticket))
-        .build(), engine, directory, Access.WORKSPACE_WRITE);
+        .build(), engine, directory);
   }
 
   private void reject(TicketExecution execution, TicketDbo ticket, BoardSettingsDbo config,

@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
@@ -126,6 +127,82 @@ class PromptSettingsControllerTest {
     final MvcResult kept = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
     mvc.perform(submit(APP, kept, Choice.USE_BUNDLED)).andExpect(status().is3xxRedirection());
     assertThat(app.get(TYPE).origin()).isEqualTo(Origin.BUNDLED);
+  }
+
+  @Test
+  void permissionsFollowTheCatalogAndExecutionContracts(@Autowired MockMvc mvc,
+      @Autowired PromptCatalog catalog) throws Exception {
+    for (final PromptType type : catalog.types()) {
+      final String page = page(mvc, "/settings/permissions", type);
+      assertThat(page).contains("href=\"/settings/prompts?type=" + type + "\"",
+          "selected=\"selected\">" + catalog.definition(type).filename())
+          .doesNotContain("settingsToken", "method=\"post\"");
+      if (List.of(PromptType.CANCEL, PromptType.CATEGORY_CHECK, PromptType.RELEASE_CANDIDATE)
+          .contains(type)) {
+        assertThat(page).contains("Execution unavailable")
+            .doesNotContain("class=\"permission-source");
+        continue;
+      }
+      assertThat(page).contains("class=\"permission-source\">Sandbox",
+          "class=\"permission-source\">Canai");
+      assertThat(page.contains("Writable report directory")).as(type.name())
+          .isEqualTo(type.operation().hasReportDirectory());
+      assertThat(page.contains("class=\"permission-source\">Automatic review")).as(type.name())
+          .isEqualTo(type.usesResourceLeases());
+      assertThat(page.contains("Request a lease first")).as(type.name())
+          .isEqualTo(catalog.instructions(type).contains("acquire_resource_lease"));
+      assertThat(page.contains("refresh_testing and publish_testing")).as(type.name())
+          .isEqualTo(catalog.instructions(type).contains("publish_testing"));
+    }
+  }
+
+  @Test
+  void permissionsKeepScopeAndNeverReviewOrExposeOverrides(@Autowired MockMvc mvc)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path registration = Files.createDirectories(runtime.resolve("boards/studio"));
+    Files.createDirectories(registration.resolve("board"));
+    final Path prompts = Files.createDirectories(registration.resolve("checkout/.canai/prompts"));
+    Files.writeString(registration.resolve("settings.yml"), """
+        id: studio
+        name: Studio
+        gitPath: confidential-repository
+        """);
+    final Path local = registration.resolve("yolo-settings.yml");
+    final String policy = """
+        repository: confidential-repository
+        enabled: true
+        planningRequired: false
+        """;
+    Files.writeString(local, policy);
+    final Path override = prompts.resolve("design.md");
+    Files.writeString(override, "Private template");
+    final String board = "/r/studio/settings";
+    final String guide = page(mvc, board + "/permissions", PromptType.YOLO_EXECUTE);
+    assertThat(guide).contains("Studio settings", "href=\"/r/studio/\"",
+        "data-active-tab=\"permissions\"", "data-settings-panel=\"permissions\"",
+        "Enabled · Planning off", "href=\"/r/studio/settings#yolo-title\"")
+        .doesNotContain("confidential-repository", "Private template", runtime.toString());
+    assertThat(page(mvc, board + "/permissions", PromptType.DESIGN))
+        .contains("outside the repository").doesNotContain("Private template");
+    assertThat(local).hasContent(policy);
+    assertThat(override).hasContent("Private template");
+    assertThat(prompts.resolve(".baselines/design.md")).doesNotExist();
+    for (final String path : List.of("/settings", board)) {
+      assertThat(page(mvc, path + "/prompts", PromptType.IMPLEMENTATION_RESUME))
+          .contains("Workspace write",
+              "href=\"" + path + "/permissions?type=IMPLEMENTATION_RESUME\"");
+      mvc.perform(get(path)).andExpect(status().isOk())
+          .andExpect(content().string(containsString("href=\"" + path + "/permissions\"")));
+    }
+    mvc.perform(get("/settings/permissions").param("type", "MEMORY_CHOICE"))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/r/unknown/settings/permissions")).andExpect(status().isNotFound());
+  }
+
+  private static String page(MockMvc mvc, String path, PromptType type) throws Exception {
+    return mvc.perform(get(path).param("type", type.name())).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
   }
 
   @Test

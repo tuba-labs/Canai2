@@ -9,7 +9,6 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketDbo;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -33,7 +32,7 @@ class TicketDesign {
     hooks.run(execution, TicketHook.BEGIN_DESIGN, entry, directory, work);
     TicketExecution.checkInterrupted();
     final Optional<Result> answered = attempts.obtain(execution, ticket, new Invocation(
-        PromptType.DESIGN, work, ticket.suggestedDesignEngine(), directory, Access.READ_ONLY));
+        PromptType.DESIGN, work, ticket.suggestedDesignEngine(), directory));
     if (answered.isEmpty()) {
       return;
     }

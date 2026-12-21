@@ -21,7 +21,6 @@ import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo.Verdict;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -133,7 +132,6 @@ class TicketImplementation {
 
   private static Invocation invocation(TicketDbo ticket, PromptType type, PromptWork work,
       Path directory) {
-    return new Invocation(type, work, ticket.suggestedImplementationEngine(), directory,
-        Access.WORKSPACE_WRITE);
+    return new Invocation(type, work, ticket.suggestedImplementationEngine(), directory);
   }
 }
