@@ -64,7 +64,7 @@ final class BoardPollMeasurement {
     controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
         mock(DependencyGate.class), hooks, mock(TestDeployment.class), Optional.empty(),
-        cards, chats);
+        cards, chats, mock(YoloAccess.class));
     final ModelAndView page = page();
     poll.prepare(request, new MockHttpServletResponse(), page);
     request.addHeader("X-Canai-Board-Revision", page.getModel().get("boardRevision"));
@@ -72,8 +72,8 @@ final class BoardPollMeasurement {
 
   private ModelAndView page() throws IOException {
     final ExtendedModelMap model = new ExtendedModelMap();
-    return new ModelAndView(controller.board("demo", session, model, Optional.empty(),
-        request.getHeader("X-Canai-Board-Revision")), model);
+    return new ModelAndView(controller.board("demo", session, model, request,
+        Optional.empty(), request.getHeader("X-Canai-Board-Revision")), model);
   }
 
   void during(String label, Runnable operation) throws Exception {

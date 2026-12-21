@@ -1,19 +1,30 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${chat.title})}"></head>
-<body>
+<body th:classappend="${chat.yolo ? 'yolo-investigation' : ''}">
 <header th:replace="~{layout :: nav('live')}"></header>
 <main class="investigation"
       th:attr="data-token=${ticketToken},data-board=${board.id},data-draft=${draft},
-               data-investigation=${chat.id},data-answer-count=${answerCount}">
+               data-investigation=${chat.id},data-answer-count=${answerCount},
+               data-yolo=${chat.yolo},data-enabled=${yolo.enabled},data-planning=${yolo.planningRequired}">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <header class="chat-heading">
     <div>
       <h1 id="chat-title" th:text="${chat.title}"></h1>
-      <div class="chat-info">Read-only <span id="revision"></span></div>
+      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
+      <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
+        <strong>YOLO · Unrestricted server access</strong>
+        <p>Codex can run commands without a sandbox or routine permission prompts.
+          It can modify or delete files with the Canai server account’s privileges.
+          It could permanently delete all server data or restart the server.</p>
+        <p th:if="${!yolo.enabled}">YOLO is disabled on this board. History is still available.</p>
+        <p th:if="${yolo.enabled && yolo.planningRequired}">Review a read-only plan before each execution.
+          The plan cannot enforce limits on Codex.</p>
+        <p th:if="${yolo.enabled && !yolo.planningRequired}">Sending a message authorizes one unrestricted attempt.</p>
+      </div>
     </div>
     <div class="chat-actions" id="chat-actions" th:hidden="${draft}">
-      <button id="suggest" class="primary-action" disabled>Create tickets</button>
+      <button th:unless="${chat.yolo}" id="suggest" class="primary-action" disabled>Create tickets</button>
       <details id="chat-menu">
         <summary class="secondary-action">Manage</summary>
         <div>
@@ -38,7 +49,7 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
-    <div id="interview" class="chat-actions" hidden>
+    <div id="interview" class="chat-actions" hidden th:unless="${chat.yolo}">
       <div role="status">
         <strong id="interview-title"></strong>
         <div id="interview-help" class="settings-note"></div>
@@ -94,11 +105,16 @@
             </select>
           </span>
         </label>
+        <label th:if="${draft && yolo.enabled}" class="yolo-choice">
+          <input type="checkbox" id="yolo-mode" aria-describedby="yolo-warning" autocomplete="off"
+                 th:disabled="${engine.suggested.harness != 'codex'}">
+          YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>
+        </label>
       </fieldset>
       <button id="send" class="primary-action">Send</button>
     </div>
   </form>
-  <dialog id="ticket-options">
+  <dialog id="ticket-options" th:unless="${chat.yolo}">
     <form method="dialog" th:object="${ticketOrder}">
       <template th:replace="~{fragments/engine-choice :: models}"></template>
       <h2>Create tickets</h2>
@@ -153,7 +169,7 @@
       </div>
     </form>
   </dialog>
-  <template id="ticket-proposal">
+  <template id="ticket-proposal" th:unless="${chat.yolo}">
     <li class="ticket-card">
       <div class="proposal-summary">
         <header class="ticket-card-header">

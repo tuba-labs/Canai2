@@ -11,6 +11,7 @@ if (clear) {
   clear.hidden = false;
   clear.addEventListener("click", () => {
     field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
     field.focus();
   });
 }

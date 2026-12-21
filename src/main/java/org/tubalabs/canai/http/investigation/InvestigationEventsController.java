@@ -22,7 +22,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
-import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
 import org.tubalabs.canai.app.startup.StartupChecks;
 
@@ -32,7 +31,7 @@ import org.tubalabs.canai.app.startup.StartupChecks;
 class InvestigationEventsController {
   private final StartupChecks startup;
   private final BoardBaseService boards;
-  private final InvestigationManager investigations;
+  private final InvestigationAccess investigations;
   private final InvestigationStream stream;
   private final InvestigationView view;
 
@@ -72,7 +71,7 @@ class InvestigationEventsController {
         final UUID chat = UUID.fromString(key.substring(split + 1));
         final BoardBaseDbo board = boards.find(key.substring(0, split)).orElseThrow();
         if (investigations.exists(board, chat)) {
-          feeds.put(key, new InvestigationFeed(board, investigations.room(board, chat)));
+          feeds.put(key, investigations.feed(board, chat));
         } else {
           missing.add(key);
         }

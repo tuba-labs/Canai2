@@ -210,6 +210,7 @@
                         working=${activity != null}">
             <a class="investigation-card"
                th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
+              <span th:if="${entry.item.yolo}" class="yolo-badge">YOLO</span>
               <strong th:text="${entry.item.title}"></strong>
               <b hidden th:attr="data-chat=${entry.item.id},
                                  data-answers=${#strings.listJoin(entry.answers, ',')}"></b>

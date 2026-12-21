@@ -22,11 +22,19 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
         .findFirst();
   }
 
+  public Optional<Turn> plan() {
+    return latest().filter(turn -> header.yolo() && turn.message().kind() == Kind.PLAN
+        && turn.attempt().status() == Status.COMPLETED);
+  }
+
   public Optional<RequirementsInterview> interview() {
     return RequirementsInterview.active(turns);
   }
 
   public Turn suggestions(UUID turnId) {
+    if (header.yolo()) {
+      throw new InvestigationConflict("YOLO investigations cannot create tickets.");
+    }
     if (header.archived()) {
       throw new InvestigationConflict("Reopen the investigation before creating tickets.");
     }

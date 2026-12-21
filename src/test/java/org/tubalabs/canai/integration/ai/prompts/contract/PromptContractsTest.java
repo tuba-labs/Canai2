@@ -50,6 +50,16 @@ class PromptContractsTest {
   }
 
   @Test
+  void instructionRepliesContainOnlyANonemptyMarkdownBody() {
+    final ResponseContract draft = contract(ReplyKind.INSTRUCTION_DRAFT);
+    assertThat(draft.validate("{\"markdown\":\"# Review\\n\\n- Verify focus.\"}"))
+        .isEqualTo(new PromptReply.Instructions("# Review\n\n- Verify focus."));
+    rejects(draft, "{\"markdown\":\"  \\n\"}", "{\"markdown\":\"Bad\\u0000\"}",
+        "{\"markdown\":\"Text\",\"save\":true}", "{\"markdown\":\"A\",\"markdown\":\"B\"}",
+        "{\"markdown\":22}", "{\"markdown\":\"A\"} {}", QUESTIONS);
+  }
+
+  @Test
   void interviewAllowsReadinessOrUpToFourDistinctQuestionsOnly() {
     final ResponseContract interview = contract(ReplyKind.INVESTIGATION_INTERVIEW);
     final String round = """

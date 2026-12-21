@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
 import org.tubalabs.canai.app.investigation.InvestigationRunner;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -72,8 +73,11 @@ class InvestigationView {
           turn.message().order().orElse(null));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
-        chat.lastAnswer().isPresent(), runner.canCompact(chat), history, progress(report, preview),
-        preview(preview), memories.aliases(board).selection(chat.categories()),
+        chat.header().yolo(), chat.plan().map(t -> MaintenanceApproval.digest(t.answer()))
+            .orElse(""), chat.lastAnswer().isPresent(), runner.canCompact(chat), history,
+        progress(report, preview),
+        preview(preview), chat.header().yolo() ? List.of()
+            : memories.aliases(board).selection(chat.categories()),
         chat.interview().orElse(null));
   }
 
@@ -110,7 +114,8 @@ class InvestigationView {
   record Progress(UUID attempt, String message, Integer percent) {
   }
 
-  record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
+  record Snapshot(String title, boolean archived, String revision, boolean yolo,
+                  String planDigest, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,
                   PreviewView preview, List<String> categories, RequirementsInterview interview) {
   }

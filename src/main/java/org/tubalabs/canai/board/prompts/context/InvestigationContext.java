@@ -47,7 +47,8 @@ public final class InvestigationContext {
     return switch (current.message().kind()) {
       case CHAT -> chat.interview().map(interview -> assess(interview, current))
           .orElse(current.text());
-      case COMPACT -> throw new IllegalArgumentException("Compaction has no prompt.");
+      case COMPACT, PLAN, EXECUTE, REJECT ->
+          throw new IllegalArgumentException("Expected a read-only investigation message.");
       case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + draft(chat);
       case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
           + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"

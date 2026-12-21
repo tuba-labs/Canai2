@@ -49,6 +49,9 @@ public sealed interface PromptReply {
   record MaintenanceVerification(String outcome, String evidence) implements PromptReply {
   }
 
+  record Instructions(String markdown) implements PromptReply {
+  }
+
   record Discovery(List<Equivalent> proposals) implements PromptReply {
     public Discovery {
       proposals = List.copyOf(proposals);

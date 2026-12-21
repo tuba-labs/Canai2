@@ -47,6 +47,10 @@ public class PromptTemplates {
     if (type == PromptType.REPAIR && !template.variables().contains("blocker")) {
       throw new IllegalArgumentException("Repair requires ${blocker}.");
     }
+    if (type == PromptType.INSTRUCTION_DRAFT
+        && !template.variables().contains("instructionDraft")) {
+      throw new IllegalArgumentException("Instruction drafting requires ${instructionDraft}.");
+    }
     if (type == PromptType.ADVICE
         && !template.variables().containsAll(PromptVariables.forType(type))) {
       throw new IllegalArgumentException("Advice requires both ${blocker} and ${message}.");

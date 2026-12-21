@@ -304,6 +304,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
         PromptType.INVESTIGATION_INTERVIEW, PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_CLASSIFICATION, PromptType.CATEGORY_DISCOVERY,
+        PromptType.INSTRUCTION_DRAFT,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
@@ -324,6 +325,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
         case DREAMING -> new PromptInput.Dream("Pinned archive range");
         case CATEGORY_DISCOVERY -> new PromptInput.Discovery("[{\"category\":\"Board\"}]");
+        case INSTRUCTION_DRAFT -> new PromptInput.Instructions("{\"name\":\"Toolbar\"}");
         case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY ->
             new PromptInput.Saved(maintenance.id());
@@ -341,6 +343,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case DREAMING -> "Pinned archive range";
         case CATEGORY_DISCOVERY -> "[{\"category\":\"Board\"}]";
+        case INSTRUCTION_DRAFT -> "{\"name\":\"Toolbar\"}";
         case FACT_REWRITE -> "Keep the queue visible.";
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
         case YOLO_PLAN, YOLO_EXECUTE -> yolo.id().value();
@@ -381,6 +384,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
           && type != PromptType.TICKET_CLASSIFICATION && type != PromptType.CATEGORY_DISCOVERY
+          && type != PromptType.INSTRUCTION_DRAFT
           && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_INTERVIEW
           && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR

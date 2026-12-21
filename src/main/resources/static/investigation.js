@@ -1,4 +1,5 @@
 import { setupOrder, creationProgress } from "./investigation-creation.js";
+import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
@@ -19,6 +20,7 @@ const showExpertise = investigationExpertise(expertise);
 const text = composer.elements.text;
 const defaultPlaceholder = text.placeholder;
 const picker = byId("picker");
+const mode = investigationMode(page, text);
 const pending = new Map();
 const transcript = byId("transcript");
 const history = byId("history");
@@ -27,7 +29,7 @@ const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
-setupOrder(options);
+if (options) setupOrder(options);
 const jump = byId("jump-bottom");
 let chat;
 let events;
@@ -77,8 +79,11 @@ function updateActions() {
   const resuming = latestReview?.pending;
   byId("send").hidden = busy;
   byId("send").disabled = locked || busy;
-  byId("suggest").disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
-  byId("draft-now").disabled = byId("suggest").disabled || !chat.interview;
+  const suggest = byId("suggest");
+  if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
+  const plan = history.querySelector(".yolo-review");
+  if (plan) plan.inert = locked || busy;
+  if (suggest) byId("draft-now").disabled = suggest.disabled || !chat.interview;
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
@@ -190,6 +195,7 @@ composer.onsubmit = async event => {
   const form = new FormData(composer);
   if (chat.interview) form.set("interview", "REPLY");
   if (!form.has("categories")) form.set("categories", "");
+  mode.submit(form);
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
     form.append("attachments", file);
@@ -232,8 +238,8 @@ async function compact() {
 }
 
 byId("stop").onclick = () => post("stop");
-byId("suggest").onclick = () => options.showModal();
-byId("draft-now").onclick = async () => {
+if (options) byId("suggest").onclick = () => options.showModal();
+if (options) byId("draft-now").onclick = async () => {
   if ((text.value.trim() || pending.size)
       && !confirm("Draft without your unsent message and files? They will stay in the composer.")) return;
   if (await post("draft")) {
@@ -241,7 +247,7 @@ byId("draft-now").onclick = async () => {
     follow();
   }
 };
-options.querySelector("form").onsubmit = async event => {
+if (options) options.querySelector("form").onsubmit = async event => {
   if (event.submitter.value === "cancel") return;
   event.preventDefault();
   options.close();
@@ -396,15 +402,19 @@ function show(next) {
   }
   chat = next;
   const latest = chat.history.at(-1);
-  if (latest) byId("investigation-engine")?.remove();
+  if (latest) {
+    byId("investigation-engine")?.remove();
+    mode.display(chat.yolo);
+  }
   const resuming = Boolean(lastMessage?.pending?.length);
   const indicator = chat.canCompact ? latestContext(chat.history) : null;
   byId("chat-title").textContent = chat.title;
   const revision = chat.history.findLast(turn => turn.commit);
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
-  composer.hidden = chat.archived || resuming;
-  showInterview(chat.interview);
+  composer.hidden = chat.archived || resuming || Boolean(chat.planDigest)
+    || (chat.yolo && page.dataset.enabled !== "true" && !running());
+  if (!chat.yolo) showInterview(chat.interview);
   preview = null;
   const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
@@ -426,9 +436,10 @@ function show(next) {
       continue;
     }
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
+    const labels = { SINGLE: "Suggest one ticket", BREAKDOWN: "Suggest a breakdown",
+      PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
     const user = message("You", turn.inputHtml, turn.input, turn.interview
-      ? "Requirements interview" : turn.kind === "CHAT" ? ""
-      : turn.kind === "SINGLE" ? "Suggest one ticket" : "Suggest a breakdown");
+      ? "Requirements interview" : labels[turn.kind]);
     for (const file of turn.attachments) {
       const link = element("a", file.name, "file-link");
       link.href = base + "/files/" + file.id;
@@ -441,15 +452,20 @@ function show(next) {
       }
     }
     if (turn.answer) {
-      const answer = message("Assistant", turn.html, turn.answer, metrics);
+      const author = turn.kind === "PLAN" ? "Read-only plan" : "Assistant";
+      const answer = message(author, turn.html, turn.answer, metrics);
       if (turn.interview) answer.classList.add("interview-answer");
-      if (turn.kind === "CHAT") answer.dataset.answer = turn.id;
-      answer.append(contextFooter(turn, action));
-      preparation(answer, turn);
-    } else {
+      if (chat.yolo || turn.kind === "CHAT") answer.dataset.answer = turn.id;
+      if (!chat.yolo) {
+        answer.append(contextFooter(turn, action));
+        preparation(answer, turn);
+      } else if (turn === latest && chat.planDigest && !chat.archived) {
+        answer.append(planReview(page, chat, post));
+      }
+    } else if (!chat.yolo) {
       preparation(user, turn);
     }
-    if (turn.order?.automatic && !turn.interview && turn.status === "COMPLETED") {
+    if (!chat.yolo && turn.order?.automatic && !turn.interview && turn.status === "COMPLETED") {
       const panel = element("section", "", "creation-progress");
       history.append(panel);
       creationProgress(panel, page, turn, chat.archived, submit, creationUpdates.signal);
@@ -467,7 +483,7 @@ function show(next) {
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");
-      if (turn === latest && !chat.archived) {
+      if (turn === latest && !chat.archived && !chat.yolo) {
         const retry = button("Retry", () => post("retry"));
         retry.dataset.retryMessage = "";
         warning.append(retry);

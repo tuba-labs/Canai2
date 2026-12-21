@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -16,6 +17,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -32,6 +34,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
@@ -45,8 +48,10 @@ import org.tubalabs.canai.integration.git.GitCheckoutException;
 public final class InvestigationRoom {
   private final BoardBaseDbo board;
   private final UUID id;
+  private final InvestigationStores stores;
   private final InvestigationStore store;
   private final InvestigationRunner runner;
+  private final YoloInvestigation yolo;
   private final BoardTicketManager tickets;
   private final InvestigationLogs logs;
   private final RestartAdmission admission;
@@ -76,8 +81,7 @@ public final class InvestigationRoom {
         .isPresent()) {
       final TurnDbo turn = chat.turns().getLast().message();
       store.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of(
-          turn.kind() == Kind.COMPACT ? "Context compaction interrupted. Completion unconfirmed."
-              : "Interrupted. Retry this message."));
+          interruptedMessage(turn)));
       return store.read(id);
     }
     return chat;
@@ -97,6 +101,9 @@ public final class InvestigationRoom {
   }
 
   public void send(String revision, InvestigationMessage message) throws IOException {
+    if (message.kind().yolo() || store.yolo()) {
+      throw new InvestigationConflict("YOLO requires an explicit authorized message.");
+    }
     if (message.kind() == Kind.COMPACT) {
       throw new IllegalArgumentException("Use Compact context to compact the investigation.");
     }
@@ -121,8 +128,81 @@ public final class InvestigationRoom {
         List.of(), Optional.empty(), Optional.empty()));
   }
 
+  public synchronized void administer(String revision, boolean planning, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine,
+      BooleanSupplier authorized) throws IOException {
+    requireYolo();
+    yolo.check(board, planning);
+    final Optional<EngineChoice> choice;
+    if ("new".equals(revision)) {
+      choice = Optional.of(yolo.engine(board, initialEngine));
+    } else {
+      final Conversation chat = check(revision);
+      if (chat.plan().isPresent()) {
+        throw new InvestigationConflict("Review or reject the current plan first.");
+      }
+      yolo.engine(board, chat.turns().getFirst().message().initialEngine());
+      choice = initialEngine;
+    }
+    start(Operation.INVESTIGATION, revision, new InvestigationMessage(
+        planning ? Kind.PLAN : Kind.EXECUTE, text, uploads, choice, Optional.empty()),
+        Optional.empty(), authorized);
+  }
+
+  public enum Decision {
+    APPROVE, REQUEST_CHANGES, REJECT
+  }
+
+  public synchronized void review(String revision, String digest, Decision decision,
+      String feedback, BooleanSupplier authorized) throws IOException {
+    requireYolo();
+    final Conversation chat = check(revision);
+    final String plan = chat.plan().orElseThrow(() ->
+        new InvestigationConflict("No plan awaiting approval.")).answer();
+    if (chat.header().archived() || !MaintenanceApproval.digest(plan).equals(digest)) {
+      throw new InvestigationConflict("Reopen and review the current plan.");
+    }
+    if (decision == Decision.REJECT) {
+      final TurnDbo rejected = store.begin(chat, Kind.REJECT, "Plan rejected.", List.of(),
+          Optional.empty());
+      store.exchanges().finish(rejected, Status.COMPLETED, Optional.empty(), Optional.empty());
+      publish("");
+      return;
+    }
+    yolo.check(board, true);
+    yolo.engine(board, chat.turns().getFirst().message().initialEngine());
+    final boolean approve = decision == Decision.APPROVE;
+    if (approve && !feedback.isBlank() || !approve && feedback.isBlank()) {
+      throw new IllegalArgumentException("Use Request changes with feedback to revise the plan.");
+    }
+    start(Operation.INVESTIGATION, revision, new InvestigationMessage(
+        approve ? Kind.EXECUTE : Kind.PLAN,
+        approve ? "Approved this plan for one attempt." : feedback, List.of(),
+        Optional.empty(), Optional.empty()), approve ? Optional.of(plan) : Optional.empty(),
+        authorized);
+  }
+
+  private void requireYolo() {
+    if (!store.yolo()) {
+      throw new InvestigationConflict("The investigation mode cannot change.");
+    }
+  }
+
+  private void start(Operation operation, String revision, InvestigationMessage message)
+      throws IOException {
+    start(operation, revision, message, Optional.empty(), () -> false);
+  }
+
   private synchronized void start(Operation operation, String revision,
-      InvestigationMessage message) throws IOException {
+      InvestigationMessage message, Optional<String> approved, BooleanSupplier authorized)
+      throws IOException {
+    final String text = message.text();
+    if (store.yolo() != message.kind().yolo()) {
+      throw new InvestigationConflict("This action is unavailable in YOLO investigations.");
+    }
+    if (store.yolo() && !text.equals(EvidenceText.withoutCredentials(text))) {
+      throw new IllegalArgumentException("Remove credentials before sending.");
+    }
     final Permit permit = admission.interactive(operation);
     try {
       final PreparationTimer timer = new PreparationTimer();
@@ -130,9 +210,12 @@ public final class InvestigationRoom {
       try (final Span ignored = timer.measure(Phase.MESSAGE)) {
         current = prepare(revision, message, operation == Operation.RETRY);
       }
+      final Optional<YoloInvestigation.Attempt> authorization = store.yolo()
+          ? Optional.of(new YoloInvestigation.Attempt(attempt, approved, authorized))
+          : Optional.empty();
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
-          execute(current, timer);
+          execute(current, timer, authorization);
         }
       });
     } catch (final IOException | RuntimeException | Error e) {
@@ -144,15 +227,22 @@ public final class InvestigationRoom {
   private Conversation prepare(String revision, InvestigationMessage message, boolean retry)
       throws IOException {
     final Kind kind = message.kind();
-    if (!retry && kind == Kind.CHAT && "new".equals(revision)) {
-      store.start(titled(InvestigationDbo.draft(id), message.text()), message);
+    if (!retry && (kind == Kind.CHAT || store.yolo()) && "new".equals(revision)) {
+      final InvestigationDbo draft = InvestigationDbo.draft(id).toBuilder()
+          .yolo(store.yolo()).build();
+      stores.start(titled(draft, message.text()), message);
     } else {
       continueChat(revision, message, retry);
     }
     final Conversation current = store.read(id);
     attempt = current.turns().getLast().attempt().id();
     preview = new AnswerPreview();
-    publish(kind == Kind.COMPACT ? "Preparing to compact context…" : "Updating testing branch…");
+    publish(switch (kind) {
+      case PLAN -> "Preparing a read-only plan…";
+      case EXECUTE -> "Starting one authorized attempt…";
+      case COMPACT -> "Preparing to compact context…";
+      default -> "Updating testing branch…";
+    });
     return current;
   }
 
@@ -195,7 +285,8 @@ public final class InvestigationRoom {
     return item.toBuilder().title(line.substring(0, line.offsetByCodePoints(0, length))).build();
   }
 
-  private void execute(Conversation current, PreparationTimer timer) {
+  private void execute(Conversation current, PreparationTimer timer,
+      Optional<YoloInvestigation.Attempt> authorization) {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
@@ -205,14 +296,20 @@ public final class InvestigationRoom {
           }
         }, () -> discard(exchange), timer);
     Optional<UUID> thread = Optional.empty();
-    String error = "";
+    String error = "Operation interrupted.";
     try {
-      thread = Optional.of(runner.run(board, store, current, updates));
+      if (authorization.isPresent()) {
+        yolo.run(board, store, current, authorization.get(), updates);
+      } else {
+        thread = Optional.of(runner.run(board, store, current, updates));
+      }
+      error = "";
     } catch (final IOException | RuntimeException e) {
-      if (!Thread.currentThread().isInterrupted()) {
+      if (!store.yolo() && !Thread.currentThread().isInterrupted()) {
         log.warn("Investigation {} attempt failed", id, e);
       }
-      error = latest.message().kind() == Kind.COMPACT
+      error = store.yolo() ? interruption(latest.message())
+          : latest.message().kind() == Kind.COMPACT
           ? "Context compaction failed. Check the Design engine and run log."
           : e instanceof GitCheckoutException
           ? "Could not update testing. Check remote access, branch and local changes."
@@ -224,12 +321,27 @@ public final class InvestigationRoom {
     }
   }
 
+  private String interruptedMessage(TurnDbo turn) {
+    if (store.yolo()) {
+      return interruption(turn);
+    }
+    return turn.kind() == Kind.COMPACT ? "Context compaction interrupted. Completion unconfirmed."
+        : "Interrupted. Retry this message.";
+  }
+
+  private static String interruption(TurnDbo turn) {
+    return turn.kind() == Kind.EXECUTE
+        ? "Execution unconfirmed. Changes may already have taken effect. Check the server before "
+            + "authorizing a new attempt. Nothing will be retried automatically."
+        : "Read-only review interrupted. No execution authorized. Send a new request to continue.";
+  }
+
   private synchronized void finish(TurnDbo turn, Optional<UUID> thread, String error) {
     Thread.interrupted();
     final Status status = stopping ? Status.STOPPED
-        : thread.isPresent() ? Status.COMPLETED : Status.FAILED;
+        : error.isEmpty() ? Status.COMPLETED : Status.FAILED;
     try {
-      final String stopped = turn.kind() == Kind.COMPACT
+      final String stopped = store.yolo() ? interruption(turn) : turn.kind() == Kind.COMPACT
           ? "Context compaction stopped. Completion unconfirmed." : "Stopped.";
       store.exchanges().finish(turn, status, thread, stopping ? Optional.of(stopped)
           : Optional.of(error).filter(message -> !message.isBlank()));
@@ -344,6 +456,9 @@ public final class InvestigationRoom {
   public synchronized List<TicketId> promote(String revision, UUID turn,
       List<? extends Review> selected, String user) throws IOException {
     final Conversation chat = read();
+    if (store.yolo()) {
+      throw new InvestigationConflict("YOLO investigations cannot create tickets.");
+    }
     final boolean replay = selected != null && selected.size() == 1 && selected.getFirst() != null
         && chat.alreadyPublished(revision, turn, selected.getFirst().number());
     if (running() || !chat.revision().equals(revision) && !replay) {

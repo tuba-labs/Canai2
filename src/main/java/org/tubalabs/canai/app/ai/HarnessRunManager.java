@@ -91,7 +91,7 @@ public class HarnessRunManager {
     awaitConversation(harness, run, session::close, ignored -> {});
   }
 
-  private HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,
+  public HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,
       Consumer<HarnessRun> started) {
     try {
       started.accept(run);

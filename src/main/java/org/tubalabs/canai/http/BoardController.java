@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -75,6 +76,7 @@ class BoardController {
   private final Optional<TicketWorkerActivity> activity;
   private final BoardCardCache cache;
   private final InvestigationManager investigations;
+  private final YoloAccess access;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -91,6 +93,7 @@ class BoardController {
 
   @GetMapping("/r/{id}/")
   String board(@PathVariable("id") String id, HttpSession session, Model model,
+      HttpServletRequest request,
       @RequestParam Optional<UUID> creation,
       @RequestHeader(name = "X-Canai-Board-Revision", required = false) String revision)
       throws IOException {
@@ -111,11 +114,14 @@ class BoardController {
       model.addAttribute("investigations", List.of());
       model.addAttribute("investigationProgress", Map.of());
     } else if (overview.chats().isPresent()) {
-      final List<Card> chats = overview.chats().get();
+      final boolean authorized = access.allowed(request, board);
+      final List<Card> chats = overview.chats().get().stream()
+          .filter(chat -> authorized || !chat.item().yolo()).toList();
       final Map<UUID, HarnessProgress> activity = new HashMap<>();
       for (final Card chat : chats) {
         final UUID key = chat.item().id();
-        investigations.progress(board, key).ifPresent(value -> activity.put(key, value));
+        investigations.progress(board, key, chat.item().yolo())
+            .ifPresent(value -> activity.put(key, value));
       }
       model.addAttribute("investigations", chats);
       model.addAttribute("investigationProgress", activity);

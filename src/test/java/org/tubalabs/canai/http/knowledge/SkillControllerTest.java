@@ -88,6 +88,7 @@ class SkillControllerTest {
     mvc.perform(get(URL)).andExpect(status().isOk())
         .andExpect(content().string(containsString("settings-ui")))
         .andExpect(content().string(containsString(".agents/skills/ui-design/SKILL.md")))
+        .andExpect(content().string(containsString("Ask AI")))
         .andExpect(content().string(containsString("id=\"skill-editor\"")));
     mvc.perform(get(URL).param("directory", "../private")).andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("existing repository skill")));
@@ -95,6 +96,7 @@ class SkillControllerTest {
     mvc.perform(get(URL)).andExpect(status().isOk())
         .andExpect(content().string(containsString("No editable skills yet")));
     mvc.perform(get(URL).param("create", "true")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Ask AI")))
         .andExpect(content().string(containsString("id=\"skill-editor\"")));
     verify(git, never()).publish(any(), any(), any());
   }
