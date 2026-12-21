@@ -1,0 +1,9 @@
+ticketId: "CA-261221-253G45"
+id: "34d78a81-c451-3592-8452-d45cd6a4ad99"
+source: "3759dce60e91c4f39b0e298250484044ed727e50"
+inputs:
+  sourceBranch: "canai/CA-261221-253G45"
+  source: "3759dce60e91c4f39b0e298250484044ed727e50"
+  targetBranch: "test"
+  target: "5d659148b6464ea1cc9f9bbd86433ff4028d3748"
+publicationIteration: 1
