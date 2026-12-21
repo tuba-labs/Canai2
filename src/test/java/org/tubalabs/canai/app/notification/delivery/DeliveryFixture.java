@@ -1,5 +1,7 @@
 package org.tubalabs.canai.app.notification.delivery;
 
+import static org.mockito.Mockito.mock;
+
 import java.time.Clock;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -13,6 +15,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.report.ReportOutbox;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.tools.RepositoryYaml;
@@ -23,6 +26,7 @@ public final class DeliveryFixture {
   public final NotificationSettings settings;
   public final NotificationProblems problems;
   public final NotificationQueue queue;
+  public final BoardSettingsManager boardSettings = mock(BoardSettingsManager.class);
   final DeliveryRepository deliveries;
   final NotificationSchedule schedule;
 
@@ -36,7 +40,7 @@ public final class DeliveryFixture {
     problems = new NotificationProblems(deliveries, settings);
     queue = new NotificationQueue(settings, deliveries, events);
     final NotificationEvents listener = new NotificationEvents(new BlogAnnouncements(queue),
-        new ReportOutbox(boards), problems);
+        new ReportOutbox(boards, boardSettings), problems);
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
         (url, revision) -> true, new DeliveryAttempt(deliveries));
     schedule = new NotificationSchedule(admission, boards, listener, deliveries, delivery,

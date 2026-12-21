@@ -117,6 +117,37 @@ class VideoDeliveryTest {
     new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
   }
 
+  private PublicationVideo publication() throws IOException {
+    return PublicationVideo.read(boards.sourceCheckoutDirectory(BOARD), BOARD, ID, 1, exchange);
+  }
+
+  @Test
+  void onlyActiveMatchingUploadsDelayPublicationMessages() throws IOException {
+    stage();
+    assertThat(publication().pending()).isFalse();
+    testing(true);
+    final VideoJobDbo job = store.job(exchange).orElseThrow();
+    assertThat(publication().pending()).isTrue();
+    youtube.disable(BOARD, authorization);
+    assertThat(publication().pending()).isFalse();
+    youtube.enable(BOARD, authorization, UploadOptions.defaults());
+    store.save(job.toBuilder().held(true).build());
+    assertThat(publication().pending()).isFalse();
+    store.save(job.toBuilder().created(Instant.EPOCH).build());
+    assertThat(publication().pending()).isFalse();
+    store.save(job.toBuilder().authorization(UUID.randomUUID()).build());
+    assertThat(publication().pending()).isFalse();
+    store.save(job.toBuilder().iteration(2).build());
+    assertThat(publication().pending()).isFalse();
+    store.save(job);
+    store.save(new VideoLinkDbo(exchange, ID, 1, "first_video", Instant.now()));
+    assertThat(publication().pending()).isFalse();
+    assertThat(publication().url())
+        .contains(URI.create("https://www.youtube.com/watch?v=first_video"));
+    store.save(new VideoLinkDbo(exchange, ID, 2, "fixed_video", Instant.now()));
+    assertThat(publication().url()).isEmpty();
+  }
+
   @Test
   void recoversLostReceiptAfterRestartWithoutResendingOrPublishingEarly() throws IOException {
     stage();
@@ -125,9 +156,12 @@ class VideoDeliveryTest {
     testing(true);
     new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     assertThat(youtube.view(BOARD).pending().getFirst()).contains("Retrying");
+    assertThat(publication().pending()).isTrue();
     when(api.probe(eq("token"), eq(SESSION), anyInt())).thenReturn(SUCCESS);
     retry();
     assertThat(store.link(exchange).video()).isEqualTo("abcdefghijk");
+    assertThat(publication().url())
+        .contains(URI.create("https://www.youtube.com/watch?v=abcdefghijk"));
     assertThat(store.job(exchange)).isEmpty();
     testing(true);
     new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
