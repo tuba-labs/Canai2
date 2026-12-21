@@ -715,7 +715,13 @@ h1 {
   cursor: pointer;
 }
 .lane-icon svg { width: 1.45rem; height: 1.45rem; }
+.lane-icon .lane-create {
+  width: 1.8rem;
+  height: 1.8rem;
+  color: light-dark(#155bc4, #88c5ff);
+}
 .lane-icon:hover:not(:disabled) { background: var(--selected); }
+.lane-icon:has(.lane-create):hover:not(:disabled) { background: light-dark(#d4e5ff, #263f5c); }
 .lane-icon:disabled { color: var(--muted); cursor: default; }
 
 .release-readiness {
