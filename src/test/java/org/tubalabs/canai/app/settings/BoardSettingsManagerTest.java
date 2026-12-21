@@ -196,7 +196,6 @@ class BoardSettingsManagerTest {
         .build();
     final EngineChoice boardEngine = new EngineChoice(null, AIEffort.EXTRA_HIGH);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
-        .recoveryTimeoutSeconds(Optional.of(90))
         .suggestedImplementationEngine(Optional.of(boardEngine))
         .build();
 
@@ -205,7 +204,7 @@ class BoardSettingsManagerTest {
         .build());
 
     final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
-    assertThat(Files.readString(file)).contains("recoveryTimeoutSeconds: 90", "EXTRA_HIGH")
+    assertThat(Files.readString(file)).contains("EXTRA_HIGH")
         .doesNotContain("writeParallelism", "readOnlyParallelism", "maxResourceLeases",
             "suggestedDesignEngine", "suggestedInvestigationEngine",
             "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "modelName", "harness:");
@@ -217,7 +216,6 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadActualSettings(other)).isEmpty();
     assertThat(settings.loadEffectiveSettings(other)).isEqualTo(defaults);
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults.toBuilder()
-        .recoveryTimeoutSeconds(Optional.of(90))
         .suggestedImplementationEngine(Optional.of(
             boardEngine.toBuilder().harness("codex").build()))
         .build());
@@ -230,17 +228,22 @@ class BoardSettingsManagerTest {
   void scopesLifetimesToOneBoardAndResolvesMissingFieldsAfterRestart() throws IOException {
     final BoardBaseDbo first = board("one");
     final BoardBaseDbo second = board("two");
-    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().archive(41).overview(3).build();
+    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().tickets(41).backgroundStatus(3).build();
     settings.saveCacheLifetimes(first, times);
     final BoardSettingsManager reopened =
         createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
     assertThat(reopened.cacheLifetimes(first)).isEqualTo(times);
     assertThat(reopened.cacheLifetimes(second)).isEqualTo(CacheLifetimesDbo.DEFAULTS);
     final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
-    Files.writeString(file, "cacheSeconds:\n  lessons: 77\n");
+    Files.writeString(file, "testingBranch: retained\nrecoveryTimeoutSeconds: 99\n"
+        + "cacheSeconds:\n  lessons: 77\n  active: 7\n  archive: 0\n  mcp: -1\n");
     final CacheLifetimesDbo edited = CacheLifetimesDbo.builder().lessons(77).build();
     assertThat(reopened.loadTicketDefaults(first).cacheSeconds()).contains(edited);
     assertThat(reopened.cacheLifetimes(first)).isEqualTo(edited);
+    reopened.saveCacheLifetimes(first, edited);
+    assertThat(settings.loadBranches(first).testingBranch()).contains("retained");
+    assertThat(settings.boardOverrides(first).cacheSeconds()).contains(edited);
+    assertThat(Files.readString(file)).doesNotContain("active:", "archive:", "recoveryTimeoutSeconds");
     Files.writeString(file, "cacheSeconds:\n  lessons: -1\n");
     assertThatThrownBy(() -> reopened.loadActualSettings(first)).isInstanceOf(IOException.class);
   }
@@ -250,7 +253,7 @@ class BoardSettingsManagerTest {
     final BoardBaseDbo board = board("legacy");
     final Path local = Files.createDirectories(boards.checkoutDirectory(board).resolve(".canai"));
     Files.writeString(local.resolve("board-settings.yml"),
-        "maxParallelism: 8\nmaxResourceLeases: 7\n");
+        "maxParallelism: 8\nmaxResourceLeases: 7\nrecoveryTimeoutSeconds: 60\n");
 
     Files.writeString(runtime.path().resolve("board-settings.yml"), "maxParallelism: 4\n");
     assertThat(settings.loadScheduling().writeParallelism()).contains(4);
@@ -258,7 +261,7 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadScheduling().maxResourceLeases()).contains(1);
     assertThat(settings.loadActualSettings(board).orElseThrow().maxResourceLeases()).isEmpty();
     assertThat(settings.loadActualSettings(board).orElseThrow().writeParallelism()).isEmpty();
-    assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
+    assertThat(settings.recoveryTimeout(settings.loadScheduling()))
         .isEqualTo(Duration.ofMinutes(5));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(30));
 
@@ -271,8 +274,8 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadActualSettings(board).orElseThrow().readOnlyParallelism()).isEmpty();
     assertThat(Files.readString(runtime.path().resolve("board-settings.yml")))
         .contains("writeParallelism: 2", "readOnlyParallelism: 5").doesNotContain("maxParallelism");
-    assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
-        .isEqualTo(Duration.ofSeconds(60));
+    assertThat(settings.recoveryTimeout(settings.loadScheduling()))
+        .isEqualTo(Duration.ofSeconds(120));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(45));
   }
 

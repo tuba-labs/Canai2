@@ -14,7 +14,7 @@
                  th:checked="${publishing.publishBlog}" aria-describedby="publishing-help">
           Publish on GitHub Pages
         </label>
-        <div class="settings-note" id="publishing-help">
+        <div data-search-description class="settings-note" id="publishing-help">
           <p>From manual testing onward, ticket IDs, titles, reports, screenshots, goals and
             results become public. Turning this off stops new posts and updates. Existing posts stay online.</p>
           <p id="integrated-help" th:hidden="${!blog.integrated}">Saving starts a development log on
@@ -32,7 +32,7 @@
           <input type="checkbox" name="integrate" value="true">
           Switch to integrated publishing
         </label>
-        <p class="settings-note">One-way change. Copies existing posts to <code>canai-blog</code>
+        <p data-search-description class="settings-note">One-way change. Copies existing posts to <code>canai-blog</code>
           and leaves <code>gh-pages</code> unchanged.</p>
       </div>
     </div>
@@ -42,7 +42,7 @@
         <input type="url" id="publicUrl" name="publicUrl" maxlength="1024"
                th:value="${blog.publicUrl.orElse('')}" placeholder="https://example.org/devblog/"
                aria-describedby="blog-url-help">
-        <p class="settings-note" id="blog-url-help">Leave blank for the project's GitHub Pages
+        <p data-search-description class="settings-note" id="blog-url-help">Leave blank for the project's GitHub Pages
           URL under <code>/devblog/</code>. For your own site, enter its HTTPS blog directory.
           New announcements and video descriptions use this address.</p>
       </div>
@@ -55,7 +55,7 @@
                  th:checked="${publishing.includeBlogDetails}" aria-describedby="blog-details-help">
           Include ticket details and timing in blog posts
         </label>
-        <p class="settings-note" id="blog-details-help">
+        <p data-search-description class="settings-note" id="blog-details-help">
           Link to a public page with priority, creation date, status and recorded agent time.
           Each post keeps the choice made at first publication.
         </p>
@@ -65,7 +65,7 @@
       <span class="settings-label">YouTube</span>
       <div class="settings-control">
         <a class="secondary-action" th:href="@{/r/{id}/settings/youtube(id=${board.id})}">Manage video uploads</a>
-        <p class="settings-note">Set up the Google OAuth client and connect a channel.
+        <p data-search-description class="settings-note">Set up the Google OAuth client and connect a channel.
           Automatic uploads stay off until you enable them.</p>
       </div>
     </div>
@@ -93,7 +93,7 @@
                   aria-haspopup="dialog" aria-describedby="homepage-help">Replace default homepage…</button>
           <a th:href="|${path}/homepage.zip|">Download setup files</a>
         </div>
-        <div class="settings-note" id="homepage-help">
+        <div data-search-description class="settings-note" id="homepage-help">
           <p id="homepage-enable" th:hidden="${blog.integrated and blog.publish}">Requires integrated publishing.
             Enable publishing, switch from standalone if needed and save first.</p>
           <p>Create keeps existing files. Replace lets you review five files on the default branch.

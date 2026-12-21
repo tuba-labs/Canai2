@@ -33,9 +33,9 @@ class BoardSettingsResolver {
     return Duration.ofSeconds(scheduling.hookTimeoutSeconds().orElse(DEFAULT_HOOK_TIMEOUT_SECONDS));
   }
 
-  Duration recoveryTimeout(Optional<BoardSettingsDbo> overrides, BoardSettingsDbo appSettings) {
-    final int seconds = overrides.flatMap(BoardSettingsDbo::recoveryTimeoutSeconds)
-        .or(() -> appSettings.recoveryTimeoutSeconds()).orElse(DEFAULT_RECOVERY_TIMEOUT_SECONDS);
+  static Duration recoveryTimeout(BoardSettingsDbo appSettings) {
+    final int seconds = appSettings.recoveryTimeoutSeconds()
+        .orElse(DEFAULT_RECOVERY_TIMEOUT_SECONDS);
     requirePositive(seconds, "Recovery timeout");
     return Duration.ofSeconds(seconds);
   }
@@ -83,7 +83,7 @@ class BoardSettingsResolver {
   static BoardSettingsDbo boardFields(BoardSettingsDbo settings) {
     return settings.toBuilder().writeParallelism(Optional.empty())
         .readOnlyParallelism(Optional.empty()).maxResourceLeases(Optional.empty())
-        .hookTimeoutSeconds(Optional.empty())
+        .recoveryTimeoutSeconds(Optional.empty()).hookTimeoutSeconds(Optional.empty())
         .build();
   }
 
@@ -102,8 +102,6 @@ class BoardSettingsResolver {
     return defaults.toBuilder()
         .cacheSeconds(overrides.cacheSeconds())
         .maxFactCharacters(overrides.maxFactCharacters())
-        .recoveryTimeoutSeconds(
-            overrides.recoveryTimeoutSeconds().or(defaults::recoveryTimeoutSeconds))
         .suggestedClassificationEngine(BoardEngineSettings.overlay(
             defaults.suggestedClassificationEngine(), overrides.suggestedClassificationEngine()))
         .suggestedDesignEngine(BoardEngineSettings.overlay(defaults.suggestedDesignEngine(),

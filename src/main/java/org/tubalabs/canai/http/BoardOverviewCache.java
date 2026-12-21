@@ -55,8 +55,7 @@ class BoardOverviewCache {
   @Scheduled(fixedDelay = 1000, scheduler = "displayScheduler")
   void refresh() {
     published.forEach((id, previous) -> {
-      final int seconds = settings.cacheLifetimes(previous.board()).overview();
-      if (!Instant.now().isBefore(previous.loaded().plusSeconds(seconds)) && running.add(id)) {
+      if (!Instant.now().isBefore(previous.loaded().plusSeconds(5)) && running.add(id)) {
         admission.background().ifPresentOrElse(permit -> start(id, previous, permit),
             () -> running.remove(id));
       }

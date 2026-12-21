@@ -371,7 +371,7 @@ h1 {
 .add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
 
-.settings-control > input, .settings-control > select,
+.settings-filter input, .settings-control > input, .settings-control > select,
 .notification-settings textarea, .youtube-settings textarea {
   width: 100%;
   min-height: 2.45rem;
@@ -1072,13 +1072,23 @@ details.dependency-review { margin-block: .6rem; }
   padding-block: clamp(1rem, 2vw, 1.65rem);
 }
 
-.settings-page:has(#caching) {
-  max-inline-size: 60rem;
+.board-settings-page {
+  max-inline-size: 1200px;
   margin-inline: auto;
 }
 
+.board-settings-nav h1 { margin-block-end: .75rem; }
+.settings-filter { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .5rem; }
+.settings-filter input { width: min(100%, 24rem); }
+.board-settings-page [hidden] { display: none !important; }
+.board-settings-nav .settings-tabs { position: static; margin-block-end: .5rem; }
+.settings-tabs a[aria-current="page"] { border-bottom-color: var(--green); color: var(--green); }
+.settings-tabs a[data-matches]::after { content: " (" attr(data-matches) ")"; }
+#settings-results ul { columns: 2 20rem; padding-inline-start: 1.25rem; }
+#settings-results li { break-inside: avoid; margin-bottom: .3rem; }
+.settings-unit { margin-inline-start: .25rem; color: var(--muted); }
 #caching .settings-control { width: min(100%, 34rem); }
-#caching input[type="number"] { max-inline-size: 12rem; }
+#caching input[type="number"] { display: inline-block; width: min(10rem, 65%); }
 #caching .settings-group > .settings-note { margin-bottom: .5rem; }
 
 .settings-page > h1, .settings-page > .board-heading { margin-bottom: 1rem; }
@@ -1615,7 +1625,7 @@ details.dependency-review { margin-block: .6rem; }
 }
 
 .settings-toggle input[type="checkbox"] { margin: 0; accent-color: var(--green); }
-.notification-settings { max-width: 56rem; margin-inline: auto; }
+.notification-settings:not(.board-settings-page) { max-width: 56rem; margin-inline: auto; }
 .notification-settings [hidden] { display: none; }
 .matrix-devices .settings-control { padding-block: .32rem; overflow-wrap: anywhere; }
 .matrix-devices button:disabled { opacity: .5; cursor: not-allowed; }
@@ -2450,7 +2460,9 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
   .lanes { grid-auto-flow: row; }
   .lanes, .board-running > .ticket-list { grid-template-columns: minmax(0, 1fr); }
   .lane, .lanes > .board-running { min-height: 0; }
-  .ticket-registration .settings-row { grid-template-columns: minmax(0, 1fr); }
+  .ticket-registration .settings-row, .board-settings-page .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .ticket-registration .settings-label { padding-block: 0 .2rem; }
 }
 

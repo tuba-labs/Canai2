@@ -63,7 +63,7 @@ class BoardTicketQueue {
         restart.include(board.id());
         final TicketGitRepoStorage store = tickets.forBoard(board);
         final Instant now = restart.getCutoff();
-        final Instant cutoff = now.minus(settings.recoveryTimeout(board, app));
+        final Instant cutoff = now.minus(settings.recoveryTimeout(app));
         for (final TicketMetadata ticket : store.tickets().listActive()) {
           if (TicketWorkEligibility.canInspect(ticket)) {
             captureTicket(restart, board, store, ticket, cutoff, available);
@@ -164,7 +164,7 @@ class BoardTicketQueue {
       Predicate<Key> active, Set<String> available, Optional<RestartQueue> restart) {
     try {
       final TicketGitRepoStorage store = tickets.forBoard(board);
-      final Instant cutoff = now.minus(settings.recoveryTimeout(board, app));
+      final Instant cutoff = now.minus(settings.recoveryTimeout(app));
       final List<TicketMetadata> waiting = store.tickets().listActive().stream()
           .filter(TicketWorkEligibility::canInspect)
           .filter(ticket -> restart.isEmpty() || restart.get().includes(board.id(), ticket))

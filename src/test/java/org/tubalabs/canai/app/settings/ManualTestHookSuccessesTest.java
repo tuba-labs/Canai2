@@ -41,6 +41,6 @@ class ManualTestHookSuccessesTest {
 
   private ManualTestHookSuccesses open() {
     return new ManualTestHookSuccesses(registrations(new CanaiRuntimeDirectory("",
-        directory.toString())), new YamlSettingsStore(RepositoryYaml.builder().build()));
+        directory.toString())), new YamlSettingsStore(RepositoryYaml.builder().build()), event -> {});
   }
 }

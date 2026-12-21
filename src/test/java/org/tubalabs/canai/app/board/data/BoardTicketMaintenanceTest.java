@@ -33,6 +33,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HookCoverageChanged;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -83,11 +84,11 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
       Files.writeString(text, Files.readString(text).replace("First", "Third"));
       Files.setLastModifiedTime(text, stamp);
     }
-    tick(5, 1);
+    tick(5, 0);
     assertThat(store.display().description(ticket.id())).startsWith("First");
     when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
-        .tickets(8).active(2).build());
-    tick(7, 1);
+        .tickets(8).build());
+    tick(7, 0);
     tick(8, 2);
     assertThat(store.display().description(ticket.id())).startsWith("Third");
     assertThat(store.display().description(done.id())).startsWith("Third");
@@ -136,14 +137,14 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
         Files.writeString(active(ticket.id()).resolve("description.md"), "External active edit");
         Files.writeString(archived(done.id()).resolve("description.md"), "Archive edit");
         tick(4, 0);
-        for (int second = 5; second < 300; second += 5) {
-          tick(second, 1);
-          assertThat(store.display().description(ticket.id())).isEqualTo("External active edit");
+        for (int second = 5; second <= 3599; second += 5) {
+          tick(second, 0);
+          assertThat(store.display().description(ticket.id())).isEqualTo(ticket.text());
           assertThat(store.display().displayStale()).isFalse();
         }
         assertThat(store.display().description(done.id())).isEqualTo(done.text());
         assertThat(preparing.isDone()).isFalse();
-        at(300);
+        at(3600);
         maintenance.dispatch();
       }
       try {
@@ -155,7 +156,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
         finishJobs();
       }
       assertThat(store.display().description(done.id())).isEqualTo("Archive edit");
-      tick(305, 1);
+      tick(3605, 0);
       verifyNoInteractions(dependencies, hooks);
     }
   }
@@ -186,14 +187,18 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     tick(600, 0);
   }
 
-  @Test
-  void failedScansStillWarnAtThirtySecondsAndClearOnSuccessfulRetry() throws Exception {
-    final TicketDbo ticket = create();
-    final Path metadata = active(ticket.id()).resolve("ticket.yml");
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void failedScansWarnAtThirtySecondsAndClearOnRetry(boolean archive) throws Exception {
+    final TicketDbo ticket = archive
+        ? store.tickets().saveTicket(create().toBuilder().status(TicketStatus.DONE).build())
+        : create();
+    final Path directory = archive ? archived(ticket.id()) : active(ticket.id());
+    final Path metadata = directory.resolve("ticket.yml");
     admission.prepare();
-    tick(0, 2);
     final byte[] original = Files.readAllBytes(metadata);
     Files.writeString(metadata, "broken");
+    tick(0, 2);
     for (int second = 5; second < 30; second += 5) {
       tick(second, 1);
     }
@@ -219,8 +224,14 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     verify(dependencies).verifyForDisplay(board, store);
     verify(hooks).verifyForDisplay(board, store);
     tick(4, 0);
-    tick(5, 2);
-    tick(15, 3);
+    tick(5, 0);
+    tick(15, 1);
+    maintenance.invalidate(new HookCoverageChanged(board));
+    tick(16, 1);
+    tick(17, 0);
+    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+        .backgroundStatus(2).build());
+    tick(18, 1);
   }
 
   private void at(int second) {

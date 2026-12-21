@@ -3,13 +3,10 @@
 <head th:replace="~{layout :: head(|${board.name} stage hooks|)}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
-<main class="settings-page">
+<main class="settings-page board-settings-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
-  <div class="board-heading">
-    <h1>Stage hooks</h1>
-    <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}">Back to settings</a>
-  </div>
-  <div class="settings-shell settings-pane">
+  <div th:replace="~{fragments/board-settings-nav :: navigation('hooks')}"></div>
+  <div class="settings-shell settings-pane" data-settings-panel="hooks">
     <p class="board-form-error" role="alert" th:if="${hookError}" th:text="${hookError}"></p>
     <p class="settings-saved" role="status" th:if="${hooksSaved}">Stage hooks saved.</p>
     <form class="settings-editor" method="post" th:unless="${hookReadFailed}"
@@ -20,11 +17,11 @@
         <div class="settings-row">
           <span class="settings-label">Arguments</span>
           <div class="settings-control" id="hook-command-help">
-            <p class="settings-note">Put paths or arguments with spaces in double quotes.
+            <p data-search-description class="settings-note">Put paths or arguments with spaces in double quotes.
               Right-click or press Shift+F10 in a command to insert a placeholder.</p>
-            <p class="settings-note">Hooks run on this machine.
+            <p data-search-description class="settings-note">Hooks run on this machine.
               Set their time limit in <a th:href="@{/settings#board-defaults}">App settings</a>.</p>
-            <p class="settings-note">Hook failures appear in
+            <p data-search-description class="settings-note">Hook failures appear in
               <a th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>.
               Only Verify build repair blocks resumption on failure.</p>
           </div>
@@ -43,7 +40,7 @@
             <textarea th:id="|command-${stage.name()}|" th:name="|command-${stage.name()}|"
                       data-placeholder-editor rows="2" spellcheck="false"
                       aria-describedby="hook-command-help" th:text="${value?.command}"></textarea>
-            <p class="settings-note" th:if="${stage.name() == 'VERIFY_REPAIR'}">
+            <p data-search-description class="settings-note" th:if="${stage.name() == 'VERIFY_REPAIR'}">
               Required for Fix it for me on build conflicts. Use a trusted, non-destructive
               build and test command. It runs in the ticket checkout and must exit with zero
               only when the build passes.

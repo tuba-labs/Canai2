@@ -108,7 +108,7 @@ public final class DependencyGate {
     final boolean automatic = revision.isEmpty();
     synchronized (store.dependencies()) {
       final Instant cutoff = Instant.now()
-          .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
+          .minus(settings.recoveryTimeout(settings.loadScheduling()));
       store.readConsistently(id, () -> {
         final TicketMetadata ticket = store.metadata(id);
         final Snapshot snapshot = snapshot(board, store);
@@ -244,7 +244,7 @@ public final class DependencyGate {
         return false;
       }
       final Instant cutoff = Instant.now()
-          .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
+          .minus(settings.recoveryTimeout(settings.loadScheduling()));
       return lease.get().agent().isPresent() || lease.get().heartbeat().isAfter(cutoff)
           || lease.get().child().filter(ChildProcess::alive).isPresent();
     }

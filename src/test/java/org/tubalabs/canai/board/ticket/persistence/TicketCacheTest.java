@@ -98,7 +98,10 @@ class TicketCacheTest extends TicketRepositoryFixture {
     Files.write(archived(first.id()).resolve("ticket.yml"), TicketYaml.bytes(legacy));
     final CountDownLatch entered = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
-    store = new TicketGitRepoStorage(checkout, new IdGenerator(), CLOCK, () -> {
+    final Clock clock = mock(Clock.class);
+    when(clock.getZone()).thenReturn(CLOCK.getZone());
+    when(clock.instant()).thenReturn(CLOCK.instant());
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> {
       entered.countDown();
       await(release);
       return DEFAULTS;
@@ -109,6 +112,8 @@ class TicketCacheTest extends TicketRepositoryFixture {
         assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
         assertThat(store.display().tickets().listActive()).containsExactly(active.metadata());
         assertThat(store.historyLoaded()).isFalse();
+        when(clock.instant()).thenReturn(CLOCK.instant().plusSeconds(30));
+        assertThat(store.displayStale()).isTrue();
         store.comments().add(active.id(), "staff", "While loading");
         store.tickets().saveTicket(active.toBuilder().status(TicketStatus.DONE).build());
         store.reconcileActive();
@@ -120,6 +125,7 @@ class TicketCacheTest extends TicketRepositoryFixture {
         release.countDown();
       }
       archive.get();
+      assertThat(store.displayStale()).isFalse();
       assertThat(store.display().history().allIds()).containsExactlyInAnyOrder(
           first.id(), active.id());
       assertThat(store.display().comments().list(active.id())).hasSize(1);

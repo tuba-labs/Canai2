@@ -9,20 +9,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
-import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 
 /** A volatile reference pins both indexes and the board-wide pointers for an entire request. */
 @Slf4j
 final class TicketCache {
+  private static final int STALL_SECONDS = 30;
+
   private final TicketBoard board;
   private final TicketLoader loader;
   private final Clock clock;
   private volatile PublishedTickets published = PublishedTickets.empty();
-  private volatile int activeWarning = CacheLifetimesDbo.DEFAULTS.stale();
-  private volatile int archiveWarning = CacheLifetimesDbo.DEFAULTS.stale();
-  private volatile Instant activeSuccess;
+  private volatile Instant activePending;
   private volatile Instant archivePending;
   private final Set<TicketScan> scans = new HashSet<>();
 
@@ -30,27 +29,21 @@ final class TicketCache {
     this.board = board;
     this.clock = clock;
     loader = new TicketLoader(board, documents);
-    activeSuccess = clock.instant();
   }
 
   PublishedTickets view() {
     return published;
   }
 
-  void warningThresholds(int activeSeconds, int stalledSeconds) {
-    activeWarning = activeSeconds;
-    archiveWarning = stalledSeconds;
+  boolean retryNeeded(boolean archive) {
+    return (archive ? archivePending : activePending) != null;
   }
 
   boolean stale() {
-    final Instant now = clock.instant();
-    return !now.isBefore(activeSuccess.plusSeconds(activeWarning))
-        || archiveDelayed(now);
-  }
-
-  private boolean archiveDelayed(Instant now) {
-    final Instant since = archivePending;
-    return since != null && !now.isBefore(since.plusSeconds(archiveWarning));
+    final Instant cutoff = clock.instant().minusSeconds(STALL_SECONDS);
+    final Instant active = activePending;
+    final Instant archive = archivePending;
+    return active != null && !active.isAfter(cutoff) || archive != null && !archive.isAfter(cutoff);
   }
 
   void committed(TicketId id, Optional<Path> path) {
@@ -65,7 +58,7 @@ final class TicketCache {
       }
     } catch (final IOException | RuntimeException e) {
       // The journal is already committed. A display failure must never trigger a write retry.
-      invalidateScans();
+      publicationFailed();
       log.warn("Could not refresh published ticket {}", id, e);
     }
   }
@@ -78,20 +71,37 @@ final class TicketCache {
     scans.clear();
   }
 
-  private synchronized TicketScan begin(boolean archive, boolean force) {
-    final boolean track = archive && archivePending == null;
-    if (track) {
+  private synchronized void publicationFailed() {
+    invalidateScans();
+    if (activePending == null) {
+      activePending = clock.instant();
+    }
+    if (archivePending == null) {
       archivePending = clock.instant();
     }
-    final TicketScan scan = new TicketScan(board, loader, published, force, track
-        ? this::archiveProgress : ignored -> {});
+  }
+
+  private synchronized TicketScan begin(boolean active, boolean archive, boolean force) {
+    final boolean trackActive = active && activePending == null;
+    if (trackActive) {
+      activePending = clock.instant();
+    }
+    final boolean trackArchive = archive && archivePending == null;
+    if (trackArchive) {
+      archivePending = clock.instant();
+    }
+    final TicketScan scan = new TicketScan(board, loader, published, force,
+        current -> progress(current, trackActive, trackArchive));
     scans.add(scan);
     return scan;
   }
 
-  private void archiveProgress(TicketScan scan) {
-    synchronized (this) {
-      if (scans.contains(scan) && scan.failed.isEmpty()) {
+  private synchronized void progress(TicketScan scan, boolean active, boolean archive) {
+    if (scans.contains(scan) && scan.failed.isEmpty()) {
+      if (active) {
+        activePending = clock.instant();
+      }
+      if (archive) {
         archivePending = clock.instant();
       }
     }
@@ -106,7 +116,7 @@ final class TicketCache {
   }
 
   private void refresh(boolean active, boolean archive, boolean force, boolean reload) {
-    final TicketScan scan = board.indexed(() -> begin(archive, force));
+    final TicketScan scan = board.indexed(() -> begin(active, archive, force));
     try {
       scan.collect(active, archive, reload);
       board.indexed(() -> {
@@ -160,7 +170,7 @@ final class TicketCache {
     published = update.finish(pointers, current.loaded() || archive || !board.locations.hasArchive());
     if (scan.failed.isEmpty()) {
       if (active) {
-        activeSuccess = clock.instant();
+        activePending = null;
       }
       if (archive) {
         archivePending = null;

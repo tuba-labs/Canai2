@@ -15,7 +15,7 @@
             th:text="| · ${catalog.usedTools} used · ${catalog.totalCalls} calls|"></span>
       <span th:unless="${catalog.totalCalls != null}"> · Usage totals unavailable</span>
     </summary>
-    <p class="settings-note">
+    <p data-search-description class="settings-note">
       Server capabilities for this board. Each client needs its own authenticated connection.
       <a th:href="@{/r/{id}/settings/mcp/tools(id=${board.id})}">View as JSON</a>
     </p>

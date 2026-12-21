@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.HookCoverageChanged;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -38,7 +40,7 @@ final class BoardTicketMaintenance {
   private final Clock clock;
   private final Executor executor;
   private final Map<Task, Instant> finished = new ConcurrentHashMap<>();
-  private final Map<Task, Instant> reloaded = new ConcurrentHashMap<>();
+  private final Set<String> changedHooks = ConcurrentHashMap.newKeySet();
 
   @Autowired
   BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
@@ -51,7 +53,12 @@ final class BoardTicketMaintenance {
   @EventListener(OwnershipAcquired.class)
   void reset() {
     finished.clear();
-    reloaded.clear();
+    changedHooks.clear();
+  }
+
+  @EventListener
+  void invalidate(HookCoverageChanged change) {
+    changedHooks.add(change.board().id());
   }
 
   // Keep display maintenance independent of the worker queue's remote Git checks.
@@ -84,29 +91,21 @@ final class BoardTicketMaintenance {
 
   private void scheduleTickets(BoardBaseDbo board, TicketGitRepoStorage store) {
     final CacheLifetimesDbo times = settings.cacheLifetimes(board);
-    final int active = Math.min(times.active(), times.tickets());
-    store.warningThresholds(Math.max(active, times.stale()), times.stale());
-    scan(new Task(board.id(), Job.ACTIVE), times.active(), times.tickets(), store);
-    scan(new Task(board.id(), Job.ARCHIVE), times.archive(), times.tickets(), store);
-    schedule(new Task(board.id(), Job.DEPENDENCIES), times.dependencies(),
+    scan(board, Job.ACTIVE, times.tickets(), store);
+    scan(board, Job.ARCHIVE, times.tickets(), store);
+    schedule(new Task(board.id(), Job.DEPENDENCIES), 15,
         () -> dependencies.verifyForDisplay(board, store));
-    schedule(new Task(board.id(), Job.HOOKS), times.hooks(),
-        () -> hooks.verifyForDisplay(board, store));
+    final int interval = changedHooks.contains(board.id()) ? 0 : times.backgroundStatus();
+    schedule(new Task(board.id(), Job.HOOKS), interval, () -> {
+      changedHooks.remove(board.id());
+      hooks.verifyForDisplay(board, store);
+    });
   }
 
-  private void scan(Task task, int interval, int lifetime, TicketGitRepoStorage store) {
-    final Instant last = reloaded.computeIfAbsent(task, ignored -> clock.instant());
-    final boolean expired = !last.plusSeconds(lifetime).isAfter(clock.instant());
-    schedule(task, expired ? 0 : interval, () -> {
-      if (expired) {
-        store.reloadTickets(task.job() == Job.ARCHIVE);
-        reloaded.put(task, clock.instant());
-      } else if (task.job() == Job.ACTIVE) {
-        store.reconcileActive();
-      } else {
-        store.reconcileArchive();
-      }
-    });
+  private void scan(BoardBaseDbo board, Job job, int lifetime, TicketGitRepoStorage store) {
+    final boolean archive = job == Job.ARCHIVE;
+    final int seconds = store.retryNeeded(archive) ? Math.min(5, lifetime) : lifetime;
+    schedule(new Task(board.id(), job), seconds, () -> store.reloadTickets(archive));
   }
 
   private void schedule(Task task, int seconds, Refresh action) {

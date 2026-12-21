@@ -43,9 +43,9 @@ class BoardMcpStatusTest {
     final Status changed = new Status("next", "main", new Result("c", State.MISSING, ""));
     when(installation.inspect(BOARD)).thenReturn(error, MISSING, changed);
     assertThat(status.cached(BOARD)).isEqualTo(error);
-    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(299));
+    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(3599));
     assertThat(status.cached(BOARD)).isEqualTo(error);
-    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(300));
+    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(3600));
     assertThat(status.cached(BOARD)).isEqualTo(MISSING);
     when(installation.install(BOARD, "test", "main", "a")).thenReturn(CURRENT);
     assertThat(status.install(BOARD, "test", "main", "a")).isEqualTo(CURRENT);
@@ -62,7 +62,7 @@ class BoardMcpStatusTest {
     when(installation.inspect(BOARD)).thenReturn(MISSING, CURRENT);
     assertThat(status.cached(BOARD)).isEqualTo(MISSING);
     when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
-    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.builder().mcp(15).build());
+    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.builder().backgroundStatus(15).build());
     assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
   }
 
