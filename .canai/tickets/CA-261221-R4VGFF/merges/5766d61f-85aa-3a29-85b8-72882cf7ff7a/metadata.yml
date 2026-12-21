@@ -1,0 +1,9 @@
+ticketId: "CA-261221-R4VGFF"
+id: "5766d61f-85aa-3a29-85b8-72882cf7ff7a"
+source: "f32bcc6b9aee7575bee818f63a9ec024fe9200be"
+inputs:
+  sourceBranch: "canai/CA-261221-R4VGFF"
+  source: "f32bcc6b9aee7575bee818f63a9ec024fe9200be"
+  targetBranch: "test"
+  target: "e50cbc5b8171d796cf34a2e8f83f9fe2a70f7a69"
+publicationIteration: 1
