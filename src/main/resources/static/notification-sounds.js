@@ -145,8 +145,10 @@ export function setupSounds() {
   const dialog = document.getElementById("sounds");
   if (!button || !dialog) return () => {};
   function render(current, message, disabled) {
-    button.textContent = disabled ? "Sounds unavailable" : message ? "Sounds blocked"
+    const label = disabled ? "Sounds unavailable" : message ? "Sounds blocked"
       : current.enabled ? "Sounds on" : "Sounds off";
+    button.setAttribute("aria-label", label);
+    button.title = label;
     button.toggleAttribute("data-enabled", current.enabled);
     button.toggleAttribute("data-warning", !!message);
     dialog.querySelector('[role="status"]').textContent = message;

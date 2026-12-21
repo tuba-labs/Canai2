@@ -212,7 +212,7 @@ nav { display: flex; gap: .3rem; }
 .harness-quota [data-remaining] { display: block; white-space: pre-line; }
 .harness-quota ~ .usage-empty { display: none; }
 
-nav a, #sound-settings, button.nav-icon {
+nav a, button.nav-icon {
   padding: .35rem .65rem;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -221,14 +221,14 @@ nav a, #sound-settings, button.nav-icon {
   text-decoration: none;
 }
 
-nav a:hover, #sound-settings:hover, button.nav-icon:hover { background: var(--lane); }
+nav a:hover, button.nav-icon:hover { background: var(--lane); }
 nav a[aria-current] {
   border-color: var(--line);
   color: var(--green);
   background: var(--selected);
 }
 
-#sound-settings, button.nav-icon {
+button.nav-icon {
   background: transparent;
   cursor: pointer;
   font-family: inherit;
@@ -236,6 +236,10 @@ nav a[aria-current] {
 }
 #sound-settings[data-enabled] { color: var(--green); background: var(--selected); }
 #sound-settings[data-warning] { color: var(--error); }
+#sound-settings:not([data-enabled]) .sound-waves,
+#sound-settings[data-enabled] .sound-muted,
+#sound-settings[data-warning] :is(.sound-waves, .sound-muted),
+#sound-settings:not([data-warning]) .sound-warning { display: none; }
 #sounds {
   inline-size: min(26rem, 94vw);
   padding: 1rem 1.2rem;
