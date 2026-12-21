@@ -595,6 +595,30 @@ h1 {
   color: var(--ink);
 }
 #composer:focus-within, #composer.drag { border-color: var(--focus-ring); }
+#investigation-expertise {
+  --settings-label-width: auto;
+  --settings-gap: .5rem;
+  padding: .45rem 0;
+  margin-bottom: .45rem;
+  border-block: 1px solid var(--line);
+}
+.expertise-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .6rem;
+}
+.expertise-options .settings-control { width: min(100%, 15rem); }
+.expertise-options select { text-overflow: ellipsis; }
+.expertise-options .ticket-category-list {
+  margin: 0;
+  min-width: 0;
+  max-height: 6.5rem;
+  overflow: auto;
+}
+.expertise-options .settings-note { margin: 0; }
+.expertise-options .ticket-category-chip { max-width: 100%; }
+.expertise-options .ticket-category-chip:focus-within { outline: 2px solid var(--focus-ring); }
 #investigation-engine {
   --settings-label-width: auto;
   --settings-gap: .45rem;

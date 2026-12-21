@@ -68,10 +68,15 @@ public class HarnessRunManager {
 
   public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
       Runnable discard, Consumer<HarnessRun> started) {
+    return converse(board, harness, request, discard, started, Optional.empty());
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard, Consumer<HarnessRun> started, Optional<String> revision) {
     if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Cannot start a read-only conversation.");
     }
-    final HarnessRun run = start(harness, request, board, Optional.empty());
+    final HarnessRun run = start(harness, request, board, revision);
     try {
       started.accept(run);
       return HarnessRun.await(run, harness.runTimeout());

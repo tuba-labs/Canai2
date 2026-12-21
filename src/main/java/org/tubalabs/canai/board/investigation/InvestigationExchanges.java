@@ -64,16 +64,21 @@ public final class InvestigationExchanges {
   }
 
   public void prepare(TurnDbo turn, String branch, String commit, EngineChoice engine,
-      String prompt) throws IOException {
-    prepare(turn, Optional.of(branch), Optional.of(commit), engine, prompt);
+      String prompt, Optional<UUID> guidance) throws IOException {
+    prepare(turn, Optional.of(branch), Optional.of(commit), engine, prompt, guidance);
   }
 
   public void prepare(TurnDbo turn, Optional<String> branch, Optional<String> commit,
       EngineChoice engine, String prompt) throws IOException {
+    prepare(turn, branch, commit, engine, prompt, Optional.empty());
+  }
+
+  private void prepare(TurnDbo turn, Optional<String> branch, Optional<String> commit,
+      EngineChoice engine, String prompt, Optional<UUID> guidance) throws IOException {
     final ExchangeDbo current = latest(turn);
     files.writeText(files.attempt(turn, current).resolve("prompt.md"), prompt);
     save(turn, current.toBuilder().branch(branch).commit(commit)
-        .engine(Optional.of(engine)).build());
+        .engine(Optional.of(engine)).guidance(guidance).build());
   }
 
   public void record(TurnDbo turn, HarnessResult result) throws IOException {

@@ -44,7 +44,8 @@ public final class InvestigationStore {
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
-    messages = new InvestigationMessages(files, attachments, exchanges, receipts, attempts);
+    messages = new InvestigationMessages(files, attachments, new InvestigationCategories(files),
+        exchanges, receipts, attempts);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -166,23 +167,36 @@ public final class InvestigationStore {
   public TurnDbo begin(Conversation chat, Kind kind, String text,
       List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
       throws IOException {
+    return begin(chat, new InvestigationMessage(kind, text, uploads, initialEngine,
+        Optional.empty()));
+  }
+
+  public TurnDbo begin(Conversation chat, InvestigationMessage message) throws IOException {
     attempts.requireIdle(chat);
-    validate(chat, kind, text, uploads, initialEngine);
-    final TurnDbo turn = messages.append(chat, kind, text, uploads, initialEngine);
+    validate(chat, message);
+    final TurnDbo turn = messages.append(chat, message);
     invalidate(chat.header().id());
     return turn;
   }
 
   public void start(InvestigationDbo item, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine) throws IOException {
+    start(item, new InvestigationMessage(Kind.CHAT, text, uploads, initialEngine,
+        Optional.empty()));
+  }
+
+  public void start(InvestigationDbo item, InvestigationMessage message) throws IOException {
     final Conversation chat = new Conversation(item, List.of());
-    validate(chat, Kind.CHAT, text, uploads, initialEngine);
-    messages.create(chat, text, uploads, initialEngine);
+    validate(chat, message);
+    messages.create(chat, message);
     invalidate(item.id());
   }
 
-  private static void validate(Conversation chat, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine) {
+  private static void validate(Conversation chat, InvestigationMessage message) {
+    final Kind kind = message.kind();
+    final String text = message.text();
+    final List<TicketAttachmentUpload> uploads = message.uploads();
+    final Optional<EngineChoice> initialEngine = message.initialEngine();
     if (initialEngine.isPresent() && (!chat.turns().isEmpty() || kind != Kind.CHAT)) {
       throw new InvestigationConflict("Choose model and effort only before the first message.");
     }

@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
@@ -86,31 +87,36 @@ public final class InvestigationRoom {
 
   public void send(String revision, Kind kind, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine) throws IOException {
-    if (kind == Kind.COMPACT) {
+    send(revision, new InvestigationMessage(kind, text, uploads, initialEngine, Optional.empty()));
+  }
+
+  public void send(String revision, InvestigationMessage message) throws IOException {
+    if (message.kind() == Kind.COMPACT) {
       throw new IllegalArgumentException("Use Compact context to compact the investigation.");
     }
-    final Operation operation = kind == Kind.CHAT ? Operation.INVESTIGATION : Operation.SUGGESTION;
-    start(operation, revision, kind, text, uploads, initialEngine);
+    final Operation operation = message.kind() == Kind.CHAT
+        ? Operation.INVESTIGATION : Operation.SUGGESTION;
+    start(operation, revision, message);
   }
 
   public void compact(String revision) throws IOException {
-    start(Operation.INVESTIGATION, revision, Kind.COMPACT, "", List.of(), Optional.empty());
+    start(Operation.INVESTIGATION, revision, new InvestigationMessage(Kind.COMPACT, "",
+        List.of(), Optional.empty(), Optional.empty()));
   }
 
   public void retry(String revision) throws IOException {
-    start(Operation.RETRY, revision, Kind.CHAT, "", List.of(), Optional.empty());
+    start(Operation.RETRY, revision, new InvestigationMessage(Kind.CHAT, "",
+        List.of(), Optional.empty(), Optional.empty()));
   }
 
-  private synchronized void start(Operation operation, String revision, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
-      throws IOException {
+  private synchronized void start(Operation operation, String revision,
+      InvestigationMessage message) throws IOException {
     final Permit permit = admission.interactive(operation);
     try {
       final PreparationTimer timer = new PreparationTimer();
       final Conversation current;
       try (final Span ignored = timer.measure(Phase.MESSAGE)) {
-        current = prepare(revision, kind, text, uploads, initialEngine,
-            operation == Operation.RETRY);
+        current = prepare(revision, message, operation == Operation.RETRY);
       }
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
@@ -123,13 +129,13 @@ public final class InvestigationRoom {
     }
   }
 
-  private Conversation prepare(String revision, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
+  private Conversation prepare(String revision, InvestigationMessage message, boolean retry)
       throws IOException {
+    final Kind kind = message.kind();
     if (!retry && kind == Kind.CHAT && "new".equals(revision)) {
-      store.start(titled(InvestigationDbo.draft(id), text), text, uploads, initialEngine);
+      store.start(titled(InvestigationDbo.draft(id), message.text()), message);
     } else {
-      continueChat(revision, kind, text, uploads, initialEngine, retry);
+      continueChat(revision, message, retry);
     }
     final Conversation current = store.read(id);
     attempt = current.turns().getLast().attempt().id();
@@ -138,23 +144,22 @@ public final class InvestigationRoom {
     return current;
   }
 
-  private void continueChat(String revision, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
+  private void continueChat(String revision, InvestigationMessage message, boolean retry)
       throws IOException {
     final Conversation chat = check(revision);
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
     }
-    if (kind == Kind.COMPACT && !runner.canCompact(chat)) {
+    if (message.kind() == Kind.COMPACT && !runner.canCompact(chat)) {
       throw new InvestigationConflict("Context compaction is unavailable for this investigation.");
     }
     if (retry) {
       store.retry(chat);
     } else {
-      store.begin(chat, kind, text, uploads, initialEngine);
+      store.begin(chat, message);
     }
     if (chat.turns().isEmpty()) {
-      final InvestigationDbo titled = titled(chat.header(), text);
+      final InvestigationDbo titled = titled(chat.header(), message.text());
       if (!titled.equals(chat.header())) {
         store.save(titled);
       }

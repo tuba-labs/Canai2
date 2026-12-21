@@ -35,6 +35,11 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
         .map(Turn::attempt).filter(attempt -> attempt.status() == Status.COMPLETED).findFirst();
   }
 
+  public List<String> categories() {
+    return turns.reversed().stream().filter(turn -> turn.message().kind() == Kind.CHAT)
+        .findFirst().map(Turn::categories).orElse(List.of());
+  }
+
   // A completed compaction without fresh telemetry invalidates the preceding measurement.
   Optional<ContextUsage> context() {
     return turns.reversed().stream()
@@ -91,12 +96,13 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   public record Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
                      List<PromotionDbo> promotions,
-                     List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts) {
+                     List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts,
+                     List<String> categories) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
-          List.of(attempt));
+          List.of(attempt), List.of());
     }
 
     public Proposal proposal(int number) {
