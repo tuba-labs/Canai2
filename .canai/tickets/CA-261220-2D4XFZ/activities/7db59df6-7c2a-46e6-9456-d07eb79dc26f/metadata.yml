@@ -1,0 +1,10 @@
+ticketId: "CA-261220-2D4XFZ"
+id: "7db59df6-7c2a-46e6-9456-d07eb79dc26f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "29540ff6-dc18-436b-b746-7a642ed932a5"
+interval:
+  startMs: 265407
+  endMs: 312080
+  activity: "PLANNING"
+  source: "REPORTED"

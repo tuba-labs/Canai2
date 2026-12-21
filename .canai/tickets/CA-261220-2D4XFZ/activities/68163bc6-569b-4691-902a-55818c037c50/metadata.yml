@@ -1,0 +1,10 @@
+ticketId: "CA-261220-2D4XFZ"
+id: "68163bc6-569b-4691-902a-55818c037c50"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "29540ff6-dc18-436b-b746-7a642ed932a5"
+interval:
+  startMs: 1044313
+  endMs: 1134102
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
