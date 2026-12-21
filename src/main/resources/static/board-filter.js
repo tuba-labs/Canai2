@@ -1,8 +1,12 @@
-function fields(card) {
+function searchData(card) {
+  const id = card.dataset.boardCard;
+  if (!id) return { fields: [card.querySelector("strong").textContent] };
   const categories = card.querySelectorAll(".ticket-category-labels li");
   const title = card.dataset.filterTitle ?? card.querySelector("h3 a").textContent;
-  return [title, card.dataset.filterDescription ?? "",
+  const fields = [title, card.dataset.filterDescription ?? "",
     ...Array.from(categories, label => label.textContent)];
+  const dependencies = card.dataset.filterDependencies;
+  return { id, fields, dependencies: dependencies ? dependencies.split(" ") : [] };
 }
 
 function search(pattern, cards, signal) {
@@ -19,7 +23,7 @@ function search(pattern, cards, signal) {
     signal.addEventListener("abort", () => finish(null), { once: true });
     worker.onmessage = event => finish(event.data);
     worker.onerror = () => finish({ error: "Search unavailable." });
-    worker.postMessage({ pattern, tickets: cards.map(fields) });
+    worker.postMessage({ pattern, cards: cards.map(searchData) });
   });
 }
 
@@ -27,10 +31,10 @@ function showMatches(root, cards, matches) {
   cards.forEach((card, index) => {
     card.hidden = matches ? !matches[index] : false;
   });
-  for (const list of root.querySelectorAll("ul.ticket-list")) {
+  for (const list of root.querySelectorAll(".ticket-list")) {
     const heading = list.parentElement.querySelector("h2");
     const total = list.children.length;
-    const visible = list.querySelectorAll("[data-board-card]:not([hidden])").length;
+    const visible = list.querySelectorAll(":scope > :not([hidden])").length;
     const count = matches ? `${visible} of ${total}` : total;
     heading.textContent = heading.textContent.replace(/\(.*\)$/, `(${count})`);
   }
@@ -47,7 +51,7 @@ export function setupTicketFilter(board, restoreSelection) {
     bar.hidden = false;
     // A new keystroke or board revision supersedes the previous search.
     pending?.abort();
-    const cards = Array.from(root.querySelectorAll("[data-board-card]"));
+    const cards = Array.from(root.querySelectorAll(".ticket-list > *"));
     let result = {};
     if (input.value) {
       pending = new AbortController();
@@ -58,8 +62,8 @@ export function setupTicketFilter(board, restoreSelection) {
     pending = null;
     const { matches, error } = result;
     input.setAttribute("aria-invalid", String(!!error));
-    const message = error ? error + " Showing all tickets." : (matches
-      ? `${matches.filter(Boolean).length} of ${cards.length} tickets` : "");
+    const message = error ? error + " Showing all items." : (matches
+      ? `${matches.filter(Boolean).length} of ${cards.length} items` : "");
     if (status.textContent !== message) status.textContent = message;
     showMatches(root, cards, matches);
     restoreSelection(root);

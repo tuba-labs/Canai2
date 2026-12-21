@@ -1,5 +1,5 @@
 const selection = 'input[type="checkbox"][name="selected"]';
-const checkbox = selection + ":enabled:not([data-board-card][hidden] *)";
+const checkbox = selection + ":enabled:not(.ticket-list > [hidden] *)";
 
 // Only To do keeps selection across edits. Tests and investigations use the displayed revision.
 function selectionKey(box) {

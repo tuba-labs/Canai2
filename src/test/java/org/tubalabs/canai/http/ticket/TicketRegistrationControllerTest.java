@@ -62,6 +62,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.notification.delivery.DeliveryHistory;
 import org.tubalabs.canai.app.report.BlogLocation;
@@ -1377,23 +1378,30 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void exposesEscapedTicketDescriptionsForFilteringAndRefreshesEditedCards(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+  void exposesBoardFilterFieldsAndRefreshesEditedCards(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired InvestigationManager investigations) throws Exception {
     registerBoard("filter", "Filter", true);
-    final TicketGitRepoStorage store = all.forBoard(boards.find("filter").orElseThrow());
+    final BoardBaseDbo board = boards.find("filter").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    investigations.create(board, "Receipt formats");
+    investigations.create(board, "Payment methods");
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDraft draft = new TicketDraft("Export receipts", "Use \"PDF\" & <print>\nPreview",
         TicketPriority.MEDIUM, false, engine, engine);
-    final TicketDbo ticket = store.register(draft, List.of("Billing"), List.of(), List.of(),
-        "Demo");
     final TicketDbo manual = manualTicket(store, "Test refunds");
+    final TicketDbo ticket = store.register(draft, List.of("Billing"), List.of(), List.of(),
+        "Demo", List.of(), Optional.empty(), List.of(manual.id()));
     final MockHttpSession session = new MockHttpSession();
     final MvcResult initial = mvc.perform(get("/r/filter/").session(session))
         .andExpect(status().isOk()).andReturn();
     assertThat(initial.getResponse().getContentAsString())
-        .containsSubsequence(">Problems</a>", "id=\"ticket-filter\"", "id=\"running-tickets\"",
+        .containsSubsequence(">Problems</a>", ">Filter</label>", "id=\"ticket-filter\"",
+            "id=\"running-tickets\"", "Investigations (2)", "<strong>Receipt formats</strong>",
+            "data-board-card=\"" + ticket.id() + "\"",
             "data-filter-description=\"Use &quot;PDF&quot; &amp; &lt;print&gt;", "Preview\"",
-            "<li>Billing</li>", "data-filter-title=\"Test refunds\"");
+            "data-filter-dependencies=\"" + manual.id() + "\"", "<li>Billing</li>",
+            "data-board-card=\"" + manual.id() + "\"", "data-filter-title=\"Test refunds\"");
 
     store.tickets().saveTicket(ticket.toBuilder().text("New format").build());
     final Object revision = initial.getModelAndView().getModel().get("boardRevision");
@@ -2420,6 +2428,9 @@ class TicketRegistrationControllerTest {
     assertThat(store.description(id)).isEqualTo("Keep this prose");
     final String html = mvc.perform(get("/r/links/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("data-filter-dependencies=\""
+        + String.join(" ", store.dependencies().list(id).stream().map(TicketId::value).toList())
+        + "\"");
     final String blockers = html.substring(html.indexOf("ticket-blockers")).split("</ul>")[0];
     assertThat(blockers).contains("href=\"" + path + first.id() + "\">Renamed",
         "href=\"" + path + second + "\">Second", "wait for a verified testing merge");
@@ -2439,6 +2450,7 @@ class TicketRegistrationControllerTest {
         .build());
     final MockHttpSession session = new MockHttpSession();
     final MvcResult waiting = mvc.perform(get("/r/links/").session(session))
+        .andExpect(content().string(containsString("data-filter-dependencies=\"" + second + "\"")))
         .andExpect(content().string(containsString("Waiting for prerequisite")))
         .andExpect(content().string(containsString("Needs input (0)"))).andReturn();
     store.input().request(second, parent.version(), "Choose a shortcut");
