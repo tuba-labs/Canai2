@@ -1,6 +1,5 @@
 <!doctype html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org"
-      th:data-palette="${board != null ? boardTheme : null}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${board == null ? 'Board' : board.name})}"></head>
 <body th:classappend="${board == null ? 'first-board-page' : null}">
 <header th:replace="~{layout :: nav('live')}"></header>

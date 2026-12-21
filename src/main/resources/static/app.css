@@ -40,63 +40,69 @@
 }
 
 /* Home Base uses the app colors above. Samples share the board's light and dark pairs. */
-:is(:root, .theme-sample)[data-palette="HAPPY"] {
+.theme-sample[data-palette="HOME_BASE"] {
+  --paper: light-dark(#f6f8f4, #101716);
+  --lane: light-dark(#eef2ed, #17211f);
+  --green: light-dark(#225442, #89dfba);
+  --ink: light-dark(#1c302c, #e5eeea);
+}
+:root:has(> head[data-palette="HAPPY"]), .theme-sample[data-palette="HAPPY"] {
   --paper: light-dark(#ffe395, #251c0c);
   --lane: light-dark(#fff2ca, #342910);
   --surface: light-dark(#fffcf1, #423519);
   --green: light-dark(#764000, #ffd162);
   --ink: light-dark(#39260c, #fff2cf);
 }
-:is(:root, .theme-sample)[data-palette="MYSTERIOUS"] {
+:root:has(> head[data-palette="MYSTERIOUS"]), .theme-sample[data-palette="MYSTERIOUS"] {
   --paper: light-dark(#d9c7f7, #1e152c);
   --lane: light-dark(#eee5fc, #2b203d);
   --surface: light-dark(#fcf9ff, #392b4f);
   --green: light-dark(#582686, #dcb4ff);
   --ink: light-dark(#302040, #f6eaff);
 }
-:is(:root, .theme-sample)[data-palette="DOUBLE_HORSE"] {
+:root:has(> head[data-palette="DOUBLE_HORSE"]), .theme-sample[data-palette="DOUBLE_HORSE"] {
   --paper: light-dark(#e5c5a1, #291913);
   --lane: light-dark(#f4e6d4, #38251b);
   --surface: light-dark(#fff9f1, #483026);
   --green: light-dark(#742039, #ffb9a0);
   --ink: light-dark(#3c251e, #ffeadc);
 }
-:is(:root, .theme-sample)[data-palette="MONKEYWRENCH"] {
+:root:has(> head[data-palette="MONKEYWRENCH"]), .theme-sample[data-palette="MONKEYWRENCH"] {
   --paper: light-dark(#bfcbd6, #151d26);
   --lane: light-dark(#e2e9ef, #212e3a);
   --surface: light-dark(#f7fafc, #2b3a49);
   --green: light-dark(#893600, #ffc183);
   --ink: light-dark(#192c3f, #e6f2ff);
 }
-:is(:root, .theme-sample)[data-palette="INCOGNITO"] {
+:root:has(> head[data-palette="INCOGNITO"]), .theme-sample[data-palette="INCOGNITO"] {
   --paper: light-dark(#c7c7cb, #101012);
   --lane: light-dark(#e6e6e9, #1e1e22);
   --surface: light-dark(#fafafa, #2c2c31);
   --green: light-dark(#33333c, #dedee7);
   --ink: light-dark(#202025, #f4f4f8);
 }
-:is(:root, .theme-sample)[data-palette="HIGH_TIDE"] {
+:root:has(> head[data-palette="HIGH_TIDE"]), .theme-sample[data-palette="HIGH_TIDE"] {
   --paper: light-dark(#9fdfd7, #072323);
   --lane: light-dark(#d8f4f0, #0e3334);
   --surface: light-dark(#f3fffd, #144243);
   --green: light-dark(#005451, #72efda);
   --ink: light-dark(#103634, #e1fffa);
 }
-:is(:root, .theme-sample)[data-palette="BUBBLEGUM"] {
+:root:has(> head[data-palette="BUBBLEGUM"]), .theme-sample[data-palette="BUBBLEGUM"] {
   --paper: light-dark(#f8c3da, #2c1323);
   --lane: light-dark(#fce4ef, #3b1e30);
   --surface: light-dark(#fff9fc, #4b293d);
   --green: light-dark(#81134c, #ffaed6);
   --ink: light-dark(#42192e, #ffe8f4);
 }
-:is(:root, .theme-sample)[data-palette="PAPER_PLANE"] {
+:root:has(> head[data-palette="PAPER_PLANE"]), .theme-sample[data-palette="PAPER_PLANE"] {
   --paper: light-dark(#b6d9ff, #0d1c36);
   --lane: light-dark(#e0efff, #152c4b);
   --surface: light-dark(#f9fcff, #213959);
   --green: light-dark(#123e9e, #a9cfff);
   --ink: light-dark(#162c4e, #e6f2ff);
 }
-:is(:root, .theme-sample)[data-palette="FIREFLY"] {
+:root:has(> head[data-palette="FIREFLY"]), .theme-sample[data-palette="FIREFLY"] {
   --paper: light-dark(#d2e899, #192009);
   --lane: light-dark(#eaf4cc, #263114);
   --surface: light-dark(#fbfeef, #333f1d);
@@ -104,15 +110,16 @@
   --ink: light-dark(#28340c, #f3ffcd);
 }
 
-:root[data-palette] {
+:root:has(> head[data-palette]) {
   --muted: color-mix(in srgb, var(--ink) 82%, var(--surface));
 }
-:root[data-palette]:not([data-palette="HOME_BASE"]) {
+:root:has(> head[data-palette]:not([data-palette="HOME_BASE"])) {
   --line: color-mix(in srgb, var(--ink) 23%, var(--surface));
   --divider: color-mix(in srgb, var(--ink) 15%, var(--surface));
   --control-line: color-mix(in srgb, var(--ink) 42%, var(--surface));
   --selected: color-mix(in srgb, var(--green) 16%, var(--surface));
   --focus-ring: var(--green);
+  --settings-tabs-background: var(--lane);
   --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
 }
 
@@ -1483,7 +1490,7 @@ details.dependency-review { margin-block: .6rem; }
   padding-inline: var(--settings-inset);
   border-bottom: 1px solid var(--line);
   border-radius: 10px 10px 0 0;
-  background: light-dark(#f7faf6, #1a2522);
+  background: var(--settings-tabs-background, light-dark(#f7faf6, #1a2522));
 }
 
 .settings-tabs a {
@@ -2747,7 +2754,7 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-card[data-card-color] {
   background: color-mix(in srgb, var(--card-color) 21%, var(--surface));
 }
-:root[data-palette][data-theme="dark"] .ticket-card[data-card-color] {
+:root[data-theme="dark"]:has(> head[data-palette]) .ticket-card[data-card-color] {
   --error: #ffc3bb;
 }
 :is(.ticket-card, .ticket-attention-panel)[data-tone="error"] {
