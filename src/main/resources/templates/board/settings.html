@@ -37,6 +37,22 @@
         <section class="settings-group" aria-labelledby="appearance-title">
           <h2 id="appearance-title">Board appearance</h2>
           <div class="settings-row">
+            <span class="settings-label" id="board-theme">Board theme</span>
+            <div class="settings-control">
+              <div class="theme-options" role="radiogroup" aria-labelledby="board-theme"
+                   aria-describedby="theme-help" data-search-description>
+                <label th:each="choice : ${boardThemes}">
+                  <input type="radio" name="theme" th:value="${choice}" th:checked="${choice == boardTheme}">
+                  <span class="theme-sample" th:data-palette="${choice}" aria-hidden="true"></span>
+                  <span th:text="${choice.label}"></span>
+                </label>
+              </div>
+              <p class="settings-note" id="theme-help" data-search-description>
+                Sets the colors of this board’s lanes, cards and controls. Follows your light or dark mode.
+              </p>
+            </div>
+          </div>
+          <div class="settings-row">
             <label class="settings-label" for="tab-image">Tab image</label>
             <div class="settings-control">
               <div class="appearance-input">
@@ -49,20 +65,6 @@
               <p class="settings-note" id="tab-image-help" data-search-description>
                 Shown in browser tabs and beside the board name in Canai.
                 Choose a PNG or JPEG up to 2 MiB and 2048 × 2048 pixels.
-              </p>
-            </div>
-          </div>
-          <div class="settings-row">
-            <label class="settings-label" for="board-background">Board background</label>
-            <div class="settings-control">
-              <div class="appearance-input">
-                <input type="color" id="board-background" name="background" aria-describedby="background-help"
-                       th:value="${#strings.isEmpty(boardBackground) ? '#f6f8f4' : boardBackground}">
-                <label><input type="checkbox" name="themeBackground"
-                              th:checked="${#strings.isEmpty(boardBackground)}"> Use theme default</label>
-              </div>
-              <p class="settings-note" id="background-help" data-search-description>
-                A custom color appears behind the board lanes in both light and dark themes.
               </p>
             </div>
           </div>

@@ -19,11 +19,11 @@ public class BoardAppearanceService {
     return yaml.load(file(board), BoardAppearanceDbo.class).orElse(BoardAppearanceDbo.DEFAULT);
   }
 
-  public synchronized void save(BoardBaseDbo board, String background, boolean removeImage,
+  public synchronized void save(BoardBaseDbo board, BoardTheme theme, boolean removeImage,
       InputStream image) throws IOException {
     final byte[] upload = image.readNBytes(TabImage.MAX_BYTES + 1);
     final BoardAppearanceDbo.BoardAppearanceDboBuilder next = load(board).toBuilder()
-        .background(background);
+        .theme(theme);
     if (upload.length > 0) {
       next.iconBase64(TabImage.encode(upload));
     } else if (removeImage) {
