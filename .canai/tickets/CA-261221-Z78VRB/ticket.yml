@@ -1,0 +1,22 @@
+id: "CA-261221-Z78VRB"
+version: 2
+title: "fix icons"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-21T00:55:02.5551877Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
