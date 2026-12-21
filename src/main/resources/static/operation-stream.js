@@ -2,6 +2,8 @@ const interrupted = "The response was interrupted. Try again.";
 
 export async function readOperation(response, onProgress) {
   if (!response.ok) {
+    const denied = response.headers.get("X-Canai-Forbidden");
+    if (denied) throw new Error(denied);
     const message = response.headers.get("Content-Type")?.startsWith("text/plain")
       ? await response.text() : "";
     throw new Error(message || "Request failed. Reopen the editor and try again.");

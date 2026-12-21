@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.List;
@@ -41,6 +42,7 @@ class PromptSettingsController {
   private final PromptContracts contracts;
   private final PromptPlaceholderHelp placeholderHelp;
   private final AgentPermissions permissions;
+  private final YoloAccess access;
 
   @GetMapping("/permissions")
   ModelAndView permissions(@PathVariable(required = false) String id,
@@ -61,10 +63,17 @@ class PromptSettingsController {
       @RequestParam String revision, @RequestParam Choice choice,
       @RequestParam(defaultValue = "") String text,
       @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
-      RedirectAttributes redirect) throws IOException {
+      HttpServletRequest request, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen prompt settings.");
     final Scope scope = scope(id);
     requireRegistered(type);
+    if (type.yolo()) {
+      if (scope.board() != null) {
+        access.require(request, scope.board());
+      } else if (!LocalRequest.direct(request)) {
+        throw new ActionForbidden("Change application-wide YOLO prompts directly on the server.");
+      }
+    }
     try {
       templates(scope).apply(type, revision, choice, text);
     } catch (final StalePromptReviewException | IllegalArgumentException e) {

@@ -51,6 +51,7 @@ import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.YoloAccess;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -67,6 +68,7 @@ class TicketRegistrationController {
   private final HarnessRegistry harnesses;
   private final TicketSuggestionPage suggestions;
   private final DependencyGate dependencies;
+  private final YoloAccess access;
 
   @PostMapping("/{ticketId}/refresh")
   String refresh(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -155,6 +157,9 @@ class TicketRegistrationController {
       return new ModelAndView("redirect:/setup");
     }
     final BoardBaseDbo board = findBoard(id);
+    if ("YOLO".equals(form.ticketType())) {
+      access.require(request, board);
+    }
     final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
     final Optional<RecoveryRequest> requestFor;
     if (recovery != null) {

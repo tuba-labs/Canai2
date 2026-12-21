@@ -237,7 +237,8 @@ export async function mutate(url, options, ai = false) {
   try {
     const response = await fetch(url, { ...options, redirect: "error" });
     observeRestart(response);
-    if (response.headers.has("X-Canai-Restart") || response.status === 403) refresh();
+    if (response.headers.has("X-Canai-Restart")
+        || response.status === 403 && !response.headers.has("X-Canai-Forbidden")) refresh();
     return response;
   } catch (failure) {
     if (failure.name !== "AbortError") refresh();

@@ -4,8 +4,11 @@
 <section th:fragment="task" class="ticket-feedback-section"
          th:with="enabled=${yolo != null && yolo.enabled}">
   <h2>YOLO · unrestricted Codex access</h2>
-  <p>Codex can change personal files, run installed programs and act on untrusted web content
-    with your account privileges. A plan provides oversight but cannot enforce limits.</p>
+  <p>Authorized users can manage YOLO remotely. Codex runs on the Canai server without a sandbox
+    or routine permission prompts. With sufficient server account privileges it can permanently
+    delete all server data or restart the server.</p>
+  <p>Each authorization covers one attempt. A read-only plan provides human oversight
+    but cannot enforce limits during execution.</p>
   <p class="settings-note" th:unless="${enabled}">YOLO is disabled. Queued tasks are paused.</p>
   <th:block th:if="${editorTicket.status.name() == 'TODO'}">
     <p th:if="${priorExecution}">Prior actions may have taken effect. Inspect results and AI history
@@ -44,7 +47,7 @@
   </form>
 </section>
 <div th:fragment="acceptance" class="ticket-feedback-item">
-  <p>Pass all goals to approve. Approval permanently deletes the local ticket, attachments and
+  <p>Pass all goals to approve. Approval permanently deletes the server’s ticket, attachments and
     execution history. Only dependency IDs remain. Outputs saved elsewhere are kept.</p>
   <form method="post" th:if="${failedTest || canAcceptYolo}"
         th:action="${failedTest} ? @{/r/{id}/tickets/{key}/failed-test/fix(id=${board.id},key=${editorTicket.id.value})}

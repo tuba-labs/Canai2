@@ -40,8 +40,10 @@ import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
+import org.tubalabs.canai.http.ActionForbidden;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.LocalRequest;
+import org.tubalabs.canai.http.YoloAccess;
 
 @Controller
 @RequestMapping("/r/{id}/tickets/{ticketId}")
@@ -55,14 +57,14 @@ class TicketFeedbackController {
   private final StartupChecks startup;
   private final MaintenanceApproval approvals;
   private final YoloApproval yolo;
+  private final YoloAccess access;
 
   @PostMapping("/yolo/ready")
   String readyYolo(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam boolean planning,
       @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
       HttpSession session, RedirectAttributes redirect) throws IOException {
-    requireLocal(request, session, ticketToken);
-    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    final BoardBaseDbo board = requireYolo(id, request, session, ticketToken);
     return change(id, ticketId, "", "YOLO ticket queued.", redirect,
         (store, key) -> yolo.ready(board, store, key, version, planning));
   }
@@ -73,8 +75,7 @@ class TicketFeedbackController {
       @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
       @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
       HttpSession session, RedirectAttributes redirect) throws IOException {
-    requireLocal(request, session, ticketToken);
-    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    final BoardBaseDbo board = requireYolo(id, request, session, ticketToken);
     return change(id, ticketId, "", "YOLO decision saved.", redirect,
         (store, key) -> yolo.decide(board, store, key, version, round, digest, decision, feedback));
   }
@@ -84,7 +85,7 @@ class TicketFeedbackController {
       @RequestParam long version, @RequestParam int responseVersion,
       @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
       HttpSession session, RedirectAttributes redirect) throws IOException {
-    requireLocal(request, session, ticketToken);
+    requireYolo(id, request, session, ticketToken);
     return change(id, ticketId, "", "YOLO ticket accepted and deleted.", redirect,
         (store, key) -> {
           if (store.metadata(key).type() != TicketType.YOLO) {
@@ -94,11 +95,13 @@ class TicketFeedbackController {
         }, true);
   }
 
-  private static void requireLocal(HttpServletRequest request, HttpSession session, String token) {
+  private BoardBaseDbo requireYolo(String id, HttpServletRequest request, HttpSession session,
+      String token) throws IOException {
     FormToken.require(session, token, "Reopen this YOLO ticket.");
-    if (!LocalRequest.direct(request)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Open Canai on the local machine.");
-    }
+    final BoardBaseDbo board = boards.find(id).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
+    access.require(request, board);
+    return board;
   }
 
   @PostMapping("/maintenance/review")
@@ -111,8 +114,7 @@ class TicketFeedbackController {
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, ticketToken, "Reopen the maintenance plan.");
     if (decision == Decision.APPROVE && !LocalRequest.direct(request)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-          "Open Canai on the local machine to approve maintenance.");
+      throw new ActionForbidden("Open Canai on the local machine to approve maintenance.");
     }
     final Review review = new Review(version, round, digest, decision, feedback,
         destructive, administrator);

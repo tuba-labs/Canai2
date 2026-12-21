@@ -15,10 +15,11 @@ record LocalApproval(BoardSettingsManager settings) {
     if (type.yolo()) {
       final String state = board == null ? "Disabled by default · Planning required by default"
           : yolo(settings.yolo(board));
-      return Optional.of(new Permission("Local YOLO settings", state, CANAI,
-          "Enable YOLO locally on this board. With planning on, a person must approve the"
-              + " read-only plan. With planning off, marking Ready locally authorizes execution."
-              + " Each authorization covers one attempt."));
+      return Optional.of(new Permission("YOLO on the Canai server", state, CANAI,
+          "Manage YOLO on the server or remotely over HTTPS with a client certificate authorized"
+              + " for this board. Approve a read-only plan or, with planning off, mark Ready"
+              + " to authorize one unrestricted attempt with the server account's privileges."
+              + " A plan cannot enforce execution limits."));
     }
     if (type == PromptType.DREAMING) {
       final String state = board == null ? "Dreaming and auto-approval off by default"

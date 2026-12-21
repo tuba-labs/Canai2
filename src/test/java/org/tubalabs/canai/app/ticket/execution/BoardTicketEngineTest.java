@@ -975,6 +975,27 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void yoloDisableLeavesStartedRunAndHistoryIntact() throws IOException {
+    settings.saveYolo(board, true, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = computerTask(store);
+    yolo.ready(board, store, id, 1, false);
+    final HarnessRun active = mock(HarnessRun.class);
+    when(active.completion()).thenAnswer(call -> {
+      settings.saveYolo(board, false, false);
+      return completed(YOLO_DONE).completion();
+    });
+    when(harness.start(any())).thenReturn(active);
+    run(next(""));
+    verify(active, never()).cancel();
+    assertThat(settings.yolo(board).enabled()).isFalse();
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.prompts().history(id)).singleElement().satisfies(exchange ->
+        assertThat(store.promptResponses().find(id, exchange.request().id()).orElseThrow()
+            .message()).isEqualTo(YOLO_DONE));
+  }
+
+  @Test
   void yoloDirectAuthorizationIsLocalSingleUseAndReworkRespectsPolicy() throws IOException {
     settings.saveYolo(board, true, false);
     final TicketGitRepoStorage store = tickets.forBoard(board);

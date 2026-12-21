@@ -1,6 +1,7 @@
 package org.tubalabs.canai.http.ticket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
@@ -22,8 +23,10 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.OperationStream;
+import org.tubalabs.canai.http.YoloAccess;
 
 @Controller
 @RequiredArgsConstructor
@@ -32,12 +35,13 @@ class ManualTestApprovalController {
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
   private final ObjectMapper json;
+  private final YoloAccess access;
 
   @PostMapping("/r/{id}/tickets/approve-all")
   String approve(@PathVariable String id, @RequestParam(required = false) List<String> selected,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       @RequestParam(defaultValue = "false") boolean approveAllGoals,
-      @RequestHeader HttpHeaders headers, HttpServletResponse response,
+      @RequestHeader HttpHeaders headers, HttpServletRequest request, HttpServletResponse response,
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the board before approving tests.");
     if (!startup.ready()) {
@@ -49,8 +53,12 @@ class ManualTestApprovalController {
       return "redirect:/r/{id}/";
     }
     final String tester = user == null ? "Local user" : user.getName();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
     final ManualTestApprovalBatch batch = new ManualTestApprovalBatch(id,
-        tickets.forBoard(board).testResponses(), tester, selected, approveAllGoals);
+        store.testResponses(), tester, selected, approveAllGoals);
+    if (batch.tickets().stream().anyMatch(store::isYolo)) {
+      access.require(request, board);
+    }
     if (headers.getAccept().stream().anyMatch(MediaType.APPLICATION_NDJSON::includes)) {
       new OperationStream(json, "Could not finish approving tests.").write(response,
           updates -> ResponseEntity.ok(batch.run(updates)));

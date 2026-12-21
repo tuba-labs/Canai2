@@ -11,6 +11,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -24,6 +25,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final HarnessRegistry harnesses;
   private final RestartAdmission admission;
   private final BoardPoll poll;
+  private final YoloAccess access;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -41,6 +43,10 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
       return;
     }
     page.addObject("restart", RestartNotice.from(admission.status()));
+    if (page.getModel().containsKey("yolo")
+        && page.getModel().get("board") instanceof BoardBaseDbo board) {
+      page.addObject("canManageYolo", access.allowed(request, board));
+    }
     page.addObject("installedHarnesses", harnesses.installed());
     if (view.equals("setup")) {
       return;
