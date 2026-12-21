@@ -2193,6 +2193,13 @@ details.dependency-review { margin-block: .6rem; }
   background: var(--selected);
 }
 .ticket-feedback-files { margin-block: .4rem; overflow-wrap: anywhere; }
+.ticket-recovery {
+  margin-block: .85rem;
+  padding-block-start: .75rem;
+  border-block-start: 1px solid var(--control-line);
+  overflow-wrap: anywhere;
+}
+.ticket-recovery p, .recovery-warning p { margin-block: .4rem; }
 .ticket-merge-warning {
   margin-block: .6rem;
   padding: .4rem .6rem;

@@ -32,6 +32,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.advice.BlockerMessages;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
@@ -83,6 +84,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
 import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
@@ -153,6 +156,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketRefreshes refreshes;
   private final DependencyReviews reviews;
   private final TicketRepairs repairs;
+  private final TicketRecoveries recoveries;
   private final ReportImages reportImages;
   private final ChildRecords<TicketKnowledgeContextDbo> knowledgeContexts;
 
@@ -186,6 +190,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     stale = live != null && live.displayStale();
     leases = live == null ? new FileTicketLeases(board) : new FileTicketLeases(board, live.leases);
     origins = new ChildRecords<>(board, documents.origins());
+    recoveries = new TicketRecoveries(this, new ChildRecords<>(board, documents.recoveries()));
     blockerMessages = new BlockerMessages(new ChildRecords<>(board, documents.blockerMessages()));
     batches = new PromotionBatches(board, origins);
     dependencies = new TicketDependencies(board,
@@ -234,7 +239,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,
-        responses, this::blocker);
+        responses, this::blocker, recoveries);
   }
 
   /** Pin one immutable display generation. All commands use the original repository. */
@@ -483,29 +488,44 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public TicketRetryDbo retryInvalidReply(TicketId id, long version, UUID exchange) {
+    return retryInvalidReply(id, version, exchange, "");
+  }
+
+  public TicketRetryDbo retryInvalidReply(TicketId id, long version, UUID exchange,
+      String confirmation) {
     return board.at(id, dir -> currentRetry(id)
         .filter(retry -> retry.id().equals(exchange) && retry.ticketVersion() == version + 1)
         .orElseGet(() -> {
           requireFailure(id, version, exchange);
-          return retries.queue(prompts.find(id, exchange).orElseThrow());
+          return recoveries.retry(id, exchange, confirmation,
+              () -> retries.queue(prompts.find(id, exchange).orElseThrow()));
         }));
   }
 
   public TicketRetryDbo retryExecution(TicketId id, long version, UUID exchange) {
+    return retryExecution(id, version, exchange, "");
+  }
+
+  public TicketRetryDbo retryExecution(TicketId id, long version, UUID exchange,
+      String confirmation) {
     return board.at(id, dir -> {
       if (board.metadata(dir).version() != version || blocker(id)
           .filter(item -> item.kind() == Kind.EXECUTION_ERROR && item.reference().equals(exchange))
           .isEmpty()) {
         throw new TicketOptimisticLockingException("The failed operation changed.");
       }
-      final Optional<TicketPublicationDbo> publication = publications.records().find(id, exchange);
-      if (publication.isPresent()) {
-        final TicketPublicationDbo failure = publication.orElseThrow();
-        final PromptType type = prompts.find(id, failure.exchange()).orElseThrow().type();
-        return publications.queue(failure, type);
-      }
-      return retries.queue(prompts.find(id, exchange).orElseThrow());
+      return recoveries.retry(id, exchange, confirmation, () -> queueExecution(id, exchange));
     });
+  }
+
+  private TicketRetryDbo queueExecution(TicketId id, UUID exchange) {
+    final Optional<TicketPublicationDbo> publication = publications.records().find(id, exchange);
+    if (publication.isPresent()) {
+      final TicketPublicationDbo failure = publication.orElseThrow();
+      final PromptType type = prompts.find(id, failure.exchange()).orElseThrow().type();
+      return publications.queue(failure, type);
+    }
+    return retries.queue(prompts.find(id, exchange).orElseThrow());
   }
 
   public Optional<String> executionExplanation(TicketId id, UUID exchange) {
@@ -730,6 +750,17 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
       List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
       Optional<Origin> origin, List<TicketId> dependsOn) {
+    return register(draft, categoryIds, goalTexts, uploads, userId, attempts, origin, dependsOn,
+        Optional.empty());
+  }
+
+  public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
+      List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
+      Optional<Origin> origin, List<TicketId> dependsOn, Optional<RecoveryRequest> recovery) {
+    if (recovery.isPresent() && (origin.isPresent()
+        || draft.type() != TicketType.MAINTENANCE && draft.type() != TicketType.IMPLEMENTATION)) {
+      throw new IllegalArgumentException("Choose Maintenance or Implementation for recovery.");
+    }
     if (draft.ready() && origin.flatMap(Origin::batch).isPresent()) {
       throw new IllegalArgumentException("Promoted tickets must start unready.");
     }
@@ -737,7 +768,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       throw new IllegalArgumentException("Release candidates cannot have prerequisites.");
     }
     synchronized (dependencies) {
-      return core.createTicket(draft, (ticket, write) -> {
+      final FileTickets.InitialChildren children = (ticket, write) -> {
         dependencies.validate(ticket.id(), dependsOn, origin.flatMap(Origin::batch));
         dependencies.stage(write, ticket.id(), List.of(), dependsOn);
         if (origin.isPresent()) {
@@ -749,6 +780,20 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         goals.stageInitial(write, ticket.id(), goalTexts, userId, ticket.created());
         attachments.stageInitial(write, ticket.id(), uploads, userId, ticket.created());
         prompts.stageInitial(write, ticket.id(), attempts);
+        if (recovery.isPresent()) {
+          recoveries.stage(write, recovery.get(), ticket.id());
+        }
+      };
+      if (recovery.isEmpty()) {
+        return core.createTicket(draft, children);
+      }
+      final RecoveryRequest request = recovery.orElseThrow();
+      return readConsistently(request.original(), () -> {
+        recoveries.requireCurrent(request);
+        if (dependsOn.contains(request.original())) {
+          throw new IllegalArgumentException("Recovery cannot wait for the blocked ticket.");
+        }
+        return core.createTicket(draft, children);
       });
     }
   }

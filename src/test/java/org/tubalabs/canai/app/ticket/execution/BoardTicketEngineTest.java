@@ -123,6 +123,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryFailure;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo.Choice;
@@ -3380,6 +3381,8 @@ class BoardTicketEngineTest {
     final TicketDbo failed = store.tickets().find(release.id()).orElseThrow();
     assertThat(failed.ticketSubState())
         .contains(TicketStatus.RUNNING.substate().PREPARATION_FAILED);
+    assertThat(RecoveryFailure.current(store, failed.metadata()).orElseThrow().kind())
+        .isEqualTo(RecoveryFailure.Kind.PREPARATION);
     assertThatThrownBy(() -> store.releases().decide(failed.id(), failed.version(), true, BASE))
         .isInstanceOf(TicketOptimisticLockingException.class);
     store.releases().decide(failed.id(), failed.version(), false, "");
@@ -3393,11 +3396,14 @@ class BoardTicketEngineTest {
     final TicketDbo release = release(store);
     start(store, release);
     run(next(""));
+    assertThat(RecoveryFailure.current(store, store.metadata(release.id()))).isEmpty();
     store.releases().decide(release.id(), store.metadata(release.id()).version(), true, BASE);
     doThrow(new GitCheckoutException("Moved deployment")).when(merges).tag(any(), any(), any());
     run(next(""));
     assertThat(store.metadata(release.id()).ticketSubState())
         .contains(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE);
+    assertThat(RecoveryFailure.current(store, store.metadata(release.id())).orElseThrow().kind())
+        .isEqualTo(RecoveryFailure.Kind.APPROVAL);
     verify(merges).deploy(any(), any(), any());
     store.releases().decide(release.id(), store.metadata(release.id()).version(), false, "");
     assertThat(store.releases().active()).isEmpty();

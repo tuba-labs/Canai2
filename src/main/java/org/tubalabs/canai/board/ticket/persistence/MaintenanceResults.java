@@ -19,7 +19,7 @@ public record MaintenanceResults(TicketGitRepoStorage store) {
   }
 
   public boolean accepted(TicketMetadata ticket) {
-    return ticket.status() == TicketStatus.DONE
+    return ticket.status() == TicketStatus.DONE && ticket.responseVersion() > 0
         && ManualTestReadiness.check(store, ticket) == ManualTestReadiness.PASSED
         && verified(ticket).filter(proof -> store.maintenanceEvents().requireAll(ticket.id())
             .stream().anyMatch(event -> event.phase() == Phase.ACCEPTED

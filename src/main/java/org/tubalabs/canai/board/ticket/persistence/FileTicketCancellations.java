@@ -28,6 +28,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -43,6 +44,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final FilePromptDiagnostics diagnostics;
   private final TicketPromptResponseService responses;
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
+  private final TicketRecoveries recoveries;
 
   @Override
   public List<TicketCancellationDbo> history(TicketId id) {
@@ -88,21 +90,23 @@ final class FileTicketCancellations implements TicketCancellationService {
   }
 
   @Override
-  public void retry(TicketId id, long version, UUID exchange) {
+  public void retry(TicketId id, long version, UUID exchange, String confirmation) {
     board.at(id, dir -> {
       final TicketCancellationDbo failed = current(id).filter(TicketCancellationDbo::failed)
           .filter(job -> job.ticketVersion() == version
               && job.exchange().equals(Optional.of(exchange)))
           .orElseThrow(FileTicketCancellations::changed);
-      try (final TicketWrite write = board.writes().begin(id, dir)) {
-        final long queuedVersion = board.stageReadiness(write, dir, true);
-        retries.stage(write, id, exchange, queuedVersion, PromptType.CANCEL);
-        final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
-            .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
-        records.stage(write, queued, Optional.of(failed));
-        write.update();
-        return queued;
-      }
+      return recoveries.retry(id, exchange, confirmation, () -> board.at(id, directory -> {
+        try (final TicketWrite write = board.writes().begin(id, directory)) {
+          final long queuedVersion = board.stageReadiness(write, directory, true);
+          retries.stage(write, id, exchange, queuedVersion, PromptType.CANCEL);
+          final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
+              .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
+          records.stage(write, queued, Optional.of(failed));
+          write.update();
+          return queued;
+        }
+      }));
     });
   }
 

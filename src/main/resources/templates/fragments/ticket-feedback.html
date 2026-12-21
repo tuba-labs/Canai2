@@ -123,6 +123,7 @@
     <pre th:text="${invalid.failure.reason}"></pre>
     <div th:replace="~{fragments/ticket-history :: messages(${invalid.failure.id})}"></div>
   </details>
+  <div th:replace="~{fragments/recovery :: action}"></div>
   <div class="ticket-feedback-actions" th:unless="${invalid.archived}"
        th:with="actions=${feedback.diagnostic.actions}">
     <form method="post"
@@ -130,7 +131,8 @@
             key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
-      <button type="submit" class="primary-action" th:disabled="${actions.retryQueued}"
+      <label th:replace="~{fragments/recovery :: confirm}"></label>
+      <button type="submit" class="primary-action" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:disabled="${actions.retryQueued}"
               th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     </form>
     <form method="post" th:if="${actions.archive}"
@@ -146,11 +148,8 @@
     <details th:replace="~{fragments/ticket-feedback :: advice(${invalid.failure.id}, null)}"></details>
     <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
   </th:block>
-  <div class="ticket-merge-warning" th:if="${invalid.merging()}">
+  <div class="ticket-merge-warning" th:if="${!invalid.archived && invalid.merging()}">
     <p>The merge may have left changes that require manual cleanup.</p>
-    <a th:href="@{/r/{id}/tickets/new(id=${board.id},cleanupFor=${editorTicket.id.value})}">
-      Draft emergency cleanup ticket
-    </a>
   </div>
 </section>
 
@@ -215,6 +214,7 @@
     <p th:if="${feedback.workFailure != null}" th:text="${feedback.workFailure}"></p>
     <div th:replace="~{fragments/ticket-history :: messages(${feedback.executionError})}"></div>
   </details>
+  <div th:replace="~{fragments/recovery :: action}"></div>
   <th:block th:if="${dependencyDecision == null || dependencyDecision.allowed()}">
     <form th:replace="~{fragments/repair :: action(${editorTicket}, ${feedback.repair})}"></form>
   </th:block>
@@ -229,7 +229,8 @@
               key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
       Rework on latest testing branch
     </button>
-    <button type="submit" th:class="${actions.rework ? 'secondary-action' : 'primary-action'}"
+    <label th:replace="~{fragments/recovery :: confirm}"></label>
+    <button type="submit" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:class="${actions.rework ? 'secondary-action' : 'primary-action'}"
             th:disabled="${actions.retryQueued}"
             th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
@@ -263,12 +264,14 @@
       <p th:text="${job.explanation}"></p>
       <div th:replace="~{fragments/ticket-history :: messages(${job.exchange.orElseThrow()})}"></div>
     </details>
+    <div th:replace="~{fragments/recovery :: action}"></div>
     <form class="ticket-feedback-actions" method="post"
           th:action="@{/r/{id}/tickets/{key}/cancel/retry(id=${board.id},key=${editorTicket.id.value})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
       <input type="hidden" name="exchange" th:value="${job.exchange.orElseThrow()}">
-      <button type="submit" class="primary-action">Retry cleanup</button>
+      <label th:replace="~{fragments/recovery :: confirm}"></label>
+      <button type="submit" class="primary-action" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}">Retry cleanup</button>
       <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
     </form>
     <details th:replace="~{fragments/ticket-feedback :: advice(${job.exchange.orElseThrow()}, null)}"></details>

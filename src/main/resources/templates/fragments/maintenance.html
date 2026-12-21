@@ -7,8 +7,8 @@
     <div class="settings-control ticket-wide-control">
       <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null || suggestion != null}">
         <option value="IMPLEMENTATION">Implementation</option>
-        <option value="MICRO_IMPLEMENTATION" th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">Micro implementation</option>
-        <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null) || (editorTicket != null && editorTicket.type.name() == 'YOLO')}"
+        <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION" th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">Micro implementation</option>
+        <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null && recoveryDraft == null) || (editorTicket != null && editorTicket.type.name() == 'YOLO')}"
                 th:selected="${form.ticketType == 'YOLO'}">YOLO · unrestricted Codex access</option>
         <option value="MAINTENANCE" th:selected="${maintenance}">Maintenance</option>
       </select>

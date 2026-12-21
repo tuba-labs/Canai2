@@ -78,7 +78,9 @@
         <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
       </div>
       <div class="ticket-feedback-actions">
-        <form th:if="${phase == 'AWAITING_ACCEPTANCE'}" method="post"
+        <a class="secondary-action" th:if="${releaseRecovery == true}"
+           th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}">Review recovery</a>
+        <form th:if="${phase == 'AWAITING_ACCEPTANCE' && releaseRecovery != true}" method="post"
               th:action="@{/r/{id}/tickets/{key}/release-candidate/accept(id=${board.id},key=${activeRelease.id.value})}">
           <input type="hidden" name="ticketToken" th:value="${ticketToken}">
           <input type="hidden" name="version" th:value="${activeRelease.version}">
