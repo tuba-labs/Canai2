@@ -1547,6 +1547,14 @@ details.dependency-review { margin-block: .6rem; }
 @media (max-width: 42rem) {
   .youtube-settings .settings-row { grid-template-columns: minmax(0, 1fr); }
 }
+.deployment-slider { display: flex; align-items: center; gap: .75rem; min-height: 2.25rem; }
+.deployment-slider input { flex: 1; min-width: 0; margin: 0; accent-color: var(--green); }
+.deployment-slider output {
+  flex: 0 0 9.5rem;
+  text-align: end;
+  font-size: .93rem;
+  font-variant-numeric: tabular-nums;
+}
 .settings-control > [data-placeholder-editor] { width: 100%; resize: vertical; }
 .settings-control > input, .settings-control > select {
   display: block;

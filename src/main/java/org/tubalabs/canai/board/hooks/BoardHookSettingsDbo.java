@@ -2,9 +2,17 @@ package org.tubalabs.canai.board.hooks;
 
 import java.util.Map;
 import java.util.Objects;
+import lombok.Builder;
 
-public record BoardHookSettingsDbo(Map<TicketHook, Hook> commands) {
+@Builder(toBuilder = true)
+public record BoardHookSettingsDbo(Map<TicketHook, Hook> commands,
+                                   DeploymentSettingsDbo deployment) {
+  public BoardHookSettingsDbo(Map<TicketHook, Hook> commands) {
+    this(commands, DeploymentSettingsDbo.OFF);
+  }
+
   public BoardHookSettingsDbo {
+    deployment = Objects.requireNonNullElse(deployment, DeploymentSettingsDbo.OFF);
     commands = commands == null ? Map.of() : Map.copyOf(commands);
   }
 

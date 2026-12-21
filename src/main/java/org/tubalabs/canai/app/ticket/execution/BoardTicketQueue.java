@@ -23,7 +23,6 @@ import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkEligibility.Readiness;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -51,45 +50,6 @@ class BoardTicketQueue {
   private final HarnessRegistry harnesses;
   private final BoardReadiness readiness;
   private final DependencyGate dependencies;
-
-  /** Include Ready dependants before applying the normal, live prerequisite checks. */
-  void capture(RestartQueue restart, BoardSettingsDbo app) throws IOException {
-    final Set<String> available = availableHarnesses();
-    for (final BoardBaseDbo board : boards.list()) {
-      try {
-        if (settings.boardOverrides(board).restartBehaviour() != RestartBehaviour.DRAIN_ALL) {
-          continue;
-        }
-        restart.include(board.id());
-        final TicketGitRepoStorage store = tickets.forBoard(board);
-        final Instant now = restart.getCutoff();
-        final Instant cutoff = now.minus(settings.recoveryTimeout(app));
-        for (final TicketMetadata ticket : store.tickets().listActive()) {
-          if (TicketWorkEligibility.canInspect(ticket)) {
-            captureTicket(restart, board, store, ticket, cutoff, available);
-          }
-        }
-      } catch (final IOException | RuntimeException failure) {
-        log.warn("Could not capture restart work on board {}", board.id(), failure);
-      }
-    }
-  }
-
-  private void captureTicket(RestartQueue restart, BoardBaseDbo board, TicketGitRepoStorage store,
-      TicketMetadata ticket, Instant cutoff, Set<String> available) {
-    final Instant now = restart.getCutoff();
-    try {
-      store.readSnapshot(ticket.id(), () -> {
-        if (!store.lastActivity(ticket.id()).toInstant().isAfter(now)
-            && store.metadata(ticket.id()).version() == ticket.version()) {
-          inspect(board, store, ticket, now, cutoff, available).ifPresent(restart::capture);
-        }
-        return null;
-      });
-    } catch (final NoSuchElementException | TicketStorageException failure) {
-      log.warn("Could not capture restart work for ticket {}", ticket.id(), failure);
-    }
-  }
 
   private Set<String> availableHarnesses() {
     return Set.copyOf(harnesses.installed().stream().map(Harness::id).toList());
@@ -148,26 +108,19 @@ class BoardTicketQueue {
 
   List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active)
       throws IOException {
-    return scan(app, now, active, Optional.empty());
-  }
-
-  List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active,
-      Optional<RestartQueue> restart) throws IOException {
     final Set<String> available = availableHarnesses();
     return boards.list().stream()
-        .filter(board -> restart.isEmpty() || restart.get().includes(board.id()))
-        .flatMap(board -> scanBoard(board, app, now, active, available, restart).stream())
+        .flatMap(board -> scanBoard(board, app, now, active, available).stream())
         .toList();
   }
 
   private List<TicketWorkCandidate> scanBoard(BoardBaseDbo board, BoardSettingsDbo app, Instant now,
-      Predicate<Key> active, Set<String> available, Optional<RestartQueue> restart) {
+      Predicate<Key> active, Set<String> available) {
     try {
       final TicketGitRepoStorage store = tickets.forBoard(board);
       final Instant cutoff = now.minus(settings.recoveryTimeout(app));
       final List<TicketMetadata> waiting = store.tickets().listActive().stream()
           .filter(TicketWorkEligibility::canInspect)
-          .filter(ticket -> restart.isEmpty() || restart.get().includes(board.id(), ticket))
           .filter(ticket -> !active.test(new Key(board.id(), ticket.id())))
           .toList();
       final boolean checkBranches = waiting.stream().anyMatch(TicketWorkEligibility::needsWorkspace);
@@ -177,7 +130,7 @@ class BoardTicketQueue {
           .flatMap(ticket -> inspect(board, store, ticket, now, cutoff, available).stream())
           .filter(candidate -> candidate.repair() || (availableBranches
               || !TicketWorkEligibility.needsWorkspace(candidate.ticket()))
-              && eligible(snapshot, candidate, restart))
+              && eligible(snapshot, candidate))
           .toList();
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not scan board {} for ticket work", board.id(), e);
@@ -185,19 +138,17 @@ class BoardTicketQueue {
     }
   }
 
-  private boolean eligible(DependencyGate.Snapshot snapshot, TicketWorkCandidate candidate,
-      Optional<RestartQueue> restart) {
+  private boolean eligible(DependencyGate.Snapshot snapshot, TicketWorkCandidate candidate) {
     final TicketMetadata ticket = candidate.ticket();
     final DependencyGate.Decision decision = snapshot.check(ticket);
     if (decision.automatic()) {
       try {
         dependencies.refreshAutomatically(candidate.board(), candidate.store(), ticket.id(),
             ticket.version());
-        restart.ifPresent(queue -> queue.refreshed(candidate));
       } catch (final IOException | RuntimeException failure) {
         log.warn("Cannot refresh checkout for {}", ticket.id(), failure);
       }
-      // The restart changed the ticket version. Reclassify it on the next scan.
+      // The refresh changed the ticket version. Reclassify it on the next scan.
       return false;
     }
     return decision.allowed();

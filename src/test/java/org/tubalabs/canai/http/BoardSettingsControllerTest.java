@@ -79,9 +79,10 @@ import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
-import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.ai.AIEffort;
@@ -543,10 +544,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Deployment branch")))
         .andExpect(content().string(containsString("name=\"runningPlacement\"")))
         .andExpect(content().string(containsString("name=\"showWhip\" value=\"true\" checked")))
-        .andExpect(content().string(containsString("name=\"restartBehaviour\"")))
-        .andExpect(content().string(containsString(
-            "value=\"DRAIN_CURRENT\" selected=\"selected\">Restart as soon as safe</option>")))
-        .andExpect(content().string(containsString(">Drain all work</option>")))
+        .andExpect(content().string(not(containsString("Restart behaviour"))))
+        .andExpect(content().string(not(containsString("Drain all work"))))
         .andExpect(content().string(containsString(
             "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
         .andExpect(content().string(containsString(">Firstcolumn</option>")))
@@ -617,7 +616,6 @@ class BoardSettingsControllerTest {
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
         .showWhip(false)
-        .restartBehaviour(RestartBehaviour.DRAIN_ALL)
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
@@ -639,8 +637,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
         .andExpect(content().string(not(containsString("name=\"showWhip\" value=\"true\" checked"))))
-        .andExpect(content().string(containsString(
-            "value=\"DRAIN_ALL\" selected=\"selected\">Drain all work</option>")))
+        .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(
             containsString("name=\"markReadyByDefault\" value=\"true\" checked")))
         .andExpect(content().string(
@@ -674,9 +671,6 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "1.5"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Enter a positive whole number.")));
-    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("restartBehaviour", "UNKNOWN"))
-        .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Choose a restart behaviour from the list.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a Running placement from the list.")));
@@ -761,6 +755,41 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Choose an effort from the list.")))
         .andExpect(content().string(containsString("value=\"entered-model\"")));
     assertThat(settings.loadAppSettings()).contains(defaults);
+  }
+
+  @Test
+  void savesDeploymentModesAndKeepsTheHookOnInvalidInput(@Autowired MockMvc mvc,
+      @Autowired BoardHookSettings hooks) throws Exception {
+    final BoardBaseDbo board = registerBoard();
+    final String path = BOARD_SETTINGS + "/hooks";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Application test deployments")))
+        .andExpect(content().string(containsString("min=\"1\" max=\"1440\""))).andReturn();
+    for (final String minutes : List.of("1", "1440")) {
+      mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
+              .param("deploymentInterval", minutes).param("deploymentCommand", "build"))
+          .andExpect(redirectedUrl(path));
+      assertThat(hooks.load(board).deployment()).isEqualTo(new DeploymentSettingsDbo(
+          Mode.INTERVAL, Integer.parseInt(minutes), "02:00", 60, "build"));
+    }
+    mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
+            .param("deploymentTime", "02:02").param("deploymentCommand", "publish")
+            .param("enabled-BEGIN_MANUAL_TEST", "true").param("command-BEGIN_MANUAL_TEST", "old"))
+        .andExpect(redirectedUrl(path));
+    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"02:02\"")));
+    for (final String minutes : List.of("0", "1441", "5.5")) {
+      mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
+              .param("deploymentInterval", minutes)).andExpect(status().isBadRequest());
+    }
+    mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
+            .param("deploymentTime", "25:00")).andExpect(status().isBadRequest());
+    mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
+            .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("cannot use ticket placeholders")));
+    assertThat(hooks.load(board).commands()).containsEntry(TicketHook.BEGIN_MANUAL_TEST,
+        new Hook(true, "old"));
+    assertThat(hooks.load(board).deployment()).isEqualTo(
+        new DeploymentSettingsDbo(Mode.DAILY, 1440, "02:02", 60, "publish"));
   }
 
   @Test

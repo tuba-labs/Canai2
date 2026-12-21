@@ -1,4 +1,46 @@
-# Windows testing deployments
+# Test deployments
+
+## Schedule a board’s application
+
+1. Check **Board settings → General → Testing branch**. Open **Stage hooks →
+   Application test deployments** on the same board. This works with standalone
+   Canai on any supported system. No Canai deployment launcher is required.
+2. Choose **At an interval** (1 minute to 24 hours) or **Daily** (for example,
+   02:02 in the server time zone shown). Enter a trusted command and its timeout
+   in minutes. The default is 60 minutes, independent of the stage hook timeout.
+3. Save deployments and hooks. Scheduling starts off. While enabled, it suspends
+   **Begin manual test** and preserves its command and enabled state. Other stages
+   keep their own hooks. Let previous deployment requests finish before switching.
+   Switching off restores the immediate hook and lets an admitted build finish.
+
+The command runs as the Canai user in a temporary, detached Git checkout of the
+selected testing commit. For example, use `powershell.exe -NoProfile -File deploy.ps1`
+or `sh deploy.sh`. Quote arguments containing spaces with double quotes. Read
+`CANAI_TESTING_BRANCH` and `CANAI_TESTING_COMMIT` from the environment. Build this
+checkout without pulling a newer revision. A batch has no individual ticket
+placeholders. Wait for any external build and deployment to complete and exit with
+zero only on success. Keep credentials outside the command and its output.
+
+The first check deploys the remote testing tip. Later checks look for new merge
+commits on the branch’s first-parent history, including merges made outside Canai.
+A direct commit alone does not trigger a build. One build takes the latest tip,
+including any changes since the last merge. A later merge waits for the next check.
+If history no longer contains the deployed revision, check the branch history before
+retrying. Canai keeps the last successful branch, commit and UTC completion time
+locally for each board and testing branch.
+
+Interval checks start one interval after saving a changed schedule or opening the
+runtime. Daily checks wait for the next occurrence. A missing local minute is
+skipped and a repeated minute runs once. Busy and offline checks do not accumulate.
+Failure leaves the previous success intact and the next check tries again. See
+**Problems** for the last failure and `runs/<board>/deployments/` in the runtime
+directory for build logs. Make scripts safe to retry after an interrupted run.
+
+In **Manual test**, **Deployed** covers verified merges included in the successful
+revision. With immediate hooks, **Hook succeeded** only confirms that the hook exited
+successfully. The managed Canai board always requires the confirmed running revision.
+
+## Manage Canai itself on Windows
 
 Use a dedicated testing checkout with an origin remote, Git, Windows PowerShell 5.1 and
 a JDK 21 with local attach enabled. Run the launcher as the account that runs Canai.
@@ -52,18 +94,14 @@ running receipt. Reinstall and run the printed command after changing the bindin
 Check the newest `deploy-*.err` and `deploy-*.log` on failure. Verify the running owner
 before retrying an uncertain request. Never remove a lock or receipt to force a retry.
 
-## Choosing what finishes before restart
+## What happens during a managed restart
 
-Choose **Board settings → General → Scheduling → Restart behaviour** and save the settings.
-The launcher checks each board when preparation starts.
-
-* **Restart as soon as safe** is the default (formerly **Drain current work**).
-  Eligible managed Codex executions continue across replacement. Interactive work,
-  application-owned changes and other local operations finish safely. Queued tickets
-  and subsequent workflow steps resume on the replacement.
-* **Drain all work** also processes the existing queue, including automatic next steps
-  and Ready tickets whose prerequisites become verified during the drain. Normal
-  priorities, worker limits and the app-wide pause still apply.
+Eligible managed Codex executions continue across replacement. Canai waits for
+interactive work, Git operations, local writes and admitted application deployments.
+The replacement reconnects to outstanding runs and collects retained responses
+before admitting competing work. Queued tickets and later workflow steps resume
+under normal priorities, worker limits and the app-wide pause. Saved restart
+preferences from earlier versions are ignored.
 
 New submissions wait for the replacement. Canai does not wait for answers, manual tests
 or recovery of blocked work. Blog publishing and notification delivery, including
@@ -78,8 +116,8 @@ or recovery of blocked work. Blog publishing and notification delivery, includin
   through the client environment. A handover copies unexpired read-only verifiers in
   memory and preserves the original expiry. Managed ticket runs use the agent listener.
 * The launcher serializes deployments, checks release compatibility, builds a private
-  JAR and matches HTTP identity with Spring readiness over local JMX. It waits for all
-  boards to finish their selected work, then checks Git again. Later builds still use
+  JAR and matches HTTP identity with Spring readiness over local JMX. It checks Git
+  again after preparing the handover. Later builds still use
   the old public instance. At handover, Canai stops new submissions and deliveries.
   It waits for publishing and delivery attempts to record their outcomes and for
   remaining requests, including reads that can open board storage, to finish before

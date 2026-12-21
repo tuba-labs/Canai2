@@ -32,7 +32,7 @@ class BoardPoll {
     }
     final BoardBaseDbo board = (BoardBaseDbo) model.get("board");
     final View next = new View(board.id(), rows, model.containsKey("reviewCounts"),
-        Boolean.TRUE.equals(model.get("showWhip")),
+        Boolean.TRUE.equals(model.get("showWhip")), Boolean.TRUE.equals(model.get("deployed")),
         OVERVIEW.stream().map(model::get).toList());
     final View previous = recent.get(request.getHeader("X-Canai-Board-Revision"));
     if (next.equals(previous)) {
@@ -42,6 +42,7 @@ class BoardPoll {
     }
     final boolean reuse = previous != null && previous.board().equals(next.board())
         && previous.reviewsAvailable() == next.reviewsAvailable()
+        && previous.deployed() == next.deployed()
         && previous.showWhip() == next.showWhip();
     page.addObject("reuseCards", reuse ? rows.reusable(previous.rows()) : Set.of());
     final String revision = UUID.randomUUID().toString();
@@ -53,6 +54,6 @@ class BoardPoll {
   }
 
   private record View(String board, BoardRows rows, boolean reviewsAvailable,
-                      boolean showWhip, List<Object> overview) {
+                      boolean showWhip, boolean deployed, List<Object> overview) {
   }
 }

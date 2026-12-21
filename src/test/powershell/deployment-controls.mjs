@@ -26,6 +26,8 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   async function capture(file, selector) {
     const output = process.env.CANAI_FIXTURE_CAPTURES;
     if (!output) return;
+    assert.equal(await evaluate("document.documentElement.dataset.theme"), "dark");
+    assert.equal(await evaluate("getComputedStyle(document.documentElement).colorScheme"), "dark");
     const clip = await evaluate(`(() => {
       const rects = Array.from(document.querySelectorAll("${selector}"),
         node => node.getBoundingClientRect());
@@ -52,10 +54,53 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
     field.value = "10";
     return valid && new FormData(field.form).get("deploymentMinutes") === "10";
   })()`));
-  await open("/r/fixture/settings", "#restartBehaviour");
-  assert.deepEqual(await evaluate(`Array.from(document.querySelector("#restartBehaviour").options,
-    option => [option.text, option.selected])`),
-    [["Restart as soon as safe", true], ["Drain all work", false]]);
+  await open("/r/fixture/settings", "#testingBranch");
+  assert.equal(await evaluate(`!!document.querySelector("#restartBehaviour") ||
+    /Restart behaviour|Drain all work/.test(document.body.textContent)`), false);
+  await open("/r/fixture/settings/hooks", "#deploymentMode");
+  const select = async value => evaluate(`(() => {
+    const mode = document.querySelector("#deploymentMode");
+    mode.value = "${value}";
+    mode.dispatchEvent(new Event("change"));
+    return [...new FormData(mode.form).keys()].filter(key => key.startsWith("deployment"));
+  })()`);
+  assert.equal(await evaluate('document.querySelector("#deploymentMode").value'), "OFF");
+  assert.deepEqual(await select("OFF"), ["deploymentMode"]);
+  assert.deepEqual(await select("INTERVAL"), ["deploymentMode", "deploymentInterval",
+    "deploymentCommand", "deploymentTimeout"]);
+  assert.ok(await evaluate(`document.querySelector("#deploymentInterval").offsetWidth > 0 &&
+    document.querySelector("#manual-hook-schedule").offsetWidth > 0 &&
+    !document.querySelector("#deploymentTime").offsetWidth`));
+  for (const [value, expected] of [[1, "1 minute"], [1440, "24 hours"], [75, "1 hour 15 minutes"]]) {
+    assert.equal(await evaluate(`(() => {
+      const range = document.querySelector("#deploymentInterval");
+      range.value = ${value};
+      range.dispatchEvent(new Event("input"));
+      return document.querySelector("#deploymentDuration").value;
+    })()`), expected);
+  }
+  await evaluate('document.querySelector("#deploymentCommand").value = "powershell.exe -File deploy.ps1"');
+  await command("Emulation.setDeviceMetricsOverride",
+    { width: 690, height: 900, deviceScaleFactor: 1, mobile: false });
+  await capture("board-interval", "[aria-labelledby=project-deployment-title]");
+  assert.deepEqual(await select("DAILY"), ["deploymentMode", "deploymentTime",
+    "deploymentCommand", "deploymentTimeout"]);
+  assert.ok(await evaluate(`!document.querySelector("#deploymentInterval").offsetWidth &&
+    document.querySelector("#deploymentTime").offsetWidth > 0`));
+  await evaluate(`(() => {
+    const time = document.querySelector("#deploymentTime");
+    time.value = "02:02";
+    time.form.requestSubmit();
+  })()`);
+  await waitFor(`document.querySelector(".settings-saved") &&
+    document.querySelector("#deploymentMode").value === "DAILY" &&
+    document.querySelector("#deploymentTime").value === "02:02"`);
+  await capture("board-daily", "[aria-labelledby=project-deployment-title]");
+  await command("Emulation.setDeviceMetricsOverride",
+    { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth`));
+  await command("Emulation.setDeviceMetricsOverride",
+    { width: 1540, height: 1000, deviceScaleFactor: 1, mobile: false });
   await open("/r/fixture/", "#deploy-now");
   await waitFor('!document.querySelector("#deploy-now").disabled');
   const status = 'document.querySelector("#deployment-status").innerText';
@@ -87,6 +132,10 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   assert.ok(await evaluate(`Array.from(document.querySelectorAll("#approve-tests button"))
     .every(button => !button.disabled) && !document.querySelector("#test-approval").open`));
   await capture("manual-test", "[data-stage=MANUAL_TEST]");
+  await open("/r/fixture/settings/hooks", "#deploymentMode");
+  assert.ok(await evaluate(`document.querySelector("#deploymentMode").value === "DAILY" &&
+    document.querySelector("#deploymentTime").value === "02:02" &&
+    document.querySelector("#deploymentCommand").value === "powershell.exe -File deploy.ps1"`));
   await open("/settings", "#deploymentMinutes");
   await evaluate(`(() => {
     const field = document.querySelector("#deploymentMinutes");

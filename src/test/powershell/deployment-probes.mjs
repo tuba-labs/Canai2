@@ -91,6 +91,9 @@ async function observe() {
     if (Date.now() > deadline) throw new Error(await evaluate("document.title + location.href"));
     await delay(100);
   }
+  await evaluate(`document.documentElement.dataset.theme === "dark" ||
+    document.querySelector("#theme-toggle").click()`);
+  assert.equal(await evaluate("document.documentElement.dataset.theme"), "dark");
   if (directory.endsWith("round-controls")) {
     await checkDeploymentControls({ command, evaluate, directory });
     writeFileSync(path("probes-ready"), "checked");
@@ -127,6 +130,14 @@ async function observe() {
     const state = document.querySelector("#restart-notice").dataset;
     const old = token.value;
     input.value = "unsaved editor value";
+    window.addEventListener("canai-status", event => {
+      const notice = document.getElementById("restart-notice");
+      if (event.detail.handover && notice.offsetHeight > 0 &&
+          notice.innerText.includes("Eligible Codex runs continue through handover") &&
+          notice.innerText.includes("Queued work resumes on the replacement")) {
+        window.sawHandover = true;
+      }
+    });
     window.addEventListener("canai-connected", () => {
       window.recovered = { at: Date.now(), id: state.instance, renewed: old !== token.value,
         preserved: input.value === "unsaved editor value" };
@@ -173,6 +184,7 @@ async function sampleRoute(original) {
       const event = await evaluate("window.recovered");
       if (event?.id === current && await evaluate("window.snapshots >= 2")) {
         assert.ok(event.renewed && event.preserved);
+        if (directory.endsWith("round-1")) assert.ok(await evaluate("window.sawHandover"));
         assert.equal(await evaluate("window.attempts"), 1);
         return { reads, routingErrors: 0, switchProbeGapMs: gap,
           browserRecoveryMs: Math.max(0, event.at - switched) };

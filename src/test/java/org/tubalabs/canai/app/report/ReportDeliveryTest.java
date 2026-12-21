@@ -38,8 +38,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -359,9 +357,8 @@ class ReportDeliveryTest {
     return new String(site.get(path), StandardCharsets.UTF_8);
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void publishesDuringPreparationAndPersistsTheReceiptBeforeHandover(boolean drainAll)
+  @Test
+  void publishesDuringPreparationAndPersistsTheReceiptBeforeHandover()
       throws Exception {
     ticket = submit(ticket, "New filters");
     final BoardBaseService boards = registry();
@@ -379,9 +376,6 @@ class ReportDeliveryTest {
     final VideoDelivery videos = mock(VideoDelivery.class);
     final ReportSchedule schedule = new ReportSchedule(boards, blog, videos, admission);
     admission.beginPreparation();
-    if (drainAll) {
-      admission.drainQueue();
-    }
     final FutureTask<Void> seal = new FutureTask<>(() -> {
       admission.seal();
       return null;

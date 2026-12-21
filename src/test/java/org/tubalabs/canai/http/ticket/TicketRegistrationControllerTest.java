@@ -70,9 +70,12 @@ import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.report.BlogReceiptDbo;
 import org.tubalabs.canai.app.report.ReportSnapshot;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.DeploymentSuccessDbo;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.app.settings.ModelPricingDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -83,6 +86,8 @@ import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.RunningPlacement;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
@@ -1272,20 +1277,30 @@ class TicketRegistrationControllerTest {
 
   @Test
   void showsOnlyThisBoardsHookFailuresWithTicketAndLog(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired HookProblems hooks) throws Exception {
+      @Autowired BoardBaseService boards, @Autowired HookProblems hooks)
+      throws Exception {
     registerBoard("events", "Events", true);
     registerBoard("other-events", "Other events", true);
     final BoardBaseDbo board = boards.find("events").orElseThrow();
     final TicketId id = new TicketId("CA-260101-ABC234");
     hooks.record(board, new HookProblemDbo(id, TicketHook.BEGIN_RELEASE_CANDIDATE, 2, 1000L,
         "Exited with status 17."));
+    final Path failures = Files.createDirectories(runtime.resolve("runs/events/deployments"));
+    Files.writeString(failures.resolve("last-failure.yml"), """
+        occurred: "2026-12-01T12:00:00Z"
+        reason: "Deployment exited with status 4."
+        logName: "build.log"
+        """);
     mvc.perform(get("/r/events/"))
         .andExpect(content().string(containsString("href=\"/r/events/problems\"")));
     mvc.perform(get("/r/events/problems")).andExpect(status().isOk())
         .andExpect(content().string(containsString("/r/events/tickets/" + id)))
+        .andExpect(content().string(containsString("Deployment exited with status 4.")))
+        .andExpect(content().string(containsString("runs/events/deployments/build.log")))
         .andExpect(content().string(containsString("Exited with status 17.")))
         .andExpect(content().string(containsString("hooks/2-BEGIN_RELEASE_CANDIDATE.log")));
     mvc.perform(get("/r/other-events/problems")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("build.log"))))
         .andExpect(content().string(containsString("No hook failures recorded.")))
         .andExpect(content().string(not(containsString(id.value()))));
   }
@@ -1554,7 +1569,8 @@ class TicketRegistrationControllerTest {
   void pollsHookCoverageWithoutEditingTicketsOrRecheckingUnchangedHistory(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings, @Autowired ManualTestHookSuccesses successes,
-      @Autowired ManualTestHookCoverage coverage) throws Exception {
+      @Autowired ManualTestHookCoverage coverage, @Autowired BoardHookSettings hooks)
+      throws Exception {
     registerBoard("exports", "Exports", true);
     final BoardBaseDbo board = boards.find("exports").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
@@ -1598,6 +1614,22 @@ class TicketRegistrationControllerTest {
     verify(merges).includes(source, head, excluded);
     verify(merges).includes(source, head, head);
     assertThat(store.activeRevisions()).isEqualTo(revisions);
+
+    final DeploymentSettingsDbo plan =
+        new DeploymentSettingsDbo(Mode.DAILY, 10, "02:02", 60, "publish");
+    hooks.save(board, hooks.load(board).toBuilder().deployment(plan).build());
+    coverage.verifyForDisplay(board, store);
+    mvc.perform(get(path)).andExpect(content().string(not(containsString("hook-tip-"))));
+    successes.deployed(board, new DeploymentSuccessDbo(new ManualTestHookSuccessDbo("test", head),
+        "2026-12-01T02:12:00Z"));
+    coverage.verifyForDisplay(board, store);
+    final MvcResult deployed = mvc.perform(get(path).session(session).header(header, current))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(deployed.getResponse().getContentAsString())
+        .contains("aria-label=\"Deployed\"", "hook-tip-" + first.id(), "hook-tip-" + last.id())
+        .doesNotContain("hook-tip-" + other.id(), "Hook succeeded");
+    hooks.save(board, hooks.load(board).toBuilder().deployment(DeploymentSettingsDbo.OFF).build());
+    coverage.verifyForDisplay(board, store);
 
     final TicketDbo running = store.tickets().saveTicket(first.toBuilder()
         .status(TicketStatus.RUNNING).build());

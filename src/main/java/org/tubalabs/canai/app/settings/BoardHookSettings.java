@@ -4,11 +4,13 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
+import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.HookCommand;
 
 /** Executable configuration is local to the board registration. */
@@ -18,6 +20,7 @@ public class BoardHookSettings {
   private final BoardBaseService boards;
   private final YamlSettingsStore store;
   private final DeploymentLauncher launcher;
+  private final ApplicationEventPublisher events;
 
   public boolean replaced(BoardBaseDbo board, String command) {
     if (!launcher.manages(board)) {
@@ -42,10 +45,20 @@ public class BoardHookSettings {
         }
       }
     });
+    if (launchesCanai(settings.deployment())) {
+      throw new IllegalArgumentException("Use a project command. Manage Canai in App settings.");
+    }
     store.save(file(board), settings);
+    events.publishEvent(new BoardDeploymentChanged(board));
+    events.publishEvent(new HookCoverageChanged(board));
+  }
+
+  public boolean launchesCanai(DeploymentSettingsDbo plan) {
+    return plan.enabled()
+        && launcher.launchesCanai(new HookCommand(plan.command()).process(Map.of()).command());
   }
 
   private Path file(BoardBaseDbo board) throws IOException {
-    return boards.checkoutDirectory(board).getParent().resolve("stage-hooks.yml");
+    return boards.sourceCheckoutDirectory(board).resolveSibling("stage-hooks.yml");
   }
 }

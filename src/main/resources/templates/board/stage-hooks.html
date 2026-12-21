@@ -8,12 +8,75 @@
   <div th:replace="~{fragments/board-settings-nav :: navigation('hooks')}"></div>
   <div class="settings-shell settings-pane" data-settings-panel="hooks">
     <p class="board-form-error" role="alert" th:if="${hookError}" th:text="${hookError}"></p>
-    <p class="settings-saved" role="status" th:if="${hooksSaved}">Stage hooks saved.</p>
+    <p class="settings-saved" role="status" th:if="${hooksSaved}">Deployments and hooks saved.</p>
     <form class="settings-editor" method="post" th:unless="${hookReadFailed}"
           th:action="@{/r/{id}/settings/hooks(id=${board.id})}">
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+      <section class="settings-group" aria-labelledby="project-deployment-title">
+        <h2 id="project-deployment-title">Application test deployments</h2>
+        <div class="settings-row">
+          <label class="settings-label" for="deploymentMode">Schedule</label>
+          <div class="settings-control">
+            <select id="deploymentMode" name="deploymentMode" aria-describedby="schedule-help">
+              <option value="OFF" th:selected="${schedule.mode == 'OFF'}">Off</option>
+              <option value="INTERVAL" th:selected="${schedule.mode == 'INTERVAL'}">At an interval</option>
+              <option value="DAILY" th:selected="${schedule.mode == 'DAILY'}">Daily</option>
+            </select>
+            <p class="settings-note" data-search-description id="schedule-help">
+              Deploy this board’s testing branch without restarting Canai.
+              Scheduling pauses the Begin manual test hook and keeps its settings.
+            </p>
+          </div>
+        </div>
+        <div class="settings-row" data-deployment-mode="INTERVAL">
+          <label class="settings-label" for="deploymentInterval">Check every</label>
+          <div class="settings-control">
+            <div class="deployment-slider">
+              <input type="range" min="1" max="1440" step="1" id="deploymentInterval"
+                     name="deploymentInterval" th:value="${schedule.interval}" aria-describedby="interval-help">
+              <output for="deploymentInterval" id="deploymentDuration"
+                      th:text="|${schedule.interval} min|"></output>
+            </div>
+            <p class="settings-note" data-search-description id="interval-help">
+              From 1 minute to 24 hours. Checks during a deployment are skipped.
+            </p>
+          </div>
+        </div>
+        <div class="settings-row" data-deployment-mode="DAILY">
+          <label class="settings-label" for="deploymentTime">Daily at</label>
+          <div class="settings-control">
+            <input type="time" step="60" id="deploymentTime" name="deploymentTime"
+                   th:value="${schedule.time}" required aria-describedby="daily-help">
+            <p class="settings-note" data-search-description id="daily-help">
+              Server time (<span th:text="${serverZone}"></span>). Missed checks are skipped.
+            </p>
+          </div>
+        </div>
+        <div class="settings-row" data-deployment-mode="enabled">
+          <label class="settings-label" for="deploymentCommand">Deployment command</label>
+          <div class="settings-control">
+            <input type="text" id="deploymentCommand" name="deploymentCommand" spellcheck="false"
+                   aria-describedby="command-help" th:value="${schedule.command}" autocomplete="off">
+            <p class="settings-note" data-search-description id="command-help">
+              Run a trusted script in a clean checkout. The first check deploys the current revision.
+              Later checks batch new merges. Omit ticket placeholders. Exit with zero only after deployment.
+            </p>
+          </div>
+        </div>
+        <div class="settings-row" data-deployment-mode="enabled">
+          <label class="settings-label" for="deploymentTimeout">Timeout (minutes)</label>
+          <div class="settings-control">
+            <input type="number" min="1" step="1" id="deploymentTimeout" name="deploymentTimeout"
+                   th:value="${schedule.timeout}" required aria-describedby="timeout-help">
+            <p class="settings-note" data-search-description id="timeout-help">
+              Failed deployments appear in <a th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
+              and retry at the next check.
+            </p>
+          </div>
+        </div>
+      </section>
       <section class="settings-group" aria-labelledby="stage-commands-title">
-        <h2 id="stage-commands-title">Commands</h2>
+        <h2 id="stage-commands-title">Stage commands</h2>
         <div class="settings-row">
           <span class="settings-label">Arguments</span>
           <div class="settings-control" id="hook-command-help">
@@ -40,6 +103,10 @@
             <textarea th:id="|command-${stage.name()}|" th:name="|command-${stage.name()}|"
                       data-placeholder-editor rows="2" spellcheck="false"
                       aria-describedby="hook-command-help" th:text="${value?.command}"></textarea>
+            <p class="settings-note" id="manual-hook-schedule" hidden
+               th:if="${stage.name() == 'BEGIN_MANUAL_TEST'}">
+              Paused while test deployments are scheduled. Switching the schedule off restores this setting.
+            </p>
             <p data-search-description class="settings-note" th:if="${stage.name() == 'VERIFY_REPAIR'}">
               Required for Fix it for me on build conflicts. Use a trusted, non-destructive
               build and test command. It runs in the ticket checkout and must exit with zero
@@ -49,7 +116,7 @@
         </div>
       </section>
       <div class="settings-actions">
-        <button class="primary-action" type="submit">Save hooks</button>
+        <button class="primary-action" type="submit">Save deployments and hooks</button>
       </div>
     </form>
   </div>
@@ -60,5 +127,6 @@
   </select>
 </main>
 <script type="module" th:src="@{/prompt-placeholders.js}"></script>
+<script type="module" th:src="@{/board-deployment.js}"></script>
 </body>
 </html>

@@ -81,6 +81,21 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" th:if="${deploymentProblem != null}" aria-labelledby="deploy-issue">
+      <h2 id="deploy-issue">Scheduled test deployments</h2>
+      <div class="settings-row">
+        <span class="settings-label">Last failure</span>
+        <div class="settings-control">
+          <time th:text="${deploymentProblem.occurred}"></time>
+          <p class="settings-note field-error" th:text="${deploymentProblem.reason}"></p>
+          <p class="settings-note" th:unless="${deploymentProblem.logName.isEmpty()}">
+            Log in the runtime directory
+            <code th:text="|runs/${board.id}/deployments/${deploymentProblem.logName}|"></code>
+          </p>
+          <a th:href="@{/r/{id}/settings/hooks#deploymentMode(id=${board.id})}">Deployment settings</a>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="hook-issues">
       <h2 id="hook-issues">Hook failure history</h2>
       <p class="settings-note" th:if="${#lists.isEmpty(hookProblems)}">No hook failures recorded.</p>

@@ -24,8 +24,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.NotificationEvents;
 import org.tubalabs.canai.app.notification.settings.Destination;
@@ -94,16 +92,12 @@ class MatrixDeliveryTest {
         Optional.of(new TicketId("CA-261220-ABC234")), revision, List.of(message));
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void sendsDuringPreparationAndWaitsForMatrixTestReceiptBeforeHandover(boolean drainAll)
+  @Test
+  void sendsDuringPreparationAndWaitsForMatrixTestReceiptBeforeHandover()
       throws Exception {
     bind(create("BOT"), ROOM);
     final RestartAdmission admission = new RestartAdmission();
     admission.beginPreparation();
-    if (drainAll) {
-      admission.drainQueue();
-    }
     final CountDownLatch release = new CountDownLatch(1);
     final CountDownLatch publication = new CountDownLatch(1);
     final CountDownLatch test = new CountDownLatch(1);

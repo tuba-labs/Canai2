@@ -36,6 +36,7 @@ class DeploymentLauncherTest {
     assertThat(launcher.confirmed(board.toBuilder().gitPath("other").build(), "test")).isEmpty();
     final List<String> legacy = List.of("powershell", "-File",
         state.resolve("restart-test.ps1").toString());
+    assertThat(launcher.launchesCanai(legacy)).isTrue();
     assertThat(launcher.replaces(board, legacy)).isTrue();
     assertThat(launcher.replaces(board.toBuilder().id("other").build(), legacy)).isFalse();
     assertThat(launcher.replaces(board, List.of("powershell", "-File", "other.ps1"))).isFalse();

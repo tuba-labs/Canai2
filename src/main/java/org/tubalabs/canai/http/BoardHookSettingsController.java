@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -59,16 +60,18 @@ class BoardHookSettingsController {
         configured.put(hook, value);
       }
     }
-    final BoardHookSettingsDbo updated = new BoardHookSettingsDbo(configured);
+    final BoardHookSettingsDbo saved = hooks.load(board);
+    final DeploymentForm form = DeploymentForm.submitted(submitted, saved.deployment());
+    final BoardHookSettingsDbo updated = saved.toBuilder().commands(configured).build();
     try {
-      hooks.save(board, updated);
+      hooks.save(board, updated.toBuilder().deployment(form.settings()).build());
     } catch (final IllegalArgumentException e) {
       return page(board, session, updated, HttpStatus.BAD_REQUEST)
-          .addObject("hookError", e.getMessage());
+          .addObject("schedule", form).addObject("hookError", e.getMessage());
     } catch (final IOException e) {
       log.warn("Could not save stage hooks for board {}", id, e);
       return page(board, session, updated, HttpStatus.INTERNAL_SERVER_ERROR)
-          .addObject("hookError", "Could not save stage hooks.");
+          .addObject("schedule", form).addObject("hookError", "Could not save stage hooks.");
     }
     redirect.addFlashAttribute("hooksSaved", true);
     return new ModelAndView("redirect:/r/" + id + "/settings/hooks");
@@ -83,6 +86,8 @@ class BoardHookSettingsController {
       HttpStatus status) {
     return new ModelAndView("board/stage-hooks", status).addObject("board", board)
         .addObject("settingsToken", FormToken.forSession(session))
+        .addObject("schedule", DeploymentForm.from(value.deployment()))
+        .addObject("serverZone", ZoneId.systemDefault().getId())
         .addObject("stages", TicketHook.values()).addObject("commands", value.commands())
         .addObject("placeholders", placeholders.forCommand());
   }

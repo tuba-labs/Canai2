@@ -45,7 +45,11 @@ public class DeploymentLauncher {
   }
 
   public boolean replaces(BoardBaseDbo board, List<String> command) {
-    if (!manages(board)) {
+    return manages(board) && launchesCanai(command);
+  }
+
+  public boolean launchesCanai(List<String> command) {
+    if (board().isEmpty()) {
       return false;
     }
     for (int i = 1; i + 1 < command.size(); i++) {

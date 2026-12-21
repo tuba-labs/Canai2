@@ -26,6 +26,6 @@ public final class BoardSettingsFixture {
 
   public static BoardHookSettings createHookSettings(BoardBaseService boards) {
     return new BoardHookSettings(boards, new YamlSettingsStore(RepositoryYaml.builder().build()),
-        mock(DeploymentLauncher.class));
+        mock(DeploymentLauncher.class), event -> {});
   }
 }

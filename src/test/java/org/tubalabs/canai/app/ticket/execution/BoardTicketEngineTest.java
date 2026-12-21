@@ -100,7 +100,6 @@ import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup.Origi
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Tier;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
@@ -2924,8 +2923,6 @@ class BoardTicketEngineTest {
   void offersIdleTimeOnlyAfterWorkersExitAndBeforeRestartPreparation() throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
         .writeParallelism(Optional.of(2)).build());
-    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
-        .restartBehaviour(RestartBehaviour.DRAIN_ALL).build());
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId base = create(store, TicketPriority.HIGH).id();
     dependent(store, "Blocked", false, base);
@@ -2957,9 +2954,7 @@ class BoardTicketEngineTest {
     }
   }
 
-  private BoardTicketEngine drainingEngine() throws IOException {
-    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
-        .restartBehaviour(RestartBehaviour.DRAIN_ALL).build());
+  private BoardTicketEngine drainingEngine() {
     final StartupChecks startup = mock(StartupChecks.class);
     when(startup.ready()).thenReturn(true);
     return new BoardTicketEngine(startup, settings, queue, workflow, admission);
@@ -2967,7 +2962,7 @@ class BoardTicketEngineTest {
 
   @Test
   @Timeout(20)
-  void drainsExistingQueueThroughMergeAndVerifiedDependenciesWithOneSlot() throws Exception {
+  void queuesDependenciesForTheReplacementWithOneSlot() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId base = create(store, TicketPriority.HIGH).id();
     final TicketId child = dependent(store, "Needs base", true, base);
@@ -2980,15 +2975,30 @@ class BoardTicketEngineTest {
     try {
       final WorkDrain drain = new WorkDrain(Optional.of(engine), admission, runs, List.of());
       drain.prepare();
+      drain.checkpoint();
+      verify(harness, never()).start(any());
+      final RestartAdmission replacement = new RestartAdmission();
+      final StartupChecks startup = mock(StartupChecks.class);
+      when(startup.ready()).thenReturn(true);
+      final BoardTicketEngine resumed = new BoardTicketEngine(startup, settings, queue, workflow,
+          replacement);
+      try {
+        await().until(() -> {
+          resumed.poll();
+          return store.input().current(child).isPresent()
+              && store.input().current(independent).isPresent();
+        });
+      } finally {
+        resumed.beginDrain();
+        resumed.awaitIdle();
+      }
       assertThat(store.metadata(base).status()).isEqualTo(TicketStatus.TEST);
       assertThat(store.input().current(child)).isPresent();
       assertThat(store.input().current(independent)).isPresent();
       assertThat(store.metadata(blocked).status()).isEqualTo(TicketStatus.TODO);
       assertThat(store.metadata(blocked).ready()).isTrue();
       assertThat(admission.status().workers()).isZero();
-      assertThat(admission.status().drainingQueue()).isFalse();
       verify(harness, times(5)).start(any());
-      drain.checkpoint();
     } finally {
       engine.stop();
     }
@@ -2996,7 +3006,7 @@ class BoardTicketEngineTest {
 
   @Test
   @Timeout(20)
-  void drainsOneBoardWhileTheOtherFinishesAndExcludesLaterSubmissions() throws Exception {
+  void handsOverBothBoardsWithoutStartingQueuedWorkOrContinuations() throws Exception {
     final TicketGitRepoStorage other = tickets.forBoard(secondBoard());
     final TicketGitRepoStorage store = tickets.forBoard(board);
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
@@ -3029,7 +3039,7 @@ class BoardTicketEngineTest {
           drain.prepare();
           return null;
         });
-        await().until(() -> admission.status().drainingQueue());
+        await().until(() -> admission.status().handover());
         assertThat(admission.status().workers()).isEqualTo(2);
         final TicketId late = create(store, TicketPriority.EMERGENCY).id();
         final Instant heartbeat = other.leases().current(current).orElseThrow().heartbeat();
@@ -3037,15 +3047,17 @@ class BoardTicketEngineTest {
         assertThat(other.leases().current(current).orElseThrow().heartbeat()).isAfter(heartbeat);
         assertThat(store.leases().current(waiting)).isEmpty();
         finishDesign.complete(new HarnessResult(DESIGN, Optional.empty(), Optional.empty()));
-        await().until(() -> store.input().current(design).isPresent()
-            && store.input().current(waiting).isPresent());
+        await().until(() -> store.leases().current(design).isEmpty());
+        engine.poll();
+        assertThat(store.metadata(design).ready()).isTrue();
+        assertThat(store.input().current(waiting)).isEmpty();
         assertThat(prepared.isDone()).isFalse();
         finishCurrent.complete(new HarnessResult(DESIGN, Optional.empty(), Optional.empty()));
         prepared.get(5, TimeUnit.SECONDS);
         assertThat(other.metadata(current).ready()).isTrue();
         assertThat(other.metadata(deferred).status()).isEqualTo(TicketStatus.TODO);
         assertThat(store.metadata(late).status()).isEqualTo(TicketStatus.TODO);
-        verify(harness, times(4)).start(any());
+        verify(harness, times(2)).start(any());
         drain.checkpoint();
       } finally {
         finishCurrent.cancel(false);
@@ -3058,7 +3070,7 @@ class BoardTicketEngineTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   @Timeout(15)
-  void drainAllNeverBypassesPauseOrStandaloneShutdown(boolean managed) throws Exception {
+  void queuedWorkNeverBypassesPauseOrStandaloneShutdown(boolean managed) throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId queued = create(store, TicketPriority.EMERGENCY).id();
     final BoardTicketEngine engine = drainingEngine();
@@ -3084,9 +3096,7 @@ class BoardTicketEngineTest {
 
   @Test
   @Timeout(20)
-  void drainAllCollectsServiceResultsBeforeDetaching() throws Exception {
-    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
-        .restartBehaviour(RestartBehaviour.DRAIN_ALL).build());
+  void preparationLeavesQueuedWorkForTheReplacementAgentService() throws Exception {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = create(store, TicketPriority.HIGH).id();
     final StartupChecks startup = mock(StartupChecks.class);
@@ -3098,9 +3108,10 @@ class BoardTicketEngineTest {
         admission, Optional.empty(), Optional.of(client));
     try {
       new WorkDrain(Optional.of(engine), admission, runs, List.of()).prepare();
-      assertThat(store.input().current(id)).isPresent();
+      engine.poll();
+      assertThat(store.metadata(id).ready()).isTrue();
       assertThat(client.outstanding()).isEmpty();
-      verify(harness, times(2)).start(any());
+      verify(harness, never()).start(any());
     } finally {
       engine.stop();
     }
