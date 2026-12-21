@@ -75,6 +75,7 @@ public final class ResponseContract {
         case DREAMING -> PromptReply.Dream.class;
         case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;
+        case CATEGORY_DISCOVERY -> PromptReply.Discovery.class;
         case CLASSIFICATION -> PromptReply.Classification.class;
         case INVESTIGATION -> PromptReply.Answer.class;
         case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;

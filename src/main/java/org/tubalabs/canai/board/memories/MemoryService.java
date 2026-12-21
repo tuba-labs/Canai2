@@ -25,7 +25,7 @@ public interface MemoryService {
     final MemoryDbo product = MemoryDbo.draft(id + ".md", categories, body)
         .toBuilder().title(title).entryId(id).build();
     saveMemory(product);
-    return product;
+    return aliases().product(product);
   }
 
   default void rename(UUID id, String title) {
@@ -64,6 +64,10 @@ public interface MemoryService {
   void deleteMemory(MemoryDbo memory);
 
   List<String> listCategories();
+
+  default CategoryAliases aliases() {
+    return CategoryAliases.NONE;
+  }
 
   default Optional<List<String>> displayCategories() {
     return Optional.of(listCategories());

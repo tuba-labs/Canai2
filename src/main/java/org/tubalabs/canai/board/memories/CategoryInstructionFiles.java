@@ -17,6 +17,10 @@ final class CategoryInstructionFiles {
   private final RepositoryFiles files;
   private final Path directory;
 
+  CategoryMergeFiles merges() {
+    return new CategoryMergeFiles(files, directory, this);
+  }
+
   Map<String, CategoryInstructionsDbo> load() throws IOException {
     final Map<String, CategoryInstructionsDbo> saved = new HashMap<>();
     for (final Path file : files.entries(directory)) {

@@ -43,6 +43,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition categoryDiscoveryPrompt() {
+    return new PromptDefinition(PromptType.CATEGORY_DISCOVERY, ReplyKind.CATEGORY_DISCOVERY);
+  }
+
+  @Bean
   PromptDefinition categoryCheckPrompt() {
     return new PromptDefinition(PromptType.CATEGORY_CHECK, ReplyKind.CATEGORY);
   }

@@ -218,7 +218,8 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   private MemoryReview review(MemoryCache cache, MemorySuggestionDbo suggestion) {
-    return new MemoryReview(suggestion, approved.find(cache, suggestion.proposal().filename()));
+    return new MemoryReview(suggestion, approved.find(cache, suggestion.proposal().filename()),
+        cache.aliases());
   }
 
   private MemorySuggestionDbo requirePending(UUID id, Optional<TicketId> ticket)

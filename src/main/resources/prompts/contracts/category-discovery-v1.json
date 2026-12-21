@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    { "proposals": [] },
+    { "proposals": [
+      { "recommended": "prompts", "other": "prompt",
+        "reason": "Both cover template rendering. More tickets use prompts." }
+    ] }
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["proposals"],
+  "properties": {
+    "proposals": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["recommended", "other", "reason"],
+        "properties": {
+          "recommended": { "type": "string", "maxLength": 256, "pattern": "\\S" },
+          "other": { "type": "string", "maxLength": 256, "pattern": "\\S" },
+          "reason": { "type": "string", "maxLength": 2000, "pattern": "\\S" }
+        }
+      }
+    }
+  }
+}

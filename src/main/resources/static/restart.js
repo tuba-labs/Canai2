@@ -7,7 +7,7 @@ const state = notice.dataset;
 const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
   + '#ticket-options button[value=suggest], [data-retry-message], #compact-context, '
-  + '[data-rewrite-fact], [data-ask]';
+  + '[data-rewrite-fact], [data-ask], #category-discovery button';
 const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, '
   + '.ticket-proposals [data-register], [data-add-category]';
 const diagnostics = connectionDiagnostics("Canai availability");
@@ -72,7 +72,7 @@ document.addEventListener("click", event => {
   if (event.target.closest("[data-restart-blocked]")) prevent(event);
 }, true);
 document.addEventListener("submit", event => {
-  const ai = event.target.id === "composer" ||
+  const ai = event.target.id === "composer" || event.target.id === "category-discovery" ||
     (event.target.closest("#ticket-options") && event.submitter?.value !== "cancel");
   if ((ai || event.target.method === "post") && blocked(ai)) prevent(event);
 }, true);

@@ -60,6 +60,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Discovery(@NonNull String evidence) implements PromptInput {
+  }
+
   record Category(String categoryText) implements PromptInput {
     public Category {
       MemoryCategoryName.require(categoryText);

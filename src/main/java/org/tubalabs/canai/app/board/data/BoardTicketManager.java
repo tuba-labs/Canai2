@@ -62,6 +62,7 @@ public class BoardTicketManager {
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
         () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
             new TicketCostEstimator(pricing).estimate(requested, actual, usage));
+    opened.resolveCategoriesWith(memories.forBoard(board));
     opened.allowYoloWhen(() -> settings.yolo(board).enabled());
     opened.onTestingChange(new ReportCapture(board, settings, opened)::record,
         () -> events.publishEvent(new ReportReady(board)));

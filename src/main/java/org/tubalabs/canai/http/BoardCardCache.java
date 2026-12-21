@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
@@ -31,18 +32,19 @@ final class BoardCardCache {
     cache.keySet().retainAll(active.keySet());
     final List<BoardCard> cards = new ArrayList<>();
     final long rates = pricing.revision();
+    final CategoryAliases aliases = store.categories().aliases();
     final TicketCostEstimator estimator = new TicketCostEstimator(pricing);
     active.forEach((id, revision) -> {
       try {
         final Entry cached = cache.get(id);
-        final Entry entry = valid(cached, revision, rates) ? cached : cache.compute(id,
+        final Entry entry = valid(cached, revision, rates, aliases) ? cached : cache.compute(id,
             (key, current) -> {
-              if (valid(current, revision, rates)) {
+              if (valid(current, revision, rates, aliases)) {
                 return current;
               }
               final BoardCard card = store.readSnapshot(key,
                   () -> BoardCard.read(store, store.metadata(key), estimator));
-              return new Entry(revision, rates, card);
+              return new Entry(revision, rates, aliases, card);
             });
         if (entry.card().ticket().completed().isEmpty()) {
           cards.add(entry.card());
@@ -55,11 +57,11 @@ final class BoardCardCache {
     return List.copyOf(cards);
   }
 
-  private static boolean valid(Entry entry, UUID revision, long rates) {
-    return entry != null && entry.revision().equals(revision)
+  private static boolean valid(Entry entry, UUID revision, long rates, CategoryAliases aliases) {
+    return entry != null && entry.revision().equals(revision) && entry.aliases().equals(aliases)
         && (entry.card().ticket().status() != TicketStatus.TEST || entry.rates() == rates);
   }
 
-  private record Entry(UUID revision, long rates, BoardCard card) {
+  private record Entry(UUID revision, long rates, CategoryAliases aliases, BoardCard card) {
   }
 }
