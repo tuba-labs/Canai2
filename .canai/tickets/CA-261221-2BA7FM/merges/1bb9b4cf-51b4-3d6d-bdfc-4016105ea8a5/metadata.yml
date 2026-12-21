@@ -1,0 +1,14 @@
+ticketId: "CA-261221-2BA7FM"
+id: "1bb9b4cf-51b4-3d6d-bdfc-4016105ea8a5"
+source: "3059b7b72665c5ab3fce304b18e064a1ff8c12af"
+inputs:
+  sourceBranch: "canai/CA-261221-2BA7FM"
+  source: "3059b7b72665c5ab3fce304b18e064a1ff8c12af"
+  targetBranch: "test"
+  target: "22b4f22f18cd4b125826eb5dad2a27aeb0bbf993"
+verified: "a4dced3843ba0adede07791c9fe4219a89d4c680"
+reportExchange: "3c0ce750-9a01-47f2-a5da-a0bcdf69edbd"
+implementation:
+  exchange: "3c0ce750-9a01-47f2-a5da-a0bcdf69edbd"
+  source: "3059b7b72665c5ab3fce304b18e064a1ff8c12af"
+publicationIteration: 1
