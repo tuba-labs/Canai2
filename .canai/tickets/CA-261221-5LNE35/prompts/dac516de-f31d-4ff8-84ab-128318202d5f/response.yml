@@ -1,0 +1,18 @@
+ticketId: "CA-261221-5LNE35"
+id: "dac516de-f31d-4ff8-84ab-128318202d5f"
+successfullyCalled: true
+timestamp: "2026-12-21T19:45:39.2181519Z"
+tokenUse:
+  inputTokens: 4650
+  cachedInputTokens: 0
+  outputTokens: 11
+timing:
+  elapsedMs: 7733
+  testMs: 0
+  commandMs: 0
+  modelMs: 2229
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00047050"

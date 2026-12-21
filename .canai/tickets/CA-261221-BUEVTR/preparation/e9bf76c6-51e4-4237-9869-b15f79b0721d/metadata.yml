@@ -1,0 +1,13 @@
+ticketId: "CA-261221-BUEVTR"
+id: "e9bf76c6-51e4-4237-9869-b15f79b0721d"
+timing:
+  started: "2026-12-21T19:46:14.299490Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    MODEL_REQUEST: 4545
+    FIRST_INVOCATION: 2835
+    LAUNCH: 13
+    STARTUP: 1710
+    INVOCATION: 2835
+    PROMPT: 83

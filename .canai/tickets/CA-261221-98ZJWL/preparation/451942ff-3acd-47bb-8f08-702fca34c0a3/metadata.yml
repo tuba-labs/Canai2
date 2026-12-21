@@ -1,0 +1,13 @@
+ticketId: "CA-261221-98ZJWL"
+id: "451942ff-3acd-47bb-8f08-702fca34c0a3"
+timing:
+  started: "2026-12-21T19:46:01.791296300Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    MODEL_REQUEST: 14415
+    FIRST_INVOCATION: 12687
+    LAUNCH: 13
+    STARTUP: 1728
+    INVOCATION: 12687
+    PROMPT: 75

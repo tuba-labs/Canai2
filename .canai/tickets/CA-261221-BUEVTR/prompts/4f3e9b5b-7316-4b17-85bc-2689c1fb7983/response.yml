@@ -1,0 +1,20 @@
+ticketId: "CA-261221-BUEVTR"
+id: "4f3e9b5b-7316-4b17-85bc-2689c1fb7983"
+successfullyCalled: true
+timestamp: "2026-12-21T19:45:46.4208555Z"
+tokenUse:
+  inputTokens: 138019
+  cachedInputTokens: 118215
+  outputTokens: 531
+sessionId: "01a29a22-de95-7593-831e-4c751687dbb9"
+timing:
+  elapsedMs: 40378
+  testMs: 0
+  commandMs: 1552
+  modelMs: 28624
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.22695800"

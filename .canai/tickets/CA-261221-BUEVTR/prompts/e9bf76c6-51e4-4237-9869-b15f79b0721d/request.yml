@@ -1,0 +1,9 @@
+ticketId: "CA-261221-BUEVTR"
+id: "e9bf76c6-51e4-4237-9869-b15f79b0721d"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T19:46:17.0895122Z"

@@ -1,8 +1,9 @@
 id: "CA-261221-DYT2J7"
-version: 1
+version: 2
 title: "The whip should hit where the cursor are as should the smack icon"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-21T19:19:39.1650935Z"

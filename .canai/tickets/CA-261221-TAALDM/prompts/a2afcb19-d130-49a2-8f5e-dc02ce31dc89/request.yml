@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TAALDM"
+id: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T19:46:02.9053382Z"
+contextRevision: "6d0596df536e8358c714ff68513378231c180b8b"

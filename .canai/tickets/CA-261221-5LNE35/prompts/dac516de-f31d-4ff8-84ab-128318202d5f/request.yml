@@ -1,0 +1,9 @@
+ticketId: "CA-261221-5LNE35"
+id: "dac516de-f31d-4ff8-84ab-128318202d5f"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T19:45:31.314139Z"

@@ -1,0 +1,13 @@
+ticketId: "CA-261221-TAALDM"
+id: "9954d56b-2d24-4434-9ddb-fe26c1678e84"
+timing:
+  started: "2026-12-21T19:44:55.397464Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    MODEL_REQUEST: 51523
+    FIRST_INVOCATION: 49908
+    LAUNCH: 15
+    STARTUP: 1615
+    INVOCATION: 49908
+    PROMPT: 111

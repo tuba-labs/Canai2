@@ -1,0 +1,10 @@
+ticketId: "CA-261221-BUEVTR"
+id: "858ce52d-ec74-4550-8f17-7c867857d84a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4f3e9b5b-7316-4b17-85bc-2689c1fb7983"
+interval:
+  startMs: 0
+  endMs: 9047
+  activity: "OTHER"
+  source: "UNREPORTED"
