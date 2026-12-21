@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitRemote;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -57,14 +58,15 @@ public class BoardBaseService implements BoardLookup {
         if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
           throw new IOException("Restore the missing board checkout at " + data);
         }
-        git.createBoard(board, source, data);
+        git.createBoard(board, source, data, ProgressReporter.NONE);
       }
       if (!board.gitPath().equals(checked.get(data))) {
         git.verifyBoard(board, data);
         checked.put(data, board.gitPath());
       }
     } catch (final GitCheckoutException e) {
-      throw new IOException("Cannot open board data for " + board.name() + ". " + e.getMessage(), e);
+      throw new IOException(
+          "Cannot open board data for " + board.name() + ". " + e.getMessage(), e);
     }
     if (!Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
       Files.createFile(marker);
@@ -107,19 +109,30 @@ public class BoardBaseService implements BoardLookup {
   }
 
   public BoardBaseDbo connect(String name, String gitPath) throws IOException {
-    return connect(BoardBaseDbo.builder().name(name).gitPath(gitPath).build());
+    return connect(name, gitPath, ProgressReporter.NONE);
+  }
+
+  public BoardBaseDbo connect(String name, String gitPath, ProgressReporter progress)
+      throws IOException {
+    return connect(BoardBaseDbo.builder().name(name).gitPath(gitPath).build(), progress);
   }
 
   public BoardBaseDbo connect(BoardBaseDbo input) throws IOException {
+    return connect(input, ProgressReporter.NONE);
+  }
+
+  private BoardBaseDbo connect(BoardBaseDbo input, ProgressReporter progress) throws IOException {
+    progress.stage("Checking board details");
     final BoardBaseDbo board = BoardConnectionInput.validate(input);
     if (Files.exists(store.prepareRoot().resolve(board.id()), LinkOption.NOFOLLOW_LINKS)) {
       throw new FileAlreadyExistsException(board.id());
     }
 
     try (final BoardBaseStore.Staging staging = store.stage(board)) {
-      final BoardBaseDbo connected = git.cloneBoard(board, staging.checkout());
+      final BoardBaseDbo connected = git.cloneBoard(board, staging.checkout(), progress);
       final Path data = staging.directory().resolve(BoardFolders.boardName(connected));
-      git.createBoard(connected, staging.checkout(), data);
+      git.createBoard(connected, staging.checkout(), data, progress);
+      progress.stage("Saving the board");
       if (Files.isDirectory(data, LinkOption.NOFOLLOW_LINKS)) {
         Files.createFile(staging.directory().resolve(".board-initialized"));
       }

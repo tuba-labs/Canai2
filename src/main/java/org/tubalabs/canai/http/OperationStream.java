@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.OptionalInt;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 /** One request owns the response, even if the client leaves during the exchange. */
 @Slf4j
@@ -26,6 +28,12 @@ public final class OperationStream {
 
   public void write(HttpServletResponse response,
       Function<Consumer<HarnessProgress>, ResponseEntity<?>> operation) {
+    writeProgress(response, progress -> operation.apply(
+        update -> progress.update(update.percent(), update.message())));
+  }
+
+  void writeProgress(HttpServletResponse response,
+      Function<ProgressReporter, ResponseEntity<?>> operation) {
     response.setContentType(MediaType.APPLICATION_NDJSON_VALUE);
     final CompletableFuture<Void> finished = CompletableFuture
         .supplyAsync(() -> operation.apply(this::update), Thread::startVirtualThread)
@@ -43,11 +51,11 @@ public final class OperationStream {
     }
   }
 
-  private synchronized void update(HarnessProgress update) {
+  private synchronized void update(OptionalInt percent, String message) {
     // Reserve a slot for the terminal event without blocking stdout on a slow reader.
     if (events.remainingCapacity() > 1) {
-      events.add(new Progress("progress", update.percent().isPresent()
-          ? update.percent().getAsInt() : null, update.message()));
+      final Integer value = percent.isPresent() ? percent.getAsInt() : null;
+      events.add(new Progress("progress", value, message));
     }
   }
 

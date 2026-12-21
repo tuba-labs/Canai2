@@ -11,6 +11,7 @@ import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.github.GitHubApp;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Component
 @RequiredArgsConstructor
@@ -52,15 +53,16 @@ class BoardGitAccess {
         branch);
   }
 
-  void createBoard(BoardBaseDbo board, Path source, Path destination) {
-    git.createBoard(source, destination, remote(board));
+  void createBoard(BoardBaseDbo board, Path source, Path destination, ProgressReporter progress) {
+    progress.stage("Preparing board history");
+    git.createBoard(source, destination, remote(board), progress);
   }
 
   void verifyBoard(BoardBaseDbo board, Path directory) {
     git.verifyBoard(directory, board.gitPath());
   }
 
-  BoardBaseDbo cloneBoard(BoardBaseDbo board, Path destination) {
+  BoardBaseDbo cloneBoard(BoardBaseDbo board, Path destination, ProgressReporter progress) {
     final Optional<Path> identity = Optional.ofNullable(board.sshKey()).map(Path::of);
     final Optional<GitHubRepository> github;
     try {
@@ -70,12 +72,15 @@ class BoardGitAccess {
       throw new BoardConnectionFieldException(Field.GIT_URL, e);
     }
     if (github.isEmpty()) {
-      git.cloneRepository(board.gitPath(), identity, destination);
+      progress.stage("Cloning the source repository");
+      git.cloneRepository(board.gitPath(), identity, destination, progress);
       return board;
     }
     final GitHubRepository repository = github.orElseThrow();
+    progress.stage("Checking GitHub App access");
     final GitHubInstallationToken token = githubApp.authorize(repository);
-    git.cloneRepository(repository, token, destination);
+    progress.stage("Cloning the source repository");
+    git.cloneRepository(repository, token, destination, progress);
     return board.toBuilder().gitPath(repository.cloneUrl())
         .githubInstallationId(token.installationId()).build();
   }

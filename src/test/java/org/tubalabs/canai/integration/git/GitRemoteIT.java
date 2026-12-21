@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Tag("manual-integration")
 class GitRemoteIT {
@@ -30,6 +33,21 @@ class GitRemoteIT {
   }
 
   @Test
+  void reportsProgressFromALocalClone(@TempDir Path root) throws Exception {
+    final Path source = Files.createDirectory(root.resolve("source"));
+    run(source, "git", "init", "--quiet", "--initial-branch=test");
+    Files.writeString(source.resolve("readme.txt"), "fixture");
+    run(source, "git", "add", "readme.txt");
+    final String original = commit(source);
+    final Path copy = root.resolve("copy");
+    final List<String> updates = new ArrayList<>();
+    new GitCli().cloneRepository(source.toUri().toString(), Optional.empty(), copy,
+        (percent, text) -> updates.add(percent.orElseThrow() + " " + text));
+    assertThat(run(copy, "git", "rev-parse", "HEAD")).isEqualTo(original);
+    assertThat(updates).anyMatch(update -> update.startsWith("100 Receiving objects"));
+  }
+
+  @Test
   void provisionsIndependentBoardHistoryAndReusesExistingData(@TempDir Path root) throws Exception {
     final Path source = Files.createDirectory(root.resolve("source"));
     run(source, "git", "init", "--quiet", "--initial-branch=test");
@@ -37,7 +55,7 @@ class GitRemoteIT {
     final Path data = root.resolve("data");
     final GitCheckout git = new GitCli();
     final GitRemote remote = new GitRemote(source.toString(), Optional.empty(), Optional.empty());
-    git.createBoard(source, data, remote);
+    git.createBoard(source, data, remote, ProgressReporter.NONE);
     final String initial = run(data, "git", "rev-parse", "HEAD");
     assertThat(initial).isNotEqualTo(original);
     assertThat(run(data, "git", "rev-list", "--parents", "HEAD")).isEqualTo(initial);
@@ -47,11 +65,14 @@ class GitRemoteIT {
     final String saved = commit(data);
     run(data, "git", "push", "origin", "canai-board");
     final Path copy = root.resolve("copy");
-    git.createBoard(source, copy, remote);
+    final List<String> updates = new ArrayList<>();
+    git.createBoard(source, copy, remote, (percent, text) -> updates.add(text));
+    assertThat(updates).containsSubsequence(
+        "Downloading board history", "Checking board history", "Opening board history");
     assertThat(run(copy, "git", "rev-parse", "HEAD")).isEqualTo(saved);
     Files.writeString(copy.resolve("ticket.txt"), "dirty");
     git.verifyBoard(copy, remote.url());
-    assertThatThrownBy(() -> git.createBoard(source, copy, remote))
+    assertThatThrownBy(() -> git.createBoard(source, copy, remote, ProgressReporter.NONE))
         .isInstanceOf(GitCheckoutException.class);
     assertThat(Files.readString(copy.resolve("ticket.txt"))).isEqualTo("dirty");
     assertThat(run(source, "git", "rev-parse", "HEAD")).isEqualTo(original);

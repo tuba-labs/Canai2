@@ -23,7 +23,7 @@ class GitCliTest {
     final String ssh = "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes"
         + " -o IdentitiesOnly=yes -i '" + identity + "'";
 
-    assertThat(command.command()).containsExactly("git", "clone", "--config",
+    assertThat(command.command()).containsExactly("git", "clone", "--progress", "--config",
         "core.sshCommand=" + ssh, "--", url, checkout.toString());
     assertThat(command.environment()).containsEntry("GIT_SSH_COMMAND", ssh)
         .containsEntry("GIT_TERMINAL_PROMPT", "0");
@@ -38,8 +38,9 @@ class GitCliTest {
     final String encoded = Base64.getEncoder().encodeToString(
         ("x-access-token:" + token.token()).getBytes(StandardCharsets.UTF_8));
 
-    assertThat(command.command()).containsSubsequence("clone", "--", repository.cloneUrl(),
-        checkout.toString()).contains("--config-env=http." + repository.cloneUrl()
+    assertThat(command.command()).containsSubsequence("clone", "--progress", "--",
+        repository.cloneUrl(), checkout.toString())
+        .contains("--config-env=http." + repository.cloneUrl()
             + ".extraHeader=CANAI_GIT_AUTHORIZATION")
         .noneMatch(argument -> argument.contains(token.token()) || argument.contains(encoded));
     assertThat(command.environment()).containsEntry("CANAI_GIT_AUTHORIZATION",
