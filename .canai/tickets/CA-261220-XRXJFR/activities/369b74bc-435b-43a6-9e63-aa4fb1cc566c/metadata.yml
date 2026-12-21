@@ -1,0 +1,10 @@
+ticketId: "CA-261220-XRXJFR"
+id: "369b74bc-435b-43a6-9e63-aa4fb1cc566c"
+iteration: 1
+stage: "MERGE"
+exchange: "95dac0ac-2c2f-432c-8b34-f406256ddfc9"
+interval:
+  startMs: 4424
+  endMs: 12813
+  activity: "RESEARCHING"
+  source: "REPORTED"

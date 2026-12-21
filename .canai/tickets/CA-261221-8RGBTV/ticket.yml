@@ -1,0 +1,23 @@
+id: "CA-261221-8RGBTV"
+version: 2
+title: "The ai when creating dev log reports should also have a field for how exciting\
+  \ it thinks this change is"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+created: "2026-12-21T00:27:24.50467Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

@@ -1,0 +1,17 @@
+id: "92bf78f5-54b9-3f0a-bb64-4bd0fa9127a8"
+sequence: 23
+ticket: "CA-261220-XRXJFR"
+proposal: !<create>
+  filename: "81b26b61-f3f6-358d-a3f1-fc9779be32ad.md"
+  categories:
+  - "Board layout"
+  content: "Running progress tooltips retain the reported percentage and available\
+    \ start and elapsed times. Show estimated total duration and completion time only\
+    \ when step progress exceeds 1% and remains below 100%, with positive elapsed\
+    \ time. Infrequent early progress updates make forecasts at 1% unreliable."
+origin:
+  ticketId: "CA-261220-XRXJFR"
+  exchange: "205ef56d-5d1d-4df4-9326-e1426a1f5dea"
+  source: "4cc726914e51359989854b43132aefa093af328c"
+summary: "Delay Running time forecasts until progress exceeds 1%"
+entryId: "50e57f8f-c2c6-357c-a5ed-22944cc58987"

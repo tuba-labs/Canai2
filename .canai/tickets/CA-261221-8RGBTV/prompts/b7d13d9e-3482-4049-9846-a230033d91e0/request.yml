@@ -1,0 +1,9 @@
+ticketId: "CA-261221-8RGBTV"
+id: "b7d13d9e-3482-4049-9846-a230033d91e0"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T00:27:32.0594437Z"
