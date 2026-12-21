@@ -19,6 +19,9 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -74,6 +77,7 @@ class TicketStepAttempts {
         ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket);
     final TicketSubState stage = ticket.ticketSubState().orElseThrow();
     if (previous.isPresent()) {
+      execution.preparation().reusedReply();
       final SavedReply saved = previous.orElseThrow();
       return validated(execution, saved.request(),
           AttemptDiagnostics.forRequest(saved.request(), stage, invocation.work()),
@@ -81,12 +85,22 @@ class TicketStepAttempts {
     }
     if (invocation.type() == PromptType.DESIGN || invocation.type() == PromptType.IMPLEMENTATION
         || invocation.type() == PromptType.IMPLEMENTATION_RESUME) {
-      classification.consider(execution, ticket, invocation.type() != PromptType.DESIGN);
+      final PreparationTimer timer = execution.timer().classification();
+      final TicketExecution classifier = execution.withPreparation(new TicketPreparation(timer));
+      try (final Span ignored = execution.timer().measure(Phase.CLASSIFICATION)) {
+        classification.consider(classifier, ticket, invocation.type() != PromptType.DESIGN);
+      } finally {
+        execution.timer().classified(timer);
+      }
       TicketExecution.checkInterrupted();
     }
-    final RenderedPrompt prompt = renderer.get();
-    final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
-        .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
+    final RenderedPrompt prompt;
+    final TicketPromptRequestDbo request;
+    try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
+      prompt = renderer.get();
+      request = execution.owned(() -> execution.store()
+          .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
+    }
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,
         invocation.work());
     return validated(execution, request, attempt, () -> runner.run(execution, prompt, request,
@@ -95,11 +109,16 @@ class TicketStepAttempts {
 
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
       RepositoryStep step, RuntimeException cause) throws IOException {
-    final RenderedPrompt prompt = render(execution, invocation);
-    final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
-        .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
+    final RenderedPrompt prompt;
+    final TicketPromptRequestDbo request;
+    try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
+      prompt = render(execution, invocation);
+      request = execution.owned(() -> execution.store()
+          .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
+    }
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request,
         ticket.ticketSubState().orElseThrow(), invocation.work());
+    execution.preparation().record(execution, request, Optional.empty());
     final TicketDiagnosticDbo diagnostic = step.diagnostic(attempt, cause, Optional.empty());
     execution.record(TicketHarnessRunner.failed(request, diagnostic.observed()),
         Optional.of(diagnostic));

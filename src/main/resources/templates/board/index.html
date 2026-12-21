@@ -111,6 +111,7 @@
       <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}"
          th:text="${pendingCount > 0 ? 'Knowledge (' + pendingCount + ')' : 'Knowledge'}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
+      <a class="secondary-action" th:href="@{/r/{id}/preparation(id=${board.id})}">AI preparation</a>
       <div class="board-project-actions">
         <a class="secondary-action" th:href="${intellijUrl}"
            th:title="|Select the ${testingBranch} branch in IntelliJ after opening the project.|">Open in IntelliJ</a>

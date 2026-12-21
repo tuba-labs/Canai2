@@ -47,6 +47,7 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
+import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
@@ -126,6 +127,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileTickets core;
   private final TicketHistoryService history;
   private final ChildRecords<TicketActivityDbo> activities;
+  private final ChildRecords<TicketPreparationDbo> preparations;
   private final ChildRecords<ManualHookDbo> manualHooks;
   private final ChildRecords<TicketOriginDbo> origins;
   @Getter(AccessLevel.NONE)
@@ -204,6 +206,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.ticketTransitions()));
     history = core;
     activities = new ChildRecords<>(board, documents.ticketActivities());
+    preparations = new ChildRecords<>(board, documents.preparations());
     manualHooks = new ChildRecords<>(board, documents.manualHooks());
     maintenanceEvents = new ChildRecords<>(board, documents.maintenanceEvents());
     merges = new ChildRecords<>(board, documents.merges());

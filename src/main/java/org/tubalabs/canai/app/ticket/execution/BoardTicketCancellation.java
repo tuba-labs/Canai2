@@ -19,6 +19,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
@@ -70,15 +72,20 @@ class BoardTicketCancellation {
     final String phase = queued.stoppedStep().map(TicketSubState::name).orElse("interview");
     final PromptWork work = PromptWork.builder()
         .reason(Optional.of("The user requested cancellation during " + phase + ".")).build();
-    final RenderedPrompt prompt = prompts.forBoard(execution.board()).render(PromptType.CANCEL,
-        new PromptInput.Saved(queued.ticketId(), work));
-    final Optional<TicketPromptRequestDbo> claimed =
-        execution.owned(() -> store.cancellations().claim(queued, engine, prompt));
+    final RenderedPrompt prompt;
+    final Optional<TicketPromptRequestDbo> claimed;
+    try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
+      prompt = prompts.forBoard(execution.board()).render(PromptType.CANCEL,
+          new PromptInput.Saved(queued.ticketId(), work));
+      claimed =
+          execution.owned(() -> store.cancellations().claim(queued, engine, prompt));
+    }
     if (claimed.isEmpty()) {
       return;
     }
     final TicketPromptRequestDbo request = claimed.orElseThrow();
     if (unsafe.isPresent()) {
+      execution.preparation().record(execution, request, Optional.empty());
       final String explanation = unsafe.orElseThrow();
       final TicketDiagnosticDbo diagnostic = AttemptDiagnostics.cleanup(request)
           .failure(Origin.CLEANUP, "CLEANUP_SCOPE_UNSAFE", "Check cleanup scope")

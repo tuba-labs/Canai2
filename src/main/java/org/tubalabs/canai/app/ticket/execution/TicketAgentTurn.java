@@ -40,6 +40,7 @@ record TicketAgentTurn(TicketExecution execution, TicketPromptRequestDbo request
           RunSubmission.of(execution.board(), request, invocation, timeout);
       final AgentRun reservation = new AgentRun(request.id(), execution.ticket().version(),
           timeout.toMillis(), attempt.source(), attempt.target());
+      execution.preparation().record(execution, request, Optional.empty());
       execution.store().leases().reserve(execution.lease(), reservation);
       return client.submit(submission);
     };

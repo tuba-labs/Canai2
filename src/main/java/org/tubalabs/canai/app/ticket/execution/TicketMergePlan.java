@@ -13,6 +13,8 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
@@ -50,8 +52,11 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
         return new Prepared(pinned, false);
       }
     }
-    final String target = validatedTip.orElseGet(() ->
-        git.fetch(board, boards.remote(execution.board()), test));
+    final String target = validatedTip.orElseGet(() -> {
+      try (final Span ignored = execution.timer().measure(Phase.FETCH)) {
+        return git.fetch(board, boards.remote(execution.board()), test);
+      }
+    });
     if (merge.inputs().filter(refs -> refs.target().equals(target)).isPresent()) {
       return new Prepared(merge.inputs().orElseThrow(), false);
     }

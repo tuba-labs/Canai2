@@ -28,6 +28,9 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 
@@ -103,11 +106,15 @@ public final class InvestigationRoom {
       throws IOException {
     final Permit permit = admission.interactive(operation);
     try {
-      final Conversation current = prepare(revision, kind, text, uploads, initialEngine,
-          operation == Operation.RETRY);
+      final PreparationTimer timer = new PreparationTimer();
+      final Conversation current;
+      try (final Span ignored = timer.measure(Phase.MESSAGE)) {
+        current = prepare(revision, kind, text, uploads, initialEngine,
+            operation == Operation.RETRY);
+      }
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
-          execute(current);
+          execute(current, timer);
         }
       });
     } catch (final IOException | RuntimeException | Error e) {
@@ -167,12 +174,12 @@ public final class InvestigationRoom {
     return item.toBuilder().title(line.substring(0, line.offsetByCodePoints(0, length))).build();
   }
 
-  private void execute(Conversation current) {
+  private void execute(Conversation current, PreparationTimer timer) {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
         report -> progress(exchange, report), (key, delta) -> append(exchange, key, delta),
-        () -> discard(exchange));
+        () -> discard(exchange), timer);
     Optional<UUID> thread = Optional.empty();
     String error = "";
     try {

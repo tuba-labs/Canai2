@@ -7,6 +7,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
@@ -15,10 +18,15 @@ final class GitTestingCheckout implements GitInvestigation {
   private static final ConcurrentMap<Path, Object> LOCKS = new ConcurrentHashMap<>();
 
   @Override
-  public String refresh(Path board, GitRemote remote, String testing) {
+  public String refresh(Path board, GitRemote remote, String testing, PreparationTimer timer) {
     synchronized (lock(board)) {
-      final String commit = new GitPublication(board, remote).fetch(testing);
-      update(board, testing, commit);
+      final String commit;
+      try (final Span ignored = timer.measure(Phase.FETCH)) {
+        commit = new GitPublication(board, remote).fetch(testing);
+      }
+      try (final Span ignored = timer.measure(Phase.SYNC)) {
+        update(board, testing, commit);
+      }
       return commit;
     }
   }

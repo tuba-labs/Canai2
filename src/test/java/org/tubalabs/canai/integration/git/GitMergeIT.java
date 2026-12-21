@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.git.GitMerges.Membership;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Pin;
@@ -464,7 +466,10 @@ class GitMergeIT {
     final GitInvestigation refresh = new GitTestingCheckout();
     final Path data = Files.createDirectories(board.resolve(CanaiDirectory.NAME));
     Files.writeString(data.resolve("keep.md"), "local ticket");
-    assertThat(refresh.refresh(board, remote, "test")).isEqualTo(refs.target());
+    final PreparationTimer timer = new PreparationTimer();
+    assertThat(refresh.refresh(board, remote, "test", timer)).isEqualTo(refs.target());
+    assertThat(timer.snapshot("INVESTIGATION", Optional.empty()).milliseconds())
+        .containsKeys(Phase.FETCH, Phase.SYNC);
     assertThat(git(board, "branch", "--show-current")).isEqualTo("test");
     git(board, "push", server.toString(), "canai/ticket:refs/heads/test");
     Files.writeString(board.resolve("feature.txt"), "local change");

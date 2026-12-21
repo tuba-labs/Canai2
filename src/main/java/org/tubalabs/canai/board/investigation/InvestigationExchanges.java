@@ -3,6 +3,9 @@ package org.tubalabs.canai.board.investigation;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -11,6 +14,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
 
 @RequiredArgsConstructor
 public final class InvestigationExchanges {
@@ -22,7 +26,11 @@ public final class InvestigationExchanges {
   }
 
   ExchangeDbo latest(TurnDbo turn) throws IOException {
-    ExchangeDbo latest = null;
+    return history(turn).getLast();
+  }
+
+  List<ExchangeDbo> history(TurnDbo turn) throws IOException {
+    final List<ExchangeDbo> attempts = new ArrayList<>();
     for (final Path dir : files.children(files.turn(turn).resolve("attempts"))) {
       if (!files.regular(dir.resolve("metadata.yml"))) {
         continue;
@@ -32,14 +40,19 @@ public final class InvestigationExchanges {
           dir.getFileName().toString())) {
         throw new IOException("Invalid exchange identity.");
       }
-      if (latest == null || entry.number() > latest.number()) {
-        latest = entry;
-      }
+      attempts.add(entry);
     }
-    if (latest == null) {
+    if (attempts.isEmpty()) {
       throw new IOException("Missing investigation exchange.");
     }
-    return latest;
+    return attempts.stream().sorted(Comparator.comparingInt(ExchangeDbo::number)).toList();
+  }
+
+  public void measured(TurnDbo turn, UUID id, Preparation preparation) throws IOException {
+    final ExchangeDbo current = latest(turn);
+    if (current.id().equals(id) && current.status() == Status.RUNNING) {
+      save(turn, current.toBuilder().preparation(Optional.of(preparation)).build());
+    }
   }
 
   void begin(TurnDbo turn, int number) throws IOException {

@@ -15,6 +15,7 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.preparation.HarnessStartup;
 
 @Slf4j
 public final class AgentObservation implements HarnessRun {
@@ -74,6 +75,10 @@ public final class AgentObservation implements HarnessRun {
     return snapshot.exitCode().isPresent()
         ? new AgentExitException(snapshot.exitCode().getAsInt(), "Agent exited.")
         : new AgentException("Agent failed.");
+  }
+
+  public Optional<HarnessStartup> startup() {
+    return snapshot.startup();
   }
 
   public Instant finished() {

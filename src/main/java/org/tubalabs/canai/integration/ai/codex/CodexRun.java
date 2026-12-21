@@ -2,6 +2,7 @@ package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -59,6 +60,11 @@ final class CodexRun implements HarnessRun {
   @Override
   public OptionalInt progress() {
     return child.isAlive() ? progress.latest() : OptionalInt.empty();
+  }
+
+  @Override
+  public Optional<Instant> firstModelRequest() {
+    return timing.firstModelRequest();
   }
 
   @Override

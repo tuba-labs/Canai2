@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,9 @@ import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Mode;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -86,7 +90,8 @@ class TicketIntegration {
     try {
       synchronized (execution.store().dependencies()) {
         final DependencyGate.Snapshot snapshot =
-            dependencies.snapshot(execution.board(), execution.store());
+            dependencies.snapshot(execution.board(), execution.store())
+                .measuring(execution.timer());
         if (!snapshot.check(ticket.metadata()).allowed()) {
           return;
         }
@@ -121,13 +126,16 @@ class TicketIntegration {
         return;
       }
       reverts = revert ? plan.reverts(ticket) : List.of();
-      if (revert) {
-        git.openRevert(board, workspace, refs, reverts);
-      } else {
-        git.open(board, workspace, refs);
-        if (micro.isPresent() && git.hasConflicts(workspace)) {
-          MicroMerge.queueAssessment(execution);
-          return;
+      execution.timer().mode(Files.isDirectory(workspace) ? Mode.RESUMED : Mode.FRESH);
+      try (final Span ignored = execution.timer().measure(Preparation.Phase.WORKSPACE)) {
+        if (revert) {
+          git.openRevert(board, workspace, refs, reverts);
+        } else {
+          git.open(board, workspace, refs);
+          if (micro.isPresent() && git.hasConflicts(workspace)) {
+            MicroMerge.queueAssessment(execution);
+            return;
+          }
         }
       }
     } catch (final GitCheckoutException | GitHubAppException e) {

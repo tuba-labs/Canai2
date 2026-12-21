@@ -96,6 +96,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
+import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -136,6 +137,7 @@ import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.WhipReaction;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
@@ -1089,6 +1091,20 @@ class TicketRegistrationControllerTest {
         Optional.of(arrival.at().plusSeconds(3)), Optional.of(arrival.at().plusSeconds(11)),
         ManualHookDbo.Outcome.SUCCEEDED));
     all.refresh(board);
+    final String before = statistics(mvc, "/r/activities/tickets/" + id);
+    assertThat(before).contains("Preparation timing unavailable");
+    final UUID exchange = test.prompts().history(id).get(1).request().id();
+    test.preparations().create(id, () -> new TicketPreparationDbo(id, exchange,
+        new Preparation(Instant.now(), "IMPLEMENTATION", Preparation.Mode.FRESH,
+            Map.of(Preparation.Phase.INVOCATION, 2345L, Preparation.Phase.FETCH, 0L))));
+    all.refresh(board);
+    final String after = statistics(mvc, "/r/activities/tickets/" + id);
+    assertThat(before).contains("data-active=\"725000\"");
+    assertThat(after).contains("data-active=\"725000\"");
+    assertThat(after).contains("2345 ms", "Git fetch", "0 ms", "Unavailable");
+    mvc.perform(get("/r/activities/preparation")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Fresh workspace")))
+        .andExpect(content().string(containsString("2345")));
     final String html = mvc.perform(get("/r/activities/tickets/" + id)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(html).containsSubsequence("Ticket statistics", "Ready to first Manual test 12m 5s",

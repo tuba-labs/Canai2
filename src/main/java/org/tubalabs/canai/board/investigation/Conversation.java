@@ -91,7 +91,14 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   public record Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
                      List<PromotionDbo> promotions,
-                     List<InvestigationPromotion.Selection> pending) {
+                     List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts) {
+    public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
+        ExchangeDbo attempt, String answer, List<Proposal> proposals,
+        List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
+      this(message, text, attachments, attempt, answer, proposals, promotions, pending,
+          List.of(attempt));
+    }
+
     public Proposal proposal(int number) {
       if (number < 1 || number > proposals.size()) {
         throw new IllegalArgumentException("Unknown ticket suggestion.");

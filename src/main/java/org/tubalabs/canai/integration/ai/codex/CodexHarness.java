@@ -129,21 +129,35 @@ public class CodexHarness implements Harness {
       final boolean stream = request.access() == Access.READ_ONLY
           && request.responseText().isPresent();
       if (request.operation() == Operation.COMPACT || stream) {
-        final ProcessBuilder server = request.mcp().map(cli::appServer).orElseGet(cli::appServer);
-        final Binary binary = Binary.of(server);
-        final Process process = server.directory(request.workspace().toFile())
-            .redirectError(files.stderr().toFile()).start();
-        return new CodexServerRun(process, files, json, request, () -> {
-          withoutCompaction = binary;
-          if (request.operation() == Operation.COMPACT) {
-            throw new AgentException("This Codex version does not support native compaction.");
-          }
-          return launch(request, files);
-        });
+        return server(request, files);
       }
       return launch(request, files);
     } catch (final IOException e) {
       throw new AgentException("Could not start Codex for run " + request.runDirectory(), e);
+    }
+  }
+
+  private HarnessRun server(HarnessRequest request, CodexRunFiles files) throws IOException {
+    final CodexTiming timing = new CodexTiming();
+    final Optional<CodexTelemetry> telemetry = request.timer()
+        .flatMap(ignored -> CodexTelemetry.open(json, timing));
+    try {
+      final ProcessBuilder server = telemetry
+          .map(value -> cli.appServer(request.mcp(), value.options()))
+          .orElseGet(() -> request.mcp().map(cli::appServer).orElseGet(cli::appServer));
+      final Binary binary = Binary.of(server);
+      final Process process = server.directory(request.workspace().toFile())
+          .redirectError(files.stderr().toFile()).start();
+      return new CodexServerRun(process, files, json, request, timing, telemetry, () -> {
+        withoutCompaction = binary;
+        if (request.operation() == Operation.COMPACT) {
+          throw new AgentException("This Codex version does not support native compaction.");
+        }
+        return launch(request, files);
+      });
+    } catch (final IOException | RuntimeException e) {
+      telemetry.ifPresent(CodexTelemetry::close);
+      throw e;
     }
   }
 

@@ -57,7 +57,11 @@ public final class TicketTimeLog {
 
   /** Worker admission has no accompanying core edit. */
   public void record(TicketDbo ticket, Phase phase) {
+    record(ticket, phase, now());
+  }
+
+  public void record(TicketDbo ticket, Phase phase, OffsetDateTime at) {
     entries.create(ticket.id(), () -> new TicketTimeDbo(ticket.id(), UUID.randomUUID(),
-        ticket.version(), now(), phase));
+        ticket.version(), at, phase));
   }
 }

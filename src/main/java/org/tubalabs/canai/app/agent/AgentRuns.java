@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
 @RequiredArgsConstructor
 @Slf4j
@@ -39,13 +40,14 @@ final class AgentRuns {
     if (known) {
       return inspect(id);
     }
+    final PreparationTimer timer = new PreparationTimer();
     final ManagedRun run;
     try {
-      run = launch(submission, receipt);
+      run = launch(submission, receipt, timer);
     } catch (final RuntimeException failed) {
       final RunSnapshot result = new RunSnapshot(id, receipt.deadline(), State.START_FAILED,
           OptionalInt.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-          OptionalInt.empty(), Instant.now());
+          OptionalInt.empty(), Instant.now(), timer.startup(Optional.empty()));
       store.complete(result);
       return result;
     }
@@ -54,7 +56,8 @@ final class AgentRuns {
     return run.live();
   }
 
-  private ManagedRun launch(RunSubmission submission, RunReceiptDbo receipt) {
+  private ManagedRun launch(RunSubmission submission, RunReceiptDbo receipt,
+      PreparationTimer timer) {
     final HarnessRequest request = submission.invocation();
     final Harness harness = harnesses.find(request.choice().harness())
         .filter(Harness::enabled).orElseThrow();
@@ -63,7 +66,8 @@ final class AgentRuns {
     final Optional<McpConnection> connection = mcp
         ? Optional.of(connect.apply(submission)) : Optional.empty();
     try {
-      final HarnessRun run = harness.start(connection.map(request::withMcp).orElse(request));
+      final HarnessRun run = timer.launch(harness,
+          connection.map(request::withMcp).orElse(request));
       try {
         final Optional<ProcessHandle> child = run.process();
         if (child.isPresent()) {
@@ -72,7 +76,7 @@ final class AgentRuns {
       } catch (final IOException | RuntimeException failure) {
         log.error("Process identity unavailable for agent run {}", receipt.id());
       }
-      return new ManagedRun(receipt, run, connection);
+      return new ManagedRun(receipt, run, connection, timer);
     } catch (final RuntimeException failure) {
       connection.ifPresent(McpConnection::close);
       throw failure;

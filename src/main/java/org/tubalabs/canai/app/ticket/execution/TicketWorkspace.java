@@ -1,6 +1,8 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +17,9 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Mode;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -47,7 +52,12 @@ class TicketWorkspace {
           || source.branches().deploymentBranch().filter(branch::equals).isPresent()) {
         throw GitFailure.BRANCH_COLLISION.failure();
       }
-      final Checkout checkout = git.open(board, directory, branch, source.commit(), starting);
+      final Checkout checkout;
+      execution.timer().mode(Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+          ? Mode.RESUMED : Mode.FRESH);
+      try (final Span ignored = execution.timer().measure(Phase.WORKSPACE)) {
+        checkout = git.open(board, directory, branch, source.commit(), starting);
+      }
       if (design && !checkout.head().equals(checkout.base())) {
         throw GitFailure.DESIGN_HEAD_CHANGED.mismatch(checkout.base(), checkout.head());
       }
@@ -59,7 +69,9 @@ class TicketWorkspace {
           final MergeRefs previous = rework.orElseThrow().inputs()
               .filter(refs -> source.branches().testingBranch().filter(refs.targetBranch()::equals)
                   .isPresent()).orElseThrow(GitFailure.REWORK_INPUT_CHANGED::failure);
-          return Optional.of(git.rework(board, checkout, previous, source.commit()));
+          try (final Span ignored = execution.timer().measure(Phase.SYNC)) {
+            return Optional.of(git.rework(board, checkout, previous, source.commit()));
+          }
         }
       }
       return Optional.of(checkout);

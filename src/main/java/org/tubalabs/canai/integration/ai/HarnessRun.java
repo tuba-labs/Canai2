@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
@@ -45,6 +46,11 @@ public interface HarnessRun {
   /** Latest reported percentage for this attempt. Only completion determines its outcome. */
   default OptionalInt progress() {
     return OptionalInt.empty();
+  }
+
+  /** Earliest provider sampling start observed for this invocation. */
+  default Optional<Instant> firstModelRequest() {
+    return Optional.empty();
   }
 
   /** Measured time through completion or the caller's timeout, when supported. */

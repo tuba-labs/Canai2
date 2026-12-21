@@ -10,13 +10,16 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -32,6 +35,9 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 
 @Timeout(10)
 class HarnessRunManagerTest {
@@ -94,6 +100,37 @@ class HarnessRunManagerTest {
         completion.cancel(false);
       }
       assertThat(queued.get(2, TimeUnit.SECONDS)).isSameAs(active);
+    }
+  }
+
+  @Test
+  void measuresCapacitySeparatelyFromCompletedGitWork() throws Exception {
+    runs.start(first, read);
+    final CountDownLatch waiting = new CountDownLatch(1);
+    final AtomicLong ms = new AtomicLong();
+    final PreparationTimer timer = new PreparationTimer(() -> ms.get() * 1000000, Instant.EPOCH);
+    try (final Span ignored = timer.measure(Phase.SYNC)) {
+      ms.addAndGet(50);
+    }
+    final HarnessRequest timed = read.toBuilder().timer(Optional.of(timer)).build();
+    when(second.start(timed)).thenReturn(active);
+    when(settings.loadScheduling()).thenAnswer(call -> {
+      waiting.countDown();
+      return BoardSettingsDbo.builder().readOnlyParallelism(Optional.of(1)).build();
+    });
+    try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<HarnessRun> queued = executor.submit(() -> runs.start(second, timed));
+      try {
+        assertThat(waiting.await(2, TimeUnit.SECONDS)).isTrue();
+        verify(second, never()).start(timed);
+        ms.addAndGet(800);
+      } finally {
+        completion.cancel(false);
+      }
+      assertThat(queued.get(2, TimeUnit.SECONDS)).isSameAs(active);
+      assertThat(timer.snapshot("INVESTIGATION", Optional.empty()).milliseconds())
+          .containsEntry(Phase.SYNC, 50L).containsEntry(Phase.CAPACITY, 800L)
+          .containsEntry(Phase.INVOCATION, 850L);
     }
   }
 

@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import lombok.With;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
@@ -15,9 +16,20 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
 record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease,
-                       Optional<AgentClient> service, Optional<Result> recovered) {
+                       Optional<AgentClient> service, Optional<Result> recovered,
+                       @With TicketPreparation preparation) {
+  TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease,
+      Optional<AgentClient> service, Optional<Result> recovered) {
+    this(board, store, lease, service, recovered, new TicketPreparation(new PreparationTimer()));
+  }
+
+  PreparationTimer timer() {
+    return preparation.timer();
+  }
+
   TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease) {
     this(board, store, lease, Optional.empty(), Optional.empty());
   }

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai.codex.timing;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ public final class CodexTiming {
   private final Optional<Supplier<List<ResourceWait>>> waits;
   private final long epochMs = System.currentTimeMillis();
   private final long origin = System.nanoTime();
+  private Optional<Instant> firstRequest = Optional.empty();
   private OptionalLong inference = OptionalLong.empty();
   private Optional<LiveActivity> current = Optional.empty();
 
@@ -82,7 +84,15 @@ public final class CodexTiming {
   }
 
   synchronized void sample(long startMs, long endMs) {
+    if (startMs >= epochMs && startMs <= epochMs + elapsedMs()
+        && firstRequest.map(at -> startMs < at.toEpochMilli()).orElse(true)) {
+      firstRequest = Optional.of(Instant.ofEpochMilli(startMs));
+    }
     intervals.add(Activity.MODEL, startMs - epochMs, endMs - epochMs);
+  }
+
+  public synchronized Optional<Instant> firstModelRequest() {
+    return firstRequest;
   }
 
   synchronized void inference(long milliseconds, boolean delta) {

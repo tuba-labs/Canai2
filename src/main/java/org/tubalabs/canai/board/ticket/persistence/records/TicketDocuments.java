@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
+import org.tubalabs.canai.board.ticket.history.TicketPreparationDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
@@ -51,7 +52,7 @@ public class TicketDocuments {
         knowledgeContexts(), promptRequests(),
         promptResponses(), ticketActivities(), manualHooks(),
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
-        ticketTimes(), ticketTransitions(), cancellations(), interviewQuestions(),
+        ticketTimes(), preparations(), ticketTransitions(), cancellations(), interviewQuestions(),
         blockerMessages());
   }
 
@@ -206,6 +207,11 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<ManualHookDbo> manualHooks() {
     return new TicketDocument<>(ManualHookDbo.class, "manualHooks");
+  }
+
+  @Bean
+  public TicketDocument<TicketPreparationDbo> preparations() {
+    return new TicketDocument<>(TicketPreparationDbo.class, "preparation");
   }
 
   @Bean

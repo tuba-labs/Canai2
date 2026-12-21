@@ -20,6 +20,7 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
+import org.tubalabs.canai.http.preparation.PreparationView;
 import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -60,6 +61,8 @@ class InvestigationView {
               links::resolve),
           turn.answer(), turn.proposals(), turn.promotions().stream()
               .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange),
+          turn.attempts().stream().map(attempt -> new Attempt(attempt.number(),
+              attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
           exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
           exchange.beforeContext().orElse(null));
     }).toList();
@@ -106,10 +109,13 @@ class InvestigationView {
                   PreviewView preview) {
   }
 
+  record Attempt(int number, PreparationView preparation) {
+  }
+
   record Message(UUID id, String kind, String inputHtml, String input,
                  List<InvestigationFileDbo> attachments, String status, String branch,
                  String commit, String error, String html, String answer, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
-                 ContextUsage context, ContextUsage beforeContext) {
+                 List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext) {
   }
 }

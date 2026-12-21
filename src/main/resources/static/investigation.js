@@ -278,6 +278,29 @@ function message(author, html, raw, metrics = "") {
   return item;
 }
 
+function preparation(parent, turn) {
+  for (const attempt of turn.attempts ?? []) {
+    const timing = attempt.preparation;
+    const prefix = turn.attempts.length > 1 ? "Attempt " + attempt.number + " / " : "";
+    if (!timing) {
+      if (turn.status !== "RUNNING") {
+        parent.append(element("div", prefix + "Preparation timing unavailable", "settings-note"));
+      }
+      continue;
+    }
+    const details = element("details", "", "preparation");
+    details.append(element("summary", prefix + timing.group + " / " + timing.summary));
+    const readings = element("dl", "", "preparation-readings");
+    for (const reading of timing.readings) {
+      const pair = element("div", "");
+      pair.append(element("dt", reading.label), element("dd", reading.duration));
+      readings.append(pair);
+    }
+    details.append(readings);
+    parent.append(details);
+  }
+}
+
 function showPreview(update) {
   if (!update.html) {
     preview?.remove();
@@ -343,6 +366,7 @@ function show(next) {
     const action = turn === indicator ? compact : null;
     if (turn.kind === "COMPACT") {
       if (turn.status === "COMPLETED") history.append(contextFooter(turn, action));
+      preparation(history, turn);
       if (turn.error) {
         const failure = element("div", turn.error, "board-form-error");
         failure.setAttribute("role", "alert");
@@ -368,6 +392,9 @@ function show(next) {
       const answer = message("Assistant", turn.html, turn.answer, metrics);
       answer.dataset.answer = turn.id;
       answer.append(contextFooter(turn, action));
+      preparation(answer, turn);
+    } else {
+      preparation(user, turn);
     }
     if (turn.proposals.length) {
       const editable = turn === lastMessage && !chat.archived;

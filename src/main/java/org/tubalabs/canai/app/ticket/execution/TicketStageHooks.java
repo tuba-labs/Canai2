@@ -23,6 +23,8 @@ import org.tubalabs.canai.board.hooks.HookCommand;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
+import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 
@@ -49,21 +51,12 @@ class TicketStageHooks {
         return Outcome.SKIPPED;
       }
       final Path logFile = claim(execution, hook, stageVersion);
-      final HookCommand command = new HookCommand(configured.command());
-      final Map<String, String> values = values(execution, work, command.variables());
-      final ProcessBuilder builder = command.process(values).directory(workspace.toFile())
-          .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(
-              logFile.toFile()));
-      final Optional<String> failure = execute(execution, builder, settings.hookTimeout(),
-          hook == TicketHook.BEGIN_MANUAL_TEST ? Optional.of(timing) : Optional.empty());
-      if (failure.isEmpty()) {
-        timing.record(ManualHookDbo.Outcome.SUCCEEDED);
-        return Outcome.SUCCEEDED;
+      final boolean setup = hook == TicketHook.BEGIN_DESIGN
+          || hook == TicketHook.BEGIN_IMPLEMENTATION || hook == TicketHook.BEGIN_CANCELLATION;
+      try (final Span ignored = setup ? execution.timer().measure(Phase.SETUP) : () -> {}) {
+        return runCommand(execution, hook, stageVersion, workspace, work, timing, configured,
+            logFile);
       }
-      timing.record(ManualHookDbo.Outcome.FAILED);
-      final String reason = failure.orElseThrow();
-      log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
-      report(execution, hook, stageVersion, reason);
     } catch (final FileAlreadyExistsException ignored) {
       // Each stage entry owns one log. A resumed worker must not repeat its side effects.
       return Outcome.SKIPPED;
@@ -77,6 +70,26 @@ class TicketStageHooks {
       report(execution, hook, stageVersion, "Could not run the hook. Check the Canai log.");
       log.warn("Stage hook {} failed for {}", hook, execution.id(), e);
     }
+    return Outcome.FAILED;
+  }
+
+  private Outcome runCommand(TicketExecution execution, TicketHook hook, long stageVersion,
+      Path workspace, PromptWork work, ManualHookTiming timing, Hook configured, Path logFile)
+      throws IOException, InterruptedException {
+    final HookCommand command = new HookCommand(configured.command());
+    final Map<String, String> values = values(execution, work, command.variables());
+    final ProcessBuilder builder = command.process(values).directory(workspace.toFile())
+        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(logFile.toFile()));
+    final Optional<String> failure = execute(execution, builder, settings.hookTimeout(),
+        hook == TicketHook.BEGIN_MANUAL_TEST ? Optional.of(timing) : Optional.empty());
+    if (failure.isEmpty()) {
+      timing.record(ManualHookDbo.Outcome.SUCCEEDED);
+      return Outcome.SUCCEEDED;
+    }
+    timing.record(ManualHookDbo.Outcome.FAILED);
+    final String reason = failure.orElseThrow();
+    log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
+    report(execution, hook, stageVersion, reason);
     return Outcome.FAILED;
   }
 

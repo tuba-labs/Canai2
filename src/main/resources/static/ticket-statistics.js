@@ -70,6 +70,10 @@ async function refresh() {
     if (!updated || !window.getSelection().isCollapsed) return;
     const focus = section.contains(document.activeElement) ? document.activeElement : null;
     const scroll = section.querySelector(".stat-scroll").scrollLeft;
+    const attempts = section.querySelectorAll(".preparation");
+    updated.querySelectorAll(".preparation").forEach((item, index) => {
+      item.open = attempts[index]?.open ?? false;
+    });
     section.replaceWith(updated);
     section = updated;
     initialize();

@@ -54,6 +54,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
@@ -122,6 +123,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.evidence.TicketQueries;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
@@ -167,6 +169,8 @@ import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.preparation.Preparation;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptDefinition;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
@@ -1514,6 +1518,56 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void claimsBeforeRefreshingAndSeparatesWorkerTimeFromPreparation() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final TicketWorkCandidate candidate = next("");
+    final List<TicketTimeDbo> atFetch = new ArrayList<>();
+    when(sync.refresh(any(), any(), anyString(), anyString())).thenAnswer(call -> {
+      atFetch.add(store.timeLog().history(id).getLast());
+      return new Heads(Optional.of(BASE), Optional.of(DEPLOYMENT));
+    });
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    final TicketWorkers workers = new TicketWorkers(workflow, admission);
+    try {
+      assertThat(workers.start(candidate)).isTrue();
+    } finally {
+      workers.beginDrain();
+      workers.awaitIdle();
+    }
+    assertThat(store.timeLog().history(id).getFirst().phase()).isEqualTo(TicketTimeDbo.Phase.READY);
+    assertThat(atFetch.getFirst().phase()).isEqualTo(TicketTimeDbo.Phase.WORKING);
+    final Preparation timing = store.preparations().list(id).getFirst().timing();
+    assertThat(timing.milliseconds()).containsKeys(Preparation.Phase.SCHEDULING,
+        Preparation.Phase.FETCH, Preparation.Phase.WORKSPACE, Preparation.Phase.PROMPT,
+        Preparation.Phase.INVOCATION, Preparation.Phase.LAUNCH);
+    assertThat(timing.mode()).isEqualTo(Preparation.Mode.FRESH);
+  }
+
+  @Test
+  void failedRefreshKeepsClaimTimingAndFreshRetryGetsIndependentClock() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final TicketWorkCandidate candidate = next("");
+    when(sync.refresh(any(), any(), anyString(), anyString()))
+        .thenReturn(new Heads(Optional.empty(), Optional.of(DEPLOYMENT)))
+        .thenReturn(new Heads(Optional.of(BASE), Optional.of(DEPLOYMENT)));
+    final TicketWorkers workers = new TicketWorkers(workflow, admission);
+    try {
+      assertThat(workers.start(candidate)).isTrue();
+    } finally {
+      workers.beginDrain();
+      workers.awaitIdle();
+    }
+    assertThat(store.preparations().list(id)).singleElement().satisfies(item ->
+        assertThat(item.timing().milliseconds()).containsKey(Preparation.Phase.FETCH)
+            .doesNotContainKey(Preparation.Phase.INVOCATION));
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    run(candidate);
+    assertThat(store.preparations().list(id)).hasSize(2);
+  }
+
+  @Test
   void skipsDesignAndResumesImplementationAfterInput() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final EngineChoice missing = new EngineChoice("missing", null, null);
@@ -1566,6 +1620,8 @@ class BoardTicketEngineTest {
 
     assertThat(sent.getFirst().prompt()).contains("designDocument: null", "ticket context",
         "testingBranch: `test`", BASE).doesNotContain(DEPLOYMENT);
+    assertThat(store.preparations().list(id)).extracting(item -> item.timing().mode())
+        .contains(Preparation.Mode.FRESH, Preparation.Mode.RESUMED);
     assertThat(sent.get(1).prompt()).contains("designDocument: null", "ticket context",
         "JSON", "Finance only", "Compact", "Found the settings.");
     assertThat(store.prompts().history(id)).extracting(TicketPromptExchange::request)
@@ -2150,9 +2206,15 @@ class BoardTicketEngineTest {
     memories.forBoard(board).saveCategoryInstructions("Regions", "Check boundaries.", "");
     store.categories().add(id, "manual", "Tester");
     when(harness.supportsTextOnly()).thenReturn(true);
+    final AtomicLong ms = new AtomicLong();
+    when(sync.refresh(any(), any(), anyString(), anyString())).thenAnswer(call -> {
+      ms.addAndGet(250);
+      return new Heads(Optional.of(BASE), Optional.of(DEPLOYMENT));
+    });
     final List<HarnessRequest> sent = new ArrayList<>();
     when(harness.start(any())).thenAnswer(call -> {
       sent.add(call.getArgument(0));
+      ms.addAndGet(75);
       return completed(switch (sent.size()) {
         case 1 -> "{\"categories\":[\"Regions\",\"Manual\"]}";
         case 2, 3 -> "invalid work reply";
@@ -2161,7 +2223,18 @@ class BoardTicketEngineTest {
         default -> throw new AssertionError("Unexpected attempt");
       });
     });
-    run(next(""));
+    final TicketWorkCandidate candidate = next("");
+    final TicketLeaseDbo lease = workflow.claim(candidate, UUID.randomUUID()).orElseThrow();
+    final PreparationTimer timer = new PreparationTimer(() -> ms.get() * 1000000, Instant.now());
+    workflow.run(new TicketExecution(board, store, lease)
+        .withPreparation(new TicketPreparation(timer)), candidate.ticket());
+    store.leases().release(lease);
+    assertThat(store.preparations().list(id)).hasSize(2).anySatisfy(item -> {
+      assertThat(item.timing().operation()).isEqualTo("IMPLEMENTATION");
+      assertThat(item.timing().milliseconds()).containsEntry(Preparation.Phase.FETCH, 250L)
+          .containsEntry(Preparation.Phase.FIRST_INVOCATION, 250L)
+          .containsEntry(Preparation.Phase.INVOCATION, 325L);
+    });
     assertThat(sent.get(1).prompt()).contains("Check boundaries.");
     assertThat(store.categories().list(id)).hasSize(2);
     assertThat(store.categories().find(id, "manual").orElseThrow().userId()).isEqualTo("Tester");
@@ -3007,6 +3080,11 @@ class BoardTicketEngineTest {
           assertThat(second.input().current(two)).isPresent();
           assertThat(first.prompts().history(one)).hasSize(1);
           assertThat(first.promptResponses().find(one, exchange)).isPresent();
+          assertThat(first.preparations().list(one)).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(exchange);
+            assertThat(item.timing().milliseconds()).containsKeys(Preparation.Phase.FETCH,
+                Preparation.Phase.INVOCATION, Preparation.Phase.LAUNCH);
+          });
           assertThat(active.outstanding()).isEmpty();
           verify(harness, times(2)).start(any());
           verify(run, never()).cancel();

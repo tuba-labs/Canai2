@@ -15,17 +15,20 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
 @RequiredArgsConstructor
 final class ManagedRun {
   private final RunReceiptDbo receipt;
   private final HarnessRun run;
   private final Optional<McpConnection> connection;
+  private final PreparationTimer timer;
   private State stopping;
 
   RunSnapshot live() {
     return new RunSnapshot(receipt.id(), receipt.deadline(), State.ACTIVE, run.progress(),
-        run.activity(), RunMeasurement.read(run), Optional.empty(), OptionalInt.empty(), null);
+        run.activity(), RunMeasurement.read(run), Optional.empty(), OptionalInt.empty(), null,
+        timer.startup(run.firstModelRequest()));
   }
 
   synchronized void cancel(State reason) {
@@ -55,7 +58,7 @@ final class ManagedRun {
     final State state = stopping == null ? outcome : stopping;
     return new RunSnapshot(receipt.id(), receipt.deadline(), state, OptionalInt.empty(),
         Optional.empty(), RunMeasurement.read(run), Optional.ofNullable(result), exit(error),
-        Instant.now());
+        Instant.now(), timer.startup(run.firstModelRequest()));
   }
 
   private static OptionalInt exit(Throwable failure) {

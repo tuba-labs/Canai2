@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('AI preparation')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page preparation-page">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>AI preparation</h1>
+  <p>Time from worker pickup or message start. Totals include earlier classification work and exclude the ticket queue.</p>
+  <p class="settings-note">All durations in milliseconds. Each row counts only recorded values across active and archived work,
+    including retries. The 95th percentile uses nearest rank.</p>
+  <p class="settings-note">Launch measures the harness start call. Startup continues to the first reported model request.
+    These measurements overlap. Missing telemetry is unavailable.</p>
+  <p class="settings-group" th:if="${benchmarks.isEmpty()}">No preparation measurements yet.</p>
+  <section class="settings-group" th:each="benchmark : ${benchmarks}">
+    <h2 th:id="|group-${benchmarkStat.index}|" th:text="${benchmark.group}"></h2>
+    <div class="stat-scroll">
+      <table class="work-table" th:attr="aria-labelledby=|group-${benchmarkStat.index}|">
+        <thead><tr><th>Measurement</th><th>Samples</th><th>Median</th><th>95th percentile</th></tr></thead>
+        <tbody>
+        <tr th:each="row : ${benchmark.rows}">
+          <th scope="row" th:text="${row.phase}"></th>
+          <td th:text="${row.samples}"></td>
+          <td th:text="${row.median}"></td>
+          <td th:text="${row.p95}"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
