@@ -1,0 +1,10 @@
+ticketId: "CA-261221-4WFMTF"
+id: "f8748e63-70a3-40eb-83cb-4aff2c0fb94b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "ceb42c9c-db6d-4512-9c62-26f0d3a34b80"
+interval:
+  startMs: 251981
+  endMs: 259301
+  activity: "CODING"
+  source: "REPORTED"
