@@ -1,0 +1,2 @@
+RegressionDecisionsTest captured a read-only investigation request, supplied a fixture AI reply and repeated the scenario with a concurrent rename. Live model wording was not evaluated.
+Observed: The request included the requirement, evidence, citation and testing revision. The response updated the same entry and filename directly. A concurrent edit preserved the newer entry and showed a conflict.

@@ -1,0 +1,1 @@
+Interview and needs input questions should have datatypes like boolean, integer, text, rgb value, multiple choice (where choices are supplied by the ai), ai should also be able to supply suggested types to integer and text. If you can come up with others that are usefull and have a fixed answer pattern do so.

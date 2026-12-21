@@ -1,0 +1,2 @@
+Raced two Fix submissions and attempted repeated and conflicting decisions while a simulated AI turn was blocked and after ticket deletion.
+Observed: One ticket and one AI invocation occurred in their respective scenarios. Duplicate and conflicting submissions returned 409 without changing the decision.

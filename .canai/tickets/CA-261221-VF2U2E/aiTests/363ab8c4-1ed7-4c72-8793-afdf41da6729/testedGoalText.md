@@ -1,0 +1,1 @@
+Starting an investigation preserves the unresolved finding and supplies its existing evidence and requirement to the investigation.

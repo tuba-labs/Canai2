@@ -1,0 +1,2 @@
+Checked persisted metadata and edited the generated ticket. Ran BoardTicketEngineTest.failedGoalsPauseUntilRevisionSpecificConfirmation for both ordinary and follow-up tickets.
+Observed: The Implementation ticket retained dreaming-followup across edits, inherited engine and AI test defaults and allowed overrides. Both variants ran through scheduling, AI failure review and manual test handoff with human tests outstanding.

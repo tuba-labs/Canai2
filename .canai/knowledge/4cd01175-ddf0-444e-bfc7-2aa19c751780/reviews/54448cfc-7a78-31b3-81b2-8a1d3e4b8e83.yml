@@ -1,0 +1,22 @@
+id: "54448cfc-7a78-31b3-81b2-8a1d3e4b8e83"
+sequence: 63
+ticket: "CA-261221-VF2U2E"
+proposal: !<update>
+  filename: "1b6a2e17-2ce2-3a53-80e7-fe73e562a308.md"
+  addCategories: []
+  removeCategories: []
+  content: "Dreaming and automatic approval default to disabled. Removing approved\
+    \ Product knowledge, including through consolidation, requires human confirmation.\
+    \ Implementation conflicts with approved requirements remain possible regressions\
+    \ for human decision. Update knowledge authorizes a direct AI-generated replacement\
+    \ only while the reviewed revision remains current. Fix regression registers one\
+    \ non-ready Implementation ticket with the dreaming-followup statistical subtype.\
+    \ Dismiss finding requires Invalid finding or Already fixed. Each decision resolves\
+    \ the finding immediately and remains recorded independently of subsequent work.\
+    \ Starting an investigation leaves it open. Lessons remain advisory."
+origin:
+  ticketId: "CA-261221-VF2U2E"
+  exchange: "4cd01175-ddf0-444e-bfc7-2aa19c751780"
+  source: "f96061f96d201afe9491de1561a860c0dffe2210"
+summary: "Keep Dreaming regression decisions under human control."
+entryId: "aee0b916-c395-3f41-8c7b-10c9f8939842"

@@ -1,0 +1,2 @@
+Exercised the investigation POST, inspected its draft message and reran DreamInvestigationTest and InvestigationControllerTest.
+Observed: The draft received the approved requirement, citation and evidence. The regression remained open with no decision time.

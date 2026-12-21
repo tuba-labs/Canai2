@@ -1,0 +1,2 @@
+Ran DreamWorkflowTest with automatic approval, protected product entries, ordinary proposals and Lesson recovery. Also checked the former Reject route on a regression.
+Observed: Automatic review left the regression unresolved and its requirement intact. Ordinary approval, rejection and Lesson recovery passed. Reject could not acknowledge a regression.

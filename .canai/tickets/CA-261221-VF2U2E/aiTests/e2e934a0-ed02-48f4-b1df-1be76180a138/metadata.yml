@@ -1,0 +1,8 @@
+ticketId: "CA-261221-VF2U2E"
+id: "e2e934a0-ed02-48f4-b1df-1be76180a138"
+goalId: "04f29c85-c225-40fe-b0ac-2006d2930ee4"
+implementation:
+  exchange: "4cd01175-ddf0-444e-bfc7-2aa19c751780"
+  source: "f96061f96d201afe9491de1561a860c0dffe2210"
+created: "2026-12-21T20:59:10.2464166Z"
+verdict: "PASSED"

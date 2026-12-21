@@ -1,0 +1,1 @@
+Dismiss finding requires a valid predefined reason. Missing or unsupported reasons are rejected, and no free-text explanation is accepted.

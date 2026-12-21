@@ -1,0 +1,1 @@
+Dreaming history retains the original evidence, reviewed entry, chosen outcome, decision time and applicable dismissal reason or ticket reference across restarts. Earlier acknowledgements remain readable.

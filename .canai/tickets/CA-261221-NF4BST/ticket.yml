@@ -1,0 +1,23 @@
+id: "CA-261221-NF4BST"
+version: 2
+title: "Board layout should be in apperaance"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-21T21:09:28.0723039Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

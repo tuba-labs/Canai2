@@ -1,0 +1,18 @@
+ticketId: "CA-261221-4VHUB6"
+id: "bdfe99c3-ec1d-41ee-953f-6efc93ccee58"
+successfullyCalled: true
+timestamp: "2026-12-21T21:34:56.867981Z"
+tokenUse:
+  inputTokens: 4559
+  cachedInputTokens: 0
+  outputTokens: 15
+timing:
+  elapsedMs: 2641
+  testMs: 0
+  commandMs: 0
+  modelMs: 906
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00046340"

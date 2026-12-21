@@ -1,0 +1,10 @@
+ticketId: "CA-261221-VF2U2E"
+id: "d5757991-4cc3-4cd8-9740-6e26ab7987b4"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "4cd01175-ddf0-444e-bfc7-2aa19c751780"
+interval:
+  startMs: 740966
+  endMs: 755923
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

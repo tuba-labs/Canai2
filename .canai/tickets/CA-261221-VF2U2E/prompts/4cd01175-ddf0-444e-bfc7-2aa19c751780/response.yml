@@ -1,0 +1,20 @@
+ticketId: "CA-261221-VF2U2E"
+id: "4cd01175-ddf0-444e-bfc7-2aa19c751780"
+successfullyCalled: true
+timestamp: "2026-12-21T21:33:50.3424246Z"
+tokenUse:
+  inputTokens: 21716546
+  cachedInputTokens: 21522491
+  outputTokens: 31119
+sessionId: "01a29a66-af71-7af0-b491-917af015e02d"
+timing:
+  elapsedMs: 2079534
+  testMs: 1145138
+  commandMs: 29597
+  modelMs: 818412
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "11.40619640"

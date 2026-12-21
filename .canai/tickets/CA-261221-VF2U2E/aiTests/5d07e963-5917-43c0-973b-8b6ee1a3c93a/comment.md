@@ -1,0 +1,2 @@
+Rendered Dreaming with MockMvc and exercised the forms in isolated Chrome at desktop and narrow widths.
+Observed: Update knowledge, Fix regression, Dismiss finding and Start investigation were available. Acknowledge was absent. All four buttons submitted the expected choices.
