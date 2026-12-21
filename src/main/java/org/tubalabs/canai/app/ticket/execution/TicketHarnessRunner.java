@@ -115,7 +115,8 @@ public class TicketHarnessRunner {
     if ((access == Access.YOLO) != (request.type() == PromptType.YOLO_EXECUTE)) {
       throw new AgentException("Unrestricted access requires a YOLO execution request.");
     }
-    if ((request.type() == PromptType.YOLO_PLAN || request.type() == PromptType.REPAIR
+    if ((request.type() == PromptType.DREAMING
+        || request.type() == PromptType.YOLO_PLAN || request.type() == PromptType.REPAIR
         || request.type().maintenance())
         && access != Access.READ_ONLY) {
       throw new AgentException("This step requires a read-only harness.");
@@ -156,6 +157,8 @@ public class TicketHarnessRunner {
       } else {
         final Harness harness = harnesses.find(request.requestedEngine().harness())
             .filter(Harness::enabled)
+            .filter(candidate -> request.type() != PromptType.DREAMING
+                || candidate.supportsBoardMcp())
             .filter(candidate -> access != Access.REPOSITORY_CLEANUP
                 || candidate.supportsRepositoryCleanup())
             .orElseThrow(() -> new AgentException("The requested harness is unavailable."));

@@ -2,8 +2,6 @@ package org.tubalabs.canai.app.dream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -27,6 +25,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.BoardBranches;
@@ -36,13 +35,17 @@ import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.git.DreamEvidence;
 import org.tubalabs.canai.integration.git.GitInvestigation;
@@ -58,11 +61,11 @@ class DreamMaintenanceTest {
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final DreamEvidence git = mock(DreamEvidence.class);
   private final GitInvestigation source = mock(GitInvestigation.class);
-  private final DreamAgent agent = mock(DreamAgent.class);
+  private final HarnessRegistry harnesses = mock(HarnessRegistry.class);
   private final DreamReports reports = new DreamReports(boards, memories, settings,
       new DreamProposals(git));
   private final DreamMaintenance job = new DreamMaintenance(boards, memories, tickets,
-      settings, source, new DreamPlanner(git), reports, agent);
+      settings, source, new DreamPlanner(git), reports, harnesses);
 
   @Test
   void runsOnlyInIdleWindowsAndRetriesFailuresAgainstTheSameEvidence(@TempDir Path root)
@@ -90,7 +93,7 @@ class DreamMaintenanceTest {
         .branchName("").created(OffsetDateTime.now(NIGHT)).completed(Optional.empty()).build();
     when(queue.listActive()).thenReturn(List.of(running));
     job.maintain(BOARD, NIGHT);
-    verifyNoInteractions(agent, source);
+    verifyNoInteractions(harnesses, source);
     when(queue.listActive()).thenReturn(List.of());
     when(settings.boardOverrides(BOARD)).thenReturn(BoardSettingsDbo.builder().build());
     when(settings.loadBranches(BOARD)).thenReturn(
@@ -108,13 +111,38 @@ class DreamMaintenanceTest {
         Optional.empty(), "Filters", "Workflow", "Keep selections", ticket,
         "Confirmed by tester", "Prevent lost work");
     final Dream reply = new Dream("Reviewed", List.of(), List.of(ticket), List.of(change));
-    when(agent.examine(eq(BOARD), any())).thenThrow(new IOException("Interrupted"))
-        .thenReturn(reply);
-    assertThatThrownBy(() -> job.maintain(BOARD, NIGHT)).isInstanceOf(IOException.class);
+    final Harness harness = mock(Harness.class);
+    when(harnesses.find("fixture")).thenReturn(Optional.of(harness));
+    when(harness.enabled()).thenReturn(true);
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    when(settings.loadTicketDefaults(BOARD)).thenReturn(BoardSettingsDbo.builder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final TicketId id = running.id();
+    final TicketGitRepoStorage real = new TicketGitRepoStorage(board, date -> id, NIGHT,
+        () -> BoardSettingsDbo.builder().build());
+    when(tickets.forBoard(BOARD)).thenReturn(real);
+    when(memories.revision(BOARD, products.current().revision())).thenReturn(products.current());
+    job.maintain(BOARD, NIGHT);
+    final TicketDbo queued = real.tickets().find(id).orElseThrow();
+    assertThat(queued.type()).isEqualTo(TicketType.DREAMING);
+    assertThat(queued.ready()).isTrue();
+    assertThat(queued.ticketSubState()).contains(TicketStatus.RUNNING.substate().DREAMING);
+    assertThat(job.runNow(BOARD)).isEqualTo(id);
+    job.maintain(BOARD, NIGHT);
+    verify(source, times(1)).refresh(checkout, null, "test");
+    final DreamAgent agent = new DreamAgent(boards, memories, mock(BoardPromptManager.class),
+        new DreamPlanner(git), reports);
+    final DreamAgent.Review review = agent.open(BOARD, id).orElseThrow();
+    assertThatThrownBy(() -> review.record(new Dream("Incomplete", List.of(), List.of(),
+        List.of()))).isInstanceOf(IllegalArgumentException.class);
     assertThat(reports.history(BOARD)).isEmpty();
+    when(git.head(board)).thenReturn("c".repeat(40));
+    agent.open(BOARD, id).orElseThrow().record(reply);
+    assertThat(agent.open(BOARD, id)).isEmpty();
+    real.tickets().saveTicket(queued.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).ready(false).build());
     job.maintain(BOARD, NIGHT);
-    job.maintain(BOARD, NIGHT);
-    verify(agent, times(2)).examine(eq(BOARD), any());
+    assertThat(real.tickets().listActive()).isEmpty();
     assertThat(reports.history(BOARD)).singleElement().satisfies(report -> {
       assertThat(report.complete()).isTrue();
       assertThat(report.reviews().getFirst().state()).isEqualTo(DreamReviewDbo.State.AUTOMATIC);

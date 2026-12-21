@@ -14,9 +14,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.dream.DreamReports;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 @Controller
 @RequestMapping("/r/{id}/dreams")
@@ -24,6 +27,7 @@ import org.tubalabs.canai.app.dream.DreamReports;
 class DreamController {
   private final BoardBaseService boards;
   private final DreamReports dreams;
+  private final DreamMaintenance maintenance;
 
   @GetMapping
   ModelAndView history(@PathVariable String id, HttpSession session) throws IOException {
@@ -32,6 +36,23 @@ class DreamController {
         .addObject("reports", dreams.history(board))
         .addObject("dreamNotice", dreams.notice(board))
         .addObject("settingsToken", FormToken.forSession(session));
+  }
+
+  @PostMapping("/run")
+  String run(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Dreaming.");
+    final BoardBaseDbo board = board(id);
+    try {
+      final TicketId ticket = maintenance.runNow(board);
+      return "redirect:/r/{id}/tickets/" + ticket.value();
+    } catch (final IllegalArgumentException e) {
+      redirect.addFlashAttribute("runError", e.getMessage());
+    } catch (final IOException | RuntimeException e) {
+      redirect.addFlashAttribute("runError", "Could not confirm the Dreaming ticket. "
+          + "Check the board and testing branch before trying again.");
+    }
+    return "redirect:/r/{id}/dreams";
   }
 
   @PostMapping("/{run}/{review}")

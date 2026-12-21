@@ -92,6 +92,8 @@ import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuotaCache;
 import org.tubalabs.canai.integration.ai.quota.QuotaAccount;
+import org.tubalabs.canai.integration.git.DreamEvidence;
+import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.Result;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
@@ -128,6 +130,12 @@ class BoardSettingsControllerTest {
 
   @TempDir
   static Path runtime;
+
+  @MockitoBean
+  GitInvestigation source;
+
+  @MockitoBean
+  DreamEvidence evidence;
 
   @MockitoBean
   StartupChecks startup;
@@ -175,7 +183,12 @@ class BoardSettingsControllerTest {
     final String save = path + "/dreaming";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains("02:00", "05:00",
-        "Auto-approve dream changes");
+        "Auto-approve dream changes", "data-settings-panel=\"dreaming\"", "Run Dreaming now",
+        "/r/night/settings/prompts?type=DREAMING");
+    mvc.perform(get(path + "/prompts").param("type", "DREAMING")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("dreamEvidence")));
+    final String run = "/r/night/dreams/run";
+    mvc.perform(post(run)).andExpect(status().isForbidden());
     assertThat(settings.dreaming(board).autoApprove()).isFalse();
     assertThat(settings.dreaming(board).enabled()).isFalse();
     mvc.perform(post(save).param("start", "23:00").param("end", "04:15"))
@@ -191,7 +204,22 @@ class BoardSettingsControllerTest {
     assertThat(settings.dreaming(board.toBuilder().gitPath("different").build()).enabled())
         .isFalse();
     mvc.perform(get("/r/night/dreams")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("No dreams recorded")));
+        .andExpect(content().string(containsString("No dreams recorded")))
+        .andExpect(content().string(containsString("Run Dreaming now")));
+    settings.saveDreaming(board, false, "02:00", "05:00", false);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).suggestedInvestigationEngine(
+            Optional.of(new EngineChoice("codex", null, null))).build());
+    doReturn(true).when(harness).enabled();
+    when(source.refresh(any(), any(), eq("test"))).thenReturn("a".repeat(40));
+    when(evidence.head(any())).thenReturn("b".repeat(40));
+    final String ticket = mvc.perform(submit(page, run)).andExpect(status().is3xxRedirection())
+        .andReturn().getResponse().getRedirectedUrl();
+    assertThat(ticket).startsWith("/r/night/tickets/CA-");
+    mvc.perform(submit(page, run)).andExpect(redirectedUrl(ticket));
+    mvc.perform(get(ticket)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Dreaming on demand")));
+    assertThat(settings.dreaming(board).enabled()).isFalse();
   }
 
   @Test

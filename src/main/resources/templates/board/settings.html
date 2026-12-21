@@ -18,20 +18,42 @@
       </dl>
       <div th:replace="~{fragments/board-settings :: editor(
           @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'general')}"></div>
-      <form id="dreaming" class="settings-editor" method="post"
+    </section>
+    <section class="settings-pane" id="dreaming" data-settings-panel="dreaming" aria-label="Dreaming">
+      <div class="settings-group">
+        <h2>Review board knowledge</h2>
+        <div class="settings-row">
+          <span class="settings-label">On demand</span>
+          <div class="settings-control">
+            <form method="post" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
+              <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+              <button class="secondary-action" type="submit">Run Dreaming now</button>
+            </form>
+            <p class="settings-note" data-search-description>Queue a read-only ticket using the saved investigation engine,
+              even when scheduling is off. Runs use your agent allowance. An active review opens again.</p>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Review tools</span>
+          <div class="settings-control">
+            <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
+            <a th:href="@{/r/{id}/settings/prompts(id=${board.id},type='DREAMING')}">Edit Dreaming prompt</a>
+          </div>
+        </div>
+      </div>
+      <form class="settings-editor" method="post"
             th:action="@{/r/{id}/settings/dreaming(id=${board.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${dreamError}" th:text="${dreamError}"></p>
         <p class="settings-saved" role="status" th:if="${dreamSaved}">Dreaming settings saved.</p>
         <section class="settings-group" aria-labelledby="dream-title">
-          <h2 id="dream-title">Dreaming</h2>
+          <h2 id="dream-title">Schedule and approvals</h2>
           <div class="settings-row">
-            <label class="settings-label" for="dream-enabled">Enable Dreaming</label>
+            <label class="settings-label" for="dream-enabled">Schedule Dreaming</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-enabled" name="enabled" th:checked="${dream.enabled}">
-              <p data-search-description class="settings-note">When tickets are idle, the investigation engine reviews
-                Product knowledge and Lessons against testing and completed tickets.
-                Runs use your agent allowance.</p>
+              <p data-search-description class="settings-note">When tickets are idle, queue a Dreaming ticket to review
+                Product knowledge and Lessons against testing and completed tickets.</p>
             </div>
           </div>
           <div class="settings-row">
@@ -52,7 +74,7 @@
             <label class="settings-label" for="dream-auto">Auto-approve dream changes</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-auto" name="autoApprove" th:checked="${dream.autoApprove}">
-              <p data-search-description class="settings-note">Apply eligible findings and record them in the Development log.
+              <p data-search-description class="settings-note">With scheduling enabled, apply eligible findings and record them in the Development log.
                 Removing Product knowledge always requires your approval.
                 Possible regressions stay separate for investigation.</p>
             </div>
@@ -60,7 +82,6 @@
         </section>
         <div class="settings-actions">
           <button class="primary-action" type="submit">Save Dreaming settings</button>
-          <a class="secondary-action" th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
         </div>
       </form>
     </section>

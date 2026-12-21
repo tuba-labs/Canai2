@@ -67,8 +67,9 @@ class BoardSettingsController {
     } catch (final IllegalArgumentException e) {
       final ModelAndView page = settings(id, session);
       page.setStatus(HttpStatus.BAD_REQUEST);
-      return page.addObject("dreamError", e.getMessage());
+      return page.addObject("editedTab", "dreaming").addObject("dreamError", e.getMessage());
     }
+    redirect.addFlashAttribute("savedTab", "dreaming");
     redirect.addFlashAttribute("dreamSaved", true);
     return new ModelAndView("redirect:/r/{id}/settings#dreaming");
   }

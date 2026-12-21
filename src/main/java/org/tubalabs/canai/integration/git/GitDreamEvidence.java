@@ -4,6 +4,8 @@ import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -29,11 +31,25 @@ final class GitDreamEvidence implements DreamEvidence {
             .require("List completed tickets")
         : run(board, "diff", "--name-only", "--no-renames", "--diff-filter=AM", base, head,
             "--", ARCHIVE).require("Compare completed tickets");
+    if (names.isEmpty()) {
+      return List.of();
+    }
+    // A review's own archive must never generate the next review.
+    final LocalGitCommand.Result dreams = run(board, "grep", "-l", "-E",
+        "^type: \"?DREAMING\"?$", head, "--", ARCHIVE + "*/*/ticket.yml");
+    if (dreams.exit() != 1) {
+      dreams.require("Identify archived Dreaming tickets");
+    }
+    final Set<String> excluded = dreams.output().lines()
+        .filter(line -> line.startsWith(head + ":"))
+        .map(line -> line.substring(head.length() + 1, line.lastIndexOf('/')))
+        .collect(Collectors.toSet());
     return names.lines().filter(path -> path.startsWith(ARCHIVE))
         .map(path -> path.substring(ARCHIVE.length()).split("/", 3))
         .filter(parts -> parts.length == 3 && parts[0].matches("[0-9]{4}-[0-9]{2}")
             && parts[1].matches("CA-[0-9]{6}-[A-Z2-9]{6}"))
-        .map(parts -> ARCHIVE + parts[0] + "/" + parts[1]).distinct().sorted().toList();
+        .map(parts -> ARCHIVE + parts[0] + "/" + parts[1])
+        .filter(path -> !excluded.contains(path)).distinct().sorted().toList();
   }
 
   @Override

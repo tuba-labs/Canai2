@@ -25,6 +25,13 @@ final class DreamPlanner {
 
   Optional<DreamScope> plan(DreamJournal journal, Path source, Path board, String testing,
       KnowledgeVersion catalog, Instant now) throws IOException {
+    final DreamScope scope = scope(journal, source, board, testing, catalog, now, Optional.empty());
+    return scope.archives().isEmpty() && scope.checks().isEmpty()
+        && testing.equals(scope.fromTesting()) ? Optional.empty() : Optional.of(scope);
+  }
+
+  DreamScope scope(DreamJournal journal, Path source, Path board, String testing,
+      KnowledgeVersion catalog, Instant now, Optional<DreamPlanDbo> pin) throws IOException {
     final List<DreamRunDbo> runs = journal.runs();
     for (final DreamRunDbo run : runs) {
       if (!journal.complete(run.id())) {
@@ -36,17 +43,15 @@ final class DreamPlanner {
     final String base = previous.map(DreamRunDbo::checkpoint).orElse("");
     final String cursor = previous.map(DreamRunDbo::after).orElse("");
     // Keep the upper bound fixed until every page has been examined.
-    final String head = cursor.isEmpty() ? git.head(board) : previous.orElseThrow().history();
+    final String head = pin.map(DreamPlanDbo::history).orElseGet(() ->
+        cursor.isEmpty() ? git.head(board) : previous.orElseThrow().history());
     final List<String> remaining = git.archives(board, base, head).stream()
         .filter(path -> path.compareTo(cursor) > 0).toList();
     final List<String> batch = remaining.stream().limit(TICKETS).toList();
-    final UUID id = UUID.randomUUID();
+    final UUID id = pin.map(DreamPlanDbo::run).orElseGet(UUID::randomUUID);
     final List<DreamCheckDbo> checks = due(id, journal, runs, catalog.snapshot(), now);
-    if (batch.isEmpty() && checks.isEmpty() && testing.equals(from)) {
-      return Optional.empty();
-    }
-    return Optional.of(new DreamScope(id, now, source, board, from, testing, base, head,
-        remaining.size() > batch.size() ? batch.getLast() : "", batch, catalog, checks));
+    return new DreamScope(id, now, source, board, from, testing, base, head,
+        remaining.size() > batch.size() ? batch.getLast() : "", batch, catalog, checks);
   }
 
   private List<DreamCheckDbo> due(UUID id, DreamJournal journal, List<DreamRunDbo> runs,

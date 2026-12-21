@@ -8,16 +8,21 @@
   <div class="board-heading">
     <h1>Dreaming</h1>
     <div class="board-actions">
+      <form method="post" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <button class="primary-action" type="submit">Run Dreaming now</button>
+      </form>
       <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/settings#dreaming(id=${board.id})}">Schedule</a>
     </div>
   </div>
-  <p class="settings-note">Review evidence before accepting changes. Earlier text stays here
+  <p class="board-form-error" role="alert" th:if="${runError}" th:text="${runError}"></p>
+  <p class="settings-note">Runs use your agent allowance. Review evidence before accepting changes. Earlier text stays here
     after removal. Lessons remain advisory.</p>
   <p class="knowledge-warning" th:unless="${#strings.isEmpty(dreamNotice)}"
      th:text="${dreamNotice}"></p>
   <p class="settings-group" th:if="${reports.isEmpty()}">
-    No dreams recorded yet. Enable Dreaming in board settings and choose a daily window.
+    No dreams recorded yet. Run Dreaming now or choose a daily window in board settings.
   </p>
   <details class="settings-group" th:unless="${reports.isEmpty()}">
     <summary>Development log · Automatically approved changes</summary>

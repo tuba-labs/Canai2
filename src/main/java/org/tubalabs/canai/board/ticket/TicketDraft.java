@@ -86,8 +86,11 @@ public record TicketDraft(
     final Optional<ReleaseCandidate> release = releaseTagSuggestedAt.isEmpty() ? releaseCandidate
         : releaseCandidate.map(fields -> fields.toBuilder().tagName(
             ReleaseCandidate.suggestTag(releaseTagSuggestedAt.orElseThrow(), id)).build());
+    final boolean dream = type == TicketType.DREAMING;
     return new TicketDbo(id, 1, release.map(ReleaseCandidate::title).orElse(title), text, priority,
-        TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, skipDesign,
+        dream ? TicketStatus.RUNNING : TicketStatus.TODO,
+        dream ? Optional.of(TicketStatus.RUNNING.substate().DREAMING) : Optional.empty(),
+        designEngine, implementationEngine, ready, skipDesign,
         aiTests, created, Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix),
         type(), release, maintenance);
   }

@@ -18,6 +18,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.register;
 import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture.registrations;
@@ -68,11 +69,13 @@ import org.tubalabs.canai.app.agent.AgentFixture;
 import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamAgent;
 import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperation;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
@@ -157,6 +160,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
@@ -236,6 +240,8 @@ class BoardTicketEngineTest {
   private BoardPromptManager prompts;
   private BoardTicketQueue queue;
   private BoardTicketWorkflow workflow;
+  private final DreamAgent dreams = mock(DreamAgent.class);
+  private final BoardMcpAccess access = mock(BoardMcpAccess.class);
   private MaintenanceApproval approvals;
   private YoloApproval yolo;
   private MaintenanceOperations operations;
@@ -272,6 +278,7 @@ class BoardTicketEngineTest {
         new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
         ignored -> {});
     final PromptCatalog catalog = new PromptCatalog(List.of(
+        new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING),
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR),
         new PromptDefinition(PromptType.YOLO_PLAN, ReplyKind.YOLO_PLAN),
@@ -297,7 +304,7 @@ class BoardTicketEngineTest {
         .forRequest(eq(ReplyKind.MICRO_IMPLEMENTATION), any(), any());
     prompts = new BoardPromptManager(boards, new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
-    runs = new HarnessRunManager(settings);
+    runs = new HarnessRunManager(settings, Optional.of(access));
     final TicketRunFiles files = new TicketRunFiles(runtime);
     git = mock(GitTicketWorkspace.class);
     sync = mock(GitBranchSync.class);
@@ -334,7 +341,8 @@ class BoardTicketEngineTest {
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
-        new TicketYolo(attempts, yolo, history), new TicketDesign(attempts, history, hooks),
+        new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
+        new TicketDesign(attempts, history, hooks),
         new TicketImplementation(attempts, history, hooks, sources, handoff, knowledge, files),
         new TicketMicroImplementation(attempts, history, hooks, sources, handoff),
         cancellation,
@@ -796,6 +804,37 @@ class BoardTicketEngineTest {
       {"outcome":"completed","summary":"Saved and opened the spreadsheet.",
        "verification":"Checked both rows and the viewer argument."}
       """;
+
+  @Test
+  void runsDreamingThroughTheReadOnlyTicketWorkerAndArchivesTheExchange() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.registerDream(new TicketDraft("Review", "", TicketPriority.LOW,
+        true, ENGINE, ENGINE).toBuilder().type(TicketType.DREAMING).build(), key -> {}).id();
+    final DreamAgent.Review review = mock(DreamAgent.Review.class);
+    when(dreams.open(board, id)).thenReturn(Optional.of(review));
+    when(review.source()).thenReturn(boards.sourceCheckoutDirectory(board));
+    when(review.render()).thenReturn(prompts.forBoard(board).render(PromptType.DREAMING,
+        new PromptInput.Dream("Pinned evidence")));
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    when(access.connect(eq(board), any())).thenReturn(Optional.of(mock(McpConnection.class)));
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.access()).isEqualTo(Access.READ_ONLY);
+      assertThat(request.prompt()).contains("Pinned evidence");
+      return completed("""
+          {"examined":"Testing","checked":[],"tickets":[],"findings":[]}
+          """);
+    });
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.metadata(id).branchName()).isEmpty();
+    assertThat(store.prompts().history(id)).singleElement().satisfies(exchange -> {
+      assertThat(exchange.request().type()).isEqualTo(PromptType.DREAMING);
+      assertThat(exchange.response().orElseThrow().successfullyCalled()).isTrue();
+    });
+    verify(review).record(any());
+    verifyNoInteractions(git);
+  }
 
   @Test
   void yoloPlansExecutesAndDeletesOnLocalAcceptance(@TempDir Path local) throws IOException {
