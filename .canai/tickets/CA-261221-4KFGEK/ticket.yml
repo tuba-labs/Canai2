@@ -1,9 +1,8 @@
 id: "CA-261221-4KFGEK"
-version: 3
+version: 6
 title: "Offer a reviewed recovery ticket whenever an error blocks a ticket"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -15,6 +14,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-21T01:55:07.4118459Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

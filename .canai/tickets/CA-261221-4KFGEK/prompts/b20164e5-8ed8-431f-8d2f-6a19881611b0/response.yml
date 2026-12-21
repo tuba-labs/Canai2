@@ -1,0 +1,20 @@
+ticketId: "CA-261221-4KFGEK"
+id: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+successfullyCalled: true
+timestamp: "2026-12-21T02:50:48.5523974Z"
+tokenUse:
+  inputTokens: 27467260
+  cachedInputTokens: 27229905
+  outputTokens: 42314
+sessionId: "01a2964f-6795-7243-9048-d136421a1f1c"
+timing:
+  elapsedMs: 3332751
+  testMs: 1488533
+  commandMs: 32898
+  modelMs: 1212988
+  resourceWaitMs: 533727
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "14.48336200"

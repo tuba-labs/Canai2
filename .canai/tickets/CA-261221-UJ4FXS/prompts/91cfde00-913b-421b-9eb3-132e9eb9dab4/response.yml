@@ -1,0 +1,20 @@
+ticketId: "CA-261221-UJ4FXS"
+id: "91cfde00-913b-421b-9eb3-132e9eb9dab4"
+successfullyCalled: true
+timestamp: "2026-12-21T02:53:45.9506105Z"
+tokenUse:
+  inputTokens: 1241644
+  cachedInputTokens: 1196188
+  outputTokens: 2771
+sessionId: "01a2967b-18a2-79c2-a319-812437a8521d"
+timing:
+  elapsedMs: 646885
+  testMs: 548319
+  commandMs: 1886
+  modelMs: 85062
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.95296320"

@@ -1,10 +1,9 @@
 id: "CA-261220-2D4XFZ"
-version: 5
+version: 6
 title: "Recover board updates and investigation conversations safely after temporary\
   \ network interruptions"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "MERGING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T23:24:26.1242855Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

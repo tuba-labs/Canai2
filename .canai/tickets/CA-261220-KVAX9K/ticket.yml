@@ -1,10 +1,9 @@
 id: "CA-261220-KVAX9K"
-version: 5
+version: 8
 title: "Keep blog publishing and notification delivery running while a restart is\
   \ pending"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T22:46:08.0541281Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

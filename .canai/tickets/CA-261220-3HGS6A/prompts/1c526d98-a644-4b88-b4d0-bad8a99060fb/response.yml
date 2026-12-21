@@ -1,0 +1,20 @@
+ticketId: "CA-261220-3HGS6A"
+id: "1c526d98-a644-4b88-b4d0-bad8a99060fb"
+successfullyCalled: true
+timestamp: "2026-12-21T03:07:46.0153731Z"
+tokenUse:
+  inputTokens: 22780852
+  cachedInputTokens: 22551624
+  outputTokens: 42262
+sessionId: "01a29668-f4fd-7ce3-8950-afa6d3d7f148"
+timing:
+  elapsedMs: 2675717
+  testMs: 1006420
+  commandMs: 57798
+  modelMs: 1450216
+  resourceWaitMs: 45075
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "12.54495360"

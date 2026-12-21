@@ -1,0 +1,14 @@
+ticketId: "CA-261221-4KFGEK"
+id: "937808b2-16fc-3943-bf75-773898543441"
+source: "653292d368d062aee51ab22cb61a5762bb0139e4"
+inputs:
+  sourceBranch: "canai/CA-261221-4KFGEK"
+  source: "653292d368d062aee51ab22cb61a5762bb0139e4"
+  targetBranch: "test"
+  target: "ffd166a146be032a8bbf4cc5a7de630c4ff1ab21"
+verified: "451c3bf235382bff5b55933d66d74ade02f8ea92"
+knowledgeExchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+reportExchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+implementation:
+  exchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+  source: "653292d368d062aee51ab22cb61a5762bb0139e4"

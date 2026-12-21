@@ -1,0 +1,14 @@
+ticketId: "CA-261220-AHL8FQ"
+id: "a6986a26-a74c-3500-abe9-cf0aab478be1"
+source: "278e57ec26dce3ccceed4e8b9fe67615dff005f5"
+inputs:
+  sourceBranch: "canai/CA-261220-AHL8FQ"
+  source: "278e57ec26dce3ccceed4e8b9fe67615dff005f5"
+  targetBranch: "test"
+  target: "98c5e25bfeebc1b448d4b843f1725c7ef29aa953"
+verified: "ffd166a146be032a8bbf4cc5a7de630c4ff1ab21"
+knowledgeExchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"
+reportExchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"
+implementation:
+  exchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"
+  source: "278e57ec26dce3ccceed4e8b9fe67615dff005f5"

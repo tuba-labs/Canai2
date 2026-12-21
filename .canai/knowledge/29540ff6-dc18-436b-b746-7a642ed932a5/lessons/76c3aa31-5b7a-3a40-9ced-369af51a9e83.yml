@@ -1,0 +1,15 @@
+entryId: "76c3aa31-5b7a-3a40-9ced-369af51a9e83"
+summary: "Retire stale investigation subscriptions before applying recovery snapshots."
+content: "An investigation snapshot GET can finish ahead of queued stream messages\
+  \ or a SharedWorker’s cached transcript. Retire the previous port and outstanding\
+  \ polls before recovery, ignore their late results and rejoin the shared stream\
+  \ without replaying its older cache. Test a delayed old poll completing after the\
+  \ recovery snapshot and a fresh subscription joining while another tab still owns\
+  \ the original stream."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-2D4XFZ"
+  exchange: "29540ff6-dc18-436b-b746-7a642ed932a5"
+  source: "72fb6402c0819ac5df5ebc1c438f6f33c85b5fa0"
+revision: "29540ff6-dc18-436b-b746-7a642ed932a5"

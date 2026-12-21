@@ -1,0 +1,20 @@
+ticketId: "CA-261220-AHL8FQ"
+id: "ae9faac3-4e34-441b-a6e8-133fed84c872"
+successfullyCalled: true
+timestamp: "2026-12-21T02:58:32.1799887Z"
+tokenUse:
+  inputTokens: 818627
+  cachedInputTokens: 787912
+  outputTokens: 2165
+sessionId: "01a29685-6dd0-7703-b446-7318c3d632eb"
+timing:
+  elapsedMs: 255866
+  testMs: 159204
+  commandMs: 4170
+  modelMs: 81132
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.64748480"

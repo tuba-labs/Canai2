@@ -1,0 +1,20 @@
+id: "6b65bf60-63d5-3b4e-b15d-bb0d2f681431"
+sequence: 32
+ticket: "CA-261220-KVAX9K"
+proposal: !<create>
+  filename: "46fd012d-88f4-3c73-88ec-856c69a9de7f.md"
+  categories:
+  - "workflow"
+  content: "Restart preparation can last as long as the active tickets. During that\
+    \ interval, the current owner continues publishing consented blog updates and\
+    \ dispatching eligible notifications, including independent Send test requests.\
+    \ Final handover closes admission, waits for active operations to persist their\
+    \ results and leaves pending retries to the next owner. A replacement or restored\
+    \ owner resumes outstanding work without repeating confirmed deliveries."
+origin:
+  ticketId: "CA-261220-KVAX9K"
+  exchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+  source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"
+summary: "Keep publishing and notification delivery available until final restart\
+  \ handover."
+entryId: "4c66aab1-99f5-334f-b777-0792401e61bc"

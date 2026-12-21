@@ -1,0 +1,22 @@
+id: "6c51aab1-fff4-3c95-b1ea-bcd73cc4f3cb"
+sequence: 28
+ticket: "CA-261220-2D4XFZ"
+proposal: !<create>
+  filename: "ca70b5fd-f968-310d-ac91-a0a4d6697baf.md"
+  categories:
+  - "workflow"
+  content: "Keep the last confirmed board visible during connectivity interruptions.\
+    \ Require consecutive failed background checks before declaring Canai offline,\
+    \ continue bounded board reads and respect confirmed restart restrictions immediately.\
+    \ On investigation recovery or revision conflict, retrieve the authoritative conversation\
+    \ while retaining unsent text, attachments and applicable review edits. Distinguish\
+    \ rejected requests, running work and unconfirmed delivery. Never automatically\
+    \ replay an uncertain write. Require the user to review the recovered result before\
+    \ submitting again."
+origin:
+  ticketId: "CA-261220-2D4XFZ"
+  exchange: "29540ff6-dc18-436b-b746-7a642ed932a5"
+  source: "72fb6402c0819ac5df5ebc1c438f6f33c85b5fa0"
+summary: "Recover connectivity through safe reads and require explicit review of uncertain\
+  \ submissions."
+entryId: "b9e25bdd-d770-33b1-b835-a3b0c648a041"

@@ -1,0 +1,20 @@
+ticketId: "CA-261220-KVAX9K"
+id: "68e3b6ab-83ae-4b82-a3e4-ea4786bde920"
+successfullyCalled: true
+timestamp: "2026-12-21T03:17:30.2405117Z"
+tokenUse:
+  inputTokens: 1238972
+  cachedInputTokens: 1199055
+  outputTokens: 2158
+sessionId: "01a29693-1093-73d0-82fe-7b4f27a5ad8a"
+timing:
+  elapsedMs: 500281
+  testMs: 416236
+  commandMs: 1269
+  modelMs: 71941
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.88527800"

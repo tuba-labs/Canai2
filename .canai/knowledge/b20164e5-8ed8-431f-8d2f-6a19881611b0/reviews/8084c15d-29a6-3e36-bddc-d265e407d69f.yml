@@ -1,0 +1,21 @@
+id: "8084c15d-29a6-3e36-bddc-d265e407d69f"
+sequence: 31
+ticket: "CA-261221-4KFGEK"
+proposal: !<create>
+  filename: "3a5fecb3-b09f-3295-8e80-507b477aa2c8.md"
+  categories:
+  - "workflow"
+  content: "Bind each recovery proposal to the original failed attempt and show existing\
+    \ recovery work before allowing another registration. Maintenance recovery requires\
+    \ verified execution and human acceptance. Implementation recovery requires a\
+    \ verified testing checkpoint and passing current human tests. Before retrying,\
+    \ the operator must confirm that the cause is resolved in the affected environment,\
+    \ including any required deployment or restart. Completed investigation alone\
+    \ does not establish resolution. Never resume the original operation automatically."
+origin:
+  ticketId: "CA-261221-4KFGEK"
+  exchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+  source: "653292d368d062aee51ab22cb61a5762bb0139e4"
+summary: "Keep failed tickets paused while separately registered recovery work is\
+  \ verified."
+entryId: "da771ff5-aeea-3681-ae8b-c130d48f303e"

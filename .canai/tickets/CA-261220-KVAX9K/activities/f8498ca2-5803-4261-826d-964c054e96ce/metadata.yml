@@ -1,0 +1,10 @@
+ticketId: "CA-261220-KVAX9K"
+id: "f8498ca2-5803-4261-826d-964c054e96ce"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+interval:
+  startMs: 1084092
+  endMs: 1092450
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

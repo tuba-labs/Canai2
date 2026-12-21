@@ -1,0 +1,10 @@
+ticketId: "CA-261221-4KFGEK"
+id: "ba2167da-68d1-4823-9792-6b811ce7945d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"
+interval:
+  startMs: 2211586
+  endMs: 2216046
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

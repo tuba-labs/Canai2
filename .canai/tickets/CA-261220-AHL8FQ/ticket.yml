@@ -1,10 +1,9 @@
 id: "CA-261220-AHL8FQ"
-version: 3
+version: 6
 title: "Introduce AI Dreaming for scheduled knowledge maintenance and learning across\
   \ tickets"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ suggestedImplementationEngine:
 ready: false
 skipDesign: true
 created: "2026-12-20T20:41:41.1617733Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

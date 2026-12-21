@@ -1,0 +1,10 @@
+ticketId: "CA-261220-AHL8FQ"
+id: "f41c95bd-6688-4bb6-9eaa-46ff7fe89af0"
+iteration: 1
+stage: "MERGE"
+exchange: "ae9faac3-4e34-441b-a6e8-133fed84c872"
+interval:
+  startMs: 249488
+  endMs: 255866
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

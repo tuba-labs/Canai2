@@ -1,0 +1,14 @@
+ticketId: "CA-261220-U2KSJF"
+id: "7ef1d2c9-d23a-3254-90c0-61f1d870560e"
+source: "f0e06a902b9c0e43e3a60fa2c304d8a15c33b725"
+inputs:
+  sourceBranch: "canai/CA-261220-U2KSJF"
+  source: "f0e06a902b9c0e43e3a60fa2c304d8a15c33b725"
+  targetBranch: "test"
+  target: "b162038ac2fe6e7a676ab5aa3e3f9451cde688c9"
+reworkExchange: "90f84e30-0ae5-4d35-b1da-1ff2b2cc821f"
+knowledgeExchange: "05c53295-3742-49e8-bc2e-7db22e46c152"
+reportExchange: "05c53295-3742-49e8-bc2e-7db22e46c152"
+implementation:
+  exchange: "05c53295-3742-49e8-bc2e-7db22e46c152"
+  source: "f0e06a902b9c0e43e3a60fa2c304d8a15c33b725"

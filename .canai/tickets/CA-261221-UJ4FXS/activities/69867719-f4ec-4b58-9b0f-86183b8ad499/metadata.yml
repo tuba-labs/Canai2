@@ -1,0 +1,10 @@
+ticketId: "CA-261221-UJ4FXS"
+id: "69867719-f4ec-4b58-9b0f-86183b8ad499"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "edc9d87f-f05b-42a5-a66c-c7824c789ab2"
+interval:
+  startMs: 688659
+  endMs: 709527
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

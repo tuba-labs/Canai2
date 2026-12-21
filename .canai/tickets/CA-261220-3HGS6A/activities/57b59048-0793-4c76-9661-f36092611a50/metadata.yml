@@ -1,0 +1,10 @@
+ticketId: "CA-261220-3HGS6A"
+id: "57b59048-0793-4c76-9661-f36092611a50"
+iteration: 1
+stage: "MERGE"
+exchange: "71e7a1c2-7754-4fce-8793-ccd1bcb0c072"
+interval:
+  startMs: 191030
+  endMs: 216284
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

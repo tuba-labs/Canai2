@@ -1,0 +1,19 @@
+id: "4c7bd8b2-319c-3c18-b6d3-954f5430e14a"
+sequence: 30
+ticket: "CA-261220-AHL8FQ"
+proposal: !<create>
+  filename: "1b6a2e17-2ce2-3a53-80e7-fe73e562a308.md"
+  categories:
+  - "workflow"
+  content: "Dreaming and automatic approval default to disabled. Even with automatic\
+    \ approval enabled, removing approved Product knowledge, including through consolidation,\
+    \ requires explicit human confirmation. A conflict between approved behaviour\
+    \ and implementation is a possible regression for human investigation. Lessons\
+    \ remain advisory. These safeguards preserve human control over product decisions\
+    \ while allowing routine knowledge maintenance."
+origin:
+  ticketId: "CA-261220-AHL8FQ"
+  exchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"
+  source: "278e57ec26dce3ccceed4e8b9fe67615dff005f5"
+summary: "Protect approved Product knowledge during automatic Dreaming reviews."
+entryId: "aee0b916-c395-3f41-8c7b-10c9f8939842"

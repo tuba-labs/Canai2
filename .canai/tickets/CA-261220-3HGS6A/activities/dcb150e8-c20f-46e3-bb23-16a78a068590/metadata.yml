@@ -1,0 +1,10 @@
+ticketId: "CA-261220-3HGS6A"
+id: "dcb150e8-c20f-46e3-bb23-16a78a068590"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1c526d98-a644-4b88-b4d0-bad8a99060fb"
+interval:
+  startMs: 1504466
+  endMs: 1504838
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,16 @@
+entryId: "99c250ac-8e28-3aed-86e7-3a434ccdecee"
+summary: "Pin both ends of a paged Git evidence range until every batch is recorded."
+content: "For incremental history processing, retain the original lower bound, pinned\
+  \ upper revision and last processed archive path until the final page completes.\
+  \ Recomputing the upper bound between pages can skip newly inserted paths that sort\
+  \ before the cursor. Test with more records than the batch limit, advance the board\
+  \ head between pages and verify that the remaining page still uses the original\
+  \ range. Advance the checkpoint only after recording every finding and completing\
+  \ required application and logging receipts."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261220-AHL8FQ"
+  exchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"
+  source: "278e57ec26dce3ccceed4e8b9fe67615dff005f5"
+revision: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"

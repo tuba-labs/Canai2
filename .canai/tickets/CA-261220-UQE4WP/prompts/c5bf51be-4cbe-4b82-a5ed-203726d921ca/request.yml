@@ -1,0 +1,9 @@
+ticketId: "CA-261220-UQE4WP"
+id: "c5bf51be-4cbe-4b82-a5ed-203726d921ca"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T03:26:17.2374959Z"

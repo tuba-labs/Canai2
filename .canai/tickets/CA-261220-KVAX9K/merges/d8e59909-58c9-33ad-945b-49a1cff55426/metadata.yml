@@ -1,0 +1,14 @@
+ticketId: "CA-261220-KVAX9K"
+id: "d8e59909-58c9-33ad-945b-49a1cff55426"
+source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"
+inputs:
+  sourceBranch: "canai/CA-261220-KVAX9K"
+  source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"
+  targetBranch: "test"
+  target: "451c3bf235382bff5b55933d66d74ade02f8ea92"
+verified: "b162038ac2fe6e7a676ab5aa3e3f9451cde688c9"
+knowledgeExchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+reportExchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+implementation:
+  exchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+  source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"

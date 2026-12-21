@@ -1,8 +1,9 @@
 id: "CA-261220-UQE4WP"
-version: 3
+version: 4
 title: "Add publication log to tickets"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 created: "2026-12-20T22:39:33.94316Z"
 responseVersion: 0

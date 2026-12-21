@@ -1,0 +1,16 @@
+entryId: "4eafed02-1e2f-36ab-ab50-923f379e0b02"
+summary: "Test event-driven scheduling with real Spring listeners and a controlled\
+  \ executor."
+content: "Canai’s Maven test profiles disable the engine by default, which can silently\
+  \ exclude conditional schedule beans from isolated Spring contexts. Enable canai.engine.enabled\
+  \ explicitly in the fixture, register the actual listeners and leave periodic scheduling\
+  \ disabled. Queue executor submissions for deterministic release. This distinguishes\
+  \ genuine event-triggered processing from polling and allows handover tests to pause\
+  \ between admission, delivery and persistence."
+categories:
+- "test"
+origin:
+  ticketId: "CA-261220-KVAX9K"
+  exchange: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"
+  source: "2658122eb1bc5636ca532f5b5b5ded3f9bcbd1a1"
+revision: "2d6327c2-e405-4e0b-9cc5-7d06a07c0ac9"

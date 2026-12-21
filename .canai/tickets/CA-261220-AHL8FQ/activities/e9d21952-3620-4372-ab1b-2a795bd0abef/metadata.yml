@@ -1,0 +1,10 @@
+ticketId: "CA-261220-AHL8FQ"
+id: "e9d21952-3620-4372-ab1b-2a795bd0abef"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"
+interval:
+  startMs: 3068410
+  endMs: 3189153
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

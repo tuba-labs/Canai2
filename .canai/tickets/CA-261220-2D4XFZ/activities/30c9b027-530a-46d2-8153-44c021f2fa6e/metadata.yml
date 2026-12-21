@@ -1,0 +1,10 @@
+ticketId: "CA-261220-2D4XFZ"
+id: "30c9b027-530a-46d2-8153-44c021f2fa6e"
+iteration: 1
+stage: "MERGE"
+exchange: "48177052-9651-4f22-ac00-74effe471816"
+interval:
+  startMs: 248923
+  endMs: 259912
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"
