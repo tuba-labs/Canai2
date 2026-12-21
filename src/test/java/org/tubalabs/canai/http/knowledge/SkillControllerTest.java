@@ -1,0 +1,155 @@
+package org.tubalabs.canai.http.knowledge;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.integration.git.GitSkills;
+import org.tubalabs.canai.integration.git.GitSkills.Change;
+import org.tubalabs.canai.integration.git.GitSkills.Publication;
+import org.tubalabs.canai.integration.git.GitSkills.Snapshot;
+import org.tubalabs.canai.tools.CanaiDirectory;
+
+@Tag("automated-integration")
+@SpringBootTest
+@AutoConfigureMockMvc
+class SkillControllerTest {
+  private static final String URL = "/r/team/knowledge/skills";
+  private static final String BASE = "a".repeat(40);
+  private static final String TEXT = "---\nname: settings-ui\ndescription: When editing\n---\nGo";
+  @TempDir
+  static Path runtime;
+  @MockitoBean
+  GitSkills git;
+  @MockitoBean
+  GitCheckout checkout;
+  @MockitoBean
+  StartupChecks startup;
+  private final MockHttpSession session = new MockHttpSession();
+  private final String token = FormToken.forSession(session);
+  private Path settings;
+
+  @DynamicPropertySource
+  static void properties(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @BeforeEach
+  void setup() throws IOException {
+    when(startup.ready()).thenReturn(true);
+    final Path board = Files.createDirectories(runtime.resolve("boards/team"));
+    Files.createDirectories(board.resolve("board"));
+    Files.writeString(board.resolve("settings.yml"), "id: team\nname: Team\ngitPath: fixture\n");
+    settings = Files.createDirectories(board.resolve("checkout").resolve(CanaiDirectory.NAME))
+        .resolve("board-settings.yml");
+    Files.writeString(settings, "testingBranch: test\ndeploymentBranch: deploy\n");
+    when(git.read(any())).thenReturn(new Snapshot(BASE, Set.of("ui-design"),
+        Map.of("ui-design", TEXT), List.of()));
+  }
+
+  @Test
+  void opensFromKnowledgeAndUsesOneFormForEmptyAndPopulatedLibraries(@Autowired MockMvc mvc)
+      throws Exception {
+    mvc.perform(get("/r/team/knowledge")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(URL)));
+    mvc.perform(get(URL)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("settings-ui")))
+        .andExpect(content().string(containsString(".agents/skills/ui-design/SKILL.md")))
+        .andExpect(content().string(containsString("id=\"skill-editor\"")));
+    mvc.perform(get(URL).param("directory", "../private")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("existing repository skill")));
+    when(git.read(any())).thenReturn(new Snapshot(BASE, Set.of(), Map.of(), List.of()));
+    mvc.perform(get(URL)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No editable skills yet")));
+    mvc.perform(get(URL).param("create", "true")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"skill-editor\"")));
+    verify(git, never()).publish(any(), any(), any());
+  }
+
+  @Test
+  void bindsConfirmationToSessionAndExactPreviewOnce(@Autowired MockMvc mvc) throws Exception {
+    final String key = preview(mvc);
+    verify(git, never()).publish(any(), any(), any());
+    final MockHttpSession other = new MockHttpSession();
+    mvc.perform(post(URL + "/confirm").session(other).param("confirmation", key)
+        .param("token", FormToken.forSession(other))).andExpect(status().isBadRequest());
+    mvc.perform(post(URL + "/confirm").session(session).param("confirmation", key)
+        .param("token", "wrong")).andExpect(status().isForbidden());
+    final Change change = new Change(BASE, "ui-design", TEXT, TEXT + "\nTest");
+    when(git.publish(any(), eq(change), any())).thenReturn(new Publication("b".repeat(40), true));
+    mvc.perform(confirm(key).param("instructions", "different"))
+        .andExpect(redirectedUrl(URL + "?directory=ui-design"));
+    mvc.perform(confirm(key)).andExpect(status().isBadRequest());
+    verify(git).publish(any(), eq(change), any());
+  }
+
+  @Test
+  void rejectsChangedBranchOrRevisionAndInvalidDrafts(@Autowired MockMvc mvc) throws Exception {
+    final String key = preview(mvc);
+    Files.writeString(settings, "testingBranch: other\n");
+    mvc.perform(confirm(key)).andExpect(status().isConflict())
+        .andExpect(content().string(containsString("testing branch changed")));
+    mvc.perform(review("other", "stale")).andExpect(status().isConflict());
+    mvc.perform(review("other", BASE).param("directory", "../other"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(review("other", BASE)).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("already exists")));
+    verify(git, never()).publish(any(), any(), any());
+  }
+
+  private String preview(MockMvc mvc) throws Exception {
+    final String response = mvc.perform(review("test", BASE).param("directory", "ui-design"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.branch").value("test"))
+        .andExpect(jsonPath("$.path").value(".agents/skills/ui-design/SKILL.md"))
+        .andExpect(jsonPath("$.before").value(TEXT)).andExpect(jsonPath("$.after")
+            .value(TEXT + "\nTest")).andReturn().getResponse().getContentAsString();
+    final String key = new ObjectMapper().readTree(response).get("key").asText();
+    assertThat(key).isNotBlank();
+    return key;
+  }
+
+  private MockHttpServletRequestBuilder review(String branch, String revision) {
+    return post(URL + "/review").session(session).param("token", token)
+        .param("branch", branch).param("revision", revision)
+        .param("skillName", "settings-ui").param("description", "When editing")
+        .param("instructions", "Go\r\nTest");
+  }
+
+  private MockHttpServletRequestBuilder confirm(String key) {
+    return post(URL + "/confirm").session(session).param("token", token)
+        .param("confirmation", key);
+  }
+}

@@ -1,10 +1,7 @@
 package org.tubalabs.canai.integration.git;
 
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
-import static org.tubalabs.canai.integration.git.LocalGitCommand.withIndex;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import org.tubalabs.canai.integration.McpConfigException;
@@ -43,7 +40,8 @@ record McpCommit(Path checkout, String branch) {
     if (pending.isPresent()) {
       return pending.orElseThrow();
     }
-    final String candidate = create(parent, content);
+    final String candidate = new SingleFileCommit(checkout, parent)
+        .create(McpConfigTree.FILE, "100644", content, "Configure Canai MCP for Codex");
     if (!new McpConfigTree(checkout).matches(parent, candidate, content)) {
       throw new McpConfigException("Could not verify the MCP commit. Check the source checkout.");
     }
@@ -55,32 +53,5 @@ record McpCommit(Path checkout, String branch) {
   void clear(String commit) {
     run(checkout, "update-ref", "--no-deref", "-d", ref(), commit)
         .require("Complete MCP publication");
-  }
-
-  private String create(String parent, String content) {
-    try {
-      final Path temp = Files.createTempDirectory("canai-mcp-");
-      final Path file = temp.resolve("config.toml");
-      final Path index = temp.resolve("index");
-      try {
-        Files.writeString(file, content);
-        final String blob = run(checkout, "hash-object", "-w", "--no-filters", file.toString())
-            .require("Write MCP configuration");
-        withIndex(checkout, index, "read-tree", parent).require("Read testing tree");
-        withIndex(checkout, index, "update-index", "--add", "--cacheinfo", "100644", blob,
-            McpConfigTree.FILE).require("Stage MCP configuration");
-        final String tree = withIndex(checkout, index, "write-tree").require("Write MCP tree");
-        return run(checkout, "-c", "user.name=Canai", "-c", "user.email=canai@localhost",
-            "commit-tree", tree, "-p", parent, "-m", "Configure Canai MCP for Codex")
-            .require("Commit MCP configuration");
-      } finally {
-        Files.deleteIfExists(file);
-        Files.deleteIfExists(index);
-        Files.deleteIfExists(temp.resolve("index.lock"));
-        Files.deleteIfExists(temp);
-      }
-    } catch (final IOException e) {
-      throw new GitCheckoutException("Cannot prepare the isolated MCP index.", e);
-    }
   }
 }

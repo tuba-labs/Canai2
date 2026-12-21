@@ -47,7 +47,7 @@ class KnowledgePage {
         return unavailable(page, e);
       }
     }
-    if (!tab.equals("lessons") && !tab.equals("categories") && !tab.equals("merges")) {
+    if (Set.of("entries", "proposals", "history").contains(tab)) {
       try {
         final Queue queue = knowledge.suggestionsForBoard(board).queue();
         page.addObject("pendingCount", queue.size());

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<p th:fragment="error" class="board-form-error" role="alert" th:text="${knowledgeError}"></p>
+<section th:fragment="library" th:with="skillsUrl=@{/r/{id}/knowledge/skills(id=${board.id})}">
+  <div class="knowledge-sections skill-toolbar">
+    <span>Repository skills on <strong th:text="${branch}"></strong></span>
+    <a class="secondary-action" th:if="${selected != null or skill == null}"
+       th:href="@{/r/{id}/knowledge/skills(id=${board.id},create=true)}">New skill</a>
+    <a class="secondary-action" th:unless="${selected != null or skill == null}"
+       th:href="${skillsUrl}">Cancel</a>
+  </div>
+  <p class="knowledge-warning" th:unless="${catalog.unavailable().isEmpty()}">
+    Cannot open <span th:text="${#strings.listJoin(catalog.unavailable(), ', ')}"></span>.
+    Use regular directories and UTF-8 SKILL.md files with a YAML name and description.
+    Check for links or conflicting names.
+  </p>
+  <p class="settings-note" role="status" th:if="${skill == null}">
+    No editable skills yet. Choose New skill to add a reusable procedure under
+    <code>.agents/skills</code> in this repository. Personal and system skills stay private.
+  </p>
+  <div th:class="${catalog.entries().isEmpty() ? null : 'knowledge-library'}">
+    <nav class="knowledge-list" aria-label="Repository skills" th:unless="${catalog.entries().isEmpty()}">
+      <a th:each="entry : ${catalog.entries()}"
+         th:href="@{/r/{id}/knowledge/skills(id=${board.id},directory=${entry.directory()})}"
+         th:attr="aria-current=${entry == selected ? 'page' : null}">
+        <span th:text="${entry.skill().name()}"></span>
+        <small th:if="${entry.skill().name() != entry.directory()}" th:text="|${entry.directory()}/|"></small>
+      </a>
+    </nav>
+    <form th:if="${skill != null}" class="settings-editor knowledge-editor" id="skill-editor"
+          method="post" th:action="@{/r/{id}/knowledge/skills/review(id=${board.id})}">
+      <input type="hidden" name="token" th:value="${token}">
+      <input type="hidden" name="branch" th:value="${branch}">
+      <input type="hidden" name="revision" th:value="${catalog.revision()}">
+      <input type="hidden" name="directory" th:if="${selected != null}" th:value="${selected.directory()}">
+      <h2 th:text="${selected == null ? 'New skill' : 'Edit skill'}"></h2>
+      <p class="settings-note">Use a skill for a repeatable procedure. Keep approved behaviour in
+        Product knowledge, engineering advice in Lessons and category-specific guidance in Category instructions.</p>
+      <div class="settings-row">
+        <label class="settings-label" for="skill-name">Name</label>
+        <div class="settings-control">
+          <input id="skill-name" type="text" name="skillName" required maxlength="64"
+                 aria-describedby="skill-name-help" th:value="${skill.name()}">
+          <p class="settings-note" id="skill-name-help">
+            Use lowercase letters, digits and single hyphens between words.
+            <span th:if="${selected != null}">Renaming keeps
+              <code th:text="|.agents/skills/${selected.directory()}/SKILL.md|"></code> in place.</span>
+            <span th:unless="${selected != null}">This also names the folder under <code>.agents/skills</code>.</span>
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="skill-description">Description</label>
+        <div class="settings-control">
+          <textarea id="skill-description" name="description" rows="2" maxlength="1024" required
+                    aria-describedby="skill-description-help">
+[[${skill.description()}]]</textarea>
+          <p class="settings-note" id="skill-description-help">Explain when to use this skill.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="skill-instructions">Instructions</label>
+        <div class="settings-control">
+          <textarea id="skill-instructions" name="instructions" rows="12" required
+                    aria-describedby="skill-instructions-help">
+[[${skill.instructions()}]]</textarea>
+          <p class="settings-note" id="skill-instructions-help">Write the steps and how to verify the result in Markdown.</p>
+        </div>
+      </div>
+      <p class="board-form-error" role="alert" hidden></p>
+      <div class="settings-actions">
+        <a target="_blank" rel="noopener" th:href="${selected == null} ? ${skillsUrl}
+             : @{/r/{id}/knowledge/skills(id=${board.id},directory=${selected.directory()})}">Open latest in new tab</a>
+        <button class="primary-action" type="submit">Review changes</button>
+      </div>
+    </form>
+  </div>
+  <dialog id="skill-review" aria-labelledby="review-title">
+    <form method="post" th:action="@{/r/{id}/knowledge/skills/confirm(id=${board.id})}">
+      <input type="hidden" name="token" th:value="${token}">
+      <input type="hidden" name="confirmation">
+      <h2 id="review-title">Review skill changes</h2>
+      <p>Commit <code data-path></code> directly to the testing branch <strong data-branch></strong>.</p>
+      <div class="skill-comparison">
+        <section><h3>Current</h3><pre data-before></pre></section>
+        <section><h3>Proposed</h3><pre data-after></pre></section>
+      </div>
+      <div class="settings-actions">
+        <button type="button" class="secondary-action" autofocus>Cancel</button>
+        <button type="submit" class="primary-action">Confirm save</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+</body>
+</html>
