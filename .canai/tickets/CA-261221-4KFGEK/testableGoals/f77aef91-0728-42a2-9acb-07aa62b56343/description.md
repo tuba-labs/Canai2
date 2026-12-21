@@ -1,0 +1,1 @@
+A failed push following a verified merge preserves the verified revision in the draft and distinguishes publication failure from merge failure without claiming an unconfirmed root cause.

@@ -1,0 +1,1 @@
+The user sees the consequences of recovery before registration, including applicable risks to files, shared resources, other tickets and agent usage.

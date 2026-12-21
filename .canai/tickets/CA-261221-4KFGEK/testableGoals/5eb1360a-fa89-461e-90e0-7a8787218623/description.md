@@ -1,0 +1,1 @@
+An unresolved invalid reply, execution error, verification failure, publication failure or cancellation cleanup failure offers Draft recovery ticket alongside applicable existing recovery actions.

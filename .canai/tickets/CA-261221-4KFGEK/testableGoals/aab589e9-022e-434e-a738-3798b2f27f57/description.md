@@ -1,0 +1,1 @@
+Mark ready is initially unchecked even when the board normally marks new tickets ready automatically.
