@@ -1,0 +1,23 @@
+id: "CA-261221-TE5VN2"
+version: 2
+title: "Whipping needs improving"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T14:24:50.6094955Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
