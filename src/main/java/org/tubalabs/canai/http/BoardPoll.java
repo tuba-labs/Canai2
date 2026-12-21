@@ -17,7 +17,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 @SessionScope
 class BoardPoll {
   private static final List<String> OVERVIEW = List.of("creation", "branchProblems", "runningPlacement",
-      "testingBranch", "intellijUrl", "activeRelease", "releaseRunning", "releaseIssues",
+      "testingBranch", "intellijUrl", "activeRelease", "releaseRunning", "releaseReview",
       "releaseMessage", "releaseRecovery", "includedTickets", "investigations",
       "investigationProgress", "investigationError", "appPromptUpdate", "boardPromptUpdate", "ticketDataStale",
       "pendingCount", "deployment");

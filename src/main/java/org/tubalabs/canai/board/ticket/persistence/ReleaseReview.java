@@ -8,6 +8,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -20,23 +21,69 @@ public record ReleaseReview(TicketGitRepoStorage store) {
     }
   }
 
-  public List<Issue> pending() {
-    final List<Issue> issues = new ArrayList<>();
+  public record Result(List<Issue> blockers, List<Issue> warnings) {
+    public Result {
+      blockers = List.copyOf(blockers);
+      warnings = List.copyOf(warnings);
+    }
+
+    public boolean blocked() {
+      return !blockers.isEmpty();
+    }
+  }
+
+  public Result pending() {
+    final List<Issue> blockers = new ArrayList<>();
+    final List<Issue> warnings = new ArrayList<>();
     for (final TicketMetadata ticket : store.tickets().listActive()) {
       if (ticket.type().implementation() && ticket.responseVersion() > 0) {
         try {
-          issue(ticket.id(), Optional.empty()).ifPresent(issues::add);
+          inspect(ticket.id(), Optional.empty(), blockers, warnings);
         } catch (final NoSuchElementException e) {
           // The ticket was deleted after it was listed.
         }
       }
     }
-    return List.copyOf(issues);
+    return new Result(blockers, warnings);
   }
 
-  public List<Issue> blockers(List<ReleaseMemberDbo> members) {
-    return members.stream().flatMap(member ->
-        issue(member.included(), Optional.of(member)).stream()).toList();
+  public Optional<Result> active(TicketMetadata release, List<ReleaseMemberDbo> members) {
+    final TicketSubState step = release.ticketSubState().orElseThrow();
+    if (step != TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE
+        && step != TicketStatus.RUNNING.substate().PREPARATION_FAILED) {
+      return Optional.empty();
+    }
+    if (members.stream().anyMatch(member -> store.historyLoading(member.included()))) {
+      final Issue loading = new Issue(release,
+          "Loading ticket history. Wait for all release members before accepting.");
+      return Optional.of(new Result(List.of(loading), List.of()));
+    }
+    return Optional.of(captured(members));
+  }
+
+  private Result captured(List<ReleaseMemberDbo> members) {
+    final List<Issue> blockers = new ArrayList<>();
+    final List<Issue> warnings = new ArrayList<>();
+    for (final ReleaseMemberDbo member : members) {
+      inspect(member.included(), Optional.of(member), blockers, warnings);
+    }
+    return new Result(blockers, warnings);
+  }
+
+  private void inspect(TicketId id, Optional<ReleaseMemberDbo> member, List<Issue> blockers,
+      List<Issue> warnings) {
+    store.readSnapshot(id, () -> {
+      final TicketMetadata ticket = store.metadata(id);
+      blocker(ticket, member).ifPresent(blockers::add);
+      if (ticket.status() == TicketStatus.TEST) {
+        switch (ManualTestReadiness.check(store, ticket)) {
+          case FAILED -> warnings.add(new Issue(ticket, "Manual testing failed."));
+          case INCOMPLETE -> warnings.add(new Issue(ticket, "Manual testing is incomplete."));
+          case NO_GOALS, PASSED -> { }
+        }
+      }
+      return null;
+    });
   }
 
   public void whenReady(List<ReleaseMemberDbo> members, Runnable action) {
@@ -51,45 +98,34 @@ public record ReleaseReview(TicketGitRepoStorage store) {
       });
       return;
     }
-    blockers(members).stream().findFirst().ifPresent(issue -> {
-      throw new TicketOptimisticLockingException(issue.explanation());
-    });
+    for (final ReleaseMemberDbo member : members) {
+      blocker(store.metadata(member.included()), Optional.of(member)).ifPresent(issue -> {
+        throw new TicketOptimisticLockingException(issue.explanation());
+      });
+    }
     action.run();
   }
 
-  private Optional<Issue> issue(TicketId id, Optional<ReleaseMemberDbo> member) {
-    return store.readConsistently(id, () -> {
-      final TicketMetadata ticket = store.metadata(id);
-      if (ticket.status() != TicketStatus.TEST) {
-        final String reason = ticket.status() == TicketStatus.DONE
-            ? "This ticket was closed after the candidate was built."
-            : store.blocker(id).isPresent() ? "Needs input on changes already in testing."
-                : "Work is still running on changes already in testing.";
-        return Optional.of(new Issue(ticket, reason));
+  private Optional<Issue> blocker(TicketMetadata ticket, Optional<ReleaseMemberDbo> member) {
+    final TicketId id = ticket.id();
+    if (ticket.status() != TicketStatus.TEST) {
+      final String reason = ticket.status() == TicketStatus.DONE
+          ? "This ticket was closed after the candidate was built."
+          : store.blocker(id).isPresent() ? "Needs input on changes already in testing."
+              : "Work is still running on changes already in testing.";
+      return Optional.of(new Issue(ticket, reason));
+    }
+    if (member.isPresent()) {
+      final ReleaseMemberDbo saved = member.orElseThrow();
+      if (ticket.responseVersion() != saved.iteration()
+          || store.tested(id, saved.iteration()).flatMap(TicketMergeDbo::verified)
+              .filter(saved.commit()::equals).isEmpty()) {
+        return Optional.of(new Issue(ticket, "A different revision was tested. Start a new RC."));
       }
-      if (member.isPresent()) {
-        final ReleaseMemberDbo saved = member.orElseThrow();
-        if (ticket.responseVersion() != saved.iteration()
-            || store.tested(id, saved.iteration()).flatMap(TicketMergeDbo::verified)
-                .filter(saved.commit()::equals).isEmpty()) {
-          return Optional.of(new Issue(ticket, "A different revision was tested. Start a new RC."));
-        }
-      }
-      final ManualTestReadiness readiness = ManualTestReadiness.check(store, ticket);
-      if (readiness == ManualTestReadiness.NO_GOALS) {
-        return Optional.of(new Issue(ticket, "Add a testable goal and record its result."));
-      }
-      if (readiness == ManualTestReadiness.FAILED) {
-        return Optional.of(new Issue(ticket,
-            "Manual testing failed. Revert or send back to Codex."));
-      }
-      if (readiness == ManualTestReadiness.INCOMPLETE) {
-        return Optional.of(new Issue(ticket, "Manual testing is incomplete."));
-      }
-      if (!ticket.ready()) {
-        return Optional.of(new Issue(ticket, "Mark this ticket Ready for history."));
-      }
-      return Optional.empty();
-    });
+    }
+    if (!ticket.ready()) {
+      return Optional.of(new Issue(ticket, "Mark this ticket Ready for history."));
+    }
+    return Optional.empty();
   }
 }
