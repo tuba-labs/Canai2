@@ -1,5 +1,7 @@
-Verify the isolated deployment checkout locally. Confirm the fast-forward from the recorded deployment head to commitId. The testing branch may have advanced. No edits, commits, remote access, pushes or tags. Canai owns tagName and its -source tag after human acceptance.
-On success report released with observed full sourceCommit and targetCommit. On mismatch report failure.
+- Verify the isolated deployment checkout fast-forwarded from recorded deployment HEAD to
+  commitId. Testing may have advanced.
+- No edits, commits, remote access, pushes or tags. Canai owns tagName and -source after human approval.
+- Return released with observed full sourceCommit and targetCommit. Fail on mismatch.
 
 ${ticket.releaseCandidate}
 ${interview}

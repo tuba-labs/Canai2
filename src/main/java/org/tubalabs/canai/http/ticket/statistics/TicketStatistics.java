@@ -31,16 +31,12 @@ public record TicketStatistics(List<Row> rows, Row total, long active, String st
                         List<TicketTransitionDbo> changes, WorkflowHistory workflow,
                         List<AgentAttempt> attempts, Optional<UUID> running, OffsetDateTime now) {
     public TicketStatistics summarize(List<TicketRunEstimate> estimates) {
-      final List<WorkflowWindow> windows = WorkflowWindow.from(ticket, events, changes, workflow);
+      final List<WorkflowWindow> windows = WorkflowWindow.from(ticket.metadata(), events, changes,
+          workflow);
       final boolean live = ticket.status() != TicketStatus.DONE;
       final long end = live ? millis(now) : ticket.completed().map(StatisticsRun::millis)
           .orElse(windows.getLast().start());
-      final ElapsedLedger ledger = new ElapsedLedger(runs(estimates), windows.getFirst().start());
-      for (int i = 0; i < windows.size(); i++) {
-        final boolean last = i == windows.size() - 1;
-        ledger.accept(windows.get(i), last ? end : Math.min(end, windows.get(i + 1).start()),
-            last, last && live);
-      }
+      final ElapsedLedger ledger = ElapsedLedger.measure(windows, runs(estimates), end, live);
       final List<Row> rows = ledger.rows();
       final WorkflowWindow current = windows.getLast();
       final boolean untracked = events.isEmpty() && changes.isEmpty()

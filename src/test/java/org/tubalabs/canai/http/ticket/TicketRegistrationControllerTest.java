@@ -1675,6 +1675,99 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void reportsOnlySelectedManualTestsAndRoundsOnce(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("statistics", "Workshop", true);
+    final BoardBaseDbo board = boards.find("statistics").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketId first = pricedTest(store, 1, "Remember export folder");
+    final TicketId second = pricedTest(store, 2, "Keep headings in CSV files");
+    final TicketId third = pricedTest(store, 3, "Preview before printing");
+    final TicketId fourth = pricedTest(store, 4, "Export filtered results");
+    pricedTest(store, 5, "Excluded ticket");
+    all.refresh(board);
+    store.categories().add(first, "Exports", "Tester");
+    store.categories().add(second, "Exports", "Tester");
+    store.categories().add(second, "exports", "Tester");
+    store.categories().add(second, "Formatting", "Tester");
+    store.categories().add(fourth, "Exports", "Tester");
+    final String path = "/r/statistics/";
+    final String action = path + "tickets/statistics";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence("manual-test-menu",
+        "formaction=\"" + action + "\"", "Statistics</button>");
+    final String html = mvc.perform(withToken(post(action), page).param("selected",
+        first + ":1", third + ":1", fourth + ":1", second + ":1", first + ":1"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("Selected tickets", ">4<", "$10.02", "10,016,000",
+        "Active", "10m 0s", "Most expensive", "Export filtered results", "$4.00",
+        "Preview before printing", "$3.00", "Keep headings in CSV files", "$2.00",
+        "Cheapest", "Remember export folder", "$1.00", "Keep headings in CSV files",
+        "Preview before printing", "Tickets by category", "Exports", ">3<", "Formatting", ">1<",
+        "Uncategorized", ">1<", "Usage by ticket", path + "tickets/" + first + "#ticket-statistics",
+        "1m 0s", "1,000,000", "3,000", "1,000", "1,004,000", "$1.00", "Total", "$10.02")
+        .doesNotContain("Excluded ticket", "Private prompt", ">exports<");
+    assertThat(html.substring(html.indexOf("Most expensive"), html.indexOf("Cheapest")))
+        .doesNotContain("Remember export folder");
+    assertThat(html.substring(html.indexOf("Cheapest"), html.indexOf("Tickets by category")))
+        .doesNotContain("Export filtered results");
+    assertThat(store.metadata(first).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  private static TicketId pricedTest(TicketGitRepoStorage store, int minutes, String title)
+      throws IOException {
+    final TicketId id = new TicketId("CA-261220-ABC23" + (minutes + 1));
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketGitRepoStorage start = at(store, 0);
+    final TicketDbo ready = start.tickets().createTicket(new TicketDraft(title, "",
+        TicketPriority.MEDIUM, true, engine, engine, "", Optional.of(id)));
+    final TicketPromptRequestDbo request = start.prompts().create(id, PromptType.IMPLEMENTATION,
+        engine, "Private prompt", Optional.empty());
+    final TokenUsage usage = new TokenUsage(minutes * 1_000_000L + 3000, OptionalLong.of(3000),
+        1000);
+    final TokenCost rates = TokenCost.perMillion(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE);
+    start.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "Reply",
+        request.timestamp().plusMinutes(minutes), Optional.empty(), Optional.of(usage),
+        Optional.empty(), Optional.empty(), Optional.of(new PromptPricing(rates, usage))));
+    at(store, minutes * 60).tickets().saveTicket(ready.toBuilder().ready(false)
+        .status(TicketStatus.TEST).build());
+    return id;
+  }
+
+  @Test
+  void handlesIncompleteUsageAndStaleStatisticsSelections(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("partial", "Partial", true);
+    final BoardBaseDbo board = boards.find("partial").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketId partial = pricedTest(store, 1, "Partial estimate");
+    all.refresh(board);
+    store.prompts().create(partial, PromptType.DESIGN, new EngineChoice("codex", null, null),
+        "No response", Optional.empty());
+    final TicketDbo missing = manualTicket(store, "No usage");
+    final String path = "/r/partial/";
+    final String action = path + "tickets/statistics";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(post(action).param("selected", partial + ":1")).andExpect(status().isForbidden());
+    mvc.perform(withToken(post(action), page)).andExpect(redirectedUrl(path));
+    mvc.perform(withToken(post(action), page).param("selected", "bad:1"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(withToken(post(action), page)
+            .param("selected", partial + ":1", missing.id() + ":1"))
+        .andExpect(status().isOk()).andExpect(content().string(containsString("$1.00 partial")))
+        .andExpect(content().string(containsString("1,004,000 partial")))
+        .andExpect(content().string(containsString("No fully priced tickets")))
+        .andExpect(content().string(containsString("Unavailable")));
+    assertThat(ManualTestResults.read(store, missing.metadata()).passed()).isZero();
+    mvc.perform(withToken(post(action), page)
+            .param("selected", partial + ":1", missing.id() + ":2"))
+        .andExpect(redirectedUrl(path));
+    store.tickets().saveTicket(missing.toBuilder().status(TicketStatus.RUNNING).build());
+    mvc.perform(withToken(post(action), page).param("selected", missing.id() + ":1"))
+        .andExpect(redirectedUrl(path));
+  }
+
+  @Test
   void approvesOnlyCheckedManualTestsAndIgnoresAnEmptySelection(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("approvals", "Approvals", true);

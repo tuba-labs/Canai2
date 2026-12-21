@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setupWhip } from "../../main/resources/static/board-whip.js";
+import { strike } from "../../main/resources/static/whip-strike.js";
 
 globalThis.innerHeight = 800;
+globalThis.matchMedia = () => ({ matches: true });
 globalThis.document = {
   addEventListener(type, handler) { this[type] = handler; },
   querySelector() { return null; },
@@ -26,6 +28,30 @@ function card(boardCard, whipRun, whipId, whip) {
     contains(bubble) { return this.bubble === bubble; }
   };
 }
+
+test("strikes respect reduced motion and stop when their bubble is dismissed", t => {
+  let frame;
+  let overlay;
+  const bubble = {};
+  globalThis.requestAnimationFrame = callback => { frame = callback; };
+  document.body = { append(canvas) { overlay = canvas; } };
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete document.body;
+  });
+  strike(bubble);
+  assert.equal(frame, undefined);
+  t.mock.method(globalThis, "matchMedia", () => ({ matches: false }));
+  t.mock.method(document, "createElement", () => ({
+    setAttribute() {},
+    getContext() { return {}; },
+    remove() { overlay = null; }
+  }));
+  strike(bubble);
+  assert.equal(overlay.className, "whip-strike");
+  frame(performance.now());
+  assert.equal(overlay, null);
+});
 
 test("only fresh reports can speak across card replacement, waits and retries", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
