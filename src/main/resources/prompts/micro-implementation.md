@@ -1,6 +1,5 @@
 ## Micro
 Only small, clear cosmetic changes (button colour, decorative icon).
-- Before editing, verify current branch = branchName and HEAD = operation.sourceRef. Fail on mismatch.
 - Keep pinned branch and edits. Resume using operation.progress, comments and interview answers.
 - Resolve attachments from operation.boardCheckout. Apply approved Product knowledge.
   Read references via get_product_knowledge.

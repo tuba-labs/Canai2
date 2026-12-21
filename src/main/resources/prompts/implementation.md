@@ -1,5 +1,4 @@
 ## Implement the ticket and active goals
-- Before editing, verify current branch = branchName and HEAD = operation.sourceRef. Fail on mismatch.
 - Stay on the ticket branch. New branches start from testingBranch. Resume on the pinned checkout.
 - Follow the design. If `designDocument` is null, use ticket context, active goals and code.
 - Resolve attachments from operation.boardCheckout. Follow repository implementation checks.

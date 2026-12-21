@@ -1,12 +1,11 @@
 ## Resume implementation
-- Before editing, verify current branch = branchName and HEAD = operation.sourceRef. Fail on mismatch.
 - Stay on the ticket branch. Preserve edits. Use saved progress, goals, interview answers and human test feedback.
 - Follow the design. If `designDocument` is null, use ticket context, active goals and code.
 - Resolve attachments from operation.boardCheckout. Follow repository implementation checks.
 - Complete testing publication before success. Human acceptance stays separate.
 
 If operation.targetRef is set, Canai brought in testing for merge repair.
-- Verify MERGE_HEAD matches targetRef or HEAD includes it. Use failure details in operation.reason.
+- Use failure details in operation.reason.
 - Resolve all conflicts preserving both testing and ticket changes. Leave the merge for Canai
   to commit. Never fetch, reset, abort or switch branches.
 - You may fix affected production code, tests and fixtures outside Git's conflicted files.

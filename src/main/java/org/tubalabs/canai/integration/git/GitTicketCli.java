@@ -121,16 +121,17 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   @Override
+  public void verifyImplementation(Path board, Checkout checkout) {
+    final GitPreparedCheckout prepared = new GitPreparedCheckout(board, checkout);
+    prepared.verifyIdentity();
+    prepared.verifyMerge(pending(checkout.directory()));
+  }
+
+  @Override
   public void verifyRepair(Path board, Checkout checkout) {
     final Path directory = checkout.directory();
     final String branch = checkout.branch();
-    if (!checkout.head().equals(verifyBranch(directory, branch))
-        || ref(board, GitRefNames.TICKET_BASES + branch).filter(checkout.base()::equals).isEmpty()
-        || ref(directory, BASE).filter(checkout.base()::equals).isEmpty()) {
-      throw GitFailure.BASE_CHANGED.failure();
-    }
-    LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.base(), checkout.head())
-        .require("Verify the saved base in ticket history");
+    new GitPreparedCheckout(board, checkout).verifyIdentity();
     final Optional<String> pending = ref(directory, "MERGE_HEAD");
     if (checkout.reworkTarget().isEmpty()) {
       if (refreshBlocker(directory).isPresent()) {
@@ -207,9 +208,11 @@ final class GitTicketCli implements GitTicketWorkspace {
   public Optional<String> pending(Path directory) {
     final Optional<String> pending = ref(directory, "MERGE_HEAD");
     if (pending.isPresent()) {
-      final String head = ref(directory, "HEAD").orElseThrow();
-      if (!pending.equals(ref(directory, "refs/canai/rework/" + head))) {
-        throw GitFailure.REWORK_INPUT_CHANGED.failure();
+      final String head = ref(directory, "HEAD")
+          .orElseThrow(GitFailure.REWORK_INPUT_CHANGED::failure);
+      final Optional<String> pinned = ref(directory, "refs/canai/rework/" + head);
+      if (!pending.equals(pinned)) {
+        throw GitFailure.REWORK_PENDING.mismatch(pinned.orElse(null), pending.orElseThrow());
       }
     }
     return pending;
@@ -294,9 +297,11 @@ final class GitTicketCli implements GitTicketWorkspace {
   }
 
   static String verifyBranch(Path directory, String branch) {
-    final String actual = LocalGitCommand.run(directory, "symbolic-ref", "--short", "HEAD")
-        .require("Read the ticket checkout branch");
-    if (!actual.equals(branch)) {
+    final Result actual = LocalGitCommand.run(directory, "symbolic-ref", "--quiet", "HEAD");
+    if (actual.exit() == 1) {
+      throw GitFailure.DETACHED_HEAD.failure();
+    }
+    if (!actual.require("Read the ticket checkout branch").equals("refs/heads/" + branch)) {
       throw GitFailure.WRONG_BRANCH.failure();
     }
     return LocalGitCommand.run(directory, "rev-parse", "--verify", "HEAD")

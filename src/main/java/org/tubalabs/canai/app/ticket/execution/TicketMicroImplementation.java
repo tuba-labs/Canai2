@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -19,7 +18,7 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 @Component
 @RequiredArgsConstructor
 class TicketMicroImplementation {
-  private final TicketStepAttempts attempts;
+  private final TicketWorkspace workspaces;
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final TicketSource sources;
@@ -46,11 +45,8 @@ class TicketMicroImplementation {
         .progress(history.implementationProgress(execution, ticket))
         .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .sourceRef(Optional.of(checkout.head())).build();
-    hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, checkout.directory(), context);
-    TicketExecution.checkInterrupted();
-    final Invocation invocation = new Invocation(PromptType.MICRO_IMPLEMENTATION, context,
-        ticket.suggestedImplementationEngine(), checkout.directory());
-    final Optional<Result> attempt = attempts.obtain(execution, ticket, invocation);
+    final Optional<Result> attempt = workspaces.implement(execution, ticket, board, checkout, entry,
+        PromptType.MICRO_IMPLEMENTATION, context);
     if (attempt.isEmpty()) {
       return Optional.empty();
     }

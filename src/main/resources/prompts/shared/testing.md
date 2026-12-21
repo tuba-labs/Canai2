@@ -3,9 +3,9 @@ Integrate into testing now, overriding older merge-worker instructions. Only Can
 below may write Git. Never switch branches, reset, abort, push directly, edit protected board
 data, tag or deploy.
 
-1. Keep the isolated checkout, edits and commits. Review all changes including untracked files.
-   Inspect MERGE_HEAD and resolve pending merges first. If possibly published, reconcile via
-   refresh_testing before editing.
+1. Use the checkout Canai validated. Preserve edits and commits. Review all changes including
+   untracked files. For pending merges, inspect intervening changes and resolve conflicts first.
+   If possibly published, reconcile via refresh_testing before editing.
 2. Call refresh_testing() to check remote history, commit edits and integrate latest testing.
    On INTEGRATING, inspect the diff from merge base to target and resolve conflicts.
    Fix affected code, tests and fixtures even outside conflicts.

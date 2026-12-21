@@ -8,7 +8,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
@@ -31,7 +30,7 @@ import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 @RequiredArgsConstructor
 @Slf4j
 class TicketImplementation {
-  private final TicketStepAttempts attempts;
+  private final TicketWorkspace workspaces;
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
   private final TicketSource sources;
@@ -42,7 +41,6 @@ class TicketImplementation {
   void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
     final TicketDbo ticket = execution.ticket();
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
-    final Path directory = checkout.directory();
     final Optional<UUID> rework = checkout.reworkTarget().flatMap(target -> execution.store()
         .merges().find(ticket.id(), TicketMergeDbo.key(ticket.id()))
         .flatMap(TicketMergeDbo::reworkExchange));
@@ -62,10 +60,8 @@ class TicketImplementation {
         .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .sourceRef(Optional.of(checkout.head()))
         .build();
-    hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, directory, context);
-    TicketExecution.checkInterrupted();
-    final Optional<Result> result =
-        attempts.obtain(execution, ticket, invocation(ticket, type, context, directory));
+    final Optional<Result> result = workspaces.implement(execution, ticket, board, checkout, entry,
+        type, context);
     if (result.isPresent()) {
       apply(execution, board, checkout, entry, context, result.orElseThrow(), rework);
     }
@@ -128,10 +124,5 @@ class TicketImplementation {
           .reportExchange(work.report().map(report -> exchange)).build();
       return execution.store().beginIntegration(next, merge, images, tests);
     });
-  }
-
-  private static Invocation invocation(TicketDbo ticket, PromptType type, PromptWork work,
-      Path directory) {
-    return new Invocation(type, work, ticket.suggestedImplementationEngine(), directory);
   }
 }
