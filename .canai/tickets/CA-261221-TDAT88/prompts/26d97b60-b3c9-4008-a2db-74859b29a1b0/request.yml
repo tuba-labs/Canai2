@@ -1,0 +1,9 @@
+ticketId: "CA-261221-TDAT88"
+id: "26d97b60-b3c9-4008-a2db-74859b29a1b0"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T01:17:40.70829Z"

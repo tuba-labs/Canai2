@@ -1,0 +1,7 @@
+ticketId: "CA-261221-TDAT88"
+id: "ee7c389b-15ec-4f25-b708-094d50f67c96"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-21T01:17:43.1577689Z"
+contextRevision: "814cb00bc686d5aac8712db6990c8f29fa99efd9"
