@@ -1,0 +1,10 @@
+ticketId: "CA-261221-C7RYYH"
+id: "3bef6e47-c159-4c54-b81e-5a4c2e8714bf"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0b68e574-bd2a-4ed9-ac4b-b011cae16da3"
+interval:
+  startMs: 1352114
+  endMs: 1370873
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

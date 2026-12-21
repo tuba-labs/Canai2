@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TDAT88"
+id: "14dbc7ba-ca49-4f92-9cc8-44a8386837aa"
+iteration: 1
+stage: "MERGE"
+exchange: "ce3a43d5-b0b0-4182-8503-173788398eac"
+interval:
+  startMs: 60810
+  endMs: 68185
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

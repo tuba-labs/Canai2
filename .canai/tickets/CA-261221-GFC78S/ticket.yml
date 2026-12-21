@@ -1,0 +1,23 @@
+id: "CA-261221-GFC78S"
+version: 2
+title: "Consolidate ticket statistics into a single hierarchical table"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-21T09:04:46.1573939Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

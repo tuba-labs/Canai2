@@ -1,0 +1,10 @@
+ticketId: "CA-261221-GAK485"
+id: "29974b79-b16e-487c-9388-164aecf77252"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T09:09:31.598817Z"
+contextRevision: "8a1e60a5eae0c0c932a70693395172a9ca68547a"

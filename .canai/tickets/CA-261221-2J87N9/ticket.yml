@@ -1,5 +1,5 @@
 id: "CA-261221-2J87N9"
-version: 3
+version: 7
 title: "Integrate and publish testing changes during implementation with concurrent\
   \ agents"
 priority: "MEDIUM"
@@ -15,6 +15,7 @@ suggestedImplementationEngine:
     modelName: "gpt-6.3-astra"
 ready: false
 skipDesign: true
+aiTests: false
 created: "2026-12-21T08:05:49.1239795Z"
 responseVersion: 0
 branchName: ""

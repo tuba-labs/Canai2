@@ -1,0 +1,9 @@
+ticketId: "CA-261221-GAK485"
+id: "77acc15e-5bff-4436-9f3f-9c5d78ab8098"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T09:09:28.6262966Z"

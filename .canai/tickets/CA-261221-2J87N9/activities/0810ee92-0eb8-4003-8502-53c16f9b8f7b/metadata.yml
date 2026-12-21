@@ -1,0 +1,10 @@
+ticketId: "CA-261221-2J87N9"
+id: "0810ee92-0eb8-4003-8502-53c16f9b8f7b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2bce0cdf-237d-4f09-a5cc-58d4abbc6872"
+interval:
+  startMs: 920400
+  endMs: 930609
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"

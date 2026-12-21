@@ -1,0 +1,1 @@
+In-progress tickets display meaningful live statistics.

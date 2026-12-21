@@ -1,0 +1,20 @@
+ticketId: "CA-261221-C7RYYH"
+id: "0b68e574-bd2a-4ed9-ac4b-b011cae16da3"
+successfullyCalled: true
+timestamp: "2026-12-21T08:21:52.8331341Z"
+tokenUse:
+  inputTokens: 26640739
+  cachedInputTokens: 26412919
+  outputTokens: 29120
+sessionId: "01a2978d-c958-7f91-b891-c11c1c76f5e9"
+timing:
+  elapsedMs: 2331648
+  testMs: 1185912
+  commandMs: 120018
+  modelMs: 957657
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "13.55252760"

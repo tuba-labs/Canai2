@@ -1,0 +1,10 @@
+ticketId: "CA-261221-C7RYYH"
+id: "ecc155f9-1c24-4934-852b-7274bf4f0c7a"
+iteration: 1
+stage: "MERGE"
+exchange: "7538261a-05dd-4173-8c89-d8d4c5b72cfc"
+interval:
+  startMs: 208353
+  endMs: 218776
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

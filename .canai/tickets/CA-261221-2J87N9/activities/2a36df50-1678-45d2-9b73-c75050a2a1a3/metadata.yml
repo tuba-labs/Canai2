@@ -1,0 +1,10 @@
+ticketId: "CA-261221-2J87N9"
+id: "2a36df50-1678-45d2-9b73-c75050a2a1a3"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2bce0cdf-237d-4f09-a5cc-58d4abbc6872"
+interval:
+  startMs: 1173729
+  endMs: 1243320
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

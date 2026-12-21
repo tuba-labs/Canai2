@@ -1,0 +1,20 @@
+entryId: "37df4fdf-2484-36e5-bd38-f782c1f4efdc"
+summary: "Distinguish newly queued workflow steps from earlier exchanges when timestamps\
+  \ coincide."
+content: "A fixed or coarse clock can give a new workflow transition the same timestamp\
+  \ as an earlier exchange for that step. Check readiness and the transition's ticket\
+  \ version before reusing saved replies. Since startWork consumes readiness atomically\
+  \ with the first exchange, a ready ticket at its transition version has no current\
+  \ attempt.\n\nHuman review can advance the ticket version after entering a merge\
+  \ step but before its first exchange. When scanning merge history backwards, stop\
+  \ at the latest implementation exchange. Apply the same boundary to blocker discovery\
+  \ and saved reply recovery. Exercise a failed merge, corrected implementation and\
+  \ separate human confirmations under a fixed clock to verify that an earlier reply\
+  \ cannot be reused."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-C7RYYH"
+  exchange: "0b68e574-bd2a-4ed9-ac4b-b011cae16da3"
+  source: "0cc1bb7d47cbbc6342c2ab5637178535ddf66c85"
+revision: "0b68e574-bd2a-4ed9-ac4b-b011cae16da3"
