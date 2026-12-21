@@ -7,7 +7,7 @@ explain what remains and the next safe step. Never include credentials, logs or 
 Normal implementation retries retain their ticket checkout and reconcile testing through Canai.
 CHECKOUT reopens the ticket workspace and can restore a missing base from its saved pin.
 EXECUTION checks that the failed engine responds and the ticket checkout is still valid.
-MERGE applies only to legacy recovery and recreates a missing, isolated merge checkout at its saved source and testing commits.
+MERGE recreates a missing, isolated merge checkout at its saved source and testing commits for older tickets or a human-confirmed merge after failed AI tests.
 For these operations, return an empty replacements array.
 
 BUILD uses the unpublished ticket combined with testing. Propose minimal exact text

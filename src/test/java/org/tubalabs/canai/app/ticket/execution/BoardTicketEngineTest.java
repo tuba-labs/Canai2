@@ -65,6 +65,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentFixture;
+import org.tubalabs.canai.app.agent.AgentJson;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -121,6 +122,7 @@ import org.tubalabs.canai.board.ticket.evidence.TicketQueries;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.AiTestReview;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
@@ -133,6 +135,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryFailure;
+import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo.Choice;
@@ -356,13 +360,24 @@ class BoardTicketEngineTest {
   }
 
   private String refresh(UUID exchange) {
-    return testing.invoke(board, exchange, Optional.empty(), Optional.empty(), List.of())
+    return testing.invoke(board, exchange, Optional.empty(), Optional.empty(), List.of(), List.of())
         .orElseThrow();
   }
 
   private String publish(UUID exchange, String source, String target, List<String> files) {
-    return testing.invoke(board, exchange, Optional.of(source), Optional.of(target), files)
-        .orElseThrow();
+    return testing.invoke(board, exchange, Optional.of(source), Optional.of(target), files,
+        List.of()).orElseThrow();
+  }
+
+  private HarnessRun publishGoals(HarnessRequest request, String result) {
+    final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+    assertThat(request.prompt()).contains("implementation-v11", "stop before publish_testing");
+    assertThat(refresh(exchange)).isEqualTo("READY source=" + SOURCE + " target=" + BASE);
+    assertThat(publish(exchange, SOURCE, BASE, List.of())).startsWith("REVIEW_REQUIRED");
+    final List<?> goals = List.of(AgentJson.decode(result, JsonNode.class));
+    assertThat(testing.invoke(board, exchange, Optional.of(SOURCE), Optional.of(BASE),
+        List.of(), goals)).contains("PUBLISHED " + HEAD);
+    return completed(published(withGoals(result), HEAD));
   }
 
   private static String published(String reply, String head) {
@@ -398,7 +413,7 @@ class BoardTicketEngineTest {
     assertThat(store.history().transitions(id)).hasSize(3);
     assertThat(store.prompts().history(id)).hasSize(1);
     assertThat(testing.invoke(board, tested.implementation().orElseThrow().exchange(),
-        Optional.empty(), Optional.empty(), List.of())).isEmpty();
+        Optional.empty(), Optional.empty(), List.of(), List.of())).isEmpty();
     verify(harness).start(any());
     verify(merges).publish(any(), any(), any(), eq(HEAD));
     verify(merges).confirm(any(), any(), any(), eq(HEAD));
@@ -1679,6 +1694,263 @@ class BoardTicketEngineTest {
     assertThat(store.prompts().history(running.id())).hasSize(3);
     assertThatThrownBy(() -> store.leases().check(previous))
         .isInstanceOf(TicketOptimisticLockingException.class);
+  }
+
+  @Test
+  void failedGoalsPauseUntilRevisionSpecificConfirmation() throws IOException {
+    currentContracts();
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .suggestedMergeEngine(Optional.of(new EngineChoice("codex", new AIModel("revert"),
+            AIEffort.LOW))).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      final JsonNode failed = AgentJson.decode(failedGoal(goal), JsonNode.class)
+          .at("/goalResults/0");
+      assertThat(testing.invoke(board, exchange, Optional.of(SOURCE), Optional.of(BASE),
+          List.of(), List.of(failed)).orElseThrow()).startsWith("REVIEW_REQUIRED");
+      return completed(failedGoal(goal));
+    }).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.choice()).isEqualTo(ENGINE);
+      assertThat(request.prompt()).contains("invalidatedGoals", "Reset cache");
+      return completed(mergedGoals(""));
+    });
+    run(next(""));
+    verify(merges, never()).publish(any(), any(), any(), any());
+    verify(merges, never()).integrated(any(), any());
+    assertThat(store.tested(id, 1)).isEmpty();
+    final AiTestReview review = review(store, id, "");
+    assertThat(store.prompts().history(id)).hasSize(1);
+    assertThat(store.metadata(id).ready()).isFalse();
+    assertThat(store.blocker(id).orElseThrow().kind()).isEqualTo(TicketBlocker.Kind.AI_TESTS);
+    assertThat(store.display().aiTests().history(id).getFirst().comment()).contains("Reset cache");
+    assertThat(queue.scan(settings.loadScheduling(), Instant.now(), key -> false)).isEmpty();
+    assertThatThrownBy(() -> store.confirmManualTest(id, review, false))
+        .isInstanceOf(IllegalArgumentException.class);
+    final AiTestReview stale = new AiTestReview(review.version(), review.childrenRevision(),
+        review.exchange(), HEAD, "Reviewer", "");
+    assertThatThrownBy(() -> store.confirmManualTest(id, stale, true))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    store.confirmManualTest(id, review, true);
+    assertThatThrownBy(() -> store.confirmManualTest(id, review, true))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    run(next(""));
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+    assertThat(store.aiTests().decisions(id).getFirst().source()).isEqualTo(SOURCE);
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    assertThat(store.aiTests().current(store.metadata(id))).hasSize(1);
+    assertThat(ManualTestReadiness.check(store, store.metadata(id)))
+        .isEqualTo(ManualTestReadiness.INCOMPLETE);
+  }
+
+  @Test
+  void replaysSavedGoalEvidenceOnceAfterAnInterruptedHandoff() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final String passed = """
+        {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+        """.formatted(goal);
+    when(harness.start(any())).thenAnswer(call -> publishGoals(call.getArgument(0), passed));
+    doThrow(new AgentException("Worker stopped")).doCallRealMethod().when(hooks)
+        .run(any(), eq(TicketHook.END_IMPLEMENTATION), anyLong(), any(), any());
+    assertThatThrownBy(() -> run(next(""))).isInstanceOf(AgentException.class)
+        .hasMessage("Worker stopped");
+    final TicketGitRepoStorage saved = reopened();
+    assertThat(saved.aiTests().history(id)).hasSize(1);
+    assertThat(saved.tested(id, 1)).isEmpty();
+    final TicketWorkCandidate recovery = TicketWorkOrder.next(queue.scan(settings.loadScheduling(),
+        Instant.now().plusSeconds(301), key -> false), "").orElseThrow();
+    assertThat(recovery.tier()).isEqualTo(Tier.RECOVERY);
+    run(new TicketWorkCandidate(board, saved, saved.metadata(id), recovery.tier(),
+        recovery.cutoff(), recovery.heartbeat()));
+    assertThat(saved.metadata(id).responseVersion()).isOne();
+    assertThat(saved.aiTests().history(id)).hasSize(1);
+    assertThat(saved.aiTests().current(saved.metadata(id))).hasSize(1);
+    assertThat(saved.tested(id, 1).orElseThrow().verified()).contains(HEAD);
+    verify(harness).start(any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    verify(merges).confirm(any(), any(), any(), eq(HEAD));
+    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+  }
+
+  @Test
+  void cancellationAfterFailedGoalsRequiresCleanupAndKeepsEvidence() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    when(harness.supportsRepositoryCleanup()).thenReturn(true);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow()
+        .toBuilder().suggestedWithdrawTicketEngine(Optional.of(ENGINE)).build());
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed("""
+        {"outcome":"canceled","summary":"Clean","revertedCommits":[],
+         "localBranch":"deleted","remoteBranch":"absent"}
+        """));
+    run(next(""));
+    final AiTestReview review = review(store, id, "Drop the region change");
+    store.cancellations().request(id, review.version(), review.exchange(), review.user(),
+        review.comment());
+    assertThat(store.cancellations().current(id).orElseThrow().state()).isEqualTo(State.QUEUED);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.RUNNING);
+    run(next(""));
+    final TicketGitRepoStorage saved = reopened();
+    assertThat(saved.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(saved.aiTests().decisions(id)).singleElement().satisfies(decision -> {
+      assertThat(decision.id()).isEqualTo(review.exchange());
+      assertThat(decision.comment()).isEqualTo(review.comment());
+    });
+    assertThat(saved.aiTests().history(id)).hasSize(1);
+    assertThat(saved.aiTests().current(saved.metadata(id))).isEmpty();
+  }
+
+  @Test
+  void repeatedFailureRequiresANewDecisionEvenAtTheSameSource() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed(failedGoal(goal)));
+    run(next(""));
+    final AiTestReview first = review(store, id, "Also try offline mode");
+    store.reviseImplementation(id, first, new AiTestReview.Revision("Settings",
+        List.of(new TicketGoalEdit(Optional.of(goal), "Verify region"))));
+    run(next(""));
+    final AiTestReview second = review(store, id, "Test manually");
+    assertThat(second.exchange()).isNotEqualTo(first.exchange());
+    assertThat(second.source()).isEqualTo(first.source());
+    assertThatThrownBy(() -> store.confirmManualTest(id, first, true))
+        .isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.aiTests().history(id)).hasSize(2);
+    assertThat(store.aiTests().current(store.metadata(id))).singleElement()
+        .satisfies(item -> assertThat(item.implementation().exchange()).isEqualTo(second.exchange()));
+    assertThat(eligible()).isEmpty();
+  }
+
+  @Test
+  void reviseReassessesEveryGoalAndKeepsPriorEvidence() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final String unable = """
+        {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"No device. Unit checks passed.",
+         "manualCheck":"Open Settings on the device."}
+        """.formatted(goal);
+    when(harness.start(any())).thenReturn(completed(failedGoal(goal)))
+        .thenAnswer(call -> publishGoals(call.getArgument(0), unable));
+    run(next(""));
+    final AiTestReview first = review(store, id, " ");
+    final List<TicketGoalEdit> edits = List.of(new TicketGoalEdit(Optional.of(goal),
+        "Verify region"));
+    assertThatThrownBy(() -> store.reviseImplementation(id, first,
+        new AiTestReview.Revision("Settings", edits))).isInstanceOf(IllegalArgumentException.class);
+    store.reviseImplementation(id, review(store, id, "Use the local device"),
+        new AiTestReview.Revision("Settings on device", edits));
+    assertThat(store.aiTests().current(store.metadata(id))).isEmpty();
+    run(next(""));
+    final List<TicketPromptExchange> calls = store.prompts().history(id);
+    assertThat(calls).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME);
+    assertThat(store.prompts().find(id, calls.get(1).request().id()).orElseThrow().message())
+        .contains("Reset cache", "Use the local device", "Settings on device");
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+    assertThat(store.aiTests().history(id)).hasSize(2);
+    final TicketGitRepoStorage saved = reopened();
+    final TicketMergeDbo tested = saved.tested(id, 1).orElseThrow();
+    assertThat(tested.verified()).contains(HEAD);
+    assertThat(saved.aiTests().current(saved.metadata(id))).singleElement().satisfies(test -> {
+      assertThat(test.comment()).contains("Open Settings on the device");
+      assertThat(test.implementation()).isEqualTo(tested.implementation().orElseThrow());
+      assertThat(test.implementation().exchange()).isEqualTo(calls.get(1).request().id());
+      assertThat(test.testedGoalText()).isEqualTo("Verify region");
+    });
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+  }
+
+  @Test
+  void mergeCanInvalidateIndividualPassedGoalsWithoutHumanApproval() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    // An in-flight implementation from before publication still needs its merge assessment.
+    final Map<UUID, String> original = Map.of(goal, "Verify region");
+    doReturn(SavedImplementation.withGoals(original)).when(contracts)
+        .forGoals(ReplyKind.IMPLEMENTATION, original);
+    final String passed = """
+        {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+        """.formatted(goal);
+    when(harness.start(any())).thenReturn(completed(withGoals(passed)),
+        completed(mergedGoals("\"" + goal + "\"")));
+    run(next(""));
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+    assertThat(store.aiTests().history(id).getFirst().invalidatedAt()).isPresent();
+    assertThat(store.aiTests().current(store.metadata(id))).isEmpty();
+    assertThat(ManualTestReadiness.check(store, store.metadata(id)))
+        .isEqualTo(ManualTestReadiness.INCOMPLETE);
+  }
+
+  @Test
+  void passedEvidenceAloneCannotReleaseAndFailedCorrectionsCannotCancel() throws IOException {
+    currentContracts();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final String passed = """
+        {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+        """.formatted(goal);
+    when(harness.start(any())).thenAnswer(call -> publishGoals(call.getArgument(0), passed))
+        .thenReturn(completed(failedGoal(goal)));
+    run(next(""));
+    assertThat(store.prompts().history(id)).hasSize(1);
+    assertThat(store.tested(id, 1).orElseThrow().verified()).contains(HEAD);
+    assertThat(store.aiTests().current(store.metadata(id))).hasSize(1);
+    assertThat(ManualTestReadiness.check(store, store.metadata(id)))
+        .isEqualTo(ManualTestReadiness.INCOMPLETE);
+    store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Incorrect region");
+    TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
+    assertThat(store.aiTests().current(store.metadata(id))).isEmpty();
+    when(git.publish(any(), any(), anyString())).thenReturn("f".repeat(40));
+    run(next(""));
+    final UUID exchange = store.blocker(id).orElseThrow().reference();
+    assertThat(store.blocker(id).orElseThrow().kind()).isEqualTo(Kind.AI_TESTS);
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    assertThat(store.tested(id, 2)).isEmpty();
+    assertThatThrownBy(() -> store.cancellations().request(id, store.metadata(id).version(),
+        exchange, "Reviewer")).isInstanceOf(TicketOptimisticLockingException.class);
+    assertThat(store.aiTests().history(id)).hasSize(2);
+    assertThat(store.tested(id, 1)).isPresent();
+  }
+
+  private static TicketId aiTicket(TicketGitRepoStorage store) {
+    return store.tickets().createTicket(new TicketDraft("Region", "Settings", TicketPriority.HIGH,
+        true, ENGINE, ENGINE).toBuilder().skipDesign(true).aiTests(true).build()).id();
+  }
+
+  private static AiTestReview review(TicketGitRepoStorage store, TicketId id, String comment)
+      throws IOException {
+    return new AiTestReview(store.metadata(id).version(), store.children(id).revision(),
+        store.blocker(id).orElseThrow().reference(), SOURCE, "Reviewer", comment);
+  }
+
+  private static String failedGoal(UUID goal) {
+    return withGoals("""
+        {"goalId":"%s","verdict":"FAILED","comment":"Still wrong","expected":"Oslo",
+         "observed":"Paris","repairs":"Reset cache and retested"}
+        """.formatted(goal));
+  }
+
+  private static String withGoals(String results) {
+    return EMPTY.replace("\"lessons\":[]", "\"lessons\":[],\"goalResults\":[" + results + "]");
+  }
+
+  private static String mergedGoals(String ids) {
+    return MERGED.replace("\"commits\":[]", "\"commits\":[],\"invalidatedGoals\":[" + ids + "]");
   }
 
   @Test
@@ -3244,6 +3516,41 @@ class BoardTicketEngineTest {
         .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE,
             PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void confirmedReworkCannotReuseAnEarlierMergeOnAFixedClock() throws IOException {
+    final TicketGitRepoStorage store = new TicketGitRepoStorage(tickets.forBoard(board).checkout(),
+        new IdGenerator(), Clock.fixed(Instant.now(), ZoneOffset.UTC),
+        () -> settings.loadTicketDefaults(board));
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Reviewer", "Verify region").id();
+    final String corrected = "d".repeat(40);
+    when(harness.start(any())).thenReturn(completed(failedGoal(goal)), completed(BUILD_CONFLICT),
+        completed(failedGoal(goal)), completed(mergedGoals("")));
+    when(git.publish(any(), any(), anyString())).thenReturn(SOURCE, corrected);
+    prepareRework(BASE);
+    for (final String source : List.of(SOURCE, corrected)) {
+      runFixedClock(store);
+      final AiTestReview review = new AiTestReview(store.metadata(id).version(),
+          store.children(id).revision(), store.blocker(id).orElseThrow().reference(),
+          source, "Tester", "Review manually");
+      store.confirmManualTest(id, review, true);
+      assertThat(store.blocker(id)).isEmpty();
+      runFixedClock(store);
+    }
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE,
+            PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE);
+    assertThat(store.aiTests().decisions(id)).hasSize(2);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  private void runFixedClock(TicketGitRepoStorage store) throws IOException {
+    tickets.refresh(board);
+    final TicketWorkCandidate candidate = next("");
+    run(new TicketWorkCandidate(board, store, candidate.ticket(), candidate.tier(),
+        candidate.cutoff(), candidate.heartbeat()));
   }
 
   @Test

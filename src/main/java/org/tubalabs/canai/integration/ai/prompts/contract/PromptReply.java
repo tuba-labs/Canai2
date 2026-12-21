@@ -137,9 +137,11 @@ public sealed interface PromptReply {
                         List<KnowledgeChange> proposedProductKnowledge,
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals,
-                        Optional<ImplementationReport> report, Optional<String> testingCommit)
+                        Optional<ImplementationReport> report, Optional<String> testingCommit,
+                        List<GoalResult> goalResults)
       implements PromptReply {
     public Implementation {
+      goalResults = goalResults == null ? List.of() : List.copyOf(goalResults);
       if (proposedProductKnowledge != null && summary.isBlank()) {
         throw new IllegalArgumentException("An implementation summary is required.");
       }
@@ -154,9 +156,11 @@ public sealed interface PromptReply {
     }
   }
 
-  record GitChange(String outcome, String summary, List<String> commits) implements PromptReply {
+  record GitChange(String outcome, String summary, List<String> commits,
+                   List<UUID> invalidatedGoals) implements PromptReply {
     public GitChange {
       commits = List.copyOf(commits);
+      invalidatedGoals = invalidatedGoals == null ? List.of() : List.copyOf(invalidatedGoals);
     }
   }
 

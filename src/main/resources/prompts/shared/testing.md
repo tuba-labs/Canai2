@@ -17,7 +17,9 @@ Never change branches, reset, abort, push directly, edit protected board data, t
    on a clean merge. Run focused checks for interactions, changed inputs and conflict resolutions.
    Testing advancing alone never requires a full rerun. Apply Micro's browser-only policy on
    Micro runs. Report reused checks, additional results and remaining gaps.
-4. Call publish_testing with the exact READY source and target hashes and reviewedFiles
+4. Follow any AI test instructions below before publication. If they require human review,
+   stop before publishing and follow their reply format. Otherwise call publish_testing
+   with the exact READY source and target hashes and reviewedFiles
    (the complete reviewed path list for Micro, [] otherwise). ADVANCED means repeat from
    refresh_testing immediately in this invocation. On REVIEW_REQUIRED inspect the diff again.
    After a lost acknowledgement, reconcile with refresh_testing. Either tool may return PUBLISHED

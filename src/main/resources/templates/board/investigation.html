@@ -110,6 +110,8 @@
                       th:checked="${ticketDefaults.markReadyByDefault}"> Mark ready</label>
         <label><input type="checkbox" name="skipDesign"
                       th:checked="${ticketDefaults.skipDesignByDefault}"> Skip design</label>
+        <label><input type="checkbox" name="aiTests"
+                      th:checked="${ticketDefaults.aiTestsByDefault}"> AI tests</label>
         <a class="secondary-action" target="_blank" rel="noopener" data-review>Edit ticket</a>
         <button type="button" class="primary-action" data-register>Register ticket</button>
       </footer>

@@ -77,7 +77,7 @@ public final class InvestigationPromotion {
       final BoardSettingsDbo defaults = tickets.ticketDefaults();
       ordered = new PromotionPlan(turn, number -> PromotionPlan.suggested(turn, number,
           defaults.markReadyByDefault(), defaults.skipDesignByDefault(),
-          turn.proposal(number).dependsOn())).expand(selected);
+          defaults.aiTestsByDefault(), turn.proposal(number).dependsOn())).expand(selected);
       validate(chat, ordered, receipts, targets);
       final List<Item> items = ordered.stream()
           .filter(edit -> !published(receipts.get(edit.number())))
@@ -166,7 +166,8 @@ public final class InvestigationPromotion {
                           List<String> categories, Set<UUID> attachmentIds,
                           @JsonProperty(required = true)
                           @JsonDeserialize(contentUsing = ProposalNumber.class)
-                          List<Integer> dependsOn, boolean ready, boolean skipDesign)
+                          List<Integer> dependsOn, boolean ready, boolean skipDesign,
+                          boolean aiTests)
       implements Review {
     public Selection {
       goals = List.copyOf(goals);

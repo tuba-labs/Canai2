@@ -134,6 +134,11 @@ class BoardMcpDrainTest {
       assertThat(call(mvc, writer.token(), "refresh_testing", Map.of()).toString())
           .contains("RUN_CLOSED");
       assertThat(call(mvc, writer.token(), "publish_testing", Map.of("source", "a".repeat(40),
+          "target", "b".repeat(40), "reviewedFiles", List.of(), "goalResults", List.of(
+              Map.of("goalId", UUID.randomUUID().toString(), "verdict", "PASSED",
+                  "comment", "Opened settings", "observed", "Region visible")))).toString())
+          .contains("RUN_CLOSED");
+      assertThat(call(mvc, writer.token(), "publish_testing", Map.of("source", "a".repeat(40),
           "target", "b".repeat(40), "reviewedFiles", List.of(), "branch", "main"))
           .path("isError").asBoolean()).isTrue();
     }

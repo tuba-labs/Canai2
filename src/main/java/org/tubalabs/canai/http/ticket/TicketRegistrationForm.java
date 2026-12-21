@@ -27,6 +27,7 @@ record TicketRegistrationForm(
     String priority,
     String ready,
     String skipDesign,
+    String aiTests,
     TicketEngineSelection designEngine,
     TicketEngineSelection implementationEngine,
     List<String> categoryIds,
@@ -61,6 +62,7 @@ record TicketRegistrationForm(
     return new TicketRegistrationForm(title, text, "", priority.name(),
         Boolean.toString(defaults.markReadyByDefault()),
         Boolean.toString(defaults.skipDesignByDefault()),
+        defaults.aiTestsByDefault().toString(),
         choices.design().map(TicketEngineSelection::from).orElse(TicketEngineSelection.EMPTY),
         choices.implementation().map(TicketEngineSelection::from)
             .orElse(TicketEngineSelection.EMPTY),
@@ -71,7 +73,7 @@ record TicketRegistrationForm(
       List<TicketId> dependencies) {
     return new TicketRegistrationForm(ticket.title(), ticket.text(),
         TicketBranchName.suffix(ticket), ticket.priority().name(), Boolean.toString(ticket.ready()),
-        Boolean.toString(ticket.skipDesign()),
+        Boolean.toString(ticket.skipDesign()), Boolean.toString(ticket.aiTests()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds,
         dependencies.stream().map(TicketId::value).toList(), null, ticket.type().name(),
@@ -82,7 +84,7 @@ record TicketRegistrationForm(
   static TicketRegistrationForm recovery(RecoveryDraft draft, Choices choices) {
     final TicketRegistrationForm defaults = empty(choices);
     return new TicketRegistrationForm(draft.title(), draft.description(), "",
-        TicketPriority.MEDIUM.name(), "false", "false", defaults.designEngine(),
+        TicketPriority.MEDIUM.name(), "false", "false", defaults.aiTests(), defaults.designEngine(),
         defaults.implementationEngine(), List.of(), List.of(), null, draft.type().name(),
         Maintenance.Scope.READ_ONLY.name(), "");
   }
@@ -110,6 +112,7 @@ record TicketRegistrationForm(
     }
     final boolean markReady = checked(ready, "ready", binding);
     final boolean skip = checked(skipDesign, "skipDesign", binding);
+    final boolean tests = checked(aiTests, "aiTests", binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
     final Optional<EngineChoice> design = "MICRO_IMPLEMENTATION".equals(ticketType)
@@ -122,7 +125,8 @@ record TicketRegistrationForm(
         .type(TicketType.valueOf(ticketType))
         .title(title).text(description).priority(selected.orElseThrow())
         .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
-        .ready(markReady).skipDesign(maintenance.isEmpty() && skip).designEngine(design.orElseThrow())
+        .ready(markReady).skipDesign(maintenance.isEmpty() && skip).aiTests(tests)
+        .designEngine(design.orElseThrow())
         .implementationEngine(implementation.orElseThrow()).build());
   }
 

@@ -97,6 +97,7 @@ class TicketRegistrationController {
   ModelAndView form(@PathVariable("id") String id,
       @ModelAttribute("source") TicketSuggestionSource source,
       @RequestParam Optional<Boolean> ready, @RequestParam Optional<Boolean> skipDesign,
+      @RequestParam Optional<Boolean> aiTests,
       Model model,
       @RequestParam(required = false) String recovery, HttpSession session)
       throws IOException {
@@ -105,7 +106,7 @@ class TicketRegistrationController {
     }
     final BoardBaseDbo board = findBoard(id);
     if (source.present()) {
-      return suggestions.open(board, source, ready, skipDesign, model, session);
+      return suggestions.open(board, source, ready, skipDesign, aiTests, model, session);
     }
     final Choices choices = page.choices(board);
     if (recovery == null) {

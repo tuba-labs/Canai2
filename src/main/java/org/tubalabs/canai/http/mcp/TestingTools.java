@@ -16,9 +16,10 @@ import org.tubalabs.canai.app.ticket.execution.TestingOperations;
 @Component
 record TestingTools(TestingOperations operations) implements BoardToolSet {
   record Call(BoardBaseDbo board, UUID exchange, Optional<String> source,
-              Optional<String> target, List<String> reviewedFiles) {
+              Optional<String> target, List<String> reviewedFiles, List<?> goalResults) {
     Optional<String> execute(TestingOperations operations) {
-      return operations.invoke(board, exchange, source, target, reviewedFiles);
+      return operations.invoke(board, exchange, source, target, reviewedFiles,
+          goalResults == null ? List.of() : goalResults);
     }
   }
 
@@ -34,30 +35,34 @@ record TestingTools(TestingOperations operations) implements BoardToolSet {
         tool("refresh_testing", "Commit reviewed edits and integrate testing into this ticket.",
             Map.of(), execute),
         tool("publish_testing", "Publish the READY source against its exact target. "
-            + "Use [] for reviewedFiles except for Micro.",
+            + "Use [] for reviewedFiles except for Micro. When AI tests are enabled, "
+            + "include the final goalResults array. Never publish with a failed goal.",
             Map.of("source", commit, "target", commit, "reviewedFiles",
-                Map.of("type", "array", "items", Map.of("type", "string"))), execute));
+                Map.of("type", "array", "items", Map.of("type", "string")), "goalResults",
+                Map.of("type", "array", "items", Map.of("type", "object"))), execute));
   }
 
   private static BoardTool tool(String name, String help, Map<String, Object> fields,
       BiFunction<Call, Instant, String> execute) {
+    final List<String> required = fields.keySet().stream()
+        .filter(field -> !field.equals("goalResults")).toList();
     final Tool tool = Tool.builder(name, Map.<String, Object>of("type", "object",
-        "properties", fields, "additionalProperties", false, "required",
-        List.copyOf(fields.keySet())))
+        "properties", fields, "additionalProperties", false, "required", required))
         .description(help).annotations(ToolAnnotations.builder().readOnlyHint(false)
             .destructiveHint(false).idempotentHint(true).openWorldHint(true).build()).build();
     return new BoardTool(tool, BoardTool.Access.IMPLEMENTATION, (context, request) -> {
       final String result = BoardTool.implementation(context).map(scope -> {
         final Map<String, Object> args = request.arguments() == null
             ? Map.of() : request.arguments();
-        if (!args.keySet().equals(fields.keySet())) {
+        if (!fields.keySet().containsAll(args.keySet()) || !args.keySet().containsAll(required)) {
           return "INVALID_INPUT";
         }
         final List<String> reviewed = args.get("reviewedFiles") instanceof List<?> list
             ? list.stream().map(String.class::cast).toList() : List.of();
         return execute.apply(new Call(scope.board(), scope.implementation().orElseThrow(),
             Optional.ofNullable((String) args.get("source")),
-            Optional.ofNullable((String) args.get("target")), reviewed), scope.expires());
+            Optional.ofNullable((String) args.get("target")), reviewed,
+            args.get("goalResults") instanceof List<?> goals ? goals : List.of()), scope.expires());
       }).orElse("NOT_AUTHORIZED");
       return CallToolResult.builder().addTextContent(result).isError(result.startsWith("BLOCKED")
           || result.equals("NOT_AUTHORIZED") || result.equals("INVALID_INPUT")

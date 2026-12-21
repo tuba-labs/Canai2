@@ -16,12 +16,16 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo.Verdict;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
@@ -47,6 +51,7 @@ class TicketImplementation {
         execution.store().reviews().correction(ticket.id());
     final Optional<String> escalation = history.escalation(execution, ticket);
     final boolean resuming = escalation.isPresent() || review.isPresent() || rework.isPresent()
+        || execution.store().aiTests().revisionRequest(ticket.id()).isPresent()
         || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder()
@@ -96,7 +101,15 @@ class TicketImplementation {
           staged, images);
       return;
     }
-    // Recover an implementation reply recorded before in-turn publication.
+    // Failed goals and historical replies have no publication receipt. Never replace an
+    // uncertain publication with a checkpoint eligible for cancellation or another merge.
+    final Optional<String> attempted = TestingSession.active(execution)
+        .flatMap(TicketMergeDbo::verified);
+    if (attempted.isPresent()) {
+      TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED.diagnostic(
+          result.diagnostics(), GitFailure.PRIOR_PUBLICATION_UNCONFIRMED.failure(), attempted));
+      return;
+    }
     final Optional<String> source = sources.publish(execution, board, checkout, result);
     if (source.isEmpty()) {
       return;
@@ -104,13 +117,17 @@ class TicketImplementation {
     hooks.run(execution, TicketHook.END_IMPLEMENTATION, entry, checkout.directory(), context);
     TicketExecution.checkInterrupted();
     execution.owned(() -> {
-      final TicketDbo next = execution.ticket().toBuilder().ready(true)
-          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
       final UUID exchange = result.request().id();
-      final TicketMergeDbo merge = TicketSource.checkpoint(result, source.orElseThrow())
-          .toBuilder().reworkExchange(rework).knowledgeExchange(staged)
+      final TicketMergeDbo checkpoint = TicketSource.checkpoint(result, source.orElseThrow());
+      final ImplementationRevision revision = checkpoint.implementation().orElseThrow();
+      final List<AiTestDbo> tests = ImplementationEvidence.from(result, revision);
+      final boolean failed = tests.stream().anyMatch(test -> test.verdict() == Verdict.FAILED);
+      final TicketDbo next = execution.ticket().toBuilder().ready(!failed)
+          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
+      final TicketMergeDbo merge = checkpoint.toBuilder()
+          .reworkExchange(rework).knowledgeExchange(staged)
           .reportExchange(work.report().map(report -> exchange)).build();
-      return execution.store().beginIntegration(next, merge, images);
+      return execution.store().beginIntegration(next, merge, images, tests);
     });
   }
 

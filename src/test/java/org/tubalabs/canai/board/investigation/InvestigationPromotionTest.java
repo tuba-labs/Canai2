@@ -92,7 +92,7 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
     final TicketDraft fields = draft.toBuilder().ready(true).skipDesign(true)
         .priority(TicketPriority.HIGH).branchSuffix("custom").build();
     final Selection edit = new Selection(1, fields.title(), fields.text(), List.of(),
-        List.of(), Set.of(), List.of(), true, true);
+        List.of(), Set.of(), List.of(), true, true, true);
     final Registration editor = new Registration(edit, fields, List.of(required), List.of(extra),
         rewrite);
     final PromotionDbo receipt = new PromotionDbo(turn, UUID.randomUUID(), 1,
@@ -193,6 +193,6 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
 
   private static Selection selection(int number, List<Integer> links) {
     return new Selection(number, "Title " + number, "Description", List.of(), List.of(),
-        Set.of(), links, false, false);
+        Set.of(), links, false, false, true);
   }
 }

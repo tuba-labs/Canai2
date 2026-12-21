@@ -49,15 +49,21 @@ class TestingHandoff {
         throw GitFailure.CHECKPOINT_CHANGED.failure();
       }
       final UUID exchange = result.request().id();
+      final ImplementationRevision revision = new ImplementationRevision(exchange, refs.source());
       final TicketMergeDbo staged = saved.toBuilder().knowledgeExchange(knowledge)
-          .implementation(Optional.of(new ImplementationRevision(exchange, refs.source())))
+          .implementation(Optional.of(revision))
           .reportExchange(result.reply() instanceof PromptReply.Implementation
               ? Optional.of(exchange) : Optional.empty()).build();
       execution.owned(() -> {
         if (!saved.equals(plan.checked(refs, head))) {
           throw GitFailure.CHECKPOINT_CHANGED.failure();
         }
-        return execution.store().beginIntegration(execution.ticket(), staged, images);
+        // Recovery may replay the same reply after the evidence transaction committed.
+        if (staged.equals(saved)) {
+          return execution.ticket();
+        }
+        return execution.store().beginIntegration(execution.ticket(), staged, images,
+            ImplementationEvidence.from(result, revision));
       });
     } catch (final GitCheckoutException e) {
       TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED

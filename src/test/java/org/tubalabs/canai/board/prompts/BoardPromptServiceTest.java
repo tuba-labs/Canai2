@@ -105,6 +105,34 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void usesTheTicketChoiceForGoalChecksEvenWithOldOverrides() throws IOException {
+    final TicketDbo ticket = create();
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id(), PromptWork.builder()
+        .sourceRef(Optional.of("a".repeat(40))).build());
+    final UUID goal = store.goals().add(ticket.id(), 0, "Tester", "Open ${ticket}").id();
+    final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME);
+    for (final PromptType type : types) {
+      assertThat(prompts.render(type, input).text()).contains("implementation-v10", "testingCommit",
+          "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
+    }
+    store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
+    for (final PromptType type : types) {
+      appTemplates.save(type, "Prior override");
+      final String app = prompts.render(type, input).text();
+      prompts.templates().save(type, "Board override");
+      final String board = prompts.render(type, input).text();
+      assertThat(app).contains("Prior override");
+      assertThat(board).contains("Board override").doesNotContain("Prior override");
+      assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
+          .containsOnlyOnce("## AI tests").contains("implementation-v11", "goalResults",
+              "stop before publish_testing", "testingCommit", "full goalResults array",
+              goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease"));
+    }
+    assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
+  }
+
+  @Test
   void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
     final List<PromptType> writes = List.of(PromptType.MICRO_IMPLEMENTATION,
         PromptType.IMPLEMENTATION,
@@ -140,7 +168,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final String resumed = prompts.render(PromptType.MERGE_RESUME, input).text();
 
     assertThat(List.of(initial, resumed)).allSatisfy(text -> assertThat(text)
-        .contains("operation.implementationVerification", "merge base", "final content",
+        .contains("explicitly confirmed for manual testing after failed AI tests",
+            "operation.implementationVerification", "merge base", "final content",
             "edits after each check", "clean merge with unchanged testing inputs",
             "reuse successful implementation checks without rerunning them",
             "missing, incomplete or inapplicable, run focused checks",

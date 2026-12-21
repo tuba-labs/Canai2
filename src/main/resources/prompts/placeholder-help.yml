@@ -62,7 +62,7 @@ descriptions:
   operation.conflicts: The conflicts reported for the operation.
   operation.reason: The reason supplied for the operation.
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
-  operation.implementationVerification: The implementation exchange, published source revision and verification summary for legacy merge recovery, when available.
+  operation.implementationVerification: The implementation exchange, saved source revision and verification summary for older merges or human-confirmed merges after failed AI tests, when available.
 
 example:
   dreamEvidence: Review the new testing commit and the listed completed tickets.

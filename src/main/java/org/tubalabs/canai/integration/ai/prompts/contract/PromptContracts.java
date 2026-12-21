@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /** Builds self-contained contracts. Dynamic choices belong to a single rendered request. */
@@ -16,14 +17,18 @@ public final class PromptContracts {
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
   private final List<ResponseContract> previousImplementations;
+  private final ReplySchema implementationV9;
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
+    implementationV9 = ReplySchema.read("implementation-v9")
+        .withWorkflowOutcomes(questions, failure);
     previousImplementations = List.of(
-        previousImplementation("implementation-v9", questions, failure),
+        new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v9",
+            implementationV9.json()),
         previousImplementation("implementation-v8", questions, failure),
         previousImplementation("implementation-v7", questions, failure),
         previousImplementation("implementation-v6", questions, failure),
@@ -47,6 +52,10 @@ public final class PromptContracts {
         fixed.put(kind, contract(kind, schema.json()));
       }
     }
+  }
+
+  public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
+    return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
   }
 
   public ResponseContract forFact(int maximum) {
@@ -83,6 +92,22 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    // Publication and goal verification independently used the v10 header.
+    // Match the fixed publication schema before trying the historical v9 + goals shape.
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, fixed.get(kind))) {
+      return fixed.get(kind);
+    }
+    if (GoalContract.present(prompt, kind)) {
+      final Map<UUID, String> goals = GoalContract.goals(prompt, kind);
+      final boolean legacy = kind == ReplyKind.IMPLEMENTATION && GoalContract.legacy(prompt);
+      final ResponseContract contract = legacy
+          ? GoalContract.build(kind, implementationV9.json().deepCopy(), goals)
+          : forGoals(kind, goals);
+      if (!matches(prompt, contract)) {
+        throw new IllegalArgumentException("Saved goal contract has changed.");
+      }
+      return contract;
+    }
     if (kind == ReplyKind.IMPLEMENTATION) {
       for (final ResponseContract previous : previousImplementations) {
         if (matches(prompt, previous)) {

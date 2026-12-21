@@ -153,8 +153,16 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
-    final RenderedPrompt rendered = assemble(template, values.fields(),
-        contracts.forRequest(kind, engines, List.of()));
+    final RenderedPrompt rendered;
+    if (values.tests().isPresent()) {
+      final GoalVerification tests = values.tests().orElseThrow();
+      final ResponseContract contract = contracts.forGoals(kind, tests.goals());
+      final String text = catalog.instructions(type) + "\n\n" + catalog.goalInstructions(kind)
+          + "\n\n" + template.render(values.fields(), replyFormat(contract)) + tests.revision();
+      rendered = new RenderedPrompt(type, text, contract);
+    } else {
+      rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+    }
     return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
         kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
         Optional.of(values.version().revision()));
@@ -180,7 +188,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }
     return new TicketValues(context.values(variables),
-        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version);
+        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
+        GoalVerification.read(store, input, kind));
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
@@ -195,6 +204,6 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
-                              KnowledgeVersion version) {
+                              KnowledgeVersion version, Optional<GoalVerification> tests) {
   }
 }

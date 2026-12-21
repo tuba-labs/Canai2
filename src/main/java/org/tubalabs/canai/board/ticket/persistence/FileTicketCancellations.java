@@ -29,6 +29,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -45,6 +46,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final TicketPromptResponseService responses;
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
   private final TicketRecoveries recoveries;
+  private final AiTests aiTests;
 
   @Override
   public List<TicketCancellationDbo> history(TicketId id) {
@@ -68,7 +70,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   }
 
   @Override
-  public void request(TicketId id, long version, UUID blocker, String user) {
+  public void request(TicketId id, long version, UUID blocker, String user, String comment) {
     board.at(id, dir -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() > 0
@@ -83,8 +85,15 @@ final class FileTicketCancellations implements TicketCancellationService {
       final TicketCancellationDbo queued = new TicketCancellationDbo(id, UUID.randomUUID(),
           Math.incrementExact(version), user, board.now(), ticket.ticketSubState(), State.QUEUED,
           Optional.empty(), "");
-      tickets.saveWithChildren(canceling,
-          (saved, write) -> records.stage(write, queued, Optional.empty()));
+      final Optional<AiReviewDbo> decision = aiTests.blocker(ticket.metadata()).map(item ->
+          new AiReviewDbo(id, blocker, aiTests.revision(id).orElseThrow().source(),
+              AiReviewDbo.Decision.CANCEL, user, board.now(), comment.strip()));
+      tickets.saveWithChildren(canceling, (saved, write) -> {
+        records.stage(write, queued, Optional.empty());
+        if (decision.isPresent()) {
+          aiTests.stage(write, decision.orElseThrow());
+        }
+      });
       return null;
     });
   }

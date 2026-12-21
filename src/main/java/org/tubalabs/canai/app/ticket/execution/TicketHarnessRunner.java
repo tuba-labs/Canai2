@@ -68,7 +68,8 @@ public class TicketHarnessRunner {
     final int iteration = implementation ? execution.ticket().responseVersion() + 1 : 0;
     final Optional<TicketAgentTurn> managed = TicketAgentTurn.managed(execution, request, attempt);
     Optional<String> video = Optional.empty();
-    try (final TestingOperations.Binding ignored = testing.bind(execution, request, attempt)) {
+    try (final TestingOperations.Binding ignored =
+        testing.bind(execution, request, prompt.contract(), attempt)) {
       final PromptReply reply = run(execution.board(), prompt, request, access, workspace,
           (response, failure, intervals) -> {
             execution.record(response, failure.map(reason -> reason.diagnostic(attempt)), intervals);

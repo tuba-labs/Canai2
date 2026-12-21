@@ -436,6 +436,7 @@ class InvestigationControllerTest {
   void showsSuggestionCardsWithBoardRegistrationDefaults(@Autowired MockMvc mvc) throws Exception {
     final String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    assertThat(html).contains("name=\"aiTests\" checked=\"checked\"");
     assertThat(html).contains("id=\"ticket-proposal\"", "class=\"ticket-card\"",
         "aria-haspopup=\"dialog\"", "data-priority=\"MEDIUM\"", "<code></code>",
         "class=\"ticket-category-labels\"", "class=\"ticket-card-footer\"",
@@ -543,7 +544,7 @@ class InvestigationControllerTest {
     params.set("reviewed", "true");
     params.set("prerequisites", "1");
     params.set("reviewOptions", """
-        [{"number":1,"ready":false,"skipDesign":true,"dependsOn":[]}]
+        [{"number":1,"ready":false,"skipDesign":true,"aiTests":true,"dependsOn":[]}]
         """);
     mvc.perform(get(tickets + "/new").session(session).params(params)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Will register first")))
@@ -566,6 +567,7 @@ class InvestigationControllerTest {
     assertThat(saved.getResponse().getRedirectedUrl()).isEqualTo(tickets + "/" + second);
     assertThat(store.metadata(first).ready()).isFalse();
     assertThat(store.metadata(first).skipDesign()).isTrue();
+    assertThat(store.metadata(first).aiTests()).isTrue();
     assertThat(store.attachments().list(first)).hasSize(1);
     assertThat(store.metadata(second).ready()).isTrue();
     assertThat(store.metadata(second).priority()).isEqualTo(TicketPriority.HIGH);
@@ -594,15 +596,15 @@ class InvestigationControllerTest {
     params.set("revision", drafts.revision());
     params.set("proposal", "3");
     params.set("reviewOptions", """
-        [{"number":1,"ready":true,"skipDesign":false,"dependsOn":[]},
-         {"number":2,"ready":false,"skipDesign":true,"dependsOn":[1]}]
+        [{"number":1,"ready":true,"skipDesign":false,"aiTests":true,"dependsOn":[]},
+         {"number":2,"ready":false,"skipDesign":true,"aiTests":true,"dependsOn":[1]}]
         """);
     final MvcResult page = mvc.perform(get(tickets + "/new").session(session).params(params))
         .andExpect(status().isOk()).andReturn();
     assertThat(page.getModelAndView().getModel().get("requiredTickets")).isEqualTo(List.of(1, 2));
     params.set("reviewOptions", page.getModelAndView().getModel().get("reviewOptions").toString());
     final TicketId first = room.promote(drafts.revision(), turn, List.of(new Selection(1,
-        "First", "Build", List.of(), List.of(), Set.of(), List.of(), false, false)), "user")
+        "First", "Build", List.of(), List.of(), Set.of(), List.of(), false, false, true)), "user")
         .getFirst();
     params.set("reviewed", "true");
     params.set("prerequisites", "2");
@@ -641,7 +643,7 @@ class InvestigationControllerTest {
     final String request = """
         {"revision":"%s","turn":"%s","selected":[{"number":%d,"title":"Ticket %d",
          "text":"Edited","goals":[],"categories":[],"attachmentIds":[],
-         "ready":%s,"skipDesign":%s,"dependsOn":%s}]}
+         "ready":%s,"skipDesign":%s,"aiTests":true,"dependsOn":%s}]}
         """;
     final String first = request.formatted(drafts.revision(), turn, 1, 1, false, true, "[]");
     final String second = request.formatted(drafts.revision(), turn, 2, 2, true, false, "[1]");
@@ -736,9 +738,9 @@ class InvestigationControllerTest {
     assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
     final List<Selection> edits = List.of(
         new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(),
-            Set.of(file), List.of(), false, false),
+            Set.of(file), List.of(), false, false, true),
         new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), List.of(1),
-            false, false));
+            false, false, true));
     final UUID turn = drafts.turns().getLast().message().id();
     mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("data-answer-count=\"2\"")));

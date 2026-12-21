@@ -1,4 +1,4 @@
-Legacy merge recovery only. This isolated checkout has no implementation publication tools.
+Recover an older merge or integrate a revision explicitly confirmed for manual testing after failed AI tests. This isolated checkout has no implementation publication tools.
 First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
 
 Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.

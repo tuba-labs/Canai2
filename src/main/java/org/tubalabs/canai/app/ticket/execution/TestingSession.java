@@ -12,6 +12,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitOperationException;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
@@ -21,7 +22,8 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 /** Bound to one live execution. No Git paths, branch names or destinations come from the caller. */
 record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
                       DependencyGate dependencies, GitTicketWorkspace git, Path directory,
-                      PromptType type, AttemptDiagnostics attempt, BoardBranches branches) {
+                      PromptType type, AttemptDiagnostics attempt, BoardBranches branches,
+                      ResponseContract contract) {
   TicketExecution execution() {
     return plan.execution();
   }
@@ -92,8 +94,13 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
         : execution().store().merges().create(ticket.id(), () -> checkpoint));
   }
 
-  String publish(String source, String target, List<String> reviewed) throws IOException {
+  String publish(String source, String target, List<String> reviewed, List<?> goalResults)
+      throws IOException {
     final TicketDbo ticket = current();
+    if (!contract.permitsPublication(goalResults)) {
+      return "REVIEW_REQUIRED Check goalResults against the reply schema. "
+          + "Return unresolved failures for human review without publishing.";
+    }
     final TicketMergeDbo saved = active(execution())
         .orElseThrow(GitFailure.CHECKPOINT_MISSING::failure);
     final MergeRefs refs = saved.inputs().filter(input -> input.source().equals(source)

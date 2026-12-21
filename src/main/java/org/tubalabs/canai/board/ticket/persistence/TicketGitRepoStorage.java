@@ -47,6 +47,7 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
@@ -88,6 +89,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
@@ -143,6 +145,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   @Getter(AccessLevel.NONE)
   private final FileGoals goals;
   private final TicketTestResponseService testResponses;
+  private final AiTests aiTests;
   private final TicketInputService input;
   private final TicketInputQuestionService inputQuestions;
   private final BlockerMessages blockerMessages;
@@ -231,7 +234,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       categories.pin(live.categories.aliases());
     }
     memories = new FileConnectedMemories(board, documents.ticketMemories());
-    goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder());
+    final ChildRecords<AiTestDbo> results = new ChildRecords<>(board, documents.aiTests());
+    goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder(),
+        results);
+    aiTests = new AiTests(results, new ChildRecords<>(board, documents.aiReviews()), merges, goals);
     testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
         dependencies);
     final FileTicketInput interviews = new FileTicketInput(board, documents.interviewRounds(),
@@ -243,7 +249,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,
-        responses, this::blocker, recoveries);
+        responses, this::blocker, recoveries, aiTests);
   }
 
   /** Pin one immutable display generation. All commands use the original repository. */
@@ -443,8 +449,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   Optional<TicketBlocker> workBlocker(TicketId id) {
-    return board.readAt(id, dir -> input.current(id)
-        .map(round -> new TicketBlocker(Kind.INTERVIEW, round.id()))
+    return board.readAt(id, dir -> aiTests.blocker(board.metadata(dir))
+        .or(() -> input.current(id).map(round -> new TicketBlocker(Kind.INTERVIEW, round.id())))
         .or(() -> prompts.currentInvalidReply(id)
             .map(failure -> new TicketBlocker(Kind.INVALID_REPLY, failure.id())))
         .or(() -> prompts.currentExecutionFailure(id).filter(this::inCurrentStep)
@@ -519,6 +525,17 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           return recoveries.retry(id, exchange, confirmation,
               () -> retries.queue(prompts.find(id, exchange).orElseThrow()));
         }));
+  }
+
+  public void reviseImplementation(TicketId id, AiTestReview review, AiTestReview.Revision edit) {
+    review.decide(this, core, goals, id, Optional.of(edit));
+  }
+
+  public void confirmManualTest(TicketId id, AiTestReview review, boolean confirmed) {
+    if (!confirmed) {
+      throw new IllegalArgumentException("Confirm merging with failed AI tests.");
+    }
+    review.decide(this, core, goals, id, Optional.empty());
   }
 
   public TicketRetryDbo retryExecution(TicketId id, long version, UUID exchange) {
@@ -602,17 +619,34 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
       List<ReportScreenshot> images) {
-    return beginIntegration(next, merge, images, Optional.empty(), Optional.empty());
+    return beginIntegration(next, merge, images, List.of(), Optional.empty(), Optional.empty());
   }
 
   TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
       List<ReportScreenshot> images,
       Optional<TicketWorkFailureDbo> automaticRework, Optional<TicketDiagnosticDbo> diagnostic) {
+    return beginIntegration(next, merge, images, List.of(), automaticRework, diagnostic);
+  }
+
+  public TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
+      List<ReportScreenshot> images, List<AiTestDbo> evidence) {
+    return beginIntegration(next, merge, images, evidence, Optional.empty(), Optional.empty());
+  }
+
+  private TicketDbo beginIntegration(TicketDbo next, TicketMergeDbo merge,
+      List<ReportScreenshot> images, List<AiTestDbo> evidence,
+      Optional<TicketWorkFailureDbo> automaticRework, Optional<TicketDiagnosticDbo> diagnostic) {
     if (!next.id().equals(merge.ticketId())) {
       throw new IllegalArgumentException("Wrong merge ticket.");
     }
-    return core.saveWithChildren(next, (ticket, write) -> {
+    final boolean failed = evidence.stream().anyMatch(item ->
+        item.verdict() == AiTestDbo.Verdict.FAILED);
+    final TicketDbo saved = core.saveWithChildren(next, (ticket, write) -> {
       merges.stage(write, merge, Optional.empty());
+      aiTests.stage(write, evidence);
+      if (failed) {
+        timeLog().stage(write, ticket.id(), ticket.version(), board.now(), Phase.NEEDS_INPUT);
+      }
       for (final ReportScreenshot image : images) {
         reportImages.stage(write, ticket.id(), merge.reportExchange().orElseThrow(), image);
       }
@@ -622,6 +656,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
             .build(), Optional.empty());
       }
     });
+    if (!saved.ready() && failed) {
+      board.workflowChanged(new TicketWorkflowChange.Failure(saved.id(),
+          merge.implementation().orElseThrow().exchange()));
+    }
+    return saved;
   }
 
   public Optional<TicketMergeDbo> tested(TicketId id, int iteration) {

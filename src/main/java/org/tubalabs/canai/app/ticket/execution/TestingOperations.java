@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 
@@ -37,7 +38,7 @@ public final class TestingOperations {
   }
 
   Binding bind(TicketExecution execution, TicketPromptRequestDbo request,
-      AttemptDiagnostics attempt) {
+      ResponseContract contract, AttemptDiagnostics attempt) {
     if (!request.type().integratesTesting()) {
       return () -> {};
     }
@@ -46,7 +47,7 @@ public final class TestingOperations {
       final TestingSession session = new TestingSession(
           new TicketMergePlan(execution, board, boards, git), settings, dependencies, workspace,
           TicketWorkspace.directory(runtime, execution.board(), execution.id()), request.type(),
-          attempt, settings.loadBranches(execution.board()));
+          attempt, settings.loadBranches(execution.board()), contract);
       if (sessions.putIfAbsent(request.id(), session) != null) {
         throw new AgentException("Implementation already attached.");
       }
@@ -61,7 +62,7 @@ public final class TestingOperations {
   }
 
   public Optional<String> invoke(BoardBaseDbo board, UUID exchange, Optional<String> source,
-      Optional<String> target, List<String> reviewed) {
+      Optional<String> target, List<String> reviewed, List<?> goalResults) {
     final TestingSession session = sessions.get(exchange);
     if (session == null || !board.equals(session.execution().board())) {
       return Optional.empty();
@@ -72,7 +73,7 @@ public final class TestingOperations {
       }
       try {
         return Optional.of(source.isEmpty() ? session.refresh()
-            : session.publish(source.orElseThrow(), target.orElseThrow(), reviewed));
+            : session.publish(source.orElseThrow(), target.orElseThrow(), reviewed, goalResults));
       } catch (final IOException e) {
         return Optional.of("BLOCKED Check board settings and source checkout access.");
       } catch (final RuntimeException e) {

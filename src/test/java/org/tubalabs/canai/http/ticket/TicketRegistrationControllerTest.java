@@ -110,11 +110,13 @@ import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestResults;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
+import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo.Phase;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -405,7 +407,9 @@ class TicketRegistrationControllerTest {
     final String path = "/r/defaults/tickets";
     final String ready = "name=\"ready\" value=\"true\" checked";
     final String skip = "name=\"skipDesign\" value=\"true\" checked";
+    final String tests = "name=\"aiTests\" value=\"true\" checked";
     mvc.perform(get(path + "/new"))
+        .andExpect(content().string(containsString(tests)))
         .andExpect(content().string(containsString("<title>Create Ticket")))
         .andExpect(content().string(not(containsString(ready))))
         .andExpect(content().string(not(containsString(skip))));
@@ -419,27 +423,33 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString(ready))))
         .andExpect(content().string(containsString(skip)));
     final MvcResult saved = mvc.perform(submit(form, board.id()).param("title", "Quick fix")
+            .param("aiTests", "true")
             .param("priority", "LOW").param("skipDesign", "true"))
         .andExpect(redirectedUrl("/r/defaults/")).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
     final TicketService tickets = all.forBoard(board).tickets();
     final TicketDbo created = tickets.find(id).orElseThrow();
     assertThat(created.ready()).isFalse();
+    assertThat(created.aiTests()).isTrue();
     assertThat(created.skipDesign()).isTrue();
 
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true).build());
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().markReadyByDefault(true)
+        .aiTestsByDefault(false).build());
+    mvc.perform(get(path + "/new")).andExpect(content().string(not(containsString(tests))));
     mvc.perform(get(path + "/new"))
         .andExpect(content().string(containsString(ready)))
         .andExpect(content().string(not(containsString(skip))));
     final String detail = path + "/" + id.value();
     final MvcResult editor = mvc.perform(get(detail))
         .andExpect(content().string(not(containsString(ready))))
+        .andExpect(content().string(containsString(tests)))
         .andExpect(content().string(containsString(skip))).andReturn();
     mvc.perform(edit(post(detail + "/edit"), editor, created.version()).param("ready", "true"))
         .andExpect(redirectedUrl(detail));
     final TicketDbo edited = tickets.find(id).orElseThrow();
     assertThat(edited.ready()).isTrue();
     assertThat(edited.skipDesign()).isFalse();
+    assertThat(edited.aiTests()).isFalse();
   }
 
   @Test
@@ -1531,6 +1541,66 @@ class TicketRegistrationControllerTest {
     store.merges().create(ticket.id(), () -> new TicketMergeDbo(ticket.id(),
         TicketMergeDbo.testedKey(ticket.id(), ticket.responseVersion()), refs.source(),
         Optional.of(refs), Optional.of(commit)));
+  }
+
+  @Test
+  void reviewsAiFailuresBeforeIndependentHumanTesting(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("regions", "Regions", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("regions").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Remember filters",
+        "Keep filters across refreshes.", TicketPriority.MEDIUM, false, engine, engine)
+        .toBuilder().aiTests(true).build());
+    final TicketId id = draft.id();
+    final UUID goal = store.goals().add(id, 0, "Tester", "Keep the selected region").id();
+    final UUID other = store.goals().add(id, 1, "Tester", "Show the region list").id();
+    final ImplementationRevision revision = new ImplementationRevision(UUID.randomUUID(),
+        "a".repeat(40));
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id),
+        revision.source(), Optional.empty(), Optional.empty()).toBuilder()
+        .implementation(Optional.of(revision)).build();
+    final AiTestDbo failure = new AiTestDbo(id, UUID.randomUUID(), goal, "Keep the selected region",
+        revision, draft.created(), AiTestDbo.Verdict.FAILED,
+        "Refresh cleared the region. Reset the cache and retried. The filter still cleared.",
+        Optional.empty());
+    final AiTestDbo pass = failure.toBuilder().id(UUID.randomUUID()).goalId(other)
+        .testedGoalText("Show the region list").verdict(AiTestDbo.Verdict.PASSED)
+        .comment("Opened settings and found all available regions.").build();
+    final TicketDbo paused = store.beginIntegration(draft.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        checkpoint, List.of(), List.of(pass, failure));
+    final String detail = "/r/regions/tickets/" + id;
+    final MvcResult page = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    final String html = page.getResponse().getContentAsString();
+    mvc.perform(get("/r/regions/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("AI tests failed")));
+    mvc.perform(get(detail + "/advice/" + revision.exchange())).andExpect(status().isOk());
+    assertThat(html).containsSubsequence("AI tests failed", "Reset the cache", "Ask AI",
+        "Revise and resend", "Merge for manual testing", "Cancel ticket");
+    assertThat(html).contains("AI test history").doesNotContain("name=\"result\"");
+    mvc.perform(edit(post(detail + "/ai-tests/merge"), page, paused.version())
+            .param("exchange", revision.exchange().toString()).param("source", revision.source())
+            .param("confirmed", "true").param("comment", "Check on another browser"))
+        .andExpect(redirectedUrl(detail));
+    assertThat(store.aiTests().decisions(id).getFirst().comment())
+        .isEqualTo("Check on another browser");
+    final TicketDbo manual = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.TEST).ticketSubState(Optional.empty()).ready(false).build());
+    final MvcResult test = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    assertThat(test.getResponse().getContentAsString()).contains("Reset the cache", "Not tested",
+        "Check on another browser", "name=\"result\"").doesNotContain("AI tests failed");
+    final MvcResult cards = mvc.perform(get("/r/regions/")).andExpect(status().isOk()).andReturn();
+    assertThat(cards.getResponse().getContentAsString()).contains("AI 1/2", "Human [0/2]",
+        "data-ai-failed=\"1\"");
+    store.testResponses().record(id, goal, manual.responseVersion(), "Tester", TestResult.PASSED,
+        "Passed in another browser");
+    assertThat(store.aiTests().current(manual.metadata())).containsExactly(failure, pass);
+    store.goals().edit(id, other, 1, "Show the new region list");
+    assertThat(store.aiTests().current(manual.metadata())).containsExactly(failure);
+    mvc.perform(get("/r/regions/")).andExpect(content().string(containsString("AI 0/2")));
+    store.goals().delete(id, other);
+    assertThat(store.goals().find(id, other).orElseThrow().archived()).isTrue();
   }
 
   @Test

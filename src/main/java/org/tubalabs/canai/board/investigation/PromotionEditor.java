@@ -46,7 +46,8 @@ final class PromotionEditor {
     final Fields fields = files.read(path, Fields.class);
     final TicketDraft draft = TicketDraft.builder().title(selection.title()).text(selection.text())
         .priority(fields.priority()).branchSuffix(fields.branchSuffix()).ready(selection.ready())
-        .skipDesign(selection.skipDesign()).designEngine(fields.design())
+        .skipDesign(selection.skipDesign()).aiTests(selection.aiTests())
+        .designEngine(fields.design())
         .implementationEngine(fields.implementation()).build();
     final List<TicketId> links = new ArrayList<>();
     for (int index = 0; index < fields.links(); index++) {

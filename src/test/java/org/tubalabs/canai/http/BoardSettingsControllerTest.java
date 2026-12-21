@@ -436,6 +436,7 @@ class BoardSettingsControllerTest {
             .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
+            .param("_aiTestsByDefault", "on")
             .param("publishBlog", "true")
             .param("includeBlogDetails", "true")
             .param("writeParallelism", "3")
@@ -466,6 +467,7 @@ class BoardSettingsControllerTest {
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
+        .aiTestsByDefault(false)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedClassificationEngine(Optional.of(
             new EngineChoice(new AIModel("board-classifier"), null)))
@@ -488,6 +490,8 @@ class BoardSettingsControllerTest {
             containsString("name=\"markReadyByDefault\" value=\"true\" checked")))
         .andExpect(content().string(
             containsString("name=\"skipDesignByDefault\" value=\"true\" checked")))
+        .andExpect(content().string(not(
+            containsString("name=\"aiTestsByDefault\" value=\"true\" checked"))))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"board-investigation\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
@@ -538,6 +542,7 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("_markReadyByDefault", "on")
             .param("_skipDesignByDefault", "on")
+            .param("aiTestsByDefault", "true")
             .param("_designEngine.configured", "on")
             .param("_investigationEngine.configured", "on")
             .param("investigationEngine.model", "board-investigation")
