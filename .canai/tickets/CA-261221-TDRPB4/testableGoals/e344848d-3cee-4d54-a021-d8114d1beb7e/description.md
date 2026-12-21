@@ -1,0 +1,1 @@
+Choosing Delete displays the existing confirmation. Cancelling leaves all tickets intact, and confirming removes only the selected eligible tickets.

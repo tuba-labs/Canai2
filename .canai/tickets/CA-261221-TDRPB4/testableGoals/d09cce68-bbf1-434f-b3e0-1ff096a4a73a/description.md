@@ -1,0 +1,1 @@
+Existing stale-ticket checks, deletion safeguards and server-provided error messages remain effective.
