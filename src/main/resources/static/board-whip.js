@@ -30,8 +30,6 @@ function anchor(card, bubble) {
 }
 
 export function setupWhip(board) {
-  // Each generated ID survives card replacement, including an intervening resource wait.
-  const revealed = new Map();
   const open = new Map();
 
   function mode(enabled) {
@@ -52,18 +50,19 @@ export function setupWhip(board) {
     const report = card.querySelector("progress[data-whip-id]")?.dataset;
     if (!report?.whip || !report.whipRun || !report.whipId) return;
     const ticket = card.dataset.boardCard;
-    const previous = revealed.get(ticket);
-    const text = previous?.run === report.whipRun && previous.id === report.whipId
-      ? `Canai does not support brutalizing workers. He already told you '${report.whip}'`
-      : report.whip;
-    revealed.set(ticket, { run: report.whipRun, id: report.whipId });
-    dismiss(ticket);
-    const close = () => dismiss(ticket);
-    const bubble = speechBubble(text, close);
-    anchor(card, bubble);
-    open.set(ticket, { bubble, timer: setTimeout(close, 5000) });
+    let current = open.get(ticket);
+    // Keep the same bubble attached so overlapping strikes can finish independently.
+    if (current?.run !== report.whipRun || current.id !== report.whipId) {
+      dismiss(ticket);
+      const bubble = speechBubble(report.whip, () => dismiss(ticket));
+      anchor(card, bubble);
+      current = { bubble, run: report.whipRun, id: report.whipId };
+      open.set(ticket, current);
+    }
+    clearTimeout(current.timer);
+    current.timer = setTimeout(() => dismiss(ticket), 5000);
     playWhip();
-    strike(bubble);
+    strike(current.bubble);
   }
 
   board.addEventListener("click", event => {
@@ -88,15 +87,12 @@ export function setupWhip(board) {
 
   return function refresh() {
     mode(board.hasAttribute("data-whip-mode"));
-    if (!revealed.size) return;
+    if (!open.size) return;
     const cards = new Map(Array.from(board.querySelectorAll("#running-tickets [data-board-card]"),
       card => [card.dataset.boardCard, card]));
-    for (const [ticket, { run }] of revealed) {
+    for (const [ticket, current] of open) {
       const card = cards.get(ticket);
-      if (!card) revealed.delete(ticket);
-      const current = open.get(ticket);
-      if (!current) continue;
-      if (card?.querySelector("progress")?.dataset.whipRun !== run) dismiss(ticket);
+      if (card?.querySelector("progress")?.dataset.whipRun !== current.run) dismiss(ticket);
       else if (!card.contains(current.bubble)) anchor(card, current.bubble);
     }
   };
