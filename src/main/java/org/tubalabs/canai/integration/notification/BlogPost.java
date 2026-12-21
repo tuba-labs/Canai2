@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import lombok.Builder;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 
 /** Frozen public copy for one iteration. The board identifies the local generated assets. */
+@Builder(toBuilder = true)
 public record BlogPost(String board, String body, Optional<URI> video, String imagePrefix,
                        int imageCount, String imageDigest, Excitement excitement) {
   public BlogPost(String board, String body, Optional<URI> video, String imagePrefix,
