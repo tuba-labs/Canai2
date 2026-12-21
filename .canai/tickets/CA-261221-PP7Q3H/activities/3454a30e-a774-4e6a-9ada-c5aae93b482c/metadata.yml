@@ -1,0 +1,10 @@
+ticketId: "CA-261221-PP7Q3H"
+id: "3454a30e-a774-4e6a-9ada-c5aae93b482c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "3b2b1f94-644a-48b7-81cc-9ef79b590d3e"
+interval:
+  startMs: 651378
+  endMs: 659163
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

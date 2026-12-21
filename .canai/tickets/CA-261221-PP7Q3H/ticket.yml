@@ -1,10 +1,10 @@
 id: "CA-261221-PP7Q3H"
-version: 3
+version: 4
 title: "Add Micro implementation tickets that implement and merge directly into manual\
   \ testing"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +13,7 @@ suggestedImplementationEngine:
   harness: "codex"
   mode:
     modelName: "gpt-6.3-astra"
-ready: false
+ready: true
 skipDesign: true
 created: "2026-12-21T01:39:38.3742804Z"
 responseVersion: 0
