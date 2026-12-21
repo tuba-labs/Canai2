@@ -1,0 +1,10 @@
+ticketId: "CA-261221-R4VGFF"
+id: "5ec31b68-f305-43dc-9d43-24b5dca56c44"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "10f45ec6-77be-4b18-9859-69af1dd55a00"
+interval:
+  startMs: 5133
+  endMs: 29039
+  activity: "RESEARCHING"
+  source: "REPORTED"

@@ -6,4 +6,8 @@ inputs:
   source: "f32bcc6b9aee7575bee818f63a9ec024fe9200be"
   targetBranch: "test"
   target: "e50cbc5b8171d796cf34a2e8f83f9fe2a70f7a69"
+verified: "8182206e0070fc472e9c4f43228b4364aed24a61"
+implementation:
+  exchange: "10f45ec6-77be-4b18-9859-69af1dd55a00"
+  source: "f32bcc6b9aee7575bee818f63a9ec024fe9200be"
 publicationIteration: 1
