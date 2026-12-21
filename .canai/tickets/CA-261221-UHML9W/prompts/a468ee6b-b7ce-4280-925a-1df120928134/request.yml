@@ -1,0 +1,10 @@
+ticketId: "CA-261221-UHML9W"
+id: "a468ee6b-b7ce-4280-925a-1df120928134"
+type: "TICKET_REWRITE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T16:43:55.5502602Z"
+contextRevision: "70f67991d6cd8d2c67b3d1096e0aa57418c8e16d"

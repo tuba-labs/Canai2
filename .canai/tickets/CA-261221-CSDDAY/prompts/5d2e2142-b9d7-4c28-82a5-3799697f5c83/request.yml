@@ -1,0 +1,9 @@
+ticketId: "CA-261221-CSDDAY"
+id: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-21T16:58:15.1680003Z"
+contextRevision: "fc9db924ac9827f7be65cd6167b8c7b13b2c9e8e"

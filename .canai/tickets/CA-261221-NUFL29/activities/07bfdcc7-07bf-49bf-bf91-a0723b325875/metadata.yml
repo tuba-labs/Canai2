@@ -1,0 +1,10 @@
+ticketId: "CA-261221-NUFL29"
+id: "07bfdcc7-07bf-49bf-bf91-a0723b325875"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "1085e867-59c4-4cc7-a9c8-76a4624eeb05"
+interval:
+  startMs: 1254329
+  endMs: 1295532
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

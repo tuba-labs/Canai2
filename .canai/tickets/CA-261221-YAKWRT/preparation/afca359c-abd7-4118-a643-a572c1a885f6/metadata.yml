@@ -1,0 +1,13 @@
+ticketId: "CA-261221-YAKWRT"
+id: "afca359c-abd7-4118-a643-a572c1a885f6"
+timing:
+  started: "2026-12-21T16:57:48.045136800Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 14215
+    STARTUP: 1548
+    PROMPT: 127
+    LAUNCH: 14
+    MODEL_REQUEST: 15763
+    INVOCATION: 14215

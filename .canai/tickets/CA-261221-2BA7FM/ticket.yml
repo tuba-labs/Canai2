@@ -1,0 +1,23 @@
+id: "CA-261221-2BA7FM"
+version: 4
+title: "\"Colors of a ticket\""
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-21T16:35:55.5152944Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

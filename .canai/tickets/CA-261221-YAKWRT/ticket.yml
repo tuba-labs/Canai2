@@ -1,0 +1,17 @@
+id: "CA-261221-YAKWRT"
+version: 3
+title: "Create and edit repository skills from board Knowledge"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T16:41:56.9606674Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

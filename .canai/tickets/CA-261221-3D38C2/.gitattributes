@@ -1,0 +1,5 @@
+*.yml text eol=lf
+*.md -text
+*.txt -text
+attachments/** -text
+reportImages/** -text

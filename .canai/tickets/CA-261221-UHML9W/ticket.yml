@@ -1,0 +1,23 @@
+id: "CA-261221-UHML9W"
+version: 2
+title: "Show ticket type icons in the editor dropdown and board cards"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: false
+created: "2026-12-21T16:44:23.6658393Z"
+responseVersion: 0
+branchName: ""
+type: "MICRO_IMPLEMENTATION"

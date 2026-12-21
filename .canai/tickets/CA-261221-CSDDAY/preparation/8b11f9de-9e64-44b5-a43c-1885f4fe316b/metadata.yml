@@ -1,0 +1,13 @@
+ticketId: "CA-261221-CSDDAY"
+id: "8b11f9de-9e64-44b5-a43c-1885f4fe316b"
+timing:
+  started: "2026-12-21T16:58:06.990055Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    FIRST_INVOCATION: 4770
+    STARTUP: 1738
+    PROMPT: 104
+    LAUNCH: 13
+    MODEL_REQUEST: 6508
+    INVOCATION: 4770

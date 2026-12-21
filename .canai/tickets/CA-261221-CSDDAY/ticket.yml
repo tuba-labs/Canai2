@@ -1,0 +1,22 @@
+id: "CA-261221-CSDDAY"
+version: 3
+title: "Offer a conversational requirements interview before drafting tickets from\
+  \ an investigation"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T16:49:59.2553115Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

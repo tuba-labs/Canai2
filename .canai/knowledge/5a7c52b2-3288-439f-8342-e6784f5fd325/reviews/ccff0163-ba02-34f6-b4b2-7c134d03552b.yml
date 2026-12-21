@@ -12,6 +12,23 @@ proposal: !<create>
     \ startup. Resuming legitimate work keeps its original base even when testing\
     \ advances. Reattaching to an existing invocation or consuming its saved reply\
     \ must avoid repeating setup."
+publication:
+  revision: ""
+  result:
+    memoryId: "1e1487c6-2621-3fda-b166-41db1bf8381e.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Preserve ticket workspace identity across implementation setup\
+      \ hooks."
+    memory: "Hooks may prep files. Canai pauses agent startup on branch, commit, base\
+      \ or merge drift, keeping edits and conflicts. Resumes keep the base as testing\
+      \ advances. No setup on reattach or reply reuse."
+    entryId: "a34afed4-e5c9-3f50-870e-ee295904a28b"
+    title: "Preserve ticket workspace identity across implementation setup hooks."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T16:54:49.033935500Z"
 origin:
   ticketId: "CA-261221-RBJKFF"
   exchange: "5a7c52b2-3288-439f-8342-e6784f5fd325"

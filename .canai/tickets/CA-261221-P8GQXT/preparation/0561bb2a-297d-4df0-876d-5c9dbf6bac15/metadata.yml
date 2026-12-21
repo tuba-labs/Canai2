@@ -1,0 +1,16 @@
+ticketId: "CA-261221-P8GQXT"
+id: "0561bb2a-297d-4df0-876d-5c9dbf6bac15"
+timing:
+  started: "2026-12-21T16:58:11.605500500Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 5844
+    SCHEDULING: 0
+    FETCH: 1720
+    PROMPT: 231
+    FIRST_INVOCATION: 2271
+    LAUNCH: 14
+    CLASSIFICATION: 2991
+    WORKSPACE: 170
+    CHECKOUT: 432

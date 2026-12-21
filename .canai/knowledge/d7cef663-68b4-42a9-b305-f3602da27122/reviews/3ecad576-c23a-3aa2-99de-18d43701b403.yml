@@ -11,6 +11,9 @@ proposal: !<create>
     \ Each report permits one fresh reveal. Repeat clicks quote the previous answer\
     \ in a warning. Exclude queued tickets, resource waits and attempts without a\
     \ reaction. Keep factual progress and timing available independently of this setting."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-21T16:53:03.149498300Z"
 origin:
   ticketId: "CA-261220-PP5KBM"
   exchange: "d7cef663-68b4-42a9-b305-f3602da27122"

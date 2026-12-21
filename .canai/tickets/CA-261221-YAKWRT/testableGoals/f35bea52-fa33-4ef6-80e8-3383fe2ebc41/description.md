@@ -1,0 +1,1 @@
+Users can create a skill with a valid name, description and Markdown instructions using the same editor used for existing skills.

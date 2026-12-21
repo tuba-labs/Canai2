@@ -1,0 +1,1 @@
+A user can conduct a requirements interview from the investigation's Create tickets flow before generating either one ticket or a breakdown.

@@ -1,0 +1,9 @@
+ticketId: "CA-261221-CSDDAY"
+id: "8b11f9de-9e64-44b5-a43c-1885f4fe316b"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T16:58:11.7191685Z"

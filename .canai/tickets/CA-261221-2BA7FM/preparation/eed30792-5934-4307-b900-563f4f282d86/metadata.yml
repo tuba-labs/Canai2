@@ -1,0 +1,13 @@
+ticketId: "CA-261221-2BA7FM"
+id: "eed30792-5934-4307-b900-563f4f282d86"
+timing:
+  started: "2026-12-21T16:58:13.664229Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    FIRST_INVOCATION: 2515
+    STARTUP: 1340
+    PROMPT: 84
+    LAUNCH: 13
+    MODEL_REQUEST: 3855
+    INVOCATION: 2515

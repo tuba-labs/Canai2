@@ -10,6 +10,24 @@ proposal: !<create>
     \ the existing active review to avoid duplicate agent charges. Successful reviews\
     \ archive automatically, with findings available in Dreaming history. Archived\
     \ Dreaming tickets must not trigger further reviews."
+publication:
+  revision: ""
+  result:
+    memoryId: "7dd44f96-6339-3af4-8fd1-a90bd80ba0a8.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Allow on-demand Dreaming independently of scheduled reviews."
+    memory: "Run Dreaming now queues a read-only Dreaming ticket using the board's\
+      \ investigation engine, even when scheduling is disabled. Repeated requests\
+      \ open the existing active review to avoid duplicate agent charges. Successful\
+      \ reviews archive automatically, with findings available in Dreaming history.\
+      \ Archived Dreaming tickets must not trigger further reviews."
+    entryId: "374d037c-fe58-3787-bd0f-8cfaac3463dc"
+    title: "Allow on-demand Dreaming independently of scheduled reviews."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T16:53:42.816797800Z"
 origin:
   ticketId: "CA-261221-UFX4RB"
   exchange: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"

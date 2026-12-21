@@ -1,0 +1,1 @@
+{"outcome":"escalate","reason":"Uploading a per-board tab image and configuring a background color introduce new settings, file handling and persistence beyond Micro’s cosmetic scope. Standard implementation should preserve the pinned branch and implement both features for distinguishing boards. The checkout is clean. No edits, tests or publication were performed."}

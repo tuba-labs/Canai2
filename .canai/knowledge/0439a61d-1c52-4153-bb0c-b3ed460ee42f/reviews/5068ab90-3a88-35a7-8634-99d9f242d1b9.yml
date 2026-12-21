@@ -9,6 +9,23 @@ proposal: !<create>
     \ verified merge is included in the confirmed running revision. A successful hook\
     \ or queued request cannot establish coverage. One deployment can cover several\
     \ tickets while excluding changes published later."
+publication:
+  revision: ""
+  result:
+    memoryId: "56541269-9572-3172-a269-fc833aae69d5.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Use the confirmed running revision for managed Manual test coverage."
+    memory: "On the managed testing board, mark a ticket deployed only when its current\
+      \ verified merge is included in the confirmed running revision. A successful\
+      \ hook or queued request cannot establish coverage. One deployment can cover\
+      \ several tickets while excluding changes published later."
+    entryId: "40c93a77-11b9-3423-85c1-05ce1cf44c0f"
+    title: "Use the confirmed running revision for managed Manual test coverage."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T16:56:17.410772300Z"
 origin:
   ticketId: "CA-261221-7P62V6"
   exchange: "0439a61d-1c52-4153-bb0c-b3ed460ee42f"

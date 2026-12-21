@@ -1,0 +1,1 @@
+Each non-regular ticket type has a distinct, matching icon in the editor dropdown and at the top left of its board card.

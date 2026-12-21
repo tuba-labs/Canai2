@@ -1,0 +1,1 @@
+Saved Category instructions appear in subsequent applicable design and implementation prompts and in the next investigation question using that expertise, without changing previous exchanges.

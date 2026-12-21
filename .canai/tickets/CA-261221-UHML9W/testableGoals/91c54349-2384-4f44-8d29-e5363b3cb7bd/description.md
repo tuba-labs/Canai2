@@ -1,0 +1,1 @@
+At narrow board column widths, the Micro implementation type label no longer wraps across multiple lines in the card header.

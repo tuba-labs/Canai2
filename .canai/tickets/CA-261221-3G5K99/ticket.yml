@@ -1,0 +1,16 @@
+id: "CA-261221-3G5K99"
+version: 2
+title: "Add Ask AI to draft and improve Category instructions and skill instructions"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: true
+skipDesign: true
+aiTests: true
+created: "2026-12-21T16:41:59.7551966Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

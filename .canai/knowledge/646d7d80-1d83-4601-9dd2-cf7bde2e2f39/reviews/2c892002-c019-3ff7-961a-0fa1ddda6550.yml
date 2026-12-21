@@ -13,6 +13,27 @@ proposal: !<create>
     \ Ready authorizes one attempt. Explain unrestricted server privileges prominently\
     \ before registration, including possible permanent deletion of all server data\
     \ and server restart. Keep maintenance approvals and MCP local-only."
+publication:
+  revision: ""
+  result:
+    memoryId: "dc10599c-d063-36d5-bb0e-2222165813ad.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Require separate board authorization for remote YOLO management."
+    memory: "Remote YOLO management is disabled by default. Require a valid HTTPS\
+      \ client certificate with a server-issued grant for the specific board, alongside\
+      \ normal session validation. Recheck grants on each request. Direct local management\
+      \ remains available. Registration and editing never authorize execution. With\
+      \ planning enabled, require human approval of the read-only plan. Otherwise,\
+      \ explicit Ready authorizes one attempt. Explain unrestricted server privileges\
+      \ prominently before registration, including possible permanent deletion of\
+      \ all server data and server restart. Keep maintenance approvals and MCP local-only."
+    entryId: "61288758-aca2-310e-8723-0f34d246f80a"
+    title: "Require separate board authorization for remote YOLO management."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T16:55:27.154607300Z"
 origin:
   ticketId: "CA-261221-5J5TMW"
   exchange: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"

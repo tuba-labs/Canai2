@@ -1,0 +1,10 @@
+ticketId: "CA-261221-2BA7FM"
+id: "3ac06956-b137-47d7-a21d-502c2c601938"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8001c4ae-0c46-4fd6-8ed0-e9ee8d939a6b"
+interval:
+  startMs: 6546
+  endMs: 14180
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

@@ -1,0 +1,7 @@
+ticketId: "CA-261221-YAKWRT"
+id: "7a907877-903f-479c-a687-11920a67a63c"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+timestamp: "2026-12-21T16:58:06.0914095Z"
+contextRevision: "fc9db924ac9827f7be65cd6167b8c7b13b2c9e8e"

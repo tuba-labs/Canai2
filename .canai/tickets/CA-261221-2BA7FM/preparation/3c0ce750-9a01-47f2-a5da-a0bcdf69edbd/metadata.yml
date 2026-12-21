@@ -1,0 +1,16 @@
+ticketId: "CA-261221-2BA7FM"
+id: "3c0ce750-9a01-47f2-a5da-a0bcdf69edbd"
+timing:
+  started: "2026-12-21T16:58:13.664229Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 5878
+    SCHEDULING: 0
+    FETCH: 1809
+    PROMPT: 212
+    FIRST_INVOCATION: 2515
+    LAUNCH: 13
+    CLASSIFICATION: 2751
+    WORKSPACE: 322
+    CHECKOUT: 468

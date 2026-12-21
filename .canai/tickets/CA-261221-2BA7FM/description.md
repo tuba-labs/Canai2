@@ -1,0 +1,1 @@
+Allow selecting colors of a ticket, and allow selecting colors of a category. When a category is added use that's color if no other color is selected. Tickets with error which now are colored red should instead have a distinct red border
