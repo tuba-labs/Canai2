@@ -1,0 +1,111 @@
+package org.tubalabs.canai.app.ticket.execution;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
+import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.integration.ai.prompts.PromptWork;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitFailure;
+import org.tubalabs.canai.integration.git.GitOperationException;
+import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.github.GitHubAppException;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+class TicketPublication {
+  private final BoardSettingsManager settings;
+  private final TicketStageHooks hooks;
+  private final ManualTestHookSuccesses successes;
+  private final TicketKnowledge knowledge;
+  private final DependencyGate dependencies;
+
+  void complete(TicketMergePlan plan, Path workspace, MergeRefs refs, String head,
+      List<String> reverts, AttemptDiagnostics attempt, boolean confirmOnly) throws IOException {
+    final TicketExecution execution = plan.execution();
+    final TicketDbo saved;
+    TicketExecution.checkInterrupted();
+    try {
+      synchronized (execution.store().dependencies()) {
+        if (!dependencies.allows(execution)) {
+          return;
+        }
+        synchronized (execution.store().releases()) {
+          final TicketMergeDbo checkpoint = plan.checked(refs, head);
+          final Optional<KnowledgeBatch> staged = reverts.isEmpty()
+              ? knowledge.staged(execution, checkpoint) : Optional.empty();
+          if (!publish(plan, refs, head, reverts, attempt, confirmOnly)) {
+            return;
+          }
+          saved = execution.owned(() -> {
+            if (!checkpoint.equals(plan.checkpoint())) {
+              throw GitFailure.CHECKPOINT_CHANGED_AFTER_PUSH.failure();
+            }
+            return finish(execution, reverts.isEmpty(), staged);
+          });
+        }
+      }
+    } catch (final KnowledgeConflict conflict) {
+      TicketStepOutcome.record(execution, attempt.knowledge().toBuilder()
+          .resultRevision(Optional.of(head)).completed("Result verified and checkpointed.")
+          .uncertainty("Knowledge publication incomplete. Check testing before retrying.").build(),
+          conflict.getMessage(), Kind.VERIFICATION);
+      return;
+    } catch (final GitCheckoutException | GitHubAppException e) {
+      TicketExecution.checkInterrupted();
+      log.warn("Could not confirm publication for {}", execution.id());
+      TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED
+          .diagnostic(attempt, e, Optional.of(head)));
+      return;
+    }
+    final TicketStageHooks.Outcome outcome = hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST,
+        saved.version(), workspace,
+        PromptWork.builder().sourceRef(Optional.of(refs.source()))
+            .targetRef(Optional.of(head)).mergedCommits(List.of(head)).build());
+    if (outcome == TicketStageHooks.Outcome.SUCCEEDED && refs.tag().isEmpty()) {
+      successes.record(execution.board(), refs.targetBranch(), head);
+    }
+  }
+
+  private boolean publish(TicketMergePlan plan, MergeRefs refs, String head, List<String> reverts,
+      AttemptDiagnostics attempt, boolean confirmOnly) throws IOException {
+    final TicketExecution execution = plan.execution();
+    try {
+      plan.publish(settings.loadBranches(execution.board()), refs, head, reverts, confirmOnly);
+      return true;
+    } catch (final GitOperationException e) {
+      if (!reverts.isEmpty() || refs.tag().isPresent()
+          || !e.confirmedTargetChange(refs.target(), head)) {
+        throw e;
+      }
+      TicketExecution.checkInterrupted();
+      new MergeRetries(execution.store()).targetChanged(execution.lease(),
+          RepositoryStep.PUBLICATION_FAILED.diagnostic(attempt, e, Optional.of(head)));
+      return false;
+    }
+  }
+
+  private TicketDbo finish(TicketExecution execution, boolean testing,
+      Optional<KnowledgeBatch> staged) throws IOException {
+    final TicketDbo ticket = execution.ticket();
+    if (testing) {
+      return knowledge.beginManualTest(execution, ticket, staged);
+    }
+    return execution.store().tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).ready(false).build());
+  }
+}

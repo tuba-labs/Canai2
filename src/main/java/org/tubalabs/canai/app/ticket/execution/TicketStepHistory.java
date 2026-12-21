@@ -26,8 +26,12 @@ class TicketStepHistory {
     return attempts(execution, ticket, false).findFirst().isPresent();
   }
 
+  static Optional<TicketPromptExchange> latest(TicketExecution execution, TicketDbo ticket) {
+    return attempts(execution, ticket, true).findFirst();
+  }
+
   static Optional<SavedReply> reusableReply(TicketExecution execution, TicketDbo ticket) {
-    final Optional<TicketPromptExchange> latest = attempts(execution, ticket, true).findFirst();
+    final Optional<TicketPromptExchange> latest = latest(execution, ticket);
     if (execution.store().currentRetry(ticket.id()).isPresent() || latest
         .flatMap(TicketPromptExchange::response)
         .filter(TicketPromptExchange.Response::successfullyCalled).isEmpty()) {

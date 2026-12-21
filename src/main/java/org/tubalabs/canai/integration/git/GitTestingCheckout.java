@@ -26,15 +26,18 @@ final class GitTestingCheckout implements GitInvestigation {
   static void publish(Path board, GitRemote remote, MergeRefs refs, String result) {
     synchronized (lock(board)) {
       new GitPublication(board, remote).advance(refs, result);
-      try {
-        final String branch = refs.targetBranch();
-        final String tip = run(board, "rev-parse", "--verify", "refs/remotes/origin/" + branch)
-            .require("Check published testing branch");
-        update(board, branch, tip);
-      } catch (final GitCheckoutException e) {
-        // The push succeeded. A local conflict must never trigger a second publication.
-        log.warn("Testing published but board checkout could not fast-forward at {}", board, e);
-      }
+      updatePublished(board, refs.targetBranch());
+    }
+  }
+
+  static void updatePublished(Path board, String branch) {
+    try {
+      final String tip = run(board, "rev-parse", "--verify", "refs/remotes/origin/" + branch)
+          .require("Check published testing branch");
+      update(board, branch, tip);
+    } catch (final GitCheckoutException e) {
+      // The push succeeded. A local conflict must never trigger a second publication.
+      log.warn("Testing published but the board checkout could not fast-forward.");
     }
   }
 

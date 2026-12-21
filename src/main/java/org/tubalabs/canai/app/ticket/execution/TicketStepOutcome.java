@@ -4,6 +4,7 @@ import java.util.Optional;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -34,13 +35,22 @@ final class TicketStepOutcome {
   }
 
   static void fail(TicketExecution execution, TicketDiagnosticDbo diagnostic) {
-    record(execution, diagnostic, diagnostic.observed() + " " + diagnostic.uncertainty(),
+    final String state = diagnostic.resultRevision().isPresent()
+        ? diagnostic.completed() + " " : "";
+    record(execution, diagnostic, state + diagnostic.observed() + " " + diagnostic.uncertainty(),
         Kind.VERIFICATION);
   }
 
   static void record(TicketExecution execution, TicketDiagnosticDbo diagnostic, String explanation,
       Kind kind) {
     execution.owned(() -> {
+      final Optional<TicketRetryDbo> retry = execution.store().currentRetry(execution.id())
+          .filter(item -> item.id().equals(diagnostic.id()));
+      if (retry.isPresent()) {
+        execution.store().publications().failed(retry.orElseThrow(), diagnostic, kind,
+            explanation, Optional.empty());
+        return null;
+      }
       execution.store().recordWorkFailure(new TicketWorkFailureDbo(execution.id(),
           diagnostic.id(), explanation, kind), Optional.of(diagnostic));
       return null;

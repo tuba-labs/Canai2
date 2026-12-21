@@ -9,8 +9,8 @@ public final class GitCommandException extends GitCheckoutException {
   private final String action;
   private final int exit;
 
-  GitCommandException(String action, int exit, String output) {
-    super(action + " failed. " + output);
+  GitCommandException(String action, int exit) {
+    super(action + " failed with Git exit status " + exit + ".");
     this.action = action;
     this.exit = exit;
   }

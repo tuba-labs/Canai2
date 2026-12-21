@@ -202,7 +202,9 @@ class TicketDetailPage {
       final boolean canceled = cancellation != null && cancellation.canceled();
       final String stage = displayStage(store, ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError.orElse(null), workFailure, diagnostic,
+          invalid, attention, cancellation,
+          executionError.map(id -> store.publications().exchange(key, id)).orElse(null),
+          workFailure, diagnostic,
           TicketRepairView.read(store, ticket.metadata()),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),

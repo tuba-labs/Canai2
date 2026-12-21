@@ -78,6 +78,34 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
+  public boolean changesWorkflows(Path board, String target, String result) {
+    if (!MergeRefs.validCommit(target) || !MergeRefs.validCommit(result)) {
+      throw GitFailure.CHECKPOINT_CHANGED.failure();
+    }
+    final Result changes = run(board, "diff", "--no-ext-diff", "--no-renames", "--quiet",
+        target, result, "--", ":(top,literal).github/workflows/");
+    if (changes.exit() != 1) {
+      changes.require("Inspect workflow changes");
+    }
+    return !changes.ok();
+  }
+
+  @Override
+  public void confirm(Path board, GitRemote reader, MergeRefs refs, String result) {
+    if (refs.tag().isPresent()) {
+      throw GitFailure.BRANCHES_CHANGED.failure();
+    }
+    new MergeVerification(board, refs).check(result);
+    synchronized (GitTestingCheckout.lock(board)) {
+      final String tip = fetch(board, reader, refs.targetBranch());
+      if (!includes(board, tip, result)) {
+        throw GitFailure.PRIOR_PUBLICATION_UNCONFIRMED.mismatch(result, tip);
+      }
+      GitTestingCheckout.updatePublished(board, refs.targetBranch());
+    }
+  }
+
+  @Override
   public void deploy(Path board, GitRemote remote, MergeRefs refs) {
     requireRelease(board, refs);
     new GitPublication(board, remote).advance(refs, refs.source());

@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.integration.git.GitFailure;
+import org.tubalabs.canai.integration.git.GitRemoteProblem;
 
 final class RepositoryDiagnosis {
   private RepositoryDiagnosis() {
@@ -18,6 +19,10 @@ final class RepositoryDiagnosis {
   static Diagnosis explain(DiagnosticStep step, TicketDiagnosticDbo evidence) {
     final Optional<GitFailure> failure = condition(evidence.code());
     if (evidence.origin() == Origin.CHECKOUT) {
+      if (evidence.remoteProblem().isPresent()) {
+        final GitRemoteProblem problem = evidence.remoteProblem().orElseThrow();
+        return new Diagnosis(problem.problem(), "The AI did not start.", problem.advice());
+      }
       return new Diagnosis(failure.map(GitFailure::observed)
           .orElse("Canai could not prepare the workspace.") + " The AI did not start.",
           "The request is saved. The workspace may be incomplete.",
@@ -26,6 +31,17 @@ final class RepositoryDiagnosis {
     if (step == DiagnosticStep.IMPLEMENTATION) {
       return implementation(evidence.code(), failure);
     }
+    if (evidence.remoteProblem().isPresent() && evidence.resultRevision().isPresent()
+        && !evidence.code().startsWith("TARGET_CHANGED")) {
+      final GitRemoteProblem problem = evidence.remoteProblem().orElseThrow();
+      final String state = switch (evidence.code()) {
+        case "PUSH_FAILED" -> "Git reported a failed push.";
+        case "PUBLICATION_UNCONFIRMED" -> "Git reported a successful push.";
+        default -> "No push was attempted this time.";
+      };
+      return new Diagnosis(problem.problem(), "Canai verified and saved the result. "
+          + state + " Publication is unconfirmed.", problem.advice() + " Choose Retry.");
+    }
     return switch (evidence.code()) {
       case "TARGET_CHANGED", "TARGET_CHANGED_DURING_PUSH" ->
           competingUpdate(step, evidence.code().equals("TARGET_CHANGED"));
@@ -33,11 +49,18 @@ final class RepositoryDiagnosis {
           "Git reported a successful push, but Canai could not confirm the remote result.");
       case "PUSH_FAILED" -> uncertain(step, "Git reported a failed push.");
       case "PUBLICATION_FAILED" -> uncertain(step, "Canai could not finish publication.");
+      case "TESTING_FETCH_FAILED" -> uncertain(step, "Canai could not refresh the target.");
       case "TRACKING_UPDATE_FAILED" -> new Diagnosis(
           "Canai published the verified result but could not update its local record.",
           "Publication is confirmed. The local copy may be out of date.",
           "Check the local repository before retrying.");
-      case "TARGET_MISSING", "REMOTE_READ_FAILED", "CHECKPOINT_CHANGED",
+      case "CHECKPOINT_CHANGED_AFTER_PUSH" -> new Diagnosis(failure.orElseThrow().observed(),
+          "Manual testing has not started.", "Review the checkpoint before retrying.");
+      case "CHECKPOINT_MISSING", "CHECKPOINT_CHANGED" -> new Diagnosis(
+          failure.orElseThrow().observed(), "No push attempted. Remote state is unconfirmed.",
+          "Restore the original merge checkpoint before retrying.");
+      case "PRIOR_PUBLICATION_UNCONFIRMED" -> uncertain(step, failure.orElseThrow().observed());
+      case "TARGET_MISSING", "REMOTE_READ_FAILED",
           "BRANCHES_CHANGED", "TEST_BRANCH_INVALID" -> new Diagnosis(
           failure.orElseThrow().observed() + " Canai stopped before pushing.",
           "The verified result is saved. The remote branch needs checking.",
@@ -95,7 +118,8 @@ final class RepositoryDiagnosis {
 
   private static Diagnosis uncertain(DiagnosticStep step, String problem) {
     final String branch = step == DiagnosticStep.RELEASE ? "deployment" : "testing";
-    return new Diagnosis(problem, "The verified result is saved. It may already be on the "
+    return new Diagnosis(problem, "The verified result is saved. Publication is unconfirmed. "
+        + "It may already be on the "
         + branch + " branch.", "Check the remote " + branch + " branch before retrying.");
   }
 }

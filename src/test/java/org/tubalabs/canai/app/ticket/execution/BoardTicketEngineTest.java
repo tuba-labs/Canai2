@@ -167,6 +167,7 @@ import org.tubalabs.canai.integration.git.GitMerges.Membership;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 import org.tubalabs.canai.tools.RepositoryYaml;
@@ -307,8 +308,9 @@ class BoardTicketEngineTest {
         new TicketImplementation(attempts, history, hooks, git, knowledge, dependencies, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
-            new MergeVerification(prompts), hooks, successes, runtime, knowledge, dependencies,
-            progress),
+            new MergeVerification(prompts),
+            new TicketPublication(settings, hooks, successes, knowledge, dependencies),
+            runtime, dependencies, progress),
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
         new TicketWorkspace(runtime, git, attempts), dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
@@ -2717,6 +2719,170 @@ class BoardTicketEngineTest {
     assertThat(diagnostic(store, id).code()).isEqualTo("TARGET_CHANGED_DURING_PUSH");
     assertThat(store.currentRetry(id)).isEmpty();
     assertThat(store.metadata(id).ready()).isFalse();
+  }
+
+  @Test
+  void explainsWorkflowApprovalWithoutCopyingRemoteOutputAndRetriesAfterApproval()
+      throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    doThrow(new GitHubRepositoryAccessException("Authorization: Bearer private /home/user ENV=abc",
+        GitHubRepositoryAccessException.Reason.WORKFLOWS))
+        .doNothing().when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    final TicketGitRepoStorage saved = reopened();
+    final TicketDiagnosticDbo denied = diagnostic(saved, id);
+    assertThat(denied.uncertainty()).contains("No push attempted");
+    final String shared = new TicketDiagnostics(saved).explain(saved.metadata(id),
+        saved.blocker(id).orElseThrow()).orElseThrow().shareText();
+    assertThat(shared).contains("Workflows write", "approve", "Retry", "verified",
+        "Publication is unconfirmed", BASE, SOURCE, HEAD);
+    assertThat(shared + denied + saved.executionExplanation(id, denied.id()).orElseThrow())
+        .doesNotContain("Authorization", "private", "home/user", "ENV=abc");
+    store.retryExecution(id, store.metadata(id).version(), denied.id());
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void retriesExactPublicationAcrossRestartsAndHandsOffKnowledgeAndHooksOnce() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(IMPLEMENT), completed(MERGED));
+    doReturn(TicketStageHooks.Outcome.SUCCEEDED).when(hooks)
+        .run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+    doThrow(GitFailure.PUSH_FAILED.mismatch(HEAD, BASE))
+        .doThrow(GitFailure.PUBLICATION_UNCONFIRMED.mismatch(HEAD, null))
+        .doNothing().when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    final TicketDiagnosticDbo first = diagnostic(store, id);
+    final TicketMergeDbo checkpoint = store.merges().find(id, TicketMergeDbo.key(id)).orElseThrow();
+    assertThat(checkpoint.verified()).contains(HEAD);
+    store.retryExecution(id, store.metadata(id).version(), first.id());
+    run(next(""));
+    final TicketGitRepoStorage opened = reopened();
+    final TicketDiagnosticDbo second = diagnostic(opened, id);
+    assertThat(second.code()).isEqualTo("PUBLICATION_UNCONFIRMED");
+    assertThat(second.id()).isNotEqualTo(first.id());
+    assertThat(opened.publications().exchange(id, second.id())).isEqualTo(first.id());
+    assertThat(opened.merges().find(id, TicketMergeDbo.key(id))).contains(checkpoint);
+    assertThat(opened.prompts().diagnostic(id, first.id())).contains(first);
+    assertThat(opened.prompts().history(id)).hasSize(2);
+    assertThat(opened.metadata(id).ready()).isFalse();
+    assertThat(opened.metadata(id).responseVersion()).isZero();
+    assertThat(memories.suggestionsForBoard(board).pending(id)).isEmpty();
+    opened.retryExecution(id, opened.metadata(id).version(), second.id());
+    run(new TicketWorkCandidate(board, opened, opened.metadata(id), Tier.NEEDS_INPUT,
+        Instant.now(), Instant.MAX));
+    final TicketGitRepoStorage saved = reopened();
+    assertThat(saved.prompts().diagnostic(id, first.id())).contains(first);
+    assertThat(saved.prompts().diagnostic(id, second.id())).contains(second);
+    assertThat(saved.metadata(id).status()).isSameAs(TicketStatus.TEST);
+    assertThat(saved.metadata(id).responseVersion()).isOne();
+    assertThat(saved.tested(id, 1).orElseThrow().verified()).contains(HEAD);
+    assertThat(saved.prompts().history(id)).hasSize(2);
+    assertThat(memories.suggestionsForBoard(board).pending(id)).hasSize(1);
+    assertThat(memories.suggestionsForBoard(board).snapshot().lessons()).hasSize(1);
+    verify(harness, times(2)).start(any());
+    verify(merges).open(any(), any(), any());
+    verify(merges).verify(any(), any(), any(), any());
+    verify(merges, times(3)).fetch(any(), any(), eq("test"));
+    verify(merges, times(3)).publish(any(), any(), eq(checkpoint.inputs().orElseThrow()), eq(HEAD));
+    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+    verify(successes).record(board, "test", HEAD);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void confirmsPriorPublicationWithoutWritingOrInvokingAi(boolean descendant) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String tip = descendant ? "d".repeat(40) : HEAD;
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, tip);
+    when(merges.includes(any(), eq(tip), eq(HEAD))).thenReturn(true);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    doThrow(GitFailure.PUBLICATION_UNCONFIRMED.mismatch(HEAD, null))
+        .when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    store.retryExecution(id, store.metadata(id).version(), diagnostic(store, id).id());
+    run(next(""));
+    verify(merges).confirm(any(), any(), any(), eq(HEAD));
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    verify(harness, times(2)).start(any());
+    assertThat(store.metadata(id).status()).isSameAs(TicketStatus.TEST);
+    assertThat(store.metadata(id).responseVersion()).isOne();
+  }
+
+  @Test
+  void countsARaceDuringDirectRetryAgainstTheAutomaticMergeLimit() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String tip = "d".repeat(40);
+    final String later = "e".repeat(40);
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, BASE, tip);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    doThrow(GitFailure.PUSH_FAILED.mismatch(HEAD, BASE))
+        .doThrow(GitFailure.TARGET_CHANGED.mismatch(BASE, tip))
+        .doThrow(GitFailure.TARGET_CHANGED.mismatch(tip, later))
+        .when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    store.retryExecution(id, store.metadata(id).version(), diagnostic(store, id).id());
+    run(next(""));
+    assertThat(store.blocker(id)).isEmpty();
+    assertThat(reopened().currentRetry(id).orElseThrow().automaticMergeRetry()).contains(1);
+    verify(harness, times(2)).start(any());
+    run(next(""));
+    assertThat(store.currentRetry(id).orElseThrow().automaticMergeRetry()).contains(2);
+    verify(harness, times(3)).start(any());
+  }
+
+  @Test
+  void preparesAndVerifiesAgainWhenTestingAdvancedAfterRejection() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String tip = "d".repeat(40);
+    final String updated = "e".repeat(40);
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(BASE, tip);
+    when(merges.verify(any(), any(), any(), any())).thenReturn(HEAD, updated);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED), completed(MERGED));
+    doThrow(GitFailure.PUSH_FAILED.mismatch(HEAD, BASE))
+        .when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    store.retryExecution(id, store.metadata(id).version(), diagnostic(store, id).id());
+    run(next(""));
+    verify(harness, times(3)).start(any());
+    verify(merges).publish(any(), any(), any(), eq(HEAD));
+    verify(merges).publish(any(), any(), argThat(refs -> refs.target().equals(tip)), eq(updated));
+    assertThat(store.tested(id, 1).orElseThrow().verified()).contains(updated);
+    assertThat(store.prompts().history(id).getLast().request().type())
+        .isEqualTo(PromptType.MERGE_RESUME);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"missing", "unverified", "changed"})
+  void refusesDirectPublicationWithoutTheOriginalCheckpoint(String state) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenReturn(completed(EMPTY), completed(MERGED));
+    doThrow(GitFailure.PUSH_FAILED.mismatch(HEAD, BASE))
+        .when(merges).publish(any(), any(), any(), eq(HEAD));
+    run(next(""));
+    store.retryExecution(id, store.metadata(id).version(), diagnostic(store, id).id());
+    if (state.equals("missing")) {
+      store.merges().delete(id, TicketMergeDbo.key(id));
+    } else {
+      store.merges().edit(id, TicketMergeDbo.key(id), saved -> saved.toBuilder()
+          .verified(state.equals("changed") ? Optional.of("d".repeat(40)) : Optional.empty())
+          .build());
+    }
+    run(next(""));
+    assertThat(diagnostic(store, id).code()).isIn("CHECKPOINT_MISSING", "CHECKPOINT_CHANGED");
+    assertThat(store.metadata(id).responseVersion()).isZero();
+    verify(merges).publish(any(), any(), any(), any());
+    verify(merges, never()).confirm(any(), any(), any(), any());
+    verify(harness, times(2)).start(any());
   }
 
   @Test

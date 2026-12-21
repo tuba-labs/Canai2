@@ -25,6 +25,7 @@ import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.github.GitHubAppException;
+import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 
 @Component
 @RequiredArgsConstructor
@@ -65,10 +66,13 @@ class ReleasePreparation {
       if (execution.ticket().version() != ticket.version()) {
         throw e;
       }
-      log.warn("Could not complete release step for {}", ticket.id(), e);
+      log.warn("Could not complete release step for {}", ticket.id());
       if (step == STEPS.PREPARING_RELEASE) {
-        transition(execution, ticket, STEPS.PREPARATION_FAILED,
-            "Could not verify deployment. Check branch history and push permissions.");
+        final String reason = e instanceof GitHubRepositoryAccessException denied
+            && denied.reason() == GitHubRepositoryAccessException.Reason.WORKFLOWS
+            ? "Grant and approve GitHub App Contents and Workflows write permissions, then retry."
+            : "Could not verify deployment. Check branch history and push permissions.";
+        transition(execution, ticket, STEPS.PREPARATION_FAILED, reason);
       } else {
         transition(execution, ticket, STEPS.AWAITING_ACCEPTANCE,
             "Approval failed. Review the included tickets, deployment head and release tags.");
@@ -83,7 +87,8 @@ class ReleasePreparation {
     git.verify(board, directory, refs, List.of(refs.source()));
     TicketExecution.checkInterrupted();
     execution.owned(() -> null);
-    git.deploy(board, boards.publicationRemote(execution.board()), refs);
+    final TicketMergePlan plan = new TicketMergePlan(execution, board, boards, git);
+    git.deploy(board, plan.writer(refs, refs.source()), refs);
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of(refs.source()))
         .targetRef(Optional.of(refs.target())).build();
     hooks.run(execution, TicketHook.BEGIN_RELEASE_CANDIDATE, ticket.version(), directory, work);

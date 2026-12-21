@@ -80,6 +80,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
@@ -129,6 +130,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FilePromptRequests prompts;
   @Getter(AccessLevel.NONE)
   private final FilePromptRetries retries;
+  private final PublicationFailures publications;
   @Getter(AccessLevel.NONE)
   private final FilePromptResponses promptResponses;
   @Getter(AccessLevel.NONE)
@@ -209,10 +211,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.diagnostics()));
     final FilePromptResponses responses = new FilePromptResponses(board, requests,
         documents.promptResponses(), diagnostics, pricing, activities);
+    publications = new PublicationFailures(new ChildRecords<>(board, documents.publications()));
     prompts = new FilePromptRequests(board, requests, responses, diagnostics,
         new ChildRecords<>(board, documents.invalidReplies()),
-        new ChildRecords<>(board, documents.workFailures()));
-    retries = new FilePromptRetries(board, prompts,
+        new ChildRecords<>(board, documents.workFailures()), publications.records());
+    retries = new FilePromptRetries(board, prompts, publications,
         new ChildRecords<>(board, documents.retryRequests()));
     promptResponses = responses;
     repairs = new TicketRepairs(this, new ChildRecords<>(board, documents.repairs()), core,
@@ -421,10 +424,11 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         .or(() -> prompts.currentInvalidReply(id)
             .map(failure -> new TicketBlocker(Kind.INVALID_REPLY, failure.id())))
         .or(() -> prompts.currentExecutionFailure(id).filter(this::inCurrentStep)
-            .filter(exchange -> !board.metadata(dir).ready() || retry(id, exchange.request().id())
+            .map(exchange -> publications.latest(id, exchange.request().id()))
+            .filter(attempt -> !board.metadata(dir).ready() || retry(id, attempt)
                 .filter(item -> item.ticketVersion() == board.metadata(dir).version())
                 .flatMap(TicketRetryDbo::automaticMergeRetry).isEmpty())
-            .map(exchange -> new TicketBlocker(Kind.EXECUTION_ERROR, exchange.request().id()))));
+            .map(attempt -> new TicketBlocker(Kind.EXECUTION_ERROR, attempt))));
   }
 
   boolean currentReply(TicketId id, UUID exchange) {
@@ -493,6 +497,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           .filter(item -> item.kind() == Kind.EXECUTION_ERROR && item.reference().equals(exchange))
           .isEmpty()) {
         throw new TicketOptimisticLockingException("The failed operation changed.");
+      }
+      final Optional<TicketPublicationDbo> publication = publications.records().find(id, exchange);
+      if (publication.isPresent()) {
+        final TicketPublicationDbo failure = publication.orElseThrow();
+        final PromptType type = prompts.find(id, failure.exchange()).orElseThrow().type();
+        return publications.queue(failure, type);
       }
       return retries.queue(prompts.find(id, exchange).orElseThrow());
     });
