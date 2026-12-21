@@ -3,7 +3,6 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.util.Optional;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.evidence.TicketLifecycle;
@@ -35,7 +34,7 @@ record DependencyEvidence(TicketGitRepoStorage store) {
   TicketMergeDbo checkpoint(TicketId id) {
     return store.readConsistently(id, () -> {
       final TicketMetadata ticket = store.metadata(id);
-      if (ticket.type() != TicketType.IMPLEMENTATION) {
+      if (!ticket.type().implementation()) {
         throw new Waiting(id, "choose an implementation ticket on this board.");
       }
       store.batches().pending(id).ifPresent(reason -> {
@@ -87,6 +86,7 @@ record DependencyEvidence(TicketGitRepoStorage store) {
     }
     final Optional<String> blocker = store.blocker(id).filter(item -> !ticket.ready())
         .map(item -> switch (item.kind()) {
+          case AI_TESTS -> "review failed AI tests and decide how to continue.";
           case INTERVIEW -> "answer the interview and wait for the testing merge.";
           case INVALID_REPLY, EXECUTION_ERROR -> "work failed. Resolve the failure and retry.";
         });

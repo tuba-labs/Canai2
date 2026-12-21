@@ -7,8 +7,12 @@ const commit = process.argv[2];
 if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Expected a website commit');
 const read = path => execFileSync('git', ['cat-file', 'blob', commit + ':' + path]);
 const index = 'devblog/index.html';
-const newest = latestPost(read(index).toString()).file;
-const paths = new Set(['index.html', index, 'devblog/articles.json', newest, 'devblog/' + newest]);
+const newest = latestPost(read(index).toString());
+const paths = new Set(['index.html', index, 'devblog/articles.json']);
+if (newest) {
+  paths.add(newest.file);
+  paths.add('devblog/' + newest.file);
+}
 const changed = execFileSync('git', ['diff', '--name-only', commit + '^', commit, '--', 'devblog/'],
   { encoding: 'utf8' });
 for (const path of changed.split('\n')) {

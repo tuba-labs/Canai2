@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -28,12 +29,14 @@ class BoardTicketWorkflow {
   private final TicketYolo yolo;
   private final TicketDesign design;
   private final TicketImplementation implementation;
+  private final TicketMicroImplementation microImplementation;
   private final BoardTicketCancellation cancellation;
   private final TicketIntegration integration;
   private final ReleasePreparation preparation;
   private final TicketWorkspace workspaces;
   private final DependencyGate dependencies;
   private final TicketRepairWorker repairs;
+  private final TicketStepAttempts attempts;
 
   Optional<TicketLeaseDbo> claim(TicketWorkCandidate candidate, UUID instance) {
     synchronized (candidate.store().dependencies()) {
@@ -44,6 +47,19 @@ class BoardTicketWorkflow {
       }
       return candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
     }
+  }
+
+  void recover(TicketExecution execution, TicketMetadata expected) throws IOException {
+    final Optional<Result> result = attempts.recover(execution);
+    if (result.isEmpty()) {
+      return;
+    }
+    if (expected.type() == TicketType.YOLO) {
+      yolo.finish(execution, result.orElseThrow());
+      return;
+    }
+    run(new TicketExecution(execution.board(), execution.store(), execution.lease(),
+        execution.service(), result), expected);
   }
 
   void run(TicketExecution execution, TicketMetadata expected) throws IOException {
@@ -91,8 +107,17 @@ class BoardTicketWorkflow {
         design.run(execution, board, ticket, checkout.orElseThrow());
         return;
       }
+      if (ticket.ticketSubState().orElseThrow() == STEPS.MICRO_IMPLEMENTATION) {
+        final Optional<MicroMerge> micro =
+            microImplementation.run(execution, board, checkout.orElseThrow());
+        if (micro.isPresent()) {
+          integration.run(execution, board, micro);
+        }
+        return;
+      }
       implementation.run(execution, board, checkout.orElseThrow());
-      if (execution.ticket().ticketSubState().filter(step -> step == STEPS.MERGING).isPresent()) {
+      if (execution.ticket().ready() && execution.ticket().ticketSubState()
+          .filter(step -> step == STEPS.MERGING).isPresent()) {
         integration.run(execution, board);
       }
     }

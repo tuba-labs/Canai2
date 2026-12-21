@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { latestPost, render } from './latest.mjs';
+import { latestPost, logSections, render } from './latest.mjs';
 
 const [site, blog] = process.argv.slice(2);
 const oid = /^[a-f0-9]{40}$/;
@@ -69,33 +69,54 @@ if (!generated.has('blog.css') || !generated.has('articles.json')) {
   throw new Error('Incomplete generated site');
 }
 
-// Keep the remote log page, including its Home link and any new navigation.
-const posts = /<ol class="posts">[\s\S]*?<\/ol>/g;
-function list(html) {
-  const matches = html.match(posts);
-  if (matches?.length !== 1) throw new Error('Expected one development log list');
-  return matches[0];
+function samePaths(paths, expected) {
+  const remaining = new Set(expected);
+  return remaining.size === expected.length && paths.every(path => remaining.delete(path))
+    && remaining.size === 0;
+}
+
+// Only article links have files. Dreaming catalog paths point into the log itself.
+function validateCatalog({ articles, dreams }, files) {
+  const paths = JSON.parse(read(blog, 'articles.json')).map(post => post.path);
+  const links = [...articles.matchAll(/<h2>\s*<a href="([^"]+)">/g)].map(match => match[1]);
+  const dreamId = /<li id="(dream-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})">/g;
+  const anchors = [...dreams.matchAll(dreamId)].map(match => 'index.html#' + match[1]);
+  if (!paths.length || (dreams && !anchors.length)
+      || anchors.length !== (dreams.match(/<li\b/g)?.length ?? 0)
+      || links.length !== (articles.match(/<li\b/g)?.length ?? 0)
+      || !samePaths(links, files) || !samePaths(paths, [...files, ...anchors])) {
+    throw new Error('Generated articles, Dreaming anchors, catalog and index disagree');
+  }
+}
+
+// Preserve owner content before, between and after the two generated regions.
+function updateLog(incoming) {
+  const remote = read(site, 'devblog/index.html');
+  const live = logSections(remote);
+  const original = logSections(read(previous, 'devblog/index.html'));
+  if (!articles.length && latestPost(original.articles)) {
+    throw new Error('Refusing to clear published articles');
+  }
+  for (const section of ['articles', 'dreams']) {
+    if (live[section] !== original[section] && live[section] !== incoming[section]) {
+      throw new Error('Review remote edits inside the development log: ' + section);
+    }
+  }
+  if (!live.dreams) {
+    return remote.replace(live.articles, () => incoming.dreams + incoming.articles);
+  }
+  return remote.replace(live.dreams, () => incoming.dreams)
+    .replace(live.articles, () => incoming.articles);
 }
 
 const index = read(blog, 'index.html');
-const incoming = list(index);
-const remote = read(site, 'devblog/index.html');
-if (list(remote) !== incoming && list(remote) !== list(read(previous, 'devblog/index.html'))) {
-  throw new Error('Review remote edits inside the development log list');
-}
-const catalog = JSON.parse(read(blog, 'articles.json'));
-const paths = new Set(catalog.map(post => post.path));
+const incoming = logSections(index);
 const articles = [...generated.keys()].filter(path => asset.test(path) && !path.endsWith('.png')
   && !path.endsWith('-details.html'));
-const links = [...incoming.matchAll(/<h2>\s*<a href="([^"]+)">/g)].map(match => match[1]);
-if (!articles.length || articles.length !== paths.size || catalog.length !== paths.size
-    || articles.some(path => !paths.has(path)) || links.length !== paths.size
-    || new Set(links).size !== paths.size || links.some(path => !paths.has(path))) {
-  throw new Error('Generated articles, catalog and index disagree');
-}
-stage('devblog/index.html', store(remote.replace(posts, () => incoming)));
+validateCatalog(incoming, articles);
+stage('devblog/index.html', store(updateLog(incoming)));
 
-// The independent gh-pages push workflow must be able to read monthly paths too.
+// Keep the independent gh-pages push workflow compatible with the same log format.
 // Only upgrade the reviewed flat-only parser. A changed renderer requires reconciliation.
 const parser = '.github/latest.mjs';
 const reviewed = readFileSync(new URL('./latest.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -115,7 +136,7 @@ try {
   process.env.GIT_INDEX_FILE = join(work, 'index');
   git(['read-tree', site]);
   if (changes.length) git(['update-index', '-z', '--index-info'], changes.join(''));
-  console.error('Prepared', articles.length, 'articles, newest', latestPost(index).file);
+  console.error('Prepared', articles.length, 'articles, newest', latestPost(index)?.file ?? 'none');
   console.log(git(['write-tree']).trim());
 } finally {
   rmSync(work, { recursive: true });

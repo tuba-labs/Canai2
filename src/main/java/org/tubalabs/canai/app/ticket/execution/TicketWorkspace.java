@@ -73,7 +73,9 @@ class TicketWorkspace {
       final Invocation invocation = design
           ? new Invocation(PromptType.DESIGN, work, ticket.suggestedDesignEngine(),
               directory, Access.READ_ONLY)
-          : new Invocation(PromptType.IMPLEMENTATION, work,
+          : new Invocation(ticket.ticketSubState().orElseThrow()
+              == TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
+              ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION, work,
               ticket.suggestedImplementationEngine(), directory, Access.WORKSPACE_WRITE);
       attempts.reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e);
       return Optional.empty();

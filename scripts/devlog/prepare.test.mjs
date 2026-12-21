@@ -16,6 +16,19 @@ const article = revision => '<meta name="canai-revision" content="' + revision +
 const entry = (path, date) => '<li><time datetime="' + date + 'T12:00:00Z"></time>' +
   '<strong>Approved</strong><h2><a href="' + path + '">News</a></h2></li>';
 const list = (latest = '') => '<ol class="posts">' + latest + entry(flat, '2026-10-20') + '</ol>';
+const dream = 'dream-9de2c643-4ed2-421c-8ad2-cf742dc26c41';
+const another = 'dream-a5529767-cc72-4eed-a252-3b549867bda9';
+const dreams = (...ids) => `<details open>
+  <summary>Dreaming · Automatically approved changes</summary>
+  <ol class="posts">
+    ${ids.map(id => `<li id="${id}">
+      <time class="meta" datetime="2026-12-01T12:00:00Z">2026-12-01T12:00:00Z</time>
+      <p>Added a Lesson to preserve a reusable finding.</p>
+    </li>`).join('\n')}
+  </ol>
+</details>`;
+const catalog = (...ids) => JSON.stringify([{ path: monthly }, { path: flat },
+  ...ids.map(id => ({ path: 'index.html#' + id }))]);
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'devlog-test-'));
@@ -50,7 +63,7 @@ function fixture(t) {
   }, 'Publish project website from canai-blog ' + first);
   const blog = commit(first, {
     'index.html': list(entry(monthly, '2026-11-01')),
-    'articles.json': JSON.stringify([{ path: monthly }, { path: flat }]),
+    'articles.json': catalog(),
     [monthly]: article(1), [image]: 'png', [details]: 'details'
   });
   return { old, blog, commit, prepare, publication, read: (tree, name) => git('show', tree + ':' + name) };
@@ -79,6 +92,77 @@ test('rebuilds from newer owner edits, preserves both URL bases and repeats with
   assert.equal(read(corrected, 'devblog/' + monthly), article(2));
   assert.equal(read(corrected, flat), article(3));
   assert.equal(read(corrected, 'devblog/index.html'), read(tree, 'devblog/index.html'));
+});
+
+test('adds and refreshes Dreaming without replacing owner content or the article preview', t => {
+  const { old, blog, commit, prepare, publication, read } = fixture(t);
+  const posts = read(blog, 'index.html');
+  const mixed = commit(blog, {
+    'index.html': dreams(dream) + posts, 'articles.json': catalog(dream)
+  });
+  const tree = prepare(old, mixed);
+  const home = read(tree, 'index.html');
+  assert.ok(home.includes('href="devblog/' + monthly + '"'));
+  assert.ok(!home.includes('Dreaming'));
+  const log = 'devblog/index.html';
+  assert.equal(read(tree, log), '<nav>Home</nav>' + dreams(dream) + posts);
+  assert.equal(read(tree, 'devblog/articles.json'), catalog(dream));
+  const published = publication(tree, old, mixed);
+  assert.equal(prepare(published, mixed), tree);
+
+  const owner = section => '<nav>Custom</nav>' + section + '<p>News</p>' + posts;
+  const site = commit(published, { [log]: owner(dreams(dream)) });
+  const next = commit(mixed, {
+    'index.html': dreams(another, dream) + posts, 'articles.json': catalog(another, dream)
+  });
+  const refreshed = prepare(site, next);
+  assert.equal(read(refreshed, log), owner(dreams(another, dream)));
+  assert.equal(read(refreshed, 'index.html'), home);
+  assert.equal(read(refreshed, 'devblog/articles.json'), catalog(another, dream));
+  const edited = commit(site, { [log]: owner(dreams(dream).replace('Lesson', 'Custom')) });
+  assert.throws(() => prepare(edited, next), /Review remote edits/);
+  const corrected = commit(next, { [monthly]: article(2) });
+  const updated = prepare(publication(refreshed, site, next), corrected);
+  assert.equal(read(updated, log), read(refreshed, log));
+  assert.match(read(updated, 'index.html'), /Revision 2/);
+});
+
+test('requires a unique catalog path per article file and per Dreaming anchor', t => {
+  const { old, blog, commit, prepare, read } = fixture(t);
+  const posts = read(blog, 'index.html');
+  for (const [section, json] of [
+    ['', catalog(dream)],
+    [dreams(dream), catalog()],
+    [dreams(dream), catalog(another)],
+    [dreams(dream), catalog(dream, dream)],
+    [dreams(dream, dream), catalog(dream, another)],
+    [dreams('dream-invalid'), catalog('dream-invalid')],
+    [dreams(dream), catalog(dream).replace(monthly, flat)],
+    [dreams(dream), catalog(dream).replace(monthly, 'index.html#' + another)]
+  ]) {
+    const invalid = commit(blog, { 'index.html': section + posts, 'articles.json': json });
+    assert.throws(() => prepare(old, invalid), /disagree/);
+  }
+});
+
+test('allows Dreaming before the first article but never clears published articles', t => {
+  const { old, commit, prepare, read } = fixture(t);
+  const empty = '<ol class="posts"></ol>';
+  const initial = commit(null, { 'index.html': empty, 'blog.css': 'css' });
+  const first = commit(null, {
+    'index.html': read(old, 'index.html'), '.github/latest.mjs': parser,
+    'devblog/index.html': '<nav>Home</nav>' + empty
+  }, 'Publish project website from canai-blog ' + initial);
+  const only = {
+    'index.html': dreams(dream) + empty,
+    'articles.json': JSON.stringify([{ path: 'index.html#' + dream }])
+  };
+  const tree = prepare(first, commit(initial, only));
+  assert.equal(read(tree, 'devblog/index.html'), '<nav>Home</nav>' + only['index.html']);
+  assert.match(read(tree, 'index.html'), /no development updates/);
+  const previous = commit(first, { 'devblog/index.html': list() },
+    'Publish project website from canai-blog ' + initial);
+  assert.throws(() => prepare(previous, commit(initial, only)), /clear published articles/);
 });
 
 test('stops on conflicting edits, divergent history and unexpected source files', t => {

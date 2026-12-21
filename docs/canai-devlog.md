@@ -36,6 +36,10 @@ The [Canai website](https://www.tubalabs.org/Canai2/) is maintained on
   The public log still had 23. The missing 12 include one flat post and
   eleven monthly posts. Both the first missing entry and the latest monthly
   entry returned 404. The accepted request recorded no deployment outcome.
+* Later on December 21 the blog advanced from 47 articles at `5813768` to
+  48 at `709487d`. The remote blog, confirmed publication and accepted
+  request agreed at both checks. Pages still served `2923989` with 23
+  articles. All 25 outstanding articles were available in the blog history.
 
 ## Recover and verify
 
@@ -61,8 +65,11 @@ The [Canai website](https://www.tubalabs.org/Canai2/) is maintained on
    and changed articles at both URL bases. After a timeout, check for a
    newer deployment, Pages errors or a stale cache before rerunning.
 4. Open [the live log](https://www.tubalabs.org/Canai2/devblog/). Compare
-   its entries with `articles.json` on the confirmed blog. Follow **Read
-   entry** on the homepage. Try a flat link such as `CA-261220-4KUGQM.html`
+   its entries with `articles.json` on the confirmed blog. Each
+   `index.html#dream-<uuid>` points to an entry inside **Dreaming** on that
+   page. Count these separately from article files. Follow **Read entry**
+   on the homepage and check that it opens the newest article even when
+   a Dreaming entry is newer. Try a flat link such as `CA-261220-4KUGQM.html`
    and a monthly link such as `2026/12/CA-261221-M6VSKF.html` under both
    the site root and `devblog/`. Check screenshots, details, the tour and
    privacy link. On the next publication or correction check that a
@@ -74,8 +81,9 @@ The [Canai website](https://www.tubalabs.org/Canai2/) is maintained on
 
 Edit the homepage, navigation, styling, tour and privacy page on the latest
 `gh-pages`. Keep one `<!-- latest:start -->` and `<!-- latest:end -->`
-pair around the generated preview and one `ol.posts` on the log page.
-Keep owner content outside those regions. Reserve `devblog/articles.json`,
+pair around the generated preview. The log page has one article list
+(`ol.posts`) and an optional **Dreaming** disclosure with its own list.
+Keep owner content outside both generated regions. Reserve `devblog/articles.json`,
 `blog.css` and generated ticket files for the publisher. The board's public
 URL is the site root, so articles, details, screenshots and CSS appear under
 both the root and `devblog/`. The blog branch remains independent.
@@ -87,8 +95,9 @@ with the last website publication before resolving a conflict. Move owner
 content out of generated paths in a reviewed commit. For a customized
 `.github/latest.mjs`, reconcile it with `scripts/devlog/latest.mjs`, run
 the preview tests and review the exact remote blob before allowing an upgrade.
-The initial upgrade changes only the article path pattern used by the
-existing push workflow. Never force-push a prepared tree over later edits.
+The upgraded renderer selects the article list independently of Dreaming
+and supports flat and monthly links in the existing push workflow.
+Never force-push a prepared tree over later edits.
 
 For a local check with Node 22+ and Git, use a disposable clone with both
 branch histories fetched. The following writes local Git objects only.

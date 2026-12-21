@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -142,6 +143,11 @@ public final class DependencyGate {
       return state == State.ALLOWED;
     }
 
+    public UUID adviceReference(long version) {
+      return UUID.nameUUIDFromBytes(("dependency/" + version + "/" + this)
+          .getBytes(StandardCharsets.UTF_8));
+    }
+
     public boolean needsInput() {
       return state == State.MANUAL || state == State.REFRESH;
     }
@@ -218,7 +224,7 @@ public final class DependencyGate {
               first.needsInput() ? State.MANUAL : State.WAITING, List.copyOf(blockers),
               Optional.empty());
         }
-        if (!required.isEmpty() && ticket.type() == TicketType.IMPLEMENTATION
+        if (!required.isEmpty() && ticket.type().implementation()
             && ticket.status() == TicketStatus.RUNNING) {
           return checkCheckout(ticket, required);
         }
@@ -239,7 +245,7 @@ public final class DependencyGate {
       }
       final Instant cutoff = Instant.now()
           .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
-      return lease.get().heartbeat().isAfter(cutoff)
+      return lease.get().agent().isPresent() || lease.get().heartbeat().isAfter(cutoff)
           || lease.get().child().filter(ChildProcess::alive).isPresent();
     }
 

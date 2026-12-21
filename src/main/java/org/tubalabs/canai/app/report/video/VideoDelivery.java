@@ -8,8 +8,10 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.report.video.webm.WebmRecording;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Channel;
@@ -23,6 +25,7 @@ import org.tubalabs.canai.integration.youtube.YouTubeApi.Revoked;
 public class VideoDelivery {
   private final YouTubeSettings settings;
   private final YouTubeApi api;
+  private final ApplicationEventPublisher events;
 
   public void deliver(BoardBaseDbo board) throws IOException {
     final VideoStore store = settings.store(board);
@@ -46,7 +49,7 @@ public class VideoDelivery {
         }
       }
       if (account.verified().plus(Duration.ofDays(1)).isBefore(Instant.now())) {
-        refresh(store, account);
+        refresh(board, store, account);
       }
     } catch (final Revoked revoked) {
       settings.forget(store, account.authorization());
@@ -106,7 +109,7 @@ public class VideoDelivery {
       session = job.session().get();
       final Progress status = api.probe(token, session, bytes.length);
       if (status.video().isPresent() || status.retrySeconds() > 0) {
-        record(store, job, status);
+        record(board, store, job, status);
         return;
       }
       offset = status.offset();
@@ -123,16 +126,18 @@ public class VideoDelivery {
     }
     if (settings.enabled(board, store, job.authorization())) {
       final Progress result = api.send(token, session, bytes, offset);
-      record(store, job.toBuilder().session(Optional.of(session)).build(), result);
+      record(board, store, job.toBuilder().session(Optional.of(session)).build(), result);
     }
   }
 
-  private void record(VideoStore store, VideoJobDbo job, Progress progress) throws IOException {
+  private void record(BoardBaseDbo board, VideoStore store, VideoJobDbo job, Progress progress)
+      throws IOException {
     synchronized (settings) {
       settings.current(store, job.authorization());
       if (progress.video().isPresent()) {
         store.save(new VideoLinkDbo(job.exchange(), job.ticket(), job.iteration(),
             progress.video().get(), Instant.now()));
+        events.publishEvent(new ReportReady(board));
         store.discard(job.exchange());
       } else {
         store.save(job.toBuilder().problem(Optional.empty())
@@ -157,7 +162,8 @@ public class VideoDelivery {
     return new Access(token, channel);
   }
 
-  private void refresh(VideoStore store, YouTubeSettingsDbo account) throws IOException {
+  private void refresh(BoardBaseDbo board, VideoStore store, YouTubeSettingsDbo account)
+      throws IOException {
     final Access access = access(store, account);
     for (final UUID exchange : store.ids("links")) {
       final VideoLinkDbo link = store.link(exchange);
@@ -169,6 +175,7 @@ public class VideoDelivery {
             store.save(link.toBuilder().verified(Instant.now()).build());
           } else {
             store.unlink(exchange);
+            events.publishEvent(new ReportReady(board));
           }
         }
       }

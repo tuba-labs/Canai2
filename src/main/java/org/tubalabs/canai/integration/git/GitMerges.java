@@ -8,6 +8,10 @@ public interface GitMerges {
 
   boolean includes(Path board, String tip, String commit);
 
+  boolean changesWorkflows(Path board, String target, String result);
+
+  void confirm(Path board, GitRemote reader, MergeRefs refs, String result);
+
   /** Validate the checkpoint and its ancestry on the current testing branch. */
   Membership testing(Path repository, String tip, String before, String verified);
 
@@ -19,6 +23,8 @@ public interface GitMerges {
   }
 
   void open(Path board, Path workspace, MergeRefs refs);
+
+  boolean hasConflicts(Path workspace);
 
   void repairCheckout(Path board, Path workspace, MergeRefs refs);
 

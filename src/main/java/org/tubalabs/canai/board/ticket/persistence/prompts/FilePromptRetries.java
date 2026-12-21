@@ -6,11 +6,13 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.PublicationFailures;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
@@ -18,6 +20,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 public final class FilePromptRetries {
   private final TicketRecordStore board;
   private final TicketPromptService prompts;
+  private final PublicationFailures publications;
   private final ChildRecords<TicketRetryDbo> records;
 
   public TicketRetryDbo queue(TicketPromptRequestDbo request) {
@@ -53,7 +56,7 @@ public final class FilePromptRetries {
   public Optional<TicketRetryDbo> current(TicketId ticket) {
     return board.readAt(ticket, dir -> prompts.currentInvalidReply(ticket)
         .map(failure -> failure.id()).or(() -> prompts.currentExecutionFailure(ticket)
-            .map(failure -> failure.request().id()))
+            .map(failure -> publications.latest(ticket, failure.request().id())))
         .flatMap(exchange -> find(ticket, dir, exchange))
         .filter(retry -> retry.operation() != PromptType.CANCEL)
         .filter(retry -> retry.ticketVersion() == board.metadata(dir).version()));
@@ -66,6 +69,7 @@ public final class FilePromptRetries {
   private Optional<TicketRetryDbo> find(TicketId ticket, Path dir, UUID id) {
     final Path path = records.directory(dir, id);
     return board.read(path, () -> board.files().regular(path.resolve(records.document().metadata()))
-        ? Optional.of(records.read(ticket, path)) : Optional.empty());
+        ? Optional.of(records.read(ticket, path))
+        : publications.records().find(dir, id).flatMap(TicketPublicationDbo::retry));
   }
 }

@@ -65,8 +65,8 @@ final class TicketHeaders {
   private Header load(TicketFiles files, Path directory) throws IOException {
     final ObjectNode fields = TicketYaml.read(files, directory.resolve("ticket.yml"),
         ObjectNode.class);
-    if (!fields.has("skipDesign")) {
-      fields.put("skipDesign", false);
+    if (!fields.has("aiTests")) {
+      fields.put("aiTests", false);
     }
     final String design = "suggestedDesignEngine";
     final String implementation = "suggestedImplementationEngine";

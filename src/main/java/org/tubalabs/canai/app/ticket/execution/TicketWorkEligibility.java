@@ -33,17 +33,21 @@ final class TicketWorkEligibility {
       return false;
     }
     return ticket.status() == TicketStatus.TODO || ticket.ticketSubState()
-        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING).isPresent();
+        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING
+            || step == STEPS.MICRO_IMPLEMENTATION).isPresent();
   }
 
   static boolean hasActiveLease(Optional<TicketLeaseDbo> lease, Instant now, Instant cutoff) {
-    return lease.filter(value -> value.heartbeat().isAfter(cutoff)
+    return lease.filter(value -> value.agent().isPresent() || value.heartbeat().isAfter(cutoff)
         || value.child().filter(child -> !child.canRecover(now)).isPresent()).isPresent();
   }
 
   static TicketSubState initialStep(TicketMetadata ticket) {
     if (ticket.type() == TicketType.MAINTENANCE) {
       return STEPS.MAINTENANCE_PLAN;
+    }
+    if (ticket.type() == TicketType.MICRO_IMPLEMENTATION) {
+      return STEPS.MICRO_IMPLEMENTATION;
     }
     return ticket.skipDesign() ? STEPS.IMPLEMENTING : STEPS.DESIGNING;
   }
@@ -53,6 +57,7 @@ final class TicketWorkEligibility {
       return available.contains(ticket.suggestedDesignEngine().harness());
     }
     return (step == STEPS.YOLO_EXECUTE || step == STEPS.IMPLEMENTING
+        || step == STEPS.MICRO_IMPLEMENTATION
         || step == STEPS.MAINTENANCE_EXECUTE || step == STEPS.MAINTENANCE_VERIFY)
         && available.contains(ticket.suggestedImplementationEngine().harness());
   }

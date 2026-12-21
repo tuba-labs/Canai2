@@ -15,9 +15,17 @@ public interface TicketCancellationService {
 
   Optional<TicketCancellationDbo> current(TicketId ticket);
 
-  void request(TicketId ticket, long version, UUID blocker, String user);
+  default void request(TicketId ticket, long version, UUID blocker, String user) {
+    request(ticket, version, blocker, user, "");
+  }
 
-  void retry(TicketId ticket, long version, UUID exchange);
+  void request(TicketId ticket, long version, UUID blocker, String user, String comment);
+
+  default void retry(TicketId ticket, long version, UUID exchange) {
+    retry(ticket, version, exchange, "");
+  }
+
+  void retry(TicketId ticket, long version, UUID exchange, String confirmation);
 
   Optional<TicketPromptRequestDbo> claim(TicketCancellationDbo queued, EngineChoice engine,
       RenderedPrompt prompt);

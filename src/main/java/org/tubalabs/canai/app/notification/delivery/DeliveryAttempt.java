@@ -83,7 +83,8 @@ final class DeliveryAttempt {
     // One durable transition records the lead receipt and schedules only the remaining reply.
     deliveries.save(row.toBuilder().state(State.PENDING).attempts(0).due(now)
         .message(row.message().toBuilder().bodyReply(true).build())
-        .threadRoot(Optional.of(root)).parent(Optional.of(provider.bodyParent(root, lead)))
+        .leadId(Optional.of(lead)).threadRoot(Optional.of(root))
+        .parent(Optional.of(provider.bodyParent(root, lead)))
         .replacement(false).build());
   }
 

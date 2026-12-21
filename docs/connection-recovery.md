@@ -1,0 +1,48 @@
+# Browser connection recovery
+
+Keep the page open during an interruption. The board retains its last confirmed
+contents. Investigations retain unsent text, selected files and review choices
+that still apply to the same suggestions. These drafts live in the open tab.
+
+## Availability and board reads
+
+- Check status every three seconds in normal operation and every second during
+  restart preparation. The existing request timeout stays at 4.5 seconds.
+- Require **two consecutive failures** before showing Reconnecting to Canai.
+  This absorbs one dropped or slow request. Retry one second after the first
+  failure to confirm a sustained outage promptly. Wait two, four, eight and then
+  ten seconds between further attempts, capped at ten. These waits start after
+  the request finishes. A successful check resets the count. Coming online or
+  returning to a tab can prompt an earlier check.
+- With Web Locks and BroadcastChannel, one tab at a time checks status and
+  shares the result. Each recipient resets its timer. A tab that misses the
+  result tries locally after five seconds. Without coordination, tabs check
+  independently. Each write still requires its own successful session check.
+  Failed token renewal must recover through the session endpoint.
+- Board GETs continue every five seconds even while offline. Only one read is
+  active at a time. After 30 seconds without a successful read, a failed poll
+  shows the age of the last success. Both a fresh view and HTTP 204 clear it.
+  Availability recovery prompts an immediate read.
+- Confirmed restart restrictions apply immediately. During RESTARTING the
+  browser suspends board and investigation reads and blocks changes. Status
+  checks continue every second. A changed instance requires a renewed session
+  before resuming. The AI phase still blocks new AI requests.
+
+## Investigations
+
+The shared event stream reconnects after two seconds and starts with a full
+conversation. On availability recovery, an online event, HTTP 409 or uncertain
+delivery, the tab retires its previous subscription or poll and reads a fresh
+snapshot. It rejoins the stream without replaying cached history. An acknowledged
+write normally updates through the stream. If no conversation arrives within
+two seconds, the tab checks the snapshot. Polling uses the existing 15-second
+timeout, one second between active reads and five seconds when idle or retrying.
+
+After a rejection, review the updated conversation. If another request is
+running, wait for it to finish. After an unconfirmed submission, look for the
+message or registered ticket before selecting **I’ve checked**. Submit explicitly
+only if still needed. Recovery never replays a POST.
+
+Browser console diagnostics use operation names, failure categories, HTTP
+status when available and elapsed milliseconds. They omit URLs, headers, raw
+errors, message contents and attachment details.

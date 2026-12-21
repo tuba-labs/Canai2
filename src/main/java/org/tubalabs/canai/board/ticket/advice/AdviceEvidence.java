@@ -19,6 +19,11 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
   String question(TicketInputDbo round, TicketInputQuestionDbo item) {
     final StringBuilder text = facts();
     text.append(TicketDiagnostics.workflow(ticket)).append("\n");
+    if (round.maintenanceReview() || round.yoloReview()) {
+      return text.append("Review the proposed plan. Only the human may approve, request changes")
+          .append(" or reject the plan. Explain the effects and limitations of approval.\n")
+          .append(EvidenceText.safe(item.question())).toString();
+    }
     if (item.answer().isPresent()) {
       text.append("Update answer replaces the saved answer until the step resumes.");
     } else {
@@ -37,6 +42,22 @@ record AdviceEvidence(TicketGitRepoStorage store, TicketMetadata ticket, BoardBr
         .ifPresent(value -> text.append("\nTarget commit ").append(value));
     text.append("\nInterview question ").append(item.position()).append(" of ")
         .append(round.questionCount()).append("\n").append(EvidenceText.safe(item.question()));
+    return text.toString();
+  }
+
+  String aiTests() {
+    final StringBuilder text = facts().append("AI tests failed before merge. ")
+        .append("Revise and resend needs changed requirements or new implementation guidance. ")
+        .append("It preserves work and rechecks all goals. Merge for manual testing requires ")
+        .append("confirmation for this revision and keeps normal merge checks. ")
+        .append("Human acceptance remains mandatory.");
+    if (ticket.responseVersion() == 0) {
+      text.append(" Cancel ticket requests cleanup and archival of unpublished work.");
+    }
+    store.aiTests().current(ticket).forEach(item -> text.append("\n")
+        .append(item.implementation().source()).append(" ").append(item.verdict().label())
+        .append("\n").append(compact(item.testedGoalText())).append("\n")
+        .append(EvidenceText.safe(item.comment())));
     return text.toString();
   }
 

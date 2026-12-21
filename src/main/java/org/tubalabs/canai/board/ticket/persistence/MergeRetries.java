@@ -9,6 +9,7 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
@@ -24,22 +25,32 @@ public record MergeRetries(TicketGitRepoStorage store) {
     store.readConsistently(id, () -> {
       store.leases().check(lease);
       final TicketMetadata ticket = store.metadata(id);
-      if (!testingMerge(ticket) || ticket.ready() || !id.equals(diagnostic.ticketId())
-          || !store.currentReply(id, diagnostic.id())
-          || store.blocker(id).isPresent() || store.retry(id, diagnostic.id()).isPresent()
-          || store.prompts().diagnostic(id, diagnostic.id()).isPresent()) {
+      final Optional<TicketRetryDbo> publication = store.currentRetry(id)
+          .filter(retry -> retry.id().equals(diagnostic.id()));
+      if (!testingMerge(ticket) || !id.equals(diagnostic.ticketId())
+          || !store.currentReply(id, store.publications().exchange(id, diagnostic.id()))
+          || publication.isEmpty() && (ticket.ready() || store.blocker(id).isPresent()
+              || store.retry(id, diagnostic.id()).isPresent()
+              || store.prompts().diagnostic(id, diagnostic.id()).isPresent())) {
         throw new TicketOptimisticLockingException("The merge reply changed.");
       }
       final int count = previousRetries(id);
       final String reason = "Testing changed before publication. No push attempted. ";
-      if (count >= LIMIT) {
-        store.recordWorkFailure(new TicketWorkFailureDbo(id, diagnostic.id(),
-            reason + "All " + LIMIT + " automatic merge retries used.",
-            Kind.MERGE_RETRIES_EXHAUSTED), Optional.of(diagnostic));
+      final boolean exhausted = count >= LIMIT;
+      final TicketWorkFailureDbo failure = exhausted
+          ? new TicketWorkFailureDbo(id, diagnostic.id(),
+              reason + "All " + LIMIT + " automatic merge retries used.",
+              Kind.MERGE_RETRIES_EXHAUSTED)
+          : new TicketWorkFailureDbo(id, diagnostic.id(),
+              reason + "Automatic merge retry " + (count + 1) + " of " + LIMIT + " queued.",
+              Kind.VERIFICATION);
+      if (publication.isPresent()) {
+        store.publications().failed(publication.orElseThrow(), diagnostic, failure.kind(),
+            failure.explanation(), exhausted ? Optional.empty() : Optional.of(count + 1));
+      } else if (exhausted) {
+        store.recordWorkFailure(failure, Optional.of(diagnostic));
       } else {
-        store.queueMergeRetry(new TicketWorkFailureDbo(id, diagnostic.id(),
-            reason + "Automatic merge retry " + (count + 1) + " of " + LIMIT + " queued.",
-            Kind.VERIFICATION), diagnostic, count + 1);
+        store.queueMergeRetry(failure, diagnostic, count + 1);
       }
       return null;
     });
@@ -48,8 +59,8 @@ public record MergeRetries(TicketGitRepoStorage store) {
   private int previousRetries(TicketId id) {
     final List<TicketTransitionDbo> changes = store.history().transitions(id);
     final long entered = changes.isEmpty() ? 0 : changes.getLast().ticketVersion();
-    return retries(id).takeWhile(retry -> retry.ticketVersion() > entered)
-        .flatMap(retry -> retry.automaticMergeRetry().stream()).findFirst().orElse(0);
+    return retries(id).filter(retry -> retry.ticketVersion() > entered)
+        .flatMap(retry -> retry.automaticMergeRetry().stream()).max(Integer::compareTo).orElse(0);
   }
 
   public Optional<String> progress(TicketMetadata ticket) {
@@ -58,16 +69,19 @@ public record MergeRetries(TicketGitRepoStorage store) {
     }
     // startWork consumes readiness and advances the version once.
     final long queued = ticket.ready() ? ticket.version() : ticket.version() - 1;
-    return retries(ticket.id()).findFirst().filter(retry -> retry.ticketVersion() == queued)
-        .flatMap(TicketRetryDbo::automaticMergeRetry)
+    return retries(ticket.id()).filter(retry -> retry.ticketVersion() == queued)
+        .flatMap(retry -> retry.automaticMergeRetry().stream()).findFirst()
         .map(number -> "Retrying merge (" + number + " of " + LIMIT + ")");
   }
 
   private Stream<TicketRetryDbo> retries(TicketId id) {
-    return store.prompts().history(id).reversed().stream().map(exchange -> exchange.request())
+    final Stream<TicketRetryDbo> publications = store.publications().records().requireAll(id)
+        .stream().map(TicketPublicationDbo::retry).flatMap(Optional::stream);
+    return Stream.concat(publications, store.prompts().history(id).reversed().stream()
+        .map(exchange -> exchange.request())
         .filter(request -> request.type() == PromptType.MERGE
             || request.type() == PromptType.MERGE_RESUME)
-        .flatMap(request -> store.retry(id, request.id()).stream());
+        .flatMap(request -> store.retry(id, request.id()).stream()));
   }
 
   private static boolean testingMerge(TicketMetadata ticket) {

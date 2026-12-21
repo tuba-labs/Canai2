@@ -73,6 +73,7 @@ import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -160,6 +161,37 @@ class BoardSettingsControllerTest {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
     properties.add("canai.console-log-directory", () -> runtime.resolve("app & logs").toString());
     properties.add("CODEX_HOME", () -> runtime.resolve("codex-home").toString());
+  }
+
+  @Test
+  void dreamingIsLocalAndOffUntilExplicitlySaved(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("night", "Night", "git", null);
+    final Path root = runtime.resolve("boards/night");
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board"));
+    Files.writeString(root.resolve("settings.yml"), "id: night\nname: Night\ngitPath: git\n");
+    final String path = "/r/night/settings";
+    final String save = path + "/dreaming";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("02:00", "05:00",
+        "Auto-approve dream changes");
+    assertThat(settings.dreaming(board).autoApprove()).isFalse();
+    assertThat(settings.dreaming(board).enabled()).isFalse();
+    mvc.perform(post(save).param("start", "23:00").param("end", "04:15"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(page, save).param("start", "02:00").param("end", "02:00"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(submit(page, save).param("start", "23:00").param("end", "04:15")
+        .param("enabled", "true").param("autoApprove", "true"))
+        .andExpect(redirectedUrl(path + "#dreaming"));
+    mvc.perform(submit(page, path).param("testingBranch", "test")).andExpect(redirectedUrl(path));
+    assertThat(settings.dreaming(board).autoApprove()).isTrue();
+    assertThat(settings.dreaming(board).start()).isEqualTo("23:00");
+    assertThat(settings.dreaming(board.toBuilder().gitPath("different").build()).enabled())
+        .isFalse();
+    mvc.perform(get("/r/night/dreams")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No dreams recorded")));
   }
 
   @Test
@@ -290,6 +322,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Testing branch"))))
         .andExpect(content().string(not(containsString("Codex MCP"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
+        .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(not(containsString("publishBlog"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
@@ -358,6 +391,10 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Testing branch")))
         .andExpect(content().string(containsString("Deployment branch")))
         .andExpect(content().string(containsString("name=\"runningPlacement\"")))
+        .andExpect(content().string(containsString("name=\"restartBehaviour\"")))
+        .andExpect(content().string(containsString(
+            "value=\"DRAIN_CURRENT\" selected=\"selected\">Drain current work</option>")))
+        .andExpect(content().string(containsString(">Drain all work</option>")))
         .andExpect(content().string(containsString(
             "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
         .andExpect(content().string(containsString(">Firstcolumn</option>")))
@@ -395,9 +432,11 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("restartBehaviour", "DRAIN_ALL")
             .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
+            .param("_aiTestsByDefault", "on")
             .param("publishBlog", "true")
             .param("includeBlogDetails", "true")
             .param("writeParallelism", "3")
@@ -424,9 +463,11 @@ class BoardSettingsControllerTest {
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .restartBehaviour(RestartBehaviour.DRAIN_ALL)
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
+        .aiTestsByDefault(false)
         .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedClassificationEngine(Optional.of(
             new EngineChoice(new AIModel("board-classifier"), null)))
@@ -443,10 +484,14 @@ class BoardSettingsControllerTest {
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
+        .andExpect(content().string(containsString(
+            "value=\"DRAIN_ALL\" selected=\"selected\">Drain all work</option>")))
         .andExpect(content().string(
             containsString("name=\"markReadyByDefault\" value=\"true\" checked")))
         .andExpect(content().string(
             containsString("name=\"skipDesignByDefault\" value=\"true\" checked")))
+        .andExpect(content().string(not(
+            containsString("name=\"aiTestsByDefault\" value=\"true\" checked"))))
         .andExpect(content().string(containsString("value=\"integration/team\"")))
         .andExpect(content().string(containsString("value=\"board-investigation\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
@@ -471,6 +516,9 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "1.5"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Enter a positive whole number.")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("restartBehaviour", "UNKNOWN"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Choose a restart behaviour from the list.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a Running placement from the list.")));
@@ -494,6 +542,7 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS)
             .param("_markReadyByDefault", "on")
             .param("_skipDesignByDefault", "on")
+            .param("aiTestsByDefault", "true")
             .param("_designEngine.configured", "on")
             .param("_investigationEngine.configured", "on")
             .param("investigationEngine.model", "board-investigation")

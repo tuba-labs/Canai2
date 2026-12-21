@@ -1,15 +1,20 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -19,9 +24,14 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -83,7 +93,7 @@ class MatrixDispatchTest {
     deliveries = new DeliveryRepository(runtime, yaml);
     delivery = new NotificationDelivery(settings, deliveries, (url, revision) -> true,
         new DeliveryAttempt(deliveries));
-    queue = new NotificationQueue(settings, deliveries);
+    queue = new NotificationQueue(settings, deliveries, ignored -> {});
   }
 
   @AfterEach
@@ -104,6 +114,45 @@ class MatrixDispatchTest {
     final List<DeliveryDbo> rows = List.copyOf(deliveries.pending());
     assertThat(rows).hasSize(1);
     return rows.getFirst();
+  }
+
+  @Test
+  void disabledDestinationCanTestEncryptedRoomWhileWorkerDelaysRestart() throws Exception {
+    inherit(true, false);
+    final RestartAdmission admission = new RestartAdmission();
+    final FutureTask<Void> preparing = new FutureTask<>(() -> {
+      admission.prepare();
+      return null;
+    });
+    final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+    try (context; final Permit worker = admission.worker().orElseThrow()) {
+      final NotificationProvider provider = new MatrixFixture().provider(runtime(),
+          MatrixSessionFixture.sessions(runtime()), server.rooms());
+      final DeliveryFixture fixture = new DeliveryFixture(context, runtime(),
+          mock(BoardBaseService.class), admission, Clock.systemUTC(), provider);
+      context.refresh();
+      final UUID revision = settings.list("").getFirst().revision();
+      settings.save("", news.toBuilder().enabled(false)
+          .events(Destination.Subscriptions.builder().build()).build(), Optional.of(revision),
+          new NotificationProvider.Access("", ""), false);
+      final NotificationSettings.View view = fixture.settings.list("team").getFirst();
+      Thread.startVirtualThread(preparing);
+      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      fixture.queue.test("team", news.id(), view.revision());
+      assertThat(fixture.problems.testStatus("team", view)).isEqualTo("Test queued");
+      fixture.runJobs();
+      assertThat(fixture.problems.testStatus("team", view))
+          .isEqualTo(DeliveryFeedback.ENCRYPTED.getMessage());
+      assertThat(server.getAccepted()).hasSize(1);
+      assertThat(server.getAccepted().keySet().iterator().next())
+          .startsWith("rooms/" + ROOM + "/send/m.room.encrypted/");
+      final String wire = server.getPosts().getFirst();
+      assertThat(wire).doesNotContain("Canai test notification");
+      assertThat(server.getPhone().decrypt(server.getShares().getFirst(), wire))
+          .contains("Canai test notification");
+      assertThat(preparing.isDone()).isFalse();
+    }
+    preparing.get(2, TimeUnit.SECONDS);
   }
 
   @ParameterizedTest

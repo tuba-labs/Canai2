@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.awt.image.BufferedImage;
@@ -19,20 +21,32 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.delivery.DeliveryFixture;
+import org.tubalabs.canai.app.notification.settings.Destination;
+import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
@@ -42,13 +56,20 @@ import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.app.report.video.VideoDelivery;
 import org.tubalabs.canai.app.report.video.YouTubeSettings;
 import org.tubalabs.canai.app.report.video.webm.VideoFixture;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
+import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -70,6 +91,8 @@ import org.tubalabs.canai.integration.git.PagesBranch.Target;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 import org.tubalabs.canai.integration.github.WebsiteRepository;
 import org.tubalabs.canai.integration.notification.BlogPost;
+import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
+import org.tubalabs.canai.integration.notification.discord.DiscordFixture;
 import org.tubalabs.canai.integration.youtube.YouTubeApi;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Channel;
 import org.tubalabs.canai.integration.youtube.YouTubeApi.Progress;
@@ -86,6 +109,7 @@ class ReportDeliveryTest {
       "https://github.com/team/app.git", null);
   private static final URI URL = URI.create("https://team.github.io/app/post.html");
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
+  private final RestartAdmission admission = new RestartAdmission();
   private final List<ReportPublished> events = new ArrayList<>();
   private final List<ReportSnapshot> posts = new ArrayList<>();
   private final BlogRenderer renderer = new BlogRenderer();
@@ -110,15 +134,15 @@ class ReportDeliveryTest {
     store = new TicketGitRepoStorage(Files.createDirectory(root.resolve("board")),
         new IdGenerator(), Clock.systemUTC(), () -> BoardSettingsDbo.builder().build());
     when(tickets.forBoard(BOARD)).thenReturn(store);
-    store.onTestingChange(new ReportCapture(BOARD, settings, store));
+    store.onTestingChange(new ReportCapture(BOARD, settings, store)::record, () -> {});
     configure(true, true);
     delivery = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
-        new Destination(), event -> events.add((ReportPublished) event));
+        new BlogDestination(), event -> events.add((ReportPublished) event), admission);
     ticket = draft();
     goal = store.goals().add(ticket.id(), 0, "private tester", "Open <menu>").id();
   }
 
-  private final class Destination implements ReportPublisher {
+  private final class BlogDestination implements ReportPublisher {
     @Override
     public URI publish(BoardBaseDbo board, ReportSnapshot post) throws IOException {
       if (fail) {
@@ -186,6 +210,146 @@ class ReportDeliveryTest {
         result, "private comment");
   }
 
+  private BoardBaseService registry() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(root.resolve("src"));
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    when(boards.find(BOARD.id())).thenReturn(Optional.of(BOARD));
+    when(boards.list()).thenReturn(List.of(BOARD));
+    return boards;
+  }
+
+  @Test
+  @Timeout(15)
+  void captureWakesPublishingAndBothAnnouncementPartsWhileTicketStillRuns() throws Exception {
+    final BoardBaseService boards = registry();
+    final DiscordFixture discord = new DiscordFixture();
+    final VideoDelivery videos = mock(VideoDelivery.class);
+    final FutureTask<Void> preparing = new FutureTask<>(() -> {
+      admission.prepare();
+      return null;
+    });
+    final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+    try (context; final Permit worker = admission.worker().orElseThrow()) {
+      final DeliveryFixture fixture = new DeliveryFixture(context,
+          new CanaiRuntimeDirectory("", root.toString()), boards, admission, Clock.systemUTC(),
+          discord.provider());
+      final ReportDelivery publisher = new ReportDelivery(tickets, settings,
+          new ReportAssembler(prompts), new BlogDestination(), context, admission);
+      final BlogPublishing blog = new BlogPublishing(boards, settings, publisher);
+      final ReportSchedule schedule = new ReportSchedule(boards, blog, videos, admission,
+          Clock.systemUTC(), fixture.jobs::add);
+      context.registerBean(ReportSchedule.class, () -> schedule);
+      context.refresh();
+      store.onTestingChange(new ReportCapture(BOARD, settings, store)::record,
+          () -> context.publishEvent(new ReportReady(BOARD)));
+      final Subscriptions subscriptions = Subscriptions.builder().publication(true)
+          .approval(true).build();
+      fixture.settings.save("team", new Destination(
+          UUID.randomUUID(), "News", "Discord", true, subscriptions), Optional.empty(),
+          new Access("123456789012345678", "fixture"), false);
+      Thread.startVirtualThread(preparing);
+      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      schedule.publish();
+      fixture.runJobs();
+      verifyNoInteractions(videos);
+      assertThat(admission.worker()).isEmpty();
+      assertThat(admission.background()).isEmpty();
+      for (int id = 101; id <= 104; id++) {
+        discord.reply(200, "{\"id\":\"" + id + "\"}");
+      }
+      ticket = submit(ticket, "Public filter");
+      assertThat(posts).isEmpty();
+      fixture.runJobs();
+      assertThat(posts).hasSize(1);
+      assertThat(discord.requests()).hasSize(2);
+      assertThat(discord.body(1).at("/message_reference/message_id").asText()).isEqualTo("101");
+      record(TestResult.PASSED);
+      fixture.runJobs();
+      assertThat(posts).hasSize(2);
+      assertThat(discord.requests()).hasSize(4);
+      assertThat(discord.body(2).at("/message_reference/message_id").asText()).isEqualTo("101");
+      assertThat(discord.body(3).at("/message_reference/message_id").asText()).isEqualTo("103");
+      assertThat(preparing.isDone()).isFalse();
+    }
+    preparing.get(2, TimeUnit.SECONDS);
+  }
+
+  @Test
+  @Timeout(20)
+  void cutoffWaitsForPushAndWatermarkButLeavesLaterArticlesForNextOwner() throws Exception {
+    final BoardBaseService boards = registry();
+    final ReportJournal journal = new ReportJournal(store.checkout(), BOARD);
+    final CountDownLatch pushing = new CountDownLatch(1);
+    final CountDownLatch acknowledge = new CountDownLatch(1);
+    final ReportPublisher git = mock(ReportPublisher.class);
+    when(git.publish(eq(BOARD), any())).thenAnswer(call -> {
+      pushing.countDown();
+      assertThat(acknowledge.await(10, TimeUnit.SECONDS)).isTrue();
+      return URL;
+    });
+    final ReportDelivery publisher = new ReportDelivery(tickets, settings,
+        new ReportAssembler(prompts), git, event -> events.add((ReportPublished) event), admission);
+    final ReportSchedule schedule = new ReportSchedule(boards,
+        new BlogPublishing(boards, settings, publisher), mock(VideoDelivery.class), admission);
+    submit(ticket, "First");
+    submit(draft(), "Second");
+    admission.prepare();
+    schedule.ready(new ReportReady(BOARD));
+    final FutureTask<List<PublicationDbo>> sealed = new FutureTask<>(() -> {
+      admission.seal();
+      return journal.published();
+    });
+    try {
+      assertThat(pushing.await(10, TimeUnit.SECONDS)).isTrue();
+      schedule.ready(new ReportReady(BOARD));
+      admission.request();
+      Thread.startVirtualThread(sealed);
+      assertThat(journal.attempt()).isPresent();
+      assertThat(sealed.isDone()).isFalse();
+    } finally {
+      acknowledge.countDown();
+    }
+    assertThat(sealed.get(5, TimeUnit.SECONDS)).hasSize(1);
+    assertThat(journal.attempt()).isEmpty();
+    verify(git).publish(eq(BOARD), any());
+    final ReportDelivery next = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
+        new BlogDestination(), event -> events.add((ReportPublished) event), new RestartAdmission());
+    next.deliver(BOARD);
+    assertThat(journal.published()).hasSize(2);
+    assertThat(events).hasSize(2).extracting(ReportPublished::ticket).doesNotHaveDuplicates();
+  }
+
+  @Test
+  void replacementChecksPersistedBlogRetryBeforeResuming() throws Exception {
+    final BoardBaseService boards = registry();
+    final BlogPublishing blog = new BlogPublishing(boards, settings, delivery);
+    final VideoDelivery videos = mock(VideoDelivery.class);
+    ticket = submit(ticket, "Pending article");
+    admission.prepare();
+    fail = true;
+    new ReportSchedule(boards, blog, videos, admission,
+        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), Runnable::run).publish();
+    final ReportJournal journal = new ReportJournal(store.checkout(), BOARD);
+    assertThat(journal.retryAt()).contains(Instant.EPOCH.plusSeconds(60));
+    admission.request();
+    admission.seal();
+    fail = false;
+    final RestartAdmission replacement = new RestartAdmission();
+    final ReportDelivery next = new ReportDelivery(tickets, settings, new ReportAssembler(prompts),
+        new BlogDestination(), event -> events.add((ReportPublished) event), replacement);
+    final Clock clock = mock(Clock.class);
+    when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(59), Instant.EPOCH.plusSeconds(60));
+    final ReportSchedule resumed = new ReportSchedule(boards,
+        new BlogPublishing(boards, settings, next), videos, replacement, clock, Runnable::run);
+    resumed.publish();
+    assertThat(posts).isEmpty();
+    resumed.publish();
+    assertThat(posts).hasSize(1);
+    assertThat(journal.retryAt()).isEmpty();
+    assertThat(journal.attempt()).isEmpty();
+  }
+
   private Map<String, byte[]> render() throws IOException {
     return renderer.render(posts.getLast());
   }
@@ -194,12 +358,65 @@ class ReportDeliveryTest {
     return new String(site.get(path), StandardCharsets.UTF_8);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void publishesDuringPreparationAndPersistsTheReceiptBeforeHandover(boolean drainAll)
+      throws Exception {
+    ticket = submit(ticket, "New filters");
+    final BoardBaseService boards = registry();
+    final CountDownLatch publishing = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final ReportPublisher publisher = mock(ReportPublisher.class);
+    when(publisher.publish(eq(BOARD), any())).thenAnswer(call -> {
+      publishing.countDown();
+      release.await(10, TimeUnit.SECONDS);
+      return URL;
+    });
+    final BlogPublishing blog = new BlogPublishing(boards, settings,
+        new ReportDelivery(tickets, settings, new ReportAssembler(prompts), publisher,
+            event -> events.add((ReportPublished) event), admission));
+    final VideoDelivery videos = mock(VideoDelivery.class);
+    final ReportSchedule schedule = new ReportSchedule(boards, blog, videos, admission);
+    admission.beginPreparation();
+    if (drainAll) {
+      admission.drainQueue();
+    }
+    final FutureTask<Void> seal = new FutureTask<>(() -> {
+      admission.seal();
+      return null;
+    });
+    try {
+      schedule.publish();
+      assertThat(publishing.await(5, TimeUnit.SECONDS)).isTrue();
+      admission.awaitPrepared();
+      admission.request();
+      final Thread waiter = Thread.startVirtualThread(seal);
+      await().until(() -> seal.isDone() || waiter.getState() == Thread.State.WAITING);
+      assertThat(seal.isDone()).isFalse();
+      schedule.publish();
+    } finally {
+      release.countDown();
+    }
+    seal.get(5, TimeUnit.SECONDS);
+    verifyNoInteractions(videos);
+    verify(boards).list();
+    final ReportJournal journal = new ReportJournal(store.checkout(), BOARD);
+    assertThat(journal.attempt()).isEmpty();
+    assertThat(journal.published()).hasSize(1);
+    final ReportDelivery replacement = new ReportDelivery(tickets, settings,
+        new ReportAssembler(prompts), new BlogDestination(), event ->
+            events.add((ReportPublished) event), new RestartAdmission());
+    replacement.deliver(BOARD);
+    assertThat(events).hasSize(1);
+    assertThat(posts).isEmpty();
+  }
+
   @Test
   void yoloAcceptanceProducesNoPublicArtifactsOrAnnouncements() throws IOException {
     store.allowYoloWhen(() -> true);
     final EngineChoice codex = new EngineChoice("codex", null, null);
     final TicketDraft task = new TicketDraft("Local task", "Private instructions",
-        TicketPriority.MEDIUM, false, codex, codex).toBuilder().yolo(true).build();
+        TicketPriority.MEDIUM, false, codex, codex).toBuilder().type(TicketType.YOLO).build();
     final TicketDbo local = store.tickets().createTicket(task);
     final UUID check = store.goals().add(local.id(), 0, "tester", "Read spreadsheet").id();
     final TicketDbo testing = store.tickets().saveTicket(local.toBuilder()
@@ -213,6 +430,44 @@ class ReportDeliveryTest {
   }
 
   @Test
+  void dreamPostsHaveIndependentConsentRecoveryAndAnEvidenceFreeProjection() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final PagesBranch git = mock(PagesBranch.class);
+    final GitHubPagesPublisher publisher = new GitHubPagesPublisher(boards, settings, git,
+        renderer, mock(WebsiteRepository.class));
+    final ReportDelivery service = new ReportDelivery(tickets, settings,
+        new ReportAssembler(prompts), publisher, event -> events.add((ReportPublished) event),
+        admission);
+    final DreamLog journal = new DreamLog(BlogLocation.directory(store.checkout(), BOARD));
+    final DreamLog disabled = new DreamLog(BlogLocation.directory(store.checkout(), BOARD), false);
+    final DreamPostDbo local = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.UPDATE,
+        Kind.PRODUCT);
+    disabled.append(local);
+    journal.append(local);
+    assertThat(journal.posts()).isEmpty();
+    final DreamPostDbo post = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.CREATE,
+        Kind.LESSON);
+    journal.append(post);
+    journal.append(post);
+    configure(false, true);
+    service.deliver(BOARD);
+    assertThat(journal.posts()).containsExactly(post);
+    verify(git, times(0)).publish(any(), any(), any(), any(), any());
+    configure(true, true);
+    doThrow(new IOException("Lost reply")).when(git).publish(any(), any(), any(), any(), any());
+    assertThatThrownBy(() -> service.deliver(BOARD)).isInstanceOf(IOException.class);
+    when(git.published(any(), any(), any(), any())).thenReturn(true);
+    service.deliver(BOARD);
+    verify(git).publish(any(), any(), eq(Target.STANDALONE), any(), any());
+    assertThat(events).isEmpty();
+    final Map<String, byte[]> files = renderer.index(List.of(), journal.posts());
+    assertThat(html(files, "index.html")).contains("Dreaming", post.at().toString(),
+        "Added a Lesson").doesNotContain("private", "No updates yet");
+    assertThat(html(files, "articles.json")).contains("Dreaming", "#dream-" + post.id());
+  }
+
+  @Test
   void initializesBeforeTestingAndRetriesOnlyTheBuildAfterPublication() throws IOException {
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
@@ -222,7 +477,7 @@ class ReportDeliveryTest {
         new GitHubPagesPublisher(boards, settings, git, renderer, website);
     final BlogPublishing publishing = new BlogPublishing(boards, settings,
         new ReportDelivery(tickets, settings, new ReportAssembler(prompts), publisher,
-            event -> events.add((ReportPublished) event)));
+            event -> events.add((ReportPublished) event), admission));
     final String base = "https://news.example.org/updates/";
     when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
         true, Optional.of(base)));
@@ -266,7 +521,8 @@ class ReportDeliveryTest {
     final GitHubPagesPublisher publisher =
         new GitHubPagesPublisher(boards, settings, git, renderer, website);
     final ReportDelivery standalone = new ReportDelivery(tickets, settings,
-        new ReportAssembler(prompts), publisher, event -> events.add((ReportPublished) event));
+        new ReportAssembler(prompts), publisher, event -> events.add((ReportPublished) event),
+        admission);
     standalone.deliver(BOARD);
     ticket = submit(ticket, "First post");
     standalone.deliver(BOARD);
@@ -296,7 +552,8 @@ class ReportDeliveryTest {
     youtube.connect(BOARD, "code", "verifier", youtube.client(BOARD).orElseThrow().revision());
     youtube.enable(BOARD, youtube.view(BOARD).authorization().orElseThrow(),
         new UploadOptions("{caption}", "Demo {iteration}", "unlisted", false, true));
-    final VideoDelivery uploads = new VideoDelivery(youtube, api);
+    final List<Object> changes = new ArrayList<>();
+    final VideoDelivery uploads = new VideoDelivery(youtube, api, changes::add);
     final List<Upload> metadata = new ArrayList<>();
     when(api.begin(eq("access"), any(), anyInt())).thenAnswer(call -> {
       metadata.add(call.getArgument(1));
@@ -315,6 +572,7 @@ class ReportDeliveryTest {
     assertThat(html(render(), "articles.json")).contains(article, "Using filters")
         .doesNotContain("private", "timing", "goals", "board", "exchange");
     uploads.deliver(BOARD);
+    assertThat(changes).containsExactly(new ReportReady(BOARD));
     fail = true;
     assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
     fail = false;
@@ -329,6 +587,7 @@ class ReportDeliveryTest {
     record(TestResult.PASSED);
     uploads.deliver(BOARD);
     delivery.deliver(BOARD);
+    assertThat(changes).containsExactly(new ReportReady(BOARD), new ReportReady(BOARD));
     assertThat(html(render(), article)).containsSubsequence("Using filters", "watch?v=first_video",
         "Clearing filters", "watch?v=fixed_video").doesNotContain("private", "refresh");
     assertThat(html(render(), "articles.json")).containsOnlyOnce(article)
@@ -444,6 +703,8 @@ class ReportDeliveryTest {
     ticket = submit(ticket, "Public filter");
     fail = true;
     assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
+    final BlogReceipts log = new BlogReceipts(store.checkout(), BOARD);
+    assertThat(log.history(ticket.id())).isEmpty();
     replay.drain(BOARD, events::add);
     assertThat(events).isEmpty();
     confirmedRemotely = true;
@@ -458,6 +719,13 @@ class ReportDeliveryTest {
     new ReportOutbox(boards).drain(BOARD, recovered::add);
     replay.drain(BOARD, recovered::add);
     assertThat(recovered).containsExactlyElementsOf(events).hasSize(2);
+    final List<BlogReceiptDbo> receipts = log.history(ticket.id());
+    assertThat(receipts).extracting(BlogReceiptDbo::revision)
+        .containsExactlyInAnyOrder(1, 2);
+    assertThat(receipts).allSatisfy(receipt -> {
+      assertThat(receipt.article()).contains(URL);
+      assertThat(receipt.body()).contains("Public filter").doesNotContain("private");
+    });
     assertThat(recovered.getFirst().title()).isEqualTo("Better <filters>");
     assertThat(recovered.getFirst().excerpt()).isEqualTo("Public filter");
     assertThat(recovered.getFirst().screenshot()).contains(URL.resolve(ticket.id() + "-1-0.png"));

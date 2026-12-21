@@ -8,8 +8,9 @@ $pending = Join-Path $state 'pending.json'
 $proxy = Join-Path $state 'proxy.json'
 $warming = Join-Path $Directory 'warming'
 $env:CANAI_FIXTURE_JAR = Join-Path $Directory 'fixture.jar'
-# Satisfy setup without a real agent. Quota checks simply exit without a reply.
-$env:CANAI_CODEX_EXECUTABLE = Join-Path $env:SystemRoot 'System32/where.exe'
+# The adapter invokes "exec" as the first argument in the disposable workspace.
+$env:CANAI_CODEX_EXECUTABLE = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+Copy-Item -LiteralPath 'src/test/powershell/deployment-harness.cjs' -Destination (Join-Path $Directory 'exec')
 $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $probe.Start()
 try { $port = $probe.LocalEndpoint.Port } finally { $probe.Stop() }
@@ -126,6 +127,21 @@ try {
         throw 'Missing launcher logs.'
     }
 
+    [IO.File]::WriteAllText((Join-Path $Directory 'trigger'), 'run')
+    Wait-For 'blocked harness' {
+        $run = Join-Path $Directory 'run-id'
+        if (Test-Path -LiteralPath $run) {
+            $id = [IO.File]::ReadAllText($run)
+            $result = Get-Record (Join-Path $env:CANAI_RUNTIME_DIR "agent/runs/$id/result.json")
+            if ($result) {
+                Get-Content -LiteralPath (Join-Path $Directory 'offline-run/stderr.log') -Tail 10 | Out-Host
+                throw "Offline harness stopped early ($($result.state))."
+            }
+        }
+        Test-Path -LiteralPath (Join-Path $Directory 'blocked')
+    }
+    $child = [int][IO.File]::ReadAllText((Join-Path $Directory 'blocked'))
+    $agent = (Get-Record (Join-Path $state 'agent.json')).id
     Start-Probes 1
     # Hold a write on Jetty itself so a proxy-generated 100 cannot hide an unadmitted write.
     $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $original.port)
@@ -150,8 +166,10 @@ try {
     $stream.WriteByte(100)
     Assert-Serving $original
     [IO.File]::Delete($warming)
-    Wait-For 'admitted request drain' {
-        Get-ChildItem -LiteralPath $state -Filter 'deploy-*.log' | Select-String 'Finishing admitted work'
+    Wait-For 'agent detached while the admitted write is draining' {
+        $status = (Invoke-RestMethod "$url/restart/status" -TimeoutSec 5).status
+        if ($status.instance -ne $original.instance) { throw 'Owner changed before the write finished.' }
+        !$status.acceptingWork -and $status.workers -eq 0 -and $status.phase -eq 'NORMAL'
     }
     Assert-Serving $original
     Invoke-Git $publisher commit --allow-empty -m 'Ticket finished during drain'
@@ -179,6 +197,9 @@ try {
     if ($current.commit -cne $latest -or $current.id -eq $original.id) { throw 'Wrong deployed commit.' }
     Assert-Serving $current
     Assert-Mcp
+    if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
+        throw 'Deployment replaced the service or interrupted the harness.'
+    }
     Start-Probes 2
     Invoke-Launcher deploy
     Complete-Probes
@@ -220,11 +241,19 @@ function Set-Route(`$proxy, `$config) {
     Assert-Serving $current
     Assert-Mcp
     if (Test-Path -LiteralPath $pending) { throw 'Leaked candidate after rejected reload.' }
+    if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
+        throw 'Rollback interrupted the harness.'
+    }
+    [IO.File]::WriteAllText((Join-Path $Directory 'finish'), 'finish')
+    Wait-For 'original harness response' { Test-Path -LiteralPath (Join-Path $Directory 'collected') }
+    if ([IO.File]::ReadAllText((Join-Path $Directory 'collected')) -ne "$($current.id) $child") {
+        throw 'Wrong owner or harness result.'
+    }
     Invoke-Launcher stop
-    foreach ($file in $receipt, $proxy, $pending) {
+    foreach ($file in $receipt, $proxy, $pending, (Join-Path $state 'agent.json')) {
         if (Test-Path -LiteralPath $file) { throw "Stale receipt $file." }
     }
-    if ((Get-Process -Id $proxyId,$current.id -ErrorAction SilentlyContinue)) { throw 'Stop leaked processes.' }
+    if ((Get-Process -Id $proxyId,$current.id,$agent,$child -ErrorAction SilentlyContinue)) { throw 'Stop leaked processes.' }
 } catch {
     Get-ChildItem -LiteralPath $state -Recurse -File | Where-Object Extension -In '.err','.log' | ForEach-Object {
         Write-Host $_.FullName
@@ -233,10 +262,12 @@ function Set-Route(`$proxy, `$config) {
     throw
 } finally {
     [IO.File]::Delete($warming)
+    [IO.File]::WriteAllText((Join-Path $Directory 'finish'), 'finish')
     if ($client) { $client.Dispose() }
     if ($monitor -and !$monitor.HasExited) {
         [IO.File]::WriteAllText("$probeFolder\stop-probes", 'stop')
         $null = $monitor.WaitForExit(10000)
     }
-    if ((Test-Path -LiteralPath $receipt) -or (Test-Path -LiteralPath $proxy)) { Invoke-Launcher stop }
+    if ((Test-Path -LiteralPath $receipt) -or (Test-Path -LiteralPath $proxy) -or
+        (Test-Path -LiteralPath (Join-Path $state 'agent.json'))) { Invoke-Launcher stop }
 }

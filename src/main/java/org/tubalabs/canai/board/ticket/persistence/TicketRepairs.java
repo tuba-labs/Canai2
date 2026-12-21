@@ -55,7 +55,7 @@ public final class TicketRepairs {
   }
 
   public boolean available(TicketMetadata ticket, UUID exchange) {
-    return pending(ticket.id()).isEmpty()
+    return pending(ticket.id()).isEmpty() && !store.recoveries().linked(ticket.id(), exchange)
         && new RepairEligibility(store).operation(ticket, exchange).isPresent();
   }
 
@@ -63,7 +63,7 @@ public final class TicketRepairs {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
       if (ticket.version() != version || store.leases().current(id).isPresent()
-          || pending(id).isPresent()) {
+          || pending(id).isPresent() || store.recoveries().linked(id, exchange)) {
         throw changed();
       }
       final Operation operation = new RepairEligibility(store).operation(ticket.metadata(), exchange)

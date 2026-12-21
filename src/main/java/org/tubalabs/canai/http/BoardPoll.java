@@ -18,8 +18,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 class BoardPoll {
   private static final List<String> OVERVIEW = List.of("branchProblems", "runningPlacement",
       "testingBranch", "intellijUrl", "activeRelease", "releaseRunning", "releaseIssues",
-      "releaseMessage", "includedTickets", "investigations", "investigationProgress",
-      "investigationError", "appPromptUpdate", "boardPromptUpdate", "ticketDataStale",
+      "releaseMessage", "releaseRecovery", "includedTickets", "investigations",
+      "investigationProgress", "investigationError", "appPromptUpdate", "boardPromptUpdate", "ticketDataStale",
       "pendingCount");
   private final Map<String, View> recent = new LinkedHashMap<>();
 

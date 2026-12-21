@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -11,6 +12,10 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record Dream(String examined, List<UUID> checked, List<String> tickets,
+               List<DreamFinding> findings) implements PromptReply {
+  }
+
   record Rewrite(String title, String text, PromptEngineChoice designEngine,
                  PromptEngineChoice implementationEngine, List<String> categories,
                  List<String> proposedTestableGoals)
@@ -42,6 +47,15 @@ public sealed interface PromptReply {
   }
 
   record MaintenanceVerification(String outcome, String evidence) implements PromptReply {
+  }
+
+  record Discovery(List<Equivalent> proposals) implements PromptReply {
+    public Discovery {
+      proposals = List.copyOf(proposals);
+    }
+
+    public record Equivalent(String recommended, String other, String reason) {
+    }
   }
 
   record Fact(String fact) implements PromptReply {
@@ -104,12 +118,28 @@ public sealed interface PromptReply {
     }
   }
 
+  record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
+                             String browserVerification) implements PromptReply {
+    public MicroImplementation {
+      reviewedFiles = List.copyOf(reviewedFiles);
+    }
+
+    public String evidence() {
+      return summary + "\n\nBrowser verification\n" + browserVerification;
+    }
+  }
+
+  record Escalation(String outcome, String reason) implements PromptReply {
+  }
+
   record Implementation(String outcome, String summary,
                         List<KnowledgeChange> proposedProductKnowledge,
                         List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
                         List<String> proposedTestableGoals,
-                        Optional<ImplementationReport> report) implements PromptReply {
+                        Optional<ImplementationReport> report, List<GoalResult> goalResults)
+      implements PromptReply {
     public Implementation {
+      goalResults = goalResults == null ? List.of() : List.copyOf(goalResults);
       if (proposedProductKnowledge != null && summary.isBlank()) {
         throw new IllegalArgumentException("An implementation summary is required.");
       }
@@ -124,9 +154,11 @@ public sealed interface PromptReply {
     }
   }
 
-  record GitChange(String outcome, String summary, List<String> commits) implements PromptReply {
+  record GitChange(String outcome, String summary, List<String> commits,
+                   List<UUID> invalidatedGoals) implements PromptReply {
     public GitChange {
       commits = List.copyOf(commits);
+      invalidatedGoals = invalidatedGoals == null ? List.of() : List.copyOf(invalidatedGoals);
     }
   }
 

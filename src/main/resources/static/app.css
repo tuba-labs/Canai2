@@ -1418,6 +1418,14 @@ details.dependency-review { margin-block: .6rem; }
 .knowledge-editor .settings-control { width: 100%; }
 .knowledge-value { padding-block: .37rem; overflow-wrap: anywhere; }
 .knowledge-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dream-history { overflow-wrap: anywhere; }
+.dream-history article { padding-inline-start: 1rem; border-inline-start: 2px solid var(--line); }
+.dream-history article:target { border-inline-start-color: var(--green); scroll-margin: 5rem; }
+.dream-history article h3 { margin-block: .4rem; font-size: 1rem; }
+.dream-history .knowledge-sources, .dream-history form { margin-block: .65rem; }
+.dream-history .knowledge-sources { display: block; }
+.dream-history .knowledge-review-actions { justify-content: flex-start; }
+#dreaming input[type=checkbox] { width: 1.1rem; margin: 0; accent-color: var(--green); }
 .knowledge-page details summary { cursor: pointer; font-weight: 600; }
 .lesson-delete summary, .lesson-delete button { color: var(--error); }
 .lesson-delete form { margin-top: .6rem; }
@@ -1466,6 +1474,13 @@ details.dependency-review { margin-block: .6rem; }
   white-space: pre-wrap;
 }
 .knowledge-sources pre { max-height: 16rem; overflow: auto; font: inherit; }
+.category-impact { margin-block: .6rem 1rem; }
+.category-impact > section { min-width: 0; }
+.category-impact h3:first-child { color: var(--green); font-size: 1rem; }
+.category-impact details { padding-block: .2rem; font-size: .9rem; }
+.category-impact details a { display: block; margin: .2rem 0 .35rem 1rem; }
+.category-impact summary:only-child { color: var(--muted); list-style: none; }
+#category-discovery[inert] button { opacity: .65; }
 .knowledge-prompt-preview { margin-top: .55rem; white-space: normal; }
 .knowledge-prompt-preview p:last-child { white-space: pre-wrap; }
 .knowledge-page .settings-actions { gap: .45rem; flex-wrap: wrap; }
@@ -1879,8 +1894,24 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-editor-id { margin-bottom: .6rem; }
 .ticket-tabs { margin-block-end: .75rem; }
 .ticket-tabs a { text-decoration: none; }
-#ai-history { padding-block: .35rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-#ai-history [data-history-status]:empty { display: none; }
+#ai-history, #publications {
+  padding-block: .35rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+[data-history-status]:empty { display: none; }
+.publication-summary {
+  display: inline-grid;
+  width: calc(100% - 1.5rem);
+  vertical-align: middle;
+  align-items: baseline;
+  grid-template-columns: 1.25fr 1fr 1fr auto;
+  gap: .25rem .8rem;
+}
+.publication-summary time { color: var(--muted); }
+@media (max-width: 48rem) {
+  .publication-summary { grid-template-columns: 1fr 1fr; }
+}
 .history-totals, .message-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1930,6 +1961,9 @@ details.dependency-review { margin-block: .6rem; }
 }
 .ticket-registration [data-ticket-ready][hidden],
 .ticket-registration [data-yolo-only][hidden],
+.ticket-registration [data-micro-only][hidden],
+.ticket-registration:has(#ticket-type option[value="MICRO_IMPLEMENTATION"]:checked)
+  .engine-settings:has([name="designEngine.harness"]),
 .ticket-registration [data-maintenance-only][hidden],
 .ticket-registration [data-implementation-only][hidden],
 .ticket-registration [data-maintenance-file][hidden] { display: none; }
@@ -2161,6 +2195,22 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-cancel summary, .ticket-attention-panel details summary { cursor: pointer; }
 .ticket-cancel form { display: grid; justify-items: start; gap: .45rem; padding-block: .35rem; }
 .ticket-feedback-section h3 { margin-block: .65rem .35rem; font-size: .95rem; }
+.goal-review {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: .6rem;
+  padding-block: .45rem;
+  border-top: 1px solid var(--line);
+}
+.ai-verdict { font-weight: 600; color: var(--muted); }
+.ai-verdict[data-verdict="PASSED"] { color: var(--green); }
+.ai-verdict[data-verdict="FAILED"] { color: var(--error); }
+.ai-verdict[data-verdict="UNABLE_TO_TEST"] { color: light-dark(#875713, #f6c76a); }
+.ai-evidence { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
+.ai-decision { margin-block: .65rem; }
+.ai-decision summary { cursor: pointer; font-weight: 600; }
+.ai-decision button { margin-top: .5rem; justify-self: start; }
+#ai-tests-failed, .ticket-feedback-item { overflow-wrap: anywhere; }
 .ticket-feedback-item { margin-block-start: .65rem; padding-block-start: .55rem; }
 .ticket-feedback-item + .ticket-feedback-item { border-top: 1px solid var(--line); }
 .ticket-feedback-form-field { display: grid; gap: .25rem; margin-block: .45rem; }
@@ -2182,6 +2232,13 @@ details.dependency-review { margin-block: .6rem; }
   background: var(--selected);
 }
 .ticket-feedback-files { margin-block: .4rem; overflow-wrap: anywhere; }
+.ticket-recovery {
+  margin-block: .85rem;
+  padding-block-start: .75rem;
+  border-block-start: 1px solid var(--control-line);
+  overflow-wrap: anywhere;
+}
+.ticket-recovery p, .recovery-warning p { margin-block: .4rem; }
 .ticket-merge-warning {
   margin-block: .6rem;
   padding: .4rem .6rem;

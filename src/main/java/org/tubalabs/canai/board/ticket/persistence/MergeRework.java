@@ -53,7 +53,7 @@ public record MergeRework(TicketGitRepoStorage store) {
 
   private Optional<TicketMergeDbo> pending(TicketMetadata ticket, UUID exchange) {
     final TicketId id = ticket.id();
-    if (store.leases().current(id).isPresent()
+    if (store.leases().current(id).isPresent() || store.recoveries().linked(id, exchange)
         || store.blocker(id).filter(blocker -> blocker.kind() == TicketBlocker.Kind.EXECUTION_ERROR
             && blocker.reference().equals(exchange)).isEmpty()
         || store.prompts().workFailure(id, exchange)

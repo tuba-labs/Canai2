@@ -8,7 +8,6 @@ import java.util.function.Predicate;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
@@ -29,7 +28,7 @@ record ReleaseMembership(TicketBoard board, TicketGitRepoStorage store) {
 
   private Optional<ReleaseMemberDbo> member(TicketId release, TicketMetadata ticket,
       Predicate<String> included) {
-    if (ticket.type() != TicketType.IMPLEMENTATION) {
+    if (!ticket.type().implementation()) {
       return Optional.empty();
     }
     final TicketId id = ticket.id();

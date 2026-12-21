@@ -10,7 +10,7 @@ import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
 
 @Service
 @RequiredArgsConstructor
-class CodexSettingsStore implements CodexCliSettingsService {
+public class CodexSettingsStore implements CodexCliSettingsService {
   private static final String FILE_NAME = "codex.yml";
   private final CanaiRuntimeDirectory runtimeDirectory;
   private final YamlSettingsStore store;

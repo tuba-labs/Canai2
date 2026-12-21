@@ -44,7 +44,7 @@ class TicketYolo {
     attempts.obtain(execution, ticket, invocation).ifPresent(result -> finish(execution, result));
   }
 
-  private void finish(TicketExecution execution, Result result) {
+  void finish(TicketExecution execution, Result result) {
     if (result.reply() instanceof YoloPlan plan) {
       execution.owned(() -> execution.store().input().reviewYolo(execution.id(),
           execution.ticket().version(), plan.review(), result.request().id()));

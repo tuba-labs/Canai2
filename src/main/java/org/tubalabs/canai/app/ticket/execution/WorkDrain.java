@@ -21,7 +21,16 @@ public class WorkDrain {
   private final List<RestartCheckpoint> checkpoints;
 
   public void prepare() throws InterruptedException {
-    admission.prepare();
+    if (engine.isPresent()) {
+      engine.orElseThrow().prepare();
+    } else {
+      admission.prepare();
+    }
+    harnesses.awaitCancellations();
+  }
+
+  public void prepareStop() throws InterruptedException {
+    admission.prepare(false);
     harnesses.awaitCancellations();
   }
 

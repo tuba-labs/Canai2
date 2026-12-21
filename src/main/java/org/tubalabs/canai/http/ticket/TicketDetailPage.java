@@ -47,6 +47,8 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
@@ -81,6 +83,7 @@ class TicketDetailPage {
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
+    new TicketRecoveryPanel(store, ticket).show(view);
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))
         .ifPresent(origin -> {
@@ -120,7 +123,7 @@ class TicketDetailPage {
           && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
     }
     if (ticket.status() == TicketStatus.TEST) {
-      if (ticket.type() == TicketType.IMPLEMENTATION) {
+      if (ticket.type().implementation()) {
         reviews.ticketReviews(view, board, key);
       }
       view.addObject("failedTest", snapshot.feedback() != null
@@ -174,6 +177,7 @@ class TicketDetailPage {
                   UUID executionError, String workFailure, TicketExplanation diagnostic,
                   TicketRepairView repair,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
+                  List<AiTestDbo> evidence, List<AiReviewDbo> decisions,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
     static Feedback read(TicketGitRepoStorage store, TicketDbo ticket, Children children,
@@ -202,16 +206,28 @@ class TicketDetailPage {
       final boolean canceled = cancellation != null && cancellation.canceled();
       final String stage = displayStage(store, ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError.orElse(null), workFailure, diagnostic,
+          invalid, attention, cancellation,
+          executionError.map(id -> store.publications().exchange(key, id)).orElse(null),
+          workFailure, diagnostic,
           TicketRepairView.read(store, ticket.metadata()),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage,
+          store.aiTests().history(key), store.aiTests().decisions(key),
           testGoals(store, ticket, children.goals()),
           TicketTimeline.build(ticket, changes, rounds.stream().map(Round::header).toList(),
               canceled, store.refreshes().history(key)),
           store.attachments().list(key).stream().filter(file -> file.target().isPresent())
               .collect(groupingBy(file -> file.target().orElseThrow())));
+    }
+
+    public boolean aiFailure() {
+      return attention != null && attention.anchor().equals("ai-tests-failed");
+    }
+
+    public List<AiTestDbo> reviewed() {
+      return evidence.stream().filter(item -> attention.cancelReference()
+          .filter(item.implementation().exchange()::equals).isPresent()).toList();
     }
 
     private static String displayStage(TicketGitRepoStorage store, TicketDbo ticket,
@@ -241,18 +257,24 @@ class TicketDetailPage {
 
   private static List<TestGoal> testGoals(TicketGitRepoStorage store, TicketDbo ticket,
       List<TicketTestableGoalDbo> goals) {
-    if (ticket.responseVersion() < 1
-        || (ticket.status() != TicketStatus.TEST && ticket.status() != TicketStatus.DONE)) {
+    final boolean manual = ticket.responseVersion() > 0
+        && (ticket.status() == TicketStatus.TEST || ticket.status() == TicketStatus.DONE);
+    if (!manual && (ticket.type() != TicketType.IMPLEMENTATION
+        || ticket.status() == TicketStatus.TODO)) {
       return List.of();
     }
     final List<UUID> ids = goals.stream().map(TicketTestableGoalDbo::id).toList();
-    final Map<UUID, TicketTestableGoalTestDbo> results = store.testResponses()
+    final Map<UUID, TicketTestableGoalTestDbo> results = !manual ? Map.of() : store.testResponses()
         .forIteration(ticket.id(), ids, ticket.responseVersion()).stream()
         .collect(toMap(TicketTestableGoalTestDbo::goalId, Function.identity()));
-    return goals.stream().map(goal -> new TestGoal(goal, results.get(goal.id()))).toList();
+    final Map<UUID, AiTestDbo> ai = store.aiTests().current(ticket.metadata(), goals)
+        .stream()
+        .collect(toMap(AiTestDbo::goalId, Function.identity()));
+    return goals.stream().map(goal -> new TestGoal(goal, results.get(goal.id()), ai.get(goal.id())))
+        .toList();
   }
 
-  record TestGoal(TicketTestableGoalDbo goal, TicketTestableGoalTestDbo result) {
+  record TestGoal(TicketTestableGoalDbo goal, TicketTestableGoalTestDbo result, AiTestDbo ai) {
     boolean passed() {
       return result != null && result.result() == TicketTestableGoalTestDbo.TestResult.PASSED
           && goal.text().equals(result.testedGoalText());

@@ -11,6 +11,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -114,6 +115,18 @@ public class BoardSettingsManager {
     }
   }
 
+  public DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
+    return store.dreaming(board);
+  }
+
+  public void saveDreaming(BoardBaseDbo board, boolean enabled, String start, String end,
+      boolean autoApprove) throws IOException {
+    synchronized (branchLock(board)) {
+      store.saveDreaming(board,
+          new DreamSettingsDbo(board.gitPath(), enabled, start, end, autoApprove));
+    }
+  }
+
   public YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
     return store.yolo(board);
   }
@@ -158,6 +171,9 @@ public class BoardSettingsManager {
       }
       store.saveBlog(board, saved.toBuilder().publish(publish).details(details)
           .integrated(integrated).publicUrl(url).build());
+      if (publish) {
+        events.publishEvent(new ReportReady(board));
+      }
     }
   }
 

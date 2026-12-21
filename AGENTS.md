@@ -165,6 +165,10 @@ Recover divergent board history manually, preserving both histories. Never force
   contracts at boundaries such as Git, agent CLIs, and remote services.
   Reuse the contracts the project already provides.
 - Let Spring discover beans and inject them as lists where applicable. See Janitor.
+- Offer Ask AI for every Needs input decision, independently of the AI tests setting.
+  Include the current evidence, attempted repairs and available recovery options.
+  Advice is read-only. Only a human can change requirements, submit a decision,
+  approve tests or resume work.
 - Keep controllers and MVC types in `http`. The repository runtime assembles
   board services. Keep board services independent of repository wiring.
 - Use code for workflow invariants and schema validation. Use the agent's
@@ -204,6 +208,11 @@ Use `.\mvnw.cmd` on Windows in place of `./mvnw`.
 
 Choose checks by the behavior changed. Combine the relevant checks for mixed changes.
 
+- During Micro implementation only, inspect the complete diff. For a confirmed small
+  cosmetic change, verify the affected appearance, states and interactions in a browser
+  and record the results. Skip automated tests, including for purely decorative template
+  edits. Escalate behavioural changes, substantial rework or uncertain impact to standard
+  implementation with its normal checks. Release candidates always require full verification.
 - For CSS or JavaScript alone, check the affected views, states and interactions
   in a browser. Skip Maven tests.
 - For templates, check the rendered page in a browser and run the relevant

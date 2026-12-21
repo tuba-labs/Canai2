@@ -8,7 +8,9 @@ export function guardForms(mutate, refresh) {
     if (submitting) return;
     submitting = true;
     const button = event.submitter;
-    const action = button?.hasAttribute("formaction") ? button.formAction : form.action;
+    // Controls named "action" shadow the form's action property.
+    const action = button?.hasAttribute("formaction")
+      ? button.formAction : form.getAttribute("action") || location.href;
     const data = new FormData(form, button);
     const body = form.enctype === "multipart/form-data" ? data : new URLSearchParams(data);
     form.inert = true;

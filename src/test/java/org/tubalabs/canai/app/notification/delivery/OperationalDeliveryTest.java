@@ -2,7 +2,6 @@ package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -15,15 +14,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
-import org.tubalabs.canai.app.notification.NotificationEvents;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.RecordingProvider.Call;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
-import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
@@ -65,7 +61,7 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
   Path root;
   private NotificationSettings settings;
   private OperationalAlerts alerts;
-  private NotificationSchedule schedule;
+  private ManualDispatch schedule;
 
   @BeforeEach
   void restart() {
@@ -74,11 +70,12 @@ class OperationalDeliveryTest extends TicketRepositoryFixture {
     settings = NotificationFixture.settings(runtime, yaml, provider);
     final DeliveryRepository records = new DeliveryRepository(runtime, yaml);
     final NotificationProblems problems = new NotificationProblems(records, settings);
-    alerts = new OperationalAlerts(settings, new NotificationQueue(settings, records), problems);
+    alerts = new OperationalAlerts(settings,
+        new NotificationQueue(settings, records, ignored -> {}),
+        problems);
     final NotificationDelivery delivery = new NotificationDelivery(settings, records,
         (url, revision) -> false, new DeliveryAttempt(records));
-    schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
-        mock(NotificationEvents.class), records, delivery, problems);
+    schedule = new ManualDispatch(records, delivery, problems);
     store.onWorkflowChange(change -> alerts.ticket(BOARD, store, change));
   }
 

@@ -14,11 +14,10 @@ async function rejection(response) {
   }
   if (response.headers.has("X-Canai-Restart")) return "Canai is restarting. Try again after restart.";
   if (response.status === 403) return "Session changed. Check your draft and submit again.";
-  if (response.status === 409) return "This investigation changed. Check the latest message.";
   return "Canai rejected the request (HTTP " + response.status + "). Check your entries.";
 }
 
-export function investigationPost(page, revision, error, unconfirmed) {
+export function investigationPost(page, revision, error, reconcile) {
   const temporary = new Map();
   window.addEventListener("canai-status", ({ detail }) => {
     for (const [report, ai] of temporary) {
@@ -30,17 +29,19 @@ export function investigationPost(page, revision, error, unconfirmed) {
 
   return async function post(action, data = {}, report = error) {
     const headers = { "X-Canai-Token": page.dataset.token };
+    const submitted = revision();
     const ai = ["messages", "retry", "compact"].includes(action);
     let body;
     if (action === "promote") {
       headers["Content-Type"] = "application/json";
-      body = JSON.stringify({ revision: revision(), ...data });
+      body = JSON.stringify({ ...data, revision: submitted });
     } else {
       body = data instanceof FormData ? data : new URLSearchParams(data);
-      body.set("revision", revision());
+      body.set("revision", submitted);
     }
     temporary.delete(report);
     report("");
+    const start = Date.now();
     let response;
     try {
       response = await mutate(location.pathname + "/" + action, { method: "POST", body, headers }, ai);
@@ -57,14 +58,19 @@ export function investigationPost(page, revision, error, unconfirmed) {
     if (response?.status === (ai ? 202 : 204)) return true;
     const restart = response?.headers.has("X-Canai-Restart");
     if (restart || (response?.status >= 400 && response.status < 500)) {
-      console.warn("Investigation submission rejected", response.status);
+      console.warn("Investigation submission rejected", response.status, Date.now() - start, "ms");
+      if (response.status === 409 && !restart) {
+        reconcile(action, { revision: submitted, reason: await rejection(response) });
+        return false;
+      }
       const message = await rejection(response);
       if (restart) temporary.set(report, ai);
       report(message);
     } else {
       // A gateway error can also follow a successfully accepted write.
-      console.warn("Investigation submission unconfirmed", response?.status ?? "no response");
-      unconfirmed(action);
+      console.warn("Investigation submission unconfirmed", response?.status ?? "no response",
+        Date.now() - start, "ms");
+      reconcile(action);
     }
     return false;
   };

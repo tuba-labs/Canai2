@@ -28,6 +28,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -43,6 +45,8 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final FilePromptDiagnostics diagnostics;
   private final TicketPromptResponseService responses;
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
+  private final TicketRecoveries recoveries;
+  private final AiTests aiTests;
 
   @Override
   public List<TicketCancellationDbo> history(TicketId id) {
@@ -66,7 +70,7 @@ final class FileTicketCancellations implements TicketCancellationService {
   }
 
   @Override
-  public void request(TicketId id, long version, UUID blocker, String user) {
+  public void request(TicketId id, long version, UUID blocker, String user, String comment) {
     board.at(id, dir -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() > 0
@@ -81,28 +85,37 @@ final class FileTicketCancellations implements TicketCancellationService {
       final TicketCancellationDbo queued = new TicketCancellationDbo(id, UUID.randomUUID(),
           Math.incrementExact(version), user, board.now(), ticket.ticketSubState(), State.QUEUED,
           Optional.empty(), "");
-      tickets.saveWithChildren(canceling,
-          (saved, write) -> records.stage(write, queued, Optional.empty()));
+      final Optional<AiReviewDbo> decision = aiTests.blocker(ticket.metadata()).map(item ->
+          new AiReviewDbo(id, blocker, aiTests.revision(id).orElseThrow().source(),
+              AiReviewDbo.Decision.CANCEL, user, board.now(), comment.strip()));
+      tickets.saveWithChildren(canceling, (saved, write) -> {
+        records.stage(write, queued, Optional.empty());
+        if (decision.isPresent()) {
+          aiTests.stage(write, decision.orElseThrow());
+        }
+      });
       return null;
     });
   }
 
   @Override
-  public void retry(TicketId id, long version, UUID exchange) {
+  public void retry(TicketId id, long version, UUID exchange, String confirmation) {
     board.at(id, dir -> {
       final TicketCancellationDbo failed = current(id).filter(TicketCancellationDbo::failed)
           .filter(job -> job.ticketVersion() == version
               && job.exchange().equals(Optional.of(exchange)))
           .orElseThrow(FileTicketCancellations::changed);
-      try (final TicketWrite write = board.writes().begin(id, dir)) {
-        final long queuedVersion = board.stageReadiness(write, dir, true);
-        retries.stage(write, id, exchange, queuedVersion, PromptType.CANCEL);
-        final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
-            .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
-        records.stage(write, queued, Optional.of(failed));
-        write.update();
-        return queued;
-      }
+      return recoveries.retry(id, exchange, confirmation, () -> board.at(id, directory -> {
+        try (final TicketWrite write = board.writes().begin(id, directory)) {
+          final long queuedVersion = board.stageReadiness(write, directory, true);
+          retries.stage(write, id, exchange, queuedVersion, PromptType.CANCEL);
+          final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
+              .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
+          records.stage(write, queued, Optional.of(failed));
+          write.update();
+          return queued;
+        }
+      }));
     });
   }
 

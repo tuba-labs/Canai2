@@ -48,7 +48,7 @@ public class GitHubApp {
     return authorize(repository, Map.of("contents", "write"));
   }
 
-  GitHubInstallationToken authorizeHomepage(GitHubRepository repository) {
+  public GitHubInstallationToken authorizeWorkflowPublication(GitHubRepository repository) {
     return authorize(repository, Map.of("contents", "write", "workflows", "write"));
   }
 
@@ -75,9 +75,15 @@ public class GitHubApp {
           .body(Map.of("repositories", List.of(repository.name()),
               "permissions", permissions)).retrieve(),
           permissions.containsKey("workflows")
-              ? "request Contents and Workflows write access"
+              ? GitHubFailure.WORKFLOWS
               : "request Contents " + permissions.get("contents") + " access");
       final String token = access.path("token").textValue();
+      if (permissions.containsKey("workflows") && access.has("permissions")
+          && !"write".equals(access.path("permissions").path("workflows").asText())) {
+        throw new GitHubRepositoryAccessException(
+            "Approve Workflows write permission on the GitHub App installation, then retry.",
+            GitHubRepositoryAccessException.Reason.WORKFLOWS);
+      }
       if (token == null || token.isBlank()) {
         throw new GitHubAppException("GitHub did not return an installation access token.");
       }
@@ -146,7 +152,8 @@ public class GitHubApp {
 
   private static JsonNode repositoryResponse(RestClient.ResponseSpec response, String message) {
     return requireBody(response.onStatus(
-        status -> status.value() == 403 || status.value() == 404 || status.value() == 422
+        status -> status.value() == 401 || status.value() == 403 || status.value() == 404
+            || status.value() == 422
             || status.value() == 429,
         (request, error) -> {
           throw GitHubFailure.request(message, error);

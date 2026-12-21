@@ -19,7 +19,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 /** Read alongside the current blocker under the ticket lock. No Git or AI calls. */
 public record TicketDiagnostics(TicketGitRepoStorage store) {
   public Optional<TicketExplanation> explain(TicketMetadata ticket, TicketBlocker blocker) {
-    if (blocker.kind() == TicketBlocker.Kind.INTERVIEW) {
+    if (blocker.kind() == TicketBlocker.Kind.INTERVIEW
+        || blocker.kind() == TicketBlocker.Kind.AI_TESTS) {
       return Optional.empty();
     }
     final DiagnosticStep step = DiagnosticStep.from(ticket);
@@ -54,7 +55,8 @@ public record TicketDiagnostics(TicketGitRepoStorage store) {
     final Diagnosis diagnosis = job.state() == State.INVALID_REPLY ? invalid(step, evidence)
         : evidence.map(data -> Diagnosis.execution(step, data))
             .orElseGet(() -> Diagnosis.unknown(step));
-    return Optional.of(explain(step, RecoveryActions.cleanup(), diagnosis, evidence));
+    final boolean linked = store.recoveries().linked(job.ticketId(), job.exchange().orElseThrow());
+    return Optional.of(explain(step, RecoveryActions.cleanup(linked), diagnosis, evidence));
   }
 
   public static String workflow(TicketMetadata ticket) {

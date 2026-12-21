@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
@@ -20,9 +21,11 @@ record BoardSettingsForm(
     EngineChoiceForm withdrawTicketEngine,
     Boolean markReadyByDefault,
     Boolean skipDesignByDefault,
+    Boolean aiTestsByDefault,
     String testingBranch,
     String deploymentBranch,
-    RunningPlacement runningPlacement) {
+    RunningPlacement runningPlacement,
+    RestartBehaviour restartBehaviour) {
   BoardSettingsForm {
     classificationEngine = Objects.requireNonNullElse(classificationEngine, EngineChoiceForm.EMPTY);
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
@@ -50,9 +53,11 @@ record BoardSettingsForm(
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
         values.markReadyByDefault(),
         values.skipDesignByDefault(),
+        values.aiTestsByDefault(),
         values.testingBranch().orElse(""),
         values.deploymentBranch().orElse(""),
-        values.runningPlacement().orElse(RunningPlacement.SWIMLANE));
+        values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
+        values.restartBehaviour());
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
@@ -76,9 +81,11 @@ record BoardSettingsForm(
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
         .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))
         .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
+        .aiTestsByDefault(!boardOverrides || !Boolean.FALSE.equals(aiTestsByDefault))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
+        .restartBehaviour(boardOverrides ? restartBehaviour : RestartBehaviour.DRAIN_CURRENT)
         .build();
   }
 

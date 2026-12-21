@@ -69,7 +69,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
         if (board.locations.occupied(id) || board.writes().unfinished(id)) {
           return Optional.empty();
         }
-        if (draft.yolo() && !board.yoloEnabled.get()) {
+        if (draft.type() == TicketType.YOLO && !board.yoloEnabled.get()) {
           throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
         }
         final TicketDbo ticket = draft.allocate(id, now);
@@ -200,7 +200,8 @@ final class FileTickets implements TicketService, TicketHistoryService {
           ? previous.branchName() : TicketBranchName.fromSuffix(id, draft.branchSuffix());
       final TicketDbo input = previous.toBuilder().version(version)
           .title(draft.title()).priority(draft.priority()).ready(draft.ready())
-          .maintenance(draft.maintenance()).skipDesign(draft.skipDesign()).branchName(branchName)
+          .maintenance(draft.maintenance()).skipDesign(draft.skipDesign())
+          .aiTests(draft.aiTests()).branchName(branchName)
           .suggestedDesignEngine(draft.designEngine())
           .suggestedImplementationEngine(draft.implementationEngine()).build();
       return save(directory, input, current, children.prepare(), Optional.empty());

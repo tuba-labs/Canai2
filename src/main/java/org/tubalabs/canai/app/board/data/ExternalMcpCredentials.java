@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.BoardLookup;
 
 /** Only verifiers for independently issued, read-only credentials cross the local JMX link. */
 final class ExternalMcpCredentials {
@@ -27,7 +27,7 @@ final class ExternalMcpCredentials {
         expiry.toEpochMilli()));
   }
 
-  Optional<Scope> authorize(String token, String id, BoardBaseService boards) throws IOException {
+  Optional<Scope> authorize(String token, String id, BoardLookup boards) throws IOException {
     final Grant grant = grants.get(digest(token.getBytes(StandardCharsets.UTF_8)));
     if (grant == null || grant.expired() || !grant.id().equals(id)) {
       return Optional.empty();

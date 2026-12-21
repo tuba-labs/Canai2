@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('install', 'queue', 'deploy', 'stop')][string]$Action = 'queue',
+    [ValidateSet('install', 'queue', 'deploy', 'stop', 'upgrade-agent')][string]$Action = 'queue',
     [string]$Source = '',
     [string]$Branch = 'test',
     [ValidateRange(1, 65535)][int]$Port = 8081,
@@ -24,6 +24,7 @@ $receipt = Join-Path $state 'running.json'
 $pending = Join-Path $state 'pending.json'
 $retiring = Join-Path $state 'retiring.json'
 $proxyReceipt = Join-Path $state 'proxy.json'
+$agentReceipt = Join-Path $state 'agent.json'
 $caddy = Join-Path $state 'caddy.exe'
 . (Join-Path $PSScriptRoot 'canai-proxy.ps1')
 . (Join-Path $PSScriptRoot 'canai-process.ps1')
@@ -232,6 +233,7 @@ function Stop-Deployment {
         [IO.File]::Delete($path)
     }
     Stop-Proxy (Get-Managed $proxyReceipt 'caddy')
+    Stop-AgentService
 }
 
 try {
@@ -275,7 +277,8 @@ try {
         }
     }
     try {
-        if ($Action -eq 'stop') { Stop-Deployment } else { Deploy }
+        if ($Action -in 'stop','upgrade-agent') { Stop-Deployment }
+        if ($Action -ne 'stop') { Deploy }
     } finally { $lock.Dispose() }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

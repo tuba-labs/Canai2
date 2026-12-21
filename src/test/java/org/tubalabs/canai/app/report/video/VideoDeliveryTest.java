@@ -114,23 +114,23 @@ class VideoDeliveryTest {
     final VideoJobDbo job = store.job(exchange).orElseThrow();
     assertThat(job.session()).contains(SESSION);
     store.save(job.toBuilder().retry(Instant.EPOCH).build());
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
   }
 
   @Test
   void recoversLostReceiptAfterRestartWithoutResendingOrPublishingEarly() throws IOException {
     stage();
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     verify(api, never()).begin(any(), any(), anyInt());
     testing(true);
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     assertThat(youtube.view(BOARD).pending().getFirst()).contains("Retrying");
     when(api.probe(eq("token"), eq(SESSION), anyInt())).thenReturn(SUCCESS);
     retry();
     assertThat(store.link(exchange).video()).isEqualTo("abcdefghijk");
     assertThat(store.job(exchange)).isEmpty();
     testing(true);
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     verify(api).begin(any(), any(), anyInt());
     verify(api).send(any(), any(), any(), anyInt());
   }
@@ -139,7 +139,7 @@ class VideoDeliveryTest {
   void resumesOnlyAtConfirmedOffsetAfterDisableAndReenable() throws IOException {
     stage();
     testing(true);
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     youtube.disable(BOARD, authorization);
     retry();
     verify(api, never()).probe(any(), any(), anyInt());
@@ -156,7 +156,7 @@ class VideoDeliveryTest {
   void expiresAmbiguousSessionsWithoutStartingOver() throws IOException {
     stage();
     testing(true);
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     when(api.probe(any(), any(), anyInt())).thenThrow(new YouTubeApi.ExpiredSession());
     retry();
     retry();
@@ -175,7 +175,7 @@ class VideoDeliveryTest {
     stage();
     testing(true);
     when(api.channel("token")).thenReturn(new Channel("other", "Other"));
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     verify(api, never()).begin(any(), any(), anyInt());
     youtube.disconnect(BOARD, authorization);
     verify(api).revoke("secret");
@@ -191,12 +191,12 @@ class VideoDeliveryTest {
       youtube.disable(BOARD, authorization);
       return SESSION;
     });
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     verify(api, never()).send(any(), any(), any(), anyInt());
     assertThat(store.job(exchange).orElseThrow().session()).contains(SESSION);
     youtube.enable(BOARD, authorization, UploadOptions.defaults());
     store.save(store.job(exchange).orElseThrow().toBuilder().digest("changed").build());
-    new VideoDelivery(youtube, api).deliver(BOARD);
+    new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
     assertThat(store.job(exchange).orElseThrow().held()).isTrue();
     verify(api, never()).probe(any(), any(), anyInt());
   }

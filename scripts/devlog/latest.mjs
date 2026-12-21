@@ -2,15 +2,27 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// BlogRenderer can put a collapsible Dreaming list before the article list.
+// Both the website sync and the standalone gh-pages preview use this parser.
+export function logSections(index) {
+  const posts = /<ol class="posts">[\s\S]*?<\/ol>/g;
+  const section = /<details open>\s*<summary>Dreaming\b[^<]*<\/summary>[\s\S]*?<\/details>/;
+  const dreams = index.match(section)?.[0] ?? '';
+  const lists = index.replace(dreams, '').match(posts);
+  if (lists?.length !== 1 || (dreams && dreams.match(posts)?.length !== 1)) {
+    throw new Error('Expected one development log article list and optional Dreaming section');
+  }
+  return { articles: lists[0], dreams };
+}
+
 // Canai's devblog template publishes escaped text, UTC instants and ticket filenames.
 // Keep the escaping intact. Only copy text nodes, never arbitrary markup or URLs.
 export function latestPost(index) {
-  const list = index.match(/<ol class="posts">([\s\S]*?)<\/ol>/)?.[1];
-  if (list === undefined) throw new Error('Missing development log list');
-  if (!list.trim()) return null;
+  const { articles } = logSections(index);
+  if (/^<ol class="posts">\s*<\/ol>$/.test(articles)) return null;
 
   let latest;
-  for (const [, item] of list.matchAll(/<li>([\s\S]*?)<\/li>/g)) {
+  for (const [, item] of articles.matchAll(/<li>([\s\S]*?)<\/li>/g)) {
     const instant = item.match(/<time datetime="(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)">/)?.[1];
     const status = item.match(/<strong\b[^>]*>([^<>]+)<\/strong>/)?.[1];
     const link = item.match(/<h2>\s*<a href="((?:20\d\d\/(?:0[1-9]|1[0-2])\/)?CA-\d{6}-[A-Z0-9]{6}\.html)">([^<>]+)<\/a>\s*<\/h2>/);

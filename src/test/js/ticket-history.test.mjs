@@ -35,9 +35,15 @@ test("refreshes history on selection while preserving the unsaved editor", async
     querySelector: selector => fields[selector]};
   const ticket = {...control(), hash: "#ticket-panel"};
   const historyTab = {...control(), hash: "#ai-history"};
-  const list = {...control(), querySelectorAll: () => [ticket, historyTab], dataset: {},
+  const publicationsTab = {...control(), hash: "#publications"};
+  const log = {replaceChildren(rows) { this.rows = rows; }};
+  const outputs = {"[data-history-status]": {}, "[data-history-retry]": control(),
+    "[data-history-content]": log};
+  const publications = {...control(), id: "publications", dataset: {url: "/publications"},
+    querySelector: selector => outputs[selector]};
+  const list = {...control(), querySelectorAll: () => [ticket, historyTab, publicationsTab], dataset: {},
     contains: () => false};
-  const elements = {"ticket-panel": editor, "ai-history": panel, "history-tab": historyTab};
+  const elements = {"ticket-panel": editor, "ai-history": panel, "history-tab": historyTab, publications};
   globalThis.document = {
     querySelector: () => list,
     getElementById: id => elements[id]
@@ -76,6 +82,15 @@ test("refreshes history on selection while preserving the unsaved editor", async
   assert.deepEqual(calls, ["/history", "/history"]);
   assert.equal(editor.hidden, false);
   assert.equal(ticket.focused, true);
+  list.keydown({target: ticket, key: "End", preventDefault() {}});
+  await publications.changed();
+  assert.equal(publications.hidden, false);
+  assert.equal(panel.hidden, true);
+  assert.equal(log.rows, rows);
+  assert.equal(historyTab.textContent, "AI history (3)");
+  assert.deepEqual(calls, ["/history", "/history", "/publications"]);
+  list.keydown({target: publicationsTab, key: "Home", preventDefault() {}});
+  assert.equal(editor.hidden, false);
   assert.equal(editor.draft, draft);
   assert.equal(editor.draft.title, "Unsaved");
 });

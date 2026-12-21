@@ -1,0 +1,27 @@
+package org.tubalabs.canai.app.agent;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+
+public record RunSnapshot(UUID id, Instant deadline, State state, OptionalInt progress,
+                          Optional<LiveActivity> activity, Optional<RunMeasurement> measurement,
+                          Optional<HarnessResult> result, OptionalInt exitCode, Instant finished) {
+  public enum State {
+    ACTIVE, SUCCEEDED, FAILED, START_FAILED, CANCELLED, TIMEOUT, UNKNOWN
+  }
+
+  static RunSnapshot abandoned(UUID id, Instant deadline) {
+    return new RunSnapshot(id, deadline, State.FAILED, OptionalInt.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), OptionalInt.empty(), Instant.now());
+  }
+
+  static RunSnapshot unknown(UUID id) {
+    return new RunSnapshot(id, null, State.UNKNOWN, OptionalInt.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), OptionalInt.empty(), null);
+  }
+}

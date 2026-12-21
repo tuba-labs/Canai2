@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.ZoneId;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +51,25 @@ class BoardSettingsController {
       page.addObject("settingsReadFailed", true);
     }
     return page;
+  }
+
+  @PostMapping("/dreaming")
+  ModelAndView saveDreaming(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "false") boolean enabled,
+      @RequestParam String start, @RequestParam String end,
+      @RequestParam(defaultValue = "false") boolean autoApprove,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    try {
+      settings.saveDreaming(findBoard(id), enabled, start, end, autoApprove);
+    } catch (final IllegalArgumentException e) {
+      final ModelAndView page = settings(id, session);
+      page.setStatus(HttpStatus.BAD_REQUEST);
+      return page.addObject("dreamError", e.getMessage());
+    }
+    redirect.addFlashAttribute("dreamSaved", true);
+    return new ModelAndView("redirect:/r/{id}/settings#dreaming");
   }
 
   @PostMapping("/caching")
@@ -128,6 +148,8 @@ class BoardSettingsController {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
         .addObject("yolo", settings.yolo(board))
+        .addObject("dream", settings.dreaming(board))
+        .addObject("zone", ZoneId.systemDefault().getId())
         .addObject("cacheForm", settings.cacheLifetimes(board))
         .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)
         .addObject("mcpCatalog", tools.catalog(board))

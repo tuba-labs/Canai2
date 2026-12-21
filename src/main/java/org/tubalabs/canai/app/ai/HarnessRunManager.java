@@ -83,6 +83,11 @@ public class HarnessRunManager {
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout) {
+    return start(harness, request, board, exchange, timeout, Optional.empty());
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service) {
     if (request.access() == Access.YOLO && exchange.type() != PromptType.YOLO_EXECUTE) {
       throw new AgentException("Unrestricted access requires a YOLO execution exchange.");
     }
@@ -94,7 +99,7 @@ public class HarnessRunManager {
           if (request.access() != expected || !settings.yolo(board).enabled()) {
             throw new AgentException("YOLO access is unavailable.");
           }
-          return startRun(harness, request);
+          return service.map(this::observe).orElseGet(() -> startRun(harness, request));
         } catch (final IOException failure) {
           throw new AgentException("Could not check local YOLO settings.", failure);
         }
@@ -106,6 +111,9 @@ public class HarnessRunManager {
       }
       // Already admitted as a ticket worker. Never provision board access for classification.
       return startRun(harness, request);
+    }
+    if (service.isPresent()) {
+      return observe(service.orElseThrow());
     }
     if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
       return launch(harness, request, access ->
@@ -148,7 +156,11 @@ public class HarnessRunManager {
   }
 
   private HarnessRun startRun(Harness harness, HarnessRequest request) {
-    final HarnessRun run = harness.start(request);
+    return observe(() -> harness.start(request));
+  }
+
+  public HarnessRun observe(Supplier<HarnessRun> start) {
+    final HarnessRun run = start.get();
     activity.observe(run);
     return run;
   }

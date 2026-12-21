@@ -91,6 +91,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
       throw new IllegalArgumentException("Advice requires a specific blocker and message.");
     }
+    if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
+      return assemble(template, Map.of("dreamEvidence", dream.evidence()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {
+      throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
+    }
     if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
       return assemble(template, Map.of("entryText", fact.entryText(),
           "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),
@@ -112,6 +119,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     if (input instanceof PromptInput.Investigation) {
       throw new IllegalArgumentException("Expected investigation prompt.");
+    }
+    if (kind == ReplyKind.CATEGORY_DISCOVERY && input instanceof PromptInput.Discovery scan) {
+      return assemble(template, Map.of("categoryEvidence", scan.evidence()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.CATEGORY_DISCOVERY || input instanceof PromptInput.Discovery) {
+      throw new IllegalArgumentException("Invalid input for " + type);
     }
     if (kind == ReplyKind.CATEGORY && input instanceof PromptInput.Category category) {
       final List<String> names = List.copyOf(memories.get().listCategories());
@@ -139,8 +153,16 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
-    final RenderedPrompt rendered = assemble(template, values.fields(),
-        contracts.forRequest(kind, engines, List.of()));
+    final RenderedPrompt rendered;
+    if (values.tests().isPresent()) {
+      final GoalVerification tests = values.tests().orElseThrow();
+      final ResponseContract contract = contracts.forGoals(kind, tests.goals());
+      final String text = catalog.instructions(type) + "\n\n" + catalog.goalInstructions(kind)
+          + "\n\n" + template.render(values.fields(), replyFormat(contract)) + tests.revision();
+      rendered = new RenderedPrompt(type, text, contract);
+    } else {
+      rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+    }
     return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
         kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
         Optional.of(values.version().revision()));
@@ -166,7 +188,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }
     return new TicketValues(context.values(variables),
-        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version);
+        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
+        GoalVerification.read(store, input, kind));
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
@@ -181,6 +204,6 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
-                              KnowledgeVersion version) {
+                              KnowledgeVersion version, Optional<GoalVerification> tests) {
   }
 }

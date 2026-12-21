@@ -67,6 +67,7 @@ final class RepositoryMemoryService implements MemoryService {
   void publish(MemoryCache updated) {
     if (version != null && (!version.snapshot().equals(updated.snapshot())
         || !version.categories().equals(updated.categories())
+        || !version.aliases().equals(updated.aliases())
         || !version.origins().equals(updated.origins()))) {
       version = null;
     }
@@ -77,7 +78,7 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized KnowledgeVersion current() throws IOException {
     if (version == null) {
       version = KnowledgeVersion.capture(files.root(), cache.snapshot(), cache.categories(),
-          cache.origins());
+          cache.origins(), cache.aliases());
     }
     return version;
   }
@@ -109,6 +110,11 @@ final class RepositoryMemoryService implements MemoryService {
           .filter(item -> !item.revision().equals(item.result().revision()))
           .map(MemorySuggestionDbo.Publication::result)
           .forEach(item -> entries.remove(staged.path(item.memoryId()), item));
+    }
+    final CategoryAliases aliases = staged.instructions().merges().load();
+    if (!aliases.equals(cache.aliases())) {
+      refresh();
+      return;
     }
     final MemoryCache updated = cache.toBuilder().memories(entries)
         .savedCategories(staged.loadCategories()).instructions(staged.instructions().load()).build();
@@ -169,7 +175,7 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized void saveMemory(MemoryDbo input) {
     final Path file = files.path(input.memoryId());
     final String filename = cache.find(file).map(MemoryDbo::memoryId).orElse(input.memoryId());
-    final MemoryDbo prepared = MemoryFile.prepare(input, filename);
+    final MemoryDbo prepared = aliases().product(MemoryFile.prepare(input, filename));
     final MemoryDbo memory = cache.find(file).map(existing -> prepared.toBuilder()
         .entryId(existing.entryId()).title(existing.title()).build()).orElse(prepared);
     try {
@@ -192,9 +198,9 @@ final class RepositoryMemoryService implements MemoryService {
     final Path file = files.path(input.memoryId());
     try {
       requireWritable();
-      final Optional<MemoryDbo> saved = files.find(file);
+      final Optional<MemoryDbo> saved = files.find(file).map(aliases()::product);
       final String filename = saved.map(MemoryDbo::memoryId).orElse(input.memoryId());
-      final MemoryDbo result = MemoryFile.prepare(input, filename);
+      final MemoryDbo result = aliases().product(MemoryFile.prepare(input, filename));
       final MemoryCache updated = cache.with(file, Optional.of(result));
       if (saved.filter(result::equals).isEmpty()) {
         if (!saved.map(MemoryDbo::revision).orElse("").equals(expectedRevision)) {
@@ -237,15 +243,28 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
+  public CategoryAliases aliases() {
+    return cache.aliases();
+  }
+
+  synchronized void consolidate(CategoryMergeDbo approval) throws IOException {
+    requireWritable();
+    invalidate();
+    instructionFiles.merges().prepare(approval);
+    refresh();
+  }
+
+  @Override
   public List<String> listCategories() {
     return cache.categories();
   }
 
   @Override
   public List<CategoryInstructionsDbo> categoryInstructions(List<String> selected) {
-    final Map<String, CategoryInstructionsDbo> instructions = cache.instructions();
+    final MemoryCache current = cache;
+    final Map<String, CategoryInstructionsDbo> instructions = current.instructions();
     final Map<String, CategoryInstructionsDbo> result = new TreeMap<>();
-    for (final String name : selected) {
+    for (final String name : current.aliases().selection(selected)) {
       final String key = MemoryCategoryName.key(name);
       result.putIfAbsent(key, instructions.getOrDefault(key,
           new CategoryInstructionsDbo(name, "")));
@@ -282,7 +301,7 @@ final class RepositoryMemoryService implements MemoryService {
   @Override
   public synchronized String createCategory(String input) throws IOException {
     requireWritable();
-    final String name = MemoryCategoryName.normalize(input);
+    final String name = aliases().canonical(MemoryCategoryName.normalize(input));
     final String key = MemoryCategoryName.key(name);
     final Optional<String> existing = listCategories().stream()
         .filter(category -> MemoryCategoryName.key(category).equals(key)).findFirst();

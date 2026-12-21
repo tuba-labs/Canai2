@@ -33,12 +33,13 @@ record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn
       final Map<Integer, Options> options = readOptions(source);
       for (int number = 1; number < owner; number++) {
         options.putIfAbsent(number, new Options(number, defaults.markReadyByDefault(),
-            defaults.skipDesignByDefault(), turn.proposal(number).dependsOn()));
+            defaults.skipDesignByDefault(), defaults.aiTestsByDefault(),
+            turn.proposal(number).dependsOn()));
       }
       final PromotionPlan plan = new PromotionPlan(turn, number -> {
         final Options choice = options.get(number);
         return PromotionPlan.suggested(turn, number, choice.ready(), choice.skipDesign(),
-            choice.dependsOn());
+            choice.aiTests(), choice.dependsOn());
       });
       return new TicketSuggestionReview(room, revision, turn, numbers,
           plan.prerequisites(owner, numbers), Map.copyOf(options));
@@ -72,7 +73,7 @@ record TicketSuggestionReview(InvestigationRoom room, String revision, Turn turn
   }
 
   record Options(@JsonDeserialize(using = ProposalNumber.class) int number,
-                 boolean ready, boolean skipDesign,
+                 boolean ready, boolean skipDesign, boolean aiTests,
                  @JsonDeserialize(contentUsing = ProposalNumber.class) List<Integer> dependsOn) {
     Options {
       dependsOn = List.copyOf(dependsOn);

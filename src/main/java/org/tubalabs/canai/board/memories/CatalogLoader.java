@@ -23,8 +23,10 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
         .filter(item -> !item.revision().equals(item.result().revision()))
         .map(Publication::result)
         .forEach(item -> entries.remove(products.path(item.memoryId()), item));
+    final CategoryAliases aliases = products.instructions().merges().load();
     final MemoryCache replacement = new MemoryCache(entries, products.loadCategories(),
-        products.instructions().load(), knowledge.lessons(publications), reviews, publications);
+        products.instructions().load(), knowledge.lessons(publications), reviews, publications,
+        aliases);
     for (final KnowledgePublicationDbo publication : recovered) {
       knowledge.publish(publication);
     }

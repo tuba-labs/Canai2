@@ -47,6 +47,9 @@ public sealed interface PromptInput {
     }
   }
 
+  record Dream(@NonNull String evidence) implements PromptInput {
+  }
+
   record Fact(String entryText, int maxFactCharacters) implements PromptInput {
   }
 
@@ -55,6 +58,9 @@ public sealed interface PromptInput {
     public Classification {
       categories = List.copyOf(categories);
     }
+  }
+
+  record Discovery(@NonNull String evidence) implements PromptInput {
   }
 
   record Category(String categoryText) implements PromptInput {

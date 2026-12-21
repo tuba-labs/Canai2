@@ -21,6 +21,10 @@ record RestartNotice(Status status, String heading, String detail) {
   }
 
   private static RestartNotice waiting(Status status) {
+    if (status.drainingQueue()) {
+      return new RestartNotice(status, "Restart pending",
+          "Draining queued work on boards set to Drain all work. " + reason(status));
+    }
     final String heading = status.paused() && status.phase() == Phase.NORMAL
         ? "Ticket work paused" : "Restart pending";
     final String waiting = status.workers() == 0 ? ""
@@ -48,6 +52,7 @@ record RestartNotice(Status status, String heading, String detail) {
           case SUGGESTION -> "ticket suggestion request";
           case REWRITE -> "ticket rewrite";
           case FACT_REWRITE -> "fact rewrite";
+          case CATEGORY_DISCOVERY -> "category scan";
           case PRICING -> "pricing suggestion";
           case ADVICE -> "advice request";
         };

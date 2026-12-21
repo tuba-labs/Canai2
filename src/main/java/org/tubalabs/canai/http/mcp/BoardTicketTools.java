@@ -28,7 +28,7 @@ final class BoardTicketTools implements BoardToolSet {
             (context, request) -> call(board, tool, request.arguments()))).toList();
   }
 
-  private CallToolResult call(BoardBaseDbo board, TicketTool tool, Map<String, Object> arguments) {
+  CallToolResult call(BoardBaseDbo board, TicketTool tool, Map<String, Object> arguments) {
     final TicketArguments args;
     try {
       args = TicketArguments.parse(tool, arguments);

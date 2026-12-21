@@ -34,7 +34,8 @@ class TicketSuggestionPage {
   private final TicketRegistrationPage page;
 
   ModelAndView open(BoardBaseDbo board, TicketSuggestionSource source, Optional<Boolean> ready,
-      Optional<Boolean> skipDesign, Model model, HttpSession session) throws IOException {
+      Optional<Boolean> skipDesign, Optional<Boolean> aiTests, Model model, HttpSession session)
+      throws IOException {
     final Choices choices = page.choices(board);
     final BoardSettingsDbo defaults = defaults(choices);
     final Turn latest;
@@ -59,8 +60,10 @@ class TicketSuggestionPage {
         InvestigationPromotion.PRIORITY.name(),
         ready.orElse(defaults.markReadyByDefault()).toString(),
         skipDesign.orElse(defaults.skipDesignByDefault()).toString(),
+        aiTests.orElse(defaults.aiTestsByDefault()).toString(),
         TicketEngineSelection.from(draft.designEngine().toChoice()),
-        TicketEngineSelection.from(draft.implementationEngine().toChoice()), draft.categories(),
+        TicketEngineSelection.from(draft.implementationEngine().toChoice()),
+        choices.aliases().selection(draft.categories()),
         List.of(), null, null, null, null);
     return page.render(board, session, form, choices, HttpStatus.OK);
   }

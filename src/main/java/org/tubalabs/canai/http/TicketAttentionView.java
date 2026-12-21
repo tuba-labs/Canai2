@@ -5,11 +5,14 @@ import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
+import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 
 /** The next action and its status as shown on the board and on the ticket. */
 public record TicketAttentionView(String type, String reason, String tone, String anchor,
@@ -37,6 +40,11 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
 
   private static TicketAttentionView describe(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketBlocker blocker) {
+    if (blocker.kind() == TicketBlocker.Kind.AI_TESTS) {
+      return new TicketAttentionView("Implementation", "AI tests failed", "error",
+          "ai-tests-failed", "Review failures", false, Optional.of(blocker.reference()),
+          Optional.empty(), "");
+    }
     if (blocker.kind() == TicketBlocker.Kind.INTERVIEW) {
       final List<TicketInputQuestionDbo> questions =
           store.inputQuestions().list(ticket.id(), blocker.reference());
@@ -67,7 +75,12 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
           case AGENT -> "Agent reported a failure";
           case BUILD_CONFLICT -> "Build conflict";
           case MERGE_RETRIES_EXHAUSTED -> "Automatic merge retries exhausted";
-          case VERIFICATION -> "Git verification or publication failed";
+          case VERIFICATION -> new TicketDiagnostics(store)
+              .read(ticket.id(), failure.id(), ticket.ticketSubState().orElseThrow())
+              .filter(item -> item.origin() == Origin.GIT && item.resultRevision().isPresent()
+                  && item.stage() == TicketStatus.RUNNING.substate().MERGING)
+              .map(item -> "Merge verified. Publication needs attention")
+              .orElse("Git verification or publication failed");
         }).orElse("Execution failed");
     return new TicketAttentionView(type(ticket, "Processing"),
         reason, ready ? "ready" : "error",
@@ -107,6 +120,7 @@ public record TicketAttentionView(String type, String reason, String tone, Strin
       case "MAINTENANCE_EXECUTE" -> "Maintenance execution";
       case "MAINTENANCE_VERIFY" -> "Maintenance verification";
       case "DESIGNING" -> "Design";
+      case "MICRO_IMPLEMENTATION" -> "Micro implementation";
       case "IMPLEMENTING" -> "Implementation";
       case "MERGING" -> "Merge";
       case "REVERTING" -> "Revert";

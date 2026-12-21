@@ -5,13 +5,12 @@ import java.util.List;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketType;
-import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** The controls offered for this failure, independent of diagnostic text. */
 public record RecoveryActions(boolean retryQueued, boolean rework, boolean archive,
-                              boolean cancel, boolean draftCleanup) {
+                              boolean cancel, boolean draftRecovery) {
   static RecoveryActions forBlocker(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketBlocker blocker) {
     final boolean invalid = blocker.kind() == TicketBlocker.Kind.INVALID_REPLY;
@@ -20,19 +19,21 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
         && new MergeRework(store).available(ticket, blocker.reference());
     final boolean cancel = ticket.type() != TicketType.YOLO
         && ticket.responseVersion() == 0 && ticket.releaseCandidate().isEmpty();
-    final boolean draft = invalid
-        && ticket.ticketSubState().orElseThrow() == TicketStatus.RUNNING.substate().MERGING;
+    final boolean draft = !queued && !store.recoveries().linked(ticket.id(), blocker.reference());
     return new RecoveryActions(queued, rework, invalid && cancel,
         cancel && ticket.maintenance().isEmpty(), draft);
   }
 
-  static RecoveryActions cleanup() {
-    return new RecoveryActions(false, false, false, false, false);
+  static RecoveryActions cleanup(boolean linked) {
+    return new RecoveryActions(false, false, false, false, !linked);
   }
 
   String next(DiagnosticStep step, String advice) {
     if (retryQueued) {
       return "Retry is already queued. Canai will " + step.retryEffect();
+    }
+    if (!draftRecovery) {
+      return "Review the linked recovery before retrying.";
     }
     if (rework) {
       return "Choose Rework on latest testing branch to keep the implementation and fix the"
@@ -44,7 +45,7 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
 
   List<String> otherOptions(DiagnosticStep step, String advice) {
     final List<String> options = new ArrayList<>();
-    if (!retryQueued && !rework && !advice.isEmpty()) {
+    if (draftRecovery && !rework && !advice.isEmpty()) {
       final String retry = step == DiagnosticStep.CLEANUP ? "Retry cleanup" : "Retry";
       options.add("Use " + retry + " to " + step.retryEffect());
     }
@@ -55,8 +56,8 @@ public record RecoveryActions(boolean retryQueued, boolean rework, boolean archi
       options.add("Cancel ticket requests cleanup of unpublished work and leaves the testing"
           + " and deployment branches intact.");
     }
-    if (draftCleanup) {
-      options.add("Draft emergency cleanup ticket opens a separate proposal for manual review.");
+    if (draftRecovery) {
+      options.add("Draft recovery ticket opens a separate proposal for manual review.");
     }
     return List.copyOf(options);
   }

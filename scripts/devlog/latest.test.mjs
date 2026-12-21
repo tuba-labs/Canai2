@@ -9,6 +9,18 @@ const entry = (day, file, title) => '<li><time datetime="2026-10-' + day +
   '<h2><a href="' + file + '">' + title + '</a></h2></li>';
 const post = entry(12, 'CA-261012-ABC123.html', 'Git &amp; &lt;code&gt; $&');
 
+test('previews only articles when newer Dreaming entries precede them', () => {
+  const dreams = '<details open><summary>Dreaming · Automatically approved changes</summary>' +
+    list('<li id="dream-9de2c643-4ed2-421c-8ad2-cf742dc26c41">' +
+      '<time class="meta" datetime="2026-12-01T00:00:00Z">Date</time><p>Added a Lesson.</p></li>') +
+    '</details>';
+  assert.equal(latestPost(dreams + list(post)).file, 'CA-261012-ABC123.html');
+  assert.equal(latestPost(dreams + list(' ')), null);
+  assert.throws(() => latestPost(dreams));
+  assert.throws(() => latestPost(list(post) + list(post)));
+  assert.throws(() => latestPost(dreams + dreams + list(post)));
+});
+
 test('keeps the full monthly path in both links and handles newer flat entries', () => {
   const path = '2026/10/CA-261013-ABC234.html';
   const index = list(post + entry(13, path, 'New'));

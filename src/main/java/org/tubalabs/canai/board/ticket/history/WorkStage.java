@@ -11,7 +11,7 @@ public enum WorkStage {
   public static WorkStage of(PromptType type) {
     return switch (type) {
       case DESIGN -> DESIGN;
-      case IMPLEMENTATION, IMPLEMENTATION_RESUME -> IMPLEMENTATION;
+      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME -> IMPLEMENTATION;
       case MERGE, MERGE_RESUME -> MERGE;
       default -> OTHER;
     };
@@ -22,7 +22,7 @@ public enum WorkStage {
     if (step == steps.DESIGNING) {
       return DESIGN;
     }
-    if (step == steps.IMPLEMENTING) {
+    if (step == steps.MICRO_IMPLEMENTATION || step == steps.IMPLEMENTING) {
       return IMPLEMENTATION;
     }
     return step == steps.MERGING ? MERGE : OTHER;

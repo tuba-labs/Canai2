@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
@@ -49,8 +50,12 @@ public final class BoardPromptManager {
 
   /** Validates a persisted reply during workflow recovery. */
   public PromptReply validateSaved(TicketPromptRequestDbo request, String response) {
-    return contracts.forSavedWorkflow(catalog.definition(request.type()).reply(), request.message())
-        .validate(response);
+    return restore(request).validateReply(response);
+  }
+
+  public RenderedPrompt restore(TicketPromptRequestDbo request) {
+    return new RenderedPrompt(request.type(), request.message(), contracts.forSavedWorkflow(
+        catalog.definition(request.type()).reply(), request.message()));
   }
 
   public PromptReply validateSaved(PromptType type, String response) {

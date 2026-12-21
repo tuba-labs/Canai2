@@ -7,10 +7,19 @@
        aria-selected="true">Ticket</a>
     <a id="history-tab" href="#ai-history" role="tab" aria-controls="ai-history"
        aria-selected="false" tabindex="-1" th:text="|AI history (${exchangeCount})|"></a>
+    <a id="publications-tab" href="#publications" role="tab" aria-controls="publications"
+       aria-selected="false" tabindex="-1">Publication log</a>
   </nav>
   <section id="ai-history" class="settings-shell settings-pane" role="tabpanel" hidden
            aria-labelledby="history-tab"
            th:data-url="@{/r/{id}/tickets/{key}/ai-history(id=${board.id},key=${editorTicket.id.value})}">
+    <p class="settings-note" role="status" data-history-status></p>
+    <button class="secondary-action" type="button" data-history-retry hidden>Try again</button>
+    <div data-history-content></div>
+  </section>
+  <section id="publications" class="settings-shell settings-pane" role="tabpanel" hidden
+           aria-labelledby="publications-tab"
+           th:data-url="@{/r/{id}/tickets/{key}/publications(id=${board.id},key=${editorTicket.id.value})}">
     <p class="settings-note" role="status" data-history-status></p>
     <button class="secondary-action" type="button" data-history-retry hidden>Try again</button>
     <div data-history-content></div>
@@ -28,6 +37,41 @@
   </template>
   <script type="module" th:src="@{/ticket-history.js}"></script>
 </th:block>
+
+<div th:fragment="publications" th:data-history-count="${#lists.size(publications)}">
+  <p class="settings-group" th:if="${#lists.isEmpty(publications)}">No publications or channel messages recorded for this ticket.</p>
+  <details class="history-exchange" th:each="row : ${publications}">
+    <summary>
+      <span class="publication-summary">
+        <strong th:text="${row.channel}"></strong>
+        <span th:text="${row.event}"></span>
+        <span th:text="${row.state}"></span>
+        <time th:datetime="${row.at}" th:text="${row.time()}"></time>
+      </span>
+    </summary>
+    <dl class="exchange-facts">
+      <th:block th:if="${row.revision > 0}">
+        <dt>Report revision</dt><dd th:text="${row.revision}"></dd>
+      </th:block>
+      <dt>Headline</dt><dd th:text="${row.headline}"></dd>
+      <th:block th:unless="${#strings.isEmpty(row.body)}">
+        <dt>Message</dt><dd th:text="${row.body}"></dd>
+      </th:block>
+      <th:block th:if="${row.article != null}">
+        <dt>Article</dt><dd><a th:href="${row.article}" th:text="${row.article}" rel="noreferrer"></a></dd>
+      </th:block>
+      <th:block th:if="${row.lead != null}">
+        <dt>Announcement receipt</dt><dd><code th:text="${row.lead}"></code></dd>
+      </th:block>
+      <th:block th:if="${row.receipt != null}">
+        <dt th:text="${row.lead == null ? 'Receipt' : 'Body receipt'}"></dt><dd><code th:text="${row.receipt}"></code></dd>
+      </th:block>
+      <th:block th:if="${row.feedback != null}">
+        <dt>Details</dt><dd th:text="${row.feedback}"></dd>
+      </th:block>
+    </dl>
+  </details>
+</div>
 
 <div th:fragment="messages(id)" th:data-exchange="${id}">
   <p role="status" class="settings-note"></p>

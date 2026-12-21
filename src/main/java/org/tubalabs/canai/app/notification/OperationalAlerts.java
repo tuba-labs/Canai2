@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.board.investigation.TurnDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.notification.Notification.Event;
@@ -27,12 +28,12 @@ public final class OperationalAlerts {
   private final NotificationProblems problems;
 
   public void ticket(BoardBaseDbo board, TicketGitRepoStorage store, TicketWorkflowChange change) {
-    publish(board.id(), board.name(),
+    publish(board.id(), board.name(), Optional.of(change.ticket()),
         () -> store.readSnapshot(change.ticket(), () -> new TicketAlerts(store, change).read()));
   }
 
   public void answer(BoardBaseDbo board, TurnDbo turn) {
-    publish(board.id(), board.name(), () -> Optional.of(new OperationalAlert(
+    publish(board.id(), board.name(), Optional.empty(), () -> Optional.of(new OperationalAlert(
         Event.INVESTIGATION_ANSWER, "answer/" + turn.investigationId() + "/" + turn.id(),
         "Investigation " + turn.investigationId(), "Answer available · turn " + turn.sequence(),
         "investigations/" + turn.investigationId())));
@@ -41,12 +42,13 @@ public final class OperationalAlerts {
   @EventListener
   public void failed(HookFailed event) {
     final String source = event.ticket() + "/" + event.hook() + "/" + event.version();
-    publish(event.board(), event.boardName(), () -> Optional.of(new OperationalAlert(
-        Event.HOOK_FAILURE, source, event.ticket().value(),
-        "Stage hook failed · " + event.hook().getLabel(), "problems#hook-issues")));
+    publish(event.board(), event.boardName(), Optional.of(event.ticket()),
+        () -> Optional.of(new OperationalAlert(Event.HOOK_FAILURE, source, event.ticket().value(),
+            "Stage hook failed · " + event.hook().getLabel(), "problems#hook-issues")));
   }
 
-  private void publish(String board, String name, Supplier<Optional<OperationalAlert>> read) {
+  private void publish(String board, String name, Optional<TicketId> ticket,
+      Supplier<Optional<OperationalAlert>> read) {
     try {
       final List<View> views = settings.list(board);
       if (views.stream().noneMatch(view -> view.destination().enabled())) {
@@ -59,7 +61,7 @@ public final class OperationalAlerts {
       final OperationalAlert alert = event.orElseThrow();
       for (final View view : views) {
         try {
-          queue.standalone(board, view, alert.source(),
+          queue.standalone(board, view, alert.source(), ticket,
               alert.message(board, name, view.destination()));
         } catch (final IOException | RuntimeException failure) {
           problems.storage(board, true);

@@ -145,11 +145,17 @@ if supplied when requesting the revert. Canai never creates a replacement.
 
 ## Delivery and recovery
 
-Canai records changes locally while publishing is enabled. Every five seconds
-a background task checks for new work. It combines closely spaced changes in
-one push and retains their separate dated entries. Publication uses saved
+Canai records changes locally while publishing is enabled. Saving a new entry
+triggers a publishing check. Canai can combine closely spaced changes in one
+push and retains their separate dated entries. Publication uses saved
 implementation replies and testing evidence without new model requests.
 Legacy implementations without a report have no article.
+
+New notifications also trigger delivery as soon as they enter the queue.
+Canai checks both queues every five seconds for missed work and due retries.
+Publishing and delivery continue while a restart waits for running tickets.
+At handover Canai finishes active operations and saves their results. The
+next owner checks the queues on startup and respects saved retry times.
 
 Turning publishing off stops capture and delivery. Existing pages and public
 Git history remain available. Turning it back on resumes queued deliveries.
@@ -170,8 +176,10 @@ New integrated article paths use the ticket's UTC year and month, for example
 `2026/12/CA-261220-ABCD23.html`. Details and screenshots share that folder.
 Previously published articles retain their flat paths through corrections.
 The generated `articles.json` lists only the public title, publication time,
-path and latest preview. The default build reads older HTML indexes when
-the catalog is absent. Updates keep the original publication date.
+path and latest preview. Dreaming entries link to `index.html#dream-<uuid>`
+in the log. Custom builds should preserve these anchors and select article
+files for their latest article preview. The default build reads older HTML
+indexes when the catalog is absent. Updates keep the original publication date.
 
 Check the Pages deployment or your custom workflow in GitHub Actions.
 A successful push or dispatch can precede the public deployment. Failed

@@ -5,9 +5,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 
 /** Serialize destination changes with push recovery, independently per board. */
@@ -19,6 +21,11 @@ public class BlogPublishing {
   private final ReportDelivery delivery;
   private final Map<String, Object> locks = new ConcurrentHashMap<>();
   private final Map<BoardBaseDbo, String> status = new ConcurrentHashMap<>();
+
+  @EventListener(OwnershipAcquired.class)
+  void reset() {
+    status.clear();
+  }
 
   public String status(BoardBaseDbo board) {
     return status.getOrDefault(board, "Waiting for the next publishing check.");

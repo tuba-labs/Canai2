@@ -23,14 +23,17 @@ public record BoardSettingsDbo(
     Optional<String> testingBranch,
     Optional<String> deploymentBranch,
     Optional<RunningPlacement> runningPlacement,
+    RestartBehaviour restartBehaviour,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
+    Boolean aiTestsByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean publishBlog,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeBlogDetails,
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<CacheLifetimesDbo> cacheSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
+    aiTestsByDefault = Objects.requireNonNullElse(aiTestsByDefault, true);
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
     readOnlyParallelism = Objects.requireNonNullElse(readOnlyParallelism, Optional.empty());
     maxResourceLeases = Objects.requireNonNullElse(maxResourceLeases, Optional.empty());
@@ -51,6 +54,7 @@ public record BoardSettingsDbo(
     testingBranch = Objects.requireNonNullElse(testingBranch, Optional.empty());
     deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
     runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
+    restartBehaviour = Objects.requireNonNullElse(restartBehaviour, RestartBehaviour.DRAIN_CURRENT);
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
     cacheSeconds = Objects.requireNonNullElse(cacheSeconds, Optional.empty());
     cacheSeconds.ifPresent(CacheLifetimesDbo::validate);

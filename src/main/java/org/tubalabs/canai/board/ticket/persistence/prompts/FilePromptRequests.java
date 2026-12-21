@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -34,6 +36,7 @@ public final class FilePromptRequests implements TicketPromptService {
   private final FilePromptDiagnostics diagnostics;
   private final ChildRecords<TicketInvalidReplyDbo> invalidReplies;
   private final ChildRecords<TicketWorkFailureDbo> workFailures;
+  private final ChildRecords<TicketPublicationDbo> publications;
 
   @Override
   public TicketPromptRequestDbo create(TicketId ticket, PromptType type, EngineChoice engine,
@@ -84,7 +87,8 @@ public final class FilePromptRequests implements TicketPromptService {
 
   @Override
   public Optional<TicketDiagnosticDbo> diagnostic(TicketId ticket, UUID exchange) {
-    return diagnostics.find(ticket, exchange);
+    return diagnostics.find(ticket, exchange)
+        .or(() -> publications.find(ticket, exchange).map(TicketPublicationDbo::diagnostic));
   }
 
   @Override
@@ -138,7 +142,7 @@ public final class FilePromptRequests implements TicketPromptService {
       final Path path = workFailures.directory(dir, exchange);
       return board.read(path, () -> board.files().regular(path.resolve(
           workFailures.document().metadata())) ? Optional.of(workFailures.read(ticket, path))
-              : Optional.empty());
+              : publications.find(ticket, exchange).map(TicketPublicationDbo::failure));
     });
   }
 
@@ -176,8 +180,17 @@ public final class FilePromptRequests implements TicketPromptService {
       return Optional.empty();
     }
     final TicketSubState step = metadata.ticketSubState().orElseThrow();
-    return history(metadata.id(), dir).reversed().stream()
-        .filter(exchange -> matchesStep(exchange.request().type(), step)).findFirst();
+    return stepHistory(history(metadata.id(), dir), step).findFirst();
+  }
+
+  /** A reviewed merge can be queued after its transition, even on a fixed clock. */
+  public static Stream<TicketPromptExchange> stepHistory(List<TicketPromptExchange> history,
+      TicketSubState step) {
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    return history.reversed().stream()
+        .takeWhile(exchange -> step != steps.MERGING
+            || !matchesStep(exchange.request().type(), steps.IMPLEMENTING))
+        .filter(exchange -> matchesStep(exchange.request().type(), step));
   }
 
   public static boolean matchesStep(PromptType type, TicketSubState step) {
@@ -189,6 +202,7 @@ public final class FilePromptRequests implements TicketPromptService {
       case MAINTENANCE_EXECUTE -> step == steps.MAINTENANCE_EXECUTE;
       case MAINTENANCE_VERIFY -> step == steps.MAINTENANCE_VERIFY;
       case DESIGN -> step == steps.DESIGNING;
+      case MICRO_IMPLEMENTATION -> step == steps.MICRO_IMPLEMENTATION;
       case IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
       case MERGE, MERGE_RESUME -> step == steps.MERGING;
       case REVERT, REVERT_RESUME -> step == steps.REVERTING;

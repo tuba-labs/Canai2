@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
 @Getter
 @Accessors(fluent = true)
 final class MemoryCache {
+  private final CategoryAliases aliases;
   private final Map<Path, MemoryDbo> memories;
   private final List<String> savedCategories;
   private final Map<String, CategoryInstructionsDbo> instructions;
@@ -37,18 +38,22 @@ final class MemoryCache {
   @Builder(toBuilder = true)
   MemoryCache(Map<Path, MemoryDbo> memories, List<String> savedCategories,
       Map<String, CategoryInstructionsDbo> instructions, LessonCache lessons, ReviewCache reviews,
-      List<KnowledgePublicationDbo> publications) {
-    this.memories = Map.copyOf(memories);
+      List<KnowledgePublicationDbo> publications, CategoryAliases aliases) {
+    this.aliases = aliases;
+    this.memories = aliases.targets().isEmpty() ? Map.copyOf(memories) : memories.entrySet()
+        .stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+            entry -> aliases.product(entry.getValue())));
     this.savedCategories = List.copyOf(savedCategories);
     this.instructions = Map.copyOf(instructions);
-    this.lessons = lessons;
+    this.lessons = lessons.resolve(aliases);
     this.reviews = reviews;
     this.publications = List.copyOf(publications);
-    all = Set.copyOf(memories.values());
+    all = Set.copyOf(this.memories.values());
     byId = all.stream().collect(Collectors.toUnmodifiableMap(
         item -> item.entryId().toString(), Function.identity()));
     categories = categoryNames();
-    snapshot = KnowledgeSnapshot.of(all, lessons.list()).withReviewedSummaries(reviews.all());
+    snapshot = KnowledgeSnapshot.of(all, this.lessons.list())
+        .withReviewedSummaries(reviews.all(), aliases::product);
     origins = acceptedOrigins();
   }
 
@@ -67,7 +72,8 @@ final class MemoryCache {
   }
 
   Set<MemoryDbo> byCategory(List<String> categories) {
-    final Set<String> selected = categories.stream().map(MemoryCategoryName::key)
+    final Set<String> selected = categories.stream().map(aliases::canonical)
+        .map(MemoryCategoryName::key)
         .collect(Collectors.toSet());
     return memories.values().stream()
         .filter(memory -> MemoryCategoryName.assigned(memory.category())
@@ -83,7 +89,8 @@ final class MemoryCache {
         .distinct().sorted();
     final Stream<String> advice = lessons.visible().values().stream()
         .flatMap(lesson -> lesson.categories().stream());
-    Stream.of(savedCategories.stream(), configured, products, advice).flatMap(stream -> stream)
+    Stream.of(savedCategories.stream(), configured, products, advice,
+        aliases.targets().values().stream()).flatMap(stream -> stream).map(aliases::canonical)
         .forEach(name -> names.putIfAbsent(MemoryCategoryName.key(name), name));
     return names.values().stream().sorted().toList();
   }
