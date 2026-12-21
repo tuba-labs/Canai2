@@ -49,11 +49,15 @@ record UsageTransport(McpStatelessServerTransport delegate, Set<String> register
       final Scope client = scope.orElseThrow();
       final Instant invoked = Instant.now();
       return Mono.defer(() -> handler.handleRequest(context, request))
-          .doOnError(error -> usage.record(client.board().id(), name, client.origin(),
-              invoked, false))
-          .doOnSuccess(response -> usage.record(client.board().id(), name, client.origin(),
-              invoked, response != null && response.result() instanceof CallToolResult result
+          .doOnError(error -> record(client, name, invoked, false))
+          .doOnSuccess(response -> record(client, name, invoked,
+              response != null && response.result() instanceof CallToolResult result
                   && !Boolean.TRUE.equals(result.isError())));
+    }
+
+    private void record(Scope client, String name, Instant invoked, boolean success) {
+      client.counters().ifPresent(counters -> counters.internal(name, success));
+      usage.record(client.board().id(), name, client.origin(), invoked, success);
     }
 
     @Override

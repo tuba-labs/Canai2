@@ -2,8 +2,10 @@ package org.tubalabs.canai.app.ai;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -17,6 +19,8 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.usage.Attempt;
+import org.tubalabs.canai.app.usage.UsageCollector;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -25,6 +29,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.RunCounters;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -34,6 +39,7 @@ public class HarnessRunManager {
   private final Optional<BoardMcpAccess> connections;
   private final BoardSettingsManager settings;
   private final HarnessActivity activity;
+  private final Optional<UsageCollector> collector;
   private final ReentrantLock lock = new ReentrantLock(true);
   private final Condition available = lock.newCondition();
   private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
@@ -47,9 +53,15 @@ public class HarnessRunManager {
     this(settings, connections, new HarnessActivity());
   }
 
-  @Autowired
   HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
       HarnessActivity activity) {
+    this(settings, connections, activity, Optional.empty());
+  }
+
+  @Autowired
+  HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
+      HarnessActivity activity, Optional<UsageCollector> collector) {
+    this.collector = collector;
     this.settings = settings;
     this.connections = connections;
     this.activity = activity;
@@ -73,10 +85,18 @@ public class HarnessRunManager {
 
   public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
       Runnable discard, Consumer<HarnessRun> started, Optional<String> revision) {
+    return converse(board, harness, request, discard, started, revision,
+        Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(), "INVESTIGATION",
+            List.of()));
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard, Consumer<HarnessRun> started, Optional<String> revision, Attempt attempt) {
     if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Cannot start a read-only conversation.");
     }
-    final HarnessRun run = start(harness, request, board, revision);
+    final HarnessRun run = tracked(board, attempt, request.counters(),
+        () -> start(harness, request, board, revision));
     return awaitConversation(harness, run, discard, started);
   }
 
@@ -99,6 +119,50 @@ public class HarnessRunManager {
   }
 
   public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service) {
+    return start(harness, request, board, exchange, timeout, service,
+        Attempt.ticket(board.id(), exchange));
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service,
+      Attempt attempt) {
+    return tracked(board, attempt, request.counters(),
+        () -> ticket(harness, request, board, exchange, timeout, service));
+  }
+
+  public HarnessRun attach(BoardBaseDbo board, TicketPromptRequestDbo exchange,
+      Supplier<HarnessRun> start) {
+    return tracked(board, Attempt.ticket(board.id(), exchange), new RunCounters(),
+        () -> observe(start));
+  }
+
+  public HarnessRun isolated(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      PromptType type) {
+    final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
+        type.name(), List.of());
+    return tracked(board, attempt, request.counters(), () -> start(harness, request));
+  }
+
+  public HarnessRun privateInvestigation(BoardBaseDbo board, HarnessRequest request,
+      Supplier<HarnessRun> authorized) {
+    final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
+        "Private work", List.of());
+    return tracked(board, attempt, request.counters(), () -> {
+      final HarnessRun run = request.access() == Access.READ_ONLY
+          ? admitted(request, authorized) : authorized.get();
+      activity.observe(run, request.counters());
+      return run;
+    });
+  }
+
+  private HarnessRun tracked(BoardBaseDbo board, Attempt attempt, RunCounters counters,
+      Supplier<HarnessRun> launch) {
+    return collector.map(usage -> usage.observe(board, attempt, counters, launch))
+        .orElseGet(launch);
+  }
+
+  private HarnessRun ticket(Harness harness, HarnessRequest request, BoardBaseDbo board,
       TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service) {
     if (request.access() == Access.YOLO && exchange.type() != PromptType.YOLO_EXECUTE) {
       throw new AgentException("Unrestricted access requires a YOLO execution exchange.");
@@ -146,7 +210,7 @@ public class HarnessRunManager {
       if (!harness.supportsCompaction()) {
         throw new AgentException("The selected engine cannot compact context.");
       }
-      return invoke(harness, request);
+      return startRun(harness, request);
     }
     if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
       return startRun(harness, request);
@@ -169,7 +233,9 @@ public class HarnessRunManager {
   }
 
   private HarnessRun startRun(Harness harness, HarnessRequest request) {
-    return observe(() -> invoke(harness, request));
+    final HarnessRun run = invoke(harness, request);
+    activity.observe(run, request.counters());
+    return run;
   }
 
   private static HarnessRun invoke(Harness harness, HarnessRequest request) {

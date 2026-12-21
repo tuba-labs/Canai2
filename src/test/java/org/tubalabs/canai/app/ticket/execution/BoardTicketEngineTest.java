@@ -2906,7 +2906,8 @@ class BoardTicketEngineTest {
       assertThat(store.leases().current(waiting.id())).isEmpty();
     } finally {
       release.countDown();
-      engine.stop();
+      engine.beginDrain();
+      engine.awaitIdle();
     }
   }
 

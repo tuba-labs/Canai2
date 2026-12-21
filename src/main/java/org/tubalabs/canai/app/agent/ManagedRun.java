@@ -14,6 +14,7 @@ import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.RunCounters;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
@@ -23,6 +24,7 @@ final class ManagedRun {
   private final HarnessRun run;
   private final Optional<McpConnection> connection;
   private final PreparationTimer timer;
+  private final RunCounters counters;
   private State stopping;
 
   RunSnapshot live() {
@@ -58,7 +60,7 @@ final class ManagedRun {
     final State state = stopping == null ? outcome : stopping;
     return new RunSnapshot(receipt.id(), receipt.deadline(), state, OptionalInt.empty(),
         Optional.empty(), RunMeasurement.read(run), Optional.ofNullable(result), exit(error),
-        Instant.now(), timer.startup(run.firstModelRequest()));
+        Instant.now(), timer.startup(run.firstModelRequest()), counters.snapshot());
   }
 
   private static OptionalInt exit(Throwable failure) {

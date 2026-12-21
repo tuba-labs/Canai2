@@ -35,6 +35,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -85,6 +86,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
+import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
@@ -250,7 +252,8 @@ class InvestigationControllerTest {
 
   @Test
   void localAdministrationIsIndependentAndNeverResumes(@Autowired MockMvc mvc,
-      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings,
+      @Autowired UsageHistory usage)
       throws Exception {
     final UUID key = administration(manager, settings, false);
     final String draft = path + "?draft=true";
@@ -289,6 +292,14 @@ class InvestigationControllerTest {
     final Conversation saved = finished();
     assertThat(saved.header().yolo()).isTrue();
     assertThat(saved.latest().orElseThrow().attempt().thread()).isEmpty();
+    final long now = System.currentTimeMillis();
+    final Map<String, String> filter = Map.of("Work type", "Private work");
+    final long hour = now / 3_600_000 * 3_600_000;
+    assertThat(usage.details(board.id(), hour, now + 1, filter)).anySatisfy(item -> {
+      assertThat(item.ticket()).isNull();
+      assertThat(item.session()).isNull();
+      assertThat(item.id()).isNotEqualTo(saved.latest().orElseThrow().attempt().id());
+    });
     final Path root = runtime.resolve("boards").resolve(board.id());
     final Path chat = root.resolve(CanaiDirectory.NAME).resolve("investigations")
         .resolve(key.toString());

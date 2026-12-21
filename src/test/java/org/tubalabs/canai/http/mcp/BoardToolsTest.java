@@ -25,6 +25,7 @@ import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.mcp.McpUsage;
+import org.tubalabs.canai.integration.ai.RunCounters;
 import reactor.core.publisher.Mono;
 
 class BoardToolsTest {
@@ -50,12 +51,15 @@ class BoardToolsTest {
       final ArgumentCaptor<McpStatelessServerHandler> captured =
           ArgumentCaptor.forClass(McpStatelessServerHandler.class);
       verify(transport).setMcpHandler(captured.capture());
+      final RunCounters counters = new RunCounters();
       final Scope client = new Scope(board, Optional.empty(), Instant.MAX, Origin.MANAGED,
-          Optional.empty());
+          Optional.empty(), Optional.empty(), Optional.of(counters));
       final McpTransportContext context = key -> client;
       final JSONRPCRequest request = new JSONRPCRequest("tools/call", 1, Map.of("name", "extra"));
       final JSONRPCResponse response = captured.getValue().handleRequest(context, request).block();
       assertThat(response.error()).isNotNull();
+      assertThat(counters.snapshot().internal()).containsEntry("extra", 1L);
+      assertThat(counters.snapshot().toolFailures()).isOne();
       verify(usage).read("new", "extra");
       verify(usage).trackingStarted();
       verify(usage).record(eq("new"), eq("extra"), eq(Origin.MANAGED), any(), eq(false));

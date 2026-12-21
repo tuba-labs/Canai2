@@ -18,6 +18,7 @@ import org.tubalabs.canai.integration.ai.ForkUnavailableException;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
@@ -30,6 +31,7 @@ final class CodexServerRun implements HarnessRun {
   private final CodexTurnUsage usage;
   private final CompletionStage<HarnessResult> completion;
   private volatile HarnessRun fallback;
+  private volatile RunTiming measured;
   private CompletableFuture<Void> exit;
   private volatile boolean cancelled;
 
@@ -46,7 +48,10 @@ final class CodexServerRun implements HarnessRun {
     server = new CodexServer(process, json, request, usage);
     completion = CompletableFuture.supplyAsync(() -> execute(files, exec),
         Thread::startVirtualThread)
-        .whenComplete((result, failure) -> telemetry.ifPresent(CodexTelemetry::close))
+        .whenComplete((result, failure) -> {
+          telemetry.ifPresent(CodexTelemetry::close);
+          measured = timing.measure(timing.elapsedMs(), failure != null).timing();
+        })
         .minimalCompletionStage();
   }
 
@@ -59,6 +64,12 @@ final class CodexServerRun implements HarnessRun {
   @Override
   public CompletionStage<HarnessResult> completion() {
     return completion;
+  }
+
+  @Override
+  public Optional<RunTiming> timing() {
+    final HarnessRun run = fallback;
+    return run == null ? Optional.ofNullable(measured) : run.timing();
   }
 
   @Override

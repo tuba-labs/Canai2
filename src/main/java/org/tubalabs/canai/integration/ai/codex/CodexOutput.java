@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.RunCounters;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 /** Timestamp command events on arrival while preserving the byte-for-byte live log. */
@@ -21,9 +22,16 @@ final class CodexOutput {
   private final ObjectReader json;
   private final CodexTiming timing;
   private final CodexProgress progress;
+  private final CodexTools tools;
   private final ByteArrayOutputStream line = new ByteArrayOutputStream();
 
   CodexOutput(ObjectMapper mapper, CodexTiming timing, CodexProgress progress) {
+    this(mapper, timing, progress, new RunCounters());
+  }
+
+  CodexOutput(ObjectMapper mapper, CodexTiming timing, CodexProgress progress,
+      RunCounters counters) {
+    tools = new CodexTools(counters);
     json = mapper.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     this.timing = timing;
@@ -73,6 +81,9 @@ final class CodexOutput {
         return;
       }
       timing.command(event, time);
+      if ("item.completed".equals(event.path("type").asText())) {
+        tools.completed(event.path("item"));
+      }
       if (terminated && line.size() <= MAX_PROGRESS_EVENT) {
         progress.accept(event, json, timing, time);
       }

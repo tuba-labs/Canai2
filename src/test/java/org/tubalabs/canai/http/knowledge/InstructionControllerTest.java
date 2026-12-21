@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -101,7 +103,7 @@ class InstructionControllerTest {
 
   @Test
   void onlySuppliesTheCurrentDraftAndChosenLesson(@Autowired MockMvc mvc,
-      @Autowired BoardMemoryManager knowledge) throws Exception {
+      @Autowired BoardMemoryManager knowledge, @Autowired UsageHistory usage) throws Exception {
     final MemoryService catalog = knowledge.forBoard(board);
     final LessonService lessons = knowledge.lessonsForBoard(board);
     final MemoryDbo product = catalog.createProduct("Policy", List.of("UI"), "Private rule");
@@ -124,6 +126,9 @@ class InstructionControllerTest {
     final String reply = "{\"markdown\":\"Sjekk tastaturfokus.\"}";
     doReturn(answer(reply)).when(harness).start(any());
     mvc.perform(ask(draft)).andExpect(status().isOk()).andExpect(content().json(reply));
+    final long now = System.currentTimeMillis();
+    assertThat(usage.report(board.id(), now - 60000, now + 1,
+        Map.of("Work type", "INSTRUCTION_DRAFT")).totals.attempts).isPositive();
     assertThat(invocation()).contains("CATEGORY", "UI", "Utkast ${fullTicket}", "Kortere",
         "Keyboard", "Test focus").doesNotContain("Hidden advice", "Test clicks", "Private rule",
         "Unrelated instructions", "Saved draft", "Ignore me", selected.entryId().toString());

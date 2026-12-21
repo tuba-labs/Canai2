@@ -76,7 +76,12 @@ final class AgentRuns {
       } catch (final IOException | RuntimeException failure) {
         log.error("Process identity unavailable for agent run {}", receipt.id());
       }
-      return new ManagedRun(receipt, run, connection, timer);
+      try {
+        run.onUsage(total -> request.counters().sample(System.currentTimeMillis(), total));
+      } catch (final RuntimeException unsupported) {
+        log.debug("Managed incremental telemetry unavailable.");
+      }
+      return new ManagedRun(receipt, run, connection, timer, request.counters());
     } catch (final RuntimeException failure) {
       connection.ifPresent(McpConnection::close);
       throw failure;

@@ -34,6 +34,7 @@ public final class TicketWrite implements AutoCloseable {
   private Path activity;
   private final List<String> removals = new ArrayList<>();
   private final List<Path> childRemovals = new ArrayList<>();
+  private final List<Runnable> committed = new ArrayList<>();
   private boolean committing;
   private final BiConsumer<TicketId, Optional<Path>> listener;
   private Optional<Path> publication;
@@ -230,12 +231,17 @@ public final class TicketWrite implements AutoCloseable {
     return root.relativize(path).toString().replace('\\', '/');
   }
 
+  public void afterCommit(Runnable action) {
+    committed.add(action);
+  }
+
   @Override
   public void close() throws IOException {
     if (!committing) {
       TicketTransactions.discard(files, work);
       if (publication != null) {
         listener.accept(ticket, publication);
+        committed.forEach(Runnable::run);
       }
     }
   }

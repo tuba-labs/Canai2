@@ -87,7 +87,7 @@
     <strong th:text="${restart.heading}"></strong>
     <span th:text="${restart.detail}"></span>
   </div>
-  <script type="module" th:src="@{/restart.js}"></script>
+  <script type="module" th:unless="${active == 'dashboard'}" th:src="@{/restart.js}"></script>
   <script type="module" th:src="@{/harness-quotas.js}"></script>
 </header>
 <a class="board-back-link" th:fragment="boardBackLink" th:href="@{/r/{id}/(id=${board.id})}"

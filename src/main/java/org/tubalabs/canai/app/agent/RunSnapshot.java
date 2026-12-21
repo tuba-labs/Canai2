@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.RunUsage;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.preparation.HarnessStartup;
@@ -12,8 +13,17 @@ import org.tubalabs.canai.integration.ai.preparation.HarnessStartup;
 public record RunSnapshot(UUID id, Instant deadline, State state, OptionalInt progress,
                           Optional<LiveActivity> activity, Optional<RunMeasurement> measurement,
                           Optional<HarnessResult> result, OptionalInt exitCode, Instant finished,
-                          Optional<HarnessStartup> startup) {
+                          Optional<HarnessStartup> startup, RunUsage usage) {
+  RunSnapshot(UUID id, Instant deadline, State state, OptionalInt progress,
+      Optional<LiveActivity> activity, Optional<RunMeasurement> measurement,
+      Optional<HarnessResult> result, OptionalInt exitCode, Instant finished,
+      Optional<HarnessStartup> startup) {
+    this(id, deadline, state, progress, activity, measurement, result, exitCode, finished, startup,
+        RunUsage.EMPTY);
+  }
+
   public RunSnapshot {
+    usage = usage == null ? RunUsage.EMPTY : usage;
     startup = startup == null ? Optional.empty() : startup;
   }
 

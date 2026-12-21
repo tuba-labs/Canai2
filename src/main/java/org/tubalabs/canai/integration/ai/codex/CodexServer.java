@@ -80,7 +80,8 @@ final class CodexServer {
   }
 
   private Optional<HarnessResult> compact(BufferedWriter log) throws IOException {
-    final CodexCompaction current = new CodexCompaction(thread, this::started, request.progress());
+    final CodexCompaction current = new CodexCompaction(thread, this::started, request.progress(),
+        usage);
     send(3, "thread/compact/start", Map.of("threadId", thread));
     while (!current.finished()) {
       final JsonNode event = rpc.next();

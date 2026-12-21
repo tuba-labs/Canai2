@@ -107,7 +107,7 @@ class YoloInvestigation {
     if (plan) {
       check(board, true);
       permit.checkAccess();
-      run = runs.start(harness, request);
+      run = runs.privateInvestigation(board, request, () -> harness.start(request));
     } else {
       synchronized (settings) {
         check(board, permit.approved.isPresent());
@@ -115,7 +115,7 @@ class YoloInvestigation {
         if (Thread.currentThread().isInterrupted()) {
           throw new InvestigationConflict("YOLO attempt stopped.");
         }
-        run = runs.observe(() -> harness.start(request));
+        run = runs.privateInvestigation(board, request, () -> harness.start(request));
       }
     }
     final HarnessResult result = runs.awaitConversation(harness, run, updates.discard(), r -> {});

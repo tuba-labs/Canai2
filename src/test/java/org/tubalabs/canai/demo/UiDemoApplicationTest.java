@@ -2,15 +2,18 @@ package org.tubalabs.canai.demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
@@ -30,6 +33,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
@@ -49,6 +53,32 @@ class UiDemoApplicationTest {
   @DynamicPropertySource
   static void useDemoRuntime(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void dashboardIsBoardScopedAndLoadedOnDemand(@Autowired UsageHistory history,
+      @Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get("/r/ui-demo/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("/r/ui-demo/dashboard")));
+    mvc.perform(get("/r/ui-demo/dashboard")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Back to UI Demo")))
+        .andExpect(content().string(containsString("/metrics")))
+        .andExpect(content().string(not(containsString("/restart.js"))))
+        .andExpect(content().string(containsString("dashboard.js")));
+    mvc.perform(get("/r/ui-demo/dashboard/snapshot")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.totals.tickets").isNumber())
+        .andExpect(jsonPath("$.totals.queue").value(greaterThan(0)));
+    history.independent("ui-demo", "get_ticket", Instant.now(), false);
+    mvc.perform(get("/r/ui-demo/dashboard/snapshot").param("range", "15m")
+        .param("Work type", "Independent MCP"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.internal.get_ticket").value(1))
+        .andExpect(jsonPath("$.totals.attempts").value(0))
+        .andExpect(jsonPath("$.toolFailures").value(1));
+    mvc.perform(get("/r/ui-demo-setup/dashboard/snapshot"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.internal").isEmpty());
+    mvc.perform(get("/r/ui-demo/dashboard/snapshot").param("range", "custom")
+        .param("from", "100").param("to", "90")).andExpect(status().isBadRequest());
+    mvc.perform(get("/r/absent/dashboard/snapshot")).andExpect(status().isNotFound());
   }
 
   @Test

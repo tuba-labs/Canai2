@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.ticket.execution.TicketHarnessRunner;
+import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.prompts.TicketRewriteInput;
@@ -41,7 +42,8 @@ public class BoardTicketRewriter {
     final TicketPromptRequestDbo request = draft.begin(prompt, input.ticket().designEngine());
     return (PromptReply.Rewrite) runner.run(board, prompt, request, Access.READ_ONLY,
         response -> draft.finish(responses.priced(request.requestedEngine(), response))
-            .ifPresent(responses::record), updates);
+            .ifPresent(responses::record), updates, Attempt.interactive(board.id(), request.id(),
+                request.requestedEngine(), request.type().name(), input.categories()));
   }
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketId id, long version,
