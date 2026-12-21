@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Add an optional whip to Running tickets with humorous, task-specific Codex reactions</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T12:22:20.895212800Z">21 Dec 2026 · 12:22 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Add an optional whip to Running tickets with humorous, task-specific Codex reactions</h1>
     <div class="meta">
@@ -86,6 +87,59 @@
           <li>
             <span>Existing percentage-only progress reports, investigation and rewrite progress messages, and final ticket response validation continue to work. Missing or malformed reactions do not cause the ticket execution to fail.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:57.562631800Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The Show whip setting defaults to enabled, persists independently for each board and controls whip icon visibility in every Running placement.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With the feature enabled, ordinary Codex ticket progress updates request a percentage, a factual status and a humorous medieval servant-style reaction describing the same work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With the feature disabled, ticket prompts omit instructions to generate humorous reactions.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Hovering over a running ticket&#39;s progress bar displays its latest factual status alongside the existing progress and timing information.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Clicking the whip icon activates a whip cursor, and the user can cancel whip mode without affecting the ticket.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Whipping an eligible ticket immediately displays its latest humorous reaction in a temporary speech bubble anchored to the correct card, without waiting for another board refresh.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A revealed reaction cannot be repeatedly triggered until a new progress update supplies another reaction.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Queued tickets, tickets waiting for resources and tickets without an available reaction cannot be whipped.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Board polling preserves the correct reaction and availability for each active ticket. Completing, cancelling or retrying an attempt prevents its old reaction from appearing on a subsequent attempt.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Whipping produces no additional agent invocation, steering message, interruption, ticket mutation or persisted feedback record.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing percentage-only progress reports, investigation and rewrite progress messages, and final ticket response validation continue to work. Missing or malformed reactions do not cause the ticket execution to fail.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
