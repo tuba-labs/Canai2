@@ -38,6 +38,13 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
+    <div id="interview" class="chat-actions" hidden>
+      <div role="status">
+        <strong id="interview-title"></strong>
+        <div id="interview-help" class="settings-note"></div>
+      </div>
+      <button type="button" class="secondary-action" id="draft-now">Draft now</button>
+    </div>
     <div id="files"></div>
     <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
       <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
@@ -94,14 +101,24 @@
   <dialog id="ticket-options">
     <form method="dialog">
       <h2>Create tickets</h2>
-      <p>Review the suggestions before adding them to To do.</p>
-      <label><input type="radio" name="kind" value="SINGLE" checked> One ticket</label>
-      <label><input type="radio" name="kind" value="BREAKDOWN"> Suggest a breakdown</label>
-      <label>Additional instructions
+      <p>Suggest tickets checks requirements first. If decisions are missing, answer a few
+        questions in this chat. Otherwise, suggestions appear for review.</p>
+      <div class="settings-row" role="group" aria-labelledby="ticket-mode">
+        <span id="ticket-mode" class="settings-label">Output</span>
+        <div class="settings-control">
+          <label><input type="radio" name="kind" value="SINGLE" checked> One ticket</label>
+          <label><input type="radio" name="kind" value="BREAKDOWN"> Suggest a breakdown</label>
+        </div>
+      </div>
+      <label class="settings-row">
+        <span class="settings-label">Additional instructions</span>
         <textarea name="text" rows="3" maxlength="5000" placeholder="Optional"></textarea>
       </label>
+      <p class="settings-note">Draft now skips the interview and leaves open questions in
+        the drafts. Only you can register tickets.</p>
       <div class="chat-actions">
         <button class="secondary-action" value="cancel">Cancel</button>
+        <button class="secondary-action" value="draft">Draft now</button>
         <button class="primary-action" value="suggest">Suggest tickets</button>
       </div>
     </form>

@@ -1,7 +1,15 @@
 package org.tubalabs.canai.board.prompts.context;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.Conversation.Turn;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InterviewStep;
+import org.tubalabs.canai.board.investigation.RequirementsInterview;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 
 public final class InvestigationContext {
@@ -22,5 +30,48 @@ public final class InvestigationContext {
   public static String followUp(Investigation input) {
     final Map<String, String> fields = fields(input, List.of());
     return fields.get("repository") + fields.get("attachments") + "\n" + input.message();
+  }
+
+  public static String message(Conversation chat) {
+    final Turn current = chat.turns().getLast();
+    return switch (current.message().kind()) {
+      case CHAT -> chat.interview().map(interview -> assess(interview, current))
+          .orElse(current.text());
+      case COMPACT -> throw new IllegalArgumentException("Compaction has no prompt.");
+      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + draft(chat);
+      case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
+          + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
+          + "- Use [] for independent work. Never encode links in prose.\n" + draft(chat);
+    };
+  }
+
+  private static String assess(RequirementsInterview interview, Turn current) {
+    final String mode = interview.mode() == Kind.SINGLE ? "One ticket" : "A breakdown";
+    final String reply = current.message().interview().orElseThrow() == InterviewStep.REPLY
+        ? "\n\nLatest user reply\n" + current.text() : "";
+    return mode + "\nAdditional instructions\n" + interview.instructions() + reply;
+  }
+
+  // Include the saved exchanges explicitly even if the provider compacted the original thread.
+  private static String draft(Conversation chat) {
+    final List<Turn> turns = chat.turns();
+    final List<Turn> rounds = RequirementsInterview.rounds(turns.subList(0, turns.size() - 1));
+    final String instructions = chat.turns().getLast().text();
+    if (rounds.isEmpty()) {
+      return instructions;
+    }
+    // A stopped or invalid answer cannot erase the submitted user correction.
+    final ArrayNode history = PromptYaml.NODES.arrayNode();
+    for (final Turn turn : rounds) {
+      final ObjectNode round = history.addObject().put("user", turn.text());
+      if (turn.attempt().status() == Status.COMPLETED) {
+        round.put("assistant", turn.answer());
+      }
+    }
+    return "Use the latest confirmed decisions. Keep unresolved choices as open questions.\n"
+        + "Discussion expertise only: " + String.join(", ", chat.categories())
+        + "\nOriginal instructions\n" + instructions
+        + "\nLater user corrections below supersede earlier choices.\n"
+        + PromptYaml.render("interview", history);
   }
 }

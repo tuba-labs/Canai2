@@ -25,6 +25,7 @@ import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
+import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -100,6 +101,7 @@ public class InvestigationRunner {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean interview = turn.interview().isPresent();
     final Optional<ExchangeDbo> previous = chat.lastAnswer();
     final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
         .map(id -> new HarnessThread(id, fork));
@@ -128,15 +130,16 @@ public class InvestigationRunner {
     final RenderedPrompt rendered;
     try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
       final Investigation input = new Investigation(branch, commit,
-          previous.flatMap(ExchangeDbo::commit), store.references(chat, fork),
-          instructions(turn.kind(), latest.text()));
+          previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
+          InvestigationContext.message(chat));
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
           input, chat, harness.supportsBoardMcp());
       rendered = prompt.rendered();
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
-        fork ? "Drafting tickets…" : "Investigating " + branch + "…"));
+        fork ? "Drafting tickets…" : interview ? "Checking requirements…"
+            : "Investigating " + branch + "…"));
     final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
@@ -168,16 +171,5 @@ public class InvestigationRunner {
     }
     return settings.loadTicketDefaults(board).suggestedInvestigationEngine()
         .orElseThrow(() -> new AgentException("Choose an investigation engine."));
-  }
-
-  private static String instructions(Kind kind, String text) {
-    return switch (kind) {
-      case CHAT -> text;
-      case COMPACT -> throw new IllegalArgumentException("Compaction has no prompt.");
-      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + text;
-      case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
-          + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
-          + "- Use [] for independent work. Never encode links in prose.\n" + text;
-    };
   }
 }

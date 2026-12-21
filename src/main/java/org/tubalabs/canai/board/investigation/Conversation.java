@@ -22,6 +22,10 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
         .findFirst();
   }
 
+  public Optional<RequirementsInterview> interview() {
+    return RequirementsInterview.active(turns);
+  }
+
   public Turn suggestions(UUID turnId) {
     if (header.archived()) {
       throw new InvestigationConflict("Reopen the investigation before creating tickets.");
@@ -97,12 +101,12 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
                      List<PromotionDbo> promotions,
                      List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts,
-                     List<String> categories) {
+                     List<String> categories, boolean readyToDraft) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
-          List.of(attempt), List.of());
+          List.of(attempt), List.of(), false);
     }
 
     public Proposal proposal(int number) {

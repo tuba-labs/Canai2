@@ -74,6 +74,21 @@ public sealed interface PromptReply {
   record Answer(String answer) implements PromptReply {
   }
 
+  record Interview(String answer, List<String> questions) implements PromptReply {
+    public Interview {
+      questions = List.copyOf(questions);
+    }
+
+    public String markdown() {
+      final StringBuilder result = new StringBuilder(answer);
+      for (int i = 0; i < questions.size(); i++) {
+        result.append("\n\n").append(i + 1).append(". ")
+            .append(questions.get(i).strip().replace("\n", "\n   "));
+      }
+      return result.toString();
+    }
+  }
+
   record Proposals(List<Proposal> tickets) implements PromptReply {
     public Proposals {
       tickets = List.copyOf(tickets);

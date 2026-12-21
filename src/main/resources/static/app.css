@@ -602,6 +602,29 @@ h1 {
   color: var(--ink);
 }
 #composer:focus-within, #composer.drag { border-color: var(--focus-ring); }
+#interview {
+  justify-content: space-between;
+  padding-bottom: .6rem;
+  margin-bottom: .6rem;
+  border-bottom: 1px solid var(--line);
+}
+#interview strong { color: var(--green); font-size: .95rem; }
+#interview-help { margin: .15rem 0 0; }
+#history .interview-answer li + li { margin-top: .65rem; }
+#ticket-options {
+  --settings-label-width: 7rem;
+  --settings-gap: 1rem;
+  width: min(34rem, 94vw);
+}
+#ticket-options .settings-control { display: grid; gap: .5rem; padding-top: .37rem; }
+#ticket-options .settings-note { margin: 0; }
+#ticket-options .chat-actions { padding-top: .75rem; border-top: 1px solid var(--line); }
+#ticket-options [value=cancel] { margin-right: auto; }
+@media (max-width: 480px) {
+  #ticket-options .settings-row { grid-template-columns: minmax(0, 1fr); }
+  #ticket-options .chat-actions { display: grid; }
+  #ticket-options button { width: 100%; justify-content: center; }
+}
 #investigation-expertise {
   --settings-label-width: auto;
   --settings-gap: .5rem;

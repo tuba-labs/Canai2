@@ -37,6 +37,12 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition investigationInterviewPrompt() {
+    return new PromptDefinition(PromptType.INVESTIGATION_INTERVIEW,
+        ReplyKind.INVESTIGATION_INTERVIEW);
+  }
+
+  @Bean
   PromptDefinition investigationTicketsPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION_TO_TICKETS,
         ReplyKind.INVESTIGATION_TO_TICKETS);

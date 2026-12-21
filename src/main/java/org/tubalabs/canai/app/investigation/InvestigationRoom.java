@@ -16,6 +16,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
@@ -23,6 +24,7 @@ import org.tubalabs.canai.board.investigation.InvestigationMessage;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -104,6 +106,12 @@ public final class InvestigationRoom {
         List.of(), Optional.empty(), Optional.empty()));
   }
 
+  public synchronized void draft(String revision) throws IOException {
+    final RequirementsInterview interview = check(revision).interview()
+        .orElseThrow(() -> new InvestigationConflict("This interview has ended."));
+    send(revision, interview.draft());
+  }
+
   public void retry(String revision) throws IOException {
     start(Operation.RETRY, revision, new InvestigationMessage(Kind.CHAT, "",
         List.of(), Optional.empty(), Optional.empty()));
@@ -183,8 +191,11 @@ public final class InvestigationRoom {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
-        report -> progress(exchange, report), (key, delta) -> append(exchange, key, delta),
-        () -> discard(exchange), timer);
+        report -> progress(exchange, report), (key, delta) -> {
+          if (latest.message().interview().isEmpty()) {
+            append(exchange, key, delta);
+          }
+        }, () -> discard(exchange), timer);
     Optional<UUID> thread = Optional.empty();
     String error = "";
     try {
@@ -207,21 +218,40 @@ public final class InvestigationRoom {
 
   private synchronized void finish(TurnDbo turn, Optional<UUID> thread, String error) {
     Thread.interrupted();
+    final Status status = stopping ? Status.STOPPED
+        : thread.isPresent() ? Status.COMPLETED : Status.FAILED;
     try {
-      final Status status = stopping ? Status.STOPPED
-          : thread.isPresent() ? Status.COMPLETED : Status.FAILED;
       final String stopped = turn.kind() == Kind.COMPACT
           ? "Context compaction stopped. Completion unconfirmed." : "Stopped.";
       store.exchanges().finish(turn, status, thread, stopping ? Optional.of(stopped)
           : Optional.of(error).filter(message -> !message.isBlank()));
     } catch (final IOException e) {
       log.error("Could not save investigation response {}", id, e);
+      return;
     } finally {
       worker = null;
       stopping = false;
       discard(attempt);
       attempt = null;
       publish("");
+    }
+    // Only the original Suggest request authorizes automatic drafting. Answers stay in chat.
+    if (status == Status.COMPLETED && turn.interview().filter(InterviewStep::startsInterview)
+        .isPresent()) {
+      suggestIfClear();
+    }
+  }
+
+  private void suggestIfClear() {
+    try {
+      final Conversation chat = store.read(id);
+      final RequirementsInterview interview = chat.interview().orElseThrow();
+      if (interview.ready()) {
+        send(chat.revision(), interview.draft());
+      }
+    } catch (final IOException | RuntimeException failure) {
+      // Admission can close during restart. The saved assessment still offers Draft now.
+      log.warn("Could not start suggestions for investigation {}", id, failure);
     }
   }
 

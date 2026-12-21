@@ -15,7 +15,7 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
       case TICKET_CLASSIFICATION -> settings.suggestedClassificationEngine();
       case TICKET_REWRITE, FACT_REWRITE, CATEGORY_DISCOVERY, DESIGN, YOLO_PLAN, MAINTENANCE_PLAN,
           ADVICE -> settings.suggestedDesignEngine();
-      case DREAMING, INVESTIGATION, INVESTIGATION_TO_TICKETS ->
+      case DREAMING, INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS ->
           settings.suggestedInvestigationEngine();
       case MERGE, MERGE_RESUME, REVERT, REVERT_RESUME -> settings.suggestedMergeEngine()
           .or(settings::suggestedImplementationEngine);

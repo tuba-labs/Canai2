@@ -302,7 +302,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
-        PromptType.INVESTIGATION_TO_TICKETS,
+        PromptType.INVESTIGATION_INTERVIEW, PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_CLASSIFICATION, PromptType.CATEGORY_DISCOVERY,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
@@ -316,8 +316,9 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case YOLO_PLAN, YOLO_EXECUTE -> new PromptInput.Saved(yolo.id());
         case REPAIR -> new PromptInput.Repair(ticket.id().value());
         case ADVICE -> new PromptInput.Advice(ticket.id().value(), "Which option?");
-        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
-            "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
+        case INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS ->
+            new PromptInput.Investigation("test", sourceCommit, Optional.empty(), List.of(),
+                "Review the board");
         case TICKET_CLASSIFICATION ->
             new PromptInput.Classification(ticket.id(), false, List.of("Board"));
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
@@ -335,7 +336,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(text).startsWith(catalog.instructions(type))
           .contains("## Communication", "## Final reply", rendered.contract().schema());
       final String dynamic = switch (type) {
-        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
+        case INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS -> "Review the board";
         case TICKET_CLASSIFICATION -> ticket.title();
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case DREAMING -> "Pinned archive range";
@@ -380,7 +381,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
           && type != PromptType.TICKET_CLASSIFICATION && type != PromptType.CATEGORY_DISCOVERY
-          && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
+          && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_INTERVIEW
+          && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
           && type != PromptType.FACT_REWRITE && type != PromptType.DREAMING) {
         assertThat(rendered.validateReply("""

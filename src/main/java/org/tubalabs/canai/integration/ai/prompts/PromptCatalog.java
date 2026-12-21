@@ -21,6 +21,7 @@ public final class PromptCatalog {
   private final String investigationProgress;
   private final String communication;
   private final String blockingQuestions;
+  private final String questionGuidance;
   private final String progress;
   private final String whip;
   private final String resourceLease;
@@ -35,7 +36,8 @@ public final class PromptCatalog {
     advice = shared("advice");
     investigationProgress = shared("investigation-progress");
     communication = shared("communication");
-    blockingQuestions = shared("blocking-questions");
+    questionGuidance = shared("question-guidance");
+    blockingQuestions = shared("blocking-questions") + "\n" + questionGuidance;
     progress = shared("progress");
     whip = shared("whip");
     resourceLease = shared("resource-lease");
@@ -75,6 +77,10 @@ public final class PromptCatalog {
   public String instructions(PromptType type, boolean showWhip) {
     if (type == PromptType.ADVICE) {
       return investigation + "\n\n" + advice + "\n\n" + investigationProgress;
+    }
+    if (type == PromptType.INVESTIGATION_INTERVIEW) {
+      return investigation + "\n\n" + investigationProgress + "\n\n## Questions\n"
+          + questionGuidance;
     }
     if (type == PromptType.INVESTIGATION || type == PromptType.INVESTIGATION_TO_TICKETS) {
       return investigation + "\n\n" + investigationProgress;

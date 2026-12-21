@@ -70,11 +70,14 @@ public final class BoardPromptService implements PromptGeneratorService {
     return InvestigationGuidance.resolve(version, instructions, settings.get().factLimit(), tools);
   }
 
-  public RenderedPrompt investigationFollowUp(PromptInput.Investigation input) {
-    final String text = catalog.investigationProgress() + "\n\n"
+  RenderedPrompt investigationFollowUp(PromptInput.Investigation input, boolean afterInterview) {
+    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION, List.of(),
+        List.of());
+    final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
+        + replyFormat(contract) + "\n\n" : "";
+    final String text = catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
-    return new RenderedPrompt(PromptType.INVESTIGATION, text,
-        contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of()));
+    return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
   }
 
   @Override
@@ -121,7 +124,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final boolean proposals = kind == ReplyKind.INVESTIGATION_TO_TICKETS;
-    if (kind == ReplyKind.INVESTIGATION || proposals) {
+    if (kind == ReplyKind.INVESTIGATION || kind == ReplyKind.INVESTIGATION_INTERVIEW || proposals) {
       if (!(input instanceof PromptInput.Investigation conversation)) {
         throw new IllegalArgumentException("Expected investigation input.");
       }

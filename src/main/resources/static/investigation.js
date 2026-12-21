@@ -16,6 +16,7 @@ const composer = byId("composer");
 const expertise = byId("investigation-expertise");
 const showExpertise = investigationExpertise(expertise);
 const text = composer.elements.text;
+const defaultPlaceholder = text.placeholder;
 const picker = byId("picker");
 const pending = new Map();
 const transcript = byId("transcript");
@@ -74,6 +75,7 @@ function updateActions() {
   byId("send").hidden = busy;
   byId("send").disabled = locked || busy;
   byId("suggest").disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
+  byId("draft-now").disabled = byId("suggest").disabled || !chat.interview;
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
@@ -183,6 +185,7 @@ composer.onsubmit = async event => {
   if (sending || byId("send").disabled || byId("send").hidden
       || (!text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
+  if (chat.interview) form.set("interview", "REPLY");
   if (!form.has("categories")) form.set("categories", "");
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
@@ -227,12 +230,30 @@ async function compact() {
 
 byId("stop").onclick = () => post("stop");
 byId("suggest").onclick = () => options.showModal();
+byId("draft-now").onclick = async () => {
+  if ((text.value.trim() || pending.size)
+      && !confirm("Draft without your unsent message and files? They will stay in the composer.")) return;
+  if (await post("draft")) {
+    pinned = true;
+    follow();
+  }
+};
 options.querySelector("form").onsubmit = async event => {
   if (event.submitter.value === "cancel") return;
   event.preventDefault();
   options.close();
-  if (byId("suggest").disabled) return;
-  await post("messages", new FormData(event.target));
+  if (byId("suggest").disabled || chat.interview) return;
+  const form = new FormData(event.target);
+  if (event.submitter.value === "suggest") {
+    form.set("interview", form.get("kind"));
+    form.delete("kind");
+    const selection = new FormData(composer).getAll("categories");
+    for (const name of selection.length ? selection : [""]) form.append("categories", name);
+  }
+  if (await post("messages", form)) {
+    pinned = true;
+    follow();
+  }
 };
 byId("rename").onclick = () => {
   const title = prompt("Investigation title", chat.title);
@@ -336,6 +357,19 @@ function showProgress({ message, percent, attempt }) {
   byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
 }
 
+function showInterview(interview) {
+  byId("suggest").hidden = Boolean(interview);
+  byId("interview").hidden = !interview;
+  text.placeholder = interview ? "Answer, correct a decision or ask for an explanation…" : defaultPlaceholder;
+  if (!interview) return;
+  const mode = interview.mode === "SINGLE" ? "One ticket" : "Breakdown";
+  byId("interview-title").textContent =
+    (interview.ready ? "Ready to draft" : "Requirements interview") + " · " + mode;
+  byId("interview-help").textContent = interview.ready
+    ? "Continue the discussion or draft suggestions for review."
+    : "Reply in chat or say “skip 2”. Draft now keeps unanswered questions open.";
+}
+
 function show(next) {
   showExpertise(next.categories);
   byId("chat-actions").hidden = false;
@@ -363,6 +397,7 @@ function show(next) {
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived || resuming;
+  showInterview(chat.interview);
   preview = null;
   const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
@@ -382,7 +417,8 @@ function show(next) {
       continue;
     }
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
-    const user = message("You", turn.inputHtml, turn.input, turn.kind === "CHAT" ? ""
+    const user = message("You", turn.inputHtml, turn.input, turn.interview
+      ? "Requirements interview" : turn.kind === "CHAT" ? ""
       : turn.kind === "SINGLE" ? "Suggest one ticket" : "Suggest a breakdown");
     for (const file of turn.attachments) {
       const link = element("a", file.name, "file-link");
@@ -397,6 +433,7 @@ function show(next) {
     }
     if (turn.answer) {
       const answer = message("Assistant", turn.html, turn.answer, metrics);
+      if (turn.interview) answer.classList.add("interview-answer");
       answer.dataset.answer = turn.id;
       answer.append(contextFooter(turn, action));
       preparation(answer, turn);
