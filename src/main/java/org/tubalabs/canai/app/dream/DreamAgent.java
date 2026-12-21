@@ -51,7 +51,7 @@ public final class DreamAgent {
 
     public RenderedPrompt render() throws IOException {
       final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.DREAMING,
-          new PromptInput.Dream(scope.prompt()));
+          new PromptInput.Dream(scope.prompt(), scope.discovery().isPresent()));
       return new RenderedPrompt(prompt.type(), prompt.text(), prompt.contract(),
           prompt.knowledgeRevisions(), Optional.of(scope.catalog().revision()));
     }

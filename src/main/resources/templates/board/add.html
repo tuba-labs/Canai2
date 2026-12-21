@@ -4,6 +4,7 @@
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page add-board">
+  <p class="settings-note">Board setup · Step 1 of 3</p>
   <h1>Add board</h1>
   <form class="board-form settings-shell settings-pane settings-editor" method="post" th:action="@{/boards}">
     <input type="hidden" name="connectionToken" th:value="${connectionToken}">

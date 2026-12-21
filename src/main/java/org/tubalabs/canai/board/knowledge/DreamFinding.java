@@ -13,11 +13,23 @@ public record DreamFinding(Action action, Kind kind, Optional<UUID> target, Opti
   }
 
   public enum Kind {
-    PRODUCT, LESSON
+    PRODUCT("Product knowledge"), LESSON("Lessons"), CATEGORY("Categories"),
+    INSTRUCTIONS("Category instructions");
+
+    private final String label;
+
+    Kind(String label) {
+      this.label = label;
+    }
+
+    public String label() {
+      return label;
+    }
   }
 
   public DreamFinding {
-    if (target.isEmpty() != (action == Action.CREATE)
+    if ((kind == Kind.CATEGORY || kind == Kind.INSTRUCTIONS) && action != Action.CREATE
+        || target.isEmpty() != (action == Action.CREATE)
         || keep.isPresent() != (action == Action.CONSOLIDATE)
         || keep.isPresent() && keep.equals(target)
         || action == Action.REGRESSION && kind != Kind.PRODUCT
@@ -41,7 +53,7 @@ public record DreamFinding(Action action, Kind kind, Optional<UUID> target, Opti
   }
 
   public boolean eligible() {
-    return kind == Kind.LESSON || !removal() && action != Action.REGRESSION
+    return kind == Kind.LESSON || kind == Kind.PRODUCT && !removal() && action != Action.REGRESSION
         && citation.matches("CA-[0-9]{6}-[A-Z2-9]{6}");
   }
 }

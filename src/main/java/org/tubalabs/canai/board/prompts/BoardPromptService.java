@@ -136,7 +136,8 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
       return assemble(template, Map.of("dreamEvidence", dream.evidence(),
           "maxFactCharacters", Integer.toString(settings.get().factLimit())),
-          contracts.forRequest(kind, List.of(), List.of()));
+          dream.discovery() ? contracts.discovery()
+              : contracts.forRequest(kind, List.of(), List.of()));
     }
     if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {
       throw new IllegalArgumentException("Dreaming requires a maintenance scope.");

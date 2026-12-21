@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -215,6 +217,34 @@ class DreamWorkflowTest {
     assertThat(item(run, product).previous()).contains("Preserve filters");
   }
 
+  @Test
+  void limitsDiscoveryToSelectedKindsAndLeavesTheArchiveCheckpointAlone() throws IOException {
+    assertThatThrownBy(() -> DeepDreamDbo.selected(Set.of(Kind.PRODUCT), true))
+        .isInstanceOf(IllegalArgumentException.class);
+    products.createCategory("Workflow");
+    final DreamScope scope = DreamScope.discover(UUID.randomUUID(), NOW, root, board, TESTING,
+        products.current(), DeepDreamDbo.selected(Set.of(Kind.INSTRUCTIONS), false));
+    final DreamFinding instructions = new DreamFinding(Action.CREATE, Kind.INSTRUCTIONS,
+        Optional.empty(), Optional.empty(), "Filters", "Workflow", "Check the filters.",
+        "README.md", "Filters are scoped per board.", "Avoid mixing boards.");
+    final DreamFinding lesson = new DreamFinding(Action.CREATE, Kind.LESSON,
+        Optional.empty(), Optional.empty(), "Testing", "Workflow", "Test the filters.",
+        "README.md", "Filters are scoped per board.", "Test both boards.");
+    when(git.file(root, TESTING, "README.md")).thenReturn(true);
+    assertThatThrownBy(() -> record(scope, reply(scope, lesson)))
+        .isInstanceOf(IllegalArgumentException.class);
+    final DreamRunDbo run = record(scope, reply(scope, instructions));
+    decisions.finish(run, true);
+    assertThat(first(run).state()).isEqualTo(State.PENDING);
+    products.saveCategoryInstructions("Workflow", "Human guidance", "");
+    decisions.decide(first(run), true);
+    assertThat(first(run).state()).isEqualTo(State.STALE);
+    assertThat(products.categoryInstructions(CATEGORIES).getFirst().markdown())
+        .isEqualTo("Human guidance");
+    assertThat(plan().tickets()).contains(FIRST);
+    assertThat(plan().fromTesting()).isEmpty();
+  }
+
   private DreamScope plan() throws IOException {
     return planner.plan(journal, root, board, TESTING, products.current(), NOW).orElseThrow();
   }
@@ -222,7 +252,7 @@ class DreamWorkflowTest {
   private DreamRunDbo record(DreamScope scope, Dream reply) throws IOException {
     final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
         scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
-        scope.description(), reply.examined(), true);
+        scope.description(), reply.examined(), true, scope.discovery());
     journal.record(run, scope.checks(), proposals.validate(scope, reply, journal));
     return run;
   }

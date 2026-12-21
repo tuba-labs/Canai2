@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Board setup')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page add-board board-setup">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <p class="settings-note">Board setup · Step 2 of 3</p>
+  <h1>Configure Git branches</h1>
+  <p class="board-form-error" role="alert" th:if="${setupError}" th:text="${setupError}"></p>
+  <div th:if="${problem}">
+    <p class="board-form-error" role="alert" th:text="${problem}"></p>
+    <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Retry</a>
+  </div>
+  <form class="board-form settings-shell settings-pane settings-editor" th:unless="${problem}"
+        method="get" th:action="@{/r/{id}/setup/review(id=${board.id})}">
+    <section class="settings-group">
+      <h2>Remote branches</h2>
+      <div class="settings-row" data-branch>
+        <label class="settings-label" for="testing">Testing branch</label>
+        <div class="settings-control">
+          <select id="testing" name="testing" aria-describedby="testing-help">
+            <option th:each="name : ${heads.keySet()}" th:value="${name}" th:text="${name}"
+                    th:selected="${name == testing}"></option>
+            <option value="" th:selected="${!heads.containsKey(testing)}">Create a new branch…</option>
+          </select>
+          <input name="newTesting" aria-label="New testing branch name" spellcheck="false"
+                 autocapitalize="none" th:value="${heads.containsKey(testing) ? '' : testing}"
+                 placeholder="New branch name" aria-describedby="testing-help">
+          <p class="settings-note" id="testing-help">New ticket work starts here. Verified changes go here for manual testing.</p>
+        </div>
+      </div>
+      <div class="settings-row" data-branch>
+        <label class="settings-label" for="deployment">Deployment branch</label>
+        <div class="settings-control">
+          <select id="deployment" name="deployment" aria-describedby="deployment-help">
+            <option th:each="name : ${heads.keySet()}" th:value="${name}" th:text="${name}"
+                    th:selected="${name == deployment}"></option>
+            <option value="" th:selected="${!heads.containsKey(deployment)}">Create a new branch…</option>
+          </select>
+          <input name="newDeployment" aria-label="New deployment branch name" spellcheck="false"
+                 autocapitalize="none" th:value="${heads.containsKey(deployment) ? '' : deployment}"
+                 placeholder="New branch name" aria-describedby="deployment-help">
+          <p class="settings-note" id="deployment-help">Starting a release advances this branch to the selected tested commit.</p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" data-source>
+      <h2>Starting point for new branches</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="source">Source branch</label>
+        <div class="settings-control">
+          <select name="source" id="source" aria-describedby="source-help">
+            <option th:each="head : ${heads}" th:value="${head.key}" th:text="${head.key}"
+                    th:data-commit="${head.value}" th:selected="${head.key == source}"></option>
+          </select>
+          <p id="source-help" class="settings-note">Starting commit
+            <code data-commit-display th:text="${heads.get(source)}"></code>
+          </p>
+          <p class="settings-note">You’ll confirm before creation. The source branch stays unchanged.</p>
+        </div>
+      </div>
+    </section>
+    <div class="settings-actions">
+      <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Finish later</a>
+      <button class="primary-action" type="submit">Review branches</button>
+    </div>
+  </form>
+  <p class="settings-note">Ready tickets wait until both branches are available.
+    Resume from Board settings → General → Run setup wizard.</p>
+</main>
+<script type="module" th:src="@{/board-setup.js}"></script>
+</body>
+</html>

@@ -4,11 +4,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -17,6 +20,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
@@ -40,6 +45,27 @@ public final class DreamMaintenance {
   private final DreamPlanner planner;
   private final DreamReports reports;
   private final HarnessRegistry harnesses;
+
+  public synchronized TicketId discover(BoardBaseDbo board, String branch, Set<Kind> choices)
+      throws IOException {
+    if (tickets.forBoard(board).tickets().listActive().stream()
+        .anyMatch(ticket -> ticket.type() == TicketType.DREAMING)) {
+      throw new IllegalArgumentException("Dreaming is already active. Check the board and "
+          + "finish that review before starting another.");
+    }
+    if (!settings.loadBranches(board).testingBranch().equals(Optional.of(branch))) {
+      throw new IllegalArgumentException("The testing branch changed. Review branches again.");
+    }
+    final DreamJournal journal = new DreamJournal(reports.directory(board));
+    reports.recover(board, journal);
+    final KnowledgeVersion catalog = memories.current(board);
+    final DeepDreamDbo selection = DeepDreamDbo.selected(choices, catalog.categories().isEmpty());
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final String commit = git.refresh(source, boards.remote(board), branch);
+    final DreamScope scope = DreamScope.discover(UUID.randomUUID(), Instant.now(), source,
+        boards.boardCheckoutDirectory(board), commit, catalog, selection);
+    return queue(board, journal, scope, settings.dreaming(board), true);
+  }
 
   public synchronized TicketId runNow(BoardBaseDbo board) throws IOException {
     final Optional<TicketMetadata> active = tickets.forBoard(board).tickets().listActive().stream()
@@ -65,7 +91,7 @@ public final class DreamMaintenance {
     }
     final DreamJournal journal = new DreamJournal(directory);
     reports.recover(board, journal);
-    final List<DreamRunDbo> runs = journal.runs();
+    final List<DreamRunDbo> runs = journal.maintenanceRuns();
     if (!policy.open(now) || !runs.isEmpty()
         && !runs.getFirst().at().isBefore(windowStart(policy, now).toInstant()) || busy(board)) {
       return;
@@ -105,11 +131,13 @@ public final class DreamMaintenance {
         .orElseThrow(() -> new IllegalArgumentException(
             "Choose an enabled investigation engine with board tools."));
     final TicketDraft draft = TicketDraft.builder().type(TicketType.DREAMING)
-        .title("Dreaming " + (manual ? "on demand" : "on schedule"))
+        .title(scope.discovery().isPresent() ? "Deep Dream"
+            : "Dreaming " + (manual ? "on demand" : "on schedule"))
         .text(scope.description()).priority(manual ? TicketPriority.MEDIUM : TicketPriority.LOW)
         .ready(true).branchSuffix("").designEngine(engine).implementationEngine(engine).build();
     return tickets.forBoard(board).registerDream(draft, id ->
-        journal.pin(id, scope, policy.enabled() && policy.autoApprove())).id();
+        journal.pin(id, scope, scope.discovery().isEmpty() && policy.enabled()
+            && policy.autoApprove())).id();
   }
 
   void failed(BoardBaseDbo board) {

@@ -8,7 +8,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -77,6 +79,39 @@ class GitRemoteIT {
     assertThat(Files.readString(copy.resolve("ticket.txt"))).isEqualTo("dirty");
     assertThat(run(source, "git", "rev-parse", "HEAD")).isEqualTo(original);
     assertThat(GitRefNames.validBranch("canai-board")).isFalse();
+  }
+
+  @Test
+  void createsOnlyAbsentBranchesAtTheReviewedRevision(@TempDir Path root) throws Exception {
+    final Path origin = Files.createDirectory(root.resolve("origin"));
+    run(origin, "git", "init", "--quiet", "--initial-branch=main");
+    Files.writeString(origin.resolve("README.md"), "Products are listed in a catalog.");
+    run(origin, "git", "add", "README.md");
+    final String original = commit(origin);
+    final Path source = root.resolve("source");
+    run(root, "git", "clone", "--quiet", origin.toString(), source.toString());
+    final GitRemote remote = new GitRemote(origin.toString(), Optional.empty(), Optional.empty());
+    final GitBranchSetup setup = new GitBranchSetupCli();
+    assertThat(setup.heads(source, remote)).isEqualTo(Map.of("main", original));
+    setup.create(source, remote, "main", original, Set.of("test", "rc"));
+    assertThat(setup.heads(source, remote))
+        .isEqualTo(Map.of("main", original, "test", original, "rc", original));
+    assertThatThrownBy(() -> new GitPublication(source, remote)
+        .create(Map.of("refs/heads/test", original))).isInstanceOf(IllegalArgumentException.class);
+    final String next = commit(origin);
+    assertThatThrownBy(() -> setup.create(source, remote, "main", original, Set.of("stale")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> setup.create(source, remote, "main", next, Set.of("test", "other")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new GitPublication(source, remote)
+        .create(Map.of("refs/heads/test", next, "refs/heads/other", next)))
+        .isInstanceOf(GitCheckoutException.class);
+    setup.create(source, remote, "main", next, Set.of("preview"));
+    assertThat(setup.heads(source, remote)).isEqualTo(
+        Map.of("main", next, "test", original, "rc", original, "preview", next));
+    final GitDreamEvidence evidence = new GitDreamEvidence();
+    assertThat(evidence.file(source, original, "README.md")).isTrue();
+    assertThat(evidence.file(source, original, "missing.md")).isFalse();
   }
 
   private static String commit(Path repository) throws Exception {

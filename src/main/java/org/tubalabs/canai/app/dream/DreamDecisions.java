@@ -30,7 +30,8 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
         log(review);
       } else if (review.unfinished()) {
         apply(review, true);
-      } else if (!complete && automatic && review.state() == State.PENDING
+      } else if (!complete && automatic && run.discovery().isEmpty()
+          && review.state() == State.PENDING
           && review.finding().eligible()) {
         apply(decide(review, State.AUTOMATING), false);
       }
@@ -47,7 +48,7 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
       throw new IllegalStateException("Protected finding.");
     }
     final boolean applied = catalog.apply(item, intent.id(), intent.expected(), intent.retained(),
-        recovery, () -> journal.save(intent));
+        recovery, journal.run(intent.run()).discovery().isPresent(), () -> journal.save(intent));
     if (!applied) {
       journal.save(intent.transition(State.STALE));
     } else if (automatic) {

@@ -81,7 +81,7 @@ class BoardConnectionController {
     }
     try {
       final BoardBaseDbo board = boards.connect(name, gitPath, progress);
-      return new Next("/r/" + board.id() + "/");
+      return new Next("/r/" + board.id() + "/setup");
     } catch (final FileAlreadyExistsException | DirectoryNotEmptyException e) {
       return new Failure(HttpStatus.CONFLICT, "error",
           "That name matches an existing board folder. Choose a different board name.");

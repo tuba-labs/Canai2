@@ -132,21 +132,36 @@ record GitPublication(Path board, GitRemote remote) {
     confirm(expected);
   }
 
+  /** Empty expected refs require every destination to be absent, even for fast-forwards. */
+  void create(Map<String, String> branches) {
+    if (branches.isEmpty()) {
+      throw new IllegalArgumentException("Choose at least one branch to create.");
+    }
+    final String receipt = push(branches, Map.of());
+    if (receipt.lines().filter(line -> line.startsWith("*\t")).count() != branches.size()) {
+      throw new IllegalArgumentException("A branch already exists. Review the remote list.");
+    }
+    confirm(branches);
+  }
+
   private void confirm(Map<String, String> expected) {
     if (!read(expected.keySet()).equals(expected)) {
       throw new GitCheckoutException("Could not confirm the published revision.");
     }
   }
 
-  private void push(Map<String, String> changes, Map<String, String> current) {
+  private String push(Map<String, String> changes, Map<String, String> current) {
     final List<String> push = new ArrayList<>(List.of("push", "--atomic", "--no-follow-tags",
         "--recurse-submodules=no"));
+    if (current.isEmpty()) {
+      push.add("--porcelain");
+    }
     changes.keySet().forEach(ref ->
         push.add("--force-with-lease=" + ref + ":" + current.getOrDefault(ref, "")));
     push.add("--");
     push.add(remote.url());
     changes.forEach((ref, commit) -> push.add(commit + ":" + ref));
-    remote.run(board, push, "Publish verified changes");
+    return remote.run(board, push, "Publish verified changes");
   }
 
   Map<String, String> read(Set<String> expected) {

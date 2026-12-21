@@ -32,6 +32,8 @@ final class DreamProposals {
         || !Set.copyOf(response.tickets()).equals(Set.copyOf(scope.tickets()))) {
       throw new IllegalArgumentException("Incomplete dream coverage.");
     }
+    scope.discovery().ifPresent(selection ->
+        selection.validate(scope.catalog(), response.findings()));
     final List<DreamReviewDbo> known = new ArrayList<>();
     for (final DreamRunDbo run : journal.runs()) {
       known.addAll(journal.reviews(run.id()));
@@ -50,6 +52,9 @@ final class DreamProposals {
         throw new IllegalArgumentException("Conflicting findings.");
       }
       item.keep().ifPresent(kept::add);
+      if (item.kind() == Kind.CATEGORY && scope.catalog().categories().contains(item.category())) {
+        continue;
+      }
       if (!unchanged(catalog, review) && !DreamCatalog.duplicate(catalog, review.entry(), item)
           && known.stream().noneMatch(saved -> repeats(review, saved))) {
         reviews.add(review);
@@ -85,6 +90,10 @@ final class DreamProposals {
         || !a.target().equals(b.target()) || !a.keep().equals(b.keep())
         || !next.expected().equals(saved.expected())) {
       return false;
+    }
+    if (a.kind() == Kind.CATEGORY || a.kind() == Kind.INSTRUCTIONS) {
+      return a.category().equals(b.category()) && (saved.state() == State.PENDING
+          || a.content().strip().equals(b.content().strip()));
     }
     return a.content().strip().equals(b.content().strip()) && a.category().equals(b.category())
         || saved.state() == State.PENDING && a.summary().equalsIgnoreCase(b.summary());

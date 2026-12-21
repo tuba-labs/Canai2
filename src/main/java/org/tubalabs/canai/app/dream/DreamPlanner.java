@@ -32,7 +32,12 @@ final class DreamPlanner {
 
   DreamScope scope(DreamJournal journal, Path source, Path board, String testing,
       KnowledgeVersion catalog, Instant now, Optional<DreamPlanDbo> pin) throws IOException {
-    final List<DreamRunDbo> runs = journal.runs();
+    if (pin.flatMap(DreamPlanDbo::discovery).isPresent()) {
+      final DreamPlanDbo plan = pin.orElseThrow();
+      return DreamScope.discover(plan.run(), now, source, board, testing, catalog,
+          plan.discovery().orElseThrow());
+    }
+    final List<DreamRunDbo> runs = journal.maintenanceRuns();
     for (final DreamRunDbo run : runs) {
       if (!journal.complete(run.id())) {
         throw new IOException("Finish the previous dream before advancing its checkpoint.");
@@ -51,7 +56,8 @@ final class DreamPlanner {
     final UUID id = pin.map(DreamPlanDbo::run).orElseGet(UUID::randomUUID);
     final List<DreamCheckDbo> checks = due(id, journal, runs, catalog.snapshot(), now);
     return new DreamScope(id, now, source, board, from, testing, base, head,
-        remaining.size() > batch.size() ? batch.getLast() : "", batch, catalog, checks);
+        remaining.size() > batch.size() ? batch.getLast() : "", batch, catalog, checks,
+        Optional.empty());
   }
 
   private List<DreamCheckDbo> due(UUID id, DreamJournal journal, List<DreamRunDbo> runs,

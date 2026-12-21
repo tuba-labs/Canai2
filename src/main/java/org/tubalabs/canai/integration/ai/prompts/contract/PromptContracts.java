@@ -20,10 +20,13 @@ public final class PromptContracts {
   private final ReplySchema implementationV9;
   private final ResponseContract mergeV1;
   private final ResponseContract microV1;
+  private final ResponseContract discovery;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
+    discovery = new ResponseContract(ReplyKind.DREAMING, "deep-dream-v1",
+        ReplySchema.read("deep-dream-v1").withWorkflowOutcomes(questions, failure).json());
     implementationV9 = ReplySchema.read("implementation-v9")
         .withWorkflowOutcomes(questions, failure);
     previousImplementations = List.of(
@@ -56,6 +59,10 @@ public final class PromptContracts {
 
   public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
     return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+  }
+
+  public ResponseContract discovery() {
+    return discovery;
   }
 
   public ResponseContract forFact(int maximum) {
@@ -92,6 +99,9 @@ public final class PromptContracts {
 
   /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
+    if (kind == ReplyKind.DREAMING && matches(prompt, discovery)) {
+      return discovery;
+    }
     // Publication and goal verification independently used the v10 header.
     // Match the fixed publication schema before trying the historical v9 + goals shape.
     if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, fixed.get(kind))) {

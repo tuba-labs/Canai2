@@ -460,6 +460,16 @@ h1 {
 .secondary-action:hover, #deploy-now:hover:enabled { background: var(--selected); }
 
 .add-board { max-inline-size: 48rem; }
+.board-setup { overflow-wrap: anywhere; }
+.board-setup [hidden] { display: none; }
+.board-setup .settings-actions { flex-wrap: wrap; }
+.board-setup .settings-control { width: 100%; }
+.board-setup .settings-control select + input { margin-block-start: .35rem; }
+.board-setup .settings-toggle { display: flex; align-items: center; gap: .4rem; padding-block: .35rem; }
+.board-setup .settings-group > .settings-note { margin-bottom: .6rem; }
+.board-setup dd { margin: 0; padding-block: .37rem; }
+.board-setup code { display: block; }
+.board-setup .board-form-error { margin-block: .75rem; }
 .board-form .settings-actions { gap: .5rem; }
 .board-form .connection-feedback {
   border-top: 1px solid var(--line);
