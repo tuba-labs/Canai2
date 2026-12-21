@@ -812,7 +812,7 @@ h1 {
 [data-whip-mode], [data-whip-mode] * { cursor: url("./whip.svg") 22 2, crosshair; }
 [data-whip-mode] [data-board-card]:not(:has([data-whip])) { cursor: not-allowed; }
 [data-whip-mode] [data-board-card]:not(:has([data-whip])) * { cursor: not-allowed; }
-[data-whip-mode] .ticket-card:has([data-whip]):hover { border-color: var(--focus-ring); }
+[data-whip-mode] .ticket-card:not([data-tone="error"]):has([data-whip]):hover { border-color: var(--focus-ring); }
 .board-running .ticket-card { position: relative; }
 .whip-strike {
   position: fixed;
@@ -2159,7 +2159,28 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-editor-sidebar .settings-control { width: 100%; }
 @supports (appearance: base-select) {
   :is(#ticket-priority, #ticket-type),
-  :is(#ticket-priority, #ticket-type)::picker(select) { appearance: base-select; }
+  :is(#ticket-priority, #ticket-type)::picker(select),
+  .card-color, .card-color::picker(select) { appearance: base-select; }
+  .card-color::picker(select) {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--control-line);
+    border-radius: 5px;
+  }
+  .settings-control > .card-color, .card-color option, .card-color selectedcontent {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+  .card-color option { padding: .35rem .55rem; }
+  .card-color option::checkmark { order: 1; margin-inline-start: auto; }
+  .card-color option:is(:hover, :focus, :checked) { background: var(--selected); }
+  .card-color [data-card-color] {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--card-color);
+  }
   :is(#ticket-priority, #ticket-type),
   :is(#ticket-priority, #ticket-type) :is(selectedcontent, option) {
     display: flex;
@@ -2339,9 +2360,18 @@ details.dependency-review { margin-block: .6rem; }
   background: light-dark(#fff7e5, #3d3021);
   border-color: light-dark(#d5b477, #986c39);
 }
+[data-card-color="BLUE"] { --card-color: #4285e0; }
+[data-card-color="TEAL"] { --card-color: #00aaa2; }
+[data-card-color="GREEN"] { --card-color: #66b33e; }
+[data-card-color="YELLOW"] { --card-color: #edc21c; }
+[data-card-color="ORANGE"] { --card-color: #f58630; }
+[data-card-color="PINK"] { --card-color: #e76399; }
+[data-card-color="PURPLE"] { --card-color: #9c6be3; }
+.ticket-card[data-card-color] {
+  background: color-mix(in srgb, var(--card-color) 21%, var(--surface));
+}
 :is(.ticket-card, .ticket-attention-panel)[data-tone="error"] {
-  background: light-dark(#fceeed, #462a28);
-  border-color: light-dark(#d8a6a0, #995d55);
+  border: 2px solid light-dark(#cc302d, #ff7169);
 }
 .ticket-attention-panel { margin-block-end: .75rem; border-inline-start-width: .25rem; }
 .ticket-attention-heading {

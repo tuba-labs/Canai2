@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -71,6 +72,11 @@ public class BoardMemoryManager {
   public CategoryAliases aliases(BoardBaseDbo board) {
     return Optional.ofNullable(opened.get(board)).map(Catalog::products)
         .map(MemoryService::aliases).orElse(CategoryAliases.NONE);
+  }
+
+  public Map<String, CardColor> categoryColors(BoardBaseDbo board) {
+    return Optional.ofNullable(opened.get(board)).map(Catalog::products)
+        .map(MemoryService::categoryColors).orElseGet(Map::of);
   }
 
   public Optional<List<String>> displayCategories(BoardBaseDbo board) {

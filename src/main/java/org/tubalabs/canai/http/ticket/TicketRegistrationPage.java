@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
@@ -85,6 +86,7 @@ class TicketRegistrationPage {
         .addObject("branchSuffixPattern", TicketBranchName.SUFFIX.pattern())
         .addObject("branchSuffixMaxLength", TicketBranchName.MAX_SUFFIX_LENGTH)
         .addObject("priorities", TicketPriority.values())
+          .addObject("cardColors", CardColor.values())
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness())
         .addObject("engineDefaultsUnavailable", choices.defaults().isEmpty())

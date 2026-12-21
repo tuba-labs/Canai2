@@ -540,6 +540,19 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("No category takes priority")));
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
+    mvc.perform(post(path + "/color").session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "").param("color", "BLUE"))
+        .andExpect(redirectedUrl(path + "?category=UI"));
+    final String html = mvc.perform(get(path).param("category", "UI")).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(html).contains("name=\"expectedColor\" value=\"BLUE\"");
+    mvc.perform(post(path + "/color").session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "").param("color", "GREEN"))
+        .andExpect(status().isConflict());
+    mvc.perform(post(path + "/color").session(session).param("token", token)
+        .param("category", "UI").param("expectedColor", "BLUE").param("color", ""))
+        .andExpect(redirectedUrl(path + "?category=UI"));
+    assertThat(catalog.categoryColors()).isEmpty();
     mvc.perform(post(path).session(session).param("token", "wrong").param("category", "UI")
         .param("instructions", "Draft").param("revision", "")).andExpect(status().isForbidden());
     mvc.perform(post(path).session(session).param("token", token).param("category", "UI")

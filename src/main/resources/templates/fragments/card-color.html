@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<select th:fragment="picker(current, fallback, locked)" class="card-color" id="card-color"
+        name="color" th:disabled="${locked}">
+  <button type="button"><selectedcontent></selectedcontent></button>
+  <option value="" th:selected="${current.isEmpty()}" th:text="${fallback}"></option>
+  <option th:each="choice : ${cardColors}" th:value="${choice.name()}"
+          th:selected="${choice.name() == current}">
+    <span aria-hidden="true" th:attr="data-card-color=${choice.name()}"></span>
+    [[${#strings.capitalize(#strings.toLowerCase(choice.name()))}]]
+  </option>
+</select>
+</body>
+</html>

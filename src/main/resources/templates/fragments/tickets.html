@@ -115,6 +115,7 @@
                data-filter-title=${manual ? ticket.title : null},
                data-filter-description=${summary.description},
                data-filter-dependencies=${#strings.listJoin(summary.dependencies.ids, ' ')},
+               data-card-color=${boardRows.tickets.get(ticket.id).color.orElse(null)},
                data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)},
                data-ticket-id=${manual || attention != null ? ticket.id.value : null},
                data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},
