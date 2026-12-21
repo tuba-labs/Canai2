@@ -595,7 +595,8 @@ class BoardSettingsControllerTest {
     assertThat(settings.loadBranches(board)).isEqualTo(overrides.branches());
     mvc.perform(get("/r/team/")).andExpect(status().isOk())
         .andExpect(content().string(containsString(
-            "title=\"Select the integration/team branch in IntelliJ after opening the project.\"")));
+            "title=\"Open in IntelliJ. Select the integration/team branch in IntelliJ after "
+                + "opening the project.\"")));
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
