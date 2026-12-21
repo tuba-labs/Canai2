@@ -1,0 +1,22 @@
+id: "d6ef692b-a6da-3a78-892f-65c977b7782c"
+sequence: 27
+ticket: "CA-261221-PP7Q3H"
+proposal: !<create>
+  filename: "5edaaecf-99cd-3ff1-aed3-388be56a485d.md"
+  categories:
+  - "workflow"
+  content: "Micro implementation is for small, well-defined cosmetic changes. Use\
+    \ the selected implementation engine, skip design and automated tests, and require\
+    \ browser observations covering appearance and interactions. Keep the prompt concise\
+    \ by omitting public development reports and knowledge proposals. Escalate behavioural\
+    \ changes, uncertain impact and substantial rework on the same ticket. A clean,\
+    \ unchanged testing target permits verified publication without a merge agent.\
+    \ Preserve manual acceptance, dependency safeguards and full release-candidate\
+    \ verification."
+origin:
+  ticketId: "CA-261221-PP7Q3H"
+  exchange: "3b2b1f94-644a-48b7-81cc-9ef79b590d3e"
+  source: "27a9fb6c925bcdd2a13a6478cbf4d3f5d8b5a52c"
+summary: "Keep Micro implementation limited to verified cosmetic changes while preserving\
+  \ human acceptance."
+entryId: "14c65f5d-b794-3c3e-a049-9e93e2c6a9db"

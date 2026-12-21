@@ -1,0 +1,20 @@
+ticketId: "CA-261221-PP7Q3H"
+id: "f504870f-3a0e-4f9b-8c5c-68735d2f8094"
+successfullyCalled: true
+timestamp: "2026-12-21T02:22:42.8310538Z"
+tokenUse:
+  inputTokens: 116530
+  cachedInputTokens: 98558
+  outputTokens: 553
+sessionId: "01a29668-0f6d-7ce3-a8aa-baa97e0fac0c"
+timing:
+  elapsedMs: 31295
+  testMs: 0
+  commandMs: 1290
+  modelMs: 24392
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.20531920"
