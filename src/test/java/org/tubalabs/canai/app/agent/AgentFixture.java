@@ -1,0 +1,38 @@
+package org.tubalabs.canai.app.agent;
+
+import static org.mockito.Mockito.mock;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import javax.management.remote.JMXConnector;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.http.mcp.AgentBoardRoute;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+
+/** In-process transport double with the real wire format, run registry and persistence. */
+public final class AgentFixture {
+  private final AgentService service;
+
+  public AgentFixture(Path root, Harness harness) throws IOException {
+    final AgentRuns runs = new AgentRuns(new HarnessRegistry(List.of(harness)),
+        new RunStore(Files.createDirectories(root)), request -> {
+          throw new AssertionError("Unexpected MCP access.");
+        });
+    service = new AgentService(root, runs, new AgentResources(ResourceLeaseManager.service()),
+        mock(AgentBoardRoute.class), new CountDownLatch(1));
+  }
+
+  public AgentClient connect(RestartAdmission gate, BoardSettingsManager settings)
+      throws IOException {
+    final AgentClient client = new AgentClient(new LocalJmx<>(mock(JMXConnector.class), service),
+        gate, settings);
+    client.bind();
+    return client;
+  }
+}

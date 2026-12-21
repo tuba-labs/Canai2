@@ -19,6 +19,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.agent.AgentClient;
+import org.tubalabs.canai.app.agent.AgentJson;
+import org.tubalabs.canai.app.agent.AgentResources.Build;
+import org.tubalabs.canai.app.agent.AgentResources.Positions;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ResourceLimitChanged;
 import org.tubalabs.canai.integration.ai.AgentException;
@@ -26,17 +30,35 @@ import org.tubalabs.canai.integration.ai.McpConnection.ResourceWait;
 
 /** One FIFO across all boards. The manager monitor guards the queue and every run's state. */
 @Component
-@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class ResourceLeaseManager {
   private final BoardSettingsManager settings;
   private final Clock clock;
+  private final Optional<AgentClient> service;
   private final Map<Run, Pending> queue = new LinkedHashMap<>();
   private int limit;
   private int holders;
 
-  @Autowired
   public ResourceLeaseManager(BoardSettingsManager settings) {
     this(settings, Clock.systemUTC());
+  }
+
+  ResourceLeaseManager(BoardSettingsManager settings, Clock clock) {
+    this.settings = settings;
+    this.clock = clock;
+    service = Optional.empty();
+  }
+
+  @Autowired
+  ResourceLeaseManager(BoardSettingsManager settings, Optional<AgentClient> service) {
+    this.settings = settings;
+    clock = Clock.systemUTC();
+    this.service = service;
+  }
+
+  public static ResourceLeaseManager service() {
+    final ResourceLeaseManager leases = new ResourceLeaseManager(null, Clock.systemUTC());
+    leases.limit = 1;
+    return leases;
   }
 
   public synchronized Run open(String board, UUID exchange, Duration timeout, Instant expires) {
@@ -50,11 +72,13 @@ public final class ResourceLeaseManager {
     final Duration reserve = timeout.compareTo(Duration.ofMinutes(5)) < 0
         ? timeout.dividedBy(10) : Duration.ofSeconds(30);
     final Instant deadline = clock.instant().plus(timeout).minus(reserve);
-    return new Run(board, exchange, deadline.isBefore(expires) ? deadline : expires, expires);
+    return new Run(board, exchange, deadline.isBefore(expires) ? deadline : expires, expires,
+        timeout);
   }
 
   @EventListener
-  synchronized void resize(ResourceLimitChanged change) {
+  public synchronized void resize(ResourceLimitChanged change) {
+    service.ifPresent(client -> client.resources("resize", Integer.toString(change.limit())));
     limit = change.limit();
     drain();
   }
@@ -64,6 +88,13 @@ public final class ResourceLeaseManager {
 
   /** Observe the queue without granting leases, expiring requests or initializing the limit. */
   public Occupancy occupancy() {
+    if (service.isPresent()) {
+      try {
+        return AgentJson.decode(service.get().resources("occupancy", ""), Occupancy.class);
+      } catch (final RuntimeException unavailable) {
+        return new Occupancy(0, Optional.empty(), 0);
+      }
+    }
     synchronized (this) {
       if (limit != 0) {
         final Instant now = clock.instant();
@@ -81,6 +112,14 @@ public final class ResourceLeaseManager {
   }
 
   public synchronized Map<UUID, Integer> positions(String board) {
+    if (service.isPresent()) {
+      try {
+        return AgentJson.decode(service.get().resources("positions", board), Positions.class)
+            .values();
+      } catch (final RuntimeException unavailable) {
+        return Map.of();
+      }
+    }
     drain();
     final Map<UUID, Integer> positions = new HashMap<>();
     int position = 0;
@@ -124,6 +163,7 @@ public final class ResourceLeaseManager {
     private final UUID exchange;
     private final Instant deadline;
     private final Instant expires;
+    private final Duration timeout;
     private final List<ResourceWait> waits = new ArrayList<>();
     private Instant waitingSince;
     private boolean closed;
@@ -137,6 +177,11 @@ public final class ResourceLeaseManager {
     }
 
     public Optional<UUID> acquire() throws InterruptedException {
+      if (service.isPresent()) {
+        final Build build = new Build(board, exchange, timeout, expires);
+        final String id = service.get().resources("acquire", AgentJson.encode(build));
+        return id.isEmpty() ? Optional.empty() : Optional.of(UUID.fromString(id));
+      }
       final Pending pending;
       synchronized (ResourceLeaseManager.this) {
         if (!available()) {
@@ -205,6 +250,7 @@ public final class ResourceLeaseManager {
 
     @Override
     public void close() {
+      service.ifPresent(client -> client.resources("close", exchange.toString()));
       synchronized (ResourceLeaseManager.this) {
         closed = true;
         final Pending pending = queue.remove(this);

@@ -1,0 +1,111 @@
+package org.tubalabs.canai.app.agent;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
+import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.agent.RunSnapshot.State;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.AgentExitException;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+
+@Slf4j
+public final class AgentObservation implements HarnessRun {
+  private final AgentServiceMBean api;
+  private final String owner;
+  private final RestartAdmission admission;
+  private final UUID id;
+  private final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
+  private volatile RunSnapshot snapshot;
+
+  AgentObservation(AgentServiceMBean api, String owner, RestartAdmission admission, UUID id,
+      RunSnapshot initial) {
+    this.api = api;
+    this.owner = owner;
+    this.admission = admission;
+    this.id = id;
+    snapshot = initial;
+  }
+
+  public HarnessResult collect() {
+    try {
+      while (snapshot.state() == State.ACTIVE && id.equals(snapshot.id())) {
+        if (admission.detaching()) {
+          throw new RunDetached();
+        }
+        Thread.sleep(250);
+        snapshot = AgentJson.decode(api.inspect(id.toString()), RunSnapshot.class);
+      }
+    } catch (final InterruptedException interrupted) {
+      result.completeExceptionally(interrupted);
+      Thread.currentThread().interrupt();
+      cancel();
+      throw new RunDetached();
+    } catch (final RuntimeException uncertain) {
+      result.completeExceptionally(uncertain);
+      throw new RunDetached();
+    }
+    if (snapshot.state() == State.UNKNOWN || !id.equals(snapshot.id())) {
+      log.error("Unknown agent run {}. Preserve workspace and reconcile service receipts.", id);
+      result.completeExceptionally(new RunDetached());
+      throw new RunDetached();
+    }
+    if (snapshot.state() != State.SUCCEEDED) {
+      final AgentException failure = failure();
+      result.completeExceptionally(failure);
+      throw failure;
+    }
+    final HarnessResult reply = snapshot.result().orElseThrow();
+    result.complete(reply);
+    return reply;
+  }
+
+  private AgentException failure() {
+    if (snapshot.state() == State.TIMEOUT) {
+      return new AgentException("Agent deadline elapsed.", new TimeoutException());
+    }
+    return snapshot.exitCode().isPresent()
+        ? new AgentExitException(snapshot.exitCode().getAsInt(), "Agent exited.")
+        : new AgentException("Agent failed.");
+  }
+
+  public Instant finished() {
+    return snapshot.finished();
+  }
+
+  public boolean launchFailed() {
+    return snapshot.state() == State.START_FAILED;
+  }
+
+  @Override
+  public CompletableFuture<HarnessResult> completion() {
+    return result;
+  }
+
+  @Override
+  public void cancel() {
+    api.cancel(owner, id.toString());
+  }
+
+  @Override
+  public OptionalInt progress() {
+    return snapshot.progress();
+  }
+
+  @Override
+  public Optional<LiveActivity> activity() {
+    return snapshot.activity();
+  }
+
+  @Override
+  public Optional<RunMeasurement> measurement() {
+    return snapshot.measurement();
+  }
+}

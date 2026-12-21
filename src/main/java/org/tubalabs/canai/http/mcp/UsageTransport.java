@@ -15,11 +15,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
-import org.tubalabs.canai.app.mcp.McpUsage;
 import reactor.core.publisher.Mono;
 
 /** Observe dispatch because the SDK can return a schema error before the tool handler runs. */
-record UsageTransport(McpStatelessServerTransport delegate, Set<String> registered, McpUsage usage)
+record UsageTransport(McpStatelessServerTransport delegate, Set<String> registered, ToolUsage usage)
     implements McpStatelessServerTransport {
   @Override
   public void setMcpHandler(McpStatelessServerHandler handler) {
@@ -37,7 +36,7 @@ record UsageTransport(McpStatelessServerTransport delegate, Set<String> register
   }
 
   private record Observer(McpStatelessServerHandler handler, Set<String> registered,
-                          McpUsage usage) implements McpStatelessServerHandler {
+                          ToolUsage usage) implements McpStatelessServerHandler {
     @Override
     public Mono<JSONRPCResponse> handleRequest(McpTransportContext context,
         JSONRPCRequest request) {

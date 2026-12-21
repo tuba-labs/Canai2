@@ -11,7 +11,8 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.RequiredArgsConstructor;
+import java.util.function.BiFunction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,12 +23,23 @@ import org.tubalabs.canai.http.LocalRequest;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
 
 @RestController
-@RequiredArgsConstructor
 final class BoardMcpController {
   private static final String SCOPE = "boardMcpScope";
   private final BoardMcpAccess access;
-  private final BoardTools tools;
   private final Map<BoardBaseDbo, Endpoint> endpoints = new ConcurrentHashMap<>();
+  private final BiFunction<HttpServletStatelessServerTransport, BoardBaseDbo,
+      McpStatelessSyncServer> tools;
+
+  @Autowired
+  BoardMcpController(BoardMcpAccess access, BoardTools tools) {
+    this(access, tools::server);
+  }
+
+  BoardMcpController(BoardMcpAccess access, BiFunction<HttpServletStatelessServerTransport,
+      BoardBaseDbo, McpStatelessSyncServer> tools) {
+    this.access = access;
+    this.tools = tools;
+  }
 
   @PostMapping(McpEndpoint.BOARD_PATH + "{boardId}")
   void serve(@PathVariable String boardId, HttpServletRequest request, HttpServletResponse response)
@@ -55,7 +67,7 @@ final class BoardMcpController {
         .contextExtractor(request ->
             McpTransportContext.create(Map.of(SCOPE, request.getAttribute(SCOPE))))
         .build();
-    return new Endpoint(transport, tools.server(transport, board));
+    return new Endpoint(transport, tools.apply(transport, board));
   }
 
   @PreDestroy

@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
@@ -54,6 +56,7 @@ class RestartAdmissionTest {
     final Permit worker = admission.worker().orElseThrow();
     final Permit synchronization = admission.background().orElseThrow();
     final Permit first = admission.write().orElseThrow();
+    final Permit ai = admission.interactive(Operation.REWRITE);
     try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
       final Future<?> preparing = executor.submit(() -> {
         admission.prepare();
@@ -62,7 +65,8 @@ class RestartAdmissionTest {
       await().until(() -> admission.status().phase() == Phase.TICKETS);
       assertThat(admission.worker()).isEmpty();
       assertThat(admission.background()).isEmpty();
-      final Permit ai = admission.interactive(Operation.REWRITE);
+      assertThatThrownBy(() -> admission.interactive(Operation.REWRITE))
+          .isInstanceOf(RestartPendingException.class);
       worker.close();
       assertThat(admission.status().phase()).isEqualTo(Phase.AI);
       final Permit later = admission.write().orElseThrow();
@@ -88,6 +92,27 @@ class RestartAdmissionTest {
       try (final Permit resumed = admission.write().orElseThrow()) {
         assertThat(admission.status().phase()).isEqualTo(Phase.NORMAL);
       }
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(Operation.class)
+  void everyInteractiveOperationDrainsBeforeHandover(Operation operation) throws Exception {
+    final Permit active = admission.interactive(operation);
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> preparing = threads.submit(() -> {
+        admission.prepare();
+        return null;
+      });
+      try {
+        await().until(admission::detaching);
+        assertThat(preparing.isDone()).isFalse();
+        assertThatThrownBy(() -> admission.interactive(operation))
+            .isInstanceOf(RestartPendingException.class);
+      } finally {
+        active.close();
+      }
+      preparing.get(2, TimeUnit.SECONDS);
     }
   }
 

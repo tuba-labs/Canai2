@@ -59,6 +59,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.tubalabs.canai.app.agent.AgentClient;
+import org.tubalabs.canai.app.agent.AgentFixture;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
@@ -323,7 +325,7 @@ class BoardTicketEngineTest {
         new ReleasePreparation(boards, settings, merges, hooks, runtime),
         new TicketWorkspace(runtime, git, attempts), dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
-            new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)));
+            new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)), attempts);
     queue = new BoardTicketQueue(boards, tickets, settings, cleanup, harnesses, readiness,
         dependencies);
   }
@@ -2176,7 +2178,7 @@ class BoardTicketEngineTest {
     when(startup.ready()).thenReturn(true);
     final DreamWorker dreams = mock(DreamWorker.class);
     final BoardTicketEngine engine = new BoardTicketEngine(startup, settings, queue, workflow,
-        admission, Optional.of(dreams));
+        admission, Optional.of(dreams), Optional.empty());
     try {
       engine.poll();
       assertThat(engine.activeTickets(board.id())).containsExactly(base);
@@ -2318,6 +2320,156 @@ class BoardTicketEngineTest {
       verify(harness, never()).start(any());
     } finally {
       engine.stop();
+    }
+  }
+
+  @Test
+  @Timeout(20)
+  void drainAllCollectsServiceResultsBeforeDetaching() throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .restartBehaviour(RestartBehaviour.DRAIN_ALL).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final AgentFixture service = new AgentFixture(home.resolve("service"), harness);
+    final AgentClient client = service.connect(admission, settings);
+    when(harness.start(any())).thenReturn(completed(DESIGN), completed(QUESTION));
+    final BoardTicketEngine engine = new BoardTicketEngine(startup, settings, queue, workflow,
+        admission, Optional.empty(), Optional.of(client));
+    try {
+      new WorkDrain(Optional.of(engine), admission, runs, List.of()).prepare();
+      assertThat(store.input().current(id)).isPresent();
+      assertThat(client.outstanding()).isEmpty();
+      verify(harness, times(2)).start(any());
+    } finally {
+      engine.stop();
+    }
+  }
+
+  @Test
+  void implementationFinishingInTheGapAdvancesOnceWithItsOriginalUsageAndReport()
+      throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final AgentFixture service = new AgentFixture(home.resolve("service"), harness);
+    final AgentClient client = service.connect(admission, settings);
+    final CompletableFuture<HarnessResult> reply = new CompletableFuture<>();
+    final HarnessRun run = mock(HarnessRun.class);
+    final TokenUsage usage = new TokenUsage(420, OptionalLong.of(29), 89);
+    final RunTiming timing = new RunTiming(500, 32, 10, OptionalLong.of(200), OptionalLong.empty());
+    when(run.timing()).thenReturn(Optional.of(timing));
+    when(run.completion()).thenReturn(reply);
+    when(harness.start(any())).thenReturn(run, completed(MERGED));
+    final BoardTicketEngine original = new BoardTicketEngine(startup, settings, queue, workflow,
+        admission, Optional.empty(), Optional.of(client));
+    final WorkDrain drain = new WorkDrain(Optional.of(original), admission, runs, List.of());
+    try {
+      original.poll();
+      await().until(() -> client.outstanding().size() == 1);
+      final UUID exchange = client.outstanding().getFirst().id();
+      drain.prepare();
+      drain.checkpoint();
+      reply.complete(new HarnessResult(EMPTY, Optional.of(ENGINE), Optional.of(usage)));
+      final RestartAdmission replacement = new RestartAdmission();
+      final AgentClient active = service.connect(replacement, settings);
+      final BoardTicketEngine resumed = new BoardTicketEngine(startup, settings, queue, workflow,
+          replacement, Optional.empty(), Optional.of(active));
+      try {
+        resumed.poll();
+        new WorkDrain(Optional.of(resumed), replacement, runs, List.of()).prepareStop();
+        final TicketPromptResponseDbo saved = store.promptResponses().find(id, exchange)
+            .orElseThrow();
+        assertThat(saved.tokenUse()).contains(usage);
+        assertThat(saved.timing()).contains(timing);
+        assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+            .containsExactly(PromptType.IMPLEMENTATION, PromptType.MERGE);
+        assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+        assertThat(store.tested(id, 1).orElseThrow().reportExchange()).contains(exchange);
+        assertThat(active.outstanding()).isEmpty();
+        verify(harness, times(2)).start(any());
+        verify(run, never()).cancel();
+      } finally {
+        resumed.stop();
+      }
+    } finally {
+      reply.cancel(false);
+      original.stop();
+    }
+  }
+
+  @Test
+  void handoverAdoptsBothBoardsBeforeSchedulingAndCollectsAnEarlyReply() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(2)).build());
+    final TicketGitRepoStorage first = tickets.forBoard(board);
+    final TicketGitRepoStorage second = tickets.forBoard(secondBoard());
+    final TicketId one = create(first, TicketPriority.MEDIUM).id();
+    final TicketId two = create(second, TicketPriority.MEDIUM).id();
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final AgentFixture service = new AgentFixture(home.resolve("service"), harness);
+    final AgentClient client = service.connect(admission, settings);
+    final CompletableFuture<HarnessResult> reply = new CompletableFuture<>();
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(reply);
+    when(run.progress()).thenReturn(OptionalInt.of(55));
+    when(harness.start(any())).thenReturn(run);
+    final BoardTicketEngine original = new BoardTicketEngine(startup, settings, queue, workflow,
+        admission, Optional.empty(), Optional.of(client));
+    final RestartAdmission replacement = new RestartAdmission();
+    final WorkDrain drain = new WorkDrain(Optional.of(original), admission, runs, List.of());
+    try {
+      original.poll();
+      await().until(() -> client.outstanding().size() == 2);
+      final UUID exchange = first.leases().current(one).orElseThrow().agent().orElseThrow()
+          .exchange();
+      final TicketLeaseDbo stale = first.leases().current(one).orElseThrow();
+      drain.prepare();
+      drain.checkpoint();
+      assertThat(reply).isNotDone();
+      final TicketId waiting = create(first, TicketPriority.EMERGENCY).id();
+      final AgentClient next = service.connect(replacement, settings);
+      final BoardTicketEngine resumed = new BoardTicketEngine(startup, settings, queue, workflow,
+          replacement, Optional.empty(), Optional.of(next));
+      try {
+        resumed.poll();
+        assertThat(first.leases().current(waiting)).isEmpty();
+        assertThat(resumed.activeTickets("one")).containsExactly(one);
+        assertThat(resumed.activeTickets("two")).containsExactly(two);
+        await().until(() -> progress.forBoard("two").containsKey(two.value()));
+        assertThat(progress.forBoard("two").get(two.value()).percent()).isEqualTo(55);
+        assertThatThrownBy(() -> first.leases().check(stale))
+            .isInstanceOf(TicketOptimisticLockingException.class);
+        final WorkDrain again = new WorkDrain(Optional.of(resumed), replacement, runs, List.of());
+        again.prepare();
+        reply.complete(new HarnessResult(QUESTION, Optional.of(ENGINE), Optional.empty()));
+        again.checkpoint();
+        final RestartAdmission rollback = new RestartAdmission();
+        final AgentClient active = service.connect(rollback, settings);
+        final BoardTicketEngine restored = new BoardTicketEngine(startup, settings, queue, workflow,
+            rollback, Optional.empty(), Optional.of(active));
+        try {
+          restored.poll();
+          new WorkDrain(Optional.of(restored), rollback, runs, List.of()).drain();
+          assertThat(first.input().current(one)).isPresent();
+          assertThat(second.input().current(two)).isPresent();
+          assertThat(first.prompts().history(one)).hasSize(1);
+          assertThat(first.promptResponses().find(one, exchange)).isPresent();
+          assertThat(active.outstanding()).isEmpty();
+          verify(harness, times(2)).start(any());
+          verify(run, never()).cancel();
+        } finally {
+          restored.stop();
+        }
+      } finally {
+        resumed.stop();
+      }
+    } finally {
+      reply.cancel(false);
+      original.stop();
     }
   }
 

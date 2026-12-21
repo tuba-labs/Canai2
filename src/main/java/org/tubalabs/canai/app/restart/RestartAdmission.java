@@ -19,6 +19,8 @@ public final class RestartAdmission {
   private final Set<Permit> writes = new HashSet<>();
   private Gate gate = Gate.OPEN;
   private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
+  private boolean detach;
+  private boolean prepared;
   private int workers;
   private int background;
   private int reconciliations;
@@ -34,14 +36,24 @@ public final class RestartAdmission {
 
   /** Wait for work already underway without making later form submissions wait for Git. */
   public void prepare() throws InterruptedException {
+    prepare(true);
+  }
+
+  public void prepare(boolean handover) throws InterruptedException {
     beginPreparation();
-    awaitPrepared();
+    awaitPrepared(handover);
+  }
+
+  public synchronized boolean detaching() {
+    return detach && gate == Gate.PREPARING;
   }
 
   public synchronized Instant beginPreparation() {
     if (gate != Gate.OPEN) {
       throw new IllegalStateException("Only an active instance can prepare for handover.");
     }
+    detach = false;
+    prepared = false;
     gate = Gate.PREPARING;
     pending = Set.copyOf(writes);
     return Instant.now();
@@ -51,13 +63,19 @@ public final class RestartAdmission {
     drainingQueue = gate == Gate.PREPARING && !work.paused();
   }
 
-  public synchronized void awaitPrepared() throws InterruptedException {
+  public void awaitPrepared() throws InterruptedException {
+    awaitPrepared(true);
+  }
+
+  private synchronized void awaitPrepared(boolean handover) throws InterruptedException {
+    detach = handover;
     drainingQueue = false;
     while (workers > 0 || background > 0 || !operations.isEmpty()
         || pending.stream().anyMatch(writes::contains)) {
       wait();
     }
     pending = Set.of();
+    prepared = handover;
   }
 
   public synchronized void request() {
@@ -146,8 +164,17 @@ public final class RestartAdmission {
     return Optional.of(new Permit(() -> workers--));
   }
 
+  public synchronized Optional<Permit> recovery() {
+    if (gate != Gate.OPEN) {
+      return Optional.empty();
+    }
+    workers++;
+    return Optional.of(new Permit(() -> workers--));
+  }
+
   public synchronized Permit interactive(Operation operation) {
-    if (phase() == Phase.AI || phase() == Phase.RESTARTING) {
+    if (gate == Gate.PREPARING && !prepared
+        || phase() == Phase.AI || phase() == Phase.RESTARTING) {
       throw new RestartPendingException();
     }
     operations.merge(operation, 1, Integer::sum);

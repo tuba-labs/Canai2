@@ -31,6 +31,7 @@ import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.PayloadApplicationEvent;
 import org.tubalabs.canai.CanaiApplication;
+import org.tubalabs.canai.app.agent.AgentServiceMBean;
 import org.tubalabs.canai.app.restart.DeploymentLifecycle;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
@@ -82,18 +83,23 @@ class PowerShellDeploymentIT {
         .map(path -> path.toUri().toASCIIString()).collect(Collectors.joining(" "));
     attributes.put(Attributes.Name.CLASS_PATH, classpath);
     try (final JarOutputStream output = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
-      final String lifecycle = DeploymentLifecycle.class.getName().replace('.', '/') + ".class";
-      output.putNextEntry(new JarEntry(lifecycle));
-      try (final InputStream bytes = DeploymentLifecycle.class.getResourceAsStream(
-          "/" + lifecycle)) {
-        bytes.transferTo(output);
+      for (final Class<?> type : new Class<?>[] {DeploymentLifecycle.class, AgentServiceMBean.class}) {
+        final String entry = type.getName().replace('.', '/') + ".class";
+        output.putNextEntry(new JarEntry(entry));
+        try (final InputStream bytes = type.getResourceAsStream("/" + entry)) {
+          bytes.transferTo(output);
+        }
+        output.closeEntry();
       }
-      output.closeEntry();
     }
   }
 
   public static class Fixture {
     public static void main(String[] args) throws Exception {
+      if ("--agent-service".equals(args[0])) {
+        CanaiApplication.main(args);
+        return;
+      }
       if ("issue".equals(args[0])) {
         final VirtualMachine machine = VirtualMachine.attach(args[1]);
         try {
@@ -130,6 +136,7 @@ class PowerShellDeploymentIT {
           throw new IllegalStateException("Deliberate activation failure");
         }
       });
+      app.addListeners(new DeploymentAgentProbe(root));
       app.run(args);
     }
   }

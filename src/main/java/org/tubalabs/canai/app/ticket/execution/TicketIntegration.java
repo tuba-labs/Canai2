@@ -54,6 +54,13 @@ class TicketIntegration {
     // Only merges on the same board compete for the testing ref. Never hold a ticket lock here.
     synchronized (execution.store().merges()) {
       TicketExecution.checkInterrupted();
+      if (execution.service().isPresent() && execution.store().leases().managed().stream()
+          .filter(lease -> !lease.ticketId().equals(execution.id()))
+          .anyMatch(lease -> execution.store().metadata(lease.ticketId()).ticketSubState()
+              .filter(step -> step == TicketStatus.RUNNING.substate().MERGING
+                  || step == TicketStatus.RUNNING.substate().REVERTING).isPresent())) {
+        return;
+      }
       final TicketDbo ticket = execution.owned(() -> {
         final TicketDbo current = execution.ticket();
         execution.store().timeLog().record(current, Phase.WORKING);

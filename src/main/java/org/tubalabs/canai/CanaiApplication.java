@@ -4,12 +4,17 @@ import java.util.Arrays;
 import java.util.Optional;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.tubalabs.canai.app.agent.AgentProcess;
 import org.tubalabs.canai.integration.notification.matrix.trixnity.MatrixEncryption;
 
 @SpringBootApplication
 public class CanaiApplication {
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
+    if (Arrays.asList(args).contains("--agent-service")) {
+      AgentProcess.run();
+      return;
+    }
     if (Arrays.asList(args).contains("--check-matrix-encryption")) {
       final Optional<String> problem = new MatrixEncryption().check();
       if (problem.isPresent()) {

@@ -2,14 +2,18 @@ package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.agent.AgentClient;
+import org.tubalabs.canai.app.agent.RunReceiptDbo;
 import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -89,6 +93,57 @@ class BoardTicketQueue {
 
   private Set<String> availableHarnesses() {
     return Set.copyOf(harnesses.installed().stream().map(Harness::id).toList());
+  }
+
+  boolean reconcile(AgentClient client, TicketWorkers workers) throws IOException {
+    final List<RunReceiptDbo> pending = client.outstanding();
+    final Set<UUID> accounted = new HashSet<>();
+    boolean ready = true;
+    for (final BoardBaseDbo board : boards.list()) {
+      final TicketGitRepoStorage store;
+      try {
+        store = tickets.forBoard(board);
+      } catch (final IOException | RuntimeException unavailable) {
+        // An unmatched service receipt below still prevents competing admission.
+        continue;
+      }
+      for (final TicketLeaseDbo lease : store.leases().managed()) {
+        final UUID exchange = lease.agent().orElseThrow().exchange();
+        final boolean matching = pending.stream().anyMatch(run -> run.id().equals(exchange)
+            && run.ticket().equals(lease.ticketId()) && run.board().equals(board.id()));
+        if (matching) {
+          accounted.add(exchange);
+        }
+        if (!workers.isActive(new Key(board.id(), lease.ticketId()))) {
+          final boolean recorded = store.promptResponses().find(lease.ticketId(), exchange)
+              .isPresent();
+          if (!recorded && (!matching || !client.known(exchange))) {
+            log.error("Unresolved agent run {} on {} for {}. Check service receipts.",
+                exchange, board.id(), lease.ticketId());
+            ready = false;
+            continue;
+          }
+          final TicketMetadata ticket = store.metadata(lease.ticketId());
+          final TicketWorkCandidate candidate = new TicketWorkCandidate(board, store, ticket,
+              Tier.RECOVERY, Instant.MIN, lease.heartbeat());
+          ready &= workers.recover(candidate, lease);
+        }
+      }
+      for (final RunReceiptDbo run : pending) {
+        if (!board.id().equals(run.board()) || accounted.contains(run.id())) {
+          continue;
+        }
+        if (store.promptResponses().find(run.ticket(), run.id()).isPresent()) {
+          client.acknowledge(run.id());
+          accounted.add(run.id());
+        }
+      }
+    }
+    if (pending.stream().anyMatch(run -> !accounted.contains(run.id()))) {
+      log.error("Unmatched agent receipts. Restore board registration and ticket leases.");
+      return false;
+    }
+    return ready;
   }
 
   List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active)
