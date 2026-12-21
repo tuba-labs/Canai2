@@ -1,0 +1,9 @@
+ticketId: "CA-261221-UHML9W"
+id: "7323a2e8-52ff-3c07-a646-0362ea77ac86"
+source: "989d7736c5a928058179af706023ab812dec7e7d"
+inputs:
+  sourceBranch: "canai/CA-261221-UHML9W"
+  source: "989d7736c5a928058179af706023ab812dec7e7d"
+  targetBranch: "test"
+  target: "22b4f22f18cd4b125826eb5dad2a27aeb0bbf993"
+publicationIteration: 1
