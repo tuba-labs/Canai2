@@ -1,0 +1,10 @@
+ticketId: "CA-261220-786GXQ"
+id: "b5fd43c3-ce9c-4ac2-985c-976be33368ff"
+iteration: 1
+stage: "MERGE"
+exchange: "de1ec9fb-34a2-4d34-986e-c3c0e9cb65e9"
+interval:
+  startMs: 42200
+  endMs: 100303
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

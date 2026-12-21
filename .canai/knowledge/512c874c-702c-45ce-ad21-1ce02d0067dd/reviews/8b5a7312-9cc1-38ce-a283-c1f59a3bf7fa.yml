@@ -1,0 +1,19 @@
+id: "8b5a7312-9cc1-38ce-a283-c1f59a3bf7fa"
+sequence: 24
+ticket: "CA-261220-RG273K"
+proposal: !<create>
+  filename: "db2c55ef-ded5-32f4-8b60-19600f4b53e9.md"
+  categories:
+  - "workflow"
+  content: "YOLO tickets, attachments and execution exchanges remain outside synchronized\
+    \ board history. Human approval from Test deletes the local ticket and its execution\
+    \ files. Preserve only local ticket and prerequisite identifiers needed to satisfy\
+    \ dependencies. Keep requested outputs saved elsewhere. Never publish YOLO work\
+    \ through development reports, screenshots, video or blog announcements. Settings\
+    \ and execution authorization remain local to the board registration."
+origin:
+  ticketId: "CA-261220-RG273K"
+  exchange: "512c874c-702c-45ce-ad21-1ce02d0067dd"
+  source: "2f17b1c8cd5fa54fbacb9363841b82beedaa2054"
+summary: "Keep YOLO ticket history local and delete it on human acceptance."
+entryId: "e19d0e48-8155-368e-8563-2185d5d9a78a"

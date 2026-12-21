@@ -1,0 +1,10 @@
+ticketId: "CA-261221-8RGBTV"
+id: "574e6d75-1552-4ad1-b90e-33aa51d3f1e8"
+iteration: 1
+stage: "MERGE"
+exchange: "14d6fd7f-cb27-418e-a2bf-4f2c15e86e2e"
+interval:
+  startMs: 0
+  endMs: 4857
+  activity: "OTHER"
+  source: "UNREPORTED"

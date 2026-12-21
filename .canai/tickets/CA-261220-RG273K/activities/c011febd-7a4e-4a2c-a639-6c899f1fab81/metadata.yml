@@ -1,0 +1,10 @@
+ticketId: "CA-261220-RG273K"
+id: "c011febd-7a4e-4a2c-a639-6c899f1fab81"
+iteration: 1
+stage: "MERGE"
+exchange: "fd5bea7f-4a25-4152-ac5a-663853f654b4"
+interval:
+  startMs: 63765
+  endMs: 169458
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

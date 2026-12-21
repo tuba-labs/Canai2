@@ -1,0 +1,20 @@
+ticketId: "CA-261221-8RGBTV"
+id: "a8ba1f17-145c-4cd6-8d46-d057a4b243e9"
+successfullyCalled: true
+timestamp: "2026-12-21T00:44:25.8899068Z"
+tokenUse:
+  inputTokens: 6144050
+  cachedInputTokens: 6042401
+  outputTokens: 13850
+sessionId: "01a295ff-1feb-7b10-9cf9-b61790c55c92"
+timing:
+  elapsedMs: 1011303
+  testMs: 696059
+  commandMs: 25449
+  modelMs: 259184
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.78415240"

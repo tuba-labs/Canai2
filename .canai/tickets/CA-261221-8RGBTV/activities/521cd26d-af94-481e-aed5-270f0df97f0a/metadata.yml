@@ -1,0 +1,10 @@
+ticketId: "CA-261221-8RGBTV"
+id: "521cd26d-af94-481e-aed5-270f0df97f0a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a8ba1f17-145c-4cd6-8d46-d057a4b243e9"
+interval:
+  startMs: 222313
+  endMs: 222559
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

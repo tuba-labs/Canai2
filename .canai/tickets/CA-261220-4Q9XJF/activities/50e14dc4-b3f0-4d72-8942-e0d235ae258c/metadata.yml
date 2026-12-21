@@ -1,0 +1,10 @@
+ticketId: "CA-261220-4Q9XJF"
+id: "50e14dc4-b3f0-4d72-8942-e0d235ae258c"
+iteration: 1
+stage: "MERGE"
+exchange: "0ea24fbf-7a97-4dfb-a4a9-cf2d100b6fd4"
+interval:
+  startMs: 13361
+  endMs: 18708
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

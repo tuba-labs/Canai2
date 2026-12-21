@@ -1,0 +1,10 @@
+ticketId: "CA-261221-8RGBTV"
+id: "14d6fd7f-cb27-418e-a2bf-4f2c15e86e2e"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-21T00:44:33.4586712Z"
+contextRevision: "41f767581a576f94fd9a93a45bd1babfc78e55b8"

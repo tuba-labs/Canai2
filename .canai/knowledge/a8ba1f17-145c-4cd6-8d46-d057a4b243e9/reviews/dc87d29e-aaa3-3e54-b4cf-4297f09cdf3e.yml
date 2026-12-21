@@ -1,0 +1,20 @@
+id: "dc87d29e-aaa3-3e54-b4cf-4297f09cdf3e"
+sequence: 25
+ticket: "CA-261221-8RGBTV"
+proposal: !<create>
+  filename: "8aad1f18-d0f0-36d8-b448-0c3f4649c50f.md"
+  categories:
+  - "workflow"
+  content: "Each development report receives an AI rating based on user impact. Routine\
+    \ technical changes are Unexciting, minor features are Average, and major features\
+    \ or new assets are Exciting. Rate bug fixes by their impact. A destination receives\
+    \ blog announcements only when both the event and rating are selected. All levels\
+    \ are enabled by default, and older unrated reports count as Average. Clearing\
+    \ all levels mutes blog announcements without changing publication or private\
+    \ alerts."
+origin:
+  ticketId: "CA-261221-8RGBTV"
+  exchange: "a8ba1f17-145c-4cd6-8d46-d057a4b243e9"
+  source: "c45ec8b374d0a55ef2c78905537324f1713c7e7d"
+summary: "Filter blog announcements by event and excitement level per destination."
+entryId: "c3373bc5-eda1-34be-a877-2b52cf1a1ee1"
