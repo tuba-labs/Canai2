@@ -14,6 +14,7 @@ function index(panel) {
   const tab = tabs.find(link => link.dataset.tab === panel.dataset.settingsPanel);
   if (!tab || loaded.has(tab.dataset.tab)) return;
   loaded.add(tab.dataset.tab);
+  if (panel.isConnected && panel.querySelector("#prompt-type")) tab.search = location.search;
   for (const option of panel.querySelectorAll("option[data-search-activity]")) {
     const url = new URL(tab.href);
     url.searchParams.set("type", option.value);
