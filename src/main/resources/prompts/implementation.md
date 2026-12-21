@@ -19,6 +19,8 @@ Canai links this to the published revision for manual testing.
 Return durable findings in two arrays. Use empty arrays when none qualify.
 - `proposedProductKnowledge` — user-facing behaviour, rules and rationale needing human review
   (e.g. preserve board filters across refreshes for unattended monitoring). Binding only on approval.
+  Prefer a standalone fact in `content`. Use familiar shorthand only when unambiguous.
+  Use a longer reference only if shortening would obscure the rule, scope, exceptions or rationale.
 - `lessons` — reusable engineering practices or pitfalls (e.g. test stale refreshes with a
   controllable clock and finish the old request after a filter change). Canai publishes these
   automatically after the verified testing merge. Never recast a rejected product proposal as a Lesson.
@@ -29,6 +31,8 @@ Return durable findings in two arrays. Use empty arrays when none qualify.
   or edit catalogs directly.
 - Give each entry exactly one `category`, even on multi-category tickets. Use a nonblank name
   without commas. Prefer exact list_categories names. Keep existing categories unless misplaced.
+
+Canai inlines facts up to ${maxFactCharacters} Unicode code points (incl. spaces and punctuation).
 
 testingBranch: `${testingBranch}`
 ${fullTicket}
