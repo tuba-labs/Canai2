@@ -809,7 +809,7 @@ h1 {
 .lanes .running-heading { margin-bottom: .6rem; }
 .lanes > .board-running .running-heading h2 { margin-bottom: 0; }
 #whip-toggle[aria-pressed="true"] { background: var(--green); color: var(--surface); }
-[data-whip-mode], [data-whip-mode] * { cursor: url("./whip.svg") 3 29, crosshair; }
+[data-whip-mode], [data-whip-mode] * { cursor: url("./whip.svg") 22 2, crosshair; }
 [data-whip-mode] [data-board-card]:not(:has([data-whip])) { cursor: not-allowed; }
 [data-whip-mode] [data-board-card]:not(:has([data-whip])) * { cursor: not-allowed; }
 [data-whip-mode] .ticket-card:has([data-whip]):hover { border-color: var(--focus-ring); }

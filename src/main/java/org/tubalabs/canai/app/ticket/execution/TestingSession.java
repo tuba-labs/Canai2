@@ -69,7 +69,18 @@ record TestingSession(TicketMergePlan plan, BoardSettingsManager settings,
     final Optional<String> pending = git.pending(directory);
     final Checkout pinned = new Checkout(directory, branch, attempt.source().orElseThrow(),
         checkout.base(), pending);
-    final String source = git.publish(plan.board(), pinned, "Implement " + ticket.id().value());
+    final String source;
+    try {
+      source = git.publish(plan.board(), pinned, "Implement " + ticket.id().value());
+    } catch (final GitOperationException e) {
+      // Only a checkout still at its original base can safely start work from scratch.
+      if (e.failure() == GitFailure.NO_TICKET_COMMIT && saved.isEmpty() && pending.isEmpty()
+          && pinned.head().equals(checkout.base()) && checkout.head().equals(checkout.base())) {
+        return "NO_CHANGES Implement the ticket in this checkout, review your edits, "
+            + "then call refresh_testing again.";
+      }
+      throw e;
+    }
     final MergeRefs refs = new MergeRefs(branch, source, testing, target, Optional.empty());
     TicketMergePlan.checkBranches(branches, ticket, refs);
     final Checkout updated = new Checkout(directory, branch, source, checkout.base());
