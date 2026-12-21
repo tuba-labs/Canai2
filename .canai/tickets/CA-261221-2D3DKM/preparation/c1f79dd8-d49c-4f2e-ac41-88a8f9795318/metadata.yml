@@ -1,0 +1,13 @@
+ticketId: "CA-261221-2D3DKM"
+id: "c1f79dd8-d49c-4f2e-ac41-88a8f9795318"
+timing:
+  started: "2026-12-21T18:59:30.161492100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    MODEL_REQUEST: 3741
+    LAUNCH: 13
+    STARTUP: 1563
+    PROMPT: 73
+    INVOCATION: 2178
+    FIRST_INVOCATION: 2178

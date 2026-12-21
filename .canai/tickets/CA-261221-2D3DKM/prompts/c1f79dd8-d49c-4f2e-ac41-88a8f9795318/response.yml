@@ -1,0 +1,18 @@
+ticketId: "CA-261221-2D3DKM"
+id: "c1f79dd8-d49c-4f2e-ac41-88a8f9795318"
+successfullyCalled: true
+timestamp: "2026-12-21T18:59:34.8328106Z"
+tokenUse:
+  inputTokens: 4513
+  cachedInputTokens: 0
+  outputTokens: 8
+timing:
+  elapsedMs: 2422
+  testMs: 0
+  commandMs: 0
+  modelMs: 681
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00045530"
