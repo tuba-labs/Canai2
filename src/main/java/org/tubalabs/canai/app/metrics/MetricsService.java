@@ -25,21 +25,30 @@ public final class MetricsService {
   private final ResourceLeaseManager leases;
   private final Clock clock;
   private final NavigableMap<Long, MetricSample> history = new TreeMap<>();
+  private final RecentClients clients = new RecentClients();
 
   @Autowired
   MetricsService(MachineProbe machine, HarnessActivity activity, ResourceLeaseManager leases) {
     this(machine, activity, leases, Clock.systemUTC());
   }
 
-  void sample() {
+  MetricSample sample() {
     final MachineUsage usage = machine.read();
     final Occupancy occupancy = leases.occupancy();
     final long now = clock.millis();
-    append(new MetricSample(now, usage, activity.lastMinute(now), activity.running(), occupancy));
+    final MetricSample sample = new MetricSample(now, usage, activity.lastMinute(now),
+        activity.running(), occupancy);
+    append(sample);
+    return sample;
+  }
+
+  public synchronized void recordRequest(String ip) {
+    final long now = clock.millis();
+    clients.record(ip, now, now - RETENTION.toMillis());
   }
 
   private synchronized void append(MetricSample sample) {
-    expire(sample.timestamp());
+    expire(clock.millis());
     history.put(sample.timestamp(), sample);
     if (history.size() > LIMIT) {
       history.pollFirstEntry();
@@ -52,14 +61,17 @@ public final class MetricsService {
     expire(now);
     final NavigableMap<Long, MetricSample> updates = history.containsKey(after)
         ? history.tailMap(after, false) : history;
-    return new Snapshot(now, history.size(), List.copyOf(updates.values()));
+    return new Snapshot(now, history.size(), List.copyOf(updates.values()), clients.snapshot());
   }
 
   private void expire(long now) {
-    history.headMap(now - RETENTION.toMillis(), true).clear();
+    final long cutoff = now - RETENTION.toMillis();
+    clients.expire(cutoff, now);
+    history.headMap(cutoff, true).clear();
     history.tailMap(now, false).clear();
   }
 
-  public record Snapshot(long now, int size, List<MetricSample> samples) {
+  public record Snapshot(
+      long now, int size, List<MetricSample> samples, List<ClientActivity> clients) {
   }
 }

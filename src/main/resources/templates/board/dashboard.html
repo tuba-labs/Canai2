@@ -52,8 +52,17 @@
   </form>
   <p id="coverage"></p>
   <p id="status" role="status">Loading usage…</p>
+  <dl id="totals" hidden></dl>
+  <section id="resources" aria-labelledby="resource-title" hidden>
+    <div class="board-heading">
+      <h2 id="resource-title">Machine resources</h2>
+      <span>All boards and other applications · Only the period applies</span>
+    </div>
+    <div id="resource-plots"></div>
+    <div id="resource-activity"></div>
+    <p id="resource-coverage"></p>
+  </section>
   <div id="results" hidden>
-    <dl id="totals"></dl>
     <section id="charts">
       <div>
         <div class="board-heading"><h2>Token trend</h2><span id="scale"></span></div>

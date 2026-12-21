@@ -1,6 +1,7 @@
 import { charts, ranking } from "./dashboard-charts.js";
 import { dimensions, filters, pretty } from "./dashboard-filters.js";
 import { exportCsv } from "./dashboard-csv.js";
+import { resources } from "./dashboard-resources.js";
 
 const byId = id => document.getElementById(id);
 const form = byId("selection");
@@ -175,6 +176,8 @@ function display() {
   byId("snapshot").textContent = "Snapshot " + stamp(snapshot.at) + " UTC";
   byId("coverage").textContent = notes.join(" · ");
   const empty = !Object.keys(snapshot.groups).length;
+  resources(snapshot);
+  byId("totals").hidden = empty;
   byId("results").hidden = empty;
   byId("status").textContent = !empty ? "" : snapshot.incomplete ? "Usage data unavailable."
       : "No activity recorded for this selection. Try another period or refresh after work finishes. Skill measurements unavailable.";
@@ -201,6 +204,8 @@ async function refresh() {
   request = controller;
   byId("export").disabled = true;
   byId("results").hidden = true;
+  byId("resources").hidden = true;
+  byId("totals").hidden = true;
   byId("snapshot").textContent = "";
   byId("coverage").textContent = "";
   byId("status").textContent = "Loading usage…";

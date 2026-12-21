@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.tubalabs.canai.app.metrics.history.ResourceReport;
 import org.tubalabs.canai.app.usage.Dimensions;
 import org.tubalabs.canai.app.usage.UsageDbo;
 import org.tubalabs.canai.app.usage.UsageReport;
@@ -15,8 +16,9 @@ record DashboardSnapshot(long from, long to, long at, Long started, boolean inco
                          Map<String, Set<String>> choices, Metrics totals, Map<Long, Long> trend,
                          Set<Long> executions, Map<String, Map<String, Metrics>> groups,
                          Map<String, Long> tools, Map<String, Long> internal,
-                         Map<String, Long> skills, long toolFailures) {
-  static DashboardSnapshot of(long from, long to, long at, Long started, UsageReport report) {
+                         Map<String, Long> skills, long toolFailures, ResourceReport resources) {
+  static DashboardSnapshot of(long from, long to, long at, Long started, UsageReport report,
+      ResourceReport resources) {
     final Map<String, Map<String, Metrics>> groups = new LinkedHashMap<>();
     report.groups.forEach((name, rows) -> {
       final Map<String, Metrics> values = new LinkedHashMap<>();
@@ -26,7 +28,7 @@ record DashboardSnapshot(long from, long to, long at, Long started, boolean inco
     final UsageTotals total = report.totals;
     return new DashboardSnapshot(from, to, at, started, report.incomplete, report.choices,
         Metrics.of(total), report.trend, report.executions, groups, total.tools, total.internal,
-        total.skills, total.toolFailures);
+        total.skills, total.toolFailures, resources);
   }
 
   record Metrics(long attempts, long failed, long input, long cached, long output, long samples,

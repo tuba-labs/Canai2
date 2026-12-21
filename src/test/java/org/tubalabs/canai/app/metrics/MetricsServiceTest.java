@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.app.ai.HarnessActivity;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
+import org.tubalabs.canai.app.metrics.history.ResourceHistory;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 class MetricsServiceTest {
@@ -39,7 +40,8 @@ class MetricsServiceTest {
   @Test
   void samplesWithoutPageRequestsAndReturnsOnlyNewReadingsOnRefresh() {
     final ScheduledExecutorService timer = mock(ScheduledExecutorService.class);
-    final MetricsSampler sampler = new MetricsSampler(metrics, timer);
+    final ResourceHistory history = mock(ResourceHistory.class);
+    final MetricsSampler sampler = new MetricsSampler(metrics, history, timer);
     final ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
     sampler.start();
     verify(timer).scheduleAtFixedRate(task.capture(), eq(0L), eq(5L), eq(TimeUnit.SECONDS));
@@ -50,6 +52,7 @@ class MetricsServiceTest {
     now += 5000;
     task.getValue().run();
     final MetricsService.Snapshot first = metrics.snapshot(-1);
+    first.samples().forEach(sample -> verify(history).record(sample));
     assertThat(first.samples()).extracting(MetricSample::running).containsExactly(3, 2);
     assertThat(first.samples().getFirst()).isEqualTo(new MetricSample(10_000, machine.read(),
         Optional.of(tokens), 3, leases.occupancy()));
@@ -57,6 +60,44 @@ class MetricsServiceTest {
     assertThat(metrics.snapshot(now).samples()).isEmpty();
     sampler.stop();
     verify(timer).shutdownNow();
+  }
+
+  @Test
+  void reportsClientsOnIncrementalRefreshAndExpiresOnlyInactiveAddresses() {
+    metrics.sample();
+    final long cursor = now;
+    metrics.recordRequest("192.0.2.1");
+    now++;
+    metrics.recordRequest("2001:db8::1");
+    final MetricsService.Snapshot first = metrics.snapshot(cursor);
+    assertThat(first.samples()).isEmpty();
+    now++;
+    metrics.recordRequest("192.0.2.1");
+    assertThat(first.clients()).containsExactly(
+        new ClientActivity("2001:db8::1", 10_001, 10_001),
+        new ClientActivity("192.0.2.1", 10_000, 10_000));
+    assertThat(metrics.snapshot(cursor).clients()).containsExactly(
+        new ClientActivity("192.0.2.1", 10_000, 10_002),
+        new ClientActivity("2001:db8::1", 10_001, 10_001));
+    now = 10_001 + Duration.ofHours(6).toMillis();
+    assertThat(metrics.snapshot(cursor).clients())
+        .containsExactly(new ClientActivity("192.0.2.1", 10_000, 10_002));
+    now++;
+    metrics.recordRequest("192.0.2.1");
+    assertThat(metrics.snapshot(cursor).clients())
+        .containsExactly(new ClientActivity("192.0.2.1", now, now));
+  }
+
+  @Test
+  void limitsClientHistoryByLeastRecentRequest() {
+    for (int i = 0; i < 1024; i++) {
+      metrics.recordRequest("2001:db8::" + i);
+    }
+    metrics.recordRequest("2001:db8::0");
+    metrics.recordRequest("192.0.2.1");
+    assertThat(metrics.snapshot(-1).clients()).hasSize(1024)
+        .extracting(ClientActivity::ip).startsWith("192.0.2.1", "2001:db8::0")
+        .doesNotContain("2001:db8::1");
   }
 
   @Test

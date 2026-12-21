@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,6 +68,22 @@ class BoardConnectionTest {
   }
 
   @Test
+  void metricsShowRequestAddressesAcrossTheAppWithoutTrustingForwardedHeaders(
+      @Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get("/app.css").header("X-Forwarded-For", "192.0.2.10").with(request -> {
+      request.setRemoteAddr("2001:db8::1");
+      return request;
+    })).andExpect(status().isOk());
+    mvc.perform(get("/metrics/samples")).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.clients[0].ip").value("127.0.0.1"))
+        .andExpect(jsonPath("$.clients[1].ip").value("2001:db8::1"))
+        .andExpect(jsonPath("$.clients[1].firstActive").isNumber())
+        .andExpect(jsonPath("$.clients[1].lastActive").isNumber())
+        .andExpect(jsonPath("$.clients[?(@.ip == '192.0.2.10')]").isEmpty());
+  }
+
+  @Test
   void connectsTheFirstBoardAndShowsNavigation(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards) throws Exception {
     when(startup.ready()).thenReturn(true);
@@ -98,7 +115,8 @@ class BoardConnectionTest {
         .andReturn().getResponse().getContentAsString();
     assertThat(metrics).contains("Machine-wide CPU", "data-url=\"/metrics/samples\"",
         "value=\"60\" selected", "src=\"/metrics.js\"")
-        .containsSubsequence("5 minutes", "15 minutes", "1 hour", "6 hours");
+        .containsSubsequence("5 minutes", "15 minutes", "1 hour", "6 hours",
+            "IP address", "First active", "Last active");
     mvc.perform(get("/metrics/samples")).andExpect(status().isOk())
         .andExpect(jsonPath("$.samples[0].timestamp").isNumber())
         .andExpect(jsonPath("$.samples[0].leases.occupied").value(0))
