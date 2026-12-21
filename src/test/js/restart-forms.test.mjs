@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { promisify } from "node:util";
+
+const browser = process.env.CHROME_BIN || [
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "/usr/bin/google-chrome", "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+].find(existsSync);
+const page = "/r/fixture/?filter=open";
+const endpoint = "/r/fixture/tickets/todo-actions";
+
+function fixture(posts) {
+  const html = readFileSync(new URL("restart-forms.html", import.meta.url));
+  return createServer(async (request, response) => {
+    const url = request.url;
+    if (request.method === "POST") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      posts.push({ url, data: new URLSearchParams(body), guard: request.headers["x-canai-form"] });
+      if (url === "/conflict") {
+        response.writeHead(409).end('<p role="alert">The ticket changed.</p>');
+      } else {
+        response.writeHead(200, { "X-Canai-Location": page }).end();
+      }
+    } else if (url === page) {
+      response.writeHead(200, { "Content-Type": "text/html" }).end(html);
+    } else if (url === "/status" || url === "/session") {
+      response.writeHead(200, { "X-Canai-Token": "renewed" }).end(JSON.stringify({
+        status: { phase: "NORMAL", instance: "fixture" }, heading: "", detail: ""
+      }));
+    } else if (/^\/[a-z-]+\.js$/.test(url)) {
+      const file = new URL("../../main/resources/static" + url, import.meta.url);
+      response.writeHead(200, { "Content-Type": "text/javascript" }).end(readFileSync(file));
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+}
+
+test("guarded browser submissions preserve To do selections, overrides and page fallbacks", {
+  skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge"
+}, async t => {
+  const posts = [];
+  const server = fixture(posts).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const profile = mkdtempSync(join(tmpdir(), "canai-forms-"));
+  t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
+  const { stdout } = await promisify(execFile)(browser, [
+    "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
+    "--user-data-dir=" + profile, "--dump-dom", "--virtual-time-budget=5000",
+    "http://127.0.0.1:" + server.address().port + page
+  ], { windowsHide: true, timeout: 30000 });
+
+  assert.deepEqual(posts.map(post => post.url),
+    [endpoint, endpoint, endpoint, "/override", page, page, "/conflict"]);
+  const actions = ["READY", "UNREADY", "DELETE"];
+  for (const [index, action] of actions.entries()) {
+    const { data, guard } = posts[index];
+    assert.equal(guard, "1");
+    assert.equal(data.get("ticketToken"), "renewed");
+    assert.deepEqual(data.getAll("action"), [action]);
+    assert.deepEqual(data.getAll("selected"), ["CA-261221-AAAAAA:2", "CA-261221-CCCCCC:7"]);
+  }
+  assert.match(stdout, /data-submit-error[^>]*>The ticket changed\.<\/p>/);
+  assert.doesNotMatch(stdout, /Check your entries and try again/);
+});
