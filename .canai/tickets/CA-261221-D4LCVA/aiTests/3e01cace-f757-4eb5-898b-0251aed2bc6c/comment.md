@@ -1,0 +1,2 @@
+Edited instructions at an unchanged knowledge revision, a selected fact, a Lesson body with unchanged summary and an unrelated product.
+Observed: Each selected edit refreshed the next request. Unchanged follow-ups and unrelated edits did not repeat guidance.

@@ -1,0 +1,20 @@
+id: "59794605-80f1-319e-85b0-b2fc3ec45a87"
+sequence: 49
+ticket: "CA-261221-D4LCVA"
+proposal: !<create>
+  filename: "4302ee2a-864d-348a-b9e7-34518682f7f1.md"
+  categories:
+  - "workflow"
+  content: "Investigation expertise is an optional selection of existing board categories.\
+    \ An empty selection starts a general investigation. Apply changes on the next\
+    \ question while preserving the conversation and its read-only constraints. Consulting\
+    \ additional relevant knowledge must leave the selection unchanged. Ticket proposals\
+    \ receive independently reviewed categories because the perspective requested\
+    \ for a discussion may differ from the work each ticket requires."
+origin:
+  ticketId: "CA-261221-D4LCVA"
+  exchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+summary: "Keep investigation expertise under user control and separate from ticket\
+  \ categorization."
+entryId: "b62b610f-dd0e-356a-8c45-6fa48370b265"

@@ -1,0 +1,20 @@
+ticketId: "CA-261221-D4LCVA"
+id: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+successfullyCalled: true
+timestamp: "2026-12-21T16:34:47.0754178Z"
+tokenUse:
+  inputTokens: 18810211
+  cachedInputTokens: 18595906
+  outputTokens: 35841
+sessionId: "01a2995e-31b0-7652-9e74-de9568d33951"
+timing:
+  elapsedMs: 1470269
+  testMs: 305116
+  commandMs: 22987
+  modelMs: 1066466
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "10.58644240"

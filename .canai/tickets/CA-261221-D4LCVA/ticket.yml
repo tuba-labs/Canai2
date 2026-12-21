@@ -1,9 +1,8 @@
 id: "CA-261221-D4LCVA"
-version: 3
+version: 5
 title: "Let users choose the investigator’s expertise through knowledge categories"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -16,6 +15,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-21T16:10:05.84537Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

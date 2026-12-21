@@ -1,0 +1,1 @@
+The selection survives follow-up questions, page reloads, reopening the investigation and context compaction. Existing investigations without a saved selection remain usable.

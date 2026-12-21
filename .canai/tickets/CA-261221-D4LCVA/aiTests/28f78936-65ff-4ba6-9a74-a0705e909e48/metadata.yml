@@ -1,0 +1,8 @@
+ticketId: "CA-261221-D4LCVA"
+id: "28f78936-65ff-4ba6-9a74-a0705e909e48"
+goalId: "cfd71aa2-7d47-4930-9afe-e2c4361764bf"
+implementation:
+  exchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+created: "2026-12-21T16:10:16.6074436Z"
+verdict: "PASSED"

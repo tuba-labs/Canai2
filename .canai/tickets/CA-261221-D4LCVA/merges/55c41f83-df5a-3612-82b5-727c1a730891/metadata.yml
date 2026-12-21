@@ -1,0 +1,15 @@
+ticketId: "CA-261221-D4LCVA"
+id: "55c41f83-df5a-3612-82b5-727c1a730891"
+source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+inputs:
+  sourceBranch: "canai/CA-261221-D4LCVA"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+  targetBranch: "test"
+  target: "601ee6fd8ef4025b97001dc2fc6792bd3c19b4ca"
+verified: "7a0ac0aa91d0ffabfdc7927cdcd6ad3abdf8d1b2"
+knowledgeExchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+reportExchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+implementation:
+  exchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+publicationIteration: 1

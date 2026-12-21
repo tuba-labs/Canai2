@@ -1,0 +1,2 @@
+Sent an empty selection on a populated board and captured the first and subsequent general requests in InvestigationControllerTest.
+Observed: General chat received the normal investigation prompt without the category catalog, selected instructions or knowledge blocks.

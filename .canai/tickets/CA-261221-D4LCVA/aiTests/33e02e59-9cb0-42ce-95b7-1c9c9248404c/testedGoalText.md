@@ -1,0 +1,1 @@
+Selecting multiple categories combines their applicable guidance without duplicate entries and preserves the precedence of human instructions, approved Product knowledge and read-only investigation constraints.

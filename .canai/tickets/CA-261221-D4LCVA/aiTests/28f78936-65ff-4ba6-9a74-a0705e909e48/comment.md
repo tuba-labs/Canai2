@@ -1,0 +1,2 @@
+Ran controller scenarios with selected and unrelated instructions, products and Lessons using fixture engines with and without MCP.
+Observed: The requests contained selected instructions, facts and applicable reference IDs or inline content. Unrelated guidance was absent.

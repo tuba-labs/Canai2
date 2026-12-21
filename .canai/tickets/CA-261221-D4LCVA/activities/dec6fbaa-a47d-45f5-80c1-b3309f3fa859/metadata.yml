@@ -1,0 +1,10 @@
+ticketId: "CA-261221-D4LCVA"
+id: "dec6fbaa-a47d-45f5-80c1-b3309f3fa859"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+interval:
+  startMs: 370547
+  endMs: 717261
+  activity: "CODING"
+  source: "REPORTED"

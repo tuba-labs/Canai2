@@ -1,0 +1,16 @@
+entryId: "0aaedb23-fd8e-382a-b617-501c88dde34b"
+summary: "Invalidate resumed conversation guidance using selected content and reference\
+  \ revisions."
+content: "Category instruction edits can leave the board knowledge revision unchanged.\
+  \ Compare the resolved selection, rendered instructions, facts and selected reference\
+  \ revisions when deciding whether a resumed conversation can reuse guidance. Test\
+  \ instruction-only edits, reference body edits with unchanged summaries and unrelated\
+  \ catalog changes separately. Restore guidance after compaction or uncertain delivery,\
+  \ and explicitly retire earlier guidance when the selection is cleared."
+categories:
+- "prompts"
+origin:
+  ticketId: "CA-261221-D4LCVA"
+  exchange: "7dfa4375-7628-4462-b280-9ac9e88fe69c"
+  source: "5d5b1d852c7f28d09ae8c3eb5a8cd8d8abdb4679"
+revision: "7dfa4375-7628-4462-b280-9ac9e88fe69c"

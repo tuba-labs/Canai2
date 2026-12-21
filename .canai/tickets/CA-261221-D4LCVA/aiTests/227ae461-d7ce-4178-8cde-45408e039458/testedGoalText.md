@@ -1,0 +1,1 @@
+The investigator can still consult additional relevant board knowledge without silently modifying the selected categories.

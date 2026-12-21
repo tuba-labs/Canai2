@@ -1,0 +1,2 @@
+Submitted UI, ui and Writing together and checked the generated request, override and harness access.
+Observed: Each applicable entry appeared once. The request combined categories without priority, retained human and approved product precedence, marked Lessons advisory and used read-only access.

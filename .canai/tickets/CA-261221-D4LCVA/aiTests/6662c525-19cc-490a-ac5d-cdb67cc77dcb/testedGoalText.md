@@ -1,0 +1,1 @@
+An investigation with no selected categories retains the existing general-purpose behaviour without automatically injecting the board’s category catalog or category-specific guidance.
