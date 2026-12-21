@@ -68,6 +68,9 @@
           <input type="hidden" name="ticketToken" th:value="${ticketToken}">
           <p aria-live="polite">0 selected</p>
           <button type="submit" title="Review and approve goals on checked tickets" disabled>Approve</button>
+          <button type="submit" value="statistics" disabled
+                  th:formaction="@{/r/{id}/tickets/statistics(id=${board.id})}"
+                  title="View token usage, time and estimated cost for checked tickets">Statistics</button>
         </form>
       </details>
     </div>

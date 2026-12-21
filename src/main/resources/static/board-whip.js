@@ -1,3 +1,5 @@
+import { strike } from "./whip-strike.js";
+
 function playWhip() {
   if (!document.querySelector("#sound-settings[data-enabled]")) return;
   const file = Math.random() < .5 ? "whip-snap.mp3" : "whip-crack.mp3";
@@ -61,6 +63,7 @@ export function setupWhip(board) {
     anchor(card, bubble);
     open.set(ticket, { bubble, timer: setTimeout(close, 5000) });
     playWhip();
+    strike(bubble);
   }
 
   board.addEventListener("click", event => {

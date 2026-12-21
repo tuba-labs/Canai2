@@ -26,11 +26,21 @@ function approval(checks, mutate) {
   setupTestApproval(board, mutate);
   const elements = Object.assign(checks, { ticketToken: { value: "token" } });
   const form = { id: "approve-tests", action: "/approve", elements };
-  const submit = () => board.submit({ target: form, preventDefault() {} });
+  const submit = (event = {}) => board.submit({ target: form, preventDefault() {}, ...event });
   const click = value => dialog.clickHandler({ target: { closest: () => buttons.find(b => b.value === value) } });
   return { submit, click, dialog, status, progress, issues,
     visible: () => buttons.filter(b => !b.hidden).map(b => b.value) };
 }
+
+test("statistics submits to its own action without opening approval", () => {
+  const view = approval([ticket("first:1", 2)], () => assert.fail("unexpected approval"));
+  let stopped = false;
+  view.submit({ submitter: { value: "statistics" },
+    preventDefault() { assert.fail("statistics blocked"); },
+    stopPropagation() { stopped = true; } });
+  assert.ok(stopped);
+  assert.ok(!view.dialog.open);
+});
 
 test("empty, complete and cancelled selections send no approval", async () => {
   const checks = [];

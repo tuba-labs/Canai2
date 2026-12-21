@@ -45,6 +45,11 @@ export function setupTestApproval(board, mutate) {
   board.addEventListener("submit", event => {
     const form = event.target;
     if (form.id !== "approve-tests" || event.defaultPrevented) return;
+    if (event.submitter?.value === "statistics") {
+      // Let the browser display the report. The window's save handler expects a redirect.
+      event.stopPropagation();
+      return;
+    }
     event.preventDefault();
     if (dialog.open) return;
     const checked = Array.from(form.elements).filter(box =>
