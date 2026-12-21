@@ -96,11 +96,12 @@ async function observe() {
       method: "POST", body: new URLSearchParams({ticketToken: ""}),
       headers: {"X-Canai-Form": "1"}
     });
-    const chat = create.headers.get("X-Canai-Location");
-    if (!chat) throw new Error("Cannot create investigation: " + create.status);
+    if (!create.headers.has("X-Canai-Location")) throw new Error("Cannot open investigation draft");
+    // New drafts have no event stream until saved. Watch the same persisted chat across owners.
+    const chat = ${JSON.stringify(process.env.CANAI_FIXTURE_CHAT)};
     window.snapshots = 0;
     const { watchInvestigation } = await import("/investigation-events.js");
-    window.probe = watchInvestigation("fixture", chat.split("/").at(-1), type => {
+    window.probe = watchInvestigation("fixture", chat, type => {
       if (type === "conversation") window.snapshots++;
     });
     const send = window.fetch;

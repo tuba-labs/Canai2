@@ -31,26 +31,24 @@ class ReportSchedule {
 
   @Scheduled(fixedDelay = 5000)
   void publish() throws IOException {
-    final Optional<Permit> scan = admission.background();
+    final Optional<Permit> scan = admission.delivery();
     if (scan.isEmpty()) {
       return;
     }
     try (final Permit permit = scan.orElseThrow()) {
       for (final BoardBaseDbo board : boards.list()) {
-        schedule(board.id(), () -> reports.deliver(board));
-        schedule("youtube/" + board.id(), () -> videos.deliver(board));
+        schedule(board.id(), admission.delivery(), () -> reports.deliver(board));
+        schedule("youtube/" + board.id(), admission.background(), () -> videos.deliver(board));
       }
     }
   }
 
-  private void schedule(String key, Delivery delivery) {
-    if (retry.getOrDefault(key, Instant.MIN).isBefore(Instant.now())) {
-      admission.background().ifPresent(task -> start(key, task, delivery));
+  private void schedule(String key, Optional<Permit> reservation, Delivery delivery) {
+    if (reservation.isEmpty()) {
+      return;
     }
-  }
-
-  private void start(String key, Permit task, Delivery delivery) {
-    if (!running.add(key)) {
+    final Permit task = reservation.orElseThrow();
+    if (!retry.getOrDefault(key, Instant.MIN).isBefore(Instant.now()) || !running.add(key)) {
       task.close();
       return;
     }

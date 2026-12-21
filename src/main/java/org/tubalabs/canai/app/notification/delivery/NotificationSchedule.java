@@ -31,7 +31,7 @@ final class NotificationSchedule {
 
   @Scheduled(fixedDelay = 5000)
   void poll() {
-    admission.background().ifPresent(this::start);
+    admission.delivery().ifPresent(this::start);
   }
 
   private void start(Permit permit) {
@@ -71,13 +71,13 @@ final class NotificationSchedule {
     try (final ExecutorService workers = Executors.newFixedThreadPool(8,
         Thread.ofVirtual().factory())) {
       for (final DeliveryDbo row : first.values()) {
-        workers.execute(() -> {
-          try {
+        workers.execute(() -> admission.delivery().ifPresent(permit -> {
+          try (permit) {
             delivery.advance(row, now);
           } catch (final IOException | RuntimeException failure) {
             problems.storage("", true);
           }
-        });
+        }));
       }
     }
   }

@@ -20,6 +20,21 @@ managed processes. Stop once before upgrading a running single-port launcher or
 changing the public port. An occupied public port without a matching receipt blocks launch.
 Standalone starts take the same runtime lock and need no proxy.
 
+## Choosing what finishes before restart
+
+Choose **Board settings → Scheduling → Restart behaviour** and save the settings.
+The launcher checks each board when preparation starts.
+
+* **Drain current work** is the default. Running workers finish. Queued tickets and
+  any subsequent workflow steps wait for the replacement.
+* **Drain all work** also processes the existing queue, including automatic next steps
+  and Ready tickets whose prerequisites become verified during the drain. Normal
+  priorities, worker limits and the app-wide pause still apply.
+
+New submissions wait for the replacement. Canai does not wait for answers, manual tests
+or recovery of blocked work. Blog publishing and notification delivery, including
+**Send test**, continue until the final handover.
+
 ## Handover and recovery
 
 * The browser and independent local MCP clients use `http://127.0.0.1:8081` by default.
@@ -29,10 +44,12 @@ Standalone starts take the same runtime lock and need no proxy.
   through the client environment. A handover copies unexpired read-only verifiers in
   memory and preserves the original expiry. Managed agents keep their own JVM address.
 * The launcher serializes deployments, checks release compatibility, builds a private
-  JAR and matches HTTP identity with Spring readiness over local JMX. It pauses new
-  workers, waits for admitted work, then checks Git again. Later builds still use the
-  old public instance. The final cutoff waits for remaining requests, including reads
-  that can open board storage, before saving drafts and releasing `runtime.lock`.
+  JAR and matches HTTP identity with Spring readiness over local JMX. It waits for all
+  boards to finish their selected work, then checks Git again. Later builds still use
+  the old public instance. At handover, Canai stops new submissions and deliveries.
+  It waits for publishing and delivery attempts to record their outcomes and for
+  remaining requests, including reads that can open board storage, to finish before
+  saving drafts and releasing `runtime.lock`.
 * The standby acquires ownership, invalidates caches and stays closed to work.
   The launcher uses [Caddy's configuration API](https://caddyserver.com/docs/api)
   to switch routes and checks the new public instance ID before opening admission.

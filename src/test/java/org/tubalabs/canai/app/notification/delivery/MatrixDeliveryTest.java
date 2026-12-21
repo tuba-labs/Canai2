@@ -2,6 +2,12 @@ package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 
 import java.io.IOException;
 import java.net.URI;
@@ -10,14 +16,22 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.NotificationEvents;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -68,12 +82,74 @@ class MatrixDeliveryTest {
   }
 
   private DeliveryDbo queue(int revision) throws IOException {
+    enqueue(revision);
+    return deliveries.pending().iterator().next();
+  }
+
+  private void enqueue(int revision) throws IOException {
     final Notification message = new Notification(revision == 1 ? Event.PUBLICATION : Event.APPROVAL,
         "Story", "Published", "Public", Optional.of(URI.create("https://example.org")),
         Optional.empty());
     new NotificationQueue(settings, deliveries).publish("team", "story",
         Optional.of(new TicketId("CA-261220-ABC234")), revision, List.of(message));
-    return deliveries.pending().iterator().next();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void sendsDuringPreparationAndWaitsForMatrixTestReceiptBeforeHandover(boolean drainAll)
+      throws Exception {
+    bind(create("BOT"), ROOM);
+    final RestartAdmission admission = new RestartAdmission();
+    admission.beginPreparation();
+    if (drainAll) {
+      admission.drainQueue();
+    }
+    final CountDownLatch release = new CountDownLatch(1);
+    final CountDownLatch publication = new CountDownLatch(1);
+    final CountDownLatch test = new CountDownLatch(1);
+    final NotificationDelivery held = spy(delivery);
+    doAnswer(call -> {
+      final DeliveryDbo row = call.getArgument(0);
+      if (row.message().event() == Event.TEST) {
+        test.countDown();
+        release.await(10, TimeUnit.SECONDS);
+        return call.callRealMethod();
+      }
+      call.callRealMethod();
+      publication.countDown();
+      return null;
+    }).when(held).advance(any(), anyLong());
+    final NotificationSchedule scheduler = new NotificationSchedule(admission,
+        mock(BoardBaseService.class), mock(NotificationEvents.class), deliveries, held,
+        new NotificationProblems(deliveries, settings));
+    enqueue(1);
+    new NotificationQueue(settings, deliveries).test("team", NEWS.id(),
+        settings.list("team").getFirst().revision());
+    final FutureTask<Void> seal = new FutureTask<>(() -> {
+      admission.seal();
+      return null;
+    });
+    try {
+      scheduler.poll();
+      assertThat(test.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(publication.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(fixture.calls).hasSize(1);
+      admission.awaitPrepared();
+      admission.request();
+      final Thread waiter = Thread.startVirtualThread(seal);
+      await().until(() -> seal.isDone() || waiter.getState() == Thread.State.WAITING);
+      assertThat(seal.isDone()).isFalse();
+    } finally {
+      release.countDown();
+    }
+    seal.get(5, TimeUnit.SECONDS);
+    restart();
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(deliveries.test("team", NEWS.id()).orElseThrow().remoteId()).contains("$event2");
+    assertThat(fixture.calls.getLast().body()).contains("Canai test notification");
+    enqueue(1);
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(fixture.calls).hasSize(2);
   }
 
   @Test

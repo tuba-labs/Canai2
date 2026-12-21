@@ -43,7 +43,7 @@ final class ProblemSchedule {
 
   @Scheduled(fixedDelay = 60000)
   void poll() {
-    admission.background().ifPresent(this::start);
+    admission.delivery().ifPresent(this::start);
   }
 
   private void start(Permit permit) {

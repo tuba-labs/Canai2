@@ -177,6 +177,26 @@
     </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
       <h2 id="scheduling-title" th:if="${boardOverrides}">Scheduling</h2>
+      <div class="settings-row" th:if="${boardOverrides}"
+           th:with="invalid=${#fields.hasErrors('restartBehaviour')}">
+        <label class="settings-label" for="restartBehaviour">Restart behaviour</label>
+        <div class="settings-control">
+          <select th:field="*{restartBehaviour}" required
+                  th:attr="aria-invalid=${invalid ? 'true' : null},
+                           aria-describedby=${invalid ? 'restart-error restart-help' : 'restart-help'}">
+            <option value="DRAIN_CURRENT">Drain current work</option>
+            <option value="DRAIN_ALL">Drain all work</option>
+          </select>
+          <p class="settings-note field-error" id="restart-error" th:if="${invalid}">
+            Choose a restart behaviour from the list.
+          </p>
+          <p class="settings-note" id="restart-help">
+            Drain current work lets running workers finish. Drain all work also runs the existing
+            queue and automatic next steps until they finish or need input.
+            New work waits until after restart.
+          </p>
+        </div>
+      </div>
       <th:block th:unless="${boardOverrides}"
                 th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
                          readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},

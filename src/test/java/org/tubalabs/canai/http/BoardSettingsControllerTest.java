@@ -73,6 +73,7 @@ import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.board.RunningPlacement;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -290,6 +291,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Testing branch"))))
         .andExpect(content().string(not(containsString("Codex MCP"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
+        .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(not(containsString("publishBlog"))))
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
@@ -358,6 +360,10 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Testing branch")))
         .andExpect(content().string(containsString("Deployment branch")))
         .andExpect(content().string(containsString("name=\"runningPlacement\"")))
+        .andExpect(content().string(containsString("name=\"restartBehaviour\"")))
+        .andExpect(content().string(containsString(
+            "value=\"DRAIN_CURRENT\" selected=\"selected\">Drain current work</option>")))
+        .andExpect(content().string(containsString(">Drain all work</option>")))
         .andExpect(content().string(containsString(
             "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
         .andExpect(content().string(containsString(">Firstcolumn</option>")))
@@ -395,6 +401,7 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("restartBehaviour", "DRAIN_ALL")
             .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
             .param("skipDesignByDefault", "true")
@@ -424,6 +431,7 @@ class BoardSettingsControllerTest {
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .restartBehaviour(RestartBehaviour.DRAIN_ALL)
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
@@ -443,6 +451,8 @@ class BoardSettingsControllerTest {
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
+        .andExpect(content().string(containsString(
+            "value=\"DRAIN_ALL\" selected=\"selected\">Drain all work</option>")))
         .andExpect(content().string(
             containsString("name=\"markReadyByDefault\" value=\"true\" checked")))
         .andExpect(content().string(
@@ -471,6 +481,9 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("maxFactCharacters", "1.5"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Enter a positive whole number.")));
+    mvc.perform(submit(boardPage, BOARD_SETTINGS).param("restartBehaviour", "UNKNOWN"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Choose a restart behaviour from the list.")));
     mvc.perform(submit(boardPage, BOARD_SETTINGS).param("runningPlacement", "UNKNOWN"))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Choose a Running placement from the list.")));

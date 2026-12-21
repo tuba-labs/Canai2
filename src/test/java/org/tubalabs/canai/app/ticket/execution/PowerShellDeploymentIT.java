@@ -33,6 +33,7 @@ import org.springframework.context.PayloadApplicationEvent;
 import org.tubalabs.canai.CanaiApplication;
 import org.tubalabs.canai.app.restart.DeploymentLifecycle;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
 
 @Tag("manual-integration")
 @EnabledOnOs(OS.WINDOWS)
@@ -46,7 +47,12 @@ class PowerShellDeploymentIT {
     final ProcessBuilder launch = new ProcessBuilder("powershell.exe", "-NoProfile",
         "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
         "src/test/powershell/deployment-drain.ps1", directory.toString());
-    launch.environment().put("CANAI_RUNTIME_DIR", directory.resolve("runtime").toString());
+    final Path runtime = directory.resolve("runtime");
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/fixture/checkout"));
+    final InvestigationStore investigations = new InvestigationStore(checkout);
+    launch.environment().put("CANAI_FIXTURE_CHAT",
+        investigations.create("Recovery").id().toString());
+    launch.environment().put("CANAI_RUNTIME_DIR", runtime.toString());
     launch.environment().put("CANAI_ENGINE_ENABLED", "false");
     launch.environment().put("JAVA_HOME", System.getProperty("java.home"));
     final Process process = launch.redirectErrorStream(true).redirectOutput(log.toFile()).start();
