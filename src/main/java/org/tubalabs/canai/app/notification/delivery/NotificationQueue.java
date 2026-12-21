@@ -39,17 +39,22 @@ public final class NotificationQueue {
 
   public void standalone(String board, View view, String source, Notification message)
       throws IOException {
+    standalone(board, view, source, Optional.empty(), message);
+  }
+
+  public void standalone(String board, View view, String source, Optional<TicketId> ticket,
+      Notification message) throws IOException {
     if (view.destination().enabled() && view.destination().events().includes(message)) {
-      publish(board, view, source, Optional.empty(), 0, message);
+      publish(board, view, source, ticket, 0, message);
     }
   }
 
-  private void publish(String board, View view, String source, Optional<TicketId> article,
+  private void publish(String board, View view, String source, Optional<TicketId> ticket,
       int revision, Notification message) throws IOException {
     final String key = String.join("/", board, source, Integer.toString(revision),
         view.destination().id().toString());
     enqueue(board, view, UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)),
-        article, revision, message);
+        ticket, revision, message);
   }
 
   public void test(String board, UUID destination, UUID revision) throws IOException {
@@ -62,11 +67,14 @@ public final class NotificationQueue {
             "This destination can receive notifications.", Optional.empty(), Optional.empty()));
   }
 
-  private void enqueue(String board, View view, UUID id, Optional<TicketId> article,
+  private void enqueue(String board, View view, UUID id, Optional<TicketId> ticket,
       int revision, Notification message) throws IOException {
     final DeliveryDbo row = DeliveryDbo.builder().id(id).board(board)
         .destination(view.destination().id()).route(view.route()).configuration(view.revision())
-        .article(article).revision(revision).message(message).created(System.currentTimeMillis())
+        .channel(Optional.of(view.destination().provider() + " · " + view.destination().name()))
+        .article(revision > 0 ? ticket : Optional.empty())
+        .alertTicket(revision == 0 ? ticket : Optional.empty())
+        .revision(revision).message(message).created(System.currentTimeMillis())
         .state(State.PENDING).parent(Optional.empty()).remoteId(Optional.empty())
         .issue(Optional.empty()).feedback(Optional.empty()).advice(Optional.empty()).build();
     if (deliveries.enqueue(row)) {

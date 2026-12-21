@@ -122,6 +122,10 @@ class SlackDeliveryTest {
       }
       fixture.runJobs();
       assertThat(fixture.deliveries.pending()).isEmpty();
+      final DeliveryHistory history = new DeliveryHistory(fixture.deliveries);
+      assertThat(history.history("team", TICKET)).extracting(row -> row.message().event())
+          .containsExactlyInAnyOrder(Event.HOOK_FAILURE, Event.PUBLICATION, Event.APPROVAL);
+      assertThat(history.history("other", TICKET)).isEmpty();
     }
   }
 
@@ -152,6 +156,15 @@ class SlackDeliveryTest {
     restart();
     advance(2);
     assertThat(deliveries.pending()).isEmpty();
+    restart();
+    final DeliveryHistory history = new DeliveryHistory(deliveries);
+    assertThat(history.history("team", TICKET)).hasSize(2)
+        .filteredOn(row -> row.revision() == 2).singleElement().satisfies(row -> {
+          assertThat(row.channel()).isEqualTo("Slack · News");
+          assertThat(row.state()).isEqualTo("Delivered");
+          assertThat(row.leadId()).contains("CNEWS:2.000200");
+          assertThat(row.remoteId()).contains("CNEWS:3.000300");
+        });
   }
 
   @Test

@@ -169,6 +169,7 @@ class ReportDelivery {
       PublicationDbo next, ReportEntryDbo entry, URI url) throws IOException {
     final Optional<PublicationDbo> previous = catalog.stream()
         .filter(row -> row.ticket().equals(next.ticket())).findFirst();
+    journal.receipts().record(previous, next, url);
     if (previous.filter(row -> row.revision() == next.revision()).isPresent()) {
       journal.confirm(next);
       journal.clearAttempt();

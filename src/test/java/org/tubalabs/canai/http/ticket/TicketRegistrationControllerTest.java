@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -62,6 +63,10 @@ import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
+import org.tubalabs.canai.app.notification.delivery.DeliveryHistory;
+import org.tubalabs.canai.app.report.BlogLocation;
+import org.tubalabs.canai.app.report.BlogReceiptDbo;
+import org.tubalabs.canai.app.report.ReportSnapshot;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
@@ -136,6 +141,7 @@ import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.MergeRefs;
+import org.tubalabs.canai.integration.notification.Notification;
 
 @Tag("automated-integration")
 @SpringBootTest
@@ -167,6 +173,9 @@ class TicketRegistrationControllerTest {
 
   @MockitoBean
   TicketWorkerActivity workers;
+
+  @MockitoBean
+  DeliveryHistory deliveries;
 
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
@@ -1812,6 +1821,47 @@ class TicketRegistrationControllerTest {
     assertThat(page).containsSubsequence("Automatic checkout refresh to bbbbbbbbbbbb started",
         "failed with conflicting changes", "Manual checkout refresh to cccccccccccc started",
         "succeeded, work requeued");
+  }
+
+  @Test
+  void showsPublicationsSeparatelyFromAiHistory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("news", "Product updates", true);
+    final BoardBaseDbo board = boards.find("news").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDraft draft = new TicketDraft("Saved filters", "", TicketPriority.MEDIUM,
+        false, engine, engine);
+    final TicketId id = store.tickets().createTicket(draft).id();
+    final String path = "/r/news/tickets/" + id;
+    final String page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(page).contains("Publication log", path + "/publications");
+    mvc.perform(get(path + "/publications")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No publications")));
+    final URI article = URI.create("https://example.org/updates/filters.html");
+    final Instant at = Instant.parse("2026-12-20T10:35:00Z");
+    final Path folder = BlogLocation.directory(store.checkout(), board)
+        .resolve("receipts").resolve(id.value());
+    Files.createDirectories(folder);
+    Files.write(folder.resolve("1.yml"), TicketYaml.bytes(new BlogReceiptDbo(id, 1, at,
+        ReportSnapshot.Status.TESTING, "Saved filters", "Choose <Save> to keep your filters.",
+        Optional.of(article))));
+    final Notification message = new Notification(Notification.Event.PUBLICATION, "Saved filters",
+        "In testing", "Keep filters across visits.", Optional.of(article), Optional.empty());
+    when(deliveries.history("news", id)).thenReturn(List.of(new DeliveryHistory.Entry(
+        at.plusSeconds(60), "Slack · Updates", 1, message, "Delivered",
+        Optional.of("CNEWS:1.0001"), Optional.of("CNEWS:2.0002"), Optional.empty())));
+    final String rows = mvc.perform(get(path + "/publications")).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(rows).containsSubsequence("Slack", "Delivered", "Keep filters across visits.",
+        "CNEWS:1.0001", "CNEWS:2.0002", "Development log", "Published", "&lt;Save&gt;",
+        article.toString()).doesNotContain("<Save>", "data-exchange");
+    mvc.perform(get(path + "/ai-history"))
+        .andExpect(content().string(not(containsString("CNEWS"))));
+    mvc.perform(get("/r/news/tickets/CA-261219-ABC234/publications"))
+        .andExpect(status().isNotFound());
   }
 
   @Test
