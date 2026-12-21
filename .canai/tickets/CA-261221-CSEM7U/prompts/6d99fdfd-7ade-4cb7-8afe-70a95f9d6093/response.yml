@@ -1,0 +1,20 @@
+ticketId: "CA-261221-CSEM7U"
+id: "6d99fdfd-7ade-4cb7-8afe-70a95f9d6093"
+successfullyCalled: true
+timestamp: "2026-12-21T18:46:19.5525865Z"
+tokenUse:
+  inputTokens: 5403457
+  cachedInputTokens: 5306530
+  outputTokens: 12055
+sessionId: "01a299e2-e130-7721-bd71-e509920a2491"
+timing:
+  elapsedMs: 667166
+  testMs: 293432
+  commandMs: 25039
+  modelMs: 300130
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.38022800"

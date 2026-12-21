@@ -1,0 +1,10 @@
+ticketId: "CA-261221-CSEM7U"
+id: "90c64ece-e9e9-4da7-aeee-27cc3a8c45d1"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6d99fdfd-7ade-4cb7-8afe-70a95f9d6093"
+interval:
+  startMs: 464458
+  endMs: 522617
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
