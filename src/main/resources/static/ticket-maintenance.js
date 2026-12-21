@@ -9,8 +9,11 @@ function updateScope() {
   const yolo = type.value === "YOLO";
   document.querySelector("[data-yolo-only]").hidden = !yolo;
   const ready = document.querySelector("[data-ticket-ready]");
-  ready.hidden = yolo;
-  ready.querySelector("input").disabled = yolo;
+  const dreaming = type.value === "DREAMING";
+  if (ready) {
+    ready.hidden = yolo || dreaming;
+    ready.querySelector("input").disabled = ready.hidden;
+  }
   const needsFile = maintenance && ["REPOSITORY", "LOCAL_FILESYSTEM"].includes(scope.value);
   document.querySelector("[data-maintenance-only]").hidden = !maintenance;
   document.querySelector("[data-maintenance-file]").hidden = !needsFile;
@@ -18,7 +21,7 @@ function updateScope() {
   file.required = needsFile;
   scope.disabled = !maintenance;
   for (const row of document.querySelectorAll("[data-implementation-only]")) {
-    row.hidden = maintenance || yolo || (micro && row.hasAttribute("data-skip-design"));
+    row.hidden = maintenance || dreaming || yolo || (micro && row.hasAttribute("data-skip-design"));
     row.querySelector("input").disabled = row.hidden;
   }
   for (const field of document.querySelectorAll('[name^="designEngine."]')) {

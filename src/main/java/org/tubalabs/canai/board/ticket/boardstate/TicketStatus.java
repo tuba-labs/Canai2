@@ -60,6 +60,7 @@ public abstract sealed class TicketStatus {
     }
 
     public static final class Substates {
+      public final Step DREAMING = new Step("DREAMING");
       public final Step YOLO_PLAN = new Step("YOLO_PLAN");
       public final Step YOLO_EXECUTE = new Step("YOLO_EXECUTE");
       public final Step MAINTENANCE_PLAN = new Step("MAINTENANCE_PLAN");

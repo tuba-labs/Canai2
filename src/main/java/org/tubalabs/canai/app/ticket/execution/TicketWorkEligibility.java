@@ -20,7 +20,7 @@ final class TicketWorkEligibility {
   }
 
   static boolean canInspect(TicketMetadata ticket) {
-    if (ticket.type() == TicketType.YOLO) {
+    if (ticket.type() == TicketType.YOLO || ticket.type() == TicketType.DREAMING) {
       return ticket.status() == TicketStatus.RUNNING;
     }
     return ticket.status() == TicketStatus.RUNNING
@@ -29,7 +29,8 @@ final class TicketWorkEligibility {
   }
 
   static boolean needsWorkspace(TicketMetadata ticket) {
-    if (ticket.type() == TicketType.MAINTENANCE || ticket.type() == TicketType.YOLO) {
+    if (ticket.type() == TicketType.DREAMING || ticket.type() == TicketType.MAINTENANCE
+        || ticket.type() == TicketType.YOLO) {
       return false;
     }
     return ticket.status() == TicketStatus.TODO || ticket.ticketSubState()
@@ -56,7 +57,7 @@ final class TicketWorkEligibility {
     if (step == STEPS.DESIGNING || step == STEPS.YOLO_PLAN || step == STEPS.MAINTENANCE_PLAN) {
       return available.contains(ticket.suggestedDesignEngine().harness());
     }
-    return (step == STEPS.YOLO_EXECUTE || step == STEPS.IMPLEMENTING
+    return (step == STEPS.DREAMING || step == STEPS.YOLO_EXECUTE || step == STEPS.IMPLEMENTING
         || step == STEPS.MICRO_IMPLEMENTATION
         || step == STEPS.MAINTENANCE_EXECUTE || step == STEPS.MAINTENANCE_VERIFY)
         && available.contains(ticket.suggestedImplementationEngine().harness());

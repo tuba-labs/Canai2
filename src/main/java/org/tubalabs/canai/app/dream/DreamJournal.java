@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -20,6 +21,23 @@ final class DreamJournal {
   DreamJournal(Path directory) throws IOException {
     root = directory.resolve("dreaming");
     files = new RepositoryFiles(directory.getParent());
+  }
+
+  void pin(TicketId ticket, DreamScope scope, boolean automatic) throws IOException {
+    write(planPath(ticket), new DreamPlanDbo(ticket, scope.id(), scope.at(), scope.testing(),
+        scope.history(), scope.catalog().revision(), automatic));
+  }
+
+  DreamPlanDbo plan(TicketId ticket) throws IOException {
+    final DreamPlanDbo plan = TicketYaml.read(files, planPath(ticket), DreamPlanDbo.class);
+    if (!ticket.equals(plan.ticket())) {
+      throw new IOException("Dreaming ticket mismatch.");
+    }
+    return plan;
+  }
+
+  private Path planPath(TicketId ticket) {
+    return root.resolve(".tickets").resolve(ticket.value() + ".yml");
   }
 
   void record(DreamRunDbo run, List<DreamCheckDbo> checks, List<DreamReviewDbo> reviews)

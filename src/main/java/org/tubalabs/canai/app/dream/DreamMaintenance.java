@@ -17,13 +17,21 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 
 @Component
 @RequiredArgsConstructor
-final class DreamMaintenance {
+public final class DreamMaintenance {
   private final BoardBaseService boards;
   private final BoardMemoryManager memories;
   private final BoardTicketManager tickets;
@@ -31,9 +39,24 @@ final class DreamMaintenance {
   private final GitInvestigation git;
   private final DreamPlanner planner;
   private final DreamReports reports;
-  private final DreamAgent agent;
+  private final HarnessRegistry harnesses;
 
-  void maintain(BoardBaseDbo board, Clock clock) throws IOException {
+  public synchronized TicketId runNow(BoardBaseDbo board) throws IOException {
+    final Optional<TicketMetadata> active = tickets.forBoard(board).tickets().listActive().stream()
+        .filter(ticket -> ticket.type() == TicketType.DREAMING).findFirst();
+    if (active.isPresent()) {
+      return active.orElseThrow().id();
+    }
+    final DreamJournal journal = new DreamJournal(reports.directory(board));
+    reports.recover(board, journal);
+    final DreamSettingsDbo policy = settings.dreaming(board);
+    final DreamScope scope = planner.scope(journal, boards.sourceCheckoutDirectory(board),
+        boards.boardCheckoutDirectory(board), testing(board), memories.current(board),
+        Clock.systemUTC().instant(), Optional.empty());
+    return queue(board, journal, scope, policy, true);
+  }
+
+  synchronized void maintain(BoardBaseDbo board, Clock clock) throws IOException {
     final ZonedDateTime now = ZonedDateTime.now(clock);
     final DreamSettingsDbo policy = settings.dreaming(board);
     final Path directory = reports.directory(board);
@@ -47,11 +70,9 @@ final class DreamMaintenance {
         && !runs.getFirst().at().isBefore(windowStart(policy, now).toInstant()) || busy(board)) {
       return;
     }
-    final String branch = settings.loadBranches(board).testingBranch().orElseThrow();
-    final Path source = boards.sourceCheckoutDirectory(board);
-    final String testing = git.refresh(source, boards.remote(board), branch);
-    final Optional<DreamScope> planned = planner.plan(journal, source,
-        boards.boardCheckoutDirectory(board), testing, memories.current(board), now.toInstant());
+    final Optional<DreamScope> planned = planner.plan(journal,
+        boards.sourceCheckoutDirectory(board), boards.boardCheckoutDirectory(board),
+        testing(board), memories.current(board), now.toInstant());
     if (planned.isEmpty()) {
       reports.succeeded(board);
       return;
@@ -61,15 +82,34 @@ final class DreamMaintenance {
       return;
     }
     final DreamScope scope = planned.orElseThrow();
-    final Dream reply = scope.fromTesting().isEmpty() && scope.archives().isEmpty()
-        && scope.checks().isEmpty()
-        ? new Dream("Initial baseline. No completed tickets or entries.", List.of(), List.of(),
-            List.of())
-        : agent.examine(board, scope);
-    if (!busy(board)) {
-      reports.record(board, journal, scope, reply, policy.autoApprove());
-      reports.succeeded(board);
+    if (scope.fromTesting().isEmpty() && scope.archives().isEmpty() && scope.checks().isEmpty()) {
+      reports.record(board, journal, scope, new Dream("Initial baseline. No completed tickets "
+          + "or entries.", List.of(), List.of(), List.of()), false);
+    } else {
+      queue(board, journal, scope, policy, false);
     }
+    reports.succeeded(board);
+  }
+
+  private String testing(BoardBaseDbo board) throws IOException {
+    final String branch = settings.loadBranches(board).testingBranch()
+        .orElseThrow(() -> new IllegalArgumentException("Choose a testing branch."));
+    return git.refresh(boards.sourceCheckoutDirectory(board), boards.remote(board), branch);
+  }
+
+  private TicketId queue(BoardBaseDbo board, DreamJournal journal, DreamScope scope,
+      DreamSettingsDbo policy, boolean manual) throws IOException {
+    final EngineChoice engine = settings.loadTicketDefaults(board).suggestedInvestigationEngine()
+        .filter(choice -> harnesses.find(choice.harness()).filter(Harness::enabled)
+            .filter(Harness::supportsBoardMcp).isPresent())
+        .orElseThrow(() -> new IllegalArgumentException(
+            "Choose an enabled investigation engine with board tools."));
+    final TicketDraft draft = TicketDraft.builder().type(TicketType.DREAMING)
+        .title("Dreaming " + (manual ? "on demand" : "on schedule"))
+        .text(scope.description()).priority(manual ? TicketPriority.MEDIUM : TicketPriority.LOW)
+        .ready(true).branchSuffix("").designEngine(engine).implementationEngine(engine).build();
+    return tickets.forBoard(board).registerDream(draft, id ->
+        journal.pin(id, scope, policy.enabled() && policy.autoApprove())).id();
   }
 
   void failed(BoardBaseDbo board) {

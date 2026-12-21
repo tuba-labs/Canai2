@@ -11,6 +11,7 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepHistory.SavedReply;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
+import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -59,6 +60,11 @@ class TicketStepAttempts {
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
       throws IOException {
+    return obtain(execution, ticket, invocation, () -> render(execution, invocation));
+  }
+
+  Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation,
+      IoSupplier<RenderedPrompt> renderer) throws IOException {
     final Optional<Result> recovered = execution.recovered().filter(result ->
         ticket.ticketSubState().filter(result.diagnostics().stage()::equals).isPresent());
     if (recovered.isPresent()) {
@@ -78,7 +84,7 @@ class TicketStepAttempts {
       classification.consider(execution, ticket, invocation.type() != PromptType.DESIGN);
       TicketExecution.checkInterrupted();
     }
-    final RenderedPrompt prompt = render(execution, invocation);
+    final RenderedPrompt prompt = renderer.get();
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,

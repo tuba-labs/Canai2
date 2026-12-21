@@ -28,8 +28,12 @@ class GitBoardHistoryIT {
     Files.createDirectories(root.resolve(next));
     Files.writeString(root.resolve(next).resolve("ticket.yml"), "next");
     Files.writeString(root.resolve(next).resolve("feedback.md"), "feedback");
+    final Path dream = root.resolve(".canai/tickets_done/2026-12/CA-261219-ABC236");
+    Files.createDirectories(dream);
+    Files.writeString(dream.resolve("ticket.yml"), "type: \"DREAMING\"\n");
     commit(root);
     assertThat(evidence.archives(root, "", initial)).containsExactly(first);
+    assertThat(evidence.archives(root, "", evidence.head(root))).containsExactly(first, next);
     assertThat(evidence.archives(root, initial, evidence.head(root))).containsExactly(next);
     assertThat(evidence.file(root, initial, "example.md")).isTrue();
     assertThat(evidence.file(root, initial, "missing")).isFalse();

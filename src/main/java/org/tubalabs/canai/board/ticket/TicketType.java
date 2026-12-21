@@ -5,6 +5,7 @@ public enum TicketType {
   MICRO_IMPLEMENTATION,
   MAINTENANCE,
   YOLO,
+  DREAMING,
   RELEASE_CANDIDATE;
 
   public boolean implementation() {

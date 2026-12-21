@@ -62,6 +62,11 @@ public final class TicketFields {
 
   static void maintenance(TicketType type, Optional<Maintenance> maintenance, String branch,
       boolean skipDesign, Optional<TicketSubState> step) {
+    if (type == TicketType.DREAMING && (!branch.isEmpty() || skipDesign)
+        || step.filter(value -> (value == TicketStatus.RUNNING.substate().DREAMING)
+            != (type == TicketType.DREAMING)).isPresent()) {
+      throw new IllegalArgumentException("Inconsistent Dreaming ticket settings.");
+    }
     if (type == TicketType.YOLO && (!branch.isEmpty() || skipDesign)
         || step.filter(value -> value.name().startsWith("YOLO_") != (type == TicketType.YOLO))
             .isPresent()) {

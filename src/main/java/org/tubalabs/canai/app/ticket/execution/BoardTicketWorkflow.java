@@ -27,6 +27,7 @@ class BoardTicketWorkflow {
   private final BoardBaseService boards;
   private final TicketMaintenance maintenance;
   private final TicketYolo yolo;
+  private final TicketDreaming dreaming;
   private final TicketDesign design;
   private final TicketImplementation implementation;
   private final TicketMicroImplementation microImplementation;
@@ -90,7 +91,9 @@ class BoardTicketWorkflow {
       checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
           expected.status() == TicketStatus.TODO) : Optional.empty();
     }
-    if (ticket.type() == TicketType.YOLO) {
+    if (ticket.type() == TicketType.DREAMING) {
+      dreaming.run(execution, ticket);
+    } else if (ticket.type() == TicketType.YOLO) {
       yolo.run(execution, ticket);
     } else if (ticket.maintenance().isPresent()) {
       maintenance.run(execution, board, ticket);

@@ -28,6 +28,10 @@
   <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
   <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
        th:remove="${editorTicket == null ? 'tag' : 'none'}">
+  <p class="ticket-notice" th:if="${editorTicket != null && editorTicket.type.name() == 'DREAMING'}">
+    Dreaming reviews board knowledge with the investigation engine.
+    <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
+  </p>
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
@@ -404,10 +408,16 @@
       <p class="settings-note field-error" role="status" th:if="${engineDefaultsUnavailable}">
         Could not load the board's engine defaults.
       </p>
+      <th:block th:if="${form.ticketType != 'DREAMING'}">
       <div th:replace="~{fragments/engine-choice :: engine(
            'Design', 'Design', 'designEngine', null, false, 'board', null)}"></div>
       <div th:replace="~{fragments/engine-choice :: engine(
            'Implementation', 'Implementation', 'implementationEngine', null, false, 'board', null)}"></div>
+      </th:block>
+      <th:block th:if="${form.ticketType == 'DREAMING'}">
+        <div th:replace="~{fragments/engine-choice :: engine(
+           'Investigation', 'Investigation', 'implementationEngine', null, false, 'board', null)}"></div>
+      </th:block>
       </fieldset>
     </details>
     <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">

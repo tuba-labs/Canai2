@@ -5,17 +5,11 @@ import java.nio.file.Path;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.ai.HarnessRunManager;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
-import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
-import org.tubalabs.canai.app.settings.BoardSettingsManager;
-import org.tubalabs.canai.integration.ai.AgentException;
-import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.Harness;
-import org.tubalabs.canai.integration.ai.HarnessRegistry;
-import org.tubalabs.canai.integration.ai.HarnessRequest;
-import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -23,35 +17,48 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 
 @Component
 @RequiredArgsConstructor
-final class DreamAgent {
-  private final BoardSettingsManager settings;
+public final class DreamAgent {
+  private final BoardBaseService boards;
+  private final BoardMemoryManager memories;
   private final BoardPromptManager prompts;
-  private final HarnessRegistry harnesses;
-  private final CanaiRuntimeDirectory runtime;
-  private final HarnessRunManager runs;
+  private final DreamPlanner planner;
+  private final DreamReports reports;
 
-  Dream examine(BoardBaseDbo board, DreamScope scope) throws IOException {
-    final EngineChoice engine = settings.loadTicketDefaults(board).suggestedInvestigationEngine()
-        .orElseThrow(() -> new AgentException("Choose an investigation engine."));
-    final Harness harness = harnesses.find(engine.harness()).filter(Harness::enabled)
-        .filter(Harness::supportsBoardMcp)
-        .orElseThrow(() -> new AgentException("Dreaming requires board tools."));
-    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.DREAMING,
-        new PromptInput.Dream(scope.prompt()));
-    final Path directory = runtime.runs().resolve(board.id()).resolve("dreaming")
-        .resolve(scope.id().toString());
-    final HarnessRequest request = new HarnessRequest(engine, prompt.text(), scope.source(),
-        directory, HarnessRequest.Access.READ_ONLY);
-    final HarnessRun run = runs.start(harness, request, board,
-        Optional.of(scope.catalog().revision()));
-    final String text;
-    try {
-      text = HarnessRun.await(run, harness.runTimeout()).response();
-    } catch (final AgentException e) {
-      runs.cancel(run);
-      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
-      throw e;
+  /** A completed journal can outlive an interruption before ticket archival. */
+  public Optional<Review> open(BoardBaseDbo board, TicketId ticket) throws IOException {
+    final DreamJournal journal = new DreamJournal(reports.directory(board));
+    final DreamPlanDbo plan = journal.plan(ticket);
+    reports.recover(board, journal);
+    if (journal.complete(plan.run())) {
+      return Optional.empty();
     }
-    return (Dream) prompt.validateReply(text);
+    final DreamScope scope = planner.scope(journal, boards.sourceCheckoutDirectory(board),
+        boards.boardCheckoutDirectory(board), plan.testing(),
+        memories.revision(board, plan.knowledge()), plan.at(), Optional.of(plan));
+    return Optional.of(new Review(board, journal, scope, plan.autoApprove()));
+  }
+
+  @RequiredArgsConstructor
+  public final class Review {
+    private final BoardBaseDbo board;
+    private final DreamJournal journal;
+    private final DreamScope scope;
+    private final boolean automatic;
+
+    public Path source() {
+      return scope.source();
+    }
+
+    public RenderedPrompt render() throws IOException {
+      final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.DREAMING,
+          new PromptInput.Dream(scope.prompt()));
+      return new RenderedPrompt(prompt.type(), prompt.text(), prompt.contract(),
+          prompt.knowledgeRevisions(), Optional.of(scope.catalog().revision()));
+    }
+
+    public void record(Dream reply) throws IOException {
+      reports.record(board, journal, scope, reply, automatic);
+      reports.succeeded(board);
+    }
   }
 }

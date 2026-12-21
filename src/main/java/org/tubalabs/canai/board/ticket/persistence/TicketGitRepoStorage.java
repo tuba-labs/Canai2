@@ -288,6 +288,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     board.cache.refresh(false, true, false);
   }
 
+  @FunctionalInterface
+  public interface DreamReservation {
+    void pin(TicketId id) throws IOException;
+  }
+
+  public TicketDbo registerDream(TicketDraft draft, DreamReservation reservation) {
+    if (draft.type() != TicketType.DREAMING || !draft.ready()) {
+      throw new IllegalArgumentException("Expected a ready Dreaming ticket.");
+    }
+    return core.createTicket(draft, (ticket, write) -> reservation.pin(ticket.id()));
+  }
+
   public TicketService tickets() {
     return core;
   }

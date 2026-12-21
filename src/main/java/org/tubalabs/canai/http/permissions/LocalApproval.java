@@ -24,7 +24,7 @@ record LocalApproval(BoardSettingsManager settings) {
       final String state = board == null ? "Dreaming and auto-approval off by default"
           : dreaming(settings.dreaming(board));
       return Optional.of(new Permission("Local Dreaming settings", state, CANAI,
-          "During the scheduled window, the read-only agent proposes changes. Canai applies"
+          "On demand or on schedule, the read-only agent proposes changes. Canai applies"
               + " eligible findings after review or under local auto-approval. Removing Product"
               + " knowledge and merging categories always require human approval."));
     }
