@@ -1,0 +1,9 @@
+ticketId: "CA-261221-UC4DKB"
+id: "da626f2d-60bb-3f55-94b8-e5bd62821966"
+source: "4891c67cac3227b2e5dfb8204828e9bf74c50fa0"
+inputs:
+  sourceBranch: "canai/CA-261221-UC4DKB"
+  source: "4891c67cac3227b2e5dfb8204828e9bf74c50fa0"
+  targetBranch: "test"
+  target: "376ae2fc8d1818edcac3fb03e8c58cb70a4a162a"
+publicationIteration: 1
