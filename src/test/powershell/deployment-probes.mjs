@@ -96,11 +96,14 @@ async function observe() {
       method: "POST", body: new URLSearchParams({ticketToken: ""}),
       headers: {"X-Canai-Form": "1"}
     });
-    const chat = create.headers.get("X-Canai-Location");
-    if (!chat) throw new Error("Cannot create investigation: " + create.status);
+    if (!create.headers.get("X-Canai-Location")) {
+      throw new Error("Cannot create investigation draft: " + create.status);
+    }
+    // A draft has no event stream until its first message. Watch a saved conversation.
+    const chat = ${JSON.stringify(process.env.CANAI_FIXTURE_INVESTIGATION)};
     window.snapshots = 0;
     const { watchInvestigation } = await import("/investigation-events.js");
-    window.probe = watchInvestigation("fixture", chat.split("/").at(-1), type => {
+    window.probe = watchInvestigation("fixture", chat, type => {
       if (type === "conversation") window.snapshots++;
     });
     const send = window.fetch;

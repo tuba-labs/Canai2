@@ -7,12 +7,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.report.ReportCapture;
+import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
@@ -30,6 +32,7 @@ public class BoardTicketManager {
   private final TicketDocuments documents;
   private final ModelPricingService pricing;
   private final OperationalAlerts alerts;
+  private final ApplicationEventPublisher events;
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
   private final Map<BoardBaseDbo, TicketGitRepoStorage> opened = new ConcurrentHashMap<>();
 
@@ -60,7 +63,8 @@ public class BoardTicketManager {
         () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
             new TicketCostEstimator(pricing).estimate(requested, actual, usage));
     opened.allowYoloWhen(() -> settings.yolo(board).enabled());
-    opened.onTestingChange(new ReportCapture(board, settings, opened));
+    opened.onTestingChange(new ReportCapture(board, settings, opened)::record,
+        () -> events.publishEvent(new ReportReady(board)));
     opened.onWorkflowChange(change -> alerts.ticket(board, opened, change));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);

@@ -11,6 +11,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
@@ -158,6 +159,9 @@ public class BoardSettingsManager {
       }
       store.saveBlog(board, saved.toBuilder().publish(publish).details(details)
           .integrated(integrated).publicUrl(url).build());
+      if (publish) {
+        events.publishEvent(new ReportReady(board));
+      }
     }
   }
 

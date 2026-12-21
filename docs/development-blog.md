@@ -137,11 +137,17 @@ if supplied when requesting the revert. Canai never creates a replacement.
 
 ## Delivery and recovery
 
-Canai records changes locally while publishing is enabled. Every five seconds
-a background task checks for new work. It combines closely spaced changes in
-one push and retains their separate dated entries. Publication uses saved
+Canai records changes locally while publishing is enabled. Saving a new entry
+triggers a publishing check. Canai can combine closely spaced changes in one
+push and retains their separate dated entries. Publication uses saved
 implementation replies and testing evidence without new model requests.
 Legacy implementations without a report have no article.
+
+New notifications also trigger delivery as soon as they enter the queue.
+Canai checks both queues every five seconds for missed work and due retries.
+Publishing and delivery continue while a restart waits for running tickets.
+At handover Canai finishes active operations and saves their results. The
+next owner checks the queues on startup and respects saved retry times.
 
 Turning publishing off stops capture and delivery. Existing pages and public
 Git history remain available. Turning it back on resumes queued deliveries.

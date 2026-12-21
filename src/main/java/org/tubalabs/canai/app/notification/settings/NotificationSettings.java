@@ -13,6 +13,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.notification.DeliveryReady;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Access;
 import org.tubalabs.canai.integration.notification.matrix.session.MatrixConnection;
@@ -104,6 +105,7 @@ public final class NotificationSettings {
     if (changed) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
     }
+    events.publishEvent(new DeliveryReady());
   }
 
   public void save(String board, Destination destination, Optional<UUID> revision,
@@ -116,6 +118,7 @@ public final class NotificationSettings {
     if (persist(board, destination, revision, input, clear, bot)) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.empty()));
     }
+    events.publishEvent(new DeliveryReady());
   }
 
   public synchronized void validateDestination(String board, Destination destination,
@@ -194,6 +197,7 @@ public final class NotificationSettings {
       throw new IllegalArgumentException("Destination changed. Reopen notification settings.");
     }
     repository.remove(board, id);
+    events.publishEvent(new DeliveryReady());
     if (!board.isEmpty()) {
       events.publishEvent(new ProblemSubscriptionChanged(board, Optional.of(id)));
     }

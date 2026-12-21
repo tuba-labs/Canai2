@@ -7,7 +7,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.notification.DeliveryReady;
 import org.tubalabs.canai.integration.notification.BotVerification;
 
 @Service
@@ -15,6 +17,7 @@ import org.tubalabs.canai.integration.notification.BotVerification;
 public final class BotConnections {
   private final BotConnectionRepository repository;
   private final BotVerification verification;
+  private final ApplicationEventPublisher events;
 
   public List<View> list(String board) throws IOException {
     return load(board).values().stream()
@@ -49,6 +52,7 @@ public final class BotConnections {
       checked(board, id, revision, provider, label, token);
       repository.save(bot);
     }
+    events.publishEvent(new DeliveryReady());
   }
 
   private Optional<BotConnectionDbo> checked(String board, Optional<UUID> id,

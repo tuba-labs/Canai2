@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -9,6 +10,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,10 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ResponseCreator;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.BotConnections;
@@ -32,6 +36,7 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
@@ -74,7 +79,7 @@ class SlackDeliveryTest {
     bots = NotificationFixture.bots(runtime, yaml);
     deliveries = new DeliveryRepository(runtime, yaml);
     problems = new NotificationProblems(deliveries, settings);
-    queue = new NotificationQueue(settings, deliveries);
+    queue = new NotificationQueue(settings, deliveries, ignored -> {});
     delivery = new NotificationDelivery(settings, deliveries, (url, revision) -> true,
         new DeliveryAttempt(deliveries));
   }
@@ -86,6 +91,37 @@ class SlackDeliveryTest {
       for (final Path file : files.toList()) {
         assertThat(Files.readString(file)).doesNotContain(SlackFixture.TOKEN);
       }
+    }
+  }
+
+  @Test
+  void preparationDeliversAutomaticAlertAndQueuedUpdatesInThreadWithoutPoll() throws Exception {
+    final RestartAdmission admission = new RestartAdmission();
+    admission.prepare();
+    final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+    try (context) {
+      final DeliveryFixture fixture = new DeliveryFixture(context,
+          new CanaiRuntimeDirectory("", root.toString()), mock(BoardBaseService.class),
+          admission, Clock.systemUTC(), slack.provider());
+      context.refresh();
+      final View original = fixture.settings.list("team").getFirst();
+      final Destination news = original.destination().toBuilder()
+          .events(BLOG.toBuilder().hookFailure(true).build()).build();
+      fixture.settings.save("team", news, Optional.of(original.revision()),
+          new Access("", ""), false);
+      rootPost("1.000100");
+      rootPost("2.000200");
+      reply("2.000200", sent("3.000300"));
+      new OperationalAlerts(fixture.settings, fixture.queue, fixture.problems)
+          .failed(new HookFailed("team", "Team", TICKET, TicketHook.BEGIN_DESIGN, 1));
+      fixture.runJobs();
+      for (final Event event : List.of(Event.PUBLICATION, Event.APPROVAL)) {
+        fixture.queue.publish("team", TICKET.value(), Optional.of(TICKET),
+            event == Event.PUBLICATION ? 1 : 2, List.of(new Notification(event, "Title",
+                event.name(), "Overview", Optional.of(URL), Optional.empty())));
+      }
+      fixture.runJobs();
+      assertThat(fixture.deliveries.pending()).isEmpty();
     }
   }
 

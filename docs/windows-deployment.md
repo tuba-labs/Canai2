@@ -31,8 +31,12 @@ Standalone starts take the same runtime lock and need no proxy.
 * The launcher serializes deployments, checks release compatibility, builds a private
   JAR and matches HTTP identity with Spring readiness over local JMX. It pauses new
   workers, waits for admitted work, then checks Git again. Later builds still use the
-  old public instance. The final cutoff waits for remaining requests, including reads
-  that can open board storage, before saving drafts and releasing `runtime.lock`.
+  old public instance. Blog publication and notification delivery, including
+  **Send test**, continue during preparation. The final cutoff stops new
+  publications and sends. It waits for admitted work to save its results and
+  for remaining requests, including reads that can open board storage, before
+  saving drafts and releasing `runtime.lock`. Pending retries stay queued for
+  the instance that opens admission after the switch or rollback.
 * The standby acquires ownership, invalidates caches and stays closed to work.
   The launcher uses [Caddy's configuration API](https://caddyserver.com/docs/api)
   to switch routes and checks the new public instance ID before opening admission.

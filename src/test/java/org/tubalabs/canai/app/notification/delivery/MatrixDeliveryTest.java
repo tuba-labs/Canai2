@@ -71,7 +71,7 @@ class MatrixDeliveryTest {
     final Notification message = new Notification(revision == 1 ? Event.PUBLICATION : Event.APPROVAL,
         "Story", "Published", "Public", Optional.of(URI.create("https://example.org")),
         Optional.empty());
-    new NotificationQueue(settings, deliveries).publish("team", "story",
+    new NotificationQueue(settings, deliveries, ignored -> {}).publish("team", "story",
         Optional.of(new TicketId("CA-261220-ABC234")), revision, List.of(message));
     return deliveries.pending().iterator().next();
   }

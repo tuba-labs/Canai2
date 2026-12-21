@@ -5,7 +5,6 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.report.ReportSnapshot.Goal;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
@@ -24,12 +23,11 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Freeze public evidence after the write, before another edit can replace a test response. */
 public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
-                            TicketGitRepoStorage store) implements Consumer<TicketId> {
-  @Override
-  public void accept(TicketId id) {
+                            TicketGitRepoStorage store) {
+  public boolean record(TicketId id) {
     final TicketMetadata ticket = store.metadata(id);
     if (ticket.type() != TicketType.IMPLEMENTATION || ticket.responseVersion() == 0) {
-      return;
+      return false;
     }
     final Optional<UUID> exchange = store.tested(id, ticket.responseVersion())
         .filter(merge -> merge.inputs().filter(refs -> refs.tag().isEmpty()).isPresent())
@@ -42,15 +40,16 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
               exchange.get(), blog);
         }
         if (blog.publish()) {
-          capture(ticket, exchange.get());
+          return capture(ticket, exchange.get());
         }
       }
+      return false;
     } catch (final IOException e) {
       throw new UncheckedIOException(e);
     }
   }
 
-  private void capture(TicketMetadata ticket, UUID exchange) throws IOException {
+  private boolean capture(TicketMetadata ticket, UUID exchange) throws IOException {
     final TicketLifecycle life = TicketLifecycle.read(store, ticket);
     final List<Goal> goals = store.goals().list(ticket.id(), false).stream()
         .map(goal -> store.testResponses().find(ticket.id(), goal.id(), ticket.responseVersion())
@@ -60,13 +59,13 @@ public record ReportCapture(BoardBaseDbo board, BoardSettingsManager settings,
         .toList();
     final Optional<Status> status = status(life, goals);
     if (status.isEmpty()) {
-      return;
+      return false;
     }
     final Optional<TicketId> replacement = status.get() == Status.WITHDRAWN
         ? life.merge().flatMap(TicketMergeDbo::replacement) : Optional.empty();
     final ReportSnapshot.Update update = new ReportSnapshot.Update(
         store.lastActivity(ticket.id()), status.get(), goals, replacement);
-    new ReportJournal(store.checkout(), board).append(ticket, exchange, update);
+    return new ReportJournal(store.checkout(), board).append(ticket, exchange, update);
   }
 
   private static Optional<Status> status(TicketLifecycle life, List<Goal> goals) {
