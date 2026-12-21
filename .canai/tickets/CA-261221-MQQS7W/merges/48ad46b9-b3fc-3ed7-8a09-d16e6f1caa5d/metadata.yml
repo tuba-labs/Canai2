@@ -1,0 +1,9 @@
+ticketId: "CA-261221-MQQS7W"
+id: "48ad46b9-b3fc-3ed7-8a09-d16e6f1caa5d"
+source: "bd06d074783323226998d22e19406d59d200c5ec"
+inputs:
+  sourceBranch: "canai/CA-261221-MQQS7W"
+  source: "bd06d074783323226998d22e19406d59d200c5ec"
+  targetBranch: "test"
+  target: "c270cc227101f5abb8df213e13170080865c9263"
+publicationIteration: 1
