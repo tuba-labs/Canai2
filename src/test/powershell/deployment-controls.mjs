@@ -27,9 +27,13 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
     const output = process.env.CANAI_FIXTURE_CAPTURES;
     if (!output) return;
     const clip = await evaluate(`(() => {
-      const rect = document.querySelector("${selector}").getBoundingClientRect();
-      return { x: rect.left + scrollX, y: rect.top + scrollY, width: rect.width,
-        height: rect.height, scale: 1 };
+      const rects = Array.from(document.querySelectorAll("${selector}"),
+        node => node.getBoundingClientRect());
+      const x = Math.min(...rects.map(r => r.left)) - 8;
+      const y = Math.min(...rects.map(r => r.top)) - 8;
+      return { x: x + scrollX, y: y + scrollY,
+        width: Math.max(...rects.map(r => r.right)) - x + 8,
+        height: Math.max(...rects.map(r => r.bottom)) - y + 8, scale: 2 };
     })()`);
     const data = await command("Page.captureScreenshot", { clip, captureBeyondViewport: true });
     writeFileSync(join(output, file + ".png"), Buffer.from(data, "base64"));
@@ -61,6 +65,8 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   const originalRelease = await evaluate(release);
   const original = await evaluate(status);
   assert.match(original, /^Deployed /);
+  assert.ok(await evaluate(`document.querySelector("#deploy-now").offsetHeight >=
+    document.querySelector("[data-stage=MANUAL_TEST] .lane-icon").offsetHeight`));
   assert.equal(await evaluate(selected + ".checked"), false);
   await evaluate(click + ";" + click);
   await waitFor(status + '.includes("requested")');
@@ -69,11 +75,14 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   unlinkSync(join(directory, "..", "fail-build"));
   await evaluate(selected + ".click()");
   const value = await evaluate(selected + ".value");
+  const evidence = await evaluate(selected + ".dataset.revision");
   await evaluate(click);
   await waitFor(status + '.includes("underway")');
+  assert.equal(await evaluate('document.querySelector("#deploy-now").disabled'), true);
   await waitFor(status + '.startsWith("Deployed ") && ' + status + ' !== ' + JSON.stringify(original), 65);
   assert.equal(await evaluate(selected + ".checked"), true);
   assert.equal(await evaluate(selected + ".value"), value);
+  assert.equal(await evaluate(selected + ".dataset.revision"), evidence);
   assert.equal(await evaluate(release), originalRelease);
   assert.ok(await evaluate(`Array.from(document.querySelectorAll("#approve-tests button"))
     .every(button => !button.disabled) && !document.querySelector("#test-approval").open`));
@@ -87,6 +96,7 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   })()`);
   await waitFor('document.querySelector(".settings-saved") && document.querySelector("#automaticDeployment").checked');
   assert.equal(await evaluate('document.querySelector("#deploymentMinutes").value'), "1");
-  await capture("deployment-settings", ".settings-group:has(#deploymentMinutes)");
+  await capture("deployment-settings",
+    ".settings-row:is(:has(#automaticDeployment),:has(#deploymentMinutes)) > *");
   console.log("Browser checked deployment settings, manual failure, retry and selection after replacement.");
 }

@@ -350,7 +350,7 @@ h1 {
   font-size: .9rem;
 }
 
-.primary-action, .secondary-action {
+.primary-action, .secondary-action, #deploy-now {
   display: inline-flex;
   align-items: center;
   min-height: 2.35rem;
@@ -365,8 +365,8 @@ h1 {
 
 .primary-action { color: var(--surface); background: var(--green); }
 .primary-action:hover { background: light-dark(#183e32, #a8edcf); }
-.secondary-action { border-color: var(--control-line); background: var(--surface); }
-.secondary-action:hover { background: var(--selected); }
+.secondary-action, #deploy-now { border-color: var(--control-line); background: var(--surface); }
+.secondary-action:hover, #deploy-now:hover:enabled { background: var(--selected); }
 
 .add-board { max-inline-size: 48rem; }
 .board-form .settings-actions { gap: .5rem; }
@@ -702,7 +702,8 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 .lane-toolbar [hidden] { display: none; }
-#deploy-now { min-height: 2.35rem; padding: .35rem .65rem; font-size: .875rem; }
+#deploy-now { color: var(--green); }
+#deploy-now:disabled { background: transparent; color: var(--muted); cursor: default; }
 #deployment-status { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
 .lane-icon {
   display: grid;
