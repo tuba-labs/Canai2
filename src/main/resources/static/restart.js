@@ -46,8 +46,8 @@ export function observeRestart(response) {
   refresh();
 }
 
-function blocked(ai) {
-  return frozen() || (ai && state.phase === "AI");
+export function blocked(ai) {
+  return frozen() || (ai && (state.aiPaused === "true" || state.phase === "AI"));
 }
 
 // Leave each editor's own validation, disabled state and local editing commands intact.
@@ -77,9 +77,11 @@ document.addEventListener("submit", event => {
   if ((ai || event.target.method === "post") && blocked(ai)) prevent(event);
 }, true);
 
-function show(phase, heading, detail) {
+function show(phase, heading, detail, aiPaused = false) {
   const changed = state.phase !== phase;
+  const pauseChanged = state.aiPaused !== String(aiPaused);
   state.phase = phase;
+  state.aiPaused = String(aiPaused);
   notice.hidden = !heading;
   if (notice.querySelector("strong").textContent !== heading) {
     notice.querySelector("strong").textContent = heading;
@@ -87,7 +89,7 @@ function show(phase, heading, detail) {
   if (notice.querySelector("span").textContent !== detail) {
     notice.querySelector("span").textContent = detail;
   }
-  if (changed) markButtons();
+  if (changed || pauseChanged) markButtons();
   if (changed && restarting()) window.dispatchEvent(new Event("canai-restarting"));
 }
 
@@ -187,9 +189,9 @@ async function check(forWrite, shared) {
     diagnostics.recovered();
     unavailable = null;
     if (status.phase !== "RESTARTING") state.instance = status.instance;
-    show(status.phase, heading, detail);
+    show(status.phase, heading, detail, status.aiPaused);
     window.dispatchEvent(new CustomEvent("canai-status", { detail: status }));
-    delay = status.phase === "NORMAL" ? 3000 : 1000;
+    delay = status.phase === "NORMAL" && !status.aiPaused ? 3000 : 1000;
     if (reconnect && !frozen()) window.dispatchEvent(new Event("canai-connected"));
   } catch (failure) {
     unavailable = blockedRequest(failure);
@@ -246,7 +248,7 @@ export async function mutate(url, options, ai = false) {
 guardForms(mutate, refresh);
 markButtons();
 new MutationObserver(() => {
-  if (state.phase !== "NORMAL") markButtons();
+  if (blocked(true)) markButtons();
 }).observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 window.addEventListener("pageshow", () => refresh());

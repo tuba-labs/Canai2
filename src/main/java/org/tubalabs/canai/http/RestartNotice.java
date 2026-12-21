@@ -13,8 +13,7 @@ record RestartNotice(Status status, String heading, String detail) {
       case NORMAL -> status.acceptingWork() ? new RestartNotice(status, "", "") : waiting(status);
       case TICKETS -> waiting(status);
       case AI -> new RestartNotice(status, "Restart pending",
-          "Finishing " + describe(status.operations())
-              + ". New AI requests are paused. " + reason(status));
+          "Finishing " + describe(status.operations()) + ". " + restrictions(status));
       case RESTARTING -> new RestartNotice(status, "Canai is restarting",
           "Changes are temporarily disabled. We’ll reconnect automatically.");
     };
@@ -23,14 +22,18 @@ record RestartNotice(Status status, String heading, String detail) {
   private static RestartNotice waiting(Status status) {
     if (status.drainingQueue()) {
       return new RestartNotice(status, "Restart pending",
-          "Draining queued work on boards set to Drain all work. " + reason(status));
+          "Draining queued work on boards set to Drain all work. " + restrictions(status));
     }
-    final String heading = status.paused() && status.phase() == Phase.NORMAL
+    final String heading = status.paused() && status.phase() == Phase.NORMAL && !status.aiPaused()
         ? "Ticket work paused" : "Restart pending";
     final String waiting = status.workers() == 0 ? ""
         : "Waiting for " + status.workers() + " running ticket"
             + (status.workers() == 1 ? "" : "s") + " to finish. ";
-    return new RestartNotice(status, heading, waiting + reason(status));
+    return new RestartNotice(status, heading, waiting + restrictions(status));
+  }
+
+  private static String restrictions(Status status) {
+    return (status.aiPaused() ? "New AI requests are paused. " : "") + reason(status);
   }
 
   private static String reason(Status status) {

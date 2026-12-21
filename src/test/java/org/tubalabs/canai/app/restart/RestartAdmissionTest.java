@@ -30,12 +30,15 @@ class RestartAdmissionTest {
     admission.drainQueue();
     assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
     assertThat(admission.status().drainingQueue()).isTrue();
+    assertThat(admission.status().aiPaused()).isFalse();
+    admission.interactive(Operation.INVESTIGATION).close();
     assertThat(admission.worker()).isEmpty();
     assertThat(admission.background()).isEmpty();
     admission.queuedWorker().orElseThrow().close();
     final Permit delivery = admission.reconciliation().orElseThrow();
     admission.awaitPrepared();
     assertThat(admission.queuedWorker()).isEmpty();
+    assertThat(admission.status().aiPaused()).isFalse();
     final Permit interactive = admission.interactive(Operation.ADVICE);
     admission.request();
     assertThat(admission.reconciliation()).isEmpty();
@@ -56,7 +59,6 @@ class RestartAdmissionTest {
     final Permit worker = admission.worker().orElseThrow();
     final Permit synchronization = admission.background().orElseThrow();
     final Permit first = admission.write().orElseThrow();
-    final Permit ai = admission.interactive(Operation.REWRITE);
     try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
       final Future<?> preparing = executor.submit(() -> {
         admission.prepare();
@@ -65,16 +67,23 @@ class RestartAdmissionTest {
       await().until(() -> admission.status().phase() == Phase.TICKETS);
       assertThat(admission.worker()).isEmpty();
       assertThat(admission.background()).isEmpty();
-      assertThatThrownBy(() -> admission.interactive(Operation.REWRITE))
-          .isInstanceOf(RestartPendingException.class);
+      final Permit ai = admission.interactive(Operation.REWRITE);
       worker.close();
       assertThat(admission.status().phase()).isEqualTo(Phase.AI);
+      assertThat(admission.status().aiPaused()).isTrue();
+      assertThatThrownBy(() -> admission.interactive(Operation.REWRITE))
+          .isInstanceOf(RestartPendingException.class);
       final Permit later = admission.write().orElseThrow();
       first.close();
       ai.close();
       assertThat(preparing.isDone()).isFalse();
+      assertThat(admission.status().phase()).isEqualTo(Phase.NORMAL);
+      assertThat(admission.status().aiPaused()).isTrue();
+      assertThatThrownBy(() -> admission.interactive(Operation.INVESTIGATION))
+          .isInstanceOf(RestartPendingException.class);
       synchronization.close();
       preparing.get(2, TimeUnit.SECONDS);
+      assertThat(admission.status().aiPaused()).isFalse();
       final Permit read = admission.read().orElseThrow();
       admission.request();
       assertThat(admission.write()).isEmpty();
@@ -136,6 +145,7 @@ class RestartAdmissionTest {
     worker.close();
     worker.close();
     assertThat(admission.status().workers()).isOne();
+    assertThat(admission.status().aiPaused()).isFalse();
     assertThat(admission.worker()).isEmpty();
     final Permit chat = admission.interactive(Operation.INVESTIGATION);
     final Permit rewrite = admission.interactive(Operation.REWRITE);

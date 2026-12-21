@@ -1,4 +1,4 @@
-import { mutate, MutationBlocked } from "./restart.js";
+import { blocked, mutate, MutationBlocked } from "./restart.js";
 
 function notSent(action, failure) {
   const reason = failure.reason === "restart" ? failure.message
@@ -19,9 +19,9 @@ async function rejection(response) {
 
 export function investigationPost(page, revision, error, reconcile) {
   const temporary = new Map();
-  window.addEventListener("canai-status", ({ detail }) => {
+  window.addEventListener("canai-status", () => {
     for (const [report, ai] of temporary) {
-      if (detail.phase === "RESTARTING" || (ai && detail.phase === "AI")) continue;
+      if (blocked(ai)) continue;
       temporary.delete(report);
       report("");
     }
@@ -65,7 +65,7 @@ export function investigationPost(page, revision, error, reconcile) {
       }
       const message = await rejection(response);
       if (restart) temporary.set(report, ai);
-      report(message);
+      report(restart && action === "messages" ? "Message not sent. " + message : message);
     } else {
       // A gateway error can also follow a successfully accepted write.
       console.warn("Investigation submission unconfirmed", response?.status ?? "no response",

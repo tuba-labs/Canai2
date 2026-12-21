@@ -1214,6 +1214,41 @@ class InvestigationControllerTest {
 
   @Test
   @DirtiesContext
+  void managedRestartAcceptsMessagesUntilTheLastTicketFinishes(
+      @Autowired MockMvc mvc, @Autowired RestartAdmission admission) throws Exception {
+    try (final Permit first = admission.worker().orElseThrow();
+         final Permit second = admission.worker().orElseThrow()) {
+      admission.beginPreparation();
+      mvc.perform(get("/restart/session").session(session))
+          .andExpect(jsonPath("$.status.phase").value("TICKETS"))
+          .andExpect(jsonPath("$.status.aiPaused").value(false));
+      mvc.perform(get(path)).andExpect(status().isOk())
+          .andExpect(content().string(containsString("data-ai-paused=\"false\"")))
+          .andExpect(content().string(containsString("Waiting for 2 running tickets")));
+      mvc.perform(post(path + "/messages").session(session).header("X-Canai-Token", token)
+          .param("revision", room.read().revision()).param("text", "Finish this"))
+          .andExpect(status().isAccepted());
+    }
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(run).isNotNull();
+    try {
+      mvc.perform(get("/restart/status")).andExpect(jsonPath("$.status.phase").value("AI"))
+          .andExpect(jsonPath("$.status.aiPaused").value(true));
+      mvc.perform(post(path + "/messages").session(session).header("X-Canai-Token", token)
+          .param("revision", room.read().revision()).param("text", "Too late"))
+          .andExpect(status().isServiceUnavailable())
+          .andExpect(header().string("X-Canai-Restart", "AI"));
+    } finally {
+      run.complete(ANSWER, thread);
+    }
+    admission.awaitPrepared();
+    assertThat(room.read().turns()).hasSize(1);
+    assertThat(room.read().lastAnswer().orElseThrow().thread()).contains(thread);
+    mvc.perform(get("/restart/status")).andExpect(jsonPath("$.status.aiPaused").value(false));
+  }
+
+  @Test
+  @DirtiesContext
   void pendingRestartWaitsForAnAcceptedMessageAndFreezesOnlyAfterRecordingIt(
       @Autowired MockMvc mvc, @Autowired RestartAdmission admission, @Autowired WorkDrain drain)
       throws Exception {
@@ -1221,6 +1256,7 @@ class InvestigationControllerTest {
     final String tickets = "/r/" + board.id() + "/tickets";
     admission.request();
     mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-ai-paused=\"false\"")))
         .andExpect(content().string(containsString("Waiting for 1 running ticket")));
     mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
         .param("revision", "stale")).andExpect(status().isConflict());
@@ -1239,6 +1275,7 @@ class InvestigationControllerTest {
       try {
         mvc.perform(get("/restart/status")).andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(jsonPath("$.status.phase").value("AI"))
+            .andExpect(jsonPath("$.status.aiPaused").value(true))
             .andExpect(jsonPath("$.status.operations.INVESTIGATION").value(1));
         for (final String action : List.of("messages", "retry", "messages")) {
           mvc.perform(post(path + "/" + action).session(session).param("ticketToken", token)

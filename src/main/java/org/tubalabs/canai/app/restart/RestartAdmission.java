@@ -173,8 +173,7 @@ public final class RestartAdmission {
   }
 
   public synchronized Permit interactive(Operation operation) {
-    if (gate == Gate.PREPARING && !prepared
-        || phase() == Phase.AI || phase() == Phase.RESTARTING) {
+    if (aiPaused(phase())) {
       throw new RestartPendingException();
     }
     operations.merge(operation, 1, Integer::sum);
@@ -192,9 +191,19 @@ public final class RestartAdmission {
   }
 
   public synchronized Status status() {
-    return new Status(instance, phase(), workers, Map.copyOf(operations),
-        acceptingWork(), work.paused(), work.paused() ? work.reason() : "",
+    final Phase phase = phase();
+    return new Status(instance, phase, workers, Map.copyOf(operations),
+        acceptingWork(), aiPaused(phase), work.paused(), work.paused() ? work.reason() : "",
         !work.paused() || work.enableOnStart(), drainingQueue && !work.paused());
+  }
+
+  // Close admission after ticket work ends, then let already accepted requests finish.
+  private boolean aiPaused(Phase phase) {
+    return switch (phase) {
+      case TICKETS -> false;
+      case AI, RESTARTING -> true;
+      case NORMAL -> gate == Gate.PREPARING && !prepared;
+    };
   }
 
   private Phase phase() {
@@ -263,6 +272,7 @@ public final class RestartAdmission {
 
   public record Status(UUID instance, Phase phase, int workers,
                        Map<Operation, Integer> operations, boolean acceptingWork,
-                       boolean paused, String reason, boolean resumesOnStart, boolean drainingQueue) {
+                       boolean aiPaused, boolean paused, String reason, boolean resumesOnStart,
+                       boolean drainingQueue) {
   }
 }

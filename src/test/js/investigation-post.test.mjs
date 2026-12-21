@@ -23,6 +23,7 @@ test("only a user submission can post, including after availability and session 
   t.mock.method(globalThis, "setTimeout", () => {});
   const writes = [];
   let phase = "NORMAL";
+  let aiPaused;
   let check;
   let submit;
   let snapshot;
@@ -34,8 +35,8 @@ test("only a user submission can post, including after availability and session 
     if (url === state.session && check) return check();
     if (url.pathname?.endsWith("/snapshot")) return snapshot();
     const headers = url === state.session ? { "X-Canai-Token": "private-renewed" } : {};
-    return Response.json({ status: { phase, instance: "a" }, heading: phase,
-      detail: phase === "NORMAL" ? "" : "Paused for restart." }, { headers });
+    return Response.json({ status: { phase, aiPaused, instance: "a" }, heading: phase,
+      detail: phase === "NORMAL" && !aiPaused ? "" : "Paused for restart." }, { headers });
   });
   const { investigationPost } = await import("../../main/resources/static/investigation-post.js");
   let warning;
@@ -112,6 +113,20 @@ test("only a user submission can post, including after availability and session 
     assert.equal(warning, "");
   });
 
+  await t.test("a pause while earlier writes finish blocks sends even in NORMAL", async () => {
+    aiPaused = true;
+    assert.equal(await send(), false);
+    assert.equal(warning, "Message not sent. Paused for restart.");
+    await refresh();
+    assert.ok(warning);
+    aiPaused = false;
+    await refresh();
+    assert.equal(warning, "");
+    assert.equal(writes.length, 0);
+    assert.equal(form.get("text"), "private-message");
+    assert.equal(await form.get("attachments").text(), "private-content");
+  });
+
   await t.test("validation survives refresh, conflicts request a read and restart clears", async () => {
     submit = () => new Response("private-detail", { status: 400 });
     assert.equal(await send(), false);
@@ -122,11 +137,19 @@ test("only a user submission can post, including after availability and session 
     await refresh();
     assert.deepEqual(conflicts, ["messages"]);
     assert.equal(warning, "");
-    submit = () => new Response("New AI requests paused.", {
-      status: 503, headers: { "X-Canai-Restart": "AI" }
-    });
+    // The last ticket finishes between the session check and the POST.
+    phase = "TICKETS";
+    submit = () => {
+      phase = "NORMAL";
+      aiPaused = true;
+      return new Response("New AI requests paused.", {
+        status: 503, headers: { "X-Canai-Restart": "AI" }
+      });
+    };
     assert.equal(await send(), false);
-    assert.equal(warning, "New AI requests paused.");
+    await refresh();
+    assert.equal(warning, "Message not sent. New AI requests paused.");
+    aiPaused = false;
     await refresh();
     assert.equal(warning, "");
     assert.deepEqual(uncertain, []);
@@ -161,6 +184,17 @@ test("only a user submission can post, including after availability and session 
     assert.equal(uncertain.length, prior + 1);
     submit = () => new Response(null, { status: 204 });
     assert.equal(await post("update", { title: "Updated" }), true);
+  });
+
+  await t.test("a message can be sent while tickets finish", async () => {
+    phase = "TICKETS";
+    const before = writes.length;
+    submit = () => new Response(null, { status: 202 });
+    assert.equal(await send(), true);
+    await refresh();
+    assert.equal(writes.length, before + 1);
+    assert.equal(warning, "");
+    phase = "NORMAL";
   });
 
   await t.test("a stale revision refreshes once, then only explicit send uses the new revision", async () => {

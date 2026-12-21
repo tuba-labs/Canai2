@@ -26,7 +26,10 @@ that still apply to the same suggestions. These drafts live in the open tab.
 - Confirmed restart restrictions apply immediately. During RESTARTING the
   browser suspends board and investigation reads and blocks changes. Status
   checks continue every second. A changed instance requires a renewed session
-  before resuming. The AI phase still blocks new AI requests.
+  before resuming. Investigations and other interactive AI requests remain
+  available while tickets finish. Once ticket work ends, Canai pauses new AI
+  requests while accepted requests and earlier writes finish. Other edits
+  remain available until the final handover.
 
 ## Investigations
 
@@ -37,6 +40,10 @@ snapshot. It rejoins the stream without replaying cached history. An acknowledge
 write normally updates through the stream. If no conversation arrives within
 two seconds, the tab checks the snapshot. Polling uses the existing 15-second
 timeout, one second between active reads and five seconds when idle or retrying.
+
+During a restart pause, keep the tab open and continue editing. When **Send**
+becomes available again, submit the draft explicitly. A message rejected during
+the pause stays unsent.
 
 After a rejection, review the updated conversation. If another request is
 running, wait for it to finish. After an unconfirmed submission, look for the
