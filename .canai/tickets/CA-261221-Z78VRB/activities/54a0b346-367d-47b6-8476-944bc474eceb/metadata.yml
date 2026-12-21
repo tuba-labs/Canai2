@@ -1,0 +1,10 @@
+ticketId: "CA-261221-Z78VRB"
+id: "54a0b346-367d-47b6-8476-944bc474eceb"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+interval:
+  startMs: 245073
+  endMs: 261480
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
