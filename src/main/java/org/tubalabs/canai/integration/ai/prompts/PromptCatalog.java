@@ -22,6 +22,7 @@ public final class PromptCatalog {
   private final String communication;
   private final String blockingQuestions;
   private final String progress;
+  private final String whip;
   private final String resourceLease;
   private final String implementationReport;
   private final String testing;
@@ -36,6 +37,7 @@ public final class PromptCatalog {
     communication = shared("communication");
     blockingQuestions = shared("blocking-questions");
     progress = shared("progress");
+    whip = shared("whip");
     resourceLease = shared("resource-lease");
     implementationReport = shared("implementation-report");
     testing = shared("testing");
@@ -67,6 +69,10 @@ public final class PromptCatalog {
   }
 
   public String instructions(PromptType type) {
+    return instructions(type, true);
+  }
+
+  public String instructions(PromptType type, boolean showWhip) {
     if (type == PromptType.ADVICE) {
       return investigation + "\n\n" + advice + "\n\n" + investigationProgress;
     }
@@ -81,7 +87,7 @@ public final class PromptCatalog {
     if (!type.reportsProgress()) {
       return instructions;
     }
-    final String common = instructions + "\n\n" + progress;
+    final String common = instructions + "\n\n" + progress + (showWhip ? "\n" + whip : "");
     final String instructionsForRun = type.usesResourceLeases()
         ? common + "\n\n" + resourceLease : common;
     final String workflow = type.integratesTesting()

@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardLayoutChanged;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
@@ -40,6 +41,11 @@ class BoardOverviewCache {
   @EventListener(OwnershipAcquired.class)
   void clear() {
     published.clear();
+  }
+
+  @EventListener
+  void invalidate(BoardLayoutChanged change) {
+    published.remove(change.board().id());
   }
 
   Optional<Overview> cached(String id) {

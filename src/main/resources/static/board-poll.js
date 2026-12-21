@@ -3,6 +3,7 @@ import { connectionDiagnostics } from "./connection-diagnostics.js";
 import { setupTestApproval } from "./test-approval.js";
 import { setupRunningToggle } from "./board-layout.js";
 import { updateProgressTitles } from "./board-progress.js";
+import { setupWhip } from "./board-whip.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { setupTicketFilter } from "./board-filter.js";
 import { investigationColumn } from "./investigation-visibility.js";
@@ -12,6 +13,7 @@ import { setupSounds } from "./notification-sounds.js";
 const board = document.querySelector("main[data-board-id]");
 updateProgressTitles(board);
 const applyRunningVisibility = setupRunningToggle(board);
+const refreshWhip = setupWhip(board);
 const applyTicketFilter = setupTicketFilter(board, setupTicketSelection(board));
 setupTestApproval(board, mutate);
 const column = investigationColumn(board);
@@ -60,7 +62,9 @@ function restoreCards(next) {
       delete board.dataset.boardRevision;
       throw new Error("Missing ticket in board revision");
     }
-    slot.replaceWith(card.cloneNode(true));
+    const copy = card.cloneNode(true);
+    copy.querySelector(".whip-bubble")?.remove();
+    slot.replaceWith(copy);
     cards.delete(id);
   }
 }
@@ -97,7 +101,8 @@ async function updateBoard(html, current) {
     if (!current) board.append(replacement);
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
-  if (focused === "running-toggle" || focused === "toggle-investigations") {
+  refreshWhip();
+  if (["running-toggle", "toggle-investigations", "whip-toggle"].includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }
   board.dataset.boardRevision = next.dataset.boardRevision || "";

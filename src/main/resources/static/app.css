@@ -754,7 +754,57 @@ h1 {
   border-radius: 7px;
   background: var(--surface);
 }
-.board-running > h2 { font-size: .95rem; }
+.running-heading { display: flex; gap: .45rem; align-items: center; }
+.running-heading h2 { font-size: .95rem; }
+.lanes .running-heading { margin-bottom: .6rem; }
+.lanes > .board-running .running-heading h2 { margin-bottom: 0; }
+#whip-toggle[aria-pressed="true"] { background: var(--green); color: var(--surface); }
+[data-whip-mode], [data-whip-mode] * { cursor: url("./whip.svg") 3 29, crosshair; }
+[data-whip-mode] [data-board-card]:not(:has([data-whip])) { cursor: not-allowed; }
+[data-whip-mode] [data-board-card]:not(:has([data-whip])) * { cursor: not-allowed; }
+[data-whip-mode] .ticket-card:has([data-whip]):hover { border-color: var(--focus-ring); }
+.board-running .ticket-card { position: relative; }
+.whip-bubble {
+  position: absolute;
+  z-index: 5;
+  inset-inline-start: 0;
+  top: calc(100% + .75rem);
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  width: max-content;
+  max-width: min(28rem, 100%);
+  padding: .65rem .65rem .65rem 1rem;
+  background: var(--green);
+  color: var(--surface);
+  border-radius: 1rem;
+  box-shadow: 0 .4rem 1rem var(--shadow);
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  cursor: default;
+}
+.whip-bubble::before {
+  content: "";
+  position: absolute;
+  top: -.45rem;
+  left: 1.5rem;
+  width: .95rem;
+  height: .95rem;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.whip-bubble.above { top: auto; bottom: calc(100% + .75rem); }
+.whip-bubble.above::before { top: auto; bottom: -.45rem; }
+.whip-bubble button {
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0 .25rem;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.whip-bubble button:hover { background: var(--shadow); border-radius: .4rem; }
 .board-running > p { color: var(--muted); font-size: .84rem; }
 .board-running > .ticket-list {
   flex-basis: 100%;

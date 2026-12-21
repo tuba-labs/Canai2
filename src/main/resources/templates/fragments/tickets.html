@@ -3,7 +3,17 @@
 <body>
 <section class="board-running" id="running-tickets" th:fragment="running(tickets)"
          aria-labelledby="running-title" data-stage="RUNNING">
-  <h2 id="running-title" th:text="|Running (${#lists.size(tickets)})|"></h2>
+  <div class="running-heading">
+    <h2 id="running-title" th:text="|Running (${#lists.size(tickets)})|"></h2>
+    <button th:if="${showWhip}" type="button" class="lane-icon" id="whip-toggle"
+            aria-pressed="false" aria-label="Whip mode"
+            title="Whip mode · Click a running ticket for a reaction. Press Esc to cancel.">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m2 20 7-7 2 2-7 7zM10 14C19 6 5 4 4 9s12 5 15 1S21 3 18 2"/>
+      </svg>
+    </button>
+  </div>
   <p th:if="${#lists.isEmpty(tickets)}">No tickets running</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, 'RUNNING')}"></ul>
 </section>
@@ -159,7 +169,11 @@
         <span th:if="${activity.status != null}" th:text="${activity.status}"></span>
       </div>
       <progress th:if="${estimate?.queuePosition == null}" max="100"
+                th:with="reaction=${showWhip ? estimate?.activity?.whip : null}"
                 th:attr="value=${estimate?.percent},data-step-start-ms=${estimate?.startedAtMs},
+                data-status=${estimate?.activity?.status},
+                data-whip-run=${reaction?.run},data-whip-id=${reaction?.sequence},
+                data-whip=${reaction?.text},
                 aria-label=|${ticket.id.value} ${retry ?: (step ?: 'Running')} progress|"
                 th:title="${estimate?.percent != null ? 'Estimated ' + estimate.percent + '%' : null}"></progress>
     </div>

@@ -157,11 +157,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (values.tests().isPresent()) {
       final GoalVerification tests = values.tests().orElseThrow();
       final ResponseContract contract = contracts.forGoals(kind, tests.goals());
-      final String text = catalog.instructions(type) + "\n\n" + catalog.goalInstructions(kind)
+      final String text = catalog.instructions(type, board.showWhip()) + "\n\n"
+          + catalog.goalInstructions(kind)
           + "\n\n" + template.render(values.fields(), replyFormat(contract)) + tests.revision();
       rendered = new RenderedPrompt(type, text, contract);
     } else {
-      rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+      rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()),
+          board.showWhip());
     }
     return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
         kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
@@ -194,7 +196,12 @@ public final class BoardPromptService implements PromptGeneratorService {
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
       ResponseContract contract) {
-    final String text = catalog.instructions(template.type()) + "\n\n"
+    return assemble(template, values, contract, false);
+  }
+
+  private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
+      ResponseContract contract, boolean showWhip) {
+    final String text = catalog.instructions(template.type(), showWhip) + "\n\n"
         + template.render(values, replyFormat(contract));
     return new RenderedPrompt(template.type(), text, contract);
   }

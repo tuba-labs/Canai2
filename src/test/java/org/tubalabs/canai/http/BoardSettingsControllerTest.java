@@ -401,6 +401,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Testing branch")))
         .andExpect(content().string(containsString("Deployment branch")))
         .andExpect(content().string(containsString("name=\"runningPlacement\"")))
+        .andExpect(content().string(containsString("name=\"showWhip\" value=\"true\" checked")))
         .andExpect(content().string(containsString("name=\"restartBehaviour\"")))
         .andExpect(content().string(containsString(
             "value=\"DRAIN_CURRENT\" selected=\"selected\">Drain current work</option>")))
@@ -442,6 +443,7 @@ class BoardSettingsControllerTest {
             .param("testingBranch", "integration/team")
             .param("deploymentBranch", "release/team")
             .param("runningPlacement", "LAST_COLUMN")
+            .param("_showWhip", "on")
             .param("restartBehaviour", "DRAIN_ALL")
             .param("maxFactCharacters", "321")
             .param("markReadyByDefault", "true")
@@ -473,6 +475,7 @@ class BoardSettingsControllerTest {
         .testingBranch(Optional.of("integration/team"))
         .deploymentBranch(Optional.of("release/team"))
         .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN))
+        .showWhip(false)
         .restartBehaviour(RestartBehaviour.DRAIN_ALL)
         .maxFactCharacters(Optional.of(321))
         .markReadyByDefault(true)
@@ -493,6 +496,7 @@ class BoardSettingsControllerTest {
     mvc.perform(get(BOARD_SETTINGS)).andExpect(status().isOk())
         .andExpect(content().string(containsString(
             "value=\"LAST_COLUMN\" selected=\"selected\">Lastcolumn</option>")))
+        .andExpect(content().string(not(containsString("name=\"showWhip\" value=\"true\" checked"))))
         .andExpect(content().string(containsString(
             "value=\"DRAIN_ALL\" selected=\"selected\">Drain all work</option>")))
         .andExpect(content().string(

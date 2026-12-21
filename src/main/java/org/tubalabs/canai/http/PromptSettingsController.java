@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.prompts.AppPromptService;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.prompts.context.PromptPlaceholderHelp;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -35,6 +36,7 @@ class PromptSettingsController {
   private final BoardBaseService boards;
   private final BoardPromptManager prompts;
   private final PromptCatalog catalog;
+  private final BoardSettingsManager settings;
   private final PromptContracts contracts;
   private final PromptPlaceholderHelp placeholderHelp;
 
@@ -83,7 +85,8 @@ class PromptSettingsController {
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("prompts", catalog.types().stream().map(catalog::definition).toList())
         .addObject("placeholders", placeholderHelp.forType(type))
-        .addObject("sharedInstructions", catalog.instructions(type))
+        .addObject("sharedInstructions", catalog.instructions(type,
+            scope.board() == null || settings.boardOverrides(scope.board()).showWhip()))
         .addObject("answerPreview", contracts.preview(catalog.definition(type).reply()))
         .addObject("updates", updates)
         .addObject("review", review)

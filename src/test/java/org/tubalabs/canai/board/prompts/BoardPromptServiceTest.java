@@ -105,6 +105,23 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void pairsTicketStatusWithAnOptionalReactionWithoutChangingTheReply() throws IOException {
+    final TicketDbo ticket = create();
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id());
+    for (final PromptType type : List.of(PromptType.IMPLEMENTATION, PromptType.DESIGN)) {
+      settings = settings.toBuilder().showWhip(true).build();
+      final RenderedPrompt enabled = prompts.render(type, input);
+      assertThat(enabled.text()).contains("\"progress\":55", "\"status\":", "factual status",
+          "\"whip\"", "medieval servant", "same work", "about once per minute");
+      settings = settings.toBuilder().showWhip(false).build();
+      final RenderedPrompt disabled = prompts.render(type, input);
+      assertThat(disabled.text()).contains("\"progress\":55", "factual status")
+          .doesNotContain("whip", "medieval servant", "humorous");
+      assertThat(disabled.contract().schema()).isEqualTo(enabled.contract().schema());
+    }
+  }
+
+  @Test
   void usesTheTicketChoiceForGoalChecksEvenWithOldOverrides() throws IOException {
     final TicketDbo ticket = create();
     final PromptInput.Saved input = new PromptInput.Saved(ticket.id(), PromptWork.builder()
@@ -123,7 +140,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       prompts.templates().save(type, "Board override");
       final String board = prompts.render(type, input).text();
       assertThat(app).contains("Prior override");
-      assertThat(board).contains("Board override").doesNotContain("Prior override");
+      assertThat(board).contains("Board override", "\"whip\"").doesNotContain("Prior override");
+      settings = settings.toBuilder().showWhip(false).build();
+      assertThat(prompts.render(type, input).text()).contains("## AI tests")
+          .doesNotContain("\"whip\"");
+      settings = settings.toBuilder().showWhip(true).build();
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
           .containsOnlyOnce("## AI tests").contains("implementation-v11", "goalResults",
               "stop before publish_testing", "testingCommit", "full goalResults array",
@@ -288,6 +309,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       };
       assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().schema()));
       assertThat(text.contains("\"activity\":\"coding\"")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("\"whip\"")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("even at the same percentage")).isEqualTo(type.reportsProgress());
       assertThat(text.contains("Checking existing goals"))
           .isEqualTo(type == PromptType.TICKET_REWRITE);
