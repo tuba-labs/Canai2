@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Schedule batched test deployments per board and simplify Canai restarts</title>
@@ -16,7 +16,7 @@
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T22:33:42.864311Z">21 Dec 2026 · 22:33 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Schedule batched test deployments per board and simplify Canai restarts</h1>
     <div class="meta">
@@ -108,6 +108,75 @@
           <li>
             <span>Queued ticket work resumes on the replacement instance under existing scheduling and pause rules. Restart notices accurately describe the handover, and Git operations, local writes, interactive work and rollback retain their existing safety guarantees.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:56:42.606046500Z">21 Dec 2026 · 22:56 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Two customer boards can independently configure and retain different deployment schedules and commands without requiring a managed Canai deployment launcher.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Board settings provide an interval slider supporting both 1 minute and 24 hours, plus a fixed daily scheduling option that accepts 02:02. Saved selections survive restart.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>The first scheduled check with no successful deployment history deploys the current testing revision exactly once.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Ten merges into the testing branch between scheduled checks produce one deployment of the latest applicable revision. A subsequent check with no new merges starts no build.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A merge into the testing branch made outside Canai is detected and included in the next applicable deployment.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A successful deployment persists its exact revision and completion time. A merge arriving during the build remains pending for the next scheduled check, including across a Canai restart.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>With a one-minute interval and a ten-minute deployment, overlapping checks are skipped. No concurrent deployment or backlog of missed deployment jobs is created for that board.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A failed deployment leaves the previous successful revision unchanged and is retried at the next scheduled check without requiring another merge.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When Canai is offline at a configured daily deployment time, restarting Canai does not trigger a catch-up deployment. The next scheduled occurrence runs normally.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Customer deployment scripts can complete a ten-minute build without restarting Canai. Scheduled deployment avoids duplicate immediate deployment triggers while unrelated stage hooks continue to work.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A successful deployment covering several verified ticket merges updates the corresponding Manual test indicators. Later merges and failed deployment attempts do not receive incorrect deployment evidence.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Restart behaviour and Drain all work are absent from Board settings. Existing saved settings containing either legacy restart policy load successfully and use safe managed handover.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A managed Canai deployment completes while eligible Codex ticket executions remain active. The replacement instance reconnects to the same executions without cancellation, duplicate prompts or lost progress.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A Codex execution finishing during handover is recorded once with its original timing, token usage and report. The ticket advances once and the retained result is acknowledged after recording.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Queued ticket work resumes on the replacement instance under existing scheduling and pause rules. Restart notices accurately describe the handover, and Git operations, local writes, interactive work and rollback retain their existing safety guarantees.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
