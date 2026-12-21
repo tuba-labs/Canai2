@@ -109,6 +109,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
@@ -210,6 +211,106 @@ class InvestigationControllerTest {
     final UUID key = investigations.create(board, "Questions").id();
     room = investigations.room(board, key);
     path = "/r/" + id + "/investigations/" + key;
+  }
+
+  @Test
+  void linksTicketWithoutCopyingItsTextIntoChat(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(TicketDraft.builder()
+        .title("Keep filters after refresh").text("Preserve the selected region. ${message}")
+        .priority(TicketPriority.MEDIUM).branchSuffix("").designEngine(engine)
+        .implementationEngine(engine).build()).id();
+    final String home = "/r/" + board.id() + "/";
+    final String overview = body(mvc.perform(get(home).session(session)).andReturn());
+    assertThat(overview).containsSubsequence("id=\"menu-" + id + "\"", "Actions for " + id,
+        "action=\"" + home + "investigations\"", "name=\"ticket\"", "value=\"" + id + "\"",
+        "Investigate this ticket", "Keep filters after refresh");
+    final String draft = mvc.perform(post(home + "investigations").session(session)
+        .param("ticketToken", token).param("ticket", id.value()))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    assertThat(draft).endsWith("?draft=true&ticket=" + id);
+    path = draft.substring(0, draft.indexOf('?'));
+    final UUID key = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
+    final String page = body(mvc.perform(get(draft).session(session))
+        .andExpect(status().isOk()).andReturn());
+    final String link = "href=\"" + home + "tickets/" + id + "\"";
+    assertThat(page).contains(link, "Ticket " + id, "name=\"ticket\"", "value=\"" + id + "\"")
+        .doesNotContain("Preserve the selected region", "Keep filters after refresh");
+    mvc.perform(local("messages", "new").param("ticket", id.value()).param("text", " "))
+        .andExpect(status().isBadRequest());
+    mvc.perform(local("messages", "new").param("ticket", "CA-260101-ABC234").param("text", "?"))
+        .andExpect(status().isBadRequest());
+    assertThat(manager.exists(board, key)).isFalse();
+    store.goals().add(id, 0, "Tester", "Keep region on reload");
+    store.comments().add(id, "Tester", "Check the mobile view");
+    final String question = "Where is the filter saved?";
+    mvc.perform(local("messages", "new").param("ticket", id.value()).param("text", question))
+        .andExpect(status().isAccepted());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    first.complete("invalid", thread);
+    assertThat(first.request().prompt()).contains(id.value(), "Keep filters after refresh",
+        "Preserve the selected region. ${message}", "Check the mobile view",
+        "Keep region on reload", question);
+    room = manager.room(board, key);
+    final Conversation failed = finished();
+    store.comments().add(id, "Tester", "Later amendment");
+    mvc.perform(local("retry", failed.revision())).andExpect(status().isAccepted());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    retry.complete(ANSWER, thread);
+    assertThat(retry.request().prompt()).contains("Check the mobile view", question)
+        .doesNotContain("Later amendment");
+    final Conversation saved = finished();
+    assertThat(saved.turns().getFirst().text()).isEqualTo(question);
+    assertThat(body(mvc.perform(get(path)).andReturn())).contains(link)
+        .doesNotContain("Preserve the selected region", "name=\"ticket\"");
+    mvc.perform(local("messages", saved.revision()).param("ticket", id.value()).param("text", "?"))
+        .andExpect(status().isBadRequest());
+    assertThat(question(mvc, "And on mobile?")).doesNotContain("Preserve the selected region");
+  }
+
+  @Test
+  void privateTicketDiscussionStaysPrivateAndReadOnly(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    settings.saveYolo(board, true, true);
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final TicketId id = tickets.forBoard(board).tickets().createTicket(TicketDraft.builder()
+        .title("Storage").text("Check disk space").type(TicketType.YOLO)
+        .priority(TicketPriority.MEDIUM).branchSuffix("").designEngine(engine)
+        .implementationEngine(new EngineChoice("codex", new AIModel("chat"), AIEffort.HIGH))
+        .build()).id();
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("ticket", id.value()).param("revision", "new").param("text", "Explain storage"))
+        .andExpect(status().isForbidden());
+    mvc.perform(local("messages", "new").param("ticket", id.value())
+            .param("text", "Explain storage"))
+        .andExpect(status().isAccepted());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    first.complete(ANSWER, thread);
+    assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.request().prompt()).contains("Check disk space");
+    assertThat(first.request().mcp()).isEmpty();
+    assertThat(manager.privateChat(board, key)).isTrue();
+    room = manager.room(board, key, true);
+    final Conversation saved = finished();
+    assertThat(saved.header().yolo()).isFalse();
+    mvc.perform(get(path + "/snapshot")).andExpect(status().isForbidden());
+    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+        .andExpect(jsonPath("$.canSuggest").value(false));
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/")).andReturn()))
+        .doesNotContain("Explain storage");
+    mvc.perform(local("messages", saved.revision()).param("kind", "SINGLE"))
+        .andExpect(status().isConflict());
+    mvc.perform(task(saved.revision(), true, "Switch mode")).andExpect(status().isConflict());
   }
 
   @Test

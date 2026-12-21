@@ -32,7 +32,7 @@ public final class InvestigationStore {
   private final Map<UUID, Card> summaries = new HashMap<>();
   private Instant loaded = Instant.MIN;
   private final InvestigationFiles files;
-  private final boolean yolo;
+  private final boolean local;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
   private final InvestigationExchanges exchanges;
@@ -43,8 +43,8 @@ public final class InvestigationStore {
     this(checkout, false);
   }
 
-  public InvestigationStore(Path checkout, boolean yolo) throws IOException {
-    this.yolo = yolo;
+  public InvestigationStore(Path checkout, boolean local) throws IOException {
+    this.local = local;
     files = new InvestigationFiles(checkout);
     attachments = new InvestigationAttachments(files);
     exchanges = new InvestigationExchanges(files);
@@ -67,14 +67,14 @@ public final class InvestigationStore {
   }
 
   public TicketCreation creation(Conversation chat, UUID turn) {
-    if (yolo || chat.header().yolo()) {
+    if (local || chat.header().privateChat()) {
       throw new InvestigationConflict("YOLO investigations cannot create tickets.");
     }
     return new TicketCreation(this, files, chat, turn);
   }
 
-  public boolean yolo() {
-    return yolo;
+  public boolean local() {
+    return local;
   }
 
   public Path workspace(UUID id) throws IOException {
@@ -100,7 +100,7 @@ public final class InvestigationStore {
   }
 
   public void save(InvestigationDbo item) throws IOException {
-    if (item.yolo() != yolo) {
+    if (item.privateChat() != local) {
       throw new InvestigationConflict("The investigation mode cannot change.");
     }
     files.save(files.home(item.id()).resolve("investigation.yml"), item);
@@ -113,7 +113,7 @@ public final class InvestigationStore {
       throw new NoSuchElementException("Unknown investigation");
     }
     final InvestigationDbo item = files.read(file, InvestigationDbo.class);
-    if (!item.id().equals(id) || item.yolo() != yolo) {
+    if (!item.id().equals(id) || item.privateChat() != local) {
       throw new IOException("Invalid investigation identity.");
     }
     return item;
@@ -220,6 +220,11 @@ public final class InvestigationStore {
     if (!message.kind().answer()) {
       throw new InvestigationConflict("Start an investigation with a message.");
     }
+    if (!item.sourceTicket().equals(message.ticket().map(InvestigationTicket::id))
+        || item.privateTicket() != message.ticket().filter(InvestigationTicket::privateTicket)
+            .isPresent()) {
+      throw new InvestigationConflict("Check the investigation ticket reference.");
+    }
     final Conversation chat = new Conversation(item, List.of());
     validate(chat, message);
     messages.create(chat, message);
@@ -231,8 +236,12 @@ public final class InvestigationStore {
     final String text = message.text();
     final List<TicketAttachmentUpload> uploads = message.uploads();
     final Optional<EngineChoice> initialEngine = message.initialEngine();
-    if (chat.header().yolo() != yolo || kind.yolo() != yolo) {
+    if (chat.header().privateChat() != local || kind.yolo() != chat.header().yolo()) {
       throw new InvestigationConflict("The investigation mode cannot change.");
+    }
+    if (chat.header().privateTicket() && (kind != Kind.CHAT && kind != Kind.COMPACT
+        || message.interview().isPresent())) {
+      throw new InvestigationConflict("Private ticket investigations are read-only.");
     }
     if (initialEngine.isPresent() && (!chat.turns().isEmpty() || !kind.answer())) {
       throw new InvestigationConflict("Choose model and effort only before the first message.");
@@ -262,7 +271,7 @@ public final class InvestigationStore {
         || chat.lastAnswer().flatMap(ExchangeDbo::thread).isEmpty())) {
       throw new InvestigationConflict("Compaction requires an existing investigation session.");
     }
-    if (!yolo && kind != Kind.CHAT && chat.lastAnswer().isEmpty()) {
+    if (!chat.header().yolo() && kind != Kind.CHAT && chat.lastAnswer().isEmpty()) {
       throw new InvestigationConflict("Wait for a chat reply before creating tickets.");
     }
     final Set<UUID> ids = new HashSet<>(chat.files().map(InvestigationFileDbo::id).toList());
@@ -274,7 +283,7 @@ public final class InvestigationStore {
 
   public TurnDbo retry(Conversation chat) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
-    if (yolo || turn.message().kind() == Kind.COMPACT
+    if (chat.header().yolo() || turn.message().kind() == Kind.COMPACT
         || chat.header().endedInterview().filter(turn.message().id()::equals).isPresent()
         || turn.attempt().status() != Status.FAILED
         && turn.attempt().status() != Status.STOPPED) {
@@ -283,6 +292,11 @@ public final class InvestigationStore {
     exchanges.begin(turn.message(), turn.attempt().number() + 1);
     invalidate(chat.header().id());
     return turn.message();
+  }
+
+  public String ticketContext(InvestigationDbo item) throws IOException {
+    return item.sourceTicket().isEmpty() ? ""
+        : files.text(files.home(item.id()).resolve("ticket.md"));
   }
 
   public List<File> references(Conversation chat, boolean all) throws IOException {

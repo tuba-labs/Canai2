@@ -11,6 +11,11 @@
   <header class="chat-heading">
     <div>
       <h1 id="chat-title" th:text="${chat.title}"></h1>
+      <div class="chat-info" th:if="${sourceTicket != null}">
+        <a id="source-ticket" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${sourceTicket})}"
+           th:text="|Ticket ${sourceTicket}|"></a>
+        <span th:if="${draft}" id="ticket-hint"> &middot; Ticket text included on first send</span>
+      </div>
       <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
@@ -49,6 +54,7 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden th:with="message=${draft and initialMessage != null ? initialMessage : ''}">
+    <input th:if="${draft and sourceTicket != null}" type="hidden" name="ticket" th:value="${sourceTicket}">
     <section id="interview" hidden th:unless="${chat.yolo}" aria-labelledby="interview-title">
       <div class="chat-actions">
         <div role="status">
@@ -114,7 +120,7 @@
             </select>
           </span>
         </label>
-        <label th:if="${draft && yolo.enabled}" class="yolo-choice">
+        <label th:if="${draft && yolo.enabled && sourceTicket == null}" class="yolo-choice">
           <input type="checkbox" id="yolo-mode" aria-describedby="yolo-warning" autocomplete="off"
                  th:disabled="${engine.suggested.harness != 'codex'}">
           YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>

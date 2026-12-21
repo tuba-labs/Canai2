@@ -15,7 +15,14 @@ public record InvestigationMessage(Kind kind, String text, List<TicketAttachment
                                    Optional<EngineChoice> initialEngine,
                                    Optional<List<String>> categories,
                                    Optional<InterviewStep> interview,
-                                   Optional<TicketOrder> order) {
+                                   Optional<TicketOrder> order,
+                                   Optional<InvestigationTicket> ticket) {
+  public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine, Optional<List<String>> categories,
+      Optional<InterviewStep> interview, Optional<TicketOrder> order) {
+    this(kind, text, uploads, initialEngine, categories, interview, order, Optional.empty());
+  }
+
   public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine, Optional<List<String>> categories,
       Optional<InterviewStep> interview) {

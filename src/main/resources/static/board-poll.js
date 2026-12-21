@@ -116,6 +116,7 @@ async function updateBoard(html, current) {
   if (!await applyTicketFilter(next, currentInstance) || !currentInstance()) return;
   applyRunningVisibility(next);
   const focused = document.activeElement.id;
+  const ticketMenu = document.activeElement.closest(".ticket-menu");
   for (const details of board.querySelectorAll("details[open]")) {
     const replacement = page.getElementById(details.id);
     if (replacement) replacement.open = true;
@@ -130,7 +131,8 @@ async function updateBoard(html, current) {
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
   refreshWhip();
-  if (["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now"].includes(focused)) {
+  if (ticketMenu ||
+      ["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now"].includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }
   board.dataset.boardRevision = next.dataset.boardRevision || "";
