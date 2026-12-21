@@ -72,7 +72,7 @@ final class BoardPollMeasurement {
 
   private ModelAndView page() throws IOException {
     final ExtendedModelMap model = new ExtendedModelMap();
-    return new ModelAndView(controller.board("demo", session, model,
+    return new ModelAndView(controller.board("demo", session, model, Optional.empty(),
         request.getHeader("X-Canai-Board-Revision")), model);
   }
 

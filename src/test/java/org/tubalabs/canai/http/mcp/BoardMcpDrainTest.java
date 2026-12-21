@@ -170,9 +170,9 @@ class BoardMcpDrainTest {
   void measuresOnlyAuthenticatedInvocationsAndShowsTheSameDefinitionsInSettings(
       @Autowired MockMvc mvc, @Autowired BoardMcpAccess access) throws Exception {
     final JsonNode before = catalog(mvc);
-    assertThat(before.path("totalTools").asInt()).isEqualTo(14);
+    assertThat(before.path("totalTools").asInt()).isEqualTo(16);
     assertThat(before.path("trackingStarted").asText()).isNotBlank();
-    assertThat(before.path("tools")).hasSize(14);
+    assertThat(before.path("tools")).hasSize(16);
     final String external = access.issue(board.id());
     try (final McpConnection reader = access.connect(board, Optional.empty()).orElseThrow()) {
       mvc.perform(request("initialize", """
@@ -195,7 +195,7 @@ class BoardMcpDrainTest {
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(page).contains("id=\"codex-mcp\"", "Install MCP configuration", "Tool catalog",
           "href=\"" + SETTINGS + "/mcp/tools\"",
-          "14 registered tools", "Tracking started", "Eligible managed runs only", "Unused",
+          "16 registered tools", "Approved investigation ticket orders only", "Tracking started", "Eligible managed runs only", "Unused",
           "Implementation runs only",
           "First invocation", "Last success", "Last 7 days", "Last 30 days", "Managed agents",
           "Independent clients", "required", "optional", "integer");
@@ -208,8 +208,8 @@ class BoardMcpDrainTest {
         final String name = tool.path("name").asText();
         assertThat(page).contains(name, tool.path("description").asText());
         assertThat(tool.path("eligibleManagedOnly").asBoolean())
-            .isEqualTo(List.of(ACQUIRE, RELEASE, "refresh_testing", "publish_testing")
-                .contains(name));
+            .isEqualTo(List.of(ACQUIRE, RELEASE, "refresh_testing", "publish_testing",
+                "inspect_creation", "submit_ticket_batch").contains(name));
       }
       assertUsage(after);
       try (final Stream<Path> files = Files.walk(runtime.resolve("mcp-usage"))) {

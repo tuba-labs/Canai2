@@ -60,6 +60,10 @@ public final class InvestigationStore {
     return List.copyOf(timings);
   }
 
+  public TicketCreation creation(Conversation chat, UUID turn) {
+    return new TicketCreation(this, files, chat, turn);
+  }
+
   public InvestigationExchanges exchanges() {
     return exchanges;
   }
@@ -133,7 +137,7 @@ public final class InvestigationStore {
       latest = Optional.of(exchange);
       if (turn.kind() != Kind.COMPACT) {
         message = latest;
-        review = turn.kind() == Kind.CHAT ? Optional.empty() : Optional.of(turn);
+        review = turn.kind() == Kind.CHAT || turn.automatic() ? Optional.empty() : Optional.of(turn);
       }
       if (turn.kind() == Kind.CHAT && exchange.status() == Status.COMPLETED) {
         answers.add(turn.id());
@@ -202,6 +206,9 @@ public final class InvestigationStore {
     }
     initialEngine.ifPresent(TicketFields::ticketEngine);
     final boolean starting = message.interview().filter(InterviewStep::startsInterview).isPresent();
+    if (message.order().isPresent() && kind == Kind.CHAT && !starting) {
+      throw new IllegalArgumentException("Choose ticket options when placing an order.");
+    }
     if (message.interview().isPresent() && chat.lastAnswer().isEmpty()) {
       throw new InvestigationConflict("Wait for a chat reply before starting an interview.");
     }

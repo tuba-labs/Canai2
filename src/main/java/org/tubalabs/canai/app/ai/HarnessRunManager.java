@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
@@ -76,7 +77,22 @@ public class HarnessRunManager {
     if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
       throw new AgentException("Cannot start a read-only conversation.");
     }
-    final HarnessRun run = start(harness, request, board, revision);
+    return awaitConversation(harness, start(harness, request, board, revision), discard, started);
+  }
+
+  public void createTickets(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      CreationSession session) {
+    if (request.access() != Access.READ_ONLY || !harness.supportsBoardMcp()
+        || Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Automatic creation requires a read-only run with board MCP.");
+    }
+    final HarnessRun run = admitted(request, () -> launch(harness, request,
+        access -> access.connectCreation(board, session)));
+    awaitConversation(harness, run, session::close, ignored -> {});
+  }
+
+  private HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,
+      Consumer<HarnessRun> started) {
     try {
       started.accept(run);
       return HarnessRun.await(run, harness.runTimeout());

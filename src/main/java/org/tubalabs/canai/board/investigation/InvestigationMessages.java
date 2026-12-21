@@ -50,7 +50,7 @@ final class InvestigationMessages {
   TurnDbo append(Conversation chat, InvestigationMessage message) throws IOException {
     final UUID id = chat.header().id();
     final TurnDbo turn = new TurnDbo(id, UUID.randomUUID(), chat.turns().size() + 1, message.kind(),
-        Instant.now(), message.initialEngine(), message.interview());
+        Instant.now(), message.initialEngine(), message.interview(), message.order());
     final Path parent = files.turn(turn).getParent();
     files.createDirectories(parent);
     final Path staging = Files.createTempDirectory(parent, ".message-");
@@ -110,15 +110,20 @@ final class InvestigationMessages {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
         ready = reply.questions().isEmpty();
-      } else if (message.kind() == Kind.CHAT) {
+      } else if (message.kind() == Kind.CHAT || message.automatic()) {
         answer = JSON.readValue(raw, PromptReply.Answer.class).answer();
       } else {
-        drafts = JSON.readValue(raw, PromptReply.Proposals.class).tickets();
+        final List<PromptReply.Proposal> proposals =
+            JSON.readValue(raw, PromptReply.Proposals.class).tickets();
+        drafts = message.order().map(order -> proposals.stream().map(order::apply).toList())
+            .orElse(proposals);
       }
     }
     return new Turn(message, files.text(files.turn(message).resolve("message.md")),
-        attachments.list(message), current, answer, drafts, receipts.list(message),
-        attempts.pending(message).stream().flatMap(batch -> batch.items().stream())
+        attachments.list(message), current, answer, drafts,
+        message.automatic() ? List.of() : receipts.list(message),
+        message.automatic() ? List.of() : attempts.pending(message).stream()
+            .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
         ready);
   }

@@ -34,6 +34,16 @@ public final class InvestigationContext {
 
   public static String message(Conversation chat) {
     final Turn current = chat.turns().getLast();
+    if (current.message().automatic()) {
+      return """
+          End the interview. Write a concise standalone implementation plan for one approval.
+          Start answer with 'Estimated tickets: N' on its own line, using a positive integer.
+          Give the total needed even if over the limit. Describe groups, their order, direct
+          prerequisites, acceptance criteria and unresolved decisions. Do not draft tickets yet.
+          Output: %s. Maximum tickets: %d.
+          """.formatted(current.message().kind(), current.message().order().orElseThrow().maximum())
+          + draft(chat);
+    }
     return switch (current.message().kind()) {
       case CHAT -> chat.interview().map(interview -> assess(interview, current))
           .orElse(current.text());
@@ -43,6 +53,16 @@ public final class InvestigationContext {
           + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
           + "- Use [] for independent work. Never encode links in prose.\n" + draft(chat);
     };
+  }
+
+  public static String transcript(Conversation chat) {
+    final ArrayNode history = PromptYaml.NODES.arrayNode();
+    for (final Turn turn : chat.turns()) {
+      if (turn.message().kind() == Kind.CHAT || turn == chat.turns().getLast()) {
+        history.addObject().put("user", turn.text()).put("answer", turn.answer());
+      }
+    }
+    return PromptYaml.render("conversation", history);
   }
 
   private static String assess(RequirementsInterview interview, Turn current) {

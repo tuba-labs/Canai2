@@ -25,6 +25,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -90,6 +91,7 @@ class BoardController {
 
   @GetMapping("/r/{id}/")
   String board(@PathVariable("id") String id, HttpSession session, Model model,
+      @RequestParam Optional<UUID> creation,
       @RequestHeader(name = "X-Canai-Board-Revision", required = false) String revision)
       throws IOException {
     final Optional<Overview> cached = revision == null ? Optional.empty() : overviews.cached(id);
@@ -104,7 +106,11 @@ class BoardController {
     model.addAttribute("boards", overview.navigation());
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());
-    if (overview.chats().isPresent()) {
+    if (creation.isPresent()) {
+      model.addAttribute("creation", creation.get());
+      model.addAttribute("investigations", List.of());
+      model.addAttribute("investigationProgress", Map.of());
+    } else if (overview.chats().isPresent()) {
       final List<Card> chats = overview.chats().get();
       final Map<UUID, HarnessProgress> activity = new HashMap<>();
       for (final Card chat : chats) {
@@ -129,7 +135,7 @@ class BoardController {
     try {
       final TicketGitRepoStorage repository = tickets.display(board);
       model.addAttribute("ticketDataStale", repository.displayStale());
-      showTickets(board, repository, model,
+      showTickets(board, repository, model, creation,
           hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)));
       model.addAttribute("ticketActions", actions);
       model.addAttribute("ticketToken", FormToken.forSession(session));
@@ -142,9 +148,11 @@ class BoardController {
   }
 
   private void showTickets(BoardBaseDbo board, TicketGitRepoStorage repository, Model model,
-      Predicate<TicketMergeDbo> covered) {
+      Optional<UUID> creation, Predicate<TicketMergeDbo> covered) {
     final String id = board.id();
-    final List<BoardCard> cards = cache.active(repository);
+    final List<BoardCard> cards = cache.active(repository).stream()
+        .filter(card -> creation.isEmpty() || creation.equals(card.dependencies().creation()))
+        .toList();
     final List<TicketMetadata> active = cards.stream()
         .sorted(Comparator.comparing(BoardCard::activity).reversed()
             .thenComparing(card -> card.ticket().id().value()))
@@ -204,7 +212,8 @@ class BoardController {
     final Map<TicketId, Counts> reviews = reviewCounts(board, model);
     final Map<String, Estimate> estimates = progress.forBoard(id);
     model.addAttribute("estimates", estimates);
-    final TicketMetadata release = showRelease(repository, active, model);
+    final TicketMetadata release = creation.isPresent()
+        ? null : showRelease(repository, active, model);
     model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
     final Map<String, List<TicketMetadata>> lanes = active.stream()
         .filter(ticket -> release == null || !ticket.id().equals(release.id()))

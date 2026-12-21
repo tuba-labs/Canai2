@@ -151,7 +151,7 @@ async function refresh() {
   let response;
   try {
     const revision = board.dataset.boardRevision;
-    response = await fetch(window.location.pathname, {
+    response = await fetch(window.location.pathname + window.location.search, {
       cache: "no-store",
       headers: revision ? { "X-Canai-Board-Revision": revision } : {},
       redirect: "error",

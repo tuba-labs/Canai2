@@ -74,7 +74,7 @@ public final class InvestigationPromotion {
         throw new InvestigationConflict("Resume the previously reviewed selection first.");
       }
     } else {
-      final BoardSettingsDbo defaults = tickets.ticketDefaults();
+      final BoardSettingsDbo defaults = turn.message().defaults(tickets.ticketDefaults());
       ordered = new PromotionPlan(turn, number -> PromotionPlan.suggested(turn, number,
           defaults.markReadyByDefault(), defaults.skipDesignByDefault(),
           defaults.aiTestsByDefault(), turn.proposal(number).dependsOn())).expand(selected);
@@ -89,6 +89,7 @@ public final class InvestigationPromotion {
     }
     if (!attempt.items().isEmpty()) {
       new PromotionPublisher(store, tickets, targets).publish(chat, turn, attempt, receipts, user);
+      store.attempts.finish(turn.message(), attempt.id());
     }
     return ordered.stream().map(edit -> receipts.get(edit.number()).ticketId()).toList();
   }
@@ -181,7 +182,7 @@ public final class InvestigationPromotion {
       return this;
     }
 
-    private void validate(Conversation chat, List<TicketAttachmentUpload> uploads) {
+    void validate(Conversation chat, List<TicketAttachmentUpload> uploads) {
       TicketFields.title(title);
       categories.forEach(MemoryCategoryName::require);
       if (goals.stream().anyMatch(String::isBlank)) {

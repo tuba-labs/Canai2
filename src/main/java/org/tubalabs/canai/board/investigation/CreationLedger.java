@@ -1,0 +1,161 @@
+package org.tubalabs.canai.board.investigation;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.tubalabs.canai.board.investigation.CreationBatch.Draft;
+import org.tubalabs.canai.board.investigation.CreationStateDbo.Status;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.PromotionAttempt.Item;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+
+/** One writer per order. A saved review always takes precedence over another generation. */
+public final class CreationLedger {
+  private final TicketCreation creation;
+  private final TicketGitRepoStorage tickets;
+  private final Map<Integer, PromotionDbo> receipts = new HashMap<>();
+  private PromotionAttempt staged;
+
+  CreationLedger(TicketCreation creation, TicketGitRepoStorage tickets, List<PromotionDbo> history) {
+    this.creation = creation;
+    this.tickets = tickets;
+    for (final PromotionDbo receipt : history) {
+      if (!receipt.published() || receipts.put(receipt.number(), receipt) != null) {
+        throw new InvestigationConflict("Resolve conflicting registration receipts.");
+      }
+    }
+  }
+
+  public record Entry(int number, TicketId id, String title, List<TicketId> prerequisites) {
+  }
+
+  public List<Entry> page(int first) {
+    if (first < 1) {
+      throw new IllegalArgumentException("Use a positive ticket number.");
+    }
+    final List<Entry> page = new ArrayList<>();
+    for (int n = first; n <= receipts.size() && page.size() < CreationBatch.SIZE; n++) {
+      final TicketId id = receipts.get(n).ticketId();
+      page.add(new Entry(n, id, tickets.metadata(id).title(), tickets.dependencies().list(id)));
+    }
+    return page;
+  }
+
+  public void stage(CreationStateDbo state, CreationBatch batch) throws IOException {
+    if (state.status() != Status.RUNNING || !state.equals(creation.read()) || staged != null
+        || receipts.size() != state.registered() || pending().isPresent()) {
+      throw new InvestigationConflict("Check the current order before submitting another batch.");
+    }
+    if (batch.tickets().size() > creation.maximum() - state.registered()) {
+      throw new IllegalArgumentException("Maximum tickets exceeded. Submit at most "
+          + (creation.maximum() - state.registered()) + " more tickets including prerequisites.");
+    }
+    final List<Item> items = new ArrayList<>();
+    final Set<TicketId> required = new HashSet<>();
+    for (final Draft draft : batch.tickets()) {
+      final Selection edit = draft.selection(creation.order, receipts.size() + items.size() + 1);
+      edit.validate(creation.context, List.of());
+      for (final int number : edit.dependsOn()) {
+        if (number <= receipts.size()) {
+          required.add(receipts.get(number).ticketId());
+        }
+      }
+      final PromotionDbo receipt = new PromotionDbo(creation.turn.message().id(), UUID.randomUUID(),
+          edit.number(), tickets.tickets().newDraftId(), false);
+      items.add(new Item(receipt, edit));
+    }
+    tickets.dependencies().validateNew(List.copyOf(required));
+    final PromotionAttempt attempt = new PromotionAttempt(UUID.randomUUID(), items);
+    creation.files.save(creation.directory().resolve("coverage.yml"),
+        new Coverage(attempt.id(), batch.remaining(), batch.complete()));
+    creation.store.attempts.begin(creation.turn.message(), attempt);
+    staged = attempt;
+  }
+
+  private Optional<PromotionAttempt> pending() throws IOException {
+    return creation.store.attempts.pending(creation.turn.message());
+  }
+
+  public boolean recover(CreationStateDbo state) throws IOException {
+    final Optional<PromotionAttempt> saved = pending();
+    if (saved.isEmpty()
+        || saved.get().items().getLast().selection().number() <= state.registered()) {
+      if (saved.isPresent()) {
+        finish(saved.get());
+      }
+      if (receipts.size() != state.registered()) {
+        throw new InvestigationConflict("Restore missing registration receipts before resuming.");
+      }
+      return false;
+    }
+    publish(state, saved.get(), true);
+    return true;
+  }
+
+  public void publish(CreationStateDbo state) throws IOException {
+    if (staged == null) {
+      throw new InvestigationConflict("No batch received. Check the engine and resume.");
+    }
+    publish(state, staged, false);
+    staged = null;
+  }
+
+  private void publish(CreationStateDbo state, PromotionAttempt attempt, boolean recovery)
+      throws IOException {
+    final Coverage coverage = creation.files.read(creation.directory().resolve("coverage.yml"),
+        Coverage.class);
+    final int count = Math.addExact(state.registered(), attempt.items().size());
+    if (state.status() != Status.RUNNING || !state.equals(creation.read())
+        || !coverage.batch().equals(attempt.id()) || count > creation.maximum()
+        || attempt.items().size() > CreationBatch.SIZE) {
+      throw new InvestigationConflict("Check the interrupted registration against its plan.");
+    }
+    if (recovery) {
+      verifySaved(attempt, state.registered());
+    }
+    synchronized (tickets.dependencies()) {
+      final UUID id = creation.turn.message().investigationId();
+      final List<PromotionDbo> earlier = attempt.items().stream()
+          .flatMap(item -> item.selection().dependsOn().stream()).distinct()
+          .filter(number -> number <= state.registered()).map(receipts::get).toList();
+      final PromotionTargets targets = recovery ? new PromotionTargets(tickets, id)
+          : new PromotionTargets(tickets, id, earlier);
+      new PromotionPublisher(creation.store, tickets, targets).publish(creation.context,
+          creation.turn, attempt, receipts, state.user());
+    }
+    final Status next = coverage.complete() ? Status.COMPLETE
+        : count == creation.maximum() ? Status.LIMIT : Status.RUNNING;
+    final String error = next == Status.LIMIT
+        ? "Maximum reached. Start a new order for the remaining work." : "";
+    creation.save(state.toBuilder().registered(count).remaining(coverage.remaining())
+        .status(next).error(error).build());
+    finish(attempt);
+  }
+
+  private void verifySaved(PromotionAttempt attempt, int registered) {
+    int expected = registered + 1;
+    for (final Item item : attempt.items()) {
+      final Selection edit = item.selection();
+      final Draft draft = new Draft(edit.number(), edit.title(), edit.text(), edit.goals(),
+          edit.categories(), List.copyOf(edit.attachmentIds()), edit.dependsOn());
+      if (item.editor().isPresent() || !draft.selection(creation.order, expected++).equals(edit)) {
+        throw new InvestigationConflict("Review changed registration options before resuming.");
+      }
+      edit.validate(creation.context, List.of());
+    }
+  }
+
+  private void finish(PromotionAttempt attempt) throws IOException {
+    creation.store.attempts.finish(creation.turn.message(), attempt.id());
+  }
+
+  private record Coverage(UUID batch, String remaining, boolean complete) {
+  }
+}

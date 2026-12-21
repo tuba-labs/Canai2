@@ -1,3 +1,4 @@
+import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationPost } from "./investigation-post.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
@@ -26,6 +27,7 @@ const observeReplies = watchReplies(page.dataset.board, chatId, transcript);
 const notifyChanges = conversationNotifications(page.dataset.board, chatId, setupSounds(),
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
+setupOrder(options);
 const jump = byId("jump-bottom");
 let chat;
 let events;
@@ -33,6 +35,7 @@ let sending = false;
 let pinned = true;
 let preview;
 let latestReview;
+let creationUpdates = new AbortController();
 
 function follow() {
   if (pinned) transcript.scrollTop = transcript.scrollHeight;
@@ -251,6 +254,7 @@ options.querySelector("form").onsubmit = async event => {
     for (const name of selection.length ? selection : [""]) form.append("categories", name);
   }
   if (await post("messages", form)) {
+    if (event.target.elements.automatic.checked) event.target.elements.automatic.click();
     pinned = true;
     follow();
   }
@@ -362,12 +366,15 @@ function showInterview(interview) {
   byId("interview").hidden = !interview;
   text.placeholder = interview ? "Answer, correct a decision or ask for an explanation…" : defaultPlaceholder;
   if (!interview) return;
+  byId("draft-now").textContent = interview.order?.automatic ? "Plan now" : "Draft now";
   const mode = interview.mode === "SINGLE" ? "One ticket" : "Breakdown";
   byId("interview-title").textContent =
-    (interview.ready ? "Ready to draft" : "Requirements interview") + " · " + mode;
+    (interview.ready ? "Ready to draft" : "Requirements interview") + " · " + mode
+      + (interview.order?.automatic ? " · Automatic registration" : "");
   byId("interview-help").textContent = interview.ready
-    ? "Continue the discussion or draft suggestions for review."
-    : "Reply in chat or say “skip 2”. Draft now keeps unanswered questions open.";
+    ? interview.order?.automatic ? "Draft a plan for approval or continue the discussion."
+      : "Continue the discussion or draft suggestions for review."
+    : "Reply in chat or say “skip 2”. Unanswered questions stay open.";
 }
 
 function show(next) {
@@ -401,6 +408,8 @@ function show(next) {
   preview = null;
   const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
+  creationUpdates.abort();
+  creationUpdates = new AbortController();
   history.replaceChildren();
   if (!latest) history.append(element("p", "Ask how the code works, trace a problem or plan a change.", "chat-info"));
   const files = chat.history.flatMap(turn => turn.attachments);
@@ -434,11 +443,16 @@ function show(next) {
     if (turn.answer) {
       const answer = message("Assistant", turn.html, turn.answer, metrics);
       if (turn.interview) answer.classList.add("interview-answer");
-      answer.dataset.answer = turn.id;
+      if (turn.kind === "CHAT") answer.dataset.answer = turn.id;
       answer.append(contextFooter(turn, action));
       preparation(answer, turn);
     } else {
       preparation(user, turn);
+    }
+    if (turn.order?.automatic && !turn.interview && turn.status === "COMPLETED") {
+      const panel = element("section", "", "creation-progress");
+      history.append(panel);
+      creationProgress(panel, page, turn, chat.archived, submit, creationUpdates.signal);
     }
     if (turn.proposals.length) {
       const editable = turn === lastMessage && !chat.archived;

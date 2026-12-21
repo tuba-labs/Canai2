@@ -4,19 +4,36 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.NonNull;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /** One user operation. Retries belong to this same turn. */
 public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int sequence,
                       @NonNull Kind kind, @NonNull Instant created,
-                      Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview) {
+                      Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview,
+                      Optional<TicketOrder> order) {
+  public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,
+      Optional<EngineChoice> initialEngine, Optional<InterviewStep> interview) {
+    this(investigationId, id, sequence, kind, created, initialEngine, interview, Optional.empty());
+  }
+
   public TurnDbo(UUID investigationId, UUID id, int sequence, Kind kind, Instant created,
       Optional<EngineChoice> initialEngine) {
     this(investigationId, id, sequence, kind, created, initialEngine, Optional.empty());
   }
 
   public TurnDbo {
+    order = order == null ? Optional.empty() : order;
     interview = interview == null ? Optional.empty() : interview;
+  }
+
+  public boolean automatic() {
+    return (kind == Kind.SINGLE || kind == Kind.BREAKDOWN)
+        && order.filter(TicketOrder::automatic).isPresent();
+  }
+
+  public BoardSettingsDbo defaults(BoardSettingsDbo fallback) {
+    return order.map(value -> value.apply(fallback)).orElse(fallback);
   }
 
   public enum Kind {

@@ -612,9 +612,34 @@ h1 {
 #interview-help { margin: .15rem 0 0; }
 #history .interview-answer li + li { margin-top: .65rem; }
 #ticket-options {
-  --settings-label-width: 7rem;
+  --settings-label-width: 11rem;
   --settings-gap: 1rem;
-  width: min(34rem, 94vw);
+  width: min(43rem, 94vw);
+  max-height: 92dvh;
+}
+#ticket-options .settings-row { padding: 0; }
+#ticket-options .settings-control { width: 100%; min-width: 0; }
+#ticket-options .order-execution, #order-engines {
+  border-top: 1px solid var(--line);
+  padding-top: .65rem;
+}
+#ticket-options .engine-settings { padding-block: .35rem; }
+#ticket-options .engine-inputs { padding: 0; }
+#ticket-options :is(select, input[type=number]) { width: 100%; min-width: 0; }
+.creation-progress {
+  display: grid;
+  gap: .45rem;
+  margin-block: .75rem;
+  padding: .8rem 0;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.creation-progress .board-form-error:empty { display: none; }
+.creation-progress progress { width: 100%; accent-color: var(--green); }
+.creation-progress .chat-actions a { margin-inline-start: auto; }
+@media (max-width: 620px) {
+  #ticket-options .settings-row { grid-template-columns: minmax(0, 1fr); }
+  #ticket-options .settings-label { padding-bottom: .1rem; }
 }
 #ticket-options .settings-control { display: grid; gap: .5rem; padding-top: .37rem; }
 #ticket-options .settings-note { margin: 0; }

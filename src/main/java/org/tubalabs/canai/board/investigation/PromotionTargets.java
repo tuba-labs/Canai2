@@ -13,6 +13,18 @@ final class PromotionTargets {
   private final Map<UUID, TicketOriginDbo> origins = new HashMap<>();
   private final UUID investigation;
 
+  // Fresh automatic batches have new receipt IDs. Read just the referenced earlier origins.
+  PromotionTargets(TicketGitRepoStorage tickets, UUID investigation,
+      Iterable<PromotionDbo> previous) {
+    this.investigation = investigation;
+    for (final PromotionDbo receipt : previous) {
+      tickets.origins().find(receipt.ticketId(), receipt.id())
+          .filter(origin -> tickets.metadata(origin.ticketId()).type().implementation())
+          .ifPresent(origin -> origins.put(receipt.id(), origin));
+      resolve(receipt, Optional.empty());
+    }
+  }
+
   PromotionTargets(TicketGitRepoStorage tickets, UUID investigation) {
     this.investigation = investigation;
     for (final TicketId id : tickets.history().allIds()) {
