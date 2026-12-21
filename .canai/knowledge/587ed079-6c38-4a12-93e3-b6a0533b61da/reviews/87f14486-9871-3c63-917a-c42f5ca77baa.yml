@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Deep Dream proposes additions from the testing revision. Every finding\
     \ requires human review. On empty boards, selecting another discovery type also\
     \ selects Categories. Scheduled Dreaming stays independent."
+publication:
+  revision: ""
+  result:
+    memoryId: "ddf69a8c-8d67-3349-8984-13e2c199f8f6.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep initial repository discovery under human review."
+    memory: "Deep Dream proposes additions from the testing revision. Every finding\
+      \ requires human review. On empty boards, selecting another discovery type also\
+      \ selects Categories. Scheduled Dreaming stays independent."
+    entryId: "94fcee0c-503e-34d9-bcaf-145368c82915"
+    title: "Keep initial repository discovery under human review."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:27:42.009053100Z"
 origin:
   ticketId: "CA-261221-L4VP9D"
   exchange: "587ed079-6c38-4a12-93e3-b6a0533b61da"

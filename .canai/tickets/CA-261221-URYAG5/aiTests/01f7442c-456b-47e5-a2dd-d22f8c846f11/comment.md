@@ -1,0 +1,2 @@
+BoardSettingsManagerTest loaded and resaved both legacy policies. BoardSettingsControllerTest and Chrome checked the merged settings.
+Observed: Both old values loaded, preserved the testing branch and disappeared on save. Neither restart control appeared. Managed restart used safe handover.

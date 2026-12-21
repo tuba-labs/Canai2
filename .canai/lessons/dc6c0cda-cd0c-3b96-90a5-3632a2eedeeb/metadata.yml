@@ -1,0 +1,11 @@
+id: "dc6c0cda-cd0c-3b96-90a5-3632a2eedeeb"
+revision: "edec492a-cad9-4454-b39e-51e261a0b4cd"
+base: "6c3ec3f4-f0f0-4ed8-a17d-152e9c8e5090"
+deleted: false
+summary: "Validate live Matrix recipient signatures independently of cached device\
+  \ inventory."
+count: 1
+origin:
+  ticketId: "CA-261220-CUCV2M"
+  exchange: "6c3ec3f4-f0f0-4ed8-a17d-152e9c8e5090"
+  source: "c4f8eb40e9829524ccd8f65cbcf4df8cd1e79e79"

@@ -1,0 +1,11 @@
+id: "c12cb81b-c740-339d-a0d4-7b220d8e172c"
+revision: "f2fb094e-17f4-466e-b806-f92a624e2b82"
+base: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+deleted: false
+summary: "Check board icon meanings together with their accessible labels and supporting\
+  \ evidence."
+count: 1
+origin:
+  ticketId: "CA-261221-Z78VRB"
+  exchange: "9e07f32f-c729-4c81-826b-8d2005bf86b1"
+  source: "568d6bfc7aaaf3b69f2cd6cf2a316541b6bbc96a"

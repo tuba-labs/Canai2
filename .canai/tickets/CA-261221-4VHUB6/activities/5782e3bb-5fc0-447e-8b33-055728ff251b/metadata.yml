@@ -1,0 +1,10 @@
+ticketId: "CA-261221-4VHUB6"
+id: "5782e3bb-5fc0-447e-8b33-055728ff251b"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9c1c710f-3157-451d-8cd0-23ae2dbdda75"
+interval:
+  startMs: 759636
+  endMs: 779490
+  activity: "CODING"
+  source: "REPORTED"

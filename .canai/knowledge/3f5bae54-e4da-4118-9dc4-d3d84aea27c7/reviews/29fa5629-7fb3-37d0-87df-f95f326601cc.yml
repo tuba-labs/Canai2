@@ -8,6 +8,22 @@ proposal: !<create>
   content: "First publication notifications wait for an active YouTube upload and\
     \ include its link in the first message. Article publication and unrelated ticket\
     \ notifications proceed independently."
+publication:
+  revision: ""
+  result:
+    memoryId: "c4b5653d-f7b8-3d2e-a473-19023d5d2000.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Include the YouTube demo in the first publication message."
+    memory: "First publication notifications wait for an active YouTube upload and\
+      \ include its link in the first message. Article publication and unrelated ticket\
+      \ notifications proceed independently."
+    entryId: "f175ed34-5c18-3a3c-bd88-cbaf4cbff23c"
+    title: "Include the YouTube demo in the first publication message."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:26:21.357280200Z"
 origin:
   ticketId: "CA-261221-DF2EA8"
   exchange: "3f5bae54-e4da-4118-9dc4-d3d84aea27c7"

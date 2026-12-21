@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Board bulk changes show live processed counts and a completion summary\
     \ with skipped or failed items. Statistics shows loading progress until its report\
     \ opens."
+publication:
+  revision: ""
+  result:
+    memoryId: "971aebe0-06c9-37d5-a3e9-c0232f6a070e.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Show progress for every board bulk action"
+    memory: "Board bulk changes show live processed counts and a completion summary\
+      \ with skipped or failed items. Statistics shows loading progress until its\
+      \ report opens."
+    entryId: "161716c6-afda-3fb5-ab85-92f8f1fd1394"
+    title: "Show progress for every board bulk action"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:27:32.503921300Z"
 origin:
   ticketId: "CA-261221-CKB23G"
   exchange: "8cbd5607-6bc4-4a83-9f20-a7b2a0e07eed"

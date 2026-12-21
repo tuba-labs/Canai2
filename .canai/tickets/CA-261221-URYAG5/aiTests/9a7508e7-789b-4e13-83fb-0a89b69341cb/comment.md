@@ -1,0 +1,2 @@
+DeploymentCommandTest and BoardDeploymentTest simulated a ten-minute build. BoardDeploymentIT ran a local script. TicketStageHooksTest checked hook selection.
+Observed: The 60-minute default allowed completion without replacement. Scheduling suspended Begin manual test only, preserved the design hook and restored the immediate hook when disabled. Direct launcher use was rejected.

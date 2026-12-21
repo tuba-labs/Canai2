@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Each board’s main view uses its saved palette in the browser’s light or\
     \ dark mode. Home Base replaces legacy custom backgrounds. Theme changes preserve\
     \ tab images."
+publication:
+  revision: ""
+  result:
+    memoryId: "7f60864d-c58d-362a-9f8b-acbef3105221.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep board themes independent of browser brightness and tab images"
+    memory: "Each board’s main view uses its saved palette in the browser’s light\
+      \ or dark mode. Home Base replaces legacy custom backgrounds. Theme changes\
+      \ preserve tab images."
+    entryId: "50f3e02a-2825-3e50-a236-d4513176284f"
+    title: "Keep board themes independent of browser brightness and tab images"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:27:28.429487200Z"
 origin:
   ticketId: "CA-261221-AXTC6R"
   exchange: "d3fae872-9064-4bd8-9f37-6210b7dc4ca7"

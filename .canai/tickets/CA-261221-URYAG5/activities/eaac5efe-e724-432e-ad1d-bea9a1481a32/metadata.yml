@@ -1,0 +1,10 @@
+ticketId: "CA-261221-URYAG5"
+id: "eaac5efe-e724-432e-ad1d-bea9a1481a32"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8ab436e4-2462-4944-979e-22d8ecf5d360"
+interval:
+  startMs: 2053635
+  endMs: 2093084
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

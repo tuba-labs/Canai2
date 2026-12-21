@@ -1,0 +1,1 @@
+Board settings provide an interval slider supporting both 1 minute and 24 hours, plus a fixed daily scheduling option that accepts 02:02. Saved selections survive restart.

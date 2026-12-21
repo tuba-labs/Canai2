@@ -14,6 +14,28 @@ proposal: !<update>
     \ Dismiss finding requires Invalid finding or Already fixed. Each decision resolves\
     \ the finding immediately and remains recorded independently of subsequent work.\
     \ Starting an investigation leaves it open. Lessons remain advisory."
+publication:
+  revision: "550af582192fe610b22273a7f2e549f303083efa72c079a7c831665adca177e0"
+  result:
+    memoryId: "1b6a2e17-2ce2-3a53-80e7-fe73e562a308.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep Dreaming regression decisions under human control."
+    memory: "Dreaming and automatic approval default to disabled. Removing approved\
+      \ Product knowledge, including through consolidation, requires human confirmation.\
+      \ Implementation conflicts with approved requirements remain possible regressions\
+      \ for human decision. Update knowledge authorizes a direct AI-generated replacement\
+      \ only while the reviewed revision remains current. Fix regression registers\
+      \ one non-ready Implementation ticket with the dreaming-followup statistical\
+      \ subtype. Dismiss finding requires Invalid finding or Already fixed. Each decision\
+      \ resolves the finding immediately and remains recorded independently of subsequent\
+      \ work. Starting an investigation leaves it open. Lessons remain advisory."
+    entryId: "aee0b916-c395-3f41-8c7b-10c9f8939842"
+    title: "Protect approved Product knowledge during automatic Dreaming reviews."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:28:59.936086300Z"
 origin:
   ticketId: "CA-261221-VF2U2E"
   exchange: "4cd01175-ddf0-444e-bfc7-2aa19c751780"

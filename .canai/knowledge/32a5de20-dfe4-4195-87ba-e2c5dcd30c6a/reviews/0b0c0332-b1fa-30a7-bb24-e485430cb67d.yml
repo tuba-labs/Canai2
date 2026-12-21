@@ -8,6 +8,24 @@ proposal: !<create>
   content: "During an investigation interview, require an answer or explicit skip\
     \ for each question. Disable chat and Create tickets until completion. Draft automatically\
     \ unless the user ends the interview early."
+publication:
+  revision: ""
+  result:
+    memoryId: "23ea5a42-6d1d-3ec1-ab24-fe6f3530d8d1.md"
+    isFact: false
+    category:
+    - "Board layout"
+    memorySummary: "Guide investigation interviews through explicit answers or skips\
+      \ before drafting."
+    memory: "During an investigation interview, require an answer or explicit skip\
+      \ for each question. Disable chat and Create tickets until completion. Draft\
+      \ automatically unless the user ends the interview early."
+    entryId: "ea4fa2ab-d7d7-34d0-ae77-a781e496d513"
+    title: "Guide investigation interviews through explicit answers or skips before\
+      \ drafting."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:28:38.404101800Z"
 origin:
   ticketId: "CA-261221-UC4DKB"
   exchange: "32a5de20-dfe4-4195-87ba-e2c5dcd30c6a"

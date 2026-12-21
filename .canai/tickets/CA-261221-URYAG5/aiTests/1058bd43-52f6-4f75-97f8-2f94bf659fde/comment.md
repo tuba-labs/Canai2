@@ -1,0 +1,2 @@
+BoardDeploymentIT created the merges in an independent Git checkout without ticket events.
+Observed: The next check fetched the external merges and the script saw the exact remote tip in its detached checkout.

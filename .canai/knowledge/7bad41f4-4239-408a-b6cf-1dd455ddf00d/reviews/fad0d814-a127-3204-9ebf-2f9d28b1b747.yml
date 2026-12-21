@@ -8,6 +8,23 @@ proposal: !<create>
   content: "For Category and repository skill instructions, Ask AI uses only the current\
     \ editor, request and selected Lessons. Acceptance updates the unsaved draft.\
     \ A person must save explicitly."
+publication:
+  revision: ""
+  result:
+    memoryId: "0e772080-4cce-33ab-8354-8de883c16f16.md"
+    isFact: true
+    category:
+    - "prompts"
+    memorySummary: "Keep instruction assistance scoped to the editor and under human\
+      \ control."
+    memory: "For Category and repository skill instructions, Ask AI uses only the\
+      \ current editor, request and selected Lessons. Acceptance updates the unsaved\
+      \ draft. A person must save explicitly."
+    entryId: "22ec2745-648a-3ea4-b037-cbf5b607f68d"
+    title: "Keep instruction assistance scoped to the editor and under human control."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:26:01.197458Z"
 origin:
   ticketId: "CA-261221-3G5K99"
   exchange: "7bad41f4-4239-408a-b6cf-1dd455ddf00d"

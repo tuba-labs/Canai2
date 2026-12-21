@@ -1,0 +1,10 @@
+ticketId: "CA-261221-4VHUB6"
+id: "76a64699-cbbc-40e1-80d2-cd5b715bcca9"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9c1c710f-3157-451d-8cd0-23ae2dbdda75"
+interval:
+  startMs: 738585
+  endMs: 759636
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

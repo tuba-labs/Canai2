@@ -8,6 +8,22 @@ proposal: !<create>
   content: "YOLO investigations stay local and use board-specific operator access.\
     \ Each send or approved plan authorizes one attempt. Never replay interrupted\
     \ work or create tickets from these conversations."
+publication:
+  revision: ""
+  result:
+    memoryId: "e07c7f77-67a9-3f19-a594-13d061a306ef.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep YOLO investigations private and authorize each attempt separately."
+    memory: "YOLO investigations stay local and use board-specific operator access.\
+      \ Each send or approved plan authorizes one attempt. Never replay interrupted\
+      \ work or create tickets from these conversations."
+    entryId: "09206ee0-dd18-3673-9009-9598e9e60e09"
+    title: "Keep YOLO investigations private and authorize each attempt separately."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:25:27.550293400Z"
 origin:
   ticketId: "CA-261221-NUFL29"
   exchange: "27efb314-531b-495f-8762-8e1e4ed00ad7"

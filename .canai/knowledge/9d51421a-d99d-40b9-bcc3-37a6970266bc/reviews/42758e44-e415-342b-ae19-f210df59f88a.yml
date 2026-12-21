@@ -15,6 +15,30 @@ proposal: !<update>
     \ by default and independent of excitement levels. Share only explicitly approved\
     \ public wording after the permanent page is deployed. Private decisions remain\
     \ private."
+publication:
+  revision: "6f2f69759e5167d2f5b3a640e4e083cc44caf474c8b3ad85735e17b923e5c447"
+  result:
+    memoryId: "8aad1f18-d0f0-36d8-b448-0c3f4649c50f.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Filter ticket announcements by event and excitement, with independent\
+      \ consent for accepted dream findings."
+    memory: "Each development report receives an AI rating based on user impact. Routine\
+      \ technical changes are Unexciting, minor features are Average, and major features\
+      \ or new assets are Exciting. Rate bug fixes by their impact. A destination\
+      \ receives ticket blog announcements only when both the event and rating are\
+      \ selected. All levels are enabled by default, and older unrated reports count\
+      \ as Average. Clearing all levels mutes ticket announcements without changing\
+      \ publication or private alerts. Accepted dream findings have a separate subscription,\
+      \ disabled by default and independent of excitement levels. Share only explicitly\
+      \ approved public wording after the permanent page is deployed. Private decisions\
+      \ remain private."
+    entryId: "c3373bc5-eda1-34be-a877-2b52cf1a1ee1"
+    title: "Filter blog announcements by event and excitement level per destination."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:28:10.233137800Z"
 origin:
   ticketId: "CA-261221-AXEMFH"
   exchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"

@@ -1,0 +1,2 @@
+TicketRegistrationControllerTest polled Manual test coverage. ManualTestHookCoverageTest checked managed evidence and BoardDeploymentTest checked failed attempts.
+Observed: Two included merges showed Deployed. A later merge stayed uncovered, failure preserved earlier evidence and managed coverage required the confirmed running revision.

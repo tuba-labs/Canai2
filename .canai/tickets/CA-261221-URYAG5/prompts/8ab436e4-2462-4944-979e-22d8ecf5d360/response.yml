@@ -1,0 +1,20 @@
+ticketId: "CA-261221-URYAG5"
+id: "8ab436e4-2462-4944-979e-22d8ecf5d360"
+successfullyCalled: true
+timestamp: "2026-12-21T22:33:36.99602Z"
+tokenUse:
+  inputTokens: 31704453
+  cachedInputTokens: 31390471
+  outputTokens: 61284
+sessionId: "01a29a8b-c176-7c31-8e06-ea5c0094c06b"
+timing:
+  elapsedMs: 3237054
+  testMs: 1738985
+  commandMs: 39956
+  modelMs: 1356377
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "17.51940440"

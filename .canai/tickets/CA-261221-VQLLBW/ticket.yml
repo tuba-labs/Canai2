@@ -1,0 +1,24 @@
+id: "CA-261221-VQLLBW"
+version: 3
+title: "Detect competing sources of product requirements, support reviewed Knowledge\
+  \ migration and consolidate board jobs"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T22:17:28.7882294Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

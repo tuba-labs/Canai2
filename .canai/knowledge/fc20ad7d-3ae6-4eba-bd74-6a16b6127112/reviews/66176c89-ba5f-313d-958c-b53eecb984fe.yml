@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Automatic investigation orders require one plan approval. Mark ready defaults\
     \ to off. The maximum includes prerequisites across all batches, and stopping\
     \ preserves registered tickets."
+publication:
+  revision: ""
+  result:
+    memoryId: "d18d2876-1d70-3842-b6a2-dcaa6622e14c.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Require one plan approval for automatic investigation ticket creation."
+    memory: "Automatic investigation orders require one plan approval. Mark ready\
+      \ defaults to off. The maximum includes prerequisites across all batches, and\
+      \ stopping preserves registered tickets."
+    entryId: "61947741-ea47-3d58-a4f4-4b7cdc323871"
+    title: "Require one plan approval for automatic investigation ticket creation."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:27:10.458387300Z"
 origin:
   ticketId: "CA-261221-3EVHEM"
   exchange: "fc20ad7d-3ae6-4eba-bd74-6a16b6127112"

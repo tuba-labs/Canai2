@@ -1,0 +1,1 @@
+Migration preserves technical and unapproved content, creates or updates reviewed Knowledge without duplicating equivalent entries, updates AGENTS.md and repairs references. No documentation is removed before its replacement Knowledge is successfully preserved and the exact deletion is explicitly approved.

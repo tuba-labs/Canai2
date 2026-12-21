@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Board usage history stays local to the installation. Dashboard snapshots\
     \ update on opening, selection changes and Refresh. An idle dashboard performs\
     \ no recurring requests."
+publication:
+  revision: ""
+  result:
+    memoryId: "66db3c8f-dd64-31f1-b8f7-27e024104967.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep board usage snapshots local and manually refreshed."
+    memory: "Board usage history stays local to the installation. Dashboard snapshots\
+      \ update on opening, selection changes and Refresh. An idle dashboard performs\
+      \ no recurring requests."
+    entryId: "c7ed8f4c-a5a3-3429-a04a-b1ec99596330"
+    title: "Keep board usage snapshots local and manually refreshed."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:26:13.598561400Z"
 origin:
   ticketId: "CA-261221-KPCGXE"
   exchange: "6285608c-70e1-4723-af58-80e1d7d01b34"

@@ -1,0 +1,2 @@
+BoardDeploymentIT checked the build log after ten merge commits and a repeat check. BoardDeploymentTest exercised direct commits.
+Observed: Only the baseline and latest merged tip were built. Neither an unchanged tip nor a direct commit alone started another build.

@@ -1,0 +1,14 @@
+ticketId: "CA-261221-4VHUB6"
+id: "e05c921e-5ef9-3af7-b702-e81379666169"
+source: "72c4e0ba25d0a1734acb1991d04831a7904ed24b"
+inputs:
+  sourceBranch: "canai/CA-261221-4VHUB6"
+  source: "72c4e0ba25d0a1734acb1991d04831a7904ed24b"
+  targetBranch: "test"
+  target: "8a272739f1be125c4f7cd21eedf8a3173e1c8b26"
+verified: "73dcbdf601313b63df8d5b5908a6b8327d2eb142"
+reportExchange: "9c1c710f-3157-451d-8cd0-23ae2dbdda75"
+implementation:
+  exchange: "9c1c710f-3157-451d-8cd0-23ae2dbdda75"
+  source: "72c4e0ba25d0a1734acb1991d04831a7904ed24b"
+publicationIteration: 1

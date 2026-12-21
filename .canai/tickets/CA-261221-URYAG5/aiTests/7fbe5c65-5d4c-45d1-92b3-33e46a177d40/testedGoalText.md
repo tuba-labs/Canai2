@@ -1,0 +1,1 @@
+A Codex execution finishing during handover is recorded once with its original timing, token usage and report. The ticket advances once and the retained result is acknowledged after recording.

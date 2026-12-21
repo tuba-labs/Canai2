@@ -1,0 +1,2 @@
+BoardHookSettingsTest reopened two standalone registrations. BoardDeploymentScheduleTest dispatched both boards.
+Observed: One board retained its interval and build command, the other its daily time and publish command. Neither needed a managed launcher.

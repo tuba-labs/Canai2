@@ -10,6 +10,25 @@ proposal: !<create>
     \ skip decisions or choose Draft now. Preserve unresolved decisions as open questions\
     \ in the relevant proposals. Interviewing and drafting remain read-only, and tickets\
     \ are created only through explicit registration."
+publication:
+  revision: ""
+  result:
+    memoryId: "533fee76-dbb4-3b88-a2b7-5d28e4d3cf75.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep investigation requirements interviews optional and registration\
+      \ explicit."
+    memory: "Suggest tickets checks for material requirements gaps before drafting.\
+      \ Clear requests proceed directly to suggestions. Users can answer conversationally,\
+      \ skip decisions or choose Draft now. Preserve unresolved decisions as open\
+      \ questions in the relevant proposals. Interviewing and drafting remain read-only,\
+      \ and tickets are created only through explicit registration."
+    entryId: "478be393-2fe3-3f5d-9a4e-1ac97bfa9984"
+    title: "Keep investigation requirements interviews optional and registration explicit."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:25:18.555522900Z"
 origin:
   ticketId: "CA-261221-CSDDAY"
   exchange: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"

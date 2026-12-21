@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Dashboard resource history covers the whole machine across boards. Only\
     \ the selected period applies. Board filters must never imply that machine-wide\
     \ consumption belongs exclusively to one board."
+publication:
+  revision: ""
+  result:
+    memoryId: "bc821543-9374-3b7e-a74a-d99432c7832e.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Keep Dashboard machine resource history independent of board filters."
+    memory: "Dashboard resource history covers the whole machine across boards. Only\
+      \ the selected period applies. Board filters must never imply that machine-wide\
+      \ consumption belongs exclusively to one board."
+    entryId: "268cb83b-cf05-3a21-a4e6-d1378d205fbf"
+    title: "Keep Dashboard machine resource history independent of board filters."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:27:46.641708700Z"
 origin:
   ticketId: "CA-261221-TAALDM"
   exchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
