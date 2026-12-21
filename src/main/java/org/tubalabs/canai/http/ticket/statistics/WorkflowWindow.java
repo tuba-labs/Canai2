@@ -4,7 +4,7 @@ import static org.tubalabs.canai.http.ticket.statistics.StatisticsRun.millis;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
@@ -13,7 +13,7 @@ import org.tubalabs.canai.board.ticket.history.WorkStage;
 import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 
 record WorkflowWindow(long start, int iteration, String label, boolean active, String status) {
-  static List<WorkflowWindow> from(TicketDbo ticket, List<TicketTimeDbo> events,
+  static List<WorkflowWindow> from(TicketMetadata ticket, List<TicketTimeDbo> events,
       List<TicketTransitionDbo> changes, WorkflowHistory workflow) {
     final List<WorkflowWindow> windows = new ArrayList<>();
     final boolean legacy = events.isEmpty() && ticket.status() != TicketStatus.TODO;

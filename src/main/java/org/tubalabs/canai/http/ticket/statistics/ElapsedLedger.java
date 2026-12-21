@@ -17,12 +17,23 @@ final class ElapsedLedger {
   @Accessors(fluent = true)
   private long active;
 
-  ElapsedLedger(Deque<StatisticsRun> runs, long start) {
+  private ElapsedLedger(Deque<StatisticsRun> runs, long start) {
     this.runs = runs;
     cursor = start;
   }
 
-  void accept(WorkflowWindow window, long boundary, boolean last, boolean live) {
+  static ElapsedLedger measure(List<WorkflowWindow> windows, Deque<StatisticsRun> runs,
+      long end, boolean live) {
+    final ElapsedLedger ledger = new ElapsedLedger(runs, windows.getFirst().start());
+    for (int i = 0; i < windows.size(); i++) {
+      final boolean last = i == windows.size() - 1;
+      ledger.accept(windows.get(i), last ? end : Math.min(end, windows.get(i + 1).start()),
+          last, last && live);
+    }
+    return ledger;
+  }
+
+  private void accept(WorkflowWindow window, long boundary, boolean last, boolean live) {
     final long end = Math.max(cursor, boundary);
     if (window.active()) {
       active += end - cursor;

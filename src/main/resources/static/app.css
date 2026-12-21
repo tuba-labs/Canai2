@@ -2167,6 +2167,30 @@ details.dependency-review { margin-block: .6rem; }
 .statistics tfoot { color: var(--green); background: var(--selected); }
 .statistics :is(th:first-child, td:first-child) { padding-left: .55rem; }
 .statistics :is(th:last-child, td:last-child) { padding-right: .55rem; }
+.test-statistics {
+  max-width: 90rem;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+}
+.test-statistics .stat-summary { font-size: 1.1rem; }
+.test-statistics .settings-group { border-top: 1px solid var(--line); margin-top: .85rem; }
+.test-comparisons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem 2.5rem;
+}
+.test-comparisons :is(ol, dl, dd) { padding: 0; margin: 0; }
+.test-comparisons :is(li, dl div) {
+  display: flex;
+  justify-content: space-between;
+  gap: .8rem;
+  padding-block: .25rem;
+  overflow-wrap: anywhere;
+}
+.test-comparisons :is(strong, dd) { flex: none; font-weight: 600; }
+.test-statistics .stat-scroll { margin-top: .75rem; }
+.test-statistics .statistics tbody th { white-space: normal; min-width: 14rem; }
+.test-statistics code { display: block; font-size: .88rem; color: var(--muted); }
 .stat-label {
   display: flex;
   align-items: center;
