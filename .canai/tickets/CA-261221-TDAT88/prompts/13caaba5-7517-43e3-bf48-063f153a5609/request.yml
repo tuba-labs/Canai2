@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TDAT88"
+id: "13caaba5-7517-43e3-bf48-063f153a5609"
+type: "MERGE_RESUME"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-21T01:38:52.7694087Z"
+contextRevision: "814cb00bc686d5aac8712db6990c8f29fa99efd9"
