@@ -89,8 +89,10 @@ class UiDemoApplicationTest {
         .andExpect(content().string(containsString("Back to UI Demo")))
         .andExpect(content().string(containsString("/metrics")))
         .andExpect(content().string(not(containsString("/restart.js"))))
+        .andExpect(content().string(containsString("aria-label=\"Dreaming runs\"")))
         .andExpect(content().string(containsString("dashboard.js")));
     mvc.perform(get("/r/ui-demo/dashboard/snapshot")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.dreaming").isEmpty())
         .andExpect(jsonPath("$.totals.tickets").isNumber())
         .andExpect(jsonPath("$.totals.queue").value(greaterThan(0)));
     history.independent("ui-demo", "get_ticket", Instant.now(), false);

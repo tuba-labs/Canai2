@@ -127,7 +127,7 @@ final class BoardUsage {
         continue;
       }
       UsageSlices.split(open.toBuilder().end(to).build(), from, to)
-          .forEach((time, totals) -> result.accept(time, open.dimensions(), totals));
+          .forEach((time, totals) -> result.accept(time, open.dimensions(), totals, Map.of()));
     }
     return result;
   }
