@@ -1,0 +1,9 @@
+ticketId: "CA-261221-P8GQXT"
+id: "e82d0c70-ad06-3ae6-9425-e6be3d506232"
+source: "b1ea3ed3b323919d7e7abff7d9a68ec30e968687"
+inputs:
+  sourceBranch: "canai/CA-261221-P8GQXT"
+  source: "b1ea3ed3b323919d7e7abff7d9a68ec30e968687"
+  targetBranch: "test"
+  target: "22b4f22f18cd4b125826eb5dad2a27aeb0bbf993"
+publicationIteration: 1
