@@ -1041,6 +1041,11 @@ textarea#interview-answer {
   overflow-wrap: anywhere;
 }
 
+.release-readiness.release-blockers {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, var(--surface));
+}
+.release-readiness p { margin: .2rem 0; }
 .release-readiness ul { margin: .35rem 0 0; padding-inline-start: 1.25rem; }
 .release-readiness .ticket-feedback-actions { margin-top: .65rem; }
 .release-readiness form:has([name=replacement]), .release-readiness label:has([name=replacement]) {

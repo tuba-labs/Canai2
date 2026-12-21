@@ -86,7 +86,7 @@
           <input type="hidden" name="version" th:value="${activeRelease.version}">
           <input type="hidden" name="commit" th:value="${release.commitId}">
           <button class="primary-action" type="submit"
-                  th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Accept release</button>
+                  th:disabled="${releaseReview == null || releaseReview.blocked()}">Accept release</button>
         </form>
         <form th:if="${phase == 'AWAITING_ACCEPTANCE' || phase == 'PREPARATION_FAILED'}" method="post"
               th:action="@{/r/{id}/tickets/{key}/release-candidate/abandon(id=${board.id},key=${activeRelease.id.value})}">

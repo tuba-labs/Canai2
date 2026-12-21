@@ -37,7 +37,6 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
-import org.tubalabs.canai.board.ticket.persistence.ReleaseReview;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
@@ -77,10 +76,20 @@ class ReleaseCandidateController {
         .orElse("");
     final ReleaseCandidateForm form = new ReleaseCandidateForm(commit,
         branches.deploymentBranch().orElse(""), draft.suggestedTag());
-    return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.OK)
-        .addObject("commitUnavailable", !source.isEmpty() && commit.isEmpty())
-        .addObject("releaseIssues", new ReleaseReview(store).pending())
-        .addObject("activeRelease", store.releases().active().orElse(null));
+    return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.OK, store)
+        .addObject("commitUnavailable", !source.isEmpty() && commit.isEmpty());
+  }
+
+  @GetMapping("/release-candidate/review")
+  ModelAndView review(@PathVariable String id, @RequestParam Optional<String> candidate)
+      throws IOException {
+    final BoardBaseDbo board = board(id);
+    final TicketGitRepoStorage store = tickets.display(board);
+    final ModelAndView page = new ModelAndView("fragments/tickets :: releasePanel")
+        .addObject("board", board);
+    return candidate.filter(key -> !key.isBlank()).map(key ->
+        ReleaseCandidatePage.captured(page, store, TicketController.parseTicketId(key)))
+        .orElseGet(() -> ReleaseCandidatePage.pending(page, store));
   }
 
   @PostMapping("/release-candidate")
@@ -95,12 +104,15 @@ class ReleaseCandidateController {
     }
     final BoardBaseDbo board = board(id);
     final ReleaseCandidateDraft draft = ReleaseCandidateDraft.require(session, id, draftKey);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
     if (draft.sourceBranch().isEmpty()) {
-      return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.CONFLICT);
+      return ReleaseCandidatePage.newTicket(board, session, form, draft,
+          HttpStatus.CONFLICT, store);
     }
     final Optional<ReleaseCandidate> release = form.validate(draft.sourceBranch(), binding);
     if (release.isEmpty()) {
-      return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.BAD_REQUEST);
+      return ReleaseCandidatePage.newTicket(board, session, form, draft,
+          HttpStatus.BAD_REQUEST, store);
     }
     try {
       final BoardSettingsDbo defaults = settings.loadTicketDefaults(board);
@@ -109,14 +121,15 @@ class ReleaseCandidateController {
       final Optional<EngineChoice> implementation = defaults.suggestedImplementationEngine()
           .filter(engine -> engine.harness() != null);
       if (design.isEmpty() || implementation.isEmpty()) {
-        return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.CONFLICT)
+        return ReleaseCandidatePage.newTicket(board, session, form, draft,
+            HttpStatus.CONFLICT, store)
             .addObject("ticketError", "Set the ticket engine defaults in Board settings.");
       }
       final TicketDraft fields = TicketDraft.release(release.orElseThrow(), draft.candidateId(),
           draft.openedAt(), design.orElseThrow(), implementation.orElseThrow());
-      final TicketGitRepoStorage store = tickets.forBoard(board);
       if (start && !matchesBranches(board, release.orElseThrow())) {
-        return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.CONFLICT)
+        return ReleaseCandidatePage.newTicket(board, session, form, draft,
+            HttpStatus.CONFLICT, store)
             .addObject("ticketError", "Use the current testing and deployment branches. "
                 + "Check Board settings and reopen this form.");
       }
@@ -132,13 +145,13 @@ class ReleaseCandidateController {
       redirect.addFlashAttribute("registeredTicketId", registered.value());
       return new ModelAndView("redirect:/r/{id}/");
     } catch (final TicketOptimisticLockingException | GitCheckoutException | GitHubAppException e) {
-      return ReleaseCandidatePage.newTicket(board, session, form, draft, HttpStatus.CONFLICT)
-          .addObject("releaseIssues", new ReleaseReview(tickets.forBoard(board)).pending())
+      return ReleaseCandidatePage.newTicket(board, session, form, draft,
+          HttpStatus.CONFLICT, store)
           .addObject("ticketError", startError(e));
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not register a release candidate on board {}", board.id(), e);
       return ReleaseCandidatePage.newTicket(board, session, form, draft,
-          HttpStatus.INTERNAL_SERVER_ERROR)
+          HttpStatus.INTERNAL_SERVER_ERROR, store)
           .addObject("ticketError", "Could not register the ticket.");
     }
   }
@@ -154,7 +167,8 @@ class ReleaseCandidateController {
       return new ModelAndView("redirect:/setup");
     }
     final BoardBaseDbo board = board(id);
-    final TicketService service = ticketService(board);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketService service = store.tickets();
     final TicketId key = TicketController.parseTicketId(ticketId);
     final TicketDbo ticket = service.find(key)
         .filter(saved -> saved.type() == TicketType.RELEASE_CANDIDATE)
@@ -167,8 +181,9 @@ class ReleaseCandidateController {
       final Optional<ReleaseCandidate> release = form.validate(
           ticket.releaseCandidate().orElseThrow().sourceBranch(), binding);
       if (release.isEmpty()) {
-        return ReleaseCandidatePage.existing(board, session, ticket, form, HttpStatus.BAD_REQUEST)
-            .addObject("exchangeCount", tickets.forBoard(board).prompts().history(key).size());
+        return ReleaseCandidatePage.existing(board, session, ticket, form,
+            HttpStatus.BAD_REQUEST, store)
+            .addObject("exchangeCount", store.prompts().history(key).size());
       }
       service.editReleaseCandidate(key, version, release.orElseThrow());
       redirect.addFlashAttribute("ticketSaved", true);
@@ -178,8 +193,9 @@ class ReleaseCandidateController {
     } catch (final TicketStorageException e) {
       log.error("Could not edit release candidate {} on board {}", key, board.id(), e);
       return ReleaseCandidatePage.existing(board, session, ticket, form,
-          HttpStatus.INTERNAL_SERVER_ERROR).addObject("ticketError", "Could not save the ticket.")
-          .addObject("exchangeCount", tickets.forBoard(board).prompts().history(key).size());
+          HttpStatus.INTERNAL_SERVER_ERROR, store)
+          .addObject("ticketError", "Could not save the ticket.")
+          .addObject("exchangeCount", store.prompts().history(key).size());
     }
     return detail;
   }
@@ -254,9 +270,5 @@ class ReleaseCandidateController {
   private BoardBaseDbo board(String id) throws IOException {
     return boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
-  }
-
-  private TicketService ticketService(BoardBaseDbo board) throws IOException {
-    return tickets.forBoard(board).tickets();
   }
 }

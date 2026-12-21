@@ -32,7 +32,7 @@ public class ReleaseStart {
       if (store.releases().active().isPresent()) {
         throw new TicketOptimisticLockingException("This board already has an active release.");
       }
-      new ReleaseReview(store).pending().stream().findFirst().ifPresent(issue -> {
+      new ReleaseReview(store).pending().blockers().stream().findFirst().ifPresent(issue -> {
         throw new TicketOptimisticLockingException(issue.explanation());
       });
       final GitRemote remote = boards.remote(board);

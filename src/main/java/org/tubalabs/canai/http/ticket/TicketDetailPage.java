@@ -83,7 +83,8 @@ class TicketDetailPage {
     final TicketDbo ticket = snapshot.ticket();
     final ModelAndView view = ticket.releaseCandidate().isPresent()
         ? ReleaseCandidatePage.existing(board, session, ticket,
-            ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
+            ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()),
+            HttpStatus.OK, store)
         : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
     new TicketRecoveryPanel(store, ticket).show(view);
