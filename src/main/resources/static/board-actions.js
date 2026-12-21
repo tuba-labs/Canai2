@@ -103,6 +103,8 @@ export function setupBoardActions(board, mutate) {
     const { action, url, body, count } = pending;
     pending = null;
     busy = true;
+    // Browsers can send a non-cancelable close request after repeated Escape presses.
+    dialog.closedBy = "none";
     reload = true;
     actions();
     const [heading, outcome] = labels[action];
@@ -137,6 +139,7 @@ export function setupBoardActions(board, mutate) {
       status.textContent = "Some changes may have been saved. Check the board before retrying.";
     } finally {
       busy = false;
+      dialog.closedBy = "closerequest";
       actions("done");
       dialog.querySelector('[value="done"]').focus();
     }

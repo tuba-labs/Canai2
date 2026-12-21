@@ -90,12 +90,14 @@ test("one confirmation captures checked revisions and shows streamed progress", 
   let blocked = false;
   view.dialog.cancelHandler({ preventDefault() { blocked = true; } });
   assert.ok(blocked);
+  assert.equal(view.dialog.closedBy, "none");
   Object.defineProperty(view.progress, "value", { set: processed });
   stream.enqueue(new TextEncoder().encode('{"type":"progress","progress":50,"message":"1 of 2"}\n'));
   assert.equal(await update, 50);
   assert.equal(view.status.textContent, "1 of 2");
   stream.enqueue(new TextEncoder().encode('{"type":"result","result":{"total":2,"issues":[]}}\n'));
   await work;
+  assert.equal(view.dialog.closedBy, "closerequest");
   assert.deepEqual(view.visible(), ["done"]);
   assert.match(view.status.textContent, /2 of 2 processed/);
 });
