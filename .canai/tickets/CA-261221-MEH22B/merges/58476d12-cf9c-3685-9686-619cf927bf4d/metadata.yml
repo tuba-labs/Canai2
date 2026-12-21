@@ -1,0 +1,9 @@
+ticketId: "CA-261221-MEH22B"
+id: "58476d12-cf9c-3685-9686-619cf927bf4d"
+source: "8813ca4e7abc2b58635b36d8abd4feab2cd2b190"
+inputs:
+  sourceBranch: "canai/CA-261221-MEH22B"
+  source: "8813ca4e7abc2b58635b36d8abd4feab2cd2b190"
+  targetBranch: "test"
+  target: "4f74aaca457c9a61dae662c8af5442f9237903e8"
+publicationIteration: 1
