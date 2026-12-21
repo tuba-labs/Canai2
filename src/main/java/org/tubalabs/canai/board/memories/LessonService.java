@@ -33,10 +33,10 @@ public final class LessonService {
   /** Pin the filter options and rows to the same publication. */
   public View view() {
     final MemoryCache current = catalog.cache();
-    return new View(current.categories(), current.lessons().list());
+    return new View(current.categories(), current.lessons().list(), current.aliases());
   }
 
-  public record View(List<String> categories, List<LessonDbo> lessons) {
+  public record View(List<String> categories, List<LessonDbo> lessons, CategoryAliases aliases) {
   }
 
   public List<LessonDbo> list() throws IOException {
@@ -62,7 +62,7 @@ public final class LessonService {
   }
 
   public List<LessonDbo> byCategory(String name) throws IOException {
-    final String key = MemoryCategoryName.key(name);
+    final String key = MemoryCategoryName.key(catalog.aliases().canonical(name));
     return list().stream().filter(item -> MemoryCategoryName.assigned(item.categories())
         .map(MemoryCategoryName::key).filter(key::equals).isPresent()).toList();
   }
@@ -110,7 +110,8 @@ public final class LessonService {
     });
   }
 
-  private static List<String> names(List<String> categories) {
-    return categories.stream().map(MemoryCategoryName::normalize).toList();
+  private List<String> names(List<String> categories) {
+    return categories.stream().map(MemoryCategoryName::normalize)
+        .map(catalog.aliases()::canonical).toList();
   }
 }

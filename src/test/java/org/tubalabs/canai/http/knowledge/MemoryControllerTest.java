@@ -42,8 +42,10 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -55,13 +57,17 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -133,10 +139,82 @@ class MemoryControllerTest {
         .andExpect(status().isConflict());
   }
 
+  @Test
+  void discoversAndReviewsEquivalentCategories(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets,
+      @Autowired BoardPromptManager prompts) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "templates");
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
+        .suggestedDesignEngine(Optional.of(engine)).build());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    catalog.createProduct("Template variables", List.of("prompts"), "Expand variables once.");
+    catalog.createCategory("workflow");
+    knowledge.lessonsForBoard(board).create("Test literal placeholders", "Try nested variables.",
+        List.of("prompt"), Optional.empty());
+    catalog.saveCategoryInstructions("prompts", "Keep template examples current.", "");
+    catalog.saveCategoryInstructions("prompt", "Check the rendered text.", "");
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Preview a template", "",
+        TicketPriority.MEDIUM, false, engine, engine)).id();
+    store.categories().add(id, "prompts", "Editor");
+    final PromptInput.Saved input = new PromptInput.Saved(id);
+    final RenderedPrompt before = prompts.forBoard(board).render(PromptType.DESIGN, input);
+    final TicketPromptRequestDbo saved = store.prompts().create(id, PromptType.DESIGN, engine,
+        before.text(), before.contextRevision());
+    final String path = "/r/templates/knowledge/merges";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String reply = """
+        {"proposals":[{"recommended":"prompts","other":"prompt",
+        "reason":"Both cover template rendering. The plural matches the existing ticket."}]}
+        """;
+    doReturn(true).when(harness).enabled();
+    doReturn(answer(reply)).when(harness).start(any());
+    mvc.perform(post(path + "/discover").session(session).param("token", "wrong"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(path + "/discover").session(session).param("token", token))
+        .andExpect(redirectedUrl(path));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().operation()).isEqualTo(HarnessRequest.Operation.TEXT_ONLY);
+    assertThat(request.getValue().prompt()).contains("Preview a template", "Template variables",
+        "Test literal placeholders", "Check the rendered text.", "workflow", "synonyms");
+    assertThat(catalog.listCategories()).containsExactly("prompt", "prompts", "workflow");
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Both cover template rendering.")))
+        .andExpect(content().string(containsString("Test literal placeholders")))
+        .andExpect(content().string(containsString("Template variables")))
+        .andExpect(content().string(containsString("Preview a template")))
+        .andExpect(content().string(containsString("Final instructions")));
+    final CategoryReview review = new CategoryConsolidation(store, catalog).pending().getFirst();
+    final String approval = path + "/" + review.proposal().id() + "/approve";
+    mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt")
+        .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path));
+    assertThat(catalog.listCategories()).containsExactly("prompt", "workflow");
+    assertThat(prompts.forBoard(board).render(PromptType.DESIGN, input).text())
+        .containsOnlyOnce("Check examples and rendered text.")
+        .containsOnlyOnce("Expand variables once.").containsOnlyOnce("Test literal placeholders")
+        .doesNotContain("Keep template examples current.");
+    assertThat(store.prompts().find(id, saved.id())).contains(saved);
+    mvc.perform(get("/r/templates/knowledge/lessons").param("category", "prompts"))
+        .andExpect(content().string(containsString("Test literal placeholders")));
+    mvc.perform(get("/r/templates/knowledge/categories").param("category", "prompts"))
+        .andExpect(content().string(containsString("Check examples and rendered text.")));
+  }
+
   private static HarnessRun completed(String text) {
+    return answer("{\"fact\":\"" + text + "\"}");
+  }
+
+  private static HarnessRun answer(String json) {
     final HarnessRun run = mock(HarnessRun.class);
     when(run.completion()).thenReturn(CompletableFuture.completedFuture(
-        new HarnessResult("{\"fact\":\"" + text + "\"}", Optional.empty(), Optional.empty())));
+        new HarnessResult(json, Optional.empty(), Optional.empty())));
     return run;
   }
 

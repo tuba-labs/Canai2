@@ -60,7 +60,8 @@ class TicketSuggestionPage {
         ready.orElse(defaults.markReadyByDefault()).toString(),
         skipDesign.orElse(defaults.skipDesignByDefault()).toString(),
         TicketEngineSelection.from(draft.designEngine().toChoice()),
-        TicketEngineSelection.from(draft.implementationEngine().toChoice()), draft.categories(),
+        TicketEngineSelection.from(draft.implementationEngine().toChoice()),
+        choices.aliases().selection(draft.categories()),
         List.of(), null, null, null, null);
     return page.render(board, session, form, choices, HttpStatus.OK);
   }

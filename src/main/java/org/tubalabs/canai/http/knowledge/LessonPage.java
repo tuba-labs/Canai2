@@ -29,7 +29,7 @@ class LessonPage {
     try {
       final LessonService.View snapshot = knowledge.lessonsForBoard(board).view();
       final List<String> catalog = snapshot.categories();
-      final String key = MemoryCategoryName.key(filter);
+      final String key = MemoryCategoryName.key(snapshot.aliases().canonical(filter));
       final String category = catalog.stream().filter(item -> MemoryCategoryName.key(item)
           .equals(key)).findFirst().orElse(filter);
       final List<LessonDbo> all = snapshot.lessons();

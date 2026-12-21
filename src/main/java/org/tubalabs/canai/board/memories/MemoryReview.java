@@ -5,7 +5,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved) {
+public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved,
+                           CategoryAliases aliases) {
   public String revision() {
     return saved.map(MemoryDbo::revision).orElse("");
   }
@@ -16,7 +17,8 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
 
   public boolean categoryMismatch() {
     return saved.isPresent() && suggestion.proposal() instanceof MemoryProposal.Create create
-        && !keys(create.categories()).equals(keys(saved.orElseThrow().category()));
+        && !keys(aliases.selection(create.categories()))
+            .equals(keys(saved.orElseThrow().category()));
   }
 
   public Optional<String> categoryRequest() {
@@ -67,11 +69,14 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
   public List<String> categories(boolean applyChanges) {
     if (saved.isEmpty()) {
       return suggestion.proposal() instanceof MemoryProposal.Create create
-          ? create.categories() : List.of();
+          ? create.categories().stream().map(aliases::canonical).toList() : List.of();
     }
     final List<String> current = saved.orElseThrow().category();
     if (applyChanges && suggestion.proposal() instanceof MemoryProposal.Update update) {
-      return MemoryCategoryName.apply(current, update.addCategories(), update.removeCategories());
+      final List<String> add = aliases.selection(update.addCategories());
+      final List<String> remove = aliases.selection(update.removeCategories()).stream()
+          .filter(name -> !add.contains(name)).toList();
+      return MemoryCategoryName.apply(current, add, remove);
     }
     return current;
   }

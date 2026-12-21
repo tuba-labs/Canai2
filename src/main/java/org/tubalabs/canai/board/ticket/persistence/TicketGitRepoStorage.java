@@ -218,6 +218,9 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     repairs = new TicketRepairs(this, new ChildRecords<>(board, documents.repairs()), core,
         prompts, retries);
     categories = new FileMemoryCategories(board, documents.ticketCategories());
+    if (live != null) {
+      categories.pin(live.categories.aliases());
+    }
     memories = new FileConnectedMemories(board, documents.ticketMemories());
     goals = new FileGoals(board, documents.ticketGoals(), documents.testResponses().folder());
     testResponses = new FileTestResponses(board, goals, documents.testResponses(), attachments,
@@ -323,6 +326,15 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return board.readAt(id, directory -> board.read(directory.resolve(TicketActivityFile.NAME),
         () -> TicketActivityFile.read(board.files(), directory))
         .orElseGet(() -> board.metadata(directory).created()));
+  }
+
+  public void resolveCategoriesWith(MemoryService catalog) {
+    categories.resolveWith(catalog);
+  }
+
+  /** Original link identities, including retired spellings, for category impact review. */
+  public List<TicketMemoryCategoryDbo> categoryLinks(TicketId ticket) {
+    return new ChildRecords<>(board, documents.ticketCategories()).requireAll(ticket);
   }
 
   public TicketMemoryCategoryService categories() {
@@ -775,12 +787,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       if (!previous.revision().equals(edit.childrenRevision())) {
         throw new TicketOptimisticLockingException("The ticket contents changed.");
       }
+      final List<TicketMemoryCategoryDbo> links = categories.originals(id);
       final Set<UUID> withHistory = goals.withHistory(id, previous.goals());
       final List<TicketAttachmentDbo> existingFiles = attachments.list(id);
       return (ticket, write) -> {
         final OffsetDateTime now = board.now();
         dependencies.stage(write, id, previous.dependsOn(), edit.dependsOn());
-        categories.stageEdits(write, id, edit.categories(), previous.categories(),
+        categories.stageEdits(write, id, edit.categories(), links,
             edit.user(), now);
         goals.stageEdits(write, id, edit.goals(), previous.goals(), withHistory, edit.user(), now);
         attachments.stageEdits(write, id, edit.uploads(), existingFiles,

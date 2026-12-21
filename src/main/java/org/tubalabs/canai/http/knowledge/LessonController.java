@@ -99,8 +99,9 @@ class LessonController {
         final List<String> names = form.validate(false, catalog.listCategories());
         final LessonDbo saved = service.update(lesson, form.summary().strip(), form.body(), names);
         redirect.addAttribute("lesson", lesson);
-        if (!filter.isEmpty() && LessonPage.matches(saved, MemoryCategoryName.key(filter))) {
-          redirect.addAttribute("category", filter);
+        final String selected = catalog.aliases().canonical(filter);
+        if (!selected.isEmpty() && LessonPage.matches(saved, MemoryCategoryName.key(selected))) {
+          redirect.addAttribute("category", selected);
         }
       }
     }

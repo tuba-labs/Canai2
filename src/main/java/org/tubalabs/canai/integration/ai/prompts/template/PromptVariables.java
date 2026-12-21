@@ -19,6 +19,7 @@ public final class PromptVariables {
   public static List<String> forType(PromptType type) {
     return switch (type) {
       case CATEGORY_CHECK -> CATEGORY_VARIABLES;
+      case CATEGORY_DISCOVERY -> List.of("categoryEvidence");
       case TICKET_CLASSIFICATION -> List.of("classificationScope", "allCategories");
       case ADVICE -> List.of("blocker", "message");
       case REPAIR -> List.of("blocker");

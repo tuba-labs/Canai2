@@ -284,7 +284,7 @@ class TicketRegistrationController {
     final Set<String> available = choices.categories().map(Set::copyOf).orElse(Set.of());
     try {
       form.categoryIds().forEach(MemoryCategoryName::require);
-      if (!available.containsAll(form.categoryIds())) {
+      if (!available.containsAll(choices.aliases().selection(form.categoryIds()))) {
         binding.rejectValue("categoryIds", "unknown");
       }
     } catch (final IllegalArgumentException e) {
