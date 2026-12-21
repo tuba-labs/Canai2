@@ -174,6 +174,7 @@ class BoardSettingsControllerTest {
   @Test
   void dreamingIsLocalAndOffUntilExplicitlySaved(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
     final BoardBaseDbo board = new BoardBaseDbo("night", "Night", "git", null);
     final Path root = runtime.resolve("boards/night");
     Files.createDirectories(root.resolve("checkout"));
