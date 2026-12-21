@@ -1,0 +1,23 @@
+id: "CA-261221-URYAG5"
+version: 3
+title: "Schedule batched test deployments per board and simplify Canai restarts"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T21:39:27.9794543Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

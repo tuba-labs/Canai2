@@ -1,0 +1,1 @@
+Two customer boards can independently configure and retain different deployment schedules and commands without requiring a managed Canai deployment launcher.

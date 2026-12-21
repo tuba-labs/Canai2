@@ -1,0 +1,13 @@
+ticketId: "CA-261221-URYAG5"
+id: "1cd32155-7ea3-45b9-aa5f-2259a72e4eb4"
+timing:
+  started: "2026-12-21T21:39:30.007701500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 5925
+    MODEL_REQUEST: 7493
+    PROMPT: 134
+    LAUNCH: 13
+    FIRST_INVOCATION: 5925
+    STARTUP: 1568

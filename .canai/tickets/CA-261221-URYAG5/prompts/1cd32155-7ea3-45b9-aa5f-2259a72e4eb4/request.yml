@@ -1,0 +1,9 @@
+ticketId: "CA-261221-URYAG5"
+id: "1cd32155-7ea3-45b9-aa5f-2259a72e4eb4"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T21:39:35.8752008Z"
