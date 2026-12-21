@@ -86,6 +86,7 @@
   <li class="ticket-card" th:unless="${reuse}"
       th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
+               summary=${boardRows.tickets.get(ticket.id).card},
                dependency=${dependencyBlocks?.get(ticket.id)},
                repair=${ticketRepairs?.get(ticket.id)},
                retry=${stage == 'RUNNING' && dependency == null ? mergeRetries?.get(ticket.id) : null},
@@ -94,7 +95,8 @@
                    ? #strings.capitalize(#strings.toLowerCase(#strings.replace(ticket.ticketSubState.get().name(), '_', ' '))) : null}"
       th:attr="data-board-card=${ticket.id.value},
                data-filter-title=${manual ? ticket.title : null},
-               data-filter-description=${boardRows.tickets.get(ticket.id).card.description},
+               data-filter-description=${summary.description},
+               data-filter-dependencies=${#strings.listJoin(summary.dependencies.ids, ' ')},
                data-tone=${attention != null ? attention.tone : (ticket.ready ? 'ready' : null)},
                data-ticket-id=${manual || attention != null ? ticket.id.value : null},
                data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},

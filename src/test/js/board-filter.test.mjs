@@ -17,7 +17,7 @@ globalThis.Worker = class {
 
 function card(title, filterDescription, categories = []) {
   return {
-    dataset: { filterDescription },
+    dataset: { boardCard: "CA-261219-ABC234", filterDescription },
     querySelector: () => ({ textContent: title }),
     querySelectorAll: () => categories.map(textContent => ({ textContent }))
   };
@@ -32,20 +32,23 @@ function view(cards) {
   const bar = { querySelector: name => name === "input" ? input : status };
   const board = {
     querySelector: name => name === ".board-filter" ? bar : true,
-    querySelectorAll: name => name === "[data-board-card]" ? cards : []
+    querySelectorAll: name => name === ".ticket-list > *" ? cards : []
   };
   const apply = setupTicketFilter(board, () => {});
   return { input, status, apply, filter(value) { input.value = value; return input.input(); } };
 }
 
-test("matches each title, description and category separately, excluding manual IDs", async () => {
-  const manual = card("CA-123 · Receipts", "");
+test("matches titles, descriptions, categories and manual IDs as separate fields", async () => {
+  const manual = card("CA-261219-R37YCT · Receipts", "");
+  manual.dataset.boardCard = "CA-261219-R37YCT";
   manual.dataset.filterTitle = "Receipts";
   const cards = [manual, card("Print", "Use PDF\nPage 2"), card("Pay", "", ["Sales", "Billing"])];
   const { filter, input, status } = view(cards);
   await filter("^receipts$|pdf\\s+page|^billing$");
-  assert.equal(status.textContent, "3 of 3 tickets");
-  await filter("^CA-|Sales.*Billing");
+  assert.equal(status.textContent, "3 of 3 items");
+  await filter("^CA-261219-R37YCT$");
+  assert.deepEqual(cards.map(item => item.hidden), [false, true, true]);
+  await filter("^CA-.*Receipts|Sales.*Billing");
   assert.ok(cards.every(item => item.hidden));
   await filter("[");
   assert.equal(input["aria-invalid"], "true");
@@ -55,6 +58,44 @@ test("matches each title, description and category separately, excluding manual 
   assert.deepEqual(cards.map(item => item.hidden), [true, false, true]);
   await filter("");
   assert.ok(cards.every(item => !item.hidden));
+});
+
+test("filters investigations by title alongside tickets and clears invalid expressions", async () => {
+  const investigation = { dataset: {}, querySelector: selector => {
+    assert.equal(selector, "strong");
+    return { textContent: "Refund methods" };
+  } };
+  const cards = [investigation, card("Export", "PDF")];
+  const { filter, status } = view(cards);
+  await filter("^refund");
+  assert.deepEqual(cards.map(item => item.hidden), [false, true]);
+  assert.equal(status.textContent, "1 of 2 items");
+  await filter("pdf");
+  assert.deepEqual(cards.map(item => item.hidden), [true, false]);
+  await filter("[");
+  assert.ok(cards.every(item => !item.hidden));
+  assert.match(status.textContent, /Showing all items/);
+});
+
+test("only ID matches include dependents, independent of display order", async () => {
+  const parent = card("Review", "");
+  parent.dataset.boardCard = "CA-261219-R37YCT";
+  parent.dataset.filterTitle = "Review";
+  const child = card("Print", "");
+  child.dataset.filterDependencies = "CA-261219-XYZ234 " + parent.dataset.boardCard;
+  const last = card("Deliver", "");
+  last.dataset.boardCard = "CA-261219-DEF567";
+  last.dataset.filterDependencies = child.dataset.boardCard;
+  const other = card("Save", "");
+  other.dataset.boardCard = "CA-261219-GHJ567";
+  const cards = [last, child, other, parent];
+  const { filter } = view(cards);
+  await filter("^ca-261219-r37yct$");
+  assert.deepEqual(cards.map(item => item.hidden), [false, false, true, false]);
+  await filter("^CA-261219-XYZ234$");
+  assert.deepEqual(cards.map(item => item.hidden), [false, false, true, true]);
+  await filter("review");
+  assert.deepEqual(cards.map(item => item.hidden), [true, true, true, false]);
 });
 
 test("clearing the filter supersedes a pending poll and stale matches", async () => {

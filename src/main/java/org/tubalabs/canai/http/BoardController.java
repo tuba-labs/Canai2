@@ -165,7 +165,7 @@ class BoardController {
       if (card.tested().filter(covered).isPresent()) {
         hookSucceeded.add(ticket.id());
       }
-      if (!card.checkDependencies() || workers.contains(ticket.id())) {
+      if (!card.dependencies().needsCheck() || workers.contains(ticket.id())) {
         continue;
       }
       final DependencyGate.Decision decision = snapshot.forCard(ticket);
