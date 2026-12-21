@@ -161,9 +161,13 @@ class BoardSettingsController {
     if (yoloSettings) {
       access.require(request, board);
     }
+    if (section == Section.LAYOUT && !binding.hasErrors() && form.runningPlacement() == null) {
+      binding.rejectValue("runningPlacement", "required");
+    }
     if (binding.hasErrors()) {
-      final Section invalid = section == Section.ALL && binding.hasFieldErrors("runningPlacement")
-          ? Section.DEFAULTS : section;
+      final boolean layoutError = binding.hasFieldErrors("runningPlacement")
+          || binding.hasFieldErrors("showWhip");
+      final Section invalid = section == Section.ALL && layoutError ? Section.LAYOUT : section;
       return saveError(board, session, HttpStatus.BAD_REQUEST, invalid);
     }
     try {
@@ -180,16 +184,23 @@ class BoardSettingsController {
           .addObject("settingsError", "Could not save board settings.");
     }
     redirect.addFlashAttribute("settingsSaved", true);
-    redirect.addFlashAttribute("savedTab",
-        section == Section.DEFAULTS ? "board-defaults" : "general");
-    return new ModelAndView("redirect:/r/{id}/settings"
-        + (section == Section.DEFAULTS ? "#board-defaults" : ""));
+    final String tab = settingsTab(section);
+    redirect.addFlashAttribute("savedTab", tab);
+    return new ModelAndView("redirect:/r/{id}/settings" + (tab.equals("general") ? "" : "#" + tab));
+  }
+
+  private static String settingsTab(Section section) {
+    return switch (section) {
+      case ALL, GENERAL -> "general";
+      case DEFAULTS -> "board-defaults";
+      case LAYOUT -> "appearance";
+    };
   }
 
   private ModelAndView saveError(BoardBaseDbo board, HttpSession session, HttpStatus status,
       Section section) throws IOException {
     final ModelAndView page = settingsPage(board, session, status)
-        .addObject("editedTab", section == Section.DEFAULTS ? "board-defaults" : "general");
+        .addObject("editedTab", settingsTab(section));
     try {
       return page.addObject("savedForm", BoardSettingsForm.from(settings.loadActualSettings(board)));
     } catch (final IOException e) {

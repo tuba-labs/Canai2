@@ -321,6 +321,48 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void savesLayoutFromAppearanceIndependentlyOfBoardDefaults(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("studio", "Studio", "git", null);
+    final Path root = runtime.resolve("boards/studio");
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board"));
+    Files.writeString(root.resolve("settings.yml"), "id: studio\nname: Studio\ngitPath: git\n");
+    final String path = "/r/studio/settings";
+    final BoardSettingsDbo original = BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("test")).markReadyByDefault(true)
+        .runningPlacement(Optional.of(RunningPlacement.FIRST_COLUMN)).build();
+    settings.saveBoardSettings(board, original);
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString().replaceAll("\\s+", " "))
+        .containsOnlyOnce("name=\"runningPlacement\"").containsOnlyOnce("name=\"showWhip\"")
+        .containsSubsequence("data-settings-panel=\"appearance\"", "Save appearance", "</form>",
+            "name=\"section\" value=\"LAYOUT\"", "Board layout", "name=\"runningPlacement\"",
+            "value=\"FIRST_COLUMN\" selected", "name=\"showWhip\"", "Save board layout",
+            "data-settings-panel=\"board-defaults\"", "Ticket defaults");
+
+    for (final String invalid : List.of("UNKNOWN", "")) {
+      mvc.perform(submit(page, path).param("section", "LAYOUT").param("runningPlacement", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("data-active-tab=\"appearance\"")))
+          .andExpect(content().string(containsString("Choose a Running placement from the list.")));
+    }
+    assertThat(settings.boardOverrides(board)).isEqualTo(original);
+    mvc.perform(submit(page, path).param("section", "LAYOUT")
+            .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    final BoardSettingsDbo updated = original.toBuilder().showWhip(false)
+        .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN)).build();
+    assertThat(settings.boardOverrides(board)).isEqualTo(updated);
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("_markReadyByDefault", "on"))
+        .andExpect(redirectedUrl(path + "#board-defaults"));
+    mvc.perform(submit(page, path + "/appearance").param("theme", "HAPPY"))
+        .andExpect(redirectedUrl(path + "#appearance"));
+    assertThat(settings.boardOverrides(board))
+        .isEqualTo(updated.toBuilder().markReadyByDefault(false).build());
+  }
+
+  @Test
   void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);
