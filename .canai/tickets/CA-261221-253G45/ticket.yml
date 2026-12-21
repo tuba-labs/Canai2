@@ -1,8 +1,9 @@
 id: "CA-261221-253G45"
-version: 1
+version: 2
 title: "Make the Create Ticket icon more prominent on the board"
 priority: "MEDIUM"
-status: "TODO"
+status: "RUNNING"
+substate: "MICRO_IMPLEMENTATION"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -13,7 +14,7 @@ suggestedImplementationEngine:
   mode:
     modelName: "gpt-6.3-astra"
   effort: "HIGH"
-ready: true
+ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-21T11:55:35.830866Z"
