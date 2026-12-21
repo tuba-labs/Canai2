@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,9 +38,12 @@ import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.http.permissions.AgentPermissions;
+import org.tubalabs.canai.http.permissions.PermissionGuide;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
@@ -141,6 +145,33 @@ class ManagedLeaseTest {
         assertThat(authorized()).isEmpty();
       }
     }
+  }
+
+  @Test
+  void settingsMatchLiveGrantsForInitialAndResumedWork() throws IOException {
+    when(harness.id()).thenReturn("fixture");
+    when(harness.name()).thenReturn("Fixture");
+    when(harness.enabled()).thenReturn(true);
+    final Optional<EngineChoice> engine = Optional.of(exchange.requestedEngine());
+    when(settings.loadTicketDefaults(board)).thenReturn(BoardSettingsDbo.builder()
+        .suggestedImplementationEngine(engine).suggestedDesignEngine(engine).build());
+    final AgentPermissions permissions = new AgentPermissions(settings,
+        new HarnessRegistry(List.of(harness)));
+    for (final PromptType type : List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION, PromptType.MERGE,
+        PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME)) {
+      final PermissionGuide guide = permissions.describe(type, board);
+      start(type, type.access());
+      assertThat(guide.leases()).as(type.name()).isEqualTo(scope.run().isPresent());
+      assertThat(guide.summary().contains("Testing publication")).as(type.name())
+          .isEqualTo(scope.implementation().isPresent());
+      completion.complete(null);
+      assertThat(authorized()).isEmpty();
+    }
+    when(harness.supportsBoardMcp()).thenReturn(false);
+    final PermissionGuide offline = permissions.describe(PromptType.IMPLEMENTATION_RESUME, board);
+    assertThat(offline.leases()).isFalse();
+    assertThat(offline.summary()).doesNotContain("Testing publication");
   }
 
   @Test

@@ -9,7 +9,6 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.YoloPlan;
@@ -37,10 +36,9 @@ class TicketYolo {
         .progress(history.progress(execution, ticket).or(() -> history.previousExecution(execution)))
         .boardCheckout(Optional.of(execution.store().checkout().toString())).build();
     final Invocation invocation = plan
-        ? new Invocation(PromptType.YOLO_PLAN, work, ticket.suggestedDesignEngine(),
-            workspace, Access.READ_ONLY)
+        ? new Invocation(PromptType.YOLO_PLAN, work, ticket.suggestedDesignEngine(), workspace)
         : new Invocation(PromptType.YOLO_EXECUTE, work, ticket.suggestedImplementationEngine(),
-            workspace, Access.YOLO);
+            workspace);
     attempts.obtain(execution, ticket, invocation).ifPresent(result -> finish(execution, result));
   }
 

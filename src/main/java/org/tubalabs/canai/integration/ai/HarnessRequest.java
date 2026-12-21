@@ -89,7 +89,7 @@ public record HarnessRequest(
   }
 
   public Optional<Path> reportDirectory() {
-    return operation == Operation.IMPLEMENTATION
+    return operation.hasReportDirectory()
         ? Optional.of(reportDirectory(runDirectory)) : Optional.empty();
   }
 
@@ -98,7 +98,11 @@ public record HarnessRequest(
   }
 
   public enum Operation {
-    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY, YOLO_PLAN
+    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY, YOLO_PLAN;
+
+    public boolean hasReportDirectory() {
+      return this == IMPLEMENTATION;
+    }
   }
 
   public enum Access {

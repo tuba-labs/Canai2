@@ -14,6 +14,14 @@ function index(panel) {
   const tab = tabs.find(link => link.dataset.tab === panel.dataset.settingsPanel);
   if (!tab || loaded.has(tab.dataset.tab)) return;
   loaded.add(tab.dataset.tab);
+  for (const option of panel.querySelectorAll("option[data-search-activity]")) {
+    const url = new URL(tab.href);
+    url.searchParams.set("type", option.value);
+    url.hash = option.closest("select").id;
+    const title = option.textContent.trim();
+    entries.push({tab, title, group: "Activity", url,
+      text: [title, title.replaceAll("-", " ")].join(" ").toLowerCase()});
+  }
   for (const row of panel.querySelectorAll(".settings-row")) {
     const label = row.querySelector("label.settings-label, span.settings-label, dt.settings-label, h2.settings-label");
     if (!label) continue;
@@ -103,6 +111,7 @@ nav.addEventListener("click", event => {
   const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
   const tab = link.dataset.tab || entries.find(entry => entry.url.href === link.href)?.tab.dataset.tab;
   if (!panels.some(panel => panel.dataset.settingsPanel === tab)) return;
+  if (link.search !== location.search && !link.dataset.tab) return;
   event.preventDefault();
   if (location.href !== link.href) history.pushState(null, "", link.href);
   input.value = "";

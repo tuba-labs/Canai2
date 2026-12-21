@@ -115,10 +115,10 @@ public class HarnessRunManager {
     if (service.isPresent()) {
       return observe(service.orElseThrow());
     }
-    if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
+    if (exchange.type().allowsResourceLeases(request.access())) {
       return launch(harness, request, access ->
           access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout,
-                exchange.type().integratesTesting()));
+              exchange.type().integratesTesting()));
     }
     if (exchange.type() == PromptType.DESIGN || exchange.type() == PromptType.REPAIR
         || exchange.type().maintenance()) {

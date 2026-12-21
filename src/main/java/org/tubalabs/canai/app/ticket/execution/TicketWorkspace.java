@@ -15,7 +15,6 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
@@ -71,12 +70,11 @@ class TicketWorkspace {
       log.warn("Could not open ticket workspace for {}", ticket.id(), e);
       final PromptWork work = PromptWork.builder().targetRef(Optional.of(source.commit())).build();
       final Invocation invocation = design
-          ? new Invocation(PromptType.DESIGN, work, ticket.suggestedDesignEngine(),
-              directory, Access.READ_ONLY)
+          ? new Invocation(PromptType.DESIGN, work, ticket.suggestedDesignEngine(), directory)
           : new Invocation(ticket.ticketSubState().orElseThrow()
               == TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
               ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION, work,
-              ticket.suggestedImplementationEngine(), directory, Access.WORKSPACE_WRITE);
+              ticket.suggestedImplementationEngine(), directory);
       attempts.reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e);
       return Optional.empty();
     }

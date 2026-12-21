@@ -26,23 +26,18 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
     final Path directory = request.type().yolo()
         ? workspace.resolveSibling(request.id().toString()) : directory(board, request);
     final HarnessRequest invocation = new HarnessRequest(request.requestedEngine(),
-        request.message(), workspace, directory, access, updates);
-    if (request.type() == PromptType.YOLO_PLAN) {
-      return invocation.toBuilder().operation(HarnessRequest.Operation.YOLO_PLAN).build();
-    }
-    if (request.type() != PromptType.IMPLEMENTATION
-        && request.type() != PromptType.IMPLEMENTATION_RESUME) {
+        request.message(), workspace, directory, access, updates)
+        .toBuilder().operation(request.type().operation()).build();
+    if (invocation.reportDirectory().isEmpty()) {
       return invocation;
     }
-    final HarnessRequest implementation = invocation.toBuilder()
-        .operation(HarnessRequest.Operation.IMPLEMENTATION).build();
     try {
       final RepositoryFiles run = new RepositoryFiles(runtime.path());
       run.createDirectories(directory);
-      final Path output = implementation.reportDirectory().orElseThrow();
+      final Path output = invocation.reportDirectory().orElseThrow();
       Files.createDirectory(output);
       run.requireDirectory(output);
-      return implementation;
+      return invocation;
     } catch (final IOException e) {
       throw new AgentException("Cannot prepare the report directory.", e);
     }
@@ -55,7 +50,7 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
       new RepositoryFiles(runtime.path()).createDirectories(run);
       Files.createDirectory(empty);
       return new HarnessRequest(request.requestedEngine(), request.message(), empty, run)
-          .toBuilder().operation(HarnessRequest.Operation.TEXT_ONLY).build();
+          .toBuilder().operation(PromptType.TICKET_CLASSIFICATION.operation()).build();
     } catch (final IOException e) {
       throw new AgentException("Cannot prepare the classification workspace.", e);
     }

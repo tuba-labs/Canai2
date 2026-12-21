@@ -11,7 +11,6 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
@@ -50,7 +49,7 @@ class TicketMicroImplementation {
     hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, checkout.directory(), context);
     TicketExecution.checkInterrupted();
     final Invocation invocation = new Invocation(PromptType.MICRO_IMPLEMENTATION, context,
-        ticket.suggestedImplementationEngine(), checkout.directory(), Access.WORKSPACE_WRITE);
+        ticket.suggestedImplementationEngine(), checkout.directory());
     final Optional<Result> attempt = attempts.obtain(execution, ticket, invocation);
     if (attempt.isEmpty()) {
       return Optional.empty();

@@ -44,6 +44,11 @@ public class CodexHarness implements Harness {
   }
 
   @Override
+  public boolean automaticReview(Access access) {
+    return CodexCli.automaticReview(access);
+  }
+
+  @Override
   public boolean supportsCompaction() {
     final Binary unsupported = withoutCompaction;
     return unsupported == null || !unsupported.equals(Binary.of(cli.appServer()));

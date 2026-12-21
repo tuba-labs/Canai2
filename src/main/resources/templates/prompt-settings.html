@@ -31,6 +31,13 @@
           <button class="secondary-action" type="submit">Open</button>
         </div>
       </div>
+      <div class="settings-row permission-preview">
+        <span class="settings-label">Agent permissions</span>
+        <div data-search-description>
+          <span th:text="${permissions.summary}"></span>
+          <a th:href="@{|${settingsPath}/permissions|(type=${activity})}">View permissions</a>
+        </div>
+      </div>
     </form>
     <p class="settings-saved" role="status" th:if="${promptSaved}">Prompt settings saved.</p>
     <p class="board-form-error" role="alert" th:if="${promptError}" th:text="${promptError}"></p>
