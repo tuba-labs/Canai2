@@ -1,0 +1,10 @@
+ticketId: "CA-261221-FMD2KF"
+id: "9d24988d-67f2-4fcd-8596-a6eea2a00fff"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T14:29:13.7228709Z"
+contextRevision: "17c86a435a1911a0d25a2c33f60031b7619df52e"
