@@ -35,8 +35,14 @@ public interface TicketInputService {
   TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
       Scope scope);
 
-  TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+  TicketInputDbo requestQuestions(TicketId ticket, long version, List<InputQuestion> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target);
+
+  default TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
+    return requestQuestions(ticket, version, questions.stream().map(InputQuestion::new).toList(),
+        originatingExchange, source, target);
+  }
 
   default TicketInputDbo request(TicketId ticket, long version, List<String> questions,
       Optional<UUID> originatingExchange) {

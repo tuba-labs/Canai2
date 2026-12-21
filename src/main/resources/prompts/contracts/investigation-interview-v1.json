@@ -3,7 +3,8 @@
     {
       "answer": "The export already includes the selected columns.",
       "questions": [
-        "**Which rows should the export include?** All rows give a complete archive. Filtered rows match the visible report. I recommend filtered rows because the existing print action respects filters."
+        {"question":"**Which rows should the export include?** All rows give a complete archive. Filtered rows match the visible report. I recommend filtered rows because the existing print action respects filters.",
+         "type":"CHOICE","options":["All rows","Filtered rows"]}
       ]
     },
     {"answer": "The export will include only filtered rows and selected columns.", "questions": []}

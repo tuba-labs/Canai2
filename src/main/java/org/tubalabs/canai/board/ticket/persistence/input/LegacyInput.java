@@ -8,6 +8,7 @@ import java.util.UUID;
 import lombok.NonNull;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -43,7 +44,7 @@ final class LegacyInput {
     final Optional<String> answer = round.state() == State.AWAITING_ANSWERS
         ? Optional.empty() : Optional.of(files.text(dir.resolve(ANSWER)));
     return new TicketInputQuestionDbo(round.ticketId(), round.id(), round.id(), 1,
-        files.text(dir.resolve(QUESTION)), answer);
+        files.text(dir.resolve(QUESTION)), InputQuestion.Type.TEXT, Optional.empty(), answer);
   }
 
   private record Header(@NonNull TicketId ticketId, @NonNull UUID id, long sequence,

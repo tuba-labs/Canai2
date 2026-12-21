@@ -47,8 +47,11 @@ final class TicketPromptHistory {
           .put("ticketSubState", round.header().step().map(TicketSubState::name).orElse(null))
           .putArray("questions");
       for (final TicketInputQuestionDbo question : round.questions()) {
-        questions.addObject().put("question", question.question())
+        final ObjectNode row = questions.addObject().put("question", question.question())
+            .put("type", question.type().name())
             .put("answer", question.answer().orElse(null));
+        question.optionText().ifPresent(options -> options.lines().forEach(
+            row.withArray("options")::add));
       }
     }
     return rows;

@@ -437,9 +437,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       final PromptReply.Questions reply =
           (PromptReply.Questions) rendered.validateReply(InterviewReplyFixture.REPLY);
       assertThat(reply.questions()).hasSize(3);
-      assertThat(reply.questions().get(0)).contains("Which format?", "**Recommendation** CSV");
-      assertThat(reply.questions().get(1)).contains("Who receives", "**Recommendation** Finance");
-      assertThat(reply.questions().get(2)).contains("preferred reading density")
+      assertThat(reply.questions().get(0).question())
+          .contains("Which format?", "**Recommendation** CSV");
+      assertThat(reply.questions().get(1).question())
+          .contains("Who receives", "**Recommendation** Finance");
+      assertThat(reply.questions().get(2).question()).contains("preferred reading density")
           .doesNotContain("Recommendation");
       assertThat(rendered.contract().schema()).isEqualTo(bundled.contract().schema());
     });

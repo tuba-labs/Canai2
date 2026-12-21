@@ -22,6 +22,12 @@ record ReplySchema(ObjectNode json, List<String> examples) {
     }
   }
 
+  ReplySchema withQuestionItems(ReplySchema items) {
+    final ObjectNode updated = json.deepCopy();
+    updated.withObject("/properties/questions").set("items", items.json);
+    return new ReplySchema(updated, examples);
+  }
+
   ReplySchema withWorkflowOutcomes(ReplySchema... outcomes) {
     if (!json.has("oneOf")) {
       return this;

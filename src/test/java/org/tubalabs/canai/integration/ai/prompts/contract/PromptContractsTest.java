@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 
 class PromptContractsTest {
@@ -148,12 +149,40 @@ class PromptContractsTest {
   void workflowContractsAcceptOneRoundOrAnExplicitFailure(ReplyKind kind) {
     final ResponseContract contract = contract(kind);
     assertThat(contract.validate(QUESTIONS)).isEqualTo(new PromptReply.Questions("needs_input",
-        List.of("Which layout?", "Which devices?"), "Plan A"));
+        List.of(new InputQuestion("Which layout?"), new InputQuestion("Which devices?")), "Plan A"));
     assertThat(contract.validate("""
         {"outcome":"failed","reason":"Checkout missing","progress":"Recovered plan"}"""))
         .isInstanceOf(PromptReply.Failure.class);
     rejects(contract, "{}", QUESTIONS.replace("\"Which layout?\", \"Which devices?\"", ""),
         QUESTIONS.replace("Which devices?", "Which layout?"));
+  }
+
+  @Test
+  void typedQuestionsWorkInBothContractsAndKeepSavedGoalSchemasDistinct() throws IOException {
+    final ResponseContract current = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
+    final String typed = """
+        [{"question":"Where?","type":"CHOICE","options":["Home","Office"]},
+         {"question":"Days?","type":"INTEGER","options":["2"]},
+         {"question":"Color?","type":"RGB"}]
+        """;
+    final String reply = """
+        {"outcome":"needs_input","questions":%s,"progress":""}
+        """.formatted(typed);
+    final PromptReply.Questions questions = (PromptReply.Questions) current.validate(reply);
+    final ResponseContract interview = contract(ReplyKind.INVESTIGATION_INTERVIEW);
+    final String assessment = "{\"answer\":\"Checking\",\"questions\":" + typed + "}";
+    assertThat(((PromptReply.Interview) interview.validate(assessment)).questions())
+        .isEqualTo(questions.questions());
+    rejects(current, reply.replace("RGB", "Unknown"), reply.replace("2", "2.1"),
+        reply.replace("Home", "Office"), reply.replace("\"Home\",", ""),
+        reply.replace("CHOICE", "BOOLEAN"), reply.replace("RGB", "DATE\",\"answer\":\"x"));
+    final ResponseContract previous = GoalContract.build(ReplyKind.IMPLEMENTATION,
+        ReplySchema.read("implementation-v10").withWorkflowOutcomes(
+            ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1")).json(), Map.of());
+    final String prompt = "## Final reply (" + previous.version() + ")\n" + previous.schema();
+    final ResponseContract restored = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+    rejects(restored, reply);
+    assertThat(restored.validate(QUESTIONS)).isEqualTo(current.validate(QUESTIONS));
   }
 
   @Test

@@ -1584,7 +1584,9 @@ class BoardTicketEngineTest {
     final List<HarnessRequest> sent = new ArrayList<>();
     when(harness.start(any())).thenAnswer(call -> {
       sent.add(call.getArgument(0));
-      return completed(QUESTION.replace("\"Which region?\"", "\"Which region?\",\"Why?\""),
+      return completed(QUESTION.replace("\"Which region?\"", """
+          {"question":"Which region?","type":"TEXT","options":["Europe","Asia"]},"Why?"
+          """),
           Optional.of(threads.get(sent.size() - 1)));
     });
     run(next(""));
@@ -1598,7 +1600,7 @@ class BoardTicketEngineTest {
         new Answer(questions.getFirst().id(), "Europe", "Tester", List.of()));
     run(next(""));
     assertThat(sent).hasSize(2).allMatch(request -> request.thread().isEmpty());
-    assertThat(sent.getLast().prompt()).contains("Europe", "Found the settings.")
+    assertThat(sent.getLast().prompt()).contains("Europe", "Asia", "Found the settings.")
         .doesNotContain(threads.getFirst().toString());
     final TicketDbo archived = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
         .toBuilder().status(TicketStatus.DONE).ticketSubState(Optional.empty()).build());
