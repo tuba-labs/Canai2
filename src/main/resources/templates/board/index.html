@@ -1,5 +1,7 @@
 <!doctype html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:class="${#strings.isEmpty(boardBackground) ? null : 'custom-background'}"
+      th:style="${#strings.isEmpty(boardBackground) ? null : '--board-background:' + boardBackground}">
 <head th:replace="~{layout :: head(${board == null ? 'Board' : board.name})}"></head>
 <body th:classappend="${board == null ? 'first-board-page' : null}">
 <header th:replace="~{layout :: nav('live')}"></header>

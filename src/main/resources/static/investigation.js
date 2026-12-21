@@ -2,6 +2,7 @@ import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
 import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
+import { investigationExpertise } from "./investigation-expertise.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
@@ -13,7 +14,10 @@ const byId = id => document.getElementById(id);
 const page = document.querySelector(".investigation");
 const base = location.pathname;
 const composer = byId("composer");
+const expertise = byId("investigation-expertise");
+const showExpertise = investigationExpertise(expertise);
 const text = composer.elements.text;
+const defaultPlaceholder = text.placeholder;
 const picker = byId("picker");
 const mode = investigationMode(page, text);
 const pending = new Map();
@@ -76,6 +80,7 @@ function updateActions() {
   if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
   const plan = history.querySelector(".yolo-review");
   if (plan) plan.inert = locked || busy;
+  byId("draft-now").disabled = !suggest || suggest.disabled || !chat.interview;
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
@@ -185,6 +190,8 @@ composer.onsubmit = async event => {
   if (sending || byId("send").disabled || byId("send").hidden
       || (!text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
+  if (chat.interview) form.set("interview", "REPLY");
+  if (!form.has("categories")) form.set("categories", "");
   mode.submit(form);
   const submitted = new Map(pending);
   for (const [id, { file }] of submitted) {
@@ -193,6 +200,7 @@ composer.onsubmit = async event => {
   }
   sending = true;
   text.readOnly = true;
+  expertise.inert = true;
   byId("files").inert = true;
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
@@ -216,6 +224,7 @@ composer.onsubmit = async event => {
     engine.disabled = false;
   }
   text.readOnly = false;
+  expertise.inert = false;
   byId("files").inert = false;
   sending = false;
   text.focus();
@@ -227,12 +236,30 @@ async function compact() {
 
 byId("stop").onclick = () => post("stop");
 if (options) byId("suggest").onclick = () => options.showModal();
+byId("draft-now").onclick = async () => {
+  if ((text.value.trim() || pending.size)
+      && !confirm("Draft without your unsent message and files? They will stay in the composer.")) return;
+  if (await post("draft")) {
+    pinned = true;
+    follow();
+  }
+};
 if (options) options.querySelector("form").onsubmit = async event => {
   if (event.submitter.value === "cancel") return;
   event.preventDefault();
   options.close();
-  if (byId("suggest").disabled) return;
-  await post("messages", new FormData(event.target));
+  if (byId("suggest").disabled || chat.interview) return;
+  const form = new FormData(event.target);
+  if (event.submitter.value === "suggest") {
+    form.set("interview", form.get("kind"));
+    form.delete("kind");
+    const selection = new FormData(composer).getAll("categories");
+    for (const name of selection.length ? selection : [""]) form.append("categories", name);
+  }
+  if (await post("messages", form)) {
+    pinned = true;
+    follow();
+  }
 };
 byId("rename").onclick = () => {
   const title = prompt("Investigation title", chat.title);
@@ -336,7 +363,21 @@ function showProgress({ message, percent, attempt }) {
   byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
 }
 
+function showInterview(interview) {
+  byId("suggest").hidden = Boolean(interview);
+  byId("interview").hidden = !interview;
+  text.placeholder = interview ? "Answer, correct a decision or ask for an explanation…" : defaultPlaceholder;
+  if (!interview) return;
+  const mode = interview.mode === "SINGLE" ? "One ticket" : "Breakdown";
+  byId("interview-title").textContent =
+    (interview.ready ? "Ready to draft" : "Requirements interview") + " · " + mode;
+  byId("interview-help").textContent = interview.ready
+    ? "Continue the discussion or draft suggestions for review."
+    : "Reply in chat or say “skip 2”. Draft now keeps unanswered questions open.";
+}
+
 function show(next) {
+  showExpertise(next.categories);
   byId("chat-actions").hidden = false;
   notifyChanges(next);
   showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
@@ -366,6 +407,7 @@ function show(next) {
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived || resuming || Boolean(chat.planDigest)
     || (chat.yolo && page.dataset.enabled !== "true");
+  if (!chat.yolo) showInterview(chat.interview);
   preview = null;
   const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
@@ -387,7 +429,8 @@ function show(next) {
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
     const labels = { SINGLE: "Suggest one ticket", BREAKDOWN: "Suggest a breakdown",
       PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
-    const user = message("You", turn.inputHtml, turn.input, labels[turn.kind]);
+    const user = message("You", turn.inputHtml, turn.input, turn.interview
+      ? "Requirements interview" : labels[turn.kind]);
     for (const file of turn.attachments) {
       const link = element("a", file.name, "file-link");
       link.href = base + "/files/" + file.id;
@@ -402,6 +445,7 @@ function show(next) {
     if (turn.answer) {
       const author = turn.kind === "PLAN" ? "Read-only plan" : "Assistant";
       const answer = message(author, turn.html, turn.answer, metrics);
+      if (turn.interview) answer.classList.add("interview-answer");
       answer.dataset.answer = turn.id;
       if (!chat.yolo) {
         answer.append(contextFooter(turn, action));
@@ -482,6 +526,7 @@ function connect(refresh = false) {
 
 if (page.dataset.draft === "true") {
   chat = { revision: "new" };
+  showExpertise([]);
   composer.hidden = false;
   showProgress({ message: "" });
   history.append(element("p", "Send your first message to save this investigation.", "chat-info"));

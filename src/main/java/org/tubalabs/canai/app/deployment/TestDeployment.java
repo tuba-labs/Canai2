@@ -1,0 +1,87 @@
+package org.tubalabs.canai.app.deployment;
+
+import java.io.IOException;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+
+/** The permit covers submission only. Waiting for the launcher would deadlock preparation. */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class TestDeployment {
+  private static final Status UNAVAILABLE = new Status(false,
+      "Managed deployment unavailable. Check the launcher, repository and testing branch.");
+  private static final Status BUSY = new Status(false, "Deployment already underway.");
+  private static final Status FAILED = new Status(true,
+      "Deployment failed. Check the launcher logs before retrying.");
+  private final DeploymentLauncher launcher;
+  private final BoardBaseService boards;
+  private final BoardSettingsManager settings;
+  private final RestartAdmission admission;
+  private Optional<Status> last = Optional.empty();
+
+  public synchronized Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
+    if (!launcher.manages(board)) {
+      return Optional.empty();
+    }
+    try {
+      final Optional<String> commit = branch.isPresent()
+          ? launcher.confirmed(board, branch.orElseThrow()) : Optional.empty();
+      if (commit.isEmpty() || !launcher.installed()) {
+        return Optional.of(UNAVAILABLE);
+      }
+      return last.or(() -> Optional.of(new Status(true,
+          "Deployed " + commit.orElseThrow().substring(0, 10) + ".")));
+    } catch (final IOException e) {
+      return Optional.of(UNAVAILABLE);
+    }
+  }
+
+  public synchronized Status request(String id) {
+    if (launcher.board().filter(id::equals).isEmpty()) {
+      return UNAVAILABLE;
+    }
+    final Optional<Permit> permit = admission.background();
+    if (permit.isEmpty() || last.filter(status -> !status.available()).isPresent()) {
+      permit.ifPresent(Permit::close);
+      return BUSY;
+    }
+    try (final Permit ignored = permit.orElseThrow()) {
+      final Optional<BoardBaseDbo> registered = boards.find(id);
+      if (registered.isEmpty()) {
+        return UNAVAILABLE;
+      }
+      final BoardBaseDbo board = registered.orElseThrow();
+      if (!display(board, settings.loadBranches(board).testingBranch())
+          .orElse(UNAVAILABLE).available()) {
+        return UNAVAILABLE;
+      }
+      last = Optional.of(BUSY);
+      launcher.start().whenComplete(this::finished);
+      return new Status(false, "Deployment requested. Checking the testing branch…");
+    } catch (final IOException | RuntimeException e) {
+      log.warn("Could not start test deployment", e);
+      last = Optional.of(FAILED);
+      return FAILED;
+    }
+  }
+
+  private synchronized void finished(Integer exit, Throwable failure) {
+    // A successful replacement reports its own confirmed revision from running.json.
+    last = Optional.of(failure != null ? FAILED : switch (exit) {
+      case 0 -> new Status(true, "Already up to date.");
+      case 2 -> new Status(true, "Another deployment was already underway.");
+      default -> FAILED;
+    });
+  }
+
+  public record Status(boolean available, String message) {
+  }
+}

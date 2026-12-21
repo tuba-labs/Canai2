@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${title + ' · Canai'}">Canai</title>
-  <link rel="icon" type="image/svg+xml" th:href="@{/canai-mark.svg}">
+  <link rel="icon" type="image/svg+xml" th:unless="${boardIcon}" th:href="@{/canai-mark.svg}">
+  <link rel="icon" type="image/png" th:if="${boardIcon}" th:href="${boardIcon}">
   <script th:src="@{/theme.js}"></script>
   <link rel="stylesheet" th:href="@{/app.css}">
 </head>
@@ -17,8 +18,10 @@
     </a>
     <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
       <a th:each="entry : ${boards}" th:href="@{/r/{id}/(id=${entry.id})}"
-         th:text="${entry.name}" th:title="${entry.name}"
-         th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"></a>
+         th:title="${entry.name}"
+         th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"><img
+          th:if="${tabIcons[entry.id]}" th:src="${tabIcons[entry.id]}" alt=""
+          width="16" height="16">[[${entry.name}]]</a>
       <a class="board-add" th:href="@{/boards/new}" aria-label="Add board" title="Add board">
         <span aria-hidden="true">+</span>
       </a>

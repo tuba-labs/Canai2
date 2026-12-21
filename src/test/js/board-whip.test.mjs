@@ -53,7 +53,7 @@ test("strikes respect reduced motion and stop when their bubble is dismissed", t
   assert.equal(overlay, null);
 });
 
-test("only fresh reports can speak across card replacement, waits and retries", t => {
+test("repeat strikes replay the latest reaction across card replacement, waits and retries", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const toggle = {
     closest: selector => selector === "#whip-toggle",
@@ -82,11 +82,20 @@ test("only fresh reports can speak across card replacement, waits and retries", 
   click(b);
   assert.equal(b.bubble.message, "More ink!");
   t.mock.timers.tick(4000);
+  const first = a.bubble;
+  click(a);
+  assert.equal(a.bubble, first);
+  assert.equal(a.bubble.message, "New boots!");
   const updated = card("a", "first", "2", "A quill!");
   board.cards = [updated, b];
   refresh();
   assert.equal(updated.bubble.message, "New boots!");
   t.mock.timers.tick(1000);
+  assert.equal(b.bubble, null);
+  assert.equal(updated.bubble, first);
+  click(updated);
+  assert.equal(updated.bubble.message, "A quill!");
+  t.mock.timers.tick(5000);
   assert.equal(updated.bubble, null);
   click(updated);
   assert.equal(updated.bubble.message, "A quill!");
@@ -101,8 +110,7 @@ test("only fresh reports can speak across card replacement, waits and retries", 
   board.cards = [restored];
   refresh();
   click(restored);
-  assert.equal(restored.bubble.message,
-    "Canai does not support brutalizing workers. He already told you 'A quill!'");
+  assert.equal(restored.bubble.message, "A quill!");
   const retry = card("a", "retry", "2", "A new quill!");
   board.cards = [retry];
   refresh();

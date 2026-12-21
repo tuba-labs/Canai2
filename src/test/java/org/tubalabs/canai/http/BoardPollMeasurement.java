@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.TestDeployment;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -62,7 +63,8 @@ final class BoardPollMeasurement {
         new RestartAdmission());
     controller = new BoardController(boards, manager, memories, startup,
         mock(TicketActionManager.class), overviews, mock(TicketProgress.class),
-        mock(DependencyGate.class), hooks, Optional.empty(), cards, chats);
+        mock(DependencyGate.class), hooks, mock(TestDeployment.class), Optional.empty(),
+        cards, chats, mock(YoloAccess.class));
     final ModelAndView page = page();
     poll.prepare(request, new MockHttpServletResponse(), page);
     request.addHeader("X-Canai-Board-Revision", page.getModel().get("boardRevision"));

@@ -117,7 +117,7 @@ public class YoloApproval {
         || policy.planningRequired() && permit.plan().isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(permit.plan().orElse("Authorized locally without a plan."));
+    return Optional.of(permit.plan().orElse("Authorized for one attempt without a plan."));
   }
 
   static TicketDbo unready(TicketDbo ticket) {

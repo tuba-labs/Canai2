@@ -71,7 +71,7 @@ class InvestigationEventsController {
         final UUID chat = UUID.fromString(key.substring(split + 1));
         final BoardBaseDbo board = boards.find(key.substring(0, split)).orElseThrow();
         if (investigations.exists(board, chat)) {
-          feeds.put(key, new InvestigationFeed(board, investigations.room(board, chat)));
+          feeds.put(key, investigations.feed(board, chat));
         } else {
           missing.add(key);
         }

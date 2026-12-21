@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
@@ -26,6 +27,7 @@ final class MemoryCache {
   private final Map<Path, MemoryDbo> memories;
   private final List<String> savedCategories;
   private final Map<String, CategoryInstructionsDbo> instructions;
+  private final Map<String, CardColor> colors;
   private final LessonCache lessons;
   private final ReviewCache reviews;
   private final List<KnowledgePublicationDbo> publications;
@@ -37,7 +39,8 @@ final class MemoryCache {
 
   @Builder(toBuilder = true)
   MemoryCache(Map<Path, MemoryDbo> memories, List<String> savedCategories,
-      Map<String, CategoryInstructionsDbo> instructions, LessonCache lessons, ReviewCache reviews,
+      Map<String, CategoryInstructionsDbo> instructions, Map<String, CardColor> colors,
+      LessonCache lessons, ReviewCache reviews,
       List<KnowledgePublicationDbo> publications, CategoryAliases aliases) {
     this.aliases = aliases;
     this.memories = aliases.targets().isEmpty() ? Map.copyOf(memories) : memories.entrySet()
@@ -45,6 +48,7 @@ final class MemoryCache {
             entry -> aliases.product(entry.getValue())));
     this.savedCategories = List.copyOf(savedCategories);
     this.instructions = Map.copyOf(instructions);
+    this.colors = Map.copyOf(colors);
     this.lessons = lessons.resolve(aliases);
     this.reviews = reviews;
     this.publications = List.copyOf(publications);

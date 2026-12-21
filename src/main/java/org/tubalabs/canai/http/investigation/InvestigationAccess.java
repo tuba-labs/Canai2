@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.investigation;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -10,7 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
-import org.tubalabs.canai.http.LocalRequest;
+import org.tubalabs.canai.http.YoloAccess;
 
 /** Resolve access on the servlet thread, including before opening long-lived event feeds. */
 @Component
@@ -18,20 +19,29 @@ import org.tubalabs.canai.http.LocalRequest;
 class InvestigationAccess {
   private final InvestigationManager investigations;
   private final HttpServletRequest request;
+  private final YoloAccess access;
 
-  boolean local() {
-    return LocalRequest.direct(request);
+  boolean allowed(BoardBaseDbo board) {
+    return access.allowed(request, board);
   }
 
-  void requireLocal() {
-    if (!local()) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Open Canai on the local machine.");
+  BooleanSupplier require(BoardBaseDbo board) {
+    final BooleanSupplier authorized = access.authorization(request, board);
+    if (!authorized.getAsBoolean()) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "YOLO access denied for this board.");
     }
+    return authorized;
+  }
+
+  InvestigationFeed feed(BoardBaseDbo board, UUID id) throws IOException {
+    final boolean yolo = investigations.privateChat(board, id);
+    final BooleanSupplier authorized = yolo ? require(board) : () -> true;
+    return new InvestigationFeed(board, investigations.room(board, id, yolo), authorized);
   }
 
   boolean exists(BoardBaseDbo board, UUID id) throws IOException {
     if (investigations.privateChat(board, id)) {
-      return local();
+      return allowed(board);
     }
     return investigations.exists(board, id);
   }
@@ -39,7 +49,7 @@ class InvestigationAccess {
   InvestigationRoom room(BoardBaseDbo board, UUID id) throws IOException {
     final boolean yolo = investigations.privateChat(board, id);
     if (yolo) {
-      requireLocal();
+      require(board);
     }
     return investigations.room(board, id, yolo);
   }

@@ -57,7 +57,7 @@ function preview(promotions = [], accepted = true) {
     getElementById: () => ({ content: {} }) };
   const proposals = [[], [1], [1], [2, 3]].map((dependsOn, index) => ({
     title: ["Base", "Left", "Right", "Join"][index], text: "Work", dependsOn,
-    proposedTestableGoals: [], categories: [], attachmentIds: [],
+    proposedTestableGoals: [], categories: index === 1 ? ["Storage"] : [], attachmentIds: [],
     designEngine: { harness: "fixture" }, implementationEngine: { harness: "fixture" }
   }));
   let saved;
@@ -129,6 +129,7 @@ test("quick and full registration carry per-ticket choices and omit unrelated ed
     { number: 3, ready: false, skipDesign: false, aiTests: false, dependsOn: [] }
   ]);
   await join.querySelector("[data-register]").onclick();
+  assert.deepEqual(result().map(item => item.categories), [[], ["Storage"], []]);
   assert.deepEqual(result().map(item => [item.number, item.ready, item.skipDesign]),
     [[1, false, true], [2, true, false], [4, false, false]]);
 });

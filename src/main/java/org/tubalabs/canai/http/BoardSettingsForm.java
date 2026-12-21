@@ -13,6 +13,8 @@ record BoardSettingsForm(
     Integer maxFactCharacters,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
+    Boolean automaticDeployment,
+    Integer deploymentMinutes,
     EngineChoiceForm classificationEngine,
     EngineChoiceForm designEngine,
     EngineChoiceForm implementationEngine,
@@ -46,6 +48,8 @@ record BoardSettingsForm(
         values.maxFactCharacters().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
+        values.automaticDeployment(),
+        values.deploymentMinutes().orElse(BoardSettingsDbo.DEFAULT_DEPLOYMENT_MINUTES),
         EngineChoiceForm.from(values.suggestedClassificationEngine()),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
@@ -63,7 +67,13 @@ record BoardSettingsForm(
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
+    if (!boardOverrides && automaticDeployment != null && deploymentMinutes == null) {
+      throw new IllegalArgumentException("Enter a deployment interval in whole minutes.");
+    }
     return BoardSettingsDbo.builder()
+        .automaticDeployment(!boardOverrides && Boolean.TRUE.equals(automaticDeployment))
+        .deploymentMinutes(boardOverrides ? Optional.empty()
+            : Optional.ofNullable(deploymentMinutes))
         .writeParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(
             writeParallelism))
         .readOnlyParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(

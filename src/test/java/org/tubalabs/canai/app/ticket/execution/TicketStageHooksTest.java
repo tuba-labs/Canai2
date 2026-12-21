@@ -81,6 +81,13 @@ class TicketStageHooksTest {
   }
 
   @Test
+  void skipsMigratedDeploymentBeforeStartingAnyCommand() {
+    when(commands.replaced(board, "fixture")).thenReturn(true);
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
+    verifyNoInteractions(problems, process);
+  }
+
+  @Test
   void failureLogCannotEstablishSuccessOnResume() throws Exception {
     when(process.waitFor(5, TimeUnit.SECONDS)).thenReturn(true);
     when(process.exitValue()).thenReturn(17);

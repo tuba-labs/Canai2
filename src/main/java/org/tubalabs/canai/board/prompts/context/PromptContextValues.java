@@ -23,7 +23,7 @@ final class PromptContextValues {
         ? instructions(value) : PromptYaml.render(name, value);
   }
 
-  private static String instructions(JsonNode categories) {
+  static String instructions(JsonNode categories) {
     final StringBuilder sections = new StringBuilder();
     for (final JsonNode category : categories) {
       final String markdown = category.required("markdown").textValue();

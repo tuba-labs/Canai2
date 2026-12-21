@@ -13,14 +13,16 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Component
 final class GitCli implements GitCheckout {
   private static final String AUTHORIZATION = "CANAI_GIT_AUTHORIZATION";
 
   @Override
-  public void createBoard(Path source, Path destination, GitRemote remote) {
-    new GitBoardCheckout(destination).create(source, remote);
+  public void createBoard(Path source, Path destination, GitRemote remote,
+      ProgressReporter progress) {
+    new GitBoardCheckout(destination).create(source, remote, progress);
   }
 
   @Override
@@ -29,14 +31,15 @@ final class GitCli implements GitCheckout {
   }
 
   @Override
-  public void cloneRepository(String url, Optional<Path> sshKey, Path destination) {
-    clone(cloneCommand(url, sshKey, destination));
+  public void cloneRepository(String url, Optional<Path> sshKey, Path destination,
+      ProgressReporter progress) {
+    GitTransfer.CLONE.run(cloneCommand(url, sshKey, destination), progress);
   }
 
   @Override
   public void cloneRepository(GitHubRepository repository, GitHubInstallationToken token,
-      Path destination) {
-    clone(cloneCommand(repository, token, destination));
+      Path destination, ProgressReporter progress) {
+    GitTransfer.CLONE.run(cloneCommand(repository, token, destination), progress);
   }
 
   @Override
@@ -49,25 +52,6 @@ final class GitCli implements GitCheckout {
       GitHubInstallationToken token, String branch) {
     return readHead(githubProcess(repository, token, headArguments(repository.cloneUrl(), branch)),
         branch);
-  }
-
-  private static void clone(ProcessBuilder command) {
-    try {
-      final Process process = command.start();
-      try {
-        if (exitCode(process, 45) != 0) {
-          throw new GitCheckoutException(
-              "Git could not clone the repository. Check the URL and the server account's access.");
-        }
-      } finally {
-        stop(process);
-      }
-    } catch (final IOException e) {
-      throw new GitCheckoutException("Could not start or communicate with Git.", e);
-    } catch (final InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new GitCheckoutException("Git connection was interrupted.", e);
-    }
   }
 
   private static Optional<String> readHead(ProcessBuilder command, String branch) {
@@ -105,16 +89,23 @@ final class GitCli implements GitCheckout {
     return process.exitValue();
   }
 
-  private static void stop(Process process) throws InterruptedException {
+  static void stop(Process process) throws InterruptedException {
     if (process.isAlive()) {
-      process.descendants().forEach(ProcessHandle::destroyForcibly);
+      // On Windows a helper can still hold a pack file when staging cleanup begins.
+      final List<ProcessHandle> children = process.descendants().toList();
+      children.forEach(ProcessHandle::destroyForcibly);
       process.destroyForcibly();
+      final long start = System.nanoTime();
       process.waitFor(5, TimeUnit.SECONDS);
+      while (children.stream().anyMatch(ProcessHandle::isAlive)
+          && System.nanoTime() - start < TimeUnit.SECONDS.toNanos(5)) {
+        Thread.sleep(25);
+      }
     }
   }
 
   static ProcessBuilder cloneCommand(String url, Optional<Path> sshKey, Path destination) {
-    final List<String> arguments = new ArrayList<>(List.of("git", "clone"));
+    final List<String> arguments = new ArrayList<>(List.of("git", "clone", "--progress"));
     final Optional<String> ssh = url.startsWith("https://")
         ? Optional.empty() : Optional.of(sshCommand(sshKey));
     ssh.ifPresent(command -> arguments.addAll(List.of("--config", "core.sshCommand=" + command)));
@@ -129,7 +120,7 @@ final class GitCli implements GitCheckout {
   static ProcessBuilder cloneCommand(GitHubRepository repository, GitHubInstallationToken token,
       Path destination) {
     return githubProcess(repository, token,
-        List.of("clone", "--", repository.cloneUrl(), destination.toString()))
+        List.of("clone", "--progress", "--", repository.cloneUrl(), destination.toString()))
         .redirectOutput(ProcessBuilder.Redirect.DISCARD);
   }
 

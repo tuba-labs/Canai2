@@ -50,7 +50,8 @@ public final class InvestigationStore {
     exchanges = new InvestigationExchanges(files);
     receipts = new PromotionReceipts(files);
     attempts = new PromotionAttempts(files);
-    messages = new InvestigationMessages(files, attachments, exchanges, receipts, attempts);
+    messages = new InvestigationMessages(files, attachments, new InvestigationCategories(files),
+        exchanges, receipts, attempts);
   }
 
   public List<Preparation> preparations() throws IOException {
@@ -189,32 +190,39 @@ public final class InvestigationStore {
   public TurnDbo begin(Conversation chat, Kind kind, String text,
       List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
       throws IOException {
+    return begin(chat, new InvestigationMessage(kind, text, uploads, initialEngine,
+        Optional.empty()));
+  }
+
+  public TurnDbo begin(Conversation chat, InvestigationMessage message) throws IOException {
     attempts.requireIdle(chat);
-    validate(chat, kind, text, uploads, initialEngine);
-    final TurnDbo turn = messages.append(chat, kind, text, uploads, initialEngine);
+    validate(chat, message);
+    final TurnDbo turn = messages.append(chat, message);
     invalidate(chat.header().id());
     return turn;
   }
 
   public void start(InvestigationDbo item, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine) throws IOException {
-    start(item, Kind.CHAT, text, uploads, initialEngine);
+    start(item, new InvestigationMessage(Kind.CHAT, text, uploads, initialEngine,
+        Optional.empty()));
   }
 
-  public void start(InvestigationDbo item, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
-      throws IOException {
-    if (kind != Kind.CHAT && kind != Kind.PLAN && kind != Kind.EXECUTE) {
+  public void start(InvestigationDbo item, InvestigationMessage message) throws IOException {
+    if (!message.kind().answer()) {
       throw new InvestigationConflict("Start an investigation with a message.");
     }
     final Conversation chat = new Conversation(item, List.of());
-    validate(chat, kind, text, uploads, initialEngine);
-    messages.create(chat, kind, text, uploads, initialEngine);
+    validate(chat, message);
+    messages.create(chat, message);
     invalidate(item.id());
   }
 
-  private void validate(Conversation chat, Kind kind, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine) {
+  private void validate(Conversation chat, InvestigationMessage message) {
+    final Kind kind = message.kind();
+    final String text = message.text();
+    final List<TicketAttachmentUpload> uploads = message.uploads();
+    final Optional<EngineChoice> initialEngine = message.initialEngine();
     if (chat.header().yolo() != yolo || kind.yolo() != yolo) {
       throw new InvestigationConflict("The investigation mode cannot change.");
     }
@@ -222,7 +230,16 @@ public final class InvestigationStore {
       throw new InvestigationConflict("Choose model and effort only before the first message.");
     }
     initialEngine.ifPresent(TicketFields::ticketEngine);
-    if (kind.answer() && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
+    final boolean starting = message.interview().filter(InterviewStep::startsInterview).isPresent();
+    if (message.interview().isPresent() && chat.lastAnswer().isEmpty()) {
+      throw new InvestigationConflict("Wait for a chat reply before starting an interview.");
+    }
+    if (message.interview().filter(InterviewStep.REPLY::equals).isPresent()
+        && chat.interview().isEmpty()) {
+      throw new InvestigationConflict("This interview has ended. Review the conversation.");
+    }
+    if (kind.answer() && (!starting && text.isBlank() && uploads.isEmpty()
+        || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
     }
     if (kind == Kind.COMPACT && (!text.isEmpty() || !uploads.isEmpty()

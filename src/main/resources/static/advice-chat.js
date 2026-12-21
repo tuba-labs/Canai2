@@ -87,7 +87,8 @@ export function bindAdvice(panel, mutate) {
       if (response.status === 410 || response.status === 404) {
         unavailable("This question or error is no longer current. Reopen the ticket to review it.", true);
       } else if (response.status === 403) {
-        unavailable("Session changed. Reload the conversation and send your message again.");
+        unavailable(response.headers.get("X-Canai-Forbidden")
+          || "Session changed. Reload the conversation and send your message again.");
       } else if (!response.ok) {
         unavailable(response.headers.get("content-type")?.startsWith("text/plain")
           ? await response.text() : "Advice unavailable. Reload the conversation to try again.");

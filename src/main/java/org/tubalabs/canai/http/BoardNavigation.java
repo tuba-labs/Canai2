@@ -3,6 +3,9 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
@@ -11,8 +14,11 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Component
@@ -24,6 +30,8 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
   private final HarnessRegistry harnesses;
   private final RestartAdmission admission;
   private final BoardPoll poll;
+  private final YoloAccess access;
+  private final BoardAppearanceService appearance;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -41,6 +49,10 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
       return;
     }
     page.addObject("restart", RestartNotice.from(admission.status()));
+    if (page.getModel().containsKey("yolo")
+        && page.getModel().get("board") instanceof BoardBaseDbo board) {
+      page.addObject("canManageYolo", access.allowed(request, board));
+    }
     page.addObject("installedHarnesses", harnesses.installed());
     if (view.equals("setup")) {
       return;
@@ -54,13 +66,45 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
         return;
       }
     }
-    if (page.getModel().containsKey("boards")) {
-      return;
+    if (!page.getModel().containsKey("boards")) {
+      try {
+        page.addObject("boards", boards.list());
+      } catch (final IOException e) {
+        log.warn("Could not load boards for navigation", e);
+      }
     }
+    addAppearance(page);
+  }
+
+  private void addAppearance(ModelAndView page) {
+    final Map<String, String> icons = new HashMap<>();
+    page.addObject("tabIcons", icons);
+    final String active = page.getModel().get("board") instanceof BoardBaseDbo board
+        ? board.id() : "";
+    String background = "";
+    if (page.getModel().get("boards") instanceof List<?> entries) {
+      for (final Object entry : entries) {
+        if (entry instanceof BoardBaseDbo board) {
+          final BoardAppearanceDbo value = loadAppearance(board);
+          if (!value.iconBase64().isEmpty()) {
+            icons.put(board.id(), "data:image/png;base64," + value.iconBase64());
+          }
+          if (board.id().equals(active)) {
+            background = value.background();
+          }
+        }
+      }
+    }
+    page.addObject("boardBackground", background);
+    page.addObject("boardIcon", icons.get(active));
+  }
+
+  private BoardAppearanceDbo loadAppearance(BoardBaseDbo board) {
     try {
-      page.addObject("boards", boards.list());
+      return appearance.load(board);
     } catch (final IOException e) {
-      log.warn("Could not load boards for navigation", e);
+      log.warn("Could not load appearance for {}", board.id(), e);
+      return BoardAppearanceDbo.DEFAULT;
     }
   }
 }

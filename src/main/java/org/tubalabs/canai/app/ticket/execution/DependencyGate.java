@@ -294,7 +294,7 @@ public final class DependencyGate {
       try {
         verify(target, new HashSet<>());
         if (store.dependencies().acceptedParents(target).isPresent()) {
-          return "YOLO accepted locally";
+          return "YOLO accepted on the server";
         }
         return store.metadata(target).type() == TicketType.MAINTENANCE
             ? "Maintenance accepted" : "Verified on testing";
@@ -339,7 +339,7 @@ public final class DependencyGate {
           return;
         }
         if (store.metadata(target).type() == TicketType.YOLO) {
-          throw new Waiting(target, "waiting for local YOLO acceptance.", false);
+          throw new Waiting(target, "waiting for YOLO acceptance.", false);
         }
         if (store.metadata(target).type() == TicketType.MAINTENANCE) {
           new DependencyEvidence(store).requireAccepted(target);

@@ -29,8 +29,11 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -65,13 +68,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -86,6 +93,10 @@ import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.LessonService;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
@@ -103,11 +114,13 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
@@ -328,6 +341,46 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void onlyCurrentBoardOperatorsCanManageRemoteInvestigations(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    administration(manager, settings, true);
+    final X509Certificate client = mock(X509Certificate.class);
+    when(client.getEncoded()).thenReturn(new byte[]{1, 2, 3});
+    final byte[] hash = MessageDigest.getInstance("SHA-256").digest(client.getEncoded());
+    final Path grant = runtime.resolve("boards").resolve(board.id()).resolve(
+        "yolo-operator-" + HexFormat.of().formatHex(hash) + ".yml");
+    final RequestPostProcessor remote = request -> {
+      request.setRemoteAddr("192.0.2.10");
+      request.setSecure(true);
+      request.setAttribute("jakarta.servlet.request.X509Certificate",
+          new X509Certificate[]{client});
+      return request;
+    };
+    Files.writeString(grant, "repository: another\n");
+    mvc.perform(task("new", true, "Check uptime").with(remote)).andExpect(status().isForbidden());
+    Files.writeString(grant, "repository: " + board.gitPath() + "\n");
+    assertThat(body(mvc.perform(get(path + "?draft=true").with(remote)).andReturn()))
+        .contains("id=\"yolo-mode\"");
+    mvc.perform(task("new", true, "Check uptime").with(remote)).andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.READ_ONLY).complete("{\"answer\":\"Inspect uptime.\"}", thread);
+    final Conversation plan = finished();
+    mvc.perform(local("draft", plan.revision()).with(remote)).andExpect(status().isConflict());
+    mvc.perform(task(plan.revision(), true, "Reply").param("interview", "REPLY").with(remote))
+        .andExpect(status().isBadRequest());
+    Files.delete(grant);
+    mvc.perform(get(path + "/snapshot").with(remote)).andExpect(status().isForbidden());
+    mvc.perform(decision(plan, "APPROVE").with(remote)).andExpect(status().isForbidden());
+    verify(harness).start(any());
+    Files.writeString(grant, "repository: " + board.gitPath() + "\n");
+    mvc.perform(decision(plan, "APPROVE").with(remote)).andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.YOLO).complete(ANSWER, thread);
+    finished();
+    mvc.perform(get(path + "/snapshot").with(remote)).andExpect(jsonPath("$.yolo").value(true));
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
   void reviewBindsOnlyTheCurrentPlan(@Autowired MockMvc mvc,
       @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
       throws Exception {
@@ -404,8 +457,14 @@ class InvestigationControllerTest {
 
   @Test
   void savesOnlyOnFirstAcceptedMessage(@Autowired MockMvc mvc,
-      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings,
+      @Autowired BoardMemoryManager memories)
       throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createCategory("UI");
+    catalog.createCategory("Accessibility");
+    catalog.createCategory("Performance");
+    catalog.saveCategoryInstructions("UI", "Check spacing.", "");
     final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
         .suggestedInvestigationEngine(Optional.of(engine)).build());
@@ -419,6 +478,11 @@ class InvestigationControllerTest {
     final String page = body(mvc.perform(get(draft).session(session))
         .andExpect(status().isOk()).andReturn());
     assertThat(page).contains("data-draft=\"true\"", "investigation-engine");
+    assertThat(page).contains("expertise-category", ">UI</option>", ">Accessibility</option>");
+    mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
+        .param("revision", "new").param("text", "Question").param("categories", "Invented"))
+        .andExpect(status().isBadRequest());
+    assertThat(catalog.listCategories()).doesNotContain("Invented");
     mvc.perform(get(draft)).andExpect(status().isOk());
     mvc.perform(get(url)).andExpect(status().isNotFound());
     mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
@@ -435,10 +499,13 @@ class InvestigationControllerTest {
         "text/plain", new byte[]{1, 2});
     mvc.perform(multipart(url + "/messages").file(file).session(session).param("ticketToken", token)
         .param("revision", "new").param("text", "Search filters\nDetails")
+        .param("categories", "UI", "Accessibility", "ui")
         .param("model", "chat").param("effort", "LOW")).andExpect(status().isAccepted());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     try {
       assertThat(run.request().choice().effort()).isEqualTo(AIEffort.LOW);
+      assertThat(run.request().prompt()).containsOnlyOnce("Check spacing.")
+          .contains("Accessibility").doesNotContain("Performance");
       assertThat(manager.list(board).getFirst().item().id()).isEqualTo(key);
       final String after = body(mvc.perform(get(home)).andReturn());
       assertThat(after).containsSubsequence("Search filters", "Questions");
@@ -453,8 +520,131 @@ class InvestigationControllerTest {
         .param("revision", "new").param("text", "Late duplicate")).andExpect(status().isConflict());
     assertThat(saved.read().turns()).hasSize(1);
     assertThat(saved.read().files()).hasSize(1);
+    mvc.perform(get(url + "/snapshot"))
+        .andExpect(jsonPath("$.categories[0]").value("Accessibility"))
+        .andExpect(jsonPath("$.categories[1]").value("UI"));
     assertThat(body(mvc.perform(get(draft)).andReturn()))
         .contains("data-draft=\"false\"", "Search filters").doesNotContain("investigation-engine");
+  }
+
+  @Test
+  void refreshesSelectedGuidanceAndResetsItOnTheSameThread(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired BoardBaseService boards,
+      @Autowired BoardPromptManager prompts) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    final LessonService lessons = memories.lessonsForBoard(board);
+    final MemoryDbo product = catalog.createProduct("Spacing", List.of("UI"), "Allow space.");
+    catalog.createProduct("Style", List.of("Writing"), "Use plain language.");
+    catalog.createProduct("Private", List.of("Other"), "Unrelated fact.");
+    catalog.saveCategoryInstructions("UI", "Check spacing.", "");
+    catalog.saveCategoryInstructions("Writing", "Review ${message}.", "");
+    catalog.saveCategoryInstructions("Other", "Unrelated instructions.", "");
+    lessons.create("Tip", "Read it aloud.", List.of("Writing"), Optional.empty());
+    lessons.create("Unrelated tip", "Something else.", List.of("Other"), Optional.empty());
+    prompts.forBoard(board).templates().save(PromptType.INVESTIGATION,
+        "Custom investigation\n${repository}\n${attachments}\n${message}");
+    final String first = question(mvc, "First", "UI", "ui", "Writing");
+    assertThat(first).contains("Custom investigation", "investigation-v1", "read-only",
+        "human instructions", "approved Product knowledge", "Lessons are advisory",
+        "Order implies no priority").containsOnlyOnce("Check spacing.")
+        .containsOnlyOnce("Review ${message}.").containsOnlyOnce("Allow space.")
+        .containsOnlyOnce("Use plain language.").containsOnlyOnce("Read it aloud.")
+        .doesNotContain("Unrelated", "Other", "Something else.", "allCategories");
+    final Conversation start = room.read();
+    assertThat(start.categories()).containsExactly("UI", "Writing");
+    catalog.createProduct("More", List.of("Other"), "Another unrelated fact.");
+    assertThat(question(mvc, "Continue", "Writing", "UI"))
+        .doesNotContain("Check spacing.", "Allow space.", "Read it aloud.", "unrelated");
+    final String revision = catalog.current().revision();
+    final String old = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
+    catalog.saveCategoryInstructions("UI", "Check alignment.", old);
+    assertThat(catalog.current().revision()).isEqualTo(revision);
+    assertThat(question(mvc, "Edit instructions")).contains("Check alignment.")
+        .doesNotContain("Check spacing.");
+    catalog.saveMemory(product.toBuilder().memory("Use gutters.").build());
+    assertThat(question(mvc, "Edit fact")).contains("Use gutters.").doesNotContain("Allow space.");
+    assertThat(question(mvc, "Narrow", "UI")).contains("Replace all previous", "Use gutters.")
+        .doesNotContain("Writing", "Read it aloud.", "Use plain language.");
+    final UUID id = start.header().id();
+    room.change(room.read().revision(), "Layout", true);
+    room.change(room.read().revision(), "Layout", false);
+    when(harness.supportsCompaction()).thenReturn(true);
+    room.compact(room.read().revision());
+    pending.poll(5, TimeUnit.SECONDS).complete("", thread);
+    finished();
+    final InvestigationStore reopened = new InvestigationStore(
+        boards.sourceCheckoutDirectory(board));
+    assertThat(reopened.read(id).categories()).containsExactly("UI");
+    assertThat(question(mvc, "After compact")).contains("Check alignment.", "Use gutters.");
+    assertThat(question(mvc, "Clear", "")).contains("Discard all earlier category guidance")
+        .doesNotContain("Check alignment.", "Use gutters.", "allCategories");
+    assertThat(question(mvc, "General")).doesNotContain("guidance", "expertise", "UI", "Writing");
+    assertThat(room.read().categories()).isEmpty();
+    assertThat(room.read().turns()).startsWith(start.turns().getFirst());
+  }
+
+  private String question(MockMvc mvc, String text, String... categories) throws Exception {
+    final Conversation before = room.read();
+    final MockHttpServletRequestBuilder request = multipart(path + "/messages").session(session)
+        .param("ticketToken", token).param("revision", before.revision()).param("text", text);
+    if (categories.length > 0) {
+      request.param("categories", categories);
+    }
+    mvc.perform(request).andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    run.complete(ANSWER, thread);
+    assertThat(finished().turns().getLast().attempt().status()).isEqualTo(Status.COMPLETED);
+    assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    if (!before.turns().isEmpty()) {
+      assertThat(run.request().thread()).contains(new HarnessThread(thread, false));
+    }
+    return run.request().prompt();
+  }
+
+  @Test
+  void pinsReferencesButAllowsOtherReadOnlyLookups(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired BoardMcpAccess access) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    final LessonService lessons = memories.lessonsForBoard(board);
+    final LessonDbo lesson = lessons.create("Layout", "Old body", List.of("UI"), Optional.empty());
+    final MemoryDbo reference = catalog.createProduct("Usage", List.of("UI"),
+        "Reference summary\n" + "Details ".repeat(100));
+    catalog.createProduct("Outside", List.of("Other"), "Extra knowledge.");
+    final String revision = catalog.current().revision();
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    access.listening(8081);
+    try {
+      mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+          .param("revision", room.read().revision()).param("text", "Check")
+          .param("categories", "UI")).andExpect(status().isAccepted());
+      final Pending run = pending.poll(5, TimeUnit.SECONDS);
+      try {
+        final McpConnection connection = run.request().mcp().orElseThrow();
+        assertThat(run.request().prompt()).contains("get_product_knowledge", "get_lesson",
+            "search_knowledge", reference.entryId().toString(), lesson.entryId().toString())
+            .doesNotContain("Old body", "Details", "Extra knowledge.", "Other");
+        lessons.update(lesson.entryId(), "Layout", "New body", List.of("UI"));
+        mvc.perform(post(connection.endpoint().getPath()).header("Host", "127.0.0.1:8081")
+            .header("Authorization", "Bearer " + connection.token()).with(request -> {
+              request.setLocalPort(8081);
+              return request;
+            }).accept("application/json", "text/event-stream").contentType("application/json")
+            .content("""
+                {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                  "name":"search_knowledge","arguments":{"category":"Other"}}}
+                """)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.structuredContent.revision").value(revision))
+            .andExpect(jsonPath("$.result.structuredContent.entries[0].summary")
+                .value("Extra knowledge."));
+      } finally {
+        run.complete(ANSWER, thread);
+      }
+      assertThat(finished().categories()).containsExactly("UI");
+      assertThat(question(mvc, "Next")).contains(lesson.entryId().toString());
+      assertThat(question(mvc, "Unchanged")).doesNotContain(lesson.entryId().toString());
+    } finally {
+      access.listening(0);
+    }
   }
 
   @Test
@@ -908,9 +1098,222 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void clearRequestAutomaticallyForksOnceWithoutWaitingForAnAnswer(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",
+        () -> new ByteArrayInputStream("Name".getBytes(StandardCharsets.UTF_8)));
+    room.send(room.read().revision(), Kind.CHAT, "Export visible rows as CSV", List.of(file),
+        Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    finished();
+    final Pending check = interview(mvc, "SINGLE", "");
+    assertThat(check.request().prompt()).contains("One ticket", "report.csv", "currentCommit");
+    check.complete("""
+        {"answer":"Export visible rows as CSV.","questions":[]}
+        """, thread);
+    final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(draft.request().thread()).contains(new HarnessThread(thread, true));
+    assertThat(draft.request().prompt()).contains("Create exactly one ticket", "report.csv",
+        "Export visible rows as CSV.");
+    draft.complete(proposals(file.id(), true), UUID.randomUUID());
+    final Conversation result = finished();
+    assertThat(result.turns()).hasSize(3);
+    assertThat(result.interview()).isEmpty();
+    assertThat(result.turns().getLast().proposals()).hasSize(1);
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    assertThat(question(mvc, "Back to the code")).contains("End the interview",
+        "## Final reply (investigation-v1)").doesNotContain("investigation-interview-v1");
+  }
+
+  @Test
+  void interviewSurvivesReopenAndDraftsOnlyOnRequest(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired BoardBaseService bases,
+      @Autowired BoardTicketManager tickets) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createCategory("Reports");
+    catalog.createCategory("Storage");
+    catalog.createCategory("UI");
+    catalog.saveCategoryInstructions("Reports", "Use report conventions.", "");
+    final UUID file = UUID.randomUUID();
+    final String reference = "${attachment:" + file + "}";
+    mvc.perform(multipart(path + "/messages")
+        .file(new MockMultipartFile("attachments", "sample.csv", "text/csv", new byte[3]))
+        .session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("text", "Export CSV " + reference)
+        .param("attachmentIds", file.toString()).param("categories", "Reports"))
+        .andExpect(status().isAccepted());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    final Conversation initial = finished();
+    final String instructions = "Keep the columns in " + reference;
+    final Pending check = interview(mvc, "BREAKDOWN", instructions);
+    assertThat(check.request().prompt()).contains("A breakdown", instructions, "sample.csv",
+        "meaningful alternatives with their trade-offs", "Recommend an option", "read-only",
+        "decisions already made", "available in the repository", "Live investigation progress");
+    check.complete("""
+        {"answer":"CSV is confirmed. The existing print action respects filters.",
+         "questions":["**Which rows?** All rows give a full archive. I recommend filtered rows \
+        to match printing.","Should the filename include a date?"]}
+        """, thread);
+    final Conversation asked = finished();
+    assertThat(asked.interview().orElseThrow().ready()).isFalse();
+    room.change(asked.revision(), "Export", true);
+    room.change(room.read().revision(), "Export", false);
+    final InvestigationStore reopened =
+        new InvestigationStore(bases.sourceCheckoutDirectory(board));
+    assertThat(reopened.read(initial.header().id()).turns()).isEqualTo(asked.turns());
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.interview.mode").value("BREAKDOWN"))
+        .andExpect(jsonPath("$.interview.instructions").value(instructions))
+        .andExpect(jsonPath("$.history[1].html").value(containsString("<strong>Which rows?")))
+        .andExpect(jsonPath("$.categories[0]").value("Reports"));
+    final Pending clarify = interview(mvc, "REPLY", "All rows. Skip 2. Explain filtering.");
+    assertThat(clarify.request().prompt()).contains(instructions, "Skip 2", "sample.csv");
+    clarify.complete("""
+        {"answer":"Filtering exports only visible rows. The filename remains open.",
+         "questions":[]}
+        """, thread);
+    assertThat(finished().interview().orElseThrow().ready()).isTrue();
+    assertThat(pending).isEmpty();
+    final Pending correction = interview(mvc, "REPLY", "Correction, filtered rows only.");
+    correction.complete("""
+        {"answer":"Only visible rows.","questions":["Include hidden columns?"]}
+        """, thread);
+    final Conversation corrected = finished();
+    assertThat(corrected.interview().orElseThrow().ready()).isFalse();
+    mvc.perform(post(path + "/draft").session(session).param("ticketToken", token)
+        .param("revision", asked.revision())).andExpect(status().isConflict());
+    mvc.perform(post(path + "/draft").session(session).param("ticketToken", token)
+        .param("revision", corrected.revision())).andExpect(status().isAccepted());
+    checkExportDrafts(file, instructions);
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+  }
+
+  private void checkExportDrafts(UUID file, String instructions) throws Exception {
+    final Pending fork = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(fork.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(fork.request().thread()).contains(new HarnessThread(thread, true));
+    assertThat(fork.request().prompt()).contains(instructions, "sample.csv", "Reports",
+        "prerequisites first", "Open questions", "separately for each proposal")
+        .containsSubsequence("filename include a date?", "All rows. Skip 2.", "only visible rows",
+            "Correction, filtered rows only.", "Include hidden columns?");
+    fork.complete(exportProposals(file), UUID.randomUUID());
+    final Conversation drafts = finished();
+    assertThat(drafts.interview()).isEmpty();
+    assertThat(drafts.categories()).containsExactly("Reports");
+    assertThat(drafts.turns().getLast().proposals()).satisfiesExactly(first -> {
+      assertThat(first.categories()).containsExactly("Storage");
+      assertThat(first.text()).contains("filtered rows", "Open questions", "hidden columns?");
+      assertThat(first.attachmentIds()).containsExactly(file);
+      assertThat(first.proposedTestableGoals()).containsExactly("Filtered-out rows are absent.");
+    }, second -> {
+      assertThat(second.categories()).containsExactly("UI");
+      assertThat(second.dependsOn()).containsExactly(1);
+      assertThat(second.text()).contains("Open questions", "date?");
+    });
+    assertThatThrownBy(() -> room.draft(drafts.revision()))
+        .isInstanceOf(InvestigationConflict.class);
+  }
+
+  private static String exportProposals(UUID file) {
+    final String engine = "{\"harness\":\"fixture\",\"model\":null,\"effort\":null}";
+    return """
+        {"tickets":[
+          {"title":"Export CSV",
+           "text":"Export filtered rows. Open questions: Include hidden columns?",
+           "designEngine":%1$s,"implementationEngine":%1$s,"categories":["Storage"],
+           "proposedTestableGoals":["Filtered-out rows are absent."],
+           "attachmentIds":["%2$s"],"dependsOn":[]},
+          {"title":"Add export action","text":"Offer CSV download. Open questions: Include a date?",
+           "designEngine":%1$s,"implementationEngine":%1$s,"categories":["UI"],
+           "proposedTestableGoals":["Export downloads a CSV."],"attachmentIds":[],"dependsOn":[1]}
+        ]}
+        """.formatted(engine, file);
+  }
+
+  @Test
+  void draftKeepsCorrectionsAcrossCompactionAndStoppedReplies(@Autowired MockMvc mvc)
+      throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",
+        () -> new ByteArrayInputStream(new byte[0]));
+    room.send(room.read().revision(), Kind.CHAT, "Export CSV", List.of(file), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    finished();
+    interview(mvc, "SINGLE", "Use all rows").complete("""
+        {"answer":"All rows.","questions":["Which columns?"]}
+        """, thread);
+    when(harness.supportsCompaction()).thenReturn(true);
+    room.compact(finished().revision());
+    pending.poll(5, TimeUnit.SECONDS).complete("", thread);
+    finished();
+    final Pending interrupted = interview(mvc, "REPLY", "Actually filtered rows");
+    interrupted.append("{\"answer\":\"Ignore this preview");
+    room.stop(room.read().revision());
+    final Conversation stopped = finished();
+    assertThat(stopped.turns().getLast().attempt().status()).isEqualTo(Status.STOPPED);
+    room.draft(stopped.revision());
+    final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(draft.request().prompt()).containsSubsequence("Use all rows", "Which columns?",
+        "Actually filtered rows").doesNotContain("Ignore this preview");
+    draft.complete(proposals(file.id(), true), UUID.randomUUID());
+    assertThat(finished().turns().getLast().proposals()).hasSize(1);
+  }
+
+  @Test
+  void retriesInvalidAssessmentAndOffersDraftAfterASingleTicketInterview(@Autowired MockMvc mvc)
+      throws Exception {
+    question(mvc, "Add export");
+    final Pending first = interview(mvc, "SINGLE", "Use CSV");
+    first.complete("""
+        {"answer":"Too many","questions":["A?","B?","C?","D?","E?"]}
+        """, thread);
+    final Conversation rejected = finished();
+    assertThat(rejected.turns().getLast().attempt().status()).isEqualTo(Status.FAILED);
+    assertThat(rejected.turns().getLast().answer()).isEmpty();
+    room.retry(rejected.revision());
+    final Pending retry = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(retry.request().prompt()).contains("Use CSV", "investigation-interview-v1");
+    retry.complete("""
+        {"answer":"CSV confirmed.","questions":["Which columns?"]}
+        """, thread);
+    assertThat(finished().turns()).hasSize(2);
+    final Pending answer = interview(mvc, "REPLY", "Visible columns.");
+    answer.complete("""
+        {"answer":"Visible columns only.","questions":[]}
+        """, thread);
+    final Conversation ready = finished();
+    assertThat(ready.interview().orElseThrow().ready()).isTrue();
+    assertThat(pending).isEmpty();
+    room.draft(ready.revision());
+    final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(draft.request().prompt()).contains("Create exactly one ticket", "Use CSV",
+        "Visible columns.").doesNotContain("Too many");
+    draft.complete("""
+        {"tickets":[{"title":"Export","text":"Export visible columns to CSV.",
+         "designEngine":{"harness":"fixture","model":null,"effort":null},
+         "implementationEngine":{"harness":"fixture","model":null,"effort":null},
+         "categories":[],"attachmentIds":[],"dependsOn":[],
+         "proposedTestableGoals":["Hidden columns are absent from CSV."]}]}
+        """, UUID.randomUUID());
+    assertThat(finished().turns().getLast().proposals()).hasSize(1);
+  }
+
+  private Pending interview(MockMvc mvc, String step, String text) throws Exception {
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("interview", step).param("text", text))
+        .andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(run.request().thread()).contains(new HarnessThread(thread, false));
+    return run;
+  }
+
+  @Test
   void resumesOnlyTheExplicitThreadAndForksToCreateIndependentTickets(
       @Autowired MockMvc mvc, @Autowired BoardTicketManager boards,
-      @Autowired InvestigationView view) throws Exception {
+      @Autowired InvestigationView view, @Autowired BoardMemoryManager memories) throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createCategory("UI");
+    catalog.createCategory("Storage");
+    catalog.saveCategoryInstructions("UI", "Check spacing.", "");
     final UUID file = UUID.randomUUID();
     final String reference = "${attachment:" + file + "}";
     doAnswer(invocation -> {
@@ -935,8 +1338,12 @@ class InvestigationControllerTest {
     assertThat(calls).isEmpty();
     mvc.perform(multipart(path + "/messages").file("attachments", "hello".getBytes())
         .session(session).param("ticketToken", token).param("revision", room.read().revision())
-        .param("text", "original question")).andExpect(status().isAccepted());
+        .param("text", "original question").param("categories", ""))
+        .andExpect(status().isAccepted());
     final Conversation first = finished();
+    assertThat(first.categories()).isEmpty();
+    assertThat(calls.getFirst().prompt()).doesNotContain("Storage", "Check spacing.",
+        "allCategories", "Investigation expertise", "productKnowledge");
     mvc.perform(get("/r/" + board.id() + "/")).andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString(
             "data-answers=\"" + first.turns().getFirst().message().id() + "\"")));
@@ -948,6 +1355,7 @@ class InvestigationControllerTest {
         .file(new org.springframework.mock.web.MockMultipartFile("attachments", "evidence.txt",
             "text/plain", "hello".getBytes())).session(session).param("ticketToken", token)
         .param("attachmentIds", file.toString()).param("revision", first.revision())
+        .param("categories", "UI")
         .param("text", "follow up " + reference)).andExpect(status().isAccepted());
     final Conversation second = finished();
     final Conversation reopened = room.read();
@@ -977,13 +1385,18 @@ class InvestigationControllerTest {
     room.send(second.revision(), Kind.BREAKDOWN, "split", List.of(), Optional.empty());
     final Conversation drafts = finished();
     assertThat(calls.getLast().thread()).contains(new HarnessThread(thread, true));
+    assertThat(calls.getLast().prompt()).contains("allCategories", "Storage", "UI",
+        "separately for each proposal").doesNotContain("Check spacing.");
+    assertThat(drafts.categories()).containsExactly("UI");
+    assertThat(drafts.turns().getLast().proposals())
+        .allSatisfy(proposal -> assertThat(proposal.categories()).isEmpty());
     assertThat(calls).allSatisfy(call -> {
       assertThat(call.access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
       assertThat(call.prompt()).contains("{\"progress\":35,\"message\":\"Checking callers\"}");
     });
     assertThat(drafts.lastAnswer().orElseThrow().thread()).contains(thread);
     final List<Selection> edits = List.of(
-        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of(),
+        new Selection(1, "Revised", reference, List.of("Check " + reference), List.of("Storage"),
             Set.of(file), List.of(), false, false, true),
         new Selection(2, "Second", "Deliver it", List.of(), List.of(), Set.of(), List.of(1),
             false, false, true));
@@ -1005,6 +1418,9 @@ class InvestigationControllerTest {
     final TicketId secondId = tickets.tickets().listActive().stream()
         .filter(item -> item.title().equals("Second")).findFirst().orElseThrow().id();
     assertThat(tickets.dependencies().list(secondId)).containsExactly(ticket);
+    assertThat(tickets.categories().list(ticket)).extracting(item -> item.categoryId())
+        .containsExactly("Storage");
+    assertThat(tickets.categories().list(secondId)).isEmpty();
     assertThat(tickets.description(secondId)).isEqualTo("Deliver it");
     final String detail = "/r/" + board.id() + "/tickets/" + ticket.value();
     mvc.perform(get(detail)).andExpect(content().string(

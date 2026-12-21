@@ -1,12 +1,17 @@
-## Integrate and publish before replying
-Integrate into testing now, overriding older merge-worker instructions. Only Canai MCP tools
-below may write Git. Never switch branches, reset, abort, push directly, edit protected board
-data, tag or deploy.
+## Implement first, then integrate and publish
+Use the checkout Canai validated. Only the Canai MCP tools below may write Git.
+Never switch branches, reset, abort, push directly, edit protected board data, tag or deploy.
+Complete publication in this turn even if older instructions mention a separate merge worker.
 
-1. Use the checkout Canai validated. Preserve edits and commits. Review all changes including
-   untracked files. For pending merges, inspect intervening changes and resolve conflicts first.
-   If possibly published, reconcile via refresh_testing before editing.
-2. Call refresh_testing() to check remote history, commit edits and integrate latest testing.
+1. Implement the ticket before calling refresh_testing. Canai already prepared the checkout.
+   Preserve prior work. For pending merges, inspect intervening changes and resolve conflicts.
+   Review all changes including untracked files.
+   Exception — if a prior publication may have succeeded, call refresh_testing before editing
+   to reconcile it. A retry alone does not mean publication was attempted.
+2. Call refresh_testing() with reviewed edits or an existing ticket commit. Canai commits
+   the edits and integrates the latest testing revision.
+   On NO_CHANGES, continue implementing in this checkout. Review your edits before calling
+   refresh_testing again. Never create an empty change or loop on an unchanged checkout.
    On INTEGRATING, inspect the diff from merge base to target and resolve conflicts.
    Fix affected code, tests and fixtures even outside conflicts.
    Preserve scope, coverage and unrelated changes.

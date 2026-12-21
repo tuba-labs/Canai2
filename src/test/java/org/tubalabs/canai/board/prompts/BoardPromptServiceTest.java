@@ -61,10 +61,26 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void productProposalsPreferFactsWithinTheCurrentBoardLimit() throws IOException {
+    final PromptInput.Saved ticket = new PromptInput.Saved(create().id());
+    final PromptInput.Dream dream = new PromptInput.Dream("Pinned evidence");
+    settings = settings.toBuilder().maxFactCharacters(Optional.of(137)).build();
+    final List<RenderedPrompt> proposals = List.of(
+        prompts.render(PromptType.IMPLEMENTATION, ticket),
+        prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket),
+        prompts.render(PromptType.DREAMING, dream));
+    assertThat(proposals).allSatisfy(prompt -> assertThat(prompt.text())
+        .contains("standalone fact in `content`", "137 Unicode code points",
+            "shorthand only when unambiguous", "longer reference only if")
+        .doesNotContain("${maxFactCharacters}"));
+  }
+
+  @Test
   void factRewritesUseTheSelectedTemplateAndValidateTheCapturedUnicodeLimit() throws IOException {
     final PromptType type = PromptType.FACT_REWRITE;
-    appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
     final PromptInput.Fact input = new PromptInput.Fact("Keep ${entryText} literal", 2);
+    assertThat(prompts.render(type, input).text()).contains("shorthand only when unambiguous");
+    appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
     final RenderedPrompt first = prompts.render(type, input);
     assertThat(first.text()).endsWith("App limit 2\nKeep ${entryText} literal");
     prompts.templates().save(type, "Board limit ${maxFactCharacters}\n${entryText}");
@@ -190,7 +206,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
       final String text = prompts.render(type, input).text();
       assertThat(text).doesNotContain("HEAD", "operation.sourceRef", "Check branchName",
-              "Check the prepared ticket branch")
+              "Check the prepared ticket branch", "Integrate into testing now")
+          .containsSubsequence("Implement the ticket before calling refresh_testing",
+              "if a prior publication may have succeeded", "refresh_testing before editing",
+              "On NO_CHANGES, continue implementing", "BLOCKED or unavailable tools")
           .contains("checkout Canai validated", "resolve conflicts", "merge base to target",
               "Verify combined", "refresh_testing", "publish_testing", "ADVANCED",
               "Lost acknowledgement", "Never switch branches", "Only PUBLISHED confirms success");
@@ -283,7 +302,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
         PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
-        PromptType.INVESTIGATION_TO_TICKETS,
+        PromptType.INVESTIGATION_INTERVIEW, PromptType.INVESTIGATION_TO_TICKETS,
         PromptType.TICKET_CLASSIFICATION, PromptType.CATEGORY_DISCOVERY,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
@@ -297,8 +316,9 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case YOLO_PLAN, YOLO_EXECUTE -> new PromptInput.Saved(yolo.id());
         case REPAIR -> new PromptInput.Repair(ticket.id().value());
         case ADVICE -> new PromptInput.Advice(ticket.id().value(), "Which option?");
-        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
-            "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
+        case INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS ->
+            new PromptInput.Investigation("test", sourceCommit, Optional.empty(), List.of(),
+                "Review the board");
         case TICKET_CLASSIFICATION ->
             new PromptInput.Classification(ticket.id(), false, List.of("Board"));
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
@@ -316,7 +336,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(text).startsWith(catalog.instructions(type))
           .contains("## Communication", "## Final reply", rendered.contract().schema());
       final String dynamic = switch (type) {
-        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
+        case INVESTIGATION, INVESTIGATION_INTERVIEW, INVESTIGATION_TO_TICKETS -> "Review the board";
         case TICKET_CLASSIFICATION -> ticket.title();
         case CATEGORY_CHECK -> "proposedCategory: Board";
         case DREAMING -> "Pinned archive range";
@@ -361,7 +381,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
           && type != PromptType.TICKET_CLASSIFICATION && type != PromptType.CATEGORY_DISCOVERY
-          && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
+          && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_INTERVIEW
+          && type != PromptType.INVESTIGATION_TO_TICKETS
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
           && type != PromptType.FACT_REWRITE && type != PromptType.DREAMING) {
         assertThat(rendered.validateReply("""

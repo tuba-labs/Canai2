@@ -5,23 +5,51 @@
   <div class="settings-row">
     <label class="settings-label" for="ticket-type">Ticket type</label>
     <div class="settings-control ticket-wide-control">
-      <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null || suggestion != null}">
-        <option th:if="${form.ticketType == 'DREAMING'}" value="DREAMING" selected>Dreaming</option>
+      <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null || suggestion != null}"
+              th:attr="aria-describedby=${form.ticketType == 'YOLO' && editorTicket == null ? 'yolo-warning' : null}">
+        <button type="button"><selectedcontent></selectedcontent></button>
+        <option th:if="${form.ticketType == 'DREAMING'}" value="DREAMING" selected>
+          <span>Dreaming</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('DREAMING')}"></svg>
+        </option>
         <option value="IMPLEMENTATION">Implementation</option>
-        <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION" th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">Micro implementation</option>
-        <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null && recoveryDraft == null) || (editorTicket != null && editorTicket.type.name() == 'YOLO')}"
-                th:selected="${form.ticketType == 'YOLO'}">YOLO · unrestricted Codex access</option>
-        <option value="MAINTENANCE" th:selected="${maintenance}">Maintenance</option>
+        <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION"
+                th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">
+          <span>Micro implementation</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('MICRO_IMPLEMENTATION')}"></svg>
+        </option>
+        <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null && recoveryDraft == null) || form.ticketType == 'YOLO'}"
+                th:disabled="${canManageYolo != true && editorTicket == null}"
+                th:selected="${form.ticketType == 'YOLO'}">
+          <span>YOLO · unrestricted Codex access</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('YOLO')}"></svg>
+        </option>
+        <option value="MAINTENANCE" th:selected="${maintenance}">
+          <span>Maintenance</span>
+          <svg th:replace="~{fragments/tickets :: typeIcon('MAINTENANCE')}"></svg>
+        </option>
       </select>
+      <div id="yolo-warning" class="yolo-warning" data-yolo-only role="alert" th:if="${editorTicket == null}"
+           th:hidden="${form.ticketType != 'YOLO'}">
+        <strong>Warning — unrestricted server access</strong>
+        <p>Codex can run commands on the Canai server without a sandbox or routine permission
+          prompts. With sufficient server account privileges, it could permanently delete all
+          data on the server or restart the server.</p>
+        <p>Only create YOLO tickets for tasks you understand and trust. Reviewing a read-only
+          plan gives you oversight but cannot restrict an authorized execution.</p>
+        <p>Saving creates a To do ticket. Authorized users can mark it Ready remotely.
+          With planning off, Ready authorizes one unrestricted attempt.</p>
+      </div>
+      <p class="settings-note" th:if="${yolo != null && yolo.enabled && canManageYolo != true
+          && suggestion == null && recoveryDraft == null && editorTicket == null}">
+        To create YOLO tickets, open Canai on the server or connect over HTTPS with a client
+        certificate authorized for this board.</p>
       <p class="settings-note" data-micro-only th:hidden="${form.ticketType != 'MICRO_IMPLEMENTATION'}">
         For small cosmetic changes. Skips design and automated tests. After browser checks,
         Canai merges clean changes into testing for manual review. Broader changes use standard implementation.</p>
-      <p class="settings-note" data-yolo-only th:hidden="${form.ticketType != 'YOLO'}">
-        Codex can change personal files and run programs with your account privileges.
-        Use Codex for execution. Save first, then mark Ready locally. Approval in Test
-        deletes this local ticket and its history.</p>
       <input type="hidden" th:if="${editorTicket != null}" name="ticketType" th:value="${editorTicket.type.name()}">
-      <p class="settings-note field-error" th:if="${#fields.hasErrors('ticketType')}">Choose a ticket type.</p>
+      <p class="settings-note field-error" th:if="${#fields.hasErrors('ticketType')}"
+         th:text="${form.ticketType == 'YOLO' ? 'YOLO is unavailable for this registration. Check Board settings.' : 'Choose a ticket type.'}"></p>
     </div>
   </div>
   <div class="settings-row" data-maintenance-only th:hidden="${!maintenance}">

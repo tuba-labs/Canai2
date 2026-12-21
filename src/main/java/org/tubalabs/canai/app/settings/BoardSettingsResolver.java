@@ -82,6 +82,7 @@ class BoardSettingsResolver {
 
   static BoardSettingsDbo boardFields(BoardSettingsDbo settings) {
     return settings.toBuilder().writeParallelism(Optional.empty())
+        .automaticDeployment(false).deploymentMinutes(Optional.empty())
         .readOnlyParallelism(Optional.empty()).maxResourceLeases(Optional.empty())
         .recoveryTimeoutSeconds(Optional.empty()).hookTimeoutSeconds(Optional.empty())
         .build();

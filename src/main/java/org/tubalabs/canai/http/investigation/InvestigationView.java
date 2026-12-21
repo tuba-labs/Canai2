@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
@@ -19,6 +20,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
+import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.http.preparation.PreparationView;
@@ -34,6 +36,7 @@ class InvestigationView {
   private final MarkdownRenderer markdown;
   private final ModelPricingService pricing;
   private final InvestigationRunner runner;
+  private final BoardMemoryManager memories;
 
   PreviewView preview(Preview preview) {
     return new PreviewView(preview.attempt().orElse(null), preview.revision(),
@@ -65,13 +68,15 @@ class InvestigationView {
           turn.attempts().stream().map(attempt -> new Attempt(attempt.number(),
               attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
           exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
-          exchange.beforeContext().orElse(null));
+          exchange.beforeContext().orElse(null), turn.message().interview().isPresent());
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.header().yolo(), chat.plan().map(t -> MaintenanceApproval.digest(t.answer()))
             .orElse(""), chat.lastAnswer().isPresent(), runner.canCompact(chat), history,
         progress(report, preview),
-        preview(preview));
+        preview(preview), chat.header().yolo() ? List.of()
+            : memories.aliases(board).selection(chat.categories()),
+        chat.interview().orElse(null));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -110,7 +115,7 @@ class InvestigationView {
   record Snapshot(String title, boolean archived, String revision, boolean yolo,
                   String planDigest, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,
-                  PreviewView preview) {
+                  PreviewView preview, List<String> categories, RequirementsInterview interview) {
   }
 
   record Attempt(int number, PreparationView preparation) {
@@ -120,6 +125,7 @@ class InvestigationView {
                  List<InvestigationFileDbo> attachments, String status, String branch,
                  String commit, String error, String html, String answer, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
-                 List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext) {
+                 List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
+                 boolean interview) {
   }
 }

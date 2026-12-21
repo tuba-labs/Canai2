@@ -57,7 +57,7 @@ class TicketSuggestionPage {
     model.addAttribute("goalRows", draft.proposedTestableGoals().stream()
         .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
     final TicketRegistrationForm form = new TicketRegistrationForm(draft.title(), draft.text(), "",
-        InvestigationPromotion.PRIORITY.name(),
+        InvestigationPromotion.PRIORITY.name(), "",
         ready.orElse(defaults.markReadyByDefault()).toString(),
         skipDesign.orElse(defaults.skipDesignByDefault()).toString(),
         aiTests.orElse(defaults.aiTestsByDefault()).toString(),

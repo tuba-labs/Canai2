@@ -1,0 +1,23 @@
+{
+  "examples": [
+    {
+      "answer": "The export already includes the selected columns.",
+      "questions": [
+        "**Which rows should the export include?** All rows give a complete archive. Filtered rows match the visible report. I recommend filtered rows because the existing print action respects filters."
+      ]
+    },
+    {"answer": "The export will include only filtered rows and selected columns.", "questions": []}
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer", "questions"],
+  "properties": {
+    "answer": {"type": "string", "pattern": "\\S"},
+    "questions": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "\\S"},
+      "uniqueItems": true,
+      "maxItems": 4
+    }
+  }
+}

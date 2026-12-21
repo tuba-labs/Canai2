@@ -1,7 +1,12 @@
 const interrupted = "The response was interrupted. Try again.";
 
-export async function readOperation(response, onProgress) {
+// Only an explicit terminal error confirms the operation failed.
+export class OperationFailure extends Error {}
+
+export async function readOperation(response, onProgress, maxProgress = 99) {
   if (!response.ok) {
+    const denied = response.headers.get("X-Canai-Forbidden");
+    if (denied) throw new Error(denied);
     const message = response.headers.get("Content-Type")?.startsWith("text/plain")
       ? await response.text() : "";
     throw new Error(message || "Request failed. Reopen the editor and try again.");
@@ -20,11 +25,12 @@ export async function readOperation(response, onProgress) {
       for (const line of lines) {
         const event = JSON.parse(line);
         if (event?.type === "result" && event.result) return event.result;
-        if (event?.type === "error") throw new Error(event.message || interrupted);
+        if (event?.type === "error") throw new OperationFailure(event.message || interrupted);
         if (event?.type !== "progress") throw new Error(interrupted);
         const { progress, message } = event;
         if (typeof message === "string" && message.trim()
-            && (progress === null || Number.isInteger(progress) && progress >= 0 && progress < 100)) {
+            && (progress === null || Number.isInteger(progress)
+              && progress >= 0 && progress <= maxProgress)) {
           onProgress(progress, message);
         }
       }

@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiLogs;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
@@ -37,6 +38,7 @@ class AppSettingsPage {
   private final CanaiLogs logs;
   private final PathToolManager pathTools;
   private final BoardSettingsManager settings;
+  private final DeploymentLauncher deployment;
   private final HarnessRegistry harnesses;
   private final CodexCliSettingsService codexSettings;
   private final ModelPricingService pricing;
@@ -47,6 +49,7 @@ class AppSettingsPage {
         .addObject("activeSettingsTab", tab)
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("workSettings", admission.workSettings())
+        .addObject("deploymentBoard", deployment.board().orElse(null))
         .addObject("runtimeDirectory", runtimeDirectory.path())
         .addObject("consoleLogDirectory", logs.consoleDirectory().orElse(null))
         .addObject("applicationLogFile", logs.logFile().orElse(null))

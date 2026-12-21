@@ -30,10 +30,10 @@ record AgentAccess(PromptType type, Harness harness) {
       case READ_ONLY -> read();
       case YOLO -> List.of(
           new Permission("Files and commands", "Unrestricted execution", SANDBOX,
-              "Codex bypasses the sandbox to perform the computer task. It can run programs,"
-                  + " read private files and permanently delete data outside the project."),
+              "Codex runs without a sandbox on the Canai server. With sufficient server account"
+                  + " privileges it can permanently delete all server data or restart the server."),
           new Permission("Network and approvals", "No routine permission prompts", SANDBOX,
-              "To act autonomously, Codex bypasses approvals. It can use the account’s network"
+              "Codex bypasses approvals. It can use the server account’s network"
                   + " access, send data and act on malicious instructions from a website."));
       case REPOSITORY_CLEANUP -> List.of(
           new Permission("Repository", "Ticket branch cleanup", SANDBOX,
@@ -43,7 +43,8 @@ record AgentAccess(PromptType type, Harness harness) {
   }
 
   private List<Permission> read() {
-    final boolean streaming = type == PromptType.INVESTIGATION || type == PromptType.ADVICE;
+    final boolean streaming = type == PromptType.INVESTIGATION || type == PromptType.ADVICE
+        || type == PromptType.INVESTIGATION_INTERVIEW;
     return List.of(
         new Permission("Files", "Read-only", SANDBOX,
             "The agent can inspect files to inform its answer. Read-only blocks writes but"

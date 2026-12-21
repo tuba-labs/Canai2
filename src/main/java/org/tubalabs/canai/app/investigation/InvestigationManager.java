@@ -81,10 +81,9 @@ public class InvestigationManager {
     return stores(board).local().exists(id);
   }
 
-  public Optional<HarnessProgress> progress(BoardBaseDbo board, UUID id) {
-    return Stream.of(false, true).map(local -> rooms.get(new Key(board.id(), id, local)))
-        .flatMap(room -> room == null ? Stream.empty() : room.activeProgress().stream())
-        .findFirst();
+  public Optional<HarnessProgress> progress(BoardBaseDbo board, UUID id, boolean local) {
+    final InvestigationRoom room = rooms.get(new Key(board.id(), id, local));
+    return room == null ? Optional.empty() : room.activeProgress();
   }
 
   public InvestigationRoom room(BoardBaseDbo board, UUID id) throws IOException {

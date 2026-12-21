@@ -32,6 +32,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.TestDeployment;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
@@ -70,9 +71,11 @@ class BoardController {
   private final TicketProgress progress;
   private final DependencyGate dependencies;
   private final ManualTestHookCoverage hooks;
+  private final TestDeployment deployments;
   private final Optional<TicketWorkerActivity> activity;
   private final BoardCardCache cache;
   private final InvestigationManager investigations;
+  private final YoloAccess access;
 
   @GetMapping("/")
   String home(Model model) throws IOException {
@@ -105,13 +108,14 @@ class BoardController {
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());
     if (overview.chats().isPresent()) {
-      final boolean local = LocalRequest.direct(request);
+      final boolean authorized = access.allowed(request, board);
       final List<Card> chats = overview.chats().get().stream()
-          .filter(chat -> local || !chat.item().yolo()).toList();
+          .filter(chat -> authorized || !chat.item().yolo()).toList();
       final Map<UUID, HarnessProgress> activity = new HashMap<>();
       for (final Card chat : chats) {
         final UUID key = chat.item().id();
-        investigations.progress(board, key).ifPresent(value -> activity.put(key, value));
+        investigations.progress(board, key, chat.item().yolo())
+            .ifPresent(value -> activity.put(key, value));
       }
       model.addAttribute("investigations", chats);
       model.addAttribute("investigationProgress", activity);
@@ -119,6 +123,8 @@ class BoardController {
       model.addAttribute("investigationError", true);
     }
     final Optional<BoardSettingsDbo> preferences = overview.settings();
+    deployments.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch))
+        .ifPresent(status -> model.addAttribute("deployment", status));
     model.addAttribute("showWhip", preferences.map(BoardSettingsDbo::showWhip).orElse(true));
     model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
         .orElse(RunningPlacement.SWIMLANE));
@@ -214,7 +220,7 @@ class BoardController {
         lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
-        waiting, titles, promoting, hookSucceeded));
+        waiting, titles, promoting, hookSucceeded, memories.categoryColors(board)));
     model.addAttribute("ticketsByStatus", lanes);
   }
 

@@ -71,7 +71,7 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
       Files.writeString(id, request.id().toString());
       run = client.submit(new RunSubmission(board, request, root.toString(),
           root.resolve("offline-run").toString(), Access.WORKSPACE_WRITE,
-          Operation.PROMPT, Duration.ofMinutes(6)));
+          Operation.PROMPT, Duration.ofMinutes(9)));
     }
     final String response = run.collect().response();
     Files.writeString(root.resolve("collected"), ProcessHandle.current().pid() + " " + response);

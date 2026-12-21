@@ -1,0 +1,53 @@
+import { mutate } from "./restart.js";
+
+const form = document.querySelector("#skill-editor");
+const dialog = document.querySelector("#skill-review");
+
+if (form) {
+  form.addEventListener("submit", review);
+  dialog.querySelector("button[type=button]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", event => {
+    if (dialog.querySelector("form").inert) event.preventDefault();
+  });
+  dialog.addEventListener("close", () => {
+    dialog.querySelector("[name=confirmation]").value = "";
+    dialog.querySelector("[data-submit-error]")?.remove();
+  });
+}
+
+async function review(event) {
+  event.preventDefault();
+  if (form.inert) return;
+  const error = form.querySelector("[role=alert]");
+  error.hidden = true;
+  const button = form.querySelector("button");
+  const body = new URLSearchParams(new FormData(form));
+  form.inert = true;
+  button.textContent = "Reviewing…";
+  try {
+    const response = await mutate(form.action, { method: "POST", body });
+    if (!response.ok) {
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      error.textContent = page.querySelector(".board-form-error")?.textContent
+        || "Could not review this draft. Check your session and try again.";
+      error.hidden = false;
+      return;
+    }
+    const preview = await response.json();
+    dialog.querySelector("[name=confirmation]").value = preview.key;
+    dialog.querySelector("[data-path]").textContent = preview.path;
+    dialog.querySelector("[data-branch]").textContent = preview.branch;
+    const current = dialog.querySelector("[data-before]");
+    current.parentElement.hidden = !preview.before;
+    current.textContent = preview.before;
+    dialog.querySelector("[data-after]").textContent = preview.after;
+    dialog.showModal();
+  } catch {
+    error.textContent = "Could not review this draft. Check the connection and try again.";
+    error.hidden = false;
+  } finally {
+    form.inert = false;
+    button.textContent = "Review changes";
+    if (!dialog.open) button.focus();
+  }
+}

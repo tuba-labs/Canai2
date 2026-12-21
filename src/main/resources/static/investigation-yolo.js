@@ -22,6 +22,7 @@ export function investigationMode(page, text) {
     display,
     submit(form) {
       if (page.dataset.yolo === "true") {
+        form.delete("categories");
         form.set("yolo", "true");
         form.set("planning", String(planning));
       }

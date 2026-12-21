@@ -15,9 +15,11 @@
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
         <p>Codex can run commands without a sandbox or routine permission prompts.
-          It can modify or delete files with the Canai server account’s privileges.</p>
+          It can modify or delete files with the Canai server account’s privileges.
+          It could permanently delete all server data or restart the server.</p>
         <p th:if="${!yolo.enabled}">YOLO is disabled on this board. History is still available.</p>
-        <p th:if="${yolo.enabled && yolo.planningRequired}">Review a read-only plan before each execution.</p>
+        <p th:if="${yolo.enabled && yolo.planningRequired}">Review a read-only plan before each execution.
+          The plan cannot enforce limits on Codex.</p>
         <p th:if="${yolo.enabled && !yolo.planningRequired}">Sending a message authorizes one unrestricted attempt.</p>
       </div>
     </div>
@@ -47,12 +49,32 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
+    <div id="interview" class="chat-actions" hidden>
+      <div role="status">
+        <strong id="interview-title"></strong>
+        <div id="interview-help" class="settings-note"></div>
+      </div>
+      <button type="button" class="secondary-action" id="draft-now">Draft now</button>
+    </div>
     <div id="files"></div>
     <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
       <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
                 maxlength="100000" rows="3"
                 placeholder="Ask about this repository or describe an idea…"></textarea>
     </th:block>
+    <div class="settings-row" id="investigation-expertise">
+      <label class="settings-label" for="expertise-category">Expertise</label>
+      <div class="expertise-options">
+        <div class="settings-control">
+          <select id="expertise-category" aria-describedby="expertise-hint">
+            <option value="">Add category…</option>
+            <option th:each="name : ${categories}" th:value="${name}" th:text="${name}"></option>
+          </select>
+        </div>
+        <ul class="ticket-category-list" aria-label="Selected expertise" aria-live="polite"></ul>
+        <span id="expertise-hint" class="settings-note">General investigation</span>
+      </div>
+    </div>
     <div class="chat-actions">
       <input type="file" multiple hidden id="picker">
       <button id="attach" type="button" class="secondary-action">Attach files</button>
@@ -95,14 +117,24 @@
   <dialog id="ticket-options" th:unless="${chat.yolo}">
     <form method="dialog">
       <h2>Create tickets</h2>
-      <p>Review the suggestions before adding them to To do.</p>
-      <label><input type="radio" name="kind" value="SINGLE" checked> One ticket</label>
-      <label><input type="radio" name="kind" value="BREAKDOWN"> Suggest a breakdown</label>
-      <label>Additional instructions
+      <p>Suggest tickets checks requirements first. If decisions are missing, answer a few
+        questions in this chat. Otherwise, suggestions appear for review.</p>
+      <div class="settings-row" role="group" aria-labelledby="ticket-mode">
+        <span id="ticket-mode" class="settings-label">Output</span>
+        <div class="settings-control">
+          <label><input type="radio" name="kind" value="SINGLE" checked> One ticket</label>
+          <label><input type="radio" name="kind" value="BREAKDOWN"> Suggest a breakdown</label>
+        </div>
+      </div>
+      <label class="settings-row">
+        <span class="settings-label">Additional instructions</span>
         <textarea name="text" rows="3" maxlength="5000" placeholder="Optional"></textarea>
       </label>
+      <p class="settings-note">Draft now skips the interview and leaves open questions in
+        the drafts. Only you can register tickets.</p>
       <div class="chat-actions">
         <button class="secondary-action" value="cancel">Cancel</button>
+        <button class="secondary-action" value="draft">Draft now</button>
         <button class="primary-action" value="suggest">Suggest tickets</button>
       </div>
     </form>

@@ -136,12 +136,21 @@ function Start-Standby($release) {
         "--canai.mcp.public-origin=http://127.0.0.1:$Port",
         '--spring.application.admin.enabled=true', '--spring.jmx.enabled=true',
         (Quote-Argument "--canai.console-log-directory=$logs"))
+    if ($managed) {
+        $arguments += @((Quote-Argument "--canai.test-deployment.state=$state"),
+            "--canai.test-deployment.board=$($managed.board)")
+    }
     $process = Start-Process -FilePath $java -ArgumentList $arguments -WorkingDirectory $checkout `
         -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'app.log') `
         -RedirectStandardError (Join-Path $logs 'app-errors.log') -PassThru
     $app = $null
     try {
         $info = [pscustomobject]@{jar=$release.Jar; port=$number; publicPort=$Port; commit=$release.Commit; agent=$agent.Process.Id}
+        if ($managed) {
+            $info | Add-Member board $managed.board
+            $info | Add-Member branch $Branch
+            $info | Add-Member origin $managed.origin
+        }
         Save-Identity $pending $info $process
         $app = Get-Managed $pending
         $deadline = [DateTime]::UtcNow.AddMinutes(2)

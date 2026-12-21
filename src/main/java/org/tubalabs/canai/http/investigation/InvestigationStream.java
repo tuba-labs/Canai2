@@ -11,8 +11,6 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.investigation.InvestigationRoom;
 
 /** One emitter per browser stream, with independently progressing investigation feeds. */
 @Component
@@ -30,18 +28,18 @@ final class InvestigationStream {
   }
 
   // Old tabs and direct consumers expect unwrapped events until they reload.
-  SseEmitter open(BoardBaseDbo board, InvestigationRoom room, LegacyStreams.Counter counter)
+  SseEmitter open(InvestigationFeed feed, LegacyStreams.Counter counter)
       throws IOException, InterruptedException {
-    room.read();
+    feed.room().read();
     if (!counter.reserve()) {
       // EventSource will reconnect for another snapshot without pinning a socket.
       final SseEmitter snapshot = new SseEmitter();
       snapshot.send(SseEmitter.event().name("conversation")
-          .data(view.snapshot(board, room.await(-1, -1))));
+          .data(view.snapshot(feed.board(), feed.room().await(-1, -1))));
       snapshot.complete();
       return snapshot;
     }
-    final SseEmitter emitter = open(Map.of("", new InvestigationFeed(board, room)), List.of());
+    final SseEmitter emitter = open(Map.of("", feed), List.of());
     emitter.onCompletion(counter::release);
     return emitter;
   }

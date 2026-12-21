@@ -14,8 +14,6 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
-import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
-import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @RequiredArgsConstructor
@@ -23,6 +21,7 @@ final class InvestigationMessages {
   private static final JsonMapper JSON = new JsonMapper();
   private final InvestigationFiles files;
   private final InvestigationAttachments attachments;
+  private final InvestigationCategories categories;
   private final InvestigationExchanges exchanges;
   private final PromotionReceipts receipts;
   private final PromotionAttempts attempts;
@@ -48,16 +47,15 @@ final class InvestigationMessages {
     return List.copyOf(result);
   }
 
-  TurnDbo append(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads,
-      Optional<EngineChoice> initialEngine) throws IOException {
+  TurnDbo append(Conversation chat, InvestigationMessage message) throws IOException {
     final UUID id = chat.header().id();
-    final TurnDbo turn = new TurnDbo(id, UUID.randomUUID(), chat.turns().size() + 1, kind,
-        Instant.now(), initialEngine);
+    final TurnDbo turn = new TurnDbo(id, UUID.randomUUID(), chat.turns().size() + 1, message.kind(),
+        Instant.now(), message.initialEngine(), message.interview());
     final Path parent = files.turn(turn).getParent();
     files.createDirectories(parent);
     final Path staging = Files.createTempDirectory(parent, ".message-");
     try {
-      stage(staging, turn, text, uploads, chat);
+      stage(staging, turn, message, chat);
       Files.move(staging, files.turn(turn));
       return turn;
     } finally {
@@ -67,8 +65,7 @@ final class InvestigationMessages {
     }
   }
 
-  void create(Conversation chat, Kind kind, String text, List<TicketAttachmentUpload> uploads,
-      Optional<EngineChoice> initialEngine) throws IOException {
+  void create(Conversation chat, InvestigationMessage message) throws IOException {
     final InvestigationDbo item = chat.header();
     final Path destination = files.home(item.id());
     if (files.occupied(destination)) {
@@ -77,10 +74,10 @@ final class InvestigationMessages {
     files.prepareIgnoredDirectory(files.root);
     final Path staging = Files.createTempDirectory(files.root, ".investigation-");
     try {
-      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, kind,
-          item.created(), initialEngine);
+      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, message.kind(),
+          item.created(), message.initialEngine());
       files.save(staging.resolve("investigation.yml"), item);
-      stage(staging.resolve("messages").resolve(turn.id().toString()), turn, text, uploads, chat);
+      stage(staging.resolve("messages").resolve(turn.id().toString()), turn, message, chat);
       Files.move(staging, destination);
     } finally {
       if (files.directory(staging)) {
@@ -89,11 +86,12 @@ final class InvestigationMessages {
     }
   }
 
-  private void stage(Path staging, TurnDbo turn, String text, List<TicketAttachmentUpload> uploads,
+  private void stage(Path staging, TurnDbo turn, InvestigationMessage message,
       Conversation chat) throws IOException {
     files.save(staging.resolve("metadata.yml"), turn);
-    files.writeText(staging.resolve("message.md"), text);
-    attachments.stage(staging, turn.id(), uploads);
+    files.writeText(staging.resolve("message.md"), message.text());
+    categories.stage(staging, turn.id(), message.selection(chat));
+    attachments.stage(staging, turn.id(), message.uploads());
     final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
         .beforeContext(turn.kind() == Kind.COMPACT ? chat.context() : Optional.empty()).build();
     files.save(staging.resolve("attempts").resolve(exchange.id().toString())
@@ -104,11 +102,16 @@ final class InvestigationMessages {
     final List<ExchangeDbo> history = exchanges.history(message);
     final ExchangeDbo current = history.getLast();
     String answer = "";
+    boolean ready = false;
     List<PromptReply.Proposal> drafts = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
         && message.kind() != Kind.REJECT) {
       final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
-      if (message.kind().answer()) {
+      if (message.interview().isPresent()) {
+        final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
+        answer = reply.markdown();
+        ready = reply.questions().isEmpty();
+      } else if (message.kind().answer()) {
         answer = JSON.readValue(raw, PromptReply.Answer.class).answer();
       } else {
         drafts = JSON.readValue(raw, PromptReply.Proposals.class).tickets();
@@ -117,6 +120,7 @@ final class InvestigationMessages {
     return new Turn(message, files.text(files.turn(message).resolve("message.md")),
         attachments.list(message), current, answer, drafts, receipts.list(message),
         attempts.pending(message).stream().flatMap(batch -> batch.items().stream())
-            .map(PromotionAttempt.Item::selection).toList(), history);
+            .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
+        ready);
   }
 }

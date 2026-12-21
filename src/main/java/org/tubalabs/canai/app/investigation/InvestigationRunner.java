@@ -25,7 +25,8 @@ import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
-import org.tubalabs.canai.board.prompts.BoardPromptService;
+import org.tubalabs.canai.board.prompts.InvestigationPrompt;
+import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -40,7 +41,6 @@ import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
-import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitInvestigation;
@@ -105,6 +105,7 @@ public class InvestigationRunner {
       throw new InvestigationConflict("YOLO requires a separate authorization.");
     }
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean interview = turn.interview().isPresent();
     final Optional<ExchangeDbo> previous = chat.lastAnswer();
     final Optional<HarnessThread> thread = previous.flatMap(ExchangeDbo::thread)
         .map(id -> new HarnessThread(id, fork));
@@ -133,23 +134,22 @@ public class InvestigationRunner {
     final RenderedPrompt rendered;
     try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
       final Investigation input = new Investigation(branch, commit,
-          previous.flatMap(ExchangeDbo::commit), store.references(chat, fork),
-          instructions(turn.kind(), latest.text()));
-      final BoardPromptService service = prompts.forBoard(board);
-      rendered = !fork && thread.isPresent()
-          ? service.investigationFollowUp(input)
-          : service.render(fork ? PromptType.INVESTIGATION_TO_TICKETS : PromptType.INVESTIGATION,
-              input);
-      store.exchanges().prepare(turn, branch, commit, choice, rendered.text());
+          previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
+          InvestigationContext.message(chat));
+      final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
+          input, chat, harness.supportsBoardMcp());
+      rendered = prompt.rendered();
+      store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
-        fork ? "Drafting tickets…" : "Investigating " + branch + "…"));
+        fork ? "Drafting tickets…" : interview ? "Checking requirements…"
+            : "Investigating " + branch + "…"));
     final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
         thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
     final HarnessResult result = runs.converse(board, harness,
-          request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
-          started);
+        request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
+        started, rendered.contextRevision());
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {
@@ -175,17 +175,5 @@ public class InvestigationRunner {
     }
     return settings.loadTicketDefaults(board).suggestedInvestigationEngine()
         .orElseThrow(() -> new AgentException("Choose an investigation engine."));
-  }
-
-  private static String instructions(Kind kind, String text) {
-    return switch (kind) {
-      case CHAT -> text;
-      case COMPACT, PLAN, EXECUTE, REJECT ->
-          throw new IllegalArgumentException("Expected a read-only investigation message.");
-      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n" + text;
-      case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
-          + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
-          + "- Use [] for independent work. Never encode links in prose.\n" + text;
-    };
   }
 }

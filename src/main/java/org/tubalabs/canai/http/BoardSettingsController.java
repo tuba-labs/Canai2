@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.InputStream;
 import java.time.ZoneId;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -23,6 +25,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
+import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -34,8 +37,10 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 class BoardSettingsController {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
+  private final BoardAppearanceService appearance;
   private final HarnessRegistry harnesses;
   private final BoardTools tools;
+  private final YoloAccess access;
 
   @GetMapping
   ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
@@ -52,6 +57,42 @@ class BoardSettingsController {
       page.addObject("settingsReadFailed", true);
     }
     return page;
+  }
+
+  @PostMapping("/appearance")
+  ModelAndView saveAppearance(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "") String background,
+      @RequestParam(defaultValue = "false") boolean themeBackground,
+      @RequestParam(defaultValue = "false") boolean removeImage,
+      @RequestParam(required = false) MultipartFile tabImage,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try (final InputStream input = tabImage == null
+        ? InputStream.nullInputStream() : tabImage.getInputStream()) {
+      if (tabImage != null && tabImage.isEmpty() && tabImage.getOriginalFilename() != null
+          && !tabImage.getOriginalFilename().isEmpty()) {
+        throw new IllegalArgumentException("Choose a non-empty tab image.");
+      }
+      appearance.save(board, themeBackground ? "" : background, removeImage, input);
+    } catch (final IllegalArgumentException e) {
+      return appearanceError(id, session, HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (final IOException e) {
+      log.error("Could not save appearance for {}", id, e);
+      return appearanceError(id, session, HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not save board appearance.");
+    }
+    redirect.addFlashAttribute("appearanceSaved", true);
+    redirect.addFlashAttribute("savedTab", "appearance");
+    return new ModelAndView("redirect:/r/{id}/settings#appearance");
+  }
+
+  private ModelAndView appearanceError(String id, HttpSession session, HttpStatus status,
+      String message) throws IOException {
+    final ModelAndView page = settings(id, session);
+    page.setStatus(status);
+    return page.addObject("appearanceError", message);
   }
 
   @PostMapping("/dreaming")
@@ -117,15 +158,15 @@ class BoardSettingsController {
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
+    if (yoloSettings) {
+      access.require(request, board);
+    }
     if (binding.hasErrors()) {
       final Section invalid = section == Section.ALL && binding.hasFieldErrors("runningPlacement")
           ? Section.DEFAULTS : section;
       return saveError(board, session, HttpStatus.BAD_REQUEST, invalid);
     }
     try {
-      if (yoloSettings && !LocalRequest.direct(request)) {
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Change YOLO settings locally.");
-      }
       settings.saveBoardSettings(board, form.toSettings(true), section);
       if (yoloSettings) {
         settings.saveYolo(board, yoloEnabled, yoloPlanning);

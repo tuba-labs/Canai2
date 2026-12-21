@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
@@ -63,12 +64,19 @@ class YoloInvestigation {
     }
   }
 
-  // Created only by a local send or review. Never reconstructed from stored messages.
+  // Created only by an authorized send or review. Never reconstructed from stored messages.
   @RequiredArgsConstructor
   static final class Attempt {
     private final UUID exchange;
     private final Optional<String> approved;
+    private final BooleanSupplier authorized;
     private final AtomicBoolean consumed = new AtomicBoolean();
+
+    private void checkAccess() {
+      if (!authorized.getAsBoolean()) {
+        throw new InvestigationConflict("YOLO authorization expired.");
+      }
+    }
   }
 
   void run(BoardBaseDbo board, InvestigationStore store, Conversation chat, Attempt permit,
@@ -98,10 +106,12 @@ class YoloInvestigation {
     final HarnessRun run;
     if (plan) {
       check(board, true);
+      permit.checkAccess();
       run = runs.start(harness, request);
     } else {
       synchronized (settings) {
         check(board, permit.approved.isPresent());
+        permit.checkAccess();
         if (Thread.currentThread().isInterrupted()) {
           throw new InvestigationConflict("YOLO attempt stopped.");
         }

@@ -12,9 +12,11 @@ import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.prompts.context.ClassificationContext;
 import org.tubalabs.canai.board.prompts.context.InvestigationContext;
+import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -57,11 +59,25 @@ public final class BoardPromptService implements PromptGeneratorService {
     return new PromptInput.Draft(identified, categories, goals);
   }
 
-  public RenderedPrompt investigationFollowUp(PromptInput.Investigation input) {
-    final String text = catalog.investigationProgress() + "\n\n"
+  InvestigationGuidance guidance(List<String> selection, boolean tools) throws IOException {
+    final MemoryService source = memories.get();
+    final KnowledgeVersion version;
+    final List<CategoryInstructionsDbo> instructions;
+    synchronized (source) {
+      version = source.current();
+      instructions = source.categoryInstructions(selection);
+    }
+    return InvestigationGuidance.resolve(version, instructions, settings.get().factLimit(), tools);
+  }
+
+  RenderedPrompt investigationFollowUp(PromptInput.Investigation input, boolean afterInterview) {
+    final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION, List.of(),
+        List.of());
+    final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
+        + replyFormat(contract) + "\n\n" : "";
+    final String text = catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
-    return new RenderedPrompt(PromptType.INVESTIGATION, text,
-        contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of()));
+    return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
   }
 
   @Override
@@ -92,7 +108,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Advice requires a specific blocker and message.");
     }
     if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
-      return assemble(template, Map.of("dreamEvidence", dream.evidence()),
+      return assemble(template, Map.of("dreamEvidence", dream.evidence(),
+          "maxFactCharacters", Integer.toString(settings.get().factLimit())),
           contracts.forRequest(kind, List.of(), List.of()));
     }
     if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {
@@ -107,7 +124,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final boolean proposals = kind == ReplyKind.INVESTIGATION_TO_TICKETS;
-    if (kind == ReplyKind.INVESTIGATION || proposals) {
+    if (kind == ReplyKind.INVESTIGATION || kind == ReplyKind.INVESTIGATION_INTERVIEW || proposals) {
       if (!(input instanceof PromptInput.Investigation conversation)) {
         throw new IllegalArgumentException("Expected investigation input.");
       }

@@ -163,15 +163,21 @@
         <div class="settings-control">
           <div class="settings-toggle">
             <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
-                 th:checked="${yolo.enabled}" aria-describedby="yolo-risk">
+                 th:checked="${yolo.enabled}" th:disabled="${canManageYolo != true}"
+                 aria-describedby="yolo-risk yolo-access">
           </div>
-          <p data-search-description class="settings-note" id="yolo-risk">Codex runs without a sandbox or routine permission prompts.
-            It can read or delete personal files, use installed programs and act on untrusted web content
-            with all the privileges of this account. Disabling pauses queued tickets and blocks new
-            investigation attempts. Running processes continue.</p>
-          <p data-search-description class="settings-note">YOLO settings, tickets and investigations stay on this machine.
-            Open Canai locally to use YOLO investigations. Approval in Test
-            deletes the ticket, attachments and exchanges. Only local dependency IDs remain.</p>
+          <p data-search-description class="settings-note" id="yolo-risk">Codex has unrestricted access
+            on the Canai server without a sandbox or routine permission prompts. With sufficient
+            server account privileges it can delete all server data or restart the server.
+            Disabling pauses queued tickets and blocks new investigation attempts.
+            Running processes continue.</p>
+          <p data-search-description class="settings-note" id="yolo-access">
+            <strong th:if="${canManageYolo != true}">Read-only here.</strong>
+            Manage YOLO directly on the server or remotely over HTTPS with a client certificate
+            authorized for this board.</p>
+          <p data-search-description class="settings-note">YOLO settings, tickets and investigations stay on the server.
+            Approval in Test deletes the ticket, attachments and execution history.
+            Dependency IDs and separately saved outputs remain.</p>
         </div>
       </div>
       <div class="settings-row">
@@ -179,12 +185,13 @@
         <div class="settings-control">
           <div class="settings-toggle">
             <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
-                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
+                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled || canManageYolo != true}"
                  aria-describedby="yolo-planning-help">
           </div>
-          <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan before approving execution.
-            Approval cannot technically constrain an unrestricted process. With planning off, marking
-            a ticket Ready locally or sending an investigation message authorizes one attempt immediately.</p>
+          <p data-search-description class="settings-note" id="yolo-planning-help">Review a read-only plan
+            before approving one execution attempt. The plan cannot enforce limits during execution.
+            With planning off, marking a ticket Ready or sending an investigation message
+            authorizes one attempt.</p>
         </div>
       </div>
     </section>
@@ -214,16 +221,17 @@
           <select th:field="*{restartBehaviour}" required
                   th:attr="aria-invalid=${invalid ? 'true' : null},
                            aria-describedby=${invalid ? 'restart-error restart-help' : 'restart-help'}">
-            <option value="DRAIN_CURRENT">Drain current work</option>
+            <option value="DRAIN_CURRENT">Restart as soon as safe</option>
             <option value="DRAIN_ALL">Drain all work</option>
           </select>
           <p class="settings-note field-error" id="restart-error" th:if="${invalid}">
             Choose a restart behaviour from the list.
           </p>
           <p data-search-description class="settings-note" id="restart-help">
-            Drain current work lets running workers finish. Drain all work also runs the existing
+            Restart as soon as safe lets eligible managed Codex runs continue through replacement.
+            Interactive operations, application writes and other local work finish first.
+            Queued work resumes on the replacement. Drain all work also processes the existing
             queue and automatic next steps until they finish or need input.
-            New work waits until after restart.
           </p>
         </div>
       </div>
@@ -244,6 +252,35 @@
             'Limits simultaneous builds, test suites and application launches across all boards. Workers can keep doing lightweight work without a lease.')}">
         </div>
       </th:block>
+      <div class="settings-row" th:unless="${boardOverrides}">
+        <label class="settings-label" for="automaticDeployment">Automatic test deployments</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="automaticDeployment" th:field="*{automaticDeployment}"
+                   aria-describedby="deployment-help">
+          </div>
+          <p data-search-description class="settings-note" id="deployment-help">
+            Check the managed Windows installation’s testing branch for changes.
+            One deployment replaces Canai for all boards. Deploy now works even when this is off.
+            <span th:if="${deploymentBoard == null}">Managed deployment is unavailable.
+              Start Canai with a launcher bound to the testing board.</span>
+            <span th:if="${deploymentBoard != null}" th:text="|Testing board: ${deploymentBoard}.|"></span>
+          </p>
+        </div>
+      </div>
+      <div class="settings-row" th:unless="${boardOverrides}">
+        <label class="settings-label" for="deploymentMinutes">Deployment interval (minutes)</label>
+        <div class="settings-control">
+          <input type="number" min="1" step="1" required th:field="*{deploymentMinutes}"
+                 aria-describedby="deployment-interval-help">
+          <p data-search-description class="settings-note" id="deployment-interval-help">
+            The next check runs one interval after you change the schedule. Unchanged revisions skip restart.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('deploymentMinutes')}">
+            Enter a deployment interval in whole minutes, at least 1.
+          </p>
+        </div>
+      </div>
       <div class="settings-row" th:unless="${boardOverrides}">
         <label class="settings-label" for="recoveryTimeoutSeconds">Recovery timeout</label>
         <div class="settings-control">

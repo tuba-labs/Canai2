@@ -50,6 +50,22 @@ class PromptContractsTest {
   }
 
   @Test
+  void interviewAllowsReadinessOrUpToFourDistinctQuestionsOnly() {
+    final ResponseContract interview = contract(ReplyKind.INVESTIGATION_INTERVIEW);
+    final String round = """
+        {"answer":"A summary","questions":["A?", "B?", "C?", "D?"]}
+        """;
+    final PromptReply.Interview reply = (PromptReply.Interview) interview.validate(round);
+    assertThat(reply.markdown()).containsSubsequence("A summary", "1. A?", "4. D?");
+    assertThat(interview.validate("{\"answer\":\"Ready\",\"questions\":[]}"))
+        .isEqualTo(new PromptReply.Interview("Ready", List.of()));
+    rejects(interview, round.replace("\"D?\"", "\"D?\",\"E?\""), round.replace("D?", " "),
+        round.replace("D?", "A?"), QUESTIONS, "{\"answer\":\"No assessment\"}",
+        "{\"tickets\":[]}");
+    rejects(contract(ReplyKind.INVESTIGATION), round);
+  }
+
+  @Test
   void microRequiresBrowserEvidenceAndReviewedFiles() {
     final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
     final String valid = """

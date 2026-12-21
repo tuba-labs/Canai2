@@ -1,10 +1,15 @@
 package org.tubalabs.canai.http;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
+import org.tubalabs.canai.board.CardColor;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -28,6 +33,17 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         manual(store, ticket, estimator),
         ManualTestHookCoverage.tested(store, ticket), dependencies(store, ticket.id()),
         TicketRepairView.read(store, ticket), new MergeRetries(store).progress(ticket));
+  }
+
+  Optional<CardColor> color(Map<String, CardColor> defaults) {
+    if (ticket.color().isPresent() || defaults.isEmpty()) {
+      return ticket.color();
+    }
+    return categories.stream()
+        .sorted(Comparator.comparing(TicketMemoryCategoryDbo::timestamp)
+            .thenComparing(link -> MemoryCategoryName.key(link.categoryId())))
+        .map(link -> defaults.get(MemoryCategoryName.key(link.categoryId())))
+        .filter(Objects::nonNull).findFirst();
   }
 
   record Dependencies(List<TicketId> ids, boolean needsCheck) {

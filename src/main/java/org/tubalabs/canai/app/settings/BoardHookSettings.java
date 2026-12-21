@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.HookCommand;
 
@@ -16,6 +17,15 @@ import org.tubalabs.canai.board.hooks.HookCommand;
 public class BoardHookSettings {
   private final BoardBaseService boards;
   private final YamlSettingsStore store;
+  private final DeploymentLauncher launcher;
+
+  public boolean replaced(BoardBaseDbo board, String command) {
+    if (!launcher.manages(board)) {
+      return false;
+    }
+    final HookCommand hook = new HookCommand(command);
+    return hook.variables().isEmpty() && launcher.replaces(board, hook.process(Map.of()).command());
+  }
 
   public BoardHookSettingsDbo load(BoardBaseDbo board) throws IOException {
     return store.load(file(board), BoardHookSettingsDbo.class)
