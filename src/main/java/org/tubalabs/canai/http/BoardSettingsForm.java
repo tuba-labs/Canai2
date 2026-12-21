@@ -72,7 +72,8 @@ record BoardSettingsForm(
     }
     return BoardSettingsDbo.builder()
         .automaticDeployment(!boardOverrides && Boolean.TRUE.equals(automaticDeployment))
-        .deploymentMinutes(boardOverrides ? Optional.empty() : Optional.ofNullable(deploymentMinutes))
+        .deploymentMinutes(boardOverrides ? Optional.empty()
+            : Optional.ofNullable(deploymentMinutes))
         .writeParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(
             writeParallelism))
         .readOnlyParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(

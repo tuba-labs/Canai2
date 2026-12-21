@@ -59,10 +59,14 @@ function Get-OriginDigest {
     Get-Digest ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($origin)))
 }
 
-function Update-Checkout {
+function Assert-Origin {
     if ($managed -and $managed.origin -cne (Get-OriginDigest)) {
         throw 'The testing origin changed. Review the registration and reinstall the launcher.'
     }
+}
+
+function Update-Checkout {
+    Assert-Origin
     $null = Invoke-Git check-ref-format "refs/heads/$Branch"
     if ($Branch.StartsWith('-')) { throw 'Expected a branch name.' }
     if (Invoke-Git status --porcelain --untracked-files=no) {
@@ -197,6 +201,19 @@ function Deploy {
         throw 'Deployment request no longer belongs to the running installation.'
     }
     $proxy = Get-Managed $proxyReceipt 'caddy'
+    # Most checks end here without attaching to either JVM or touching the working tree.
+    # Leave interrupted handovers to the normal reconciliation path below.
+    if ($Action -eq 'check' -and $proxy -and !(Test-Path -LiteralPath $pending) -and
+        !(Test-Path -LiteralPath $retiring)) {
+        Assert-Origin
+        $ref = "refs/heads/$Branch"
+        $tip = Invoke-Git ls-remote --refs --exit-code origin $ref
+        if ($tip -ceq "$($old.info.commit)`t$ref") {
+            Assert-Route $Port $old 'NORMAL'
+            Write-Host "Canai is current at $($old.info.commit)."
+            return
+        }
+    }
     $app = $null
     $preparing = $false
     try {

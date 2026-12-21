@@ -26,7 +26,7 @@ final class DeploymentSchedule implements RestartCheckpoint {
   private final TestDeployment deployment;
   private final ScheduledExecutorService timer;
   private Optional<ScheduledFuture<?>> task = Optional.empty();
-  private int minutes;
+  private Optional<DeploymentInterval> current = Optional.empty();
 
   @Autowired
   DeploymentSchedule(DeploymentLauncher launcher, BoardSettingsManager settings,
@@ -41,20 +41,27 @@ final class DeploymentSchedule implements RestartCheckpoint {
       return;
     }
     try {
-      configure(DeploymentInterval.from(settings.loadScheduling()));
+      apply(DeploymentInterval.from(settings.loadScheduling()));
     } catch (final IOException | IllegalArgumentException e) {
-      save();
+      apply(new DeploymentInterval(0));
       log.warn("Cannot read automatic deployment settings", e);
     }
   }
 
   @EventListener
   synchronized void configure(DeploymentInterval interval) {
-    if (minutes == interval.minutes() || launcher.board().isEmpty()) {
+    if (current.isPresent()) {
+      apply(interval);
+    }
+  }
+
+  private void apply(DeploymentInterval interval) {
+    if (current.filter(interval::equals).isPresent()) {
       return;
     }
     save();
-    minutes = interval.minutes();
+    current = Optional.of(interval);
+    final int minutes = interval.minutes();
     if (minutes > 0) {
       task = Optional.of(timer.scheduleWithFixedDelay(() -> check(interval),
           minutes, minutes, TimeUnit.MINUTES));
@@ -62,7 +69,8 @@ final class DeploymentSchedule implements RestartCheckpoint {
   }
 
   private synchronized void check(DeploymentInterval interval) {
-    if (minutes == interval.minutes()) {
+    // A cancelled callback can still be awaiting this monitor after disable and re-enable.
+    if (current.filter(active -> active == interval).isPresent()) {
       launcher.board().ifPresent(deployment::request);
     }
   }
@@ -71,7 +79,7 @@ final class DeploymentSchedule implements RestartCheckpoint {
   public synchronized void save() {
     task.ifPresent(scheduled -> scheduled.cancel(false));
     task = Optional.empty();
-    minutes = 0;
+    current = Optional.empty();
   }
 
   @PreDestroy

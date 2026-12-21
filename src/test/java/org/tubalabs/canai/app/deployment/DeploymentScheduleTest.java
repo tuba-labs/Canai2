@@ -51,6 +51,7 @@ class DeploymentScheduleTest {
 
   @Test
   void oneOwnerTimerReschedulesAndIgnoresCancelledTicks() throws IOException {
+    schedule.configure(new DeploymentInterval(10));
     verifyNoInteractions(timer);
     schedule.open();
     verifyNoInteractions(timer);
@@ -81,7 +82,31 @@ class DeploymentScheduleTest {
   }
 
   @Test
+  void replacementReloadsTheSavedIntervalOnlyAfterAdmission() throws IOException {
+    final BoardSettingsDbo saved = BoardSettingsDbo.builder().automaticDeployment(true)
+        .deploymentMinutes(Optional.of(4)).build();
+    when(settings.loadScheduling()).thenReturn(saved);
+    when(timer.scheduleWithFixedDelay(any(), eq(4L), eq(4L), eq(TimeUnit.MINUTES)))
+        .thenAnswer(invocation -> mock(ScheduledFuture.class));
+    when(launcher.start()).thenAnswer(invocation -> CompletableFuture.completedFuture(0));
+    schedule.open();
+    final Runnable stale = tick(4);
+    schedule.save();
+    schedule.configure(new DeploymentInterval(2));
+    verify(timer).scheduleWithFixedDelay(any(), eq(4L), eq(4L), eq(TimeUnit.MINUTES));
+    schedule.open();
+    stale.run();
+    verifyNoInteractions(boards);
+    final ArgumentCaptor<Runnable> callbacks = ArgumentCaptor.forClass(Runnable.class);
+    verify(timer, times(2)).scheduleWithFixedDelay(callbacks.capture(), eq(4L), eq(4L),
+        eq(TimeUnit.MINUTES));
+    callbacks.getValue().run();
+    verify(launcher).start();
+  }
+
+  @Test
   void manualAndScheduledRequestsShareOneAttemptAndRecoverAfterFailure() throws IOException {
+    schedule.open();
     final CompletableFuture<Integer> pending = new CompletableFuture<>();
     when(launcher.start()).thenReturn(pending).thenReturn(CompletableFuture.completedFuture(0));
     assertThat(deployment.request("other").available()).isFalse();
