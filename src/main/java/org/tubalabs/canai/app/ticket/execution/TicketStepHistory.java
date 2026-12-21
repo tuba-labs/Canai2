@@ -59,9 +59,8 @@ class TicketStepHistory {
         .stream().filter(round -> round.step().equals(ticket.ticketSubState()))
         .flatMap(round -> round.resumedAt().stream()).max(OffsetDateTime::compareTo)
         .filter(instant -> instant.isAfter(entered)).orElse(entered) : entered;
-    return execution.store().prompts().history(ticket.id()).reversed().stream()
-        .filter(exchange -> !exchange.request().timestamp().isBefore(cutoff)
-            && FilePromptRequests.matchesStep(exchange.request().type(), step));
+    return FilePromptRequests.stepHistory(execution.store().prompts().history(ticket.id()), step)
+        .filter(exchange -> !exchange.request().timestamp().isBefore(cutoff));
   }
 
   static TicketTransitionDbo transition(TicketExecution execution) {

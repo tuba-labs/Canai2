@@ -34,6 +34,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.AiTestReview;
 import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -225,9 +226,34 @@ class TicketFeedbackController {
         (store, key) -> store.archiveInvalidReply(key, version, TicketFields.uuid(exchange)));
   }
 
+  @PostMapping("/ai-tests/{choice}")
+  String decideTests(@PathVariable String id, @PathVariable String ticketId,
+      @PathVariable String choice, @RequestParam long version, @RequestParam String source,
+      @RequestParam String exchange, @RequestParam String childrenRevision,
+      @RequestParam(defaultValue = "") String ticketToken,
+      @RequestParam(defaultValue = "") String comment,
+      @RequestParam(defaultValue = "false") boolean confirmed,
+      HttpServletRequest request, HttpSession session, Principal user, RedirectAttributes redirect)
+      throws IOException {
+    FormToken.require(session, ticketToken, "Reload the ticket before reviewing AI tests.");
+    return change(id, ticketId, "", "Decision saved.", redirect, (store, key) -> {
+      final AiTestReview review = new AiTestReview(version, childrenRevision,
+          TicketFields.uuid(exchange), source, userId(user), comment);
+      switch (choice) {
+        case "merge" -> store.confirmManualTest(key, review, confirmed);
+        case "revise" -> store.reviseImplementation(key, review,
+            new AiTestReview.Revision(request.getParameter("description"),
+                TicketRegistrationChildren.goals(request.getParameterValues("goals"),
+                    request.getParameterValues("goalIds"))));
+        default -> throw new IllegalArgumentException("Unknown AI test decision.");
+      }
+    });
+  }
+
   @PostMapping("/cancel")
   String cancel(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @RequestParam("version") long version, @RequestParam("blocker") String blocker,
+      @RequestParam(defaultValue = "") String comment,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before canceling.");
@@ -236,7 +262,8 @@ class TicketFeedbackController {
           if (store.metadata(key).maintenance().isPresent()) {
             approvals.cancel(store, key, version, TicketFields.uuid(blocker));
           } else {
-            store.cancellations().request(key, version, TicketFields.uuid(blocker), userId(user));
+            store.cancellations().request(key, version, TicketFields.uuid(blocker), userId(user),
+                comment);
           }
         });
   }

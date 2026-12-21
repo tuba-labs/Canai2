@@ -86,6 +86,7 @@ record DependencyEvidence(TicketGitRepoStorage store) {
     }
     final Optional<String> blocker = store.blocker(id).filter(item -> !ticket.ready())
         .map(item -> switch (item.kind()) {
+          case AI_TESTS -> "review failed AI tests and decide how to continue.";
           case INTERVIEW -> "answer the interview and wait for the testing merge.";
           case INVALID_REPLY, EXECUTION_ERROR -> "work failed. Resolve the failure and retry.";
         });

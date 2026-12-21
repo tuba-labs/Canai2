@@ -269,6 +269,9 @@ class BoardTicketQueue {
       return Optional.empty();
     }
     final Optional<TicketBlocker> blocker = store.blocker(id);
+    if (blocker.filter(item -> item.kind() == TicketBlocker.Kind.AI_TESTS).isPresent()) {
+      return Optional.empty();
+    }
     final boolean ready = ticket.ready() || blocker.isPresent() && (
         store.input().current(id).filter(TicketInputDbo::readyToResume).isPresent()
         || store.currentRetry(id).isPresent());

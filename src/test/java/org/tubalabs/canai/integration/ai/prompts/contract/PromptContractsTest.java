@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -147,6 +149,44 @@ class PromptContractsTest {
     final String current = "## Final reply (merge-v2)\n" + contract(ReplyKind.MERGE).schema();
     assertThat(contracts.forSavedWorkflow(ReplyKind.MERGE, current + saved).version())
         .isEqualTo("merge-v2");
+  }
+
+  @Test
+  void goalRepliesBindEveryIdAndTheOriginalTestedText() {
+    final UUID first = UUID.randomUUID();
+    final UUID second = UUID.randomUUID();
+    final Map<UUID, String> goals = Map.of(first, "Open settings", second, "Inspect filter");
+    final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
+    final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.schema();
+    final String reply = """
+        {"outcome":"implemented","summary":"Verified layout",
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
+         "proposedProductKnowledge":[],"lessons":[],"goalResults":[
+         {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Filter shown"},
+         {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
+          "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
+    final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+    assertThat(GoalContract.goals(prompt, ReplyKind.IMPLEMENTATION)).isEqualTo(goals);
+    assertThat(saved.validate(reply)).isEqualTo(contract.validate(reply));
+    rejects(saved, reply.replace(second.toString(), first.toString()),
+        reply.replace(first.toString(), UUID.randomUUID().toString()),
+        reply.replace("Filter shown", " "), reply.replace("Verify filter on phone", ""),
+        reply.substring(0, reply.indexOf("\"goalResults\"")) + "\"goalResults\":[]}",
+        reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}");
+    assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);
+    final String none = reply.substring(0, reply.indexOf("\"goalResults\""))
+        + "\"goalResults\":[]}";
+    final ResponseContract empty = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
+    assertThat(empty.validate(none)).isInstanceOf(PromptReply.Implementation.class);
+    rejects(empty, reply);
+    final String oldReply = reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}";
+    final ResponseContract old = contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(),
+        List.of());
+    final String original = "## Final reply (" + old.version() + ")\n" + old.schema();
+    assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original).validate(oldReply))
+        .isInstanceOfSatisfying(PromptReply.Implementation.class,
+            work -> assertThat(work.goalResults()).isEmpty());
   }
 
   @Test

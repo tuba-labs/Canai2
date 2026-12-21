@@ -29,6 +29,8 @@ import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.recovery.TicketRecoveryDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
@@ -45,7 +47,8 @@ public class TicketDocuments {
     return List.of(dependencies(), origins(), recoveries(), maintenanceEvents(), releaseMembers(),
         merges(), checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
-        ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
+        ticketMemories(), ticketGoals(), testResponses(), aiTests(), aiReviews(),
+        knowledgeContexts(), promptRequests(),
         promptResponses(), ticketActivities(), manualHooks(),
         diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
         ticketTimes(), ticketTransitions(), cancellations(), interviewQuestions(),
@@ -124,6 +127,18 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<ConnectedMemoryDbo> ticketMemories() {
     return new TicketDocument<>(ConnectedMemoryDbo.class, "memories");
+  }
+
+  @Bean
+  public TicketDocument<AiTestDbo> aiTests() {
+    return new TicketDocument<>(AiTestDbo.class, "aiTests", "metadata.yml",
+        Map.of("comment", "comment.md", "testedGoalText", "testedGoalText.md"));
+  }
+
+  @Bean
+  public TicketDocument<AiReviewDbo> aiReviews() {
+    return new TicketDocument<>(AiReviewDbo.class, "aiReviews", "metadata.yml",
+        Map.of("comment", "comment.md"));
   }
 
   @Bean

@@ -24,6 +24,8 @@ public final class PromptCatalog {
   private final String progress;
   private final String resourceLease;
   private final String implementationReport;
+  private final String aiTests;
+  private final String mergeTests;
   private final String rewriteProgress;
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
@@ -35,6 +37,8 @@ public final class PromptCatalog {
     progress = shared("progress");
     resourceLease = shared("resource-lease");
     implementationReport = shared("implementation-report");
+    aiTests = shared("ai-tests");
+    mergeTests = shared("merge-ai-tests");
     rewriteProgress = shared("rewrite-progress");
     for (final PromptDefinition definition : operations) {
       final PromptType type = definition.type();
@@ -50,6 +54,10 @@ public final class PromptCatalog {
   private static String shared(String name) throws IOException {
     return new ClassPathResource("prompts/shared/" + name + ".md")
         .getContentAsString(StandardCharsets.UTF_8).strip();
+  }
+
+  public String goalInstructions(ReplyKind kind) {
+    return kind == ReplyKind.MERGE ? mergeTests : aiTests;
   }
 
   public String investigationProgress() {

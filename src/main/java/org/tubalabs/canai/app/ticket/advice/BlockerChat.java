@@ -73,6 +73,9 @@ public class BlockerChat {
   private List<BlockerMessageDbo> previous(BoardBaseDbo board, AdviceSubject subject)
       throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
+    if (advice.dependency(board, store, subject.topic()).isPresent()) {
+      return List.of();
+    }
     return store.readConsistently(subject.ticketId(), () -> {
       new BlockerContext(store, subject).requireCurrent();
       return store.blockerMessages().history(subject);

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,7 @@ import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
@@ -79,6 +81,10 @@ class TicketIntegration {
 
   private void integrate(TicketExecution execution, Path board, TicketDbo ticket,
       Optional<MicroMerge> micro) throws IOException {
+    if (execution.store().blocker(ticket.id())
+        .filter(item -> item.kind() == TicketBlocker.Kind.AI_TESTS).isPresent()) {
+      return;
+    }
     final BoardSettingsDbo config = settings.loadTicketDefaults(execution.board());
     final boolean revert = ticket.ticketSubState().orElseThrow()
         == TicketStatus.RUNNING.substate().REVERTING;
@@ -141,7 +147,7 @@ class TicketIntegration {
       return;
     }
     if (micro.isPresent()) {
-      verifyAndPublish(plan, workspace, refs, reverts, List.of(),
+      verifyAndPublish(plan, workspace, refs, reverts, List.of(), List.of(),
           micro.orElseThrow().diagnostics(Optional.of(refs)), prepared.published());
       return;
     }
@@ -196,11 +202,13 @@ class TicketIntegration {
     if (!(result.reply() instanceof PromptReply.GitChange change)) {
       throw new IllegalStateException("Missing Git change evidence.");
     }
-    verifyAndPublish(plan, workspace, refs, reverts, change.commits(), result.diagnostics(), false);
+    verifyAndPublish(plan, workspace, refs, reverts, change.commits(),
+        change.invalidatedGoals(), result.diagnostics(), false);
   }
 
   private void verifyAndPublish(TicketMergePlan plan, Path workspace, MergeRefs refs,
-      List<String> reverts, List<String> commits, AttemptDiagnostics diagnostics,
+      List<String> reverts, List<String> commits, List<UUID> invalidated,
+      AttemptDiagnostics diagnostics,
       boolean confirmOnly) throws IOException {
     final TicketExecution execution = plan.execution();
     final String head;
@@ -214,6 +222,12 @@ class TicketIntegration {
       return;
     }
     try {
+      if (!invalidated.isEmpty()) {
+        execution.owned(() -> {
+          execution.store().aiTests().invalidate(execution.ticket().metadata(), invalidated, head);
+          return null;
+        });
+      }
       publication.complete(plan, workspace, refs, head, reverts, diagnostics, confirmOnly);
     } catch (final TicketMergePlan.MicroTargetChanged e) {
       TicketExecution.checkInterrupted();

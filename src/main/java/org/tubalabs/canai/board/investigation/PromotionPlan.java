@@ -26,10 +26,11 @@ public final class PromotionPlan {
   }
 
   public static Selection suggested(Turn turn, int number, boolean ready, boolean skipDesign,
-      List<Integer> dependsOn) {
+      boolean aiTests, List<Integer> dependsOn) {
     final Proposal draft = turn.proposal(number);
     return new Selection(number, draft.title(), draft.text(), draft.proposedTestableGoals(),
-        draft.categories(), Set.copyOf(draft.attachmentIds()), dependsOn, ready, skipDesign);
+        draft.categories(), Set.copyOf(draft.attachmentIds()), dependsOn, ready, skipDesign,
+        aiTests);
   }
 
   List<Review> expand(List<? extends Review> selected) {

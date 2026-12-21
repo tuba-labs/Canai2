@@ -15,7 +15,11 @@ public interface TicketCancellationService {
 
   Optional<TicketCancellationDbo> current(TicketId ticket);
 
-  void request(TicketId ticket, long version, UUID blocker, String user);
+  default void request(TicketId ticket, long version, UUID blocker, String user) {
+    request(ticket, version, blocker, user, "");
+  }
+
+  void request(TicketId ticket, long version, UUID blocker, String user, String comment);
 
   default void retry(TicketId ticket, long version, UUID exchange) {
     retry(ticket, version, exchange, "");

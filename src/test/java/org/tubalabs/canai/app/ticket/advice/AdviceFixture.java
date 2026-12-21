@@ -29,6 +29,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
 import org.tubalabs.canai.app.ticket.conversation.TicketSessionStore;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -108,7 +109,8 @@ abstract class AdviceFixture extends TicketRepositoryFixture {
         new HarnessRunManager(settings, Optional.of(access)), runtime, sessions,
         new AdviceThreads(runtime, RepositoryYaml.builder().build()));
     origins = new TicketConversationLookup(tickets, sessions, prompts);
-    advice = new TicketAdviceService(tickets, settings, origins, admission, runner);
+    advice = new TicketAdviceService(tickets, settings, origins, admission, runner,
+        mock(DependencyGate.class));
   }
 
   private void install(Harness harness, EngineChoice choice) {

@@ -15,12 +15,16 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.ticket.conversation.TicketConversationLookup;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate.Decision;
 import org.tubalabs.canai.board.investigation.AdviceStore;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.advice.AdviceContext;
 import org.tubalabs.canai.board.ticket.advice.AdviceTopic;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
@@ -33,6 +37,7 @@ public class TicketAdviceService {
   private final TicketConversationLookup origins;
   private final RestartAdmission admission;
   private final AdviceRunner runner;
+  private final DependencyGate dependencies;
   private final Map<UUID, AdviceRun> active = new HashMap<>();
 
   record Snapshot(Optional<Conversation> history, Optional<HarnessProgress> progress) {
@@ -71,15 +76,38 @@ public class TicketAdviceService {
     }
   }
 
+  Optional<AdviceContext> dependency(BoardBaseDbo board, TicketGitRepoStorage store,
+      AdviceTopic topic) {
+    if (topic.question().isPresent() || store.blocker(topic.ticket()).isPresent()
+        || store.cancellations().current(topic.ticket()).isPresent()) {
+      return Optional.empty();
+    }
+    final TicketMetadata ticket = store.metadata(topic.ticket());
+    if (ticket.status() != TicketStatus.RUNNING) {
+      return Optional.empty();
+    }
+    final Decision decision = dependencies.display(board, store).forCard(ticket);
+    if (!decision.needsInput()
+        || !decision.adviceReference(ticket.version()).equals(topic.reference())) {
+      return Optional.empty();
+    }
+    final String recovery = decision.refreshRevision().isPresent()
+        ? "Refresh preserves the previous checkout and restarts from current testing."
+        : "Resolve the prerequisite problem before resuming. Review the linked tickets.";
+    return Optional.of(new AdviceContext(EvidenceText.safe(ticket.title() + "\n"
+        + decision.reason() + "\n" + decision.blockers() + "\n" + recovery), Optional.empty()));
+  }
+
   AdviceRun begin(BoardBaseDbo board, AdviceTopic topic, Optional<String> revision,
       String message) throws IOException {
     if (message.isBlank() || message.length() > 100000) {
       throw new IllegalArgumentException("Enter an advice question (100,000 characters).");
     }
     final TicketGitRepoStorage repository = tickets.forBoard(board);
-    final AdviceContext context = AdviceContext.read(repository, topic,
-        settings.loadBranches(board), blocker -> origins.exchange(repository, topic.ticket(),
-            blocker, topic.question()));
+    final Optional<AdviceContext> dependency = dependency(board, repository, topic);
+    final AdviceContext context = dependency.isPresent() ? dependency.orElseThrow()
+        : AdviceContext.read(repository, topic, settings.loadBranches(board),
+            blocker -> origins.exchange(repository, topic.ticket(), blocker, topic.question()));
     final AdviceStore store = new AdviceStore(repository.checkout(), board.id(), topic);
     final UUID id = topic.conversation(board.id());
     final Permit permit = admission.interactive(Operation.ADVICE);

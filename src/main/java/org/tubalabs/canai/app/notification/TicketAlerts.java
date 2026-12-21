@@ -78,7 +78,8 @@ record TicketAlerts(TicketGitRepoStorage store, TicketWorkflowChange change) {
         .filter(blocker -> blocker.kind() != Kind.INTERVIEW)
         .filter(blocker -> exchange.equals(blocker.reference()))
         .map(blocker -> alert(Event.EXECUTION_FAILURE, exchange.toString(),
-            blocker.kind() == Kind.INVALID_REPLY ? "Invalid AI reply" : "Execution failed"));
+            blocker.kind() == Kind.AI_TESTS ? "AI tests failed"
+                : blocker.kind() == Kind.INVALID_REPLY ? "Invalid AI reply" : "Execution failed"));
   }
 
   private OperationalAlert alert(Event event, String reference, String description) {
