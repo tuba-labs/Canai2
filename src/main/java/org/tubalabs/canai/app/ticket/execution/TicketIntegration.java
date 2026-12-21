@@ -11,19 +11,15 @@ import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
-import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
+import org.tubalabs.canai.app.ticket.execution.TicketMergePlan.Prepared;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Invocation;
 import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.hooks.TicketHook;
-import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
-import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
-import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo.Kind;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -32,7 +28,6 @@ import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitMerges;
-import org.tubalabs.canai.integration.git.GitOperationException;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 
@@ -46,10 +41,8 @@ class TicketIntegration {
   private final TicketStepAttempts attempts;
   private final TicketStepHistory history;
   private final MergeVerification verification;
-  private final TicketStageHooks hooks;
-  private final ManualTestHookSuccesses successes;
+  private final TicketPublication publication;
   private final CanaiRuntimeDirectory runtime;
-  private final TicketKnowledge knowledge;
   private final DependencyGate dependencies;
   private final TicketProgress progress;
 
@@ -85,9 +78,9 @@ class TicketIntegration {
     final Path root = runtime.path().resolve("runs").resolve(execution.board().id())
         .resolve(ticket.id().value());
     final TicketMergePlan plan = new TicketMergePlan(execution, board, boards, git);
-    final List<String> reverts;
-    final MergeRefs refs;
-    final Path workspace;
+    final Optional<PublicationRetry> retry = execution.owned(() ->
+        PublicationRetry.current(execution, ticket));
+    final Prepared prepared;
     try {
       synchronized (execution.store().dependencies()) {
         final DependencyGate.Snapshot snapshot =
@@ -95,15 +88,37 @@ class TicketIntegration {
         if (!snapshot.check(ticket.metadata()).allowed()) {
           return;
         }
-        refs = plan.prepare(config.branches(), ticket, snapshot.validatedTip().map(Source::commit));
+        retry.ifPresent(previous -> verification.requireReply(execution, previous));
+        prepared = plan.prepare(config.branches(), ticket,
+            snapshot.validatedTip().map(Source::commit), retry);
       }
+    } catch (final GitCheckoutException | GitHubAppException e) {
+      TicketExecution.checkInterrupted();
+      if (retry.isPresent()) {
+        final PublicationRetry previous = retry.orElseThrow();
+        TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED
+            .diagnostic(previous.attempt(), e, Optional.of(previous.head())));
+      } else {
+        reject(execution, ticket, config, revert, micro, root, e);
+      }
+      return;
+    }
+    final MergeRefs refs = prepared.refs();
+    final Path workspace = plan.workspace(root, refs, revert);
+    if (retry.isPresent() && retry.orElseThrow().matches(refs)) {
+      final PublicationRetry previous = retry.orElseThrow();
+      publication.complete(plan, workspace, refs, previous.head(), List.of(), previous.attempt(),
+          prepared.published());
+      return;
+    }
+    final List<String> reverts;
+    try {
       if (micro.isPresent() && (!micro.orElseThrow().unchanged(plan, refs)
           || verification.forMerge(plan, refs).isEmpty())) {
         MicroMerge.queueAssessment(execution);
         return;
       }
       reverts = revert ? plan.reverts(ticket) : List.of();
-      workspace = plan.workspace(root, refs, revert);
       if (revert) {
         git.openRevert(board, workspace, refs, reverts);
       } else {
@@ -115,25 +130,12 @@ class TicketIntegration {
       }
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
-      log.warn("Cannot prepare integration for {}", ticket.id(), e);
-      final Optional<TicketMergeDbo> checkpoint = execution.store().merges()
-          .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
-      if (micro.isPresent()) {
-        TicketStepOutcome.fail(execution, RepositoryStep.MERGE_PREPARATION_FAILED.diagnostic(
-            micro.orElseThrow().diagnostics(checkpoint.flatMap(TicketMergeDbo::inputs)),
-            e, Optional.empty()));
-        return;
-      }
-      final PromptWork inputs = PromptWork.builder()
-          .sourceRef(checkpoint.map(TicketMergeDbo::source))
-          .targetRef(checkpoint.flatMap(TicketMergeDbo::inputs).map(MergeRefs::target)).build();
-      final Invocation rejected = invocation(execution, ticket, config, revert, inputs, root);
-      attempts.reject(execution, ticket, rejected, RepositoryStep.MERGE_PREPARATION_FAILED, e);
+      reject(execution, ticket, config, revert, micro, root, e);
       return;
     }
     if (micro.isPresent()) {
       verifyAndPublish(plan, workspace, refs, reverts, List.of(),
-          micro.orElseThrow().diagnostics(Optional.of(refs)));
+          micro.orElseThrow().diagnostics(Optional.of(refs)), prepared.published());
       return;
     }
     final PromptWork context = PromptWork.builder().sourceRef(Optional.of(refs.source()))
@@ -158,6 +160,24 @@ class TicketIntegration {
         .build(), engine, directory, Access.WORKSPACE_WRITE);
   }
 
+  private void reject(TicketExecution execution, TicketDbo ticket, BoardSettingsDbo config,
+      boolean revert, Optional<MicroMerge> micro, Path root, RuntimeException e) throws IOException {
+    log.warn("Cannot prepare integration for {}", ticket.id());
+    final Optional<TicketMergeDbo> checkpoint = execution.store().merges()
+        .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
+    if (micro.isPresent()) {
+      TicketStepOutcome.fail(execution, RepositoryStep.MERGE_PREPARATION_FAILED.diagnostic(
+          micro.orElseThrow().diagnostics(checkpoint.flatMap(TicketMergeDbo::inputs)),
+          e, Optional.empty()));
+      return;
+    }
+    final PromptWork inputs = PromptWork.builder()
+        .sourceRef(checkpoint.map(TicketMergeDbo::source))
+        .targetRef(checkpoint.flatMap(TicketMergeDbo::inputs).map(MergeRefs::target)).build();
+    final Invocation rejected = invocation(execution, ticket, config, revert, inputs, root);
+    attempts.reject(execution, ticket, rejected, RepositoryStep.MERGE_PREPARATION_FAILED, e);
+  }
+
   private void apply(TicketMergePlan plan, Path workspace, MergeRefs refs, List<String> reverts,
       Result result) throws IOException {
     final TicketExecution execution = plan.execution();
@@ -169,90 +189,28 @@ class TicketIntegration {
     if (!(result.reply() instanceof PromptReply.GitChange change)) {
       throw new IllegalStateException("Missing Git change evidence.");
     }
-    verifyAndPublish(plan, workspace, refs, reverts, change.commits(), result.diagnostics());
+    verifyAndPublish(plan, workspace, refs, reverts, change.commits(), result.diagnostics(), false);
   }
 
   private void verifyAndPublish(TicketMergePlan plan, Path workspace, MergeRefs refs,
-      List<String> reverts, List<String> commits, AttemptDiagnostics diagnostics)
-      throws IOException {
+      List<String> reverts, List<String> commits, AttemptDiagnostics diagnostics,
+      boolean confirmOnly) throws IOException {
     final TicketExecution execution = plan.execution();
     final String head;
-    final TicketDbo saved;
     try {
       head = plan.verify(workspace, refs, commits, reverts);
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
-      log.warn("Could not verify change for {}", execution.id(), e);
+      log.warn("Could not verify change for {}", execution.id());
       TicketStepOutcome.fail(execution, RepositoryStep.VERIFICATION_FAILED
           .diagnostic(diagnostics, e, Optional.empty()));
       return;
     }
-    TicketExecution.checkInterrupted();
     try {
-      synchronized (execution.store().dependencies()) {
-        if (!dependencies.allows(execution)) {
-          return;
-        }
-        synchronized (execution.store().releases()) {
-          final Optional<KnowledgeBatch> staged = reverts.isEmpty()
-              ? knowledge.staged(execution, plan.checkpoint()) : Optional.empty();
-          if (!publish(plan, refs, head, reverts, diagnostics)) {
-            return;
-          }
-          saved = execution.owned(() -> finish(execution, reverts.isEmpty(), staged));
-        }
-      }
-    } catch (final KnowledgeConflict conflict) {
-      TicketStepOutcome.record(execution, diagnostics.knowledge().toBuilder()
-          .resultRevision(Optional.of(head)).completed("Result verified and checkpointed.")
-          .uncertainty("Knowledge publication incomplete. Check testing before retrying.").build(),
-          conflict.getMessage(), Kind.VERIFICATION);
-      return;
-    } catch (final GitCheckoutException | GitHubAppException e) {
+      publication.complete(plan, workspace, refs, head, reverts, diagnostics, confirmOnly);
+    } catch (final TicketMergePlan.MicroTargetChanged e) {
       TicketExecution.checkInterrupted();
-      log.warn("Could not publish change for {}", execution.id(), e);
-      TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED
-          .diagnostic(diagnostics, e, Optional.of(head)));
-      return;
+      MicroMerge.queueAssessment(execution);
     }
-    final TicketStageHooks.Outcome outcome = hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST,
-        saved.version(), workspace,
-        PromptWork.builder().sourceRef(Optional.of(refs.source()))
-            .targetRef(Optional.of(head)).mergedCommits(List.of(head)).build());
-    if (outcome == TicketStageHooks.Outcome.SUCCEEDED && refs.tag().isEmpty()) {
-      successes.record(execution.board(), refs.targetBranch(), head);
-    }
-  }
-
-  private boolean publish(TicketMergePlan plan, MergeRefs refs, String head, List<String> reverts,
-      AttemptDiagnostics diagnostics) throws IOException {
-    final TicketExecution execution = plan.execution();
-    try {
-      plan.publish(settings.loadBranches(execution.board()), refs, head, reverts);
-      return true;
-    } catch (final GitOperationException e) {
-      if (!reverts.isEmpty() || refs.tag().isPresent()
-          || !e.confirmedTargetChange(refs.target(), head)) {
-        throw e;
-      }
-      TicketExecution.checkInterrupted();
-      if (diagnostics.stage() == TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION) {
-        MicroMerge.queueAssessment(execution);
-        return false;
-      }
-      new MergeRetries(execution.store()).targetChanged(execution.lease(),
-          RepositoryStep.PUBLICATION_FAILED.diagnostic(diagnostics, e, Optional.of(head)));
-      return false;
-    }
-  }
-
-  private TicketDbo finish(TicketExecution execution, boolean testing,
-      Optional<KnowledgeBatch> staged) throws IOException {
-    final TicketDbo ticket = execution.ticket();
-    if (testing) {
-      return knowledge.beginManualTest(execution, ticket, staged);
-    }
-    return execution.store().tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
-        .ticketSubState(Optional.empty()).ready(false).build());
   }
 }

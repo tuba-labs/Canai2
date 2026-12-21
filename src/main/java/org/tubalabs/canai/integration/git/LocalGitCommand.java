@@ -99,7 +99,7 @@ final class LocalGitCommand {
     /** Use a fixed operation label. Only the label and status may enter diagnostics. */
     String require(String action) {
       if (!ok()) {
-        throw new GitCommandException(action, exit, output);
+        throw new GitCommandException(action, exit);
       }
       return output;
     }

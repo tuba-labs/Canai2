@@ -65,7 +65,7 @@ final class GitHubWebsite implements WebsiteRepository {
           + "to review changes.", Optional.empty());
     }
     try {
-      return new HomepageCommit(app.api(), app.authorizeHomepage(repository))
+      return new HomepageCommit(app.api(), app.authorizeWorkflowPublication(repository))
           .push(current, sources, approved.isPresent());
     } catch (final RestClientException failure) {
       throw new GitHubAppException("Commit unconfirmed. Check GitHub history before retrying.",

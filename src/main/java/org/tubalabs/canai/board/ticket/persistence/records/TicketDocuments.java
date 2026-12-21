@@ -24,6 +24,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
@@ -45,8 +46,9 @@ public class TicketDocuments {
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
         promptResponses(), ticketActivities(), manualHooks(),
-        diagnostics(), invalidReplies(), retryRequests(), workFailures(), ticketTimes(),
-        ticketTransitions(), cancellations(), interviewQuestions(), blockerMessages());
+        diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
+        ticketTimes(), ticketTransitions(), cancellations(), interviewQuestions(),
+        blockerMessages());
   }
 
   @Bean
@@ -145,6 +147,12 @@ public class TicketDocuments {
   public TicketDocument<TicketPromptResponseDbo> promptResponses() {
     return new TicketDocument<>(TicketPromptResponseDbo.class, "prompts", "response.yml",
         Map.of("message", "response.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketPublicationDbo> publications() {
+    return new TicketDocument<>(TicketPublicationDbo.class, "publications", "metadata.yml",
+        Map.of("explanation", "explanation.md"));
   }
 
   @Bean
