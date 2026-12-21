@@ -9,6 +9,7 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
 
 public final class InvestigationContext {
