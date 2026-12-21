@@ -1,0 +1,1 @@
+Which predefined reasons should **Dismiss finding** offer? The ticket suggests **False positive** and **Already fixed**. Should these be the complete set, or should additional reasons be available? The selected reason will be retained in history, with no free-text alternative.
