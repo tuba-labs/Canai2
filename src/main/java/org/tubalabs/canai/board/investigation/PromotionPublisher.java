@@ -1,6 +1,7 @@
 package org.tubalabs.canai.board.investigation;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -46,7 +47,8 @@ final class PromotionPublisher {
         final TicketId id = targets.resolve(receipt, batch).orElseGet(() ->
             register(chat, turn, item, origin, required, user));
         verify(id, origin, required);
-        final PromotionDbo saved = receipt.toBuilder().ticketId(id).published(true).build();
+        final PromotionDbo saved = receipt.toBuilder().ticketId(id).published(true)
+            .publishedAt(Optional.of(Instant.now())).build();
         store.receipts.save(turn.message(), saved);
         receipts.put(number, saved);
         verified.add(number);

@@ -140,7 +140,10 @@ class BoardController {
       Predicate<TicketMergeDbo> covered) {
     final String id = board.id();
     final List<BoardCard> cards = cache.active(repository);
-    final List<TicketMetadata> active = cards.stream().map(BoardCard::ticket).toList();
+    final List<TicketMetadata> active = cards.stream()
+        .sorted(Comparator.comparing(BoardCard::activity).reversed()
+            .thenComparing(card -> card.ticket().id().value()))
+        .map(BoardCard::ticket).toList();
     model.addAttribute("ticketCategories", cards.stream().collect(Collectors.toMap(
         card -> card.ticket().id(), BoardCard::categories)));
     final DependencyGate.Snapshot snapshot = dependencies.display(board, repository);
@@ -200,8 +203,6 @@ class BoardController {
     model.addAttribute("releaseRunning", release != null && workers.contains(release.id()));
     final Map<String, List<TicketMetadata>> lanes = active.stream()
         .filter(ticket -> release == null || !ticket.id().equals(release.id()))
-        .sorted(Comparator.comparing((TicketMetadata ticket) -> ticket.created().toInstant())
-            .reversed().thenComparing(ticket -> ticket.id().value()))
         .collect(Collectors.groupingBy(ticket ->
             attention.containsKey(ticket.id()) ? "NEEDS_INPUT" : ticket.status().name()));
     final RunningTickets running = RunningTickets.forLane(

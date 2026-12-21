@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
@@ -13,14 +14,15 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
 /** Cached ticket data. Live progress, reviews and dependency decisions stay separate. */
-record BoardCard(TicketMetadata ticket, String description,
+record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  List<TicketMemoryCategoryDbo> categories,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
                  boolean checkDependencies, TicketRepairView repair, Optional<String> mergeRetry) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
-    return new BoardCard(ticket, store.description(ticket.id()),
+    return new BoardCard(ticket, store.lastActivity(ticket.id()).toInstant(),
+        store.description(ticket.id()),
         store.categories().list(ticket.id()), attention(store, ticket),
         manual(store, ticket, estimator),
         ManualTestHookCoverage.tested(store, ticket), needsCheck(store, ticket),

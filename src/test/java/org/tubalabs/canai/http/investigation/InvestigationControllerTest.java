@@ -173,6 +173,61 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void savesOnlyOnFirstAcceptedMessage(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final String home = "/r/" + board.id() + "/";
+    final String draft = mvc.perform(post(home + "investigations").session(session)
+        .param("ticketToken", token)).andExpect(status().is3xxRedirection()).andReturn()
+        .getResponse().getRedirectedUrl();
+    assertThat(draft).endsWith("?draft=true");
+    final String url = draft.substring(0, draft.indexOf('?'));
+    final UUID key = UUID.fromString(url.substring(url.lastIndexOf('/') + 1));
+    final String page = body(mvc.perform(get(draft).session(session))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("data-draft=\"true\"", "investigation-engine");
+    mvc.perform(get(draft)).andExpect(status().isOk());
+    mvc.perform(get(url)).andExpect(status().isNotFound());
+    mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
+        .param("revision", "new").param("text", "   ")).andExpect(status().isBadRequest());
+    mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
+        .param("revision", "new").param("text", "Question").param("model", "unknown"))
+        .andExpect(status().isBadRequest());
+    assertThat(manager.exists(board, key)).isFalse();
+    assertThat(manager.list(board)).hasSize(1);
+    final String before = body(mvc.perform(get(home)).andReturn());
+    assertThat(before).doesNotContain(url);
+    assertThat(before).contains("Investigations (1)");
+    final MockMultipartFile file = new MockMultipartFile("attachments", "notes.txt",
+        "text/plain", new byte[]{1, 2});
+    mvc.perform(multipart(url + "/messages").file(file).session(session).param("ticketToken", token)
+        .param("revision", "new").param("text", "Search filters\nDetails")
+        .param("model", "chat").param("effort", "LOW")).andExpect(status().isAccepted());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    try {
+      assertThat(run.request().choice().effort()).isEqualTo(AIEffort.LOW);
+      assertThat(manager.list(board).getFirst().item().id()).isEqualTo(key);
+      final String after = body(mvc.perform(get(home)).andReturn());
+      assertThat(after).containsSubsequence("Search filters", "Questions");
+      mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
+          .param("revision", "new").param("text", "Duplicate")).andExpect(status().isConflict());
+    } finally {
+      run.complete(ANSWER, thread);
+    }
+    final InvestigationRoom saved = manager.room(board, key);
+    await().until(() -> !saved.running());
+    mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
+        .param("revision", "new").param("text", "Late duplicate")).andExpect(status().isConflict());
+    assertThat(saved.read().turns()).hasSize(1);
+    assertThat(saved.read().files()).hasSize(1);
+    assertThat(body(mvc.perform(get(draft)).andReturn()))
+        .contains("data-draft=\"false\"", "Search filters").doesNotContain("investigation-engine");
+  }
+
+  @Test
   void archivesOnlyCheckedInvestigationsFromTheBoard(@Autowired MockMvc mvc,
       @Autowired InvestigationManager manager) throws Exception {
     doReturn(reply(ANSWER, thread)).when(harness).start(any());

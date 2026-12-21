@@ -12,4 +12,9 @@ public record InvestigationDbo(@NonNull UUID id, @NonNull String title, boolean 
   public InvestigationDbo {
     TicketFields.title(title);
   }
+
+  public static InvestigationDbo draft(UUID id) {
+    final Instant now = Instant.now();
+    return new InvestigationDbo(id, "New investigation", false, now, now);
+  }
 }

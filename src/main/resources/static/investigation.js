@@ -23,6 +23,7 @@ const notifyChanges = conversationNotifications(page.dataset.board, chatId, setu
 const options = byId("ticket-options");
 const jump = byId("jump-bottom");
 let chat;
+let events;
 let sending = false;
 let pinned = true;
 let preview;
@@ -55,6 +56,13 @@ const post = investigationPost(page, () => chat.revision, error, action => {
   const outcome = action === "messages" ? "Message delivery unconfirmed." : "Change unconfirmed.";
   warning.replaceChildren(outcome + " Check the latest conversation before retrying. ",
     button("I’ve checked", () => { warning.hidden = true; }));
+  if (!events) {
+    const link = element("a", "Check investigation in a new tab");
+    link.href = base;
+    link.target = "_blank";
+    link.rel = "noopener";
+    warning.append(" ", link);
+  }
   warning.hidden = false;
 });
 
@@ -118,6 +126,12 @@ composer.onsubmit = async event => {
   const engine = byId("investigation-engine");
   if (engine) engine.disabled = true;
   if (await post("messages", form)) {
+    if (!events) {
+      window.history.replaceState(null, "", base);
+      byId("send").disabled = true;
+      showProgress({ message: "Connecting…" });
+      connect();
+    }
     engine?.remove();
     text.value = "";
     text.dispatchEvent(new Event("input", { bubbles: true }));
@@ -238,6 +252,7 @@ function showProgress({ message, percent, attempt }) {
 }
 
 function show(next) {
+  byId("chat-actions").hidden = false;
   notifyChanges(next);
   showProgress(next.archived ? { message: "Archived · Reopen to continue." } : next.progress);
   const lastMessage = next.history.findLast(turn => turn.kind !== "COMPACT");
@@ -332,7 +347,7 @@ function show(next) {
   showPreview(chat.preview);
 }
 
-const events = watchInvestigation(page.dataset.board, chatId, (type, update) => {
+function receive(type, update) {
   if (type === "conversation") {
     show(update);
   } else if (type === "preview") {
@@ -345,4 +360,18 @@ const events = watchInvestigation(page.dataset.board, chatId, (type, update) => 
   } else if (type === "offline") {
     showProgress({ message: "Live updates interrupted. Reconnecting…" });
   }
-});
+}
+
+function connect() {
+  events = watchInvestigation(page.dataset.board, chatId, receive);
+}
+
+if (page.dataset.draft === "true") {
+  chat = { revision: "new" };
+  composer.hidden = false;
+  showProgress({ message: "" });
+  history.append(element("p", "Send your first message to save this investigation.", "chat-info"));
+  text.focus();
+} else {
+  connect();
+}
