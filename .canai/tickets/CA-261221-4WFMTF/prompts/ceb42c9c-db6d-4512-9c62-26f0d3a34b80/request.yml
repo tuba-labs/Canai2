@@ -1,0 +1,10 @@
+ticketId: "CA-261221-4WFMTF"
+id: "ceb42c9c-db6d-4512-9c62-26f0d3a34b80"
+type: "MICRO_IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T22:39:49.8287459Z"
+contextRevision: "8d676e9373ab99048cb57abd149e90bc2987cf47"
