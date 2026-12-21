@@ -1,0 +1,1 @@
+The board continues polling every five seconds, and live worker activity, dependency decisions and actual hook execution remain responsive independently of the background status setting.

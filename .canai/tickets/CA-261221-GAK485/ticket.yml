@@ -1,9 +1,9 @@
 id: "CA-261221-GAK485"
-version: 3
+version: 5
 title: "Filter"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
   mode:

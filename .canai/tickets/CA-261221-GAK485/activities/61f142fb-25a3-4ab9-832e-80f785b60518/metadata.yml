@@ -1,0 +1,10 @@
+ticketId: "CA-261221-GAK485"
+id: "61f142fb-25a3-4ab9-832e-80f785b60518"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "29974b79-b16e-487c-9388-164aecf77252"
+interval:
+  startMs: 322826
+  endMs: 332683
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

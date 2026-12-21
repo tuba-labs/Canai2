@@ -1,0 +1,9 @@
+ticketId: "CA-261221-LJJMG2"
+id: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.2-astra"
+timestamp: "2026-12-21T09:17:45.9897862Z"
+contextRevision: "8a1e60a5eae0c0c932a70693395172a9ca68547a"
