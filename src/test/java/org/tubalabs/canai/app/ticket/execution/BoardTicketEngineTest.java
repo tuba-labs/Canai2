@@ -774,7 +774,7 @@ class BoardTicketEngineTest {
     when(merges.testing(any(), eq(BASE), eq(BASE), eq(HEAD))).thenReturn(Membership.RETAINED);
     assertThat(eligible()).containsExactly(dependent);
     final TicketDbo candidate = release(store);
-    assertThatThrownBy(() -> start(store, candidate)).hasMessageContaining("incomplete");
+    assertThatThrownBy(() -> start(store, candidate)).hasMessageContaining("Ready for history");
     store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "OK");
     store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
         .ready(true).build());
@@ -4458,6 +4458,92 @@ class BoardTicketEngineTest {
         .contains("Keep both", HEAD, SOURCE);
   }
 
+  @ParameterizedTest
+  @EnumSource(ManualTestReadiness.class)
+  void releaseRequiresReadinessAndPreservesManualResults(ManualTestReadiness state)
+      throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final Optional<UUID> goal = state == ManualTestReadiness.NO_GOALS ? Optional.empty()
+        : Optional.of(store.goals().add(id, 1, "Tester", "Verify region").id());
+    final TicketDbo testing = verified(store, id, HEAD);
+    if (state == ManualTestReadiness.PASSED || state == ManualTestReadiness.FAILED) {
+      store.testResponses().record(id, goal.orElseThrow(), 1, "Tester",
+          state == ManualTestReadiness.PASSED ? TestResult.PASSED : TestResult.FAILED, "Checked");
+    }
+    final ReleaseReview review = new ReleaseReview(store);
+    final TicketDbo release = release(store);
+    final List<String> warnings = switch (state) {
+      case NO_GOALS, PASSED -> List.of();
+      case FAILED -> List.of("Manual testing failed.");
+      case INCOMPLETE -> List.of("Manual testing is incomplete.");
+    };
+    assertThat(review.pending().warnings()).extracting(ReleaseReview.Issue::reason)
+        .isEqualTo(warnings);
+    assertThatThrownBy(() -> start(store, release)).hasMessageContaining("Ready for history");
+    final TicketDbo ready = store.tickets().saveTicket(testing.toBuilder().ready(true).build());
+    start(store, release);
+    when(merges.verify(any(), any(), any(), any()))
+        .thenThrow(new GitCheckoutException("Deployment unavailable")).thenReturn(HEAD);
+    run(next(""));
+    store.releases().retryPreparation(release.id(), store.metadata(release.id()).version(), "");
+    run(next(""));
+    final long version = store.metadata(release.id()).version();
+    final TicketDbo paused = store.tickets().saveTicket(ready.toBuilder().ready(false).build());
+    assertThatThrownBy(() -> store.releases().decide(release.id(), version, true, BASE))
+        .hasMessageContaining("Ready for history");
+    store.tickets().saveTicket(paused.toBuilder().ready(true).build());
+    final ReleaseReview.Result result = review.active(store.metadata(release.id()),
+        store.releases().members(release.id())).orElseThrow();
+    assertThat(result.blockers()).isEmpty();
+    assertThat(result.warnings()).extracting(ReleaseReview.Issue::reason).isEqualTo(warnings);
+    store.releases().decide(release.id(), version, true, BASE);
+    run(next(""));
+    verify(merges).tag(any(), any(), any());
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(ManualTestReadiness.check(store, store.metadata(id))).isEqualTo(state);
+  }
+
+  @Test
+  void withdrawnReadinessAfterAcceptancePreventsTagging() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final TicketDbo testing = verified(store, id, HEAD);
+    final TicketDbo ready = store.tickets().saveTicket(testing.toBuilder().ready(true).build());
+    final TicketDbo release = release(store);
+    start(store, release);
+    run(next(""));
+    store.releases().decide(release.id(), store.metadata(release.id()).version(), true, BASE);
+    store.tickets().saveTicket(ready.toBuilder().ready(false).build());
+    run(next(""));
+    verify(merges, never()).tag(any(), any(), any());
+    assertThat(store.metadata(release.id()).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+  }
+
+  @Test
+  void rechecksWorkAndCapturedIterationBeforeTagging() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final TicketDbo testing = verified(store, id, HEAD);
+    final TicketDbo ready = store.tickets().saveTicket(testing.toBuilder().ready(true).build());
+    final TicketDbo release = release(store);
+    start(store, release);
+    run(next(""));
+    final long version = store.metadata(release.id()).version();
+    final TicketDbo running = store.tickets().saveTicket(ready.toBuilder()
+        .status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    assertThatThrownBy(() -> store.releases().decide(release.id(), version, true, BASE))
+        .hasMessageContaining("running");
+    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).ready(true).build());
+    assertThatThrownBy(() -> store.releases().decide(release.id(), version, true, BASE))
+        .hasMessageContaining("different revision");
+    verify(merges, never()).tag(any(), any(), any());
+  }
+
   @Test
   void deploysTheSnapshotAndArchivesOnlyItsTicketsWhileTestingContinues() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -4468,7 +4554,7 @@ class BoardTicketEngineTest {
     run(next(""));
     run(next(""));
     final TicketDbo release = release(store);
-    assertThatThrownBy(() -> start(store, release)).hasMessageContaining("incomplete");
+    assertThatThrownBy(() -> start(store, release)).hasMessageContaining("Ready for history");
     store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "OK");
     assertThatThrownBy(() -> start(store, release)).hasMessageContaining("Ready for history");
     store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
@@ -4490,15 +4576,22 @@ class BoardTicketEngineTest {
     assertThatThrownBy(() -> store.releases().decide(candidate.id(), candidate.version(), true,
         HEAD)).isInstanceOf(TicketOptimisticLockingException.class);
     store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Wrong region");
-    assertThatThrownBy(() -> store.releases().decide(candidate.id(), candidate.version(), true,
-        BASE)).hasMessageContaining("Manual testing failed");
-    store.testResponses().record(id, goal, 1, "Tester", TestResult.PASSED, "Rechecked");
+    assertThat(new ReleaseReview(store).active(candidate.metadata(),
+        store.releases().members(candidate.id())).orElseThrow().warnings())
+        .singleElement().satisfies(issue -> {
+          assertThat(issue.ticket().id()).isEqualTo(id);
+          assertThat(issue.reason()).contains("failed");
+        });
     store.releases().decide(candidate.id(), candidate.version(), true, BASE);
     run(next(""));
     verify(merges).tag(any(), any(), any());
     assertThat(store.releases().active()).isEmpty();
     assertThat(store.metadata(candidate.id()).status()).isEqualTo(TicketStatus.DONE);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
+    assertThat(store.testResponses().find(id, goal, 1)).hasValueSatisfying(response -> {
+      assertThat(response.result()).isEqualTo(TestResult.FAILED);
+      assertThat(response.comment()).isEqualTo("Wrong region");
+    });
     assertThat(memories.suggestionsForBoard(board).pending(id)).hasSize(1);
     assertThat(store.metadata(late.id()).status()).isEqualTo(TicketStatus.TEST);
   }
@@ -4546,9 +4639,11 @@ class BoardTicketEngineTest {
     reviews.reject(decision);
     store.testResponses().record(id, goal, 1, "Tester", TestResult.FAILED, "Wrong region");
     TestResolution.FIX.queue(store, id, store.metadata(id).version(), 1);
-    assertThat(new ReleaseReview(store).pending().getFirst().reason()).contains("running");
+    assertThat(new ReleaseReview(store).pending().blockers().getFirst().reason())
+        .contains("running");
     run(next(""));
-    assertThat(new ReleaseReview(store).pending().getFirst().reason()).contains("Needs input");
+    assertThat(new ReleaseReview(store).pending().blockers().getFirst().reason())
+        .contains("Needs input");
     final TicketInputDbo input = store.input().current(id).orElseThrow();
     store.input().answer(id, input.ticketVersion(), input.id(), "North");
     run(next(""));
@@ -4557,7 +4652,8 @@ class BoardTicketEngineTest {
     assertThat(reviews.history()).singleElement()
         .satisfies(review -> assertThat(review.id()).isEqualTo(decision));
     assertThat(reviews.snapshot().lessons()).isEqualTo(first.lessons());
-    assertThat(new ReleaseReview(store).pending().getFirst().reason()).contains("incomplete");
+    assertThat(new ReleaseReview(store).pending().warnings().getFirst().reason())
+        .contains("incomplete");
     store.testResponses().record(id, goal, 2, "Tester", TestResult.FAILED, "Still wrong");
     assertThatThrownBy(() ->
         TestResolution.REVERT.queue(store, id, store.metadata(id).version(), 1))
@@ -4566,7 +4662,7 @@ class BoardTicketEngineTest {
     run(next(""));
     verify(merges).publishRevert(any(), any(), any(), any(), eq(List.of(corrected, HEAD)));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.DONE);
-    assertThat(new ReleaseReview(store).pending()).isEmpty();
+    assertThat(new ReleaseReview(store).pending().blockers()).isEmpty();
     final TicketId dependent = dependent(store, "Requires region", true, id);
     assertThat(eligible()).isEmpty();
     assertThat(dependencies.snapshot(board, store).check(store.metadata(dependent)).reason())

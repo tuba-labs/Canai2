@@ -23,12 +23,11 @@
   <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
      th:text="${editorTicket.text}"></p>
   <div th:replace="~{fragments/recovery :: history}"></div>
+  <th:block th:if="${releaseReview != null}">
+    <div th:replace="~{fragments/tickets :: releasePanel}"></div>
+  </th:block>
   <section th:replace="~{fragments/recovery :: release}"></section>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
-  <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
-  <p class="board-form-error" th:if="${activeRelease != null}">
-    A release is already active. Review it on the board.
-  </p>
   <th:block th:if="${feedback != null}">
     <th:block th:if="${feedback.current != null}">
       <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
@@ -106,7 +105,7 @@
     <div class="settings-actions" th:unless="${writeProtected}">
       <button class="primary-action" type="submit" name="start" value="true"
               th:if="${editorTicket == null}"
-              th:disabled="${activeRelease != null || (releaseIssues != null && !#lists.isEmpty(releaseIssues))}">Start release</button>
+              th:disabled="${activeRelease != null || releaseReview.blocked()}">Start release</button>
       <button class="secondary-action" type="submit"
               th:text="${editorTicket == null ? 'Save draft' : 'Save changes'}"></button>
     </div>
@@ -119,5 +118,6 @@
   </div>
 </main>
 <script type="module" th:src="@{/ticket-advice.js}" th:if="${feedback?.attention != null}"></script>
+<script type="module" th:if="${releaseReview != null}" th:src="@{/release-review.js}"></script>
 </body>
 </html>

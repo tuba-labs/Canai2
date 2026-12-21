@@ -2281,6 +2281,69 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void refreshesReleaseWarningsIndependentlyOfBlockers(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("exports-review", "Exports", true);
+    final BoardBaseDbo board = boards.find("exports-review").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
+        .deploymentBranch(Optional.of("main")).build());
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final String head = "ab".repeat(20);
+    when(git.remoteBranchHead(board.gitPath(), Optional.empty(), "test"))
+        .thenReturn(Optional.of(head));
+    final TicketDbo ticket = manualTicket(store, "Export filtered rows");
+    testedMerge(store, ticket, head);
+    final UUID goal = store.goals().list(ticket.id(), false).getFirst().id();
+    final String root = "/r/exports-review/";
+    final String path = root + "tickets/release-candidate";
+    final MvcResult page = mvc.perform(get(path + "/new")).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .contains("Resolve these tickets", "Ready for history", "Manual test warnings",
+            "Manual testing is incomplete", ticket.title())
+        .containsPattern("<button[^>]*disabled[^>]*>Start release");
+    final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
+        .param("targetBranch", "main").param("tagName", "v1.2"))
+        .andExpect(redirectedUrl(root)).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    mvc.perform(get(root)).andExpect(content().string(containsString("Manual test warnings")));
+    final TicketDbo ready = store.tickets().saveTicket(ticket.toBuilder().ready(true).build());
+    mvc.perform(get(path + "/review").param("candidate", "")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-blocked=\"false\"")))
+        .andExpect(content().string(containsString("Manual testing is incomplete")));
+    mvc.perform(get(root + "tickets/" + id))
+        .andExpect(content().string(containsString("Manual testing is incomplete")));
+    final String draft = mvc.perform(get(root)).andReturn().getResponse().getContentAsString();
+    assertThat(draft).contains("Manual testing is incomplete", "Start release")
+        .doesNotContain("Resolve these tickets")
+        .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
+    store.releases().start(id, store.metadata(id).version(), new MergeRefs("test", head, "main",
+        "b".repeat(40), Optional.of("v1.2")), head::equals);
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE))
+        .ready(false).build());
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult before = mvc.perform(get(root).session(session))
+        .andExpect(content().string(containsString("Manual testing is incomplete"))).andReturn();
+    final Object revision = before.getModelAndView().getModel().get("boardRevision");
+    store.testResponses().record(ticket.id(), goal, 1, "Tester", TestResult.FAILED, "Empty file");
+    final String after = mvc.perform(get(root).session(session)
+        .header("X-Canai-Board-Revision", revision)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    mvc.perform(get(path + "/review").param("candidate", id.value()))
+        .andExpect(content().string(containsString("Manual testing failed")));
+    mvc.perform(get(root + "tickets/" + id))
+        .andExpect(content().string(containsString("Manual testing failed")));
+    assertThat(after).contains("Manual testing failed", "Accept release")
+        .doesNotContain("Manual testing is incomplete")
+        .doesNotContainPattern("<button[^>]*disabled[^>]*>Accept release");
+    store.tickets().saveTicket(ready.toBuilder().ready(false).build());
+    assertThat(mvc.perform(get(root)).andReturn().getResponse().getContentAsString())
+        .contains("Manual testing failed", "Resolve these tickets")
+        .containsPattern("<button[^>]*disabled[^>]*>Accept release");
+  }
+
+  @Test
   void allowsManualReleaseInputsAndRejectsStaleEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
