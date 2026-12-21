@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Distinguish a current-page submission from an empty URL resolved against the base. -->
+<base href="/different-base/">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main data-board-id="fixture">
+  <div class="lanes">
+    <section class="lane">
+      <h2>To do (3)</h2>
+      <button data-select-all>Select all</button>
+      <details class="selection-menu" hidden>
+        <summary>Actions</summary>
+        <form id="todo-actions" method="post" action="/r/fixture/tickets/todo-actions"
+              data-save-in-place>
+          <input type="hidden" name="ticketToken" value="old">
+          <p aria-live="polite">0 selected</p>
+          <button type="submit" name="action" value="READY" disabled>Ready</button>
+          <button type="submit" name="action" value="UNREADY" disabled>Unready</button>
+          <button type="submit" name="action" value="DELETE" disabled>Delete</button>
+        </form>
+      </details>
+      <input type="checkbox" form="todo-actions" name="selected"
+             data-selection-key="CA-261221-AAAAAA" value="CA-261221-AAAAAA:2">
+      <input type="checkbox" form="todo-actions" name="selected"
+             data-selection-key="CA-261221-BBBBBB" value="CA-261221-BBBBBB:4">
+      <input type="checkbox" form="todo-actions" name="selected"
+             data-selection-key="CA-261221-CCCCCC" value="CA-261221-CCCCCC:7">
+    </section>
+  </div>
+</main>
+<form id="other" method="post" action="/default" data-save-in-place>
+  <button formaction="/override">Override</button>
+  <button>Save</button>
+</form>
+<script type="module">
+  import "/restart.js";
+  import { setupTicketSelection } from "/board-selection.js";
+
+  // Stay on this page between submissions so every click exercises the same guard.
+  function save(button) {
+    return new Promise(resolve => {
+      button.form.addEventListener("canai-saved", resolve, { once: true });
+      button.click();
+    });
+  }
+
+  const board = document.querySelector("main");
+  setupTicketSelection(board)(board);
+  const boxes = board.querySelectorAll("[name=selected]");
+  boxes[0].click();
+  boxes[2].click();
+  board.querySelector("summary").click();
+  await save(board.querySelector("[value=READY]"));
+  await save(board.querySelector("[value=UNREADY]"));
+
+  const remove = board.querySelector("[value=DELETE]");
+  const prompts = [];
+  window.confirm = message => {
+    prompts.push(message);
+    return prompts.length === 2;
+  };
+  remove.click();
+  if (remove.form.inert || prompts.length !== 1) throw new Error("Delete was not cancelled");
+  await save(remove);
+  const preview = prompts[0];
+  if (prompts.length !== 2 || preview !== prompts[1] || !preview.includes("2 selected To do tickets")
+      || Array.from(boxes).some(box => preview.includes(box.dataset.selectionKey) !== box.checked)) {
+    throw new Error("Unexpected deletion preview");
+  }
+
+  const other = document.querySelector("#other");
+  await save(other.querySelector("[formaction]"));
+  const submit = other.querySelector("button:last-child");
+  other.removeAttribute("action");
+  await save(submit);
+  other.setAttribute("action", "");
+  await save(submit);
+  other.setAttribute("action", "/conflict");
+  submit.click();
+</script>
