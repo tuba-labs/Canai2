@@ -1,0 +1,9 @@
+ticketId: "CA-261221-L4VP9D"
+id: "bc9f79c5-f00c-4329-bb6d-009bbb3f9c05"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T19:01:31.7452974Z"

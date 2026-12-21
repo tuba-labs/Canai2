@@ -1,0 +1,1 @@
+Finishing with no discovery options selected opens the board without starting an agent run or changing the Dreaming schedule.

@@ -1,0 +1,18 @@
+ticketId: "CA-261221-L4VP9D"
+id: "bc9f79c5-f00c-4329-bb6d-009bbb3f9c05"
+successfullyCalled: true
+timestamp: "2026-12-21T19:01:34.4275456Z"
+tokenUse:
+  inputTokens: 5579
+  cachedInputTokens: 0
+  outputTokens: 13
+timing:
+  elapsedMs: 2515
+  testMs: 0
+  commandMs: 0
+  modelMs: 859
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00056440"

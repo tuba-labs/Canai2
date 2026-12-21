@@ -1,0 +1,1 @@
+Discovery results expose supporting evidence and their review state. Existing Dreaming review actions, including Start investigation for pending findings, remain functional.

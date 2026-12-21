@@ -1,0 +1,18 @@
+id: "CA-261221-L4VP9D"
+version: 3
+title: "Add a reusable board setup wizard with branch creation and optional Deep Dream\
+  \ discovery"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+suggestedImplementationEngine:
+  harness: "codex"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T19:01:25.2630109Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
