@@ -88,8 +88,9 @@ class MatrixRoomTest {
     assertThat(server.getPosts().getFirst()).doesNotContain("Filter", "preview", "youtube");
     assertThat(phone.decrypt(server.getShares().getFirst(), server.getPosts().getFirst()))
         .contains("m.image", "mxc://chat.test/preview", "A256CTR", "Filter board", "Filter by date",
-            "watch?v=first_video", "ABC234-2-0.png", "ABC234-2-1.png")
-        .doesNotContain("Next paragraph", "1.html");
+            "watch?v=first_video")
+        .doesNotContain("Next paragraph", "1.html", "Screenshot:", "ABC234-2-0.png",
+            "ABC234-2-1.png");
     final Result reply = provider.send(route.access(), UUID.randomUUID(),
         lead.toBuilder().bodyReply(true).build(), first.messageId());
     assertThat(reply.feedback()).contains(DeliveryFeedback.ENCRYPTED);
@@ -113,13 +114,36 @@ class MatrixRoomTest {
     assertThat(sent.feedback()).contains(DeliveryFeedback.PLAIN);
     assertThat(server.getUploads().getFirst()).containsExactly(1, 2, 3, 4);
     assertThat(server.getPosts().getFirst()).contains("m.image", "mxc://chat.test/preview",
-        "Title", "ABC234-1-0.png").doesNotContain("Two", "youtube");
+        "Title", "One").doesNotContain("Two", "youtube", "Screenshot:", "ABC234-1-0.png");
     final BlogPost text = new BlogPost("team", post.body(), Optional.empty(),
         post.imagePrefix(), 0, "digest");
     provider.send(route.access(), UUID.randomUUID(), lead.toBuilder().post(Optional.of(text))
         .build(), Optional.empty());
     assertThat(server.getPosts().getLast()).contains("m.text", "Title")
         .doesNotContain("m.image", "Screenshot", "youtube");
+    assertThat(server.getUploads()).hasSize(1);
+  }
+
+  @Test
+  void screenshotLinksReplaceAnUnavailableOrRefusedPreview() {
+    server.setEncryption("");
+    final BlogPost post = new BlogPost("team", "One", Optional.empty(),
+        "CA-261219-ABC234-1-", 2, "digest");
+    final Notification lead = new Notification(Notification.Event.PUBLICATION, "Title",
+        "In testing", "One", Optional.of(URI.create("https://team.test/blog/1.html")),
+        Optional.empty(), Optional.of(post), false);
+    final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
+    final MatrixTransport missing = new MatrixFixture().transport(runtime, server.rooms());
+    server.setRefuseUpload(true);
+    for (final MatrixTransport client : new MatrixTransport[]{missing, transport}) {
+      final MatrixProvider provider = new MatrixProvider(client, sessions);
+      final Result sent = provider.send(route.access(), UUID.randomUUID(), lead, Optional.empty());
+      assertThat(sent.feedback()).contains(DeliveryFeedback.PLAIN);
+      assertThat(server.getPosts().getLast()).contains("m.text", "Title", "One",
+          "Screenshot: https://team.test/blog/CA-261219-ABC234-1-0.png",
+          "Screenshot: https://team.test/blog/CA-261219-ABC234-1-1.png")
+          .doesNotContain("m.image");
+    }
     assertThat(server.getUploads()).hasSize(1);
   }
 
