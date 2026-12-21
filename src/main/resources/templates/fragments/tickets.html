@@ -261,7 +261,7 @@
       <input type="hidden" name="version" th:value="${ticket.version}">
       <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
       <button class="secondary-action" type="submit"
-              th:disabled="${releaseIssues == null || !#lists.isEmpty(releaseIssues)}">Start release</button>
+              th:disabled="${releaseReview == null || releaseReview.blocked()}">Start release</button>
     </form>
   </li>
   </th:block>
@@ -367,17 +367,32 @@
   <input type="hidden" name="ready" th:value="${ticket.ready}">
   <input type="hidden" name="from" th:value="${from}">
 </th:block>
-<div class="release-readiness" role="alert" th:fragment="releaseIssues"
-     th:if="${releaseIssues != null && !#lists.isEmpty(releaseIssues)}">
-  <p><strong>Resolve these tickets before releasing.</strong></p>
-  <ul>
-    <li th:each="issue : ${releaseIssues}">
-      <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${issue.ticket.id.value})}"
-         th:text="|${issue.ticket.id.shortId()} · ${issue.ticket.title}|"></a>
-      <span th:text="${issue.reason}"></span>
-    </li>
-  </ul>
+<div th:fragment="releasePanel" id="release-review"
+     th:attr="data-url=@{/r/{id}/tickets/release-candidate/review(id=${board.id},candidate=${candidate})},
+              data-blocked=${activeRelease != null || releaseReview == null || releaseReview.blocked()}">
+  <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
+  <p class="board-form-error" th:if="${activeRelease != null}">
+    A release is already active. Review it on the board.
+  </p>
 </div>
+<th:block th:fragment="releaseIssues" th:if="${releaseReview != null}">
+  <div class="release-readiness release-blockers" role="alert" th:if="${releaseReview.blocked()}">
+    <strong>Resolve these tickets before releasing.</strong>
+    <ul th:replace="~{fragments/tickets :: issues(${releaseReview.blockers})}"></ul>
+  </div>
+  <div class="release-readiness" role="status" th:unless="${#lists.isEmpty(releaseReview.warnings)}">
+    <strong>Manual test warnings</strong>
+    <p>Review the results below. These warnings do not block release.</p>
+    <ul th:replace="~{fragments/tickets :: issues(${releaseReview.warnings})}"></ul>
+  </div>
+</th:block>
+<ul th:fragment="issues(items)">
+  <li th:each="issue : ${items}">
+    <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${issue.ticket.id.value})}"
+       th:text="|${issue.ticket.id.shortId()} · ${issue.ticket.title}|"></a>
+    <span th:text="${issue.reason}"></span>
+  </li>
+</ul>
 <p id="ticket-action-error" class="board-form-error" role="alert" th:fragment="actionError"
    th:if="${ticketActionError != null}" th:text="${ticketActionError}"></p>
 <p class="ticket-notice" role="status" th:fragment="registered" th:if="${registeredTicketId != null}">

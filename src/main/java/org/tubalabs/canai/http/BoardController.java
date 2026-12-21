@@ -253,7 +253,7 @@ class BoardController {
     final ReleaseReview review = new ReleaseReview(store);
     if (release == null) {
       if (active.stream().anyMatch(ticket -> ticket.type() == TicketType.RELEASE_CANDIDATE)) {
-        model.addAttribute("releaseIssues", review.pending());
+        model.addAttribute("releaseReview", review.pending());
       }
       return null;
     }
@@ -265,16 +265,8 @@ class BoardController {
     model.addAttribute("includedTickets", members.stream()
         .filter(member -> store.historyLoaded() || known.containsKey(member.included()))
         .map(member -> store.metadata(member.included())).toList());
-    if (!store.historyLoaded() && members.stream()
-        .anyMatch(member -> !known.containsKey(member.included()))) {
-      model.addAttribute("releaseIssues", List.of(new ReleaseReview.Issue(release,
-          "Loading ticket history. Wait for all release members before accepting.")));
-      return release;
-    }
-    if (release.ticketSubState().orElseThrow()
-        == TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE) {
-      model.addAttribute("releaseIssues", review.blockers(members));
-    }
+    review.active(release, members)
+        .ifPresent(result -> model.addAttribute("releaseReview", result));
     return release;
   }
 }
