@@ -51,7 +51,7 @@ export function enableMessages(container, url) {
         const {request, response} = await result.json();
         const prompt = message(id, "Request", request);
         if (response == null) {
-          status.textContent = "No response recorded.";
+          status.textContent = details.dataset?.running === "true" ? "In progress" : "No response recorded.";
           target.replaceChildren(prompt, status);
         } else {
           target.replaceChildren(prompt, message(id, "Response", response));

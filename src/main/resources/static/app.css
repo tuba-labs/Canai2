@@ -2042,7 +2042,7 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-timing { font-size: .93rem; font-variant-numeric: tabular-nums; }
 .ticket-timing .settings-row { align-items: center; }
 .ticket-timing { --time-width: min(100%, calc(var(--settings-label-width) + var(--settings-gap) + 32rem)); }
-.work-table, .time-facts, .stage-activity, .ticket-timing .settings-note { width: var(--time-width); }
+.work-table, .ticket-timing .settings-note { width: var(--time-width); }
 .work-table {
   table-layout: fixed;
   border-collapse: collapse;
@@ -2060,57 +2060,74 @@ details.dependency-review { margin-block: .6rem; }
 .work-table thead { color: var(--muted); font-size: .88rem; border-bottom: 1px solid var(--line); }
 .work-table tbody tr + tr { border-top: 1px solid var(--divider); }
 .work-table tfoot { font-weight: 700; border-top: 1px solid var(--line); }
-.work-table .iteration th {
-  padding: .2rem .4rem;
-  background: var(--lane);
-  font-size: .84rem;
-  color: var(--muted);
-}
-.stages thead th:first-child { width: 34%; }
-.activities thead th:first-child { width: 46%; }
-.activities thead th:last-child { width: 32%; }
-.activities meter { width: calc(100% - 3.6rem); height: .9rem; }
-.activities td span { display: inline-block; width: 3rem; }
-.ticket-timing .activities details { margin: 0; }
-.activity-run, .time-facts div {
-  display: flex;
-  justify-content: space-between;
-  gap: .15rem .6rem;
-}
-.activity-run {
-  flex-wrap: wrap;
-  font-size: .86rem;
-  font-weight: 400;
-  color: var(--muted);
-  padding: .2rem 0 .1rem 1rem;
-}
-.ticket-timing .stage-activity { margin-top: .2rem; border-top: 1px solid var(--divider); }
-.stage-activity > summary { padding-block: .4rem; }
-.stage-activity > summary span + span { float: right; }
-.stage-activity[open] { padding-bottom: .5rem; }
-.time-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  gap: .3rem 2rem;
-  margin: .6rem 0;
-}
-.time-facts dd { margin: 0; font-weight: 600; text-align: right; }
-@media (max-width: 32rem) {
-  .activities thead th:first-child { width: 50%; }
-  .activities thead th:last-child { width: 20%; }
-  .activities meter { display: none; }
-  .work-table :is(th, td) { padding-inline: .15rem; }
-}
 .ticket-timing .settings-label { padding-block: 0; }
-.timing-entry {
+.stat-summary {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  width: min(100%, 32rem);
-  gap: .25rem 1rem;
+  gap: .35rem 1.65rem;
+  color: var(--muted);
+  margin: .45rem 0 .8rem;
 }
-.timing-entry span { color: var(--muted); }
-.timing-entry small { flex-basis: 100%; color: var(--muted); }
+.stat-summary div { display: flex; gap: .5rem; }
+.stat-summary dd { margin: 0; color: var(--ink); font-weight: 600; }
+.stat-scroll { overflow-x: auto; }
+.statistics { width: 100%; min-width: 49rem; table-layout: auto; }
+.statistics :is(td, th) { white-space: nowrap; vertical-align: middle; padding: .43rem .55rem; }
+.statistics thead th:first-child { width: 34%; }
+.statistics thead th:nth-child(3) { width: 12%; }
+.statistics tbody th { font-weight: 400; }
+.statistics .stat-group { font-weight: 600; }
+.statistics .stat-group th { font-weight: inherit; }
+.statistics tbody tr:hover { background: var(--lane); }
+.statistics tfoot { color: var(--green); background: var(--selected); }
+.statistics :is(th:first-child, td:first-child) { padding-left: .55rem; }
+.statistics :is(th:last-child, td:last-child) { padding-right: .55rem; }
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding-left: calc(var(--depth) * 1.25rem);
+}
+.stat-label > span:first-child { margin-left: 1.25rem; }
+.stat-label button {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--green);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+}
+.stat-toggle::before {
+  content: "";
+  width: .43rem;
+  height: .43rem;
+  margin: 0 .65rem 0 .17rem;
+  transform: rotate(-45deg);
+  border: solid currentColor;
+  border-width: 0 .15rem .15rem 0;
+}
+.stat-toggle[aria-expanded=true]::before { transform: translateY(-.12rem) rotate(45deg); }
+.stat-info svg { width: 1.25rem; height: 1.25rem; stroke: currentColor; fill: none; stroke-width: 1.4; }
+.stat-info:hover, .stat-info[aria-expanded=true] { background: var(--selected); border-radius: 50%; }
+.statistics .stat-details td { text-align: left; padding: .6rem 1.8rem; background: var(--lane); }
+.stat-details .stat-summary { margin-bottom: 0; }
+.stat-share {
+  display: block;
+  padding-inline: .35rem;
+  background: linear-gradient(to right, color-mix(in srgb, var(--focus-ring) 18%, transparent) var(--share), transparent var(--share));
+}
+.stat-spinner {
+  width: .95rem;
+  height: .95rem;
+  border: .15rem solid var(--control-line);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: stat-spin 1s linear infinite;
+}
+@keyframes stat-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .stat-spinner { animation: none; } }
 .timing-share {
   display: grid;
   grid-template-columns: minmax(3rem, 1fr) 7rem 3.3rem;
@@ -2121,23 +2138,6 @@ details.dependency-review { margin-block: .6rem; }
 }
 .timing-share meter { width: 100%; height: .9rem; }
 .timing-percent, .timing-unavailable { color: var(--muted); }
-.ticket-timing details { margin-top: .65rem; }
-.ticket-timing summary { cursor: pointer; font-weight: 600; color: var(--green); }
-.timing-attempt { padding-block: .5rem; }
-.timing-attempt + .timing-attempt { border-top: 1px solid var(--line); }
-.timing-tokens {
-  width: min(100%, calc(var(--settings-label-width) + var(--settings-gap) + 32rem));
-  margin-top: .65rem;
-  border-collapse: collapse;
-  table-layout: fixed;
-  text-align: right;
-}
-.timing-tokens :is(th, td) { padding: .2rem 0; overflow-wrap: anywhere; }
-.timing-tokens th:first-child { text-align: left; }
-.timing-tokens th { font-weight: 600; }
-.timing-tokens thead { color: var(--muted); font-size: .86rem; }
-.timing-tokens thead, .timing-tokens tbody { border-bottom: 1px solid var(--line); }
-.timing-tokens tfoot { font-weight: 600; }
 .ticket-feedback-section { padding-block: .8rem; scroll-margin-block-start: 1rem; }
 .ticket-feedback-section + .ticket-feedback-section { border-top: 1px solid var(--line); }
 .ticket-feedback-section h2 { margin-bottom: .4rem; font-size: 1.05rem; }

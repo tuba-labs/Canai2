@@ -108,14 +108,15 @@ class UiDemoApplicationTest {
         .andExpect(content().string(containsString("Product knowledge reviewed 2/4")))
         .andExpect(content().string(containsString("Saved board filters")))
         .andExpect(content().string(containsString("Keep focus on Clear")))
-        .andExpect(content().string(containsString("3m 0s")))
-        .andExpect(content().string(containsString("Breakdown by run (2)")));
+        .andExpect(content().string(containsString("2m 40s")))
+        .andExpect(content().string(containsString("20s")))
+        .andExpect(content().string(containsString("Execution details")));
     final TicketMetadata failed = active.stream()
         .filter(item -> item.title().equals("Implementation · Execution error")).findFirst()
         .orElseThrow();
     mvc.perform(get(path + failed.id())).andExpect(status().isOk())
         .andExpect(content().string(containsString("Implementation · Failed")))
-        .andExpect(content().string(containsString("Unavailable")));
+        .andExpect(content().string(containsString("N/A")));
   }
 
   @Test

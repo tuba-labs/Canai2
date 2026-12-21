@@ -36,7 +36,6 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
 import org.tubalabs.canai.board.ticket.history.AgentAttempt;
-import org.tubalabs.canai.board.ticket.history.TicketElapsed;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
@@ -56,6 +55,7 @@ import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 import org.tubalabs.canai.http.TicketRepairView;
 import org.tubalabs.canai.http.knowledge.ReviewPage;
+import org.tubalabs.canai.http.ticket.statistics.TicketStatistics;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
@@ -137,17 +137,15 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
-        .addObject("ticketTime", snapshot.time())
-        .addObject("activityView", snapshot.activity())
         .addObject("hookTimes", snapshot.hooks())
-        .addObject("runTimes", TicketRunTimes.from(new TicketCostEstimator(pricing)
-            .estimateRuns(snapshot.history())).orElse(null));
+        .addObject("statistics", snapshot.statistics().summarize(
+            new TicketCostEstimator(pricing).estimateRuns(snapshot.history())));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
                           List<TicketWorkReports.Report> reports,
-                          List<TicketPromptExchange> history, TicketTimeView time,
-                          ActivityView activity, List<HookView> hooks) {
+                          List<TicketPromptExchange> history,
+                          TicketStatistics.History statistics, List<HookView> hooks) {
     static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports,
         TicketProgress progress, String board) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
@@ -160,14 +158,13 @@ class TicketDetailPage {
         final List<AgentAttempt> attempts = AgentAttempt.collect(history,
             store.activities().list(key), workflow, id -> progress.measurement(board, key, id));
         final OffsetDateTime now = store.timeLog().now();
-        final TicketTimeView time = TicketElapsed.measure(events, now, attempts)
-            .map(value -> TicketTimeView.from(value, now, workflow)).orElse(null);
+        final TicketStatistics.History statistics = new TicketStatistics.History(ticket, events,
+            changes, workflow, attempts, progress.running(board, key), now);
         return new Snapshot(ticket, children, Feedback.read(store, ticket, children, changes),
-            reports.read(store, ticket, history), history, time,
-            attempts.isEmpty() && ticket.responseVersion() == 0 ? null : ActivityView.from(attempts),
+            reports.read(store, ticket, history), history, statistics,
             HookView.from(ticket.responseVersion(), events, workflow, store.manualHooks().list(key)));
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), history, null, null, List.of());
+        return new Snapshot(ticket, children, null, List.of(), history, null, List.of());
       }
     }
   }

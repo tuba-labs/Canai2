@@ -107,6 +107,7 @@
   </section>
 
   <details class="history-exchange" th:each="row, index : ${history.rows}"
+           th:data-running="${row.outcome.label == 'In progress'}"
            th:with="request=${row.exchange.request}, response=${row.exchange.response.orElse(null)},
                     cost=${row.cost}, timing=${row.timing()}, outcome=${row.outcome}">
     <summary>

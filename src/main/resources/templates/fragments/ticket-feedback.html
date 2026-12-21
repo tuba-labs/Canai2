@@ -35,17 +35,12 @@
       <section th:replace="~{fragments/knowledge-review :: review}"></section>
     </th:block>
   </section>
-  <th:block th:if="${activityView != null}">
-    <section th:replace="~{fragments/ticket-timing :: activities}"></section>
-  </th:block>
-  <th:block th:if="${ticketTime != null}">
-    <section th:replace="~{fragments/ticket-timing :: elapsed}"></section>
+  <th:block th:if="${statistics != null}">
+    <section th:replace="~{fragments/ticket-statistics :: statistics}"></section>
+    <script type="module" th:src="@{/ticket-statistics.js}"></script>
   </th:block>
   <th:block th:if="${hookTimes != null and !#lists.isEmpty(hookTimes)}">
     <section th:replace="~{fragments/ticket-timing :: hooks}"></section>
-  </th:block>
-  <th:block th:if="${runTimes != null}">
-    <section th:replace="~{fragments/ticket-timing :: timing}"></section>
   </th:block>
   <section th:replace="~{fragments/ticket-feedback :: previousQuestions}"></section>
   <section th:replace="~{fragments/ticket-feedback :: comments}"></section>

@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -104,6 +105,7 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
@@ -127,6 +129,7 @@ import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
@@ -1047,7 +1050,7 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void totalsActivitiesAcrossStagesWithoutOpeningRuns(@Autowired MockMvc mvc,
+  void showsChronologicalStatisticsAcrossStages(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("activities", "Activities", true);
     final BoardBaseDbo board = boards.find("activities").orElseThrow();
@@ -1085,13 +1088,14 @@ class TicketRegistrationControllerTest {
     all.refresh(board);
     final String html = mvc.perform(get("/r/activities/tickets/" + id)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).containsSubsequence("Activity", "Time", "Share", "Researching", "2m 10s",
-        "19%", "Coding", "5m 40s", "50%", "Running tests", "2m 30s", "22%",
-        "Reviewing changes", "1m 0s", "9%", "Total agent work", "11m 20s", "100%")
-        .contains("Design agent activity", "Implementation agent activity", "Merge agent activity")
-        .containsSubsequence("Ready to first Manual test", "12m 5s", "Iteration 1",
-            "Implementation", "8m 25s", "8m 10s", "15s", "Merge", "1m 20s", "1m 0s",
-            "20s", "Begin manual test hook", "3s", "8s", "Succeeded");
+    assertThat(html).containsSubsequence("Ticket statistics", "Ready to first Manual test 12m 5s",
+        "Activity", "Time", "Share", "Input", "Cached", "Output", "Cost",
+        "Waiting in To do", "Design", "Researching", "2m 10s", "Worker queue", "5s",
+        "Implementation", "8m 20s", "Coding", "5m 40s", "Resource wait", "10s",
+        "Running tests", "2m 30s", "Merge queue", "20s", "Merge execution",
+        "Reviewing changes", "1m 0s", "Total", "100%", "80k", "800k", "12k", "$1.44",
+        "Begin manual test hook", "3s", "8s", "Succeeded")
+        .doesNotContain("Iteration 1", "Timing log", "Total agent work", "Breakdown by run");
   }
 
   private static TicketGitRepoStorage at(TicketGitRepoStorage store, int seconds)
@@ -1104,13 +1108,21 @@ class TicketRegistrationControllerTest {
   private static void attempt(TicketGitRepoStorage store, TicketId id, PromptType type,
       List<ActivityInterval> intervals, long tests, long waiting) {
     final TicketPromptRequestDbo request = store.prompts().create(id, type,
-        new EngineChoice("codex", null, null), "Prompt", Optional.empty());
+        new EngineChoice("codex", new AIModel("gpt-6.3-astra"), null), "Prompt", Optional.empty());
     final long elapsed = intervals.getLast().endMs();
     final RunTiming timing = new RunTiming(elapsed, tests, 0, OptionalLong.empty(),
         OptionalLong.empty(), OptionalLong.of(waiting));
+    final TokenCost rates = TokenCost.perMillion(new BigDecimal("8"), new BigDecimal("0.4"),
+        new BigDecimal("40"));
+    final TokenUsage usage = switch (type) {
+      case DESIGN -> new TokenUsage(220000, OptionalLong.of(200000), 3000);
+      case IMPLEMENTATION -> new TokenUsage(605000, OptionalLong.of(550000), 8000);
+      default -> new TokenUsage(55000, OptionalLong.of(50000), 1000);
+    };
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, "Reply",
-        request.timestamp().plusNanos(elapsed * 1000000), Optional.empty(), Optional.empty(),
-        Optional.empty(), Optional.of(timing)), Optional.empty(), intervals);
+        request.timestamp().plusNanos(elapsed * 1000000), Optional.empty(), Optional.of(usage),
+        Optional.empty(), Optional.of(timing), Optional.of(new PromptPricing(rates, usage))),
+        Optional.empty(), intervals);
   }
 
   @Test
@@ -1123,9 +1135,9 @@ class TicketRegistrationControllerTest {
         TicketPriority.MEDIUM, true, engine, engine));
     final String detail = "/r/progress/tickets/" + ticket.id();
     mvc.perform(get(detail)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Ticket time")))
-        .andExpect(content().string(containsString("Worker queue")))
-        .andExpect(content().string(containsString("In progress as of")))
+        .andExpect(content().string(containsString("Ticket statistics")))
+        .andExpect(content().string(containsString("Waiting in To do")))
+        .andExpect(content().string(containsString("stat-spinner")))
         .andExpect(content().string(not(containsString("Agent time"))));
     final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING).ready(false)
@@ -1211,25 +1223,18 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Restored &lt;filter&gt;. 6 tests passed.")))
         .andExpect(content().string(containsString("Resolved style conflict.")))
         .andExpect(content().string(containsString("Activity reports unavailable")))
-        .andExpect(content().string(containsString("Other or unreported")))
-        .andExpect(content().string(containsString("Timing log")))
-        .andExpect(content().string(containsString("Merge queue")))
+        .andExpect(content().string(containsString("Execution details")))
         .andExpect(content().string(containsString("Resource wait")))
-        .andExpect(content().string(not(containsString("In progress as of"))))
-        .andExpect(content().string(containsString("Agent time")))
-        .andExpect(content().string(containsString("1m 40s")))
         .andExpect(content().string(containsString("Model response")))
-        .andExpect(content().string(containsString(">50%</span>")))
         .andExpect(content().string(containsString("Test commands")))
-        .andExpect(content().string(containsString(">30%</span>")))
-        .andExpect(content().string(containsString("Breakdown by run (2)")))
-        .andExpect(content().string(containsString("Model timing available for 1 of 2 runs")))
+        .andExpect(content().string(not(containsString("Timing log"))))
         .andExpect(content().string(containsString("Token usage and cost unavailable.")))
         .andExpect(content().string(not(containsString("timing-tokens"))))
         .andExpect(content().string(containsString("Unavailable")))
-        .andExpect(content().string(containsString("42s of inference time")))
+        .andExpect(content().string(containsString("Provider inference")))
         .andExpect(content().string(not(containsString("Private prompt"))));
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Resource wait", "4s", "4%");
+    assertThat(statistics(mvc, detail)).containsSubsequence("Resource wait", "4s",
+        "Provider inference", "42s");
   }
 
   @Test
@@ -1756,10 +1761,9 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("title=\"Tokens in estimate: 1,100,000\n"
             + "Uncached input: 200,000\nCached input: 800,000\nOutput: 100,000")))
         .andExpect(content().string(not(containsString("Private draft"))));
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Ticket rewrite", "Timing unavailable",
-        "Token type Tokens Estimated cost (USD)", "Uncached input 200,000 $1.60",
-        "Cached input 800,000 $0.32", "Output 100,000 $4.00", "Total 1,100,000 $5.92",
-        "Estimates use saved rates when available.")
+    assertThat(statistics(mvc, detail)).containsSubsequence("Ticket rewrite",
+        "200,000 tokens", "200k", "800k", "100k", "$5.92", "Timing unavailable")
+        .contains("Uncached input $1.60", "Cached input $0.32", "Output $4.00")
         .doesNotContain("Breakdown by run", "Private draft", "retrospective");
     for (int attempt = 0; attempt < 2; attempt++) {
       final TicketPromptRequestDbo run = store.prompts().create(id, PromptType.DESIGN, sol,
@@ -1772,17 +1776,15 @@ class TicketRegistrationControllerTest {
     }
     mvc.perform(get(path)).andExpect(content().string(containsString(">$5.93</span>")))
         .andExpect(content().string(containsString("all input is priced as uncached")));
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Total 7s", "Test commands",
-        "50%", "Elapsed time includes 1 of 3 runs", "Total 1,104,000 $5.93",
-        "Breakdown by run (3)", "Ticket rewrite", "Total 1,100,000 $5.92",
-        "Design · Failed 7s", "Test commands", "Uncached input 2,000 $0.00",
-        "Cached input Not reported", "all input is priced as uncached.",
-        "Design Timing unavailable", "Uncached input 2,000", "Cached input Not reported")
+    assertThat(statistics(mvc, detail)).containsSubsequence("Ticket rewrite", "$5.92",
+        "Run 2 · Failed", "2,000", "N/A", "0", "$0.00", "Test commands", "Run 3",
+        "Timing unavailable", "Total", "204k", "800k+", "100k", "$5.93")
+        .contains("1,104,000 tokens", "all input is priced as uncached.")
         .doesNotContain("$0.004");
     final TicketPromptRequestDbo merge = store.prompts().create(id, PromptType.MERGE, astra,
         "Merge", Optional.empty());
     mvc.perform(get(path)).andExpect(content().string(containsString("$5.93 partial")));
-    assertThat(agentTime(mvc, detail)).contains("Total 1,104,000 $5.93 partial",
+    assertThat(statistics(mvc, detail)).contains("$5.93+", "Missing Run 4",
         "Token usage reported for 3 of 4 runs.", "Token usage and cost unavailable.");
     final EngineChoice unknown = new EngineChoice("codex", new AIModel("unlisted"), null);
     store.promptResponses().record(new TicketPromptResponseDbo(id, merge.id(), true, "Reply",
@@ -1796,11 +1798,11 @@ class TicketRegistrationControllerTest {
         "Estimated USD.", "Partial estimate covers 3 of 4 runs.",
         "Model pricing unavailable for some runs.",
         "all input is priced as uncached.", "$5.93 partial");
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Uncached input 204,800 $1.61",
-        "Cached input 800,100 $0.32", "Output 100,050 $4.00", "Total 1,104,950 $5.93 partial",
-        "Partial estimate covers 3 of 4 runs.", "Breakdown by run (4)",
-        "Total 1,100,000 $5.92", "Merge Timing unavailable", "Total 950 Unavailable",
-        "Model pricing unavailable.");
+    assertThat(statistics(mvc, detail)).contains("Uncached input $1.61",
+        "Cached input $0.32", "Output $4.00", "1,104,950 tokens", "$5.93+",
+        "Partial estimate covers 3 of 4 runs.", "Model pricing unavailable.")
+        .containsSubsequence("Merge execution", "800", "100", "50", "N/A", "Total",
+            "204.8k", "800.1k+", "100.1k", "$5.93+");
     assertThat(store.prompts().history(id)).hasSize(4);
     final String rows = mvc.perform(get(path + "tickets/" + id + "/ai-history"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -1831,8 +1833,8 @@ class TicketRegistrationControllerTest {
     assertThat(rows).contains("Retrospective estimate at current rates", "1 input",
         "All input treated as uncached", "Estimated cost · $0.00</h3>")
         .doesNotContain("Saved pricing", "$0.000002");
-    assertThat(agentTime(mvc, "/r/legacy-price/tickets/" + id))
-        .contains("Total 1 $0.00", "Includes retrospective estimates at current rates.")
+    assertThat(statistics(mvc, "/r/legacy-price/tickets/" + id))
+        .contains("1 token.", "$0.00", "Includes retrospective estimates at current rates.")
         .doesNotContain("$0.000002");
     assertThat(store.promptResponses().find(id, request.id()).orElseThrow().pricing()).isEmpty();
   }
@@ -1855,11 +1857,10 @@ class TicketRegistrationControllerTest {
           request.timestamp(), Optional.empty(), Optional.of(usage), Optional.empty()));
     }
     final String detail = "/r/mixed-rates/tickets/" + id;
-    assertThat(agentTime(mvc, detail)).contains("Total 2,200,000 $11.84");
+    assertThat(statistics(mvc, detail)).contains("2,200,000 tokens", "$11.84");
     pricing.save(new ModelPricingDbo("codex", "gpt-6.2-astra", "1", "0", "0"));
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Total 2,200,000 $6.12",
-        "Breakdown by run (2)", "Total 1,100,000 $0.20", "retrospective estimates",
-        "Total 1,100,000 $5.92");
+    assertThat(statistics(mvc, detail)).contains("2,200,000 tokens", "retrospective estimates")
+        .containsSubsequence("Run 1", "$0.20", "Run 2", "$5.92", "Total", "$6.12");
     final String rows = mvc.perform(get(detail + "/ai-history")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(rows).containsSubsequence("$6.12", "$0.20",
@@ -2011,9 +2012,9 @@ class TicketRegistrationControllerTest {
         design.timestamp(), Optional.empty(), Optional.of(new TokenUsage(1000,
             OptionalLong.of(800), 100)), Optional.empty()));
     final String detail = "/r/unpriced/tickets/" + id;
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Uncached input 200 Unavailable",
-        "Cached input 800 Unavailable", "Output 100 Unavailable", "Total 1,100 Unavailable",
-        "Model pricing unavailable.").doesNotContain("$0.00", "partial");
+    assertThat(statistics(mvc, detail)).containsSubsequence("200 tokens", "800 tokens",
+        "100 tokens", "N/A", "Total", "1,100 tokens", "Model pricing unavailable.")
+        .doesNotContain("$0.00", "partial");
     mvc.perform(get("/r/unpriced/"))
         .andExpect(content().string(containsString("Reported tokens: 1,100")))
         .andExpect(content().string(containsString("Model pricing unavailable.")));
@@ -2023,18 +2024,17 @@ class TicketRegistrationControllerTest {
     store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, "Reply",
         work.timestamp(), Optional.empty(), Optional.of(new TokenUsage(0, OptionalLong.of(0), 0)),
         Optional.empty()));
-    assertThat(agentTime(mvc, detail)).containsSubsequence("Total 1,100 $0.00 partial",
-        "Breakdown by run (2)", "Implementation", "Uncached input 0 $0.00",
-        "Cached input 0 $0.00", "Output 0 $0.00", "Total 0 $0.00")
+    assertThat(statistics(mvc, detail)).containsSubsequence("Implementation",
+        "0 tokens", "0 tokens", "0 tokens", "$0.00", "Total", "1,100 tokens", "$0.00+")
         .doesNotContain("Missing cache counts");
   }
 
-  private static String agentTime(MockMvc mvc, String detail) throws Exception {
+  private static String statistics(MockMvc mvc, String detail) throws Exception {
     final String html = mvc.perform(get(detail)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    final Matcher section = Pattern.compile("(?s)id=\"timing-title\"(.*?)</section>").matcher(html);
+    final Matcher section = Pattern.compile("(?s)id=\"statistics-title\"(.*?)</section>").matcher(html);
     assertThat(section.find()).isTrue();
-    return section.group(1).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").strip();
+    return section.group(1);
   }
 
   @Test

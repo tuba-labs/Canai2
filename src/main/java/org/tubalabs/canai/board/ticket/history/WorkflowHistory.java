@@ -34,7 +34,7 @@ public final class WorkflowHistory {
         .map(entry -> entry.getValue()).orElse(next);
   }
 
-  int iteration(OffsetDateTime request) {
+  public int iteration(OffsetDateTime request) {
     return arrivals.entrySet().stream()
         .filter(entry -> transitions.get(entry.getKey()).entered().isAfter(request))
         .map(entry -> entry.getValue()).findFirst().orElse(next);

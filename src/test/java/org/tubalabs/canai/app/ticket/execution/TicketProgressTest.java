@@ -45,6 +45,18 @@ class TicketProgressTest {
       OffsetDateTime.now(), Optional.empty());
 
   @Test
+  void classificationAppearsInStatisticsWithoutReplacingBoardEstimates() {
+    final HarnessRun run = mock(HarnessRun.class);
+    final TicketPromptRequestDbo classification = request.toBuilder()
+        .type(PromptType.TICKET_CLASSIFICATION).build();
+    progress.start(BOARD, classification, run);
+    assertThat(progress.running(BOARD, request.ticketId())).contains(request.id());
+    assertThat(progress.forBoard(BOARD)).isEmpty();
+    progress.stop(BOARD, classification, run);
+    assertThat(progress.running(BOARD, request.ticketId())).isEmpty();
+  }
+
+  @Test
   void liveTimingIsScopedToTheActiveBoardTicketAndExchange() {
     final HarnessRun process = mock(HarnessRun.class);
     final RunTiming timing = new RunTiming(200, 0, 0, OptionalLong.empty(),

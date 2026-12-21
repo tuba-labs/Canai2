@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.ticket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.data.TicketRunEstimate;
 import org.tubalabs.canai.app.board.data.TicketUsage;
@@ -18,7 +19,8 @@ import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.integration.ai.TokenCharges;
 
 record TicketAiHistory(List<ExchangeView> rows, TicketUsage totals, String cost) {
-  static TicketAiHistory read(TicketGitRepoStorage store, TicketId id, TicketCostEstimator prices) {
+  static TicketAiHistory read(TicketGitRepoStorage store, TicketId id, TicketCostEstimator prices,
+      Optional<UUID> running) {
     final List<TicketRunEstimate> runs = prices.estimateRuns(store.prompts().history(id));
     final List<TicketTransitionDbo> changes = store.history().transitions(id);
     final List<TicketCancellationDbo> cancellations = store.cancellations().history(id);
@@ -33,7 +35,9 @@ record TicketAiHistory(List<ExchangeView> rows, TicketUsage totals, String cost)
           .filter(queue -> matches(queue, request, changes));
       final Optional<TicketCancellationDbo> cancellation = cancellations.stream()
           .filter(job -> job.exchange().filter(request.id()::equals).isPresent()).findFirst();
-      final ExchangeOutcome outcome = ExchangeOutcome.read(store.prompts(), exchange, cancellation);
+      final ExchangeOutcome outcome = running.filter(request.id()::equals).isPresent()
+          ? new ExchangeOutcome("In progress", null, null)
+          : ExchangeOutcome.read(store.prompts(), exchange, cancellation);
       rows.add(new ExchangeView(exchange, outcome, ExchangeCost.from(run),
           previous.map(TicketRetryDbo::id).orElse(null), retry.orElse(null),
           repairs.stream().filter(item -> item.id().equals(request.id())).findFirst().orElse(null)));
