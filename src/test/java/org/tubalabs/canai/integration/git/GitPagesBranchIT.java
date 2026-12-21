@@ -61,10 +61,11 @@ class GitPagesBranchIT {
         new GitRemote(repository.toString(), Optional.empty(), Optional.empty());
     final PagesBranch pages = new GitPagesBranch();
     final Path site = root.resolve("site");
+    final String finding = "dream-9de2c643-4ed2-421c-8ad2-cf742dc26c41.html";
     final String article = "CA-261219-3NYFXR.html";
     final byte[] first = "First".getBytes(StandardCharsets.UTF_8);
     pages.publish(site, remote, Target.STANDALONE, "Initial",
-        Map.of("index.html", first, article, first));
+        Map.of("index.html", first, article, first, finding, first));
     assertThat(pages.published(site, remote, Target.STANDALONE, "Initial")).isTrue();
     Files.writeString(site.resolve("unrelated.txt"), "private");
     pages.publish(site, remote, Target.STANDALONE, "Updated",
@@ -72,7 +73,7 @@ class GitPagesBranchIT {
     assertThat(pages.published(site, remote, Target.STANDALONE, "Initial")).isFalse();
     assertThat(pages.published(site, remote, Target.STANDALONE, "Updated")).isTrue();
     assertThat(run(repository, "ls-tree", "-r", "--name-only", "gh-pages").output().lines())
-        .containsExactly(article, "index.html");
+        .containsExactly(article, finding, "index.html");
     assertThat(run(repository, "show", "gh-pages:" + article).output()).isEqualTo("Updated");
     assertThat(run(repository, "rev-list", "--count", "gh-pages").output()).isEqualTo("2");
     assertThatThrownBy(() -> pages.publish(root.resolve("other"), remote, Target.STANDALONE,

@@ -1240,12 +1240,14 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
             .param("name", "Public news").param("enabled", "on").param("provider", "Simulation")
             .param("publication", "on").param("address", "hidden-route")
+            .param("dreamFinding", "on")
             .param("filterExcitement", "true").param("level-EXCITING", "on")
             .param("level-UNEXCITING", "on")
             .param("credential", "hidden-credential"))
         .andExpect(redirectedUrl(path + "?edit=" + id));
     final View inherited = settings.list("team").getFirst();
     assertThat(inherited.inherited()).isTrue();
+    assertThat(inherited.destination().events().dreamFinding()).isTrue();
     assertThat(inherited.destination().events().publication()).isTrue();
     assertThat(inherited.destination().events().levels())
         .containsExactlyInAnyOrder(Excitement.EXCITING, Excitement.UNEXCITING);
@@ -1268,6 +1270,7 @@ class BoardSettingsControllerTest {
         .andExpect(status().is3xxRedirection());
     final View local = settings.list("team").getFirst();
     assertThat(local.destination().events().hookFailure()).isTrue();
+    assertThat(local.destination().events().dreamFinding()).isFalse();
     assertThat(local.destination().events().levels()).isEmpty();
     assertThat(local.destination().events().needsInput()).isTrue();
     assertThat(local.destination().events().manualTest()).isTrue();

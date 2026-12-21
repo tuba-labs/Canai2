@@ -176,12 +176,37 @@ New integrated article paths use the ticket's UTC year and month, for example
 `2026/12/CA-261220-ABCD23.html`. Details and screenshots share that folder.
 Previously published articles retain their flat paths through corrections.
 The generated `articles.json` lists only the public title, publication time,
-path and latest preview. Dreaming entries link to `index.html#dream-<uuid>`
+path and latest preview. Automatic Dreaming records link to `index.html#dream-<uuid>`
 in the log. Custom builds should preserve these anchors and select article
 files for their latest article preview. The default build reads older HTML
 indexes when the catalog is absent. Updates keep the original publication date.
 
 Check the Pages deployment or your custom workflow in GitHub Actions.
+
+## Share an accepted Dreaming finding
+
+With publishing enabled, open Dreaming and edit **Public summary** on a pending
+finding, including a Deep Dream suggestion. Review the wording for sensitive
+details. Use one line of up to 240 characters. **Accept and publish** shares
+that text, the decision date, action and knowledge type under **Dreaming ·
+Accepted findings**. For removals, explicitly confirm removal and publication.
+**Accept privately** keeps the finding off the blog. Earlier private decisions
+stay private. Evidence, reasoning, citations and previous text stay in Canai.
+
+For each destination, enable **Accepted dream findings** under **Public blog
+announcements** in app settings or a board override. It starts off and ignores
+ticket excitement levels. Each announcement waits for the permanent page to
+go live and contains the approved summary and link. A delivery retry leaves
+the knowledge decision intact.
+
+Existing integrated sites should merge the finding file rule from
+`src/main/resources/homepage/build.mjs` into their own `website/build.mjs`
+before publishing findings. Keep custom navigation and homepage edits.
+Custom builds must copy root-level `dream-<review-uuid>.html` files to the
+public blog directory, preserving the `canai-revision` marker. Keep both
+Dreaming sections in the index and select only ticket pages for homepage
+previews. Standalone publishing needs no build change.
+
 A successful push or dispatch can precede the public deployment. Failed
 delivery retries use the confirmed blog revision without republishing the
 article. Pending notifications wait until the public HTTPS URL serves the

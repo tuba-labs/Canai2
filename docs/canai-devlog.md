@@ -67,7 +67,8 @@ The [Canai website](https://www.tubalabs.org/Canai2/) is maintained on
 4. Open [the live log](https://www.tubalabs.org/Canai2/devblog/). Compare
    its entries with `articles.json` on the confirmed blog. Each
    `index.html#dream-<uuid>` points to an entry inside **Dreaming** on that
-   page. Count these separately from article files. Follow **Read entry**
+   page. Each `dream-<uuid>.html` opens an accepted finding. Check the
+   file at both URL bases and count it separately from automatic records. Follow **Read entry**
    on the homepage and check that it opens the newest article even when
    a Dreaming entry is newer. Try a flat link such as `CA-261220-4KUGQM.html`
    and a monthly link such as `2026/12/CA-261221-M6VSKF.html` under both
@@ -82,9 +83,10 @@ The [Canai website](https://www.tubalabs.org/Canai2/) is maintained on
 Edit the homepage, navigation, styling, tour and privacy page on the latest
 `gh-pages`. Keep one `<!-- latest:start -->` and `<!-- latest:end -->`
 pair around the generated preview. The log page has one article list
-(`ol.posts`) and an optional **Dreaming** disclosure with its own list.
-Keep owner content outside both generated regions. Reserve `devblog/articles.json`,
-`blog.css` and generated ticket files for the publisher. The board's public
+(`ol.posts`) and optional **Dreaming** disclosures for accepted findings
+and automatic approvals. Each has its own list. Keep owner content outside
+all generated regions. Reserve `devblog/articles.json`,
+`blog.css` and generated ticket and finding files for the publisher. The board's public
 URL is the site root, so articles, details, screenshots and CSS appear under
 both the root and `devblog/`. The blog branch remains independent.
 

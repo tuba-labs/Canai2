@@ -2,17 +2,19 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// BlogRenderer can put a collapsible Dreaming list before the article list.
+// BlogRenderer can put two collapsible Dreaming lists before the article list.
 // Both the website sync and the standalone gh-pages preview use this parser.
 export function logSections(index) {
   const posts = /<ol class="posts">[\s\S]*?<\/ol>/g;
-  const section = /<details open>\s*<summary>Dreaming\b[^<]*<\/summary>[\s\S]*?<\/details>/;
-  const dreams = index.match(section)?.[0] ?? '';
-  const lists = index.replace(dreams, '').match(posts);
-  if (lists?.length !== 1 || (dreams && dreams.match(posts)?.length !== 1)) {
-    throw new Error('Expected one development log article list and optional Dreaming section');
+  const accepted = /<details open>\s*<summary>Dreaming · Accepted findings<\/summary>[\s\S]*?<\/details>/;
+  const automatic = /<details open>\s*<summary>Dreaming · Automatically approved changes<\/summary>[\s\S]*?<\/details>/;
+  const findings = index.match(accepted)?.[0] ?? '';
+  const dreams = index.match(automatic)?.[0] ?? '';
+  const lists = index.replace(findings, '').replace(dreams, '').match(posts);
+  if (lists?.length !== 1 || [dreams, findings].some(s => s && s.match(posts)?.length !== 1)) {
+    throw new Error('Expected one article list and distinct optional Dreaming sections');
   }
-  return { articles: lists[0], dreams };
+  return { articles: lists[0], dreams, findings };
 }
 
 // Canai's devblog template publishes escaped text, UTC instants and ticket filenames.

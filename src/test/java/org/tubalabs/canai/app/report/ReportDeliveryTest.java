@@ -451,21 +451,42 @@ class ReportDeliveryTest {
         Kind.LESSON);
     journal.append(post);
     journal.append(post);
+    final DreamPostDbo finding = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.UPDATE,
+        Kind.PRODUCT, Optional.of("Preserve <filters> across refreshes."));
+    journal.append(finding);
+    when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final ReportOutbox outbox = new ReportOutbox(boards, settings);
+    final List<DreamPublished> messages = new ArrayList<>();
     configure(false, true);
     service.deliver(BOARD);
-    assertThat(journal.posts()).containsExactly(post);
+    assertThat(journal.posts()).containsExactlyInAnyOrder(post, finding);
     verify(git, times(0)).publish(any(), any(), any(), any(), any());
     configure(true, true);
     doThrow(new IOException("Lost reply")).when(git).publish(any(), any(), any(), any(), any());
     assertThatThrownBy(() -> service.deliver(BOARD)).isInstanceOf(IOException.class);
+    outbox.drainDreams(BOARD, messages::add);
+    assertThat(messages).isEmpty();
     when(git.published(any(), any(), any(), any())).thenReturn(true);
     service.deliver(BOARD);
+    assertThatThrownBy(() -> outbox.drainDreams(BOARD, event -> {
+      throw new IOException("Queue unavailable");
+    })).isInstanceOf(IOException.class);
+    new ReportOutbox(boards, settings).drainDreams(BOARD, messages::add);
+    service.reset(BOARD);
+    service.deliver(BOARD);
+    outbox.drainDreams(BOARD, messages::add);
+    assertThat(messages).containsExactly(new DreamPublished(BOARD.id(), finding,
+        URL.resolve(finding.path())));
     verify(git).publish(any(), any(), eq(Target.STANDALONE), any(), any());
     assertThat(events).isEmpty();
     final Map<String, byte[]> files = renderer.index(List.of(), journal.posts());
     assertThat(html(files, "index.html")).contains("Dreaming", post.at().toString(),
         "Added a Lesson").doesNotContain("private", "No updates yet");
-    assertThat(html(files, "articles.json")).contains("Dreaming", "#dream-" + post.id());
+    assertThat(html(files, "articles.json")).contains(finding.path(), "#dream-" + post.id());
+    assertThat(html(files, "index.html")).contains("Dreaming · Accepted findings", finding.path());
+    assertThat(html(files, finding.path())).contains("Preserve &lt;filters&gt; across refreshes.",
+        "Product knowledge · Updated", "name=\"canai-revision\" content=\"1\"")
+        .doesNotContain("<filters>", post.id().toString());
   }
 
   @Test

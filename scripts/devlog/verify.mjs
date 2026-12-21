@@ -16,7 +16,8 @@ if (newest) {
 const changed = execFileSync('git', ['diff', '--name-only', commit + '^', commit, '--', 'devblog/'],
   { encoding: 'utf8' });
 for (const path of changed.split('\n')) {
-  if (/^devblog\/(?:20\d\d\/\d\d\/)?CA-\d{6}-[A-Z2-9]{6}\.html$/.test(path)) {
+  if (/^devblog\/dream-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/.test(path)
+      || /^devblog\/(?:20\d\d\/\d\d\/)?CA-\d{6}-[A-Z2-9]{6}\.html$/.test(path)) {
     paths.add(path);
     paths.add(path.slice('devblog/'.length));
   }

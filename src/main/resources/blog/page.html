@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="utf-8">
-  <meta th:if="${view == 'article'}" name="canai-revision" th:content="${revision}">
+  <meta th:if="${view == 'article' or view == 'finding'}" name="canai-revision" th:content="${revision}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title th:text="${title}"></title>
@@ -14,6 +14,18 @@
   <th:block th:if="${view == 'index'}">
     <h1>Development log</h1>
     <p>Follow each change from its first test through the final result.</p>
+    <details th:unless="${findings.isEmpty()}" open>
+      <summary>Dreaming · Accepted findings</summary>
+      <ol class="posts">
+        <li th:each="item : ${findings}">
+          <div class="meta">
+            <time th:datetime="${item.at}" th:text="${fmt.date(item.at)}"></time>
+            <strong th:text="${item.metadata()}"></strong>
+          </div>
+          <h2><a th:href="${item.path()}" th:text="${item.publicSummary.get()}"></a></h2>
+        </li>
+      </ol>
+    </details>
     <details th:unless="${dreams.isEmpty()}" open>
       <summary>Dreaming · Automatically approved changes</summary>
       <ol class="posts">
@@ -23,7 +35,7 @@
         </li>
       </ol>
     </details>
-    <p class="update" th:if="${index.isEmpty() and dreams.isEmpty()}">No updates yet. Check back for the first post.</p>
+    <p class="update" th:if="${index.isEmpty() and dreams.isEmpty() and findings.isEmpty()}">No updates yet. Check back for the first post.</p>
     <ol class="posts">
       <li th:each="post : ${index}">
         <div class="meta">
@@ -35,6 +47,14 @@
       </li>
     </ol>
   </th:block>
+  <article th:if="${view == 'finding'}">
+    <div class="meta">
+      <span>Accepted <time th:datetime="${finding.at}" th:text="${fmt.date(finding.at)}"></time></span>
+      <strong th:text="${finding.metadata()}"></strong>
+    </div>
+    <h1>Dreaming · Accepted finding</h1>
+    <p th:text="${finding.publicSummary.get()}"></p>
+  </article>
   <article th:if="${view == 'article'}">
     <div class="meta">
       <span>Published <time th:datetime="${article.published}" th:text="${fmt.date(article.published)}"></time></span>

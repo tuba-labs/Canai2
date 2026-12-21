@@ -225,21 +225,36 @@ class BoardSetupControllerTest {
     final MemoryService catalog = knowledge.forBoard(board);
     assertThat(catalog.listCategories()).isEmpty();
     final String path = "/r/" + board.id() + "/dreams";
-    mvc.perform(get(path)).andExpect(content().string(containsString("src/Filters.java")))
+    final MvcResult privatePage = mvc.perform(get(path))
+        .andExpect(content().string(containsString("src/Filters.java")))
         .andExpect(content().string(containsString("Start investigation")))
-        .andExpect(content().string(containsString("Needs review")));
+        .andExpect(content().string(containsString("Needs review"))).andReturn();
+    assertThat(privatePage.getResponse().getContentAsString()).doesNotContain("publicSummary");
     final DreamReviewDbo dependent = report.reviews().stream()
         .filter(row -> row.finding().kind() == Kind.PRODUCT).findFirst().orElseThrow();
     mvc.perform(post(path + "/" + dependent.run() + "/" + dependent.id()).session(session)
         .param("settingsToken", FormToken.forSession(session)).param("choice", "ACCEPT"))
         .andExpect(flash().attribute("runError", containsString("category")));
     assertThat(catalog.getMemories()).isEmpty();
+    mvc.perform(post(path + "/" + dependent.run() + "/" + dependent.id()).session(session)
+        .param("settingsToken", FormToken.forSession(session)).param("choice", "PUBLISH")
+        .param("publicSummary", "Disabled")).andExpect(flash().attributeExists("runError"));
+    Files.writeString(boards.sourceCheckoutDirectory(board).resolveSibling("blog-settings.yml"),
+        "repository: " + board.gitPath() + "\npublish: true\ndetails: false\n");
+    final String reviewPage = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
+    assertThat(reviewPage).contains("Accept privately", "Accept and publish", "Public summary");
     for (final DreamReviewDbo row : report.reviews()) {
       final String action = path + "/" + row.run() + "/" + row.id();
       mvc.perform(post(action).session(session)
           .param("settingsToken", FormToken.forSession(session))
-          .param("choice", "ACCEPT")).andExpect(redirectedUrl(path + "#review-" + row.id()));
+          .param("publicSummary", "Filters stay selected.")
+          .param("choice", row.equals(dependent) ? "PUBLISH" : "ACCEPT"))
+          .andExpect(redirectedUrl(path + "#review-" + row.id()));
     }
+    assertThat(reports.history(board).getFirst().reviews())
+        .filteredOn(row -> row.publicSummary().isPresent()).extracting(DreamReviewDbo::id)
+        .containsExactly(dependent.id());
+    mvc.perform(get(path)).andExpect(content().string(containsString("Filters stay selected.")));
     assertThat(catalog.listCategories()).containsExactly("Filters");
     assertThat(catalog.getMemories()).hasSize(1);
     assertThat(knowledge.lessonsForBoard(board).list()).hasSize(1);

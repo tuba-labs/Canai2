@@ -39,18 +39,32 @@ public final class BlogRenderer {
     context.setVariable("fmt", new BlogFormat());
     context.setVariable("index", articles);
     context.setVariable("root", "");
-    context.setVariable("dreams", dreams);
+    context.setVariable("dreams", dreams.stream()
+        .filter(p -> p.publicSummary().isEmpty()).toList());
+    context.setVariable("findings", dreams.stream()
+        .filter(p -> p.publicSummary().isPresent()).toList());
     final List<Map<String, String>> index = new ArrayList<>();
     articles.forEach(post -> index.add(Map.of("title", post.title(),
         "published", post.published().toInstant().toString(),
         "path", post.path(), "preview", post.preview())));
-    dreams.forEach(post -> index.add(Map.of("title", "Dreaming · " + post.description(),
-        "published", post.at().toString(), "path", "index.html#dream-" + post.id(),
-        "preview", "Automatically approved during knowledge maintenance.")));
+    for (final DreamPostDbo post : dreams) {
+      final String title = "Dreaming · " + post.publicSummary().orElseGet(post::description);
+      index.add(Map.of("title", title, "published", post.at().toString(), "path", post.path(),
+          "preview", post.publicSummary().isPresent() ? post.metadata()
+              : "Automatically approved during knowledge maintenance."));
+    }
     files.put("articles.json", JSON.writeValueAsBytes(index));
     files.put(".nojekyll", new byte[0]);
     files.put("blog.css", new ClassPathResource("blog/blog.css").getContentAsByteArray());
     files.put("index.html", page(context, "index", "Development log"));
+    context.setVariable("revision", 1);
+    for (final DreamPostDbo post : dreams) {
+      if (post.publicSummary().isPresent()) {
+        context.setVariable("finding", post);
+        final String title = "Dreaming · " + post.publicSummary().orElseThrow();
+        files.put(post.path(), page(context, "finding", title));
+      }
+    }
     return files;
   }
 

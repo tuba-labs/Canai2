@@ -5,19 +5,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.report.DreamPostDbo;
 import org.tubalabs.canai.app.report.ReportSnapshot;
 import org.tubalabs.canai.app.report.ReportSnapshot.Article;
 import org.tubalabs.canai.app.report.ReportSnapshot.Iteration;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.github.GitHubRepository;
@@ -57,7 +62,18 @@ class HomepageBuildIT {
     assertThat(root.resolve("new/index.html")).content()
         .containsSubsequence("Fourth", "Third", "Second").doesNotContain("Old post");
     final String article = publish(blog, 4, "Fixed <title>", "$& <script>" + "x".repeat(200));
+    final DreamPostDbo accepted = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.CREATE,
+        Kind.INSTRUCTIONS, Optional.of("A public finding"));
+    final DreamPostDbo automatic = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.UPDATE,
+        Kind.LESSON);
+    write(blog, renderer.index(catalog, List.of(accepted, automatic)));
     build(root, "second");
+    assertThat(root.resolve("second/index.html")).content().doesNotContain("A public finding");
+    assertThat(root.resolve("second/devblog/index.html")).content().contains(accepted.path(),
+        "dream-" + automatic.id());
+    assertThat(root.resolve("second/devblog/" + accepted.path())).content()
+        .contains("A public finding", "canai-revision", "../trail-guide.html");
+    assertThat(root.resolve("second/" + accepted.path())).content().contains("A public finding");
     assertThat(home).content().isEqualTo(custom);
     assertThat(root.resolve("second/index.html")).content()
         .contains("About Summit", "Trail guide", "devblog/" + article, "4 Dec 2026", "…")

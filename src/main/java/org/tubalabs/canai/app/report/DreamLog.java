@@ -11,7 +11,7 @@ import java.util.UUID;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
-/** Independent Development log stream. One immutable receipt per automatic decision. */
+/** One immutable receipt per public finding or automatic decision. */
 public final class DreamLog {
   private final RepositoryFiles files;
   private final Path directory;
@@ -27,11 +27,16 @@ public final class DreamLog {
     directory = root.resolve("dream-posts");
   }
 
+  public boolean enabled() {
+    return publish;
+  }
+
   public void append(DreamPostDbo post) throws IOException {
     final Path publicFile = directory.resolve(post.id() + ".yml");
     final Path localFile = directory.resolve("private").resolve(post.id() + ".yml");
     // A retry after a consent change must respect the first durable destination.
-    final Path path = files.regular(publicFile) || publish && !files.regular(localFile)
+    final Path path = files.regular(publicFile)
+        || (publish || post.publicSummary().isPresent()) && !files.regular(localFile)
         ? publicFile : localFile;
     if (!files.regular(path)) {
       files.writeText(path, new String(TicketYaml.bytes(post), StandardCharsets.UTF_8));

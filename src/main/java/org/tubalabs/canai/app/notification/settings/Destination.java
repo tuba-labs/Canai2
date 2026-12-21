@@ -48,7 +48,7 @@ public record Destination(UUID id, String name, String provider, boolean enabled
                               boolean resubmission, boolean withdrawal, boolean hookFailure,
                               boolean needsInput, boolean manualTest, boolean executionFailure,
                               boolean ticketClosed, boolean investigationAnswer,
-                              boolean boardProblem, Set<Excitement> levels) {
+                              boolean boardProblem, boolean dreamFinding, Set<Excitement> levels) {
     public Subscriptions {
       levels = levels == null ? Set.of(Excitement.values()) : Set.copyOf(levels);
     }
@@ -56,21 +56,23 @@ public record Destination(UUID id, String name, String provider, boolean enabled
     public Subscriptions(boolean publication, boolean approval, boolean rejection,
         boolean resubmission, boolean withdrawal, boolean hookFailure) {
       this(publication, approval, rejection, resubmission, withdrawal, hookFailure,
-          false, false, false, false, false, false, Set.of(Excitement.values()));
+          false, false, false, false, false, false, false, Set.of(Excitement.values()));
     }
 
     public boolean blogAnnouncements() {
-      return !levels.isEmpty() && (publication || approval || rejection || resubmission
-          || withdrawal);
+      return dreamFinding || !levels.isEmpty() && (publication || approval || rejection
+          || resubmission || withdrawal);
     }
 
     public boolean includes(Notification message) {
-      return includes(message.event()) && (message.article().isEmpty()
+      return includes(message.event()) && (message.event() == Event.DREAM_FINDING
+          || message.article().isEmpty()
           || levels.contains(message.post().map(BlogPost::excitement).orElse(Excitement.AVERAGE)));
     }
 
     public boolean includes(Event event) {
       return switch (event) {
+        case DREAM_FINDING -> dreamFinding;
         case PUBLICATION -> publication;
         case APPROVAL -> approval;
         case REJECTION -> rejection;

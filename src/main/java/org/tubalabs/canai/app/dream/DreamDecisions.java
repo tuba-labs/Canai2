@@ -12,12 +12,22 @@ import org.tubalabs.canai.board.memories.DreamCatalog;
 /** Persist intent before a catalog mutation and the result before emitting its receipt. */
 record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) {
   void decide(DreamReviewDbo review, boolean accept) throws IOException {
+    decide(review, accept, Optional.empty());
+  }
+
+  void decide(DreamReviewDbo review, boolean accept, Optional<String> summary) throws IOException {
     if (review.state() == State.REGRESSION && !accept) {
       journal.save(decide(review, State.DISMISSED));
     } else if (review.state() != State.PENDING) {
       throw new IllegalStateException("This finding is no longer awaiting a decision.");
     } else if (accept) {
-      apply(decide(review, State.APPROVING), false);
+      final Optional<String> wording = summary.map(String::strip);
+      if (wording.isPresent() && (!log.enabled() || wording.get().isBlank()
+          || wording.get().length() > 240 || wording.get().lines().count() != 1)) {
+        throw new IllegalArgumentException(
+            "Enable blog publishing and enter a public summary of 1–240 characters on one line.");
+      }
+      apply(decide(review, State.APPROVING).toBuilder().publicSummary(wording).build(), false);
     } else {
       journal.save(decide(review, State.REJECTED));
     }
@@ -51,7 +61,7 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
         recovery, journal.run(intent.run()).discovery().isPresent(), () -> journal.save(intent));
     if (!applied) {
       journal.save(intent.transition(State.STALE));
-    } else if (automatic) {
+    } else if (automatic || intent.publicSummary().isPresent()) {
       final DreamReviewDbo logging = intent.transition(State.LOGGING);
       journal.save(logging);
       log(logging);
@@ -63,8 +73,9 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
   private void log(DreamReviewDbo review) throws IOException {
     final DreamFinding item = review.finding();
     log.append(new DreamPostDbo(review.id(), review.decided().orElseThrow(), item.action(),
-        item.kind()));
-    journal.save(review.transition(State.AUTOMATIC));
+        item.kind(), review.publicSummary()));
+    journal.save(review.transition(review.publicSummary().isPresent()
+        ? State.ACCEPTED : State.AUTOMATIC));
   }
 
   private static DreamReviewDbo decide(DreamReviewDbo review, State state) {

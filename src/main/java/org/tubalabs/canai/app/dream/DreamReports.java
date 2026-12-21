@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
@@ -68,11 +69,16 @@ public final class DreamReports {
     }
   }
 
-  public void decide(BoardBaseDbo board, UUID run, UUID review, boolean accept) throws IOException {
+  public boolean publishing(BoardBaseDbo board) throws IOException {
+    return settings.boardOverrides(board).publishBlog();
+  }
+
+  public void decide(BoardBaseDbo board, UUID run, UUID review, boolean accept,
+      Optional<String> summary) throws IOException {
     synchronized (lock(board)) {
       final DreamJournal journal = new DreamJournal(directory(board));
       final DreamReviewDbo item = journal.review(run, review);
-      decisions(board, journal).decide(item, accept);
+      decisions(board, journal).decide(item, accept, summary);
     }
   }
 
@@ -112,8 +118,7 @@ public final class DreamReports {
 
   private DreamDecisions decisions(BoardBaseDbo board, DreamJournal journal) throws IOException {
     return new DreamDecisions(journal, new DreamCatalog(memories.forBoard(board),
-        memories.lessonsForBoard(board)), new DreamLog(directory(board),
-            settings.boardOverrides(board).publishBlog()));
+        memories.lessonsForBoard(board)), new DreamLog(directory(board), publishing(board)));
   }
 
   private Object lock(BoardBaseDbo board) {
