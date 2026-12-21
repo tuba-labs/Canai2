@@ -99,6 +99,59 @@
   margin-inline: .1%;
 }
 .dashboard .axis { display: flex; justify-content: space-between; margin-top: .5rem; }
+.dashboard #resources {
+  --peak-ink: color-mix(in srgb, var(--green) 50%, var(--paper));
+  color: var(--muted);
+}
+.dashboard #resources :is(h2, h3, strong) { margin: 0; color: var(--ink); }
+.dashboard #resource-plots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem 2rem;
+}
+.dashboard :is(.resource-heading, #resource-activity) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem 1.2rem;
+}
+.dashboard .resource-heading h3 { font-size: 1.05rem; }
+.dashboard .resource-heading span::before {
+  content: "";
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  background: var(--green);
+  margin-right: .35rem;
+}
+.dashboard .resource-heading .peak::before { background: var(--peak-ink); }
+.dashboard .resource-plot {
+  height: 6rem;
+  margin-top: .5rem;
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+}
+.dashboard .resource-plot span {
+  position: absolute;
+  height: 100%;
+  min-width: 1px;
+}
+.dashboard .resource-plot span::before, .dashboard .resource-plot span::after {
+  content: "";
+  position: absolute;
+  inset: auto 3% 0;
+  height: max(2px, var(--peak));
+  background: var(--peak-ink);
+}
+.dashboard .resource-plot span::after {
+  height: max(2px, var(--average));
+  background: var(--green);
+}
+.dashboard .resource-plot span:hover { outline: 1px solid var(--ink); }
+.dashboard #resource-activity:not(:empty) { margin-top: .65rem; gap: .3rem 2rem; }
+.dashboard #resources :is(.axis, p) { font-size: .9rem; flex-wrap: wrap; gap: .25rem; }
 .dashboard #heatmap {
   display: grid;
   min-width: 44rem;
@@ -153,7 +206,7 @@
 }
 @media (max-width: 72rem) {
   .dashboard dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .dashboard :is(form, #charts) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard :is(form, #charts, #resource-plots) { grid-template-columns: minmax(0, 1fr); }
   .dashboard .segments { max-height: none; }
 }
 @media (max-width: 45rem) {

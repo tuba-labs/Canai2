@@ -28,9 +28,13 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.tubalabs.canai.CanaiApplication;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.metrics.MachineUsage;
+import org.tubalabs.canai.app.metrics.MetricSample;
+import org.tubalabs.canai.app.metrics.history.ResourceHistory;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.UsageHistory;
@@ -53,6 +57,27 @@ class UiDemoApplicationTest {
   @DynamicPropertySource
   static void useDemoRuntime(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void machineHistoryUsesOnlyThePeriodAcrossBoards(@Autowired ResourceHistory history,
+      @Autowired MockMvc mvc) throws Exception {
+    final long minute = System.currentTimeMillis() / 60_000 * 60_000 - 3_600_000;
+    final MachineUsage machine = new MachineUsage(Optional.of(10), Optional.of(4.0),
+        Optional.of(20.0), Optional.of(8.0));
+    history.record(new MetricSample(minute, machine, Optional.empty(), 3,
+        new Occupancy(1, Optional.of(2), 2)));
+    for (final String board : List.of("ui-demo", "ui-demo-setup")) {
+      mvc.perform(get("/r/" + board + "/dashboard/snapshot").param("range", "custom")
+          .param("from", Long.toString(minute)).param("to", Long.toString(minute + 60_000))
+          .param("Harness", "absent"))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.resources.resolutionMs").value(60_000))
+          .andExpect(jsonPath("$.resources.totals.cpuPercent.average").value(40))
+          .andExpect(jsonPath("$.resources.points[0].readings.waiting.peak").value(2));
+    }
+    mvc.perform(get("/r/ui-demo/dashboard/snapshot").param("range", "1y"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.resources.resolutionMs").value(3_600_000))
+        .andExpect(jsonPath("$.resources.totals.running.peak").value(greaterThan(0.0)));
   }
 
   @Test

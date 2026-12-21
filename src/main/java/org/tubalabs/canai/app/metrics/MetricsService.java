@@ -32,11 +32,14 @@ public final class MetricsService {
     this(machine, activity, leases, Clock.systemUTC());
   }
 
-  void sample() {
+  MetricSample sample() {
     final MachineUsage usage = machine.read();
     final Occupancy occupancy = leases.occupancy();
     final long now = clock.millis();
-    append(new MetricSample(now, usage, activity.lastMinute(now), activity.running(), occupancy));
+    final MetricSample sample = new MetricSample(now, usage, activity.lastMinute(now),
+        activity.running(), occupancy);
+    append(sample);
+    return sample;
   }
 
   public synchronized void recordRequest(String ip) {
