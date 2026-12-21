@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 
 /** Local implementation checkout and publication of its reviewed ticket branch. */
 public interface GitTicketWorkspace {
@@ -18,6 +19,9 @@ public interface GitTicketWorkspace {
 
   /** Restore a missing local base only from the board's durable ticket pin. */
   void restoreBase(Path board, Path directory, String branch);
+
+  /** Check the prepared refs without touching edits, the index or unresolved conflicts. */
+  void verifyImplementation(Path board, Checkout checkout);
 
   /** Verify the exact checkout and any pending rework merge, without publishing it. */
   void verifyRepair(Path board, Checkout checkout);
@@ -58,6 +62,7 @@ public interface GitTicketWorkspace {
 
   String publish(Path board, Checkout checkout, String commitMessage);
 
+  @Builder(toBuilder = true)
   record Checkout(Path directory, String branch, String head, String base,
                   Optional<String> reworkTarget) {
     public Checkout(Path directory, String branch, String head, String base) {

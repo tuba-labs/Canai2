@@ -59,6 +59,7 @@ public record PreparationView(String group, String summary, List<Reading> readin
       case FETCH -> "Git fetch";
       case SYNC -> "Git synchronization";
       case WORKSPACE -> "Workspace";
+      case CHECKOUT -> "Git checkout checks";
       case SETUP -> "Setup hook";
       case CLASSIFICATION -> "Classification check and run";
       case PROMPT -> "Prompt and context";

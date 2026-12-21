@@ -28,6 +28,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 
 @Component
 @RequiredArgsConstructor
@@ -95,12 +96,20 @@ class TicketStepAttempts {
       TicketExecution.checkInterrupted();
     }
     final RenderedPrompt prompt;
-    final TicketPromptRequestDbo request;
     try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
       prompt = renderer.get();
-      request = execution.owned(() -> execution.store()
-          .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
     }
+    try {
+      invocation.beforeStart().run();
+    } catch (final GitCheckoutException e) {
+      if (Thread.currentThread().isInterrupted()) {
+        throw e;
+      }
+      log.warn("Could not verify the implementation checkout for {}", ticket.id(), e);
+      reject(execution, ticket, invocation, RepositoryStep.CHECKOUT_FAILED, e, prompt);
+      return Optional.empty();
+    }
+    final TicketPromptRequestDbo request = start(execution, ticket, invocation, prompt);
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,
         invocation.work());
     return validated(execution, request, attempt, () -> runner.run(execution, prompt, request,
@@ -110,12 +119,23 @@ class TicketStepAttempts {
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
       RepositoryStep step, RuntimeException cause) throws IOException {
     final RenderedPrompt prompt;
-    final TicketPromptRequestDbo request;
     try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
       prompt = render(execution, invocation);
-      request = execution.owned(() -> execution.store()
+    }
+    reject(execution, ticket, invocation, step, cause, prompt);
+  }
+
+  private static TicketPromptRequestDbo start(TicketExecution execution, TicketDbo ticket,
+      Invocation invocation, RenderedPrompt prompt) {
+    try (final Span ignored = execution.timer().measure(Phase.PROMPT)) {
+      return execution.owned(() -> execution.store()
           .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
     }
+  }
+
+  private static void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
+      RepositoryStep step, RuntimeException cause, RenderedPrompt prompt) {
+    final TicketPromptRequestDbo request = start(execution, ticket, invocation, prompt);
     final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request,
         ticket.ticketSubState().orElseThrow(), invocation.work());
     execution.preparation().record(execution, request, Optional.empty());
@@ -168,7 +188,11 @@ class TicketStepAttempts {
     });
   }
 
-  record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace) {
+  record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace,
+                    Runnable beforeStart) {
+    Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace) {
+      this(type, work, engine, workspace, () -> {});
+    }
   }
 
   record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics) {
