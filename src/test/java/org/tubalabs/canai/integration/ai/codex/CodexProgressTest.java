@@ -18,6 +18,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.WhipReaction;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 class CodexProgressTest {
@@ -107,6 +108,49 @@ class CodexProgressTest {
         new ActivityInterval(20, 30, AgentActivity.CODING, Source.REPORTED));
     report(timing, 31, "{\"progress\":56,\"activity\":\"coding\",\"status\":\"token=hidden\"}");
     assertThat(timing.current().orElseThrow().status()).isEmpty();
+  }
+
+  @Test
+  void eachPairedReportHasItsOwnIdentityEvenWhenTheWorkHasNotChanged() throws IOException {
+    final CodexTiming timing = new CodexTiming();
+    final String paired = """
+        {"progress":55,"activity":"coding","status":"Fixing the race","whip":"Shoes for the race!"}
+        """;
+    report(timing, 10, paired);
+    final WhipReaction first = timing.current().orElseThrow().whip().orElseThrow();
+    assertThat(first.text()).isEqualTo("Shoes for the race!");
+    assertThat(timing.current().orElseThrow().status()).contains("Fixing the race");
+    assertThat(timing.current().orElseThrow().whip()).contains(first);
+    report(timing, 20, paired);
+    final WhipReaction next = timing.current().orElseThrow().whip().orElseThrow();
+    assertThat(next.run()).isEqualTo(first.run());
+    assertThat(next.sequence()).isGreaterThan(first.sequence());
+    report(timing, 30, "{\"progress\":60}");
+    assertThat(timing.current().orElseThrow().whip()).isEmpty();
+    assertThat(progress.latest()).hasValue(60);
+    report(timing, 40, """
+        {"progress":65,"message":"Fixing the race","whip":"My shoes, sire!"}
+        """);
+    assertThat(timing.current().orElseThrow().status()).contains("Fixing the race");
+    assertThat(timing.current().orElseThrow().whip().orElseThrow().text())
+        .isEqualTo("My shoes, sire!");
+    assertThat(updates).isEmpty();
+  }
+
+  @Test
+  void ignoresMissingOrMalformedReactionsAndKeepsTheFactualReport() throws IOException {
+    final CodexTiming timing = new CodexTiming();
+    for (final String value : List.of("", ",\"whip\":{}", ",\"whip\":null", ",\"whip\":23",
+        ",\"whip\":\" \"", ",\"whip\":\"two\\nlines\"", ",\"whip\":\"" + "x".repeat(141) + "\"")) {
+      report(timing, 10, "{\"progress\":1,\"activity\":\"coding\",\"whip\":\"More ink!\"}");
+      report(timing, 20, """
+          {"progress":20,"activity":"coding","status":"Writing tests"%s}
+          """.formatted(value));
+      assertThat(progress.latest()).hasValue(20);
+      assertThat(timing.current().orElseThrow().status()).contains("Writing tests");
+      assertThat(timing.current().orElseThrow().whip()).isEmpty();
+    }
+    assertThat(updates).isEmpty();
   }
 
   private void report(CodexTiming timing, long time, String update) throws IOException {

@@ -10,12 +10,15 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.WhipReaction;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
-/** Board polling reads the latest numeric report. Editor messages go only to this run's caller. */
+/** Board polls read live ticket reports. Editor messages go only to this run's caller. */
 @RequiredArgsConstructor
 final class CodexProgress {
   private final Consumer<HarnessProgress> updates;
+  private final UUID run = UUID.randomUUID();
+  private long reactionSequence;
   private volatile OptionalInt latest = OptionalInt.empty();
   private Optional<UUID> thread = Optional.empty();
 
@@ -42,25 +45,35 @@ final class CodexProgress {
       return;
     }
     final JsonNode update = json.readTree(item.path("text").textValue());
-    if (update != null && update.has("activity")) {
+    if (update != null && (update.has("activity") || update.has("whip"))) {
       activity(update, timing, time);
-    } else {
-      message(update);
+    } else if (message(update) && update.size() == 1) {
+      timing.clearReaction();
     }
   }
 
   private void activity(JsonNode update, CodexTiming timing, long time) {
     final JsonNode value = update.path("progress");
-    if (!percent(value) || update.size() != (update.has("status") ? 3 : 2)) {
+    final boolean paired = !update.has("activity") && update.has("message") && update.has("whip");
+    final int fields = 2 + (update.has("status") ? 1 : 0) + (update.has("whip") ? 1 : 0);
+    if (!percent(value) || update.size() != (paired ? 3 : fields)) {
       return;
     }
-    final Optional<String> status = Optional.ofNullable(update.path("status").textValue())
-        .filter(text -> !text.isBlank() && text.length() <= 120
-            && text.matches("[\\p{L}\\p{N} ,.'’!?()–-]+"));
-    AgentActivity.parse(update.path("activity").textValue()).ifPresent(activity -> {
-      timing.report(activity, status, time);
+    final Optional<String> status = description(update.path(paired ? "message" : "status"), 120);
+    final Optional<WhipReaction> whip = description(update.path("whip"), 140)
+        .map(text -> new WhipReaction(run, ++reactionSequence, text));
+    final Optional<AgentActivity> reported = paired ? Optional.of(AgentActivity.OTHER)
+        : AgentActivity.parse(update.path("activity").textValue());
+    reported.ifPresent(activity -> {
+      timing.report(activity, status, whip, time);
       latest = OptionalInt.of(value.intValue());
     });
+  }
+
+  private static Optional<String> description(JsonNode field, int limit) {
+    return Optional.ofNullable(field.textValue())
+        .filter(text -> !text.isBlank() && text.length() <= limit
+            && text.matches("[\\p{L}\\p{N} ,.'’!?():;…–—-]+"));
   }
 
   private static boolean percent(JsonNode value) {

@@ -25,6 +25,7 @@ record BoardSettingsForm(
     String testingBranch,
     String deploymentBranch,
     RunningPlacement runningPlacement,
+    Boolean showWhip,
     RestartBehaviour restartBehaviour) {
   BoardSettingsForm {
     classificationEngine = Objects.requireNonNullElse(classificationEngine, EngineChoiceForm.EMPTY);
@@ -57,6 +58,7 @@ record BoardSettingsForm(
         values.testingBranch().orElse(""),
         values.deploymentBranch().orElse(""),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
+        values.showWhip(),
         values.restartBehaviour());
   }
 
@@ -85,6 +87,7 @@ record BoardSettingsForm(
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
+        .showWhip(!boardOverrides || !Boolean.FALSE.equals(showWhip))
         .restartBehaviour(boardOverrides ? restartBehaviour : RestartBehaviour.DRAIN_CURRENT)
         .build();
   }

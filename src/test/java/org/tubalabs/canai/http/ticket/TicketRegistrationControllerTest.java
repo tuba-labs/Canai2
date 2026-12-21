@@ -135,6 +135,7 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
+import org.tubalabs.canai.integration.ai.activity.WhipReaction;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
@@ -1183,10 +1184,13 @@ class TicketRegistrationControllerTest {
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     when(progress.forBoard("progress")).thenReturn(Map.of(ticket.id().value(),
         new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 55, null, STEP_START_MS, null,
-            new TicketProgress.Activity("Coding", STEP_START_MS + 10000, "Updating the view"))));
+            new TicketProgress.Activity("Coding", STEP_START_MS + 10000, "Updating the view",
+                new WhipReaction(UUID.randomUUID(), 1, "More ink for this view, my lord!")))));
     final String estimated = mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(estimated).contains("<span>Implementing</span>", "title=\"Estimated 55%\"",
+    assertThat(estimated).contains("data-whip-id=", "data-status=\"Updating the view\"",
+            "data-whip=\"More ink for this view, my lord!\"")
+        .contains("<span>Implementing</span>", "title=\"Estimated 55%\"",
             "Coding", "Updating the view", "data-activity-start-ms=\"" + (STEP_START_MS + 10000))
         .containsPattern("<progress [^>]*value=\"55\"")
         .containsPattern("<progress [^>]*data-step-start-ms=\"" + STEP_START_MS + "\"")
@@ -1195,6 +1199,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", containsString("no-store")))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").value(55))
+        .andExpect(content().string(not(containsString("More ink"))))
         .andExpect(jsonPath("$['" + ticket.id() + "'].startedAtMs").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").doesNotExist())
         .andExpect(jsonPath("$['" + ticket.id() + "'].step").value("IMPLEMENTATION"));
@@ -2677,8 +2682,10 @@ class TicketRegistrationControllerTest {
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     store.input().request(designing.id(), designing.version(), "Which regions?");
     when(workers.activeTickets("layout")).thenReturn(Set.of(running.id()));
+    final WhipReaction reaction = new WhipReaction(UUID.randomUUID(), 1, "A new quill, my lord!");
     when(progress.forBoard("layout")).thenReturn(Map.of(running.id().value(),
-        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0, null, STEP_START_MS)));
+        new TicketProgress.Estimate(PromptType.IMPLEMENTATION, 0, null, STEP_START_MS, null,
+            new TicketProgress.Activity("Coding", STEP_START_MS, "Updating layout", reaction))));
     final String stage = "data-stage=\"RUNNING\"";
     final String lanes = "class=\"lanes";
     final String todo = "data-stage=\"TODO\"";
@@ -2686,8 +2693,13 @@ class TicketRegistrationControllerTest {
     for (final RunningPlacement placement : RunningPlacement.values()) {
       settings.saveBoardSettings(board, BoardSettingsDbo.builder()
           .runningPlacement(Optional.of(placement)).build());
-      final String html = mvc.perform(get("/r/layout/")).andExpect(status().isOk())
-          .andReturn().getResponse().getContentAsString();
+      final MockHttpSession session = new MockHttpSession();
+      final MvcResult page = mvc.perform(get("/r/layout/").session(session))
+          .andExpect(status().isOk()).andReturn();
+      final String html = page.getResponse().getContentAsString();
+      assertThat(html).containsOnlyOnce("id=\"whip-toggle\"")
+          .contains("data-whip-run=\"" + reaction.run() + "\"", "data-whip-id=\"1\"",
+              "data-whip=\"A new quill, my lord!\"");
       assertThat(html).containsOnlyOnce(stage).containsOnlyOnce("Update layout")
           .containsOnlyOnce("id=\"running-tickets\"")
           .contains("<h2 id=\"running-title\">Running (1)</h2>")
@@ -2706,7 +2718,18 @@ class TicketRegistrationControllerTest {
         case SWIMLANE -> assertThat(html).containsSubsequence(stage, lanes, todo, manual);
       }
       assertThat(tickets.find(running.id())).contains(running);
+      final Object revision = page.getModelAndView().getModel().get("boardRevision");
+      mvc.perform(get("/r/layout/").session(session).header("X-Canai-Board-Revision", revision))
+          .andExpect(status().isNoContent());
+      settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+          .showWhip(false).build());
+      mvc.perform(get("/r/layout/").session(session).header("X-Canai-Board-Revision", revision))
+          .andExpect(status().isOk())
+          .andExpect(content().string(not(containsString("whip-toggle"))))
+          .andExpect(content().string(not(containsString("data-whip"))))
+          .andExpect(content().string(containsString("data-status=\"Updating layout\"")));
       mvc.perform(get("/r/unchanged/"))
+          .andExpect(content().string(containsString("id=\"whip-toggle\"")))
           .andExpect(content().string(containsString("Running (0)</h2>")))
           .andExpect(content().string(containsString("class=\"board-running\"")));
     }

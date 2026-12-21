@@ -23,6 +23,7 @@ public record BoardSettingsDbo(
     Optional<String> testingBranch,
     Optional<String> deploymentBranch,
     Optional<RunningPlacement> runningPlacement,
+    Boolean showWhip,
     RestartBehaviour restartBehaviour,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
@@ -33,6 +34,7 @@ public record BoardSettingsDbo(
     Optional<CacheLifetimesDbo> cacheSeconds,
     Optional<Integer> hookTimeoutSeconds) {
   public BoardSettingsDbo {
+    showWhip = Objects.requireNonNullElse(showWhip, true);
     aiTestsByDefault = Objects.requireNonNullElse(aiTestsByDefault, true);
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());
     readOnlyParallelism = Objects.requireNonNullElse(readOnlyParallelism, Optional.empty());

@@ -115,6 +115,7 @@ class BoardController {
       model.addAttribute("investigationError", true);
     }
     final Optional<BoardSettingsDbo> preferences = overview.settings();
+    model.addAttribute("showWhip", preferences.map(BoardSettingsDbo::showWhip).orElse(true));
     model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
         .orElse(RunningPlacement.SWIMLANE));
     model.addAttribute("testingBranch", preferences.flatMap(BoardSettingsDbo::testingBranch)

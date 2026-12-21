@@ -42,6 +42,23 @@ Estimated total running time 5m 0s
 Expected completion 12:07`);
 });
 
+test("the current factual status stays with the step times across polls", () => {
+  const bar = progress(50);
+  bar.dataset.status = "Fixing the queue";
+  const board = { querySelectorAll: () => [bar] };
+  updateProgressTitles(board, start + minute);
+  assert.equal(bar.title, `Estimated 50%
+Fixing the queue
+Started 12:00
+Running for 1m 0s
+Estimated total running time 2m 0s
+Expected completion 12:02`);
+  bar.dataset.status = "Checking the fix";
+  updateProgressTitles(board, start + 2 * minute);
+  assert.match(bar.title, /Checking the fix/);
+  assert.doesNotMatch(bar.title, /Fixing the queue/);
+});
+
 test("Running shows time estimates only once progress exceeds 1%", () => {
   const bar = progress(1);
   const board = { querySelectorAll: () => [bar] };
