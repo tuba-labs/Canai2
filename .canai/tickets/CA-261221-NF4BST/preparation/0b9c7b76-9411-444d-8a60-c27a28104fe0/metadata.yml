@@ -1,0 +1,13 @@
+ticketId: "CA-261221-NF4BST"
+id: "0b9c7b76-9411-444d-8a60-c27a28104fe0"
+timing:
+  started: "2026-12-21T21:35:22.931853100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    INVOCATION: 2195
+    MODEL_REQUEST: 3590
+    PROMPT: 74
+    LAUNCH: 13
+    FIRST_INVOCATION: 2195
+    STARTUP: 1395

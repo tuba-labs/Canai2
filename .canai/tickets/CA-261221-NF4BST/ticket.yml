@@ -1,9 +1,9 @@
 id: "CA-261221-NF4BST"
-version: 2
+version: 4
 title: "Board layout should be in apperaance"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "MICRO_IMPLEMENTATION"
+substate: "IMPLEMENTING"
 suggestedDesignEngine:
   harness: "codex"
   mode:
