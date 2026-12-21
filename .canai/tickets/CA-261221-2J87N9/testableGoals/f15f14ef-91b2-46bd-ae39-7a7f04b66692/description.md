@@ -1,0 +1,1 @@
+Local and managed implementation agents have effective permission to refresh testing, integrate, commit and initiate testing publication, including during resume, retry and correction.

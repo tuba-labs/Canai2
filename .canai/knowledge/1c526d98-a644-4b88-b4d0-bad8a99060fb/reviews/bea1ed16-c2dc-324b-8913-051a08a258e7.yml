@@ -1,0 +1,20 @@
+id: "bea1ed16-c2dc-324b-8913-051a08a258e7"
+sequence: 36
+ticket: "CA-261220-3HGS6A"
+proposal: !<create>
+  filename: "fbdf5f63-2f42-3b3f-98c9-7c86ec4f2e72.md"
+  categories:
+  - "workflow"
+  content: "Equivalent category names can fragment the context available to agents.\
+    \ Manual discovery and Dreaming may suggest consolidation, but every merge requires\
+    \ human approval, including when other automated changes are allowed. Let reviewers\
+    \ choose the surviving name and resolve conflicting instructions. Retired names\
+    \ remain aliases for existing and future references. Suppress rejected pairs in\
+    \ either direction until their relevant knowledge, instructions, aliases or ticket\
+    \ usage changes. Preserve historical exchanges and saved knowledge revisions."
+origin:
+  ticketId: "CA-261220-3HGS6A"
+  exchange: "1c526d98-a644-4b88-b4d0-bad8a99060fb"
+  source: "4631e71d92f6cb664691dd098a613d05096636a8"
+summary: "Keep category consolidation under explicit human review."
+entryId: "3e160ec3-b08f-321d-bed2-a8c36aa456f7"

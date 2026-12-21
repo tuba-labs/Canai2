@@ -1,0 +1,14 @@
+entryId: "af859d6b-51bc-384b-a108-7e2540cffa65"
+summary: "Include category aliases when validating cached board cards."
+content: "An approved category alias can change a ticket's displayed selections without\
+  \ changing its core or child revision. Pin the alias mapping with each display generation\
+  \ and include it in board-card cache validity. Test a populated cache across a merge,\
+  \ verify unchanged ticket revisions, then read the original pinned display again\
+  \ to confirm that it still shows the earlier selections."
+categories:
+- "caching"
+origin:
+  ticketId: "CA-261220-3HGS6A"
+  exchange: "1c526d98-a644-4b88-b4d0-bad8a99060fb"
+  source: "4631e71d92f6cb664691dd098a613d05096636a8"
+revision: "1c526d98-a644-4b88-b4d0-bad8a99060fb"
