@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -27,8 +28,8 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 class TicketWorkers {
   private final BoardTicketWorkflow workflow;
   private final RestartAdmission admission;
-  // Covers actual worker lifetimes, including canceled tasks still unwinding.
-  private int admitted;
+  private long completions;
+  private volatile RestartQueue restart;
   private boolean exclusive;
   private final UUID instance = UUID.randomUUID();
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -50,7 +51,7 @@ class TicketWorkers {
   }
 
   synchronized boolean idle() {
-    return admitted == 0;
+    return running.isEmpty();
   }
 
   int activeCount() {
@@ -62,8 +63,7 @@ class TicketWorkers {
   }
 
   void renewLeases() {
-    running.values().removeIf(active -> active.future().isDone());
-    for (final Active active : running.values()) {
+    for (final Active active : List.copyOf(running.values())) {
       try {
         active.execution().store().leases().heartbeat(active.execution().lease());
       } catch (final TicketOptimisticLockingException e) {
@@ -76,12 +76,17 @@ class TicketWorkers {
     }
   }
 
-  synchronized boolean start(TicketWorkCandidate candidate) {
+  boolean start(TicketWorkCandidate candidate) {
+    return start(candidate, Optional.empty());
+  }
+
+  synchronized boolean start(TicketWorkCandidate candidate, Optional<RestartQueue> queue) {
     final boolean maintenance = candidate.ticket().maintenance().isPresent();
-    if (exclusive || maintenance && admitted > 0) {
+    if (exclusive || maintenance && !running.isEmpty()) {
       return false;
     }
-    final Optional<Permit> reservation = admission.worker();
+    final Optional<Permit> reservation = queue.isPresent()
+        ? admission.queuedWorker() : admission.worker();
     if (reservation.isEmpty()) {
       return false;
     }
@@ -102,12 +107,14 @@ class TicketWorkers {
       // Cancellation can mark a Future done before run starts or while it is still unwinding.
       executor.execute(() -> {
         try (permit) {
-          task.run();
-        } finally {
-          finished();
+          try {
+            task.run();
+          } finally {
+            finished(candidate.key());
+          }
         }
       });
-      admitted++;
+      queue.ifPresent(work -> work.started(candidate));
       exclusive = maintenance;
       submitted = true;
       running.put(candidate.key(), new Active(execution, task));
@@ -122,22 +129,66 @@ class TicketWorkers {
     }
   }
 
-  private synchronized void finished() {
-    admitted--;
+  private synchronized void finished(Key key) {
+    running.remove(key);
     exclusive = false;
+    completions++;
+    notifyAll();
+  }
+
+  synchronized RestartQueue beginPreparation() {
+    restart = new RestartQueue(admission.beginPreparation());
+    return restart;
+  }
+
+  void endPreparation() {
+    restart = null;
+  }
+
+  synchronized boolean participating(RestartQueue queue) {
+    return running.keySet().stream().anyMatch(key -> queue.includes(key.boardId()))
+        || queue.hasQueue();
+  }
+
+  synchronized long completions() {
+    return completions;
+  }
+
+  /** A worker may have finished during the scan, including the last worker in a full pool. */
+  synchronized boolean awaitChange(long before) throws InterruptedException {
+    if (before == completions && !running.isEmpty()) {
+      wait(1000);
+    }
+    return before != completions || !running.isEmpty();
   }
 
   private void perform(TicketExecution execution, TicketWorkCandidate candidate) {
     try {
       workflow.run(execution, candidate.ticket());
       if (!Thread.currentThread().isInterrupted()) {
-        execution.store().leases().release(execution.lease());
+        release(execution, candidate);
       }
     } catch (final IOException | RuntimeException e) {
       if (!Thread.currentThread().isInterrupted()) {
         log.warn("Ticket work stopped for {} on {}", execution.id(), candidate.board().id(), e);
       }
     }
+  }
+
+  /** Capture and release under one lock so a simultaneous cutoff cannot miss a continuation. */
+  private void release(TicketExecution execution, TicketWorkCandidate candidate) {
+    execution.store().readConsistently(execution.id(), () -> {
+      final RestartQueue queue = restart;
+      try {
+        if (queue != null) {
+          execution.store().leases().check(execution.lease());
+          queue.completed(candidate);
+        }
+      } finally {
+        execution.store().leases().release(execution.lease());
+      }
+      return null;
+    });
   }
 
   synchronized void beginDrain() {

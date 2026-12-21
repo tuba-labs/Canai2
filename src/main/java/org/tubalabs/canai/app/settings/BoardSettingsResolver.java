@@ -119,6 +119,7 @@ class BoardSettingsResolver {
         .testingBranch(overrides.testingBranch())
         .deploymentBranch(overrides.deploymentBranch())
         .runningPlacement(overrides.runningPlacement())
+        .restartBehaviour(overrides.restartBehaviour())
         .markReadyByDefault(overrides.markReadyByDefault())
         .skipDesignByDefault(overrides.skipDesignByDefault())
         .publishBlog(overrides.publishBlog())

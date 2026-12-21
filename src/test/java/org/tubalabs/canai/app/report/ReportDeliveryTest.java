@@ -38,6 +38,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -354,6 +356,59 @@ class ReportDeliveryTest {
 
   private String html(Map<String, byte[]> site, String path) {
     return new String(site.get(path), StandardCharsets.UTF_8);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void publishesDuringPreparationAndPersistsTheReceiptBeforeHandover(boolean drainAll)
+      throws Exception {
+    ticket = submit(ticket, "New filters");
+    final BoardBaseService boards = registry();
+    final CountDownLatch publishing = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final ReportPublisher publisher = mock(ReportPublisher.class);
+    when(publisher.publish(eq(BOARD), any())).thenAnswer(call -> {
+      publishing.countDown();
+      release.await(10, TimeUnit.SECONDS);
+      return URL;
+    });
+    final BlogPublishing blog = new BlogPublishing(boards, settings,
+        new ReportDelivery(tickets, settings, new ReportAssembler(prompts), publisher,
+            event -> events.add((ReportPublished) event), admission));
+    final VideoDelivery videos = mock(VideoDelivery.class);
+    final ReportSchedule schedule = new ReportSchedule(boards, blog, videos, admission);
+    admission.beginPreparation();
+    if (drainAll) {
+      admission.drainQueue();
+    }
+    final FutureTask<Void> seal = new FutureTask<>(() -> {
+      admission.seal();
+      return null;
+    });
+    try {
+      schedule.publish();
+      assertThat(publishing.await(5, TimeUnit.SECONDS)).isTrue();
+      admission.awaitPrepared();
+      admission.request();
+      final Thread waiter = Thread.startVirtualThread(seal);
+      await().until(() -> seal.isDone() || waiter.getState() == Thread.State.WAITING);
+      assertThat(seal.isDone()).isFalse();
+      schedule.publish();
+    } finally {
+      release.countDown();
+    }
+    seal.get(5, TimeUnit.SECONDS);
+    verifyNoInteractions(videos);
+    verify(boards).list();
+    final ReportJournal journal = new ReportJournal(store.checkout(), BOARD);
+    assertThat(journal.attempt()).isEmpty();
+    assertThat(journal.published()).hasSize(1);
+    final ReportDelivery replacement = new ReportDelivery(tickets, settings,
+        new ReportAssembler(prompts), new BlogDestination(), event ->
+            events.add((ReportPublished) event), new RestartAdmission());
+    replacement.deliver(BOARD);
+    assertThat(events).hasSize(1);
+    assertThat(posts).isEmpty();
   }
 
   @Test

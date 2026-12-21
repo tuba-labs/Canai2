@@ -23,6 +23,7 @@ public record BoardSettingsDbo(
     Optional<String> testingBranch,
     Optional<String> deploymentBranch,
     Optional<RunningPlacement> runningPlacement,
+    RestartBehaviour restartBehaviour,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean publishBlog,
@@ -51,6 +52,7 @@ public record BoardSettingsDbo(
     testingBranch = Objects.requireNonNullElse(testingBranch, Optional.empty());
     deploymentBranch = Objects.requireNonNullElse(deploymentBranch, Optional.empty());
     runningPlacement = Objects.requireNonNullElse(runningPlacement, Optional.empty());
+    restartBehaviour = Objects.requireNonNullElse(restartBehaviour, RestartBehaviour.DRAIN_CURRENT);
     recoveryTimeoutSeconds = Objects.requireNonNullElse(recoveryTimeoutSeconds, Optional.empty());
     cacheSeconds = Objects.requireNonNullElse(cacheSeconds, Optional.empty());
     cacheSeconds.ifPresent(CacheLifetimesDbo::validate);

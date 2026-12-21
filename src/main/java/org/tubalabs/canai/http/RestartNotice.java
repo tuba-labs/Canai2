@@ -21,6 +21,10 @@ record RestartNotice(Status status, String heading, String detail) {
   }
 
   private static RestartNotice waiting(Status status) {
+    if (status.drainingQueue()) {
+      return new RestartNotice(status, "Restart pending",
+          "Draining queued work on boards set to Drain all work. " + reason(status));
+    }
     final String heading = status.paused() && status.phase() == Phase.NORMAL
         ? "Ticket work paused" : "Restart pending";
     final String waiting = status.workers() == 0 ? ""

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.restart;
 
 import jakarta.annotation.PostConstruct;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -21,6 +22,8 @@ public final class RestartAdmission {
   private int workers;
   private int background;
   private int reconciliations;
+  private Set<Permit> pending = Set.of();
+  private boolean drainingQueue;
   private int readers;
 
   @PostConstruct
@@ -30,26 +33,45 @@ public final class RestartAdmission {
   }
 
   /** Wait for work already underway without making later form submissions wait for Git. */
-  public synchronized void prepare() throws InterruptedException {
+  public void prepare() throws InterruptedException {
+    beginPreparation();
+    awaitPrepared();
+  }
+
+  public synchronized Instant beginPreparation() {
     if (gate != Gate.OPEN) {
       throw new IllegalStateException("Only an active instance can prepare for handover.");
     }
     gate = Gate.PREPARING;
-    final Set<Permit> pending = Set.copyOf(writes);
+    pending = Set.copyOf(writes);
+    return Instant.now();
+  }
+
+  public synchronized void drainQueue() {
+    drainingQueue = gate == Gate.PREPARING && !work.paused();
+  }
+
+  public synchronized void awaitPrepared() throws InterruptedException {
+    drainingQueue = false;
     while (workers > 0 || background > 0 || !operations.isEmpty()
         || pending.stream().anyMatch(writes::contains)) {
       wait();
     }
+    pending = Set.of();
   }
 
   public synchronized void request() {
-    if (gate == Gate.OPEN || gate == Gate.PREPARING) {
+    if (gate == Gate.PREPARING) {
+      gate = Gate.HANDOVER;
+    } else if (gate == Gate.OPEN) {
       gate = Gate.REQUESTED;
     }
     notifyAll();
   }
 
   synchronized void open() {
+    pending = Set.of();
+    drainingQueue = false;
     gate = Gate.OPEN;
     notifyAll();
   }
@@ -109,7 +131,15 @@ public final class RestartAdmission {
   }
 
   public synchronized Optional<Permit> worker() {
-    if (!acceptingWork()) {
+    return reserveWorker(acceptingWork());
+  }
+
+  public synchronized Optional<Permit> queuedWorker() {
+    return reserveWorker(gate == Gate.PREPARING && drainingQueue && !work.paused());
+  }
+
+  private Optional<Permit> reserveWorker(boolean allowed) {
+    if (!allowed) {
       return Optional.empty();
     }
     workers++;
@@ -137,10 +167,16 @@ public final class RestartAdmission {
   public synchronized Status status() {
     return new Status(instance, phase(), workers, Map.copyOf(operations),
         acceptingWork(), work.paused(), work.paused() ? work.reason() : "",
-        !work.paused() || work.enableOnStart());
+        !work.paused() || work.enableOnStart(), drainingQueue && !work.paused());
   }
 
   private Phase phase() {
+    if (gate == Gate.HANDOVER) {
+      return Phase.RESTARTING;
+    }
+    if (gate == Gate.PREPARING && drainingQueue && !work.paused()) {
+      return Phase.TICKETS;
+    }
     if (gate == Gate.OPEN || gate == Gate.PREPARING && workers == 0 && operations.isEmpty()) {
       return Phase.NORMAL;
     }
@@ -151,8 +187,8 @@ public final class RestartAdmission {
   }
 
   public synchronized void awaitIdle() throws InterruptedException {
-    while (phase() != Phase.RESTARTING || !writes.isEmpty() || background > 0
-        || reconciliations > 0) {
+    while (phase() != Phase.RESTARTING || workers > 0 || !operations.isEmpty()
+        || !writes.isEmpty() || background > 0 || reconciliations > 0) {
       wait();
     }
   }
@@ -167,7 +203,7 @@ public final class RestartAdmission {
   }
 
   private enum Gate {
-    SEALED, OPEN, PREPARING, REQUESTED, SWITCHING, RETIRED
+    SEALED, OPEN, PREPARING, REQUESTED, HANDOVER, SWITCHING, RETIRED
   }
 
   public final class Permit implements AutoCloseable {
@@ -200,6 +236,6 @@ public final class RestartAdmission {
 
   public record Status(UUID instance, Phase phase, int workers,
                        Map<Operation, Integer> operations, boolean acceptingWork,
-                       boolean paused, String reason, boolean resumesOnStart) {
+                       boolean paused, String reason, boolean resumesOnStart, boolean drainingQueue) {
   }
 }

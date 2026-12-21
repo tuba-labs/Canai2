@@ -22,6 +22,34 @@ class RestartAdmissionTest {
   private final RestartAdmission admission = new RestartAdmission();
 
   @Test
+  void managedHandoverClosesNewOperationsEvenIfAnInteractiveRequestIsStillRunning()
+      throws Exception {
+    admission.beginPreparation();
+    admission.drainQueue();
+    assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
+    assertThat(admission.status().drainingQueue()).isTrue();
+    assertThat(admission.worker()).isEmpty();
+    assertThat(admission.background()).isEmpty();
+    admission.queuedWorker().orElseThrow().close();
+    final Permit delivery = admission.reconciliation().orElseThrow();
+    admission.awaitPrepared();
+    assertThat(admission.queuedWorker()).isEmpty();
+    final Permit interactive = admission.interactive(Operation.ADVICE);
+    admission.request();
+    assertThat(admission.reconciliation()).isEmpty();
+    assertThat(admission.write()).isEmpty();
+    assertThatThrownBy(() -> admission.interactive(Operation.ADVICE))
+        .isInstanceOf(RestartPendingException.class);
+    interactive.close();
+    delivery.close();
+    admission.seal();
+    admission.open();
+    assertThat(admission.status().drainingQueue()).isFalse();
+    admission.worker().orElseThrow().close();
+    admission.reconciliation().orElseThrow().close();
+  }
+
+  @Test
   void preparesWithWritesOpenThenWaitsForTheFinalRequestAndLazyReads() throws Exception {
     final Permit worker = admission.worker().orElseThrow();
     final Permit synchronization = admission.background().orElseThrow();

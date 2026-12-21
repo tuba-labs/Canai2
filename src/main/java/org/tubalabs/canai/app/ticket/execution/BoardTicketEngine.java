@@ -82,29 +82,65 @@ class BoardTicketEngine implements TicketWorkerActivity {
     }
     try (final Permit permit = reservation.orElseThrow()) {
       workers.renewLeases();
-      if (workers.draining() || !admission.acceptingWork()) {
-        dreams.ifPresent(DreamWorker::yieldToTickets);
-        return;
-      }
-      final BoardSettingsDbo app = settings.loadScheduling();
-      final int slots = app.writeParallelism().orElseThrow() - workers.activeCount();
-      if (slots <= 0 || !startup.ready()) {
-        return;
-      }
-      final Instant now = Instant.now();
-      final List<TicketWorkCandidate> candidates = queue.scan(app, now, workers::isActive);
-      if (candidates.isEmpty() && workers.idle()) {
-        dreams.ifPresent(worker -> worker.idle(now));
-      } else {
-        dreams.ifPresent(DreamWorker::yieldToTickets);
-        schedule(candidates, slots);
-      }
+      scheduleAvailable(Optional.empty());
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not schedule ticket work", e);
     }
   }
 
-  private void schedule(List<TicketWorkCandidate> candidates, int slots) {
+  /** The launcher drives this pass. Scheduled polls keep heartbeats alive during preparation. */
+  void prepare() throws InterruptedException {
+    final RestartQueue restart = workers.beginPreparation();
+    try {
+      dreams.ifPresent(DreamWorker::yieldToTickets);
+      if (!admission.workSettings().paused()) {
+        queue.capture(restart, settings.loadScheduling());
+        if (workers.participating(restart)) {
+          admission.drainQueue();
+          drain(restart);
+        }
+      }
+    } catch (final IOException | RuntimeException failure) {
+      log.warn("Could not schedule remaining restart work", failure);
+    } finally {
+      workers.endPreparation();
+    }
+    admission.awaitPrepared();
+  }
+
+  private void drain(RestartQueue restart) throws IOException, InterruptedException {
+    while (!workers.draining() && !admission.workSettings().paused()
+        && workers.participating(restart)) {
+      final long before = workers.completions();
+      scheduleAvailable(Optional.of(restart));
+      if (!restart.rescan() && !workers.awaitChange(before)) {
+        return;
+      }
+    }
+  }
+
+  private synchronized void scheduleAvailable(Optional<RestartQueue> restart) throws IOException {
+    if (workers.draining() || restart.isEmpty() && !admission.acceptingWork()) {
+      dreams.ifPresent(DreamWorker::yieldToTickets);
+      return;
+    }
+    final BoardSettingsDbo app = settings.loadScheduling();
+    final int slots = app.writeParallelism().orElseThrow() - workers.activeCount();
+    if (slots <= 0 || !startup.ready()) {
+      return;
+    }
+    final Instant now = Instant.now();
+    final List<TicketWorkCandidate> candidates = queue.scan(app, now, workers::isActive, restart);
+    if (restart.isEmpty() && candidates.isEmpty() && workers.idle()) {
+      dreams.ifPresent(worker -> worker.idle(now));
+    } else {
+      dreams.ifPresent(DreamWorker::yieldToTickets);
+      schedule(candidates, slots, restart);
+    }
+  }
+
+  private void schedule(List<TicketWorkCandidate> candidates, int slots,
+      Optional<RestartQueue> restart) {
     final List<TicketWorkCandidate> waiting = new ArrayList<>(candidates);
     while (slots > 0 && !waiting.isEmpty()) {
       final TicketWorkCandidate candidate =
@@ -114,7 +150,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
         return;
       }
       waiting.remove(candidate);
-      if (workers.start(candidate)) {
+      if (workers.start(candidate, restart)) {
         slots--;
         if (TicketWorkOrder.rotatesAcrossBoards(candidate)) {
           afterBoard = candidate.board().id();

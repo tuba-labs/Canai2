@@ -24,6 +24,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -44,6 +45,25 @@ class BoardSettingsManagerTest {
     boards = registrations(runtime);
     boards.prepareBoardsDirectory();
     settings = createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+  }
+
+  @Test
+  void restartBehaviourIsLocalToTheBoardAndDefaultsForLegacyAndNewBoards() throws IOException {
+    final BoardBaseDbo first = board("first");
+    final BoardBaseDbo other = board("other");
+    final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, "testingBranch: test\n");
+    assertThat(settings.boardOverrides(first).restartBehaviour())
+        .isEqualTo(RestartBehaviour.DRAIN_CURRENT);
+    settings.saveBoardSettings(first, settings.boardOverrides(first).toBuilder()
+        .restartBehaviour(RestartBehaviour.DRAIN_ALL).build());
+    final BoardSettingsManager reopened =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(reopened.loadEffectiveSettings(first).restartBehaviour())
+        .isEqualTo(RestartBehaviour.DRAIN_ALL);
+    assertThat(reopened.loadEffectiveSettings(other).restartBehaviour())
+        .isEqualTo(RestartBehaviour.DRAIN_CURRENT);
   }
 
   @Test
