@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="canai-revision" content="1">
+  <meta name="canai-revision" content="2">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
   <title>Introduce AI Dreaming for scheduled knowledge maintenance and learning across tickets</title>
@@ -12,10 +12,11 @@
 <nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
 <main>
   
+  
   <article>
     <div class="meta">
       <span>Published <time datetime="2026-12-21T03:26:13.274Z">21 Dec 2026 · 03:26 UTC</time></span>
-      <strong class="TESTING">In testing</strong>
+      <strong class="APPROVED">Approved</strong>
     </div>
     <h1>Introduce AI Dreaming for scheduled knowledge maintenance and learning across tickets</h1>
     <div class="meta">
@@ -94,6 +95,63 @@
           <li>
             <span>Existing ticket-driven Product knowledge reviews, automatic Lesson publication and ticket scheduling continue to operate normally when Dreaming is disabled.</span>
             <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details><details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T22:57:08.164050400Z">21 Dec 2026 · 22:57 UTC</time>
+          <strong class="APPROVED">Approved</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Board settings provide persistent Dreaming controls with a configurable time window and an Auto-approve dream changes flag that defaults to false on new and existing boards.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Dreaming starts only during the configured window when tickets are idle. Incoming ticket work takes priority, and multiple dreams cannot overlap on the same board.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>After an initial baseline, subsequent dreams process changes since the last successful checkpoint and prioritise overdue entries without repeatedly analysing unchanged history.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A dream identifies outdated, duplicate and contradictory knowledge, presenting proposed corrections, consolidations or removals with supporting evidence.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Repeated mistakes and human corrections across several completed tickets can produce a new reusable Lesson or Product knowledge proposal even when individual tickets supplied no such proposal.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When automatic approval is disabled, dream proposals leave the active catalog unchanged until accepted. A proposed Product knowledge removal can be explicitly accepted or rejected by a human.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>When automatic approval is enabled, eligible dream changes are applied automatically and identified as automatically approved in history. Protected changes remain available for manual review.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A conflict between approved product behaviour and current code is reported as a possible regression without silently removing or rewriting the approved requirement.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Every automatically applied change appears in the Development log with its time, action and rationale. Disabling public publishing preserves local history and prevents external publication.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>An intervening manual edit prevents a stale dream proposal from overwriting or removing the newer entry. Removed or consolidated entries remain recoverable.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>A failed or interrupted dream can resume without skipping unprocessed evidence, duplicating proposals, applying changes twice or duplicating Development log entries.</span>
+            <strong class="PASSED">Passed</strong>
+          </li>
+          <li>
+            <span>Existing ticket-driven Product knowledge reviews, automatic Lesson publication and ticket scheduling continue to operate normally when Dreaming is disabled.</span>
+            <strong class="PASSED">Passed</strong>
           </li>
         </ul>
         
