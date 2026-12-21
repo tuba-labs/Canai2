@@ -13,7 +13,7 @@ record InvestigationStores(InvestigationStore ordinary, InvestigationStore local
     if (ordinary.exists(item.id()) || local.exists(item.id())) {
       throw new InvestigationConflict("This investigation already exists. Reload to continue.");
     }
-    final InvestigationStore store = item.yolo() ? local : ordinary;
+    final InvestigationStore store = item.privateChat() ? local : ordinary;
     store.start(item, message);
   }
 }

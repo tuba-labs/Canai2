@@ -1340,7 +1340,8 @@ class TicketRegistrationControllerTest {
     final String releaseLink = "href=\"/r/snapshot/tickets/" + id + "\"";
     assertThat(boardHtml).containsOnlyOnce(releaseLink)
         .doesNotContain("href=\"/r/snapshot/tickets/release-candidate/new\"")
-        .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*<h2><a "
+        .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*"
+            + "<details class=\"ticket-menu\"[^>]*>[\\s\\S]*?</details>\\s*<h2><a "
             + Pattern.quote(releaseLink));
     when(workers.activeTickets("snapshot")).thenReturn(Set.of(id));
     mvc.perform(get("/r/snapshot/"))
@@ -2968,7 +2969,9 @@ class TicketRegistrationControllerTest {
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<h2[^>]*>Needs input \\(1\\)</h2>\\s*<ul class=\"ticket-list\">\\s*"
             + "<li class=\"ticket-card\"[^>]*data-tone=\"waiting\"[^>]*>\\s*"
-            + "<header class=\"ticket-card-header\">\\s*<h3><a " + Pattern.quote(ticketLink));
+            + "<header class=\"ticket-card-header\">\\s*"
+            + "<details class=\"ticket-menu\"[^>]*>[\\s\\S]*?</details>\\s*<h3><a "
+            + Pattern.quote(ticketLink));
     final MvcResult page = mvc.perform(get(ticketPath)).andExpect(status().isOk())
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))
         .andExpect(content().string(containsString("Save answer")))

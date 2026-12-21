@@ -77,6 +77,9 @@ final class InvestigationMessages {
       final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, message.kind(),
           item.created(), message.initialEngine());
       files.save(staging.resolve("investigation.yml"), item);
+      if (message.ticket().isPresent()) {
+        files.writeText(staging.resolve("ticket.md"), message.ticket().get().text());
+      }
       stage(staging.resolve("messages").resolve(turn.id().toString()), turn, message, chat);
       Files.move(staging, destination);
     } finally {

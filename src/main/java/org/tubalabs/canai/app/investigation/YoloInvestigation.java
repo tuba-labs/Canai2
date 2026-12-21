@@ -84,7 +84,7 @@ class YoloInvestigation {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
     final boolean plan = turn.kind() == Kind.PLAN;
-    if (!store.yolo() || !chat.header().yolo() || !permit.exchange.equals(latest.attempt().id())
+    if (!store.local() || !chat.header().yolo() || !permit.exchange.equals(latest.attempt().id())
         || !permit.consumed.compareAndSet(false, true) || !plan && turn.kind() != Kind.EXECUTE) {
       throw new InvestigationConflict("Invalid YOLO attempt.");
     }

@@ -96,6 +96,20 @@
     <path class="select-none" d="m11 7 6 6m0-6-6 6"/>
   </svg>
 </button>
+<details th:fragment="ticketMenu(ticket)" class="ticket-menu" th:id="|menu-${ticket.id.value}|">
+  <summary class="lane-icon" title="Ticket actions" th:id="|actions-${ticket.id.value}|"
+           th:attr="aria-label=|Actions for ${ticket.id.value}|">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M3 5h18M3 12h18M3 19h18"/>
+    </svg>
+  </summary>
+  <form class="ticket-options" method="post" th:action="@{/r/{id}/investigations(id=${board.id})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <button type="submit" th:id="|investigate-${ticket.id.value}|" name="ticket"
+            th:value="${ticket.id.value}">Investigate this ticket</button>
+  </form>
+</details>
 <ul class="ticket-list" th:fragment="ticketList(tickets, stage)" th:unless="${#lists.isEmpty(tickets)}">
   <th:block th:each="ticket : ${tickets}" th:with="reuse=${reuseCards.contains(ticket.id)}">
   <li th:if="${reuse}" th:attr="data-reuse-card=${ticket.id.value}"></li>
@@ -121,6 +135,7 @@
                data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},
                data-response-version=${manual ? ticket.responseVersion : null}">
     <header class="ticket-card-header">
+      <details th:replace="~{fragments/tickets :: ticketMenu(${ticket})}"></details>
       <span class="ticket-card-type" role="img" th:unless="${type == 'IMPLEMENTATION'}"
             th:with="label=${ {'MICRO_IMPLEMENTATION':'Micro implementation',
                               'MAINTENANCE':'Maintenance', 'YOLO':'YOLO', 'DREAMING':'Dreaming',

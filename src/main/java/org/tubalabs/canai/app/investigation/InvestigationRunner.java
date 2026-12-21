@@ -65,7 +65,7 @@ public class InvestigationRunner {
   }
 
   public boolean canCompact(Conversation chat) {
-    return !chat.header().yolo() && !chat.header().archived()
+    return !chat.header().privateChat() && !chat.header().archived()
         && chat.latest().filter(turn -> turn.attempt().status() == Status.RUNNING).isEmpty()
         // Compaction would replace the failed interview turn as the retry target.
         && chat.interview().filter(item -> !item.ready() && item.questions().isEmpty()).isEmpty()
@@ -146,8 +146,9 @@ public class InvestigationRunner {
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
           InvestigationContext.message(chat));
       final InvestigationPrompt prompt = InvestigationPrompt.render(prompts.forBoard(board),
-          input, chat, harness.supportsBoardMcp());
-      rendered = prompt.rendered();
+          input, chat, !store.local() && harness.supportsBoardMcp());
+      rendered = thread.isPresent() ? prompt.rendered()
+          : prompt.withTicket(store.ticketContext(chat.header()));
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
@@ -156,11 +157,17 @@ public class InvestigationRunner {
             : "Investigating " + branch + "…"));
     final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
-        thread, fork ? Optional.empty() : Optional.of(updates.responseText()));
-    final HarnessResult result = runs.converse(board, harness,
-        request.toBuilder().timer(Optional.of(updates.timer())).build(), updates.discard(),
-        started, rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
-            choice, rendered.type().name(), chat.categories()));
+        thread, fork ? Optional.empty() : Optional.of(updates.responseText()))
+        .toBuilder().timer(Optional.of(updates.timer())).build();
+    final HarnessResult result;
+    if (store.local()) {
+      final HarnessRun run = runs.privateInvestigation(board, request, () -> harness.start(request));
+      result = runs.awaitConversation(harness, run, updates.discard(), started);
+    } else {
+      result = runs.converse(board, harness, request, updates.discard(), started,
+          rendered.contextRevision(), Attempt.interactive(board.id(), latest.attempt().id(),
+              choice, rendered.type().name(), chat.categories()));
+    }
     store.exchanges().record(turn, result);
     final PromptReply reply = rendered.validateReply(result.response());
     if (reply instanceof PromptReply.Proposals proposals) {

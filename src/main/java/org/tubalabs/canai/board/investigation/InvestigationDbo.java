@@ -6,20 +6,30 @@ import java.util.UUID;
 import lombok.Builder;
 import lombok.NonNull;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketId;
 
 @Builder(toBuilder = true)
 public record InvestigationDbo(@NonNull UUID id, @NonNull String title, boolean archived,
                                boolean yolo,
                                @NonNull Instant created, @NonNull Instant modified,
-                               Optional<UUID> endedInterview) {
+                               Optional<UUID> endedInterview,
+                               Optional<TicketId> sourceTicket, boolean privateTicket) {
   public InvestigationDbo(UUID id, String title, boolean archived, Instant created,
       Instant modified) {
-    this(id, title, archived, false, created, modified, Optional.empty());
+    this(id, title, archived, false, created, modified, Optional.empty(), Optional.empty(), false);
   }
 
   public InvestigationDbo {
     TicketFields.title(title);
+    sourceTicket = sourceTicket == null ? Optional.empty() : sourceTicket;
+    if (privateTicket && sourceTicket.isEmpty() || yolo && sourceTicket.isPresent()) {
+      throw new IllegalArgumentException("Invalid investigation ticket reference.");
+    }
     endedInterview = endedInterview == null ? Optional.empty() : endedInterview;
+  }
+
+  public boolean privateChat() {
+    return yolo || privateTicket;
   }
 
   public static InvestigationDbo draft(UUID id) {
