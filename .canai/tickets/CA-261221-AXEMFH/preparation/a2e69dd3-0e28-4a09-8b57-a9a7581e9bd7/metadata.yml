@@ -1,0 +1,11 @@
+ticketId: "CA-261221-AXEMFH"
+id: "a2e69dd3-0e28-4a09-8b57-a9a7581e9bd7"
+timing:
+  started: "2026-12-21T20:22:27.291860900Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "RESUMED"
+  milliseconds:
+    LAUNCH: 17
+    INVOCATION: 5923
+    FIRST_INVOCATION: 5923
+    PROMPT: 134
