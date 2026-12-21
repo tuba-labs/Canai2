@@ -235,6 +235,11 @@ the article, which may still be deploying.
 
 ### Record safely
 
+Canai asks agents to use the app's dark theme for screenshots and video during
+implementation and testing, including media reused on the blog. Use an isolated
+session so your saved theme stays unchanged. If the app has no dark theme,
+capture its usual appearance.
+
 For a public demonstration, reuse verification in an isolated application
 window or a browser canvas with synthetic data. Never capture the desktop,
 microphone, tokens, real accounts or private material. Skip the recording
