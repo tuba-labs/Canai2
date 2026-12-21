@@ -1,0 +1,14 @@
+ticketId: "CA-261221-LJJMG2"
+id: "9ff6cced-7b59-3ab6-a6d8-b2c9262c0317"
+source: "02dbb9dd357215d03a062032917fc9b76fe73505"
+inputs:
+  sourceBranch: "canai/CA-261221-LJJMG2"
+  source: "02dbb9dd357215d03a062032917fc9b76fe73505"
+  targetBranch: "test"
+  target: "5d33c129b64afce0c8f61a2e8d908f00d4b97dc3"
+verified: "5d659148b6464ea1cc9f9bbd86433ff4028d3748"
+knowledgeExchange: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+reportExchange: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+implementation:
+  exchange: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+  source: "02dbb9dd357215d03a062032917fc9b76fe73505"

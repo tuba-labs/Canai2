@@ -1,0 +1,10 @@
+ticketId: "CA-261221-GFC78S"
+id: "aca37c28-1b73-418f-9e24-29f508131d77"
+iteration: 1
+stage: "MERGE"
+exchange: "db6edd5d-4971-4321-b3a1-7b190da29b5b"
+interval:
+  startMs: 4870
+  endMs: 26201
+  activity: "RESEARCHING"
+  source: "REPORTED"

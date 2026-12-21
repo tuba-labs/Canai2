@@ -1,0 +1,10 @@
+ticketId: "CA-261221-GFC78S"
+id: "db6edd5d-4971-4321-b3a1-7b190da29b5b"
+type: "MERGE"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MEDIUM"
+timestamp: "2026-12-21T09:36:54.4113348Z"
+contextRevision: "f96a7b5c459fe869ebdf76a1cf2a5ac60a3e4f48"

@@ -1,0 +1,1 @@
+Clearing a cache field restores its default. Zero, negative, fractional and overflowing values produce visible validation errors without changing saved settings.

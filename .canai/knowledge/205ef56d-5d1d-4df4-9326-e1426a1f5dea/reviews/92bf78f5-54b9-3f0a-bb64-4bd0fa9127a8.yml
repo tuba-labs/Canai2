@@ -9,6 +9,23 @@ proposal: !<create>
     \ start and elapsed times. Show estimated total duration and completion time only\
     \ when step progress exceeds 1% and remains below 100%, with positive elapsed\
     \ time. Infrequent early progress updates make forecasts at 1% unreliable."
+publication:
+  revision: ""
+  result:
+    memoryId: "81b26b61-f3f6-358d-a3f1-fc9779be32ad.md"
+    isFact: false
+    category:
+    - "Board layout"
+    memorySummary: "Delay Running time forecasts until progress exceeds 1%"
+    memory: "Running progress tooltips retain the reported percentage and available\
+      \ start and elapsed times. Show estimated total duration and completion time\
+      \ only when step progress exceeds 1% and remains below 100%, with positive elapsed\
+      \ time. Infrequent early progress updates make forecasts at 1% unreliable."
+    entryId: "50e57f8f-c2c6-357c-a5ed-22944cc58987"
+    title: "Delay Running time forecasts until progress exceeds 1%"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:51:11.012772200Z"
 origin:
   ticketId: "CA-261220-XRXJFR"
   exchange: "205ef56d-5d1d-4df4-9326-e1426a1f5dea"

@@ -1,0 +1,16 @@
+entryId: "f333ccaa-0d44-3293-a304-b0598e6ba505"
+summary: "Validate article files and Dreaming fragment links independently in website\
+  \ builds."
+content: "BlogRenderer can emit two lists sharing the posts class. Dreaming catalog\
+  \ paths identify index.html#dream-<uuid> anchors, while article paths identify files.\
+  \ Exercise the actual rendered mixed index with a newer Dreaming entry, verify unique\
+  \ catalog coverage for both kinds, and test the standalone homepage renderer against\
+  \ the resulting website. Include duplicate builds, owner edits between sections\
+  \ and corrections to older articles."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-TDAT88"
+  exchange: "34e7a9cb-6757-43b2-9e8e-f5b043db0dcc"
+  source: "c72d583190041e97c0713017b78dff875f93d33b"
+revision: "34e7a9cb-6757-43b2-9e8e-f5b043db0dcc"

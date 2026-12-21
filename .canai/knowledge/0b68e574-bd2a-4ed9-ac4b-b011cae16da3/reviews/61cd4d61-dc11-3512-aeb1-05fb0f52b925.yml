@@ -9,6 +9,23 @@ proposal: !<create>
     \ of the AI tests setting. Include the relevant evidence, attempted repairs and\
     \ available recovery options. Only a human may revise requirements, submit a decision,\
     \ approve tests or resume work."
+publication:
+  revision: ""
+  result:
+    memoryId: "3d30b87f-3ce0-3f3a-ab08-7985fe106a26.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Offer read-only Ask AI advice for every Needs input decision."
+    memory: "Every Needs input decision offers contextual Ask AI advice independently\
+      \ of the AI tests setting. Include the relevant evidence, attempted repairs\
+      \ and available recovery options. Only a human may revise requirements, submit\
+      \ a decision, approve tests or resume work."
+    entryId: "7b356042-db0a-349e-8f54-cd1fe42bcf18"
+    title: "Offer read-only Ask AI advice for every Needs input decision."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:56:39.183073600Z"
 origin:
   ticketId: "CA-261221-C7RYYH"
   exchange: "0b68e574-bd2a-4ed9-ac4b-b011cae16da3"

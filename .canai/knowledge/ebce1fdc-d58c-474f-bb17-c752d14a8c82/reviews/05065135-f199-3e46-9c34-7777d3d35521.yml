@@ -12,6 +12,28 @@ proposal: !<create>
     \ cannot be established, preserve the workspace and block competing work until\
     \ reconciliation confirms the outcome or that the original process has stopped.\
     \ This prevents duplicate agent charges and conflicting workspace changes."
+publication:
+  revision: ""
+  result:
+    memoryId: "69974efd-e1b5-38ab-bb77-de9cd74c7617.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Preserve managed ticket executions across application deployment\
+      \ and reconcile uncertain runs before retrying."
+    memory: "Ordinary managed Canai deployments must preserve active ticket executions,\
+      \ their original deadlines, scheduling capacity and resource queue positions.\
+      \ The replacement owner reconnects to existing exchanges and records retained\
+      \ results once. Interactive operations finish before handover. If execution\
+      \ status cannot be established, preserve the workspace and block competing work\
+      \ until reconciliation confirms the outcome or that the original process has\
+      \ stopped. This prevents duplicate agent charges and conflicting workspace changes."
+    entryId: "d342549f-fbb7-3c53-8ffe-bf5b0cf6e3be"
+    title: "Preserve managed ticket executions across application deployment and reconcile\
+      \ uncertain runs before retrying."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:55:31.729069400Z"
 origin:
   ticketId: "CA-261220-UEM68T"
   exchange: "ebce1fdc-d58c-474f-bb17-c752d14a8c82"

@@ -1,0 +1,136 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Blocking questions
+When returning needs_input, prepare one ordered round within the current workflow invocation.
+Make each question independently understandable and answerable. In each question's Markdown
+text, explain the decision needed, why it matters and the relevant context. Where applicable,
+present meaningful alternatives with their trade-offs. Recommend an option and briefly explain
+the reasoning when the available evidence supports that choice. If the decision depends on an
+unknown user preference, explain that dependency and how it affects the alternatives without
+asserting an unsupported recommendation.
+Include recommendations in the question text and leave the final decision to the user.
+Do not populate or submit answers on the user's behalf.
+Return the questions in the existing questions array and end the invocation.
+
+## Live progress
+Report when work begins, whenever activity changes (even at the same percentage), and
+about once per minute during long runs when able. Send one intermediate JSON object like
+`{"progress":55,"activity":"coding","status":"Updating the ticket view"}`.
+Use your estimated completion for this step (integer 0–99). Choose one activity from
+researching, planning, coding, running_tests, diagnosing_failures, resolving_conflicts,
+reviewing_changes, writing_documentation or other. Status is optional, plain text, one line,
+at most 120 characters. Use public wording. Omit sensitive details, paths, commands and output.
+Skip identical updates. Never wait or call tools just to report. Keep estimates out of the final reply.
+
+## Resource leases
+Decide which operations are CPU or memory intensive. Do lightweight work without a lease.
+Before each intensive operation, such as compiling, running a full test suite or launching an
+application, call Canai `acquire_resource_lease(reason)` with a short, non-sensitive reason.
+Wait for an explicit `granted: true` and `leaseId` before starting. Never proceed without a grant.
+
+Use a direct MCP call when available. While waiting, suspend progress reports and make no
+unrelated calls. Do not poll. In Code Mode use a dedicated cell starting with
+`// @exec: {"yield_time_ms": 3600000}` and await the call. If it yields, wait on the same
+cell with the same long yield. Retry acquisition only once after a transport interruption.
+The harness deadline still applies. On timeout, denial or unavailable tools, report the blocker.
+
+Resume normal reporting on grant. In a finally block or equivalent cleanup, call
+`release_resource_lease(leaseId)` immediately after the operation stops, including on failure.
+Wait for background processes to exit before releasing. Keep lease details out of ticket history.
+
+First run `git fetch --no-tags --no-auto-maintenance --no-write-fetch-head origin`. Canai refreshes this read-only origin before each attempt. Verify the remote-tracking ref below equals operation.targetRef. Fail on fetch error or inconsistent refs. Never pull, switch branches, push or tag. Canai verifies and publishes.
+
+Complete the prepared non-fast-forward merge of branchName into testing. Never target deploymentBranch. For a pending merge, verify HEAD equals targetRef and MERGE_HEAD equals sourceRef. Resolve only conflicted files using the design and interview answers. Preserve existing testing changes.
+
+Use operation.implementationVerification as evidence from the recorded implementation exchange. Keep it separate from merge progress in operation.progress. Reassess previous check results against the current sourceRef, targetRef and conflict resolutions on every attempt. Compare targetRef with the merge base of sourceRef and targetRef. Only reuse successful checks whose revision and scope cover the final content. Account for edits after each check.
+
+Follow repository merge instructions and explicit user requests.
+- For a clean merge with unchanged testing inputs, reuse successful implementation checks without rerunning them. If evidence is missing, incomplete or inapplicable, run focused checks for the uncovered behavior.
+- When testing has advanced, inspect intervening changes even if Git reports no conflicts. Run focused checks for actual interactions. Compile combined Java changes and run relevant tests.
+- After conflict resolution, run focused unit tests and affected automated integration scenarios appropriate to the resolution.
+- For presentation-only changes requiring verification, check the affected views and interactions in a browser.
+- Run the full suite only on explicit user request or for a specific broad interaction risk introduced by intervening changes or conflict resolution. For that exception, explain the risk and why focused checks are insufficient before running the suite. Give a short, non-sensitive explanation when requesting the resource lease and include the rationale in the handoff. Missing evidence, an advanced target or unrelated CSS changes alone never justify the full suite. Full verification remains mandatory for release candidates.
+- Skip manual integration tests unless explicitly requested by the user.
+
+In summary (or progress for an incomplete merge), list reused evidence and why it applies, newly executed checks and their results, and remaining verification gaps. State explicitly when any list is empty.
+
+Finish one merge commit with parents targetRef then sourceRef. Report its full HEAD in commits. If already complete, verify both parents and content first. If Git writes are restricted, leave resolved files for Canai and return commits=[].
+If the combined code fails to build and fixing it requires edits outside Git's conflicted files, return build_conflict. Name the conflicting changes and affected files in reason. Summarize the checks and necessary implementation changes in progress. Use failed for tool and environment errors. Use needs_input for blocking decisions.
+
+## Final reply (merge-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","oneOf":[{"type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"build_conflict"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}},{"type":"object","additionalProperties":false,"required":["outcome","summary","commits"],"properties":{"outcome":{"const":"merged"},"summary":{"type":"string","pattern":"\\S"},"commits":{"type":"array","items":{"type":"string","pattern":"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},"uniqueItems":true}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","questions","progress"],"properties":{"outcome":{"const":"needs_input"},"questions":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true,"minItems":1},"progress":{"type":"string"}}},{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["outcome","reason","progress"],"properties":{"outcome":{"const":"failed"},"reason":{"type":"string","pattern":"\\S"},"progress":{"type":"string"}}}]}
+
+testingRef: `refs/remotes/origin/test`
+deploymentBranch: `deploy`
+id: "CA-261221-GFC78S"
+title: "Consolidate ticket statistics into a single hierarchical table"
+description: "Consolidate ticket statistics into a single hierarchical table\r\nBackground\r\nThe current ticket report contains several overlapping sections (Agent activity, Ticket time, Timing log and Agent time). These repeat information, use different accounting methods and make it difficult to understand where time and money are spent.\r\n\r\nReplace these sections with a single consolidated statistics table.\r\nProposed layout\r\nTicket statistics\r\nElapsed: 1h 30m · Active: 1h 20m · Estimated cost: $5.63 · Status: In progress\r\nActivity\tTime\tShare\tInput\tCached\tOutput\tCost\r\nWaiting in To do\t5s\t<1%\t—\t—\t—\t—\r\n▸ Classification\t3s\t<1%\t5,744\t0\t15\t$0.01\r\n▸ Iteration 1\t54m\t60%\t120k\t1.2M\t18k\t$3.41\r\nHuman input\t10m\t11%\t—\t—\t—\t—\r\n▾ Iteration 2\t25m\t28%\t80k\t800k\t12k\t$2.21\r\n▸ Investigation\t5m\t6%\t20k\t200k\t3k\t$0.55\r\n▾ Implementation\t18m\t20%\t55k\t550k\t8k\t$1.51\r\nResearching\t2m\t2%\t10k\t100k\t1k\t$0.22\r\nPlanning\t1m\t1%\t5k\t50k\t1k\t$0.15\r\nCoding\t5m\t6%\t30k\t300k\t5k\t$0.93\r\nRunning tests\t9m\t10%\t—\t—\t—\t—\r\nReviewing changes\t1m\t1%\t10k\t100k\t1k\t$0.21\r\n▸ Review\t2m\t2%\t5k\t50k\t1k\t$0.15\r\nMerge queue\t30s\t<1%\t—\t—\t—\t—\r\nMerge execution\t22s\t<1%\t—\t—\t—\t—\r\nTotal\t1h 30m\t100%\t205.7k\t2M\t30k\t$5.63\r\nIllustrative data.\r\nRequirements\r\nHierarchy\r\n- Present activities in chronological order where applicable.\r\n- Support expandable and collapsible rows.\r\n- Group runs by iteration and stage.\r\n- Group agent activities under their respective runs.\r\n- Hide the iteration level when there is only one iteration.\r\n- Hide redundant hierarchy levels that provide no additional information.\r\n- Expand the current iteration by default.\r\n- Preserve expansion state during automatic refreshes.\r\nTime accounting\r\n- Every second of ticket elapsed time must be accounted for exactly once.\r\n- Parent rows aggregate their children without double counting.\r\n- All percentages use total ticket elapsed time as their denominator.\r\n- Preserve existing activity detection and measured test duration precedence.\r\n- Separate resource waits from agent activity.\r\n- Account for workflow overhead and otherwise unattributed time.\r\n- Maintain the distinction between elapsed time and active time in the summary.\r\nInclude the following activities when applicable:\r\n- Waiting in To do\r\n- Worker queue\r\n- Classification\r\n- Investigation\r\n- Implementation\r\n- Review\r\n- Resource wait\r\n- Human input\r\n- Manual testing\r\n- Paused\r\n- Merge queue\r\n- Merge execution\r\n- Workflow overhead\r\nPreserve existing agent activity categories:\r\n- Researching\r\n- Planning\r\n- Coding\r\n- Running tests\r\n- Diagnosing failures\r\n- Reviewing changes\r\n- Other or unreported\r\nToken usage and cost\r\n- Display uncached input, cached input, output tokens and estimated cost in separate columns.\r\n- Aggregate token usage and cost through the hierarchy.\r\n- Investigate whether incremental token usage from the configured harnesses can be attributed to individual agent activities.\r\n- Implement activity-level attribution where reliable data is available.\r\n- Otherwise, display usage and cost at the lowest reliably supported hierarchy level.\r\n- Never distribute token usage or cost proportionally to elapsed time.\r\n- Preserve existing pricing calculations and saved rates.\r\n- Calculate totals using unrounded values.\r\nDistinguish between different types of missing data:\r\nDisplay\tMeaning\r\n—\tNot applicable\r\n…\tPending data\r\nN/A\tData unavailable\r\n0\tMeasured zero\r\n$1.23+\tPartial total\r\nProvide a tooltip explaining partial totals and identifying missing runs.\r\nPresentation\r\n- Hide zero-duration activities without token usage or cost.\r\n- Right-align numeric columns.\r\n- Use consistent duration formatting.\r\n- Display positive percentages below 1% as <1%.\r\n- Use subtle horizontal background bars in the Share column.\r\n- Visually distinguish parent rows and totals.\r\n- Abbreviate large token counts using k and M, with exact values available on hover.\r\n- Move accounting explanations into tooltips.\r\n- Display running operations with a spinner and continuously updated duration.\r\n- Avoid displaying \"No response\" for operations that are still running.\r\n- Ensure copied table content remains readable.\r\nTechnical diagnostics\r\nPreserve existing technical execution measurements in a separate, collapsed Execution details section accessible from the relevant run.\r\n- Model response time\r\n- Test command execution time\r\n- Other command execution time\r\n- Unattributed time\r\n- Timing data availability\r\nThese measurements overlap with agent activities and must not contribute additional time to the main table.\r\nRemove redundant sections\r\nRemove the existing standalone sections replaced by the consolidated table:\r\n- Agent activity\r\n- Per-stage duplicate activity tables\r\n- Ticket time\r\n- Timing log\r\n- Agent time\r\n- Separate token usage tables\r\n- Breakdown by run\r\nPreserve all meaningful information through the new hierarchy, summary, tooltips or execution details."
+type: "IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261221-GFC78S"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "MAX"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "HIGH"
+categories: []
+testableGoals:
+- "A single table provides an overview of ticket time, token consumption and estimated cost."
+- "A ticket with one implementation run has no redundant grouping or duplicated statistics."
+- "Multiple iterations, stages and runs can be expanded individually."
+- "Leaf durations sum to total elapsed time, subject to display rounding."
+- "Token and cost totals match existing calculations."
+- "In-progress tickets display meaningful live statistics."
+- "Missing data is distinguishable from measured zero."
+- "Historical tickets remain supported without requiring migration."
+- "Existing technical diagnostics remain accessible."
+- "Automated tests cover aggregation, overlapping measurements, missing usage data, multiple iterations and in-progress tickets."
+- "Automatic refreshes preserve expansion state."
+attachments: []
+status: "RUNNING"
+ticketSubState: "MERGING"
+productKnowledge:
+  facts: []
+  references: []
+lessons:
+  references: []
+designDocument: null
+interviewRounds: []
+comments: []
+createdAgo: "32 minutes"
+lastEditedAgo: "4 seconds"
+
+operation:
+  progress: null
+  sourceRef: "fe361ecfa9fe184626b5684f6df34a8b7a9f1e7b"
+  targetRef: "22c69a4b54baa3442d9b7049b18b622e6d01ef86"
+  mergedCommits: []
+  conflicts: []
+  reason: null
+  boardCheckout: null
+  implementationVerification:
+    exchange: "9059908a-a5b7-496c-a96b-d2c66d85abde"
+    sourceRef: "fe361ecfa9fe184626b5684f6df34a8b7a9f1e7b"
+    summary: |-
+      Consolidated ticket statistics into one expandable table with chronological workflow intervals, iteration and stage grouping, live durations, saved-rate pricing, partial totals and collapsed execution diagnostics. Historical tickets require no migration.
+
+      Elapsed time runs from creation through completion or now. Overlapping measurements are clipped to available ticket time. Codex incremental counters lack reliable activity boundaries, so usage and cost remain at run level. No proportional allocation.
+
+      Verification passed on final production content:
+      - .\mvnw.cmd -Pautomated-integration '-Dtest=TicketRegistrationControllerTest,UiDemoApplicationTest' test — 59 passed. Removed temporary fixture export afterward and reran TicketRegistrationControllerTest#showsChronologicalStatisticsAcrossStages — passed.
+      - .\mvnw.cmd '-Dtest=TicketStatisticsTest,WorkflowSummaryTest,TicketTimeLogTest,TicketActivityTest,TicketProgressTest,TicketCostEstimatorTest,ArchitectureTest' test checkstyle:check — 20 passed, zero violations.
+      - node --test src/test/js/ticket-statistics.test.mjs src/test/js/ticket-history.test.mjs — 5 passed.
+      - Headless Chrome with rendered fixture — expansion, diagnostics, automatic refresh, live duration, narrow layout, exact token tooltips, pricing and table text selection passed.
+      - git diff --check — passed. Branch and pinned HEAD confirmed before editing and after verification.
+
+      Earlier wrapper access, compilation, obsolete demo assertion and import-order failures resolved. Full verify and manual integrations skipped because focused checks cover the affected presentation and aggregation. Browser verification used fixture data. Human acceptance remains separate. Changes left for Canai to commit.
+

@@ -1,0 +1,2 @@
+Saved and cleared a ticket lifetime in Chrome. Submitted 0, -1, 1.5 and 9999999999 through the caching controller.
+Observed: Clearing restored 3600. Each invalid submission returned a validation error on Caching and left persisted values intact.

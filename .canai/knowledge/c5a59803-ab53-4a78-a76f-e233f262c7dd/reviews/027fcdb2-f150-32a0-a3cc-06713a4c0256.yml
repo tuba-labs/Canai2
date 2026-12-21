@@ -12,6 +12,27 @@ proposal: !<create>
     \ review. Routine article publication updates the generated blog and requests\
     \ a website build without reinstalling editable homepage sources. This separation\
     \ protects owner customizations and supports independent website builds."
+publication:
+  revision: ""
+  result:
+    memoryId: "9e0a42a5-6778-3878-9788-3b3f2c52f96e.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep homepage replacement separate from routine development blog\
+      \ publishing."
+    memory: "Enabling integrated publishing must leave existing website sources and\
+      \ the standalone branch intact. Safe creation preserves existing installations.\
+      \ Replacement requires explicit review of the repository, default branch, affected\
+      \ files and live-site consequences. A changed branch revision invalidates that\
+      \ review. Routine article publication updates the generated blog and requests\
+      \ a website build without reinstalling editable homepage sources. This separation\
+      \ protects owner customizations and supports independent website builds."
+    entryId: "f77cd602-5a7f-3112-ad34-79d7b51616eb"
+    title: "Keep homepage replacement separate from routine development blog publishing."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:50:33.645935900Z"
 origin:
   ticketId: "CA-261220-GT72EA"
   exchange: "c5a59803-ab53-4a78-a76f-e233f262c7dd"

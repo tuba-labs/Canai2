@@ -1,0 +1,43 @@
+id: "2b40fb8e-09ca-3212-8641-fbcac590c757"
+sequence: 41
+ticket: "CA-261221-GFC78S"
+proposal: !<create>
+  filename: "52c9fab1-6e62-38f7-86e4-daa68daa10b0.md"
+  categories:
+  - "workflow"
+  content: "Ticket elapsed time covers creation through completion or the current\
+    \ instant. Every activity share uses that full elapsed duration. Active time includes\
+    \ Ready, queues and resource waits, and excludes human input, pauses and manual\
+    \ testing. Technical execution measurements overlap with activities and are displayed\
+    \ separately. Aggregate usage and costs using recorded counters and unrounded\
+    \ charges. Never infer activity-level token consumption from elapsed time. Identify\
+    \ missing runs when displaying partial totals."
+publication:
+  revision: ""
+  result:
+    memoryId: "52c9fab1-6e62-38f7-86e4-daa68daa10b0.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Account for ticket elapsed time once and retain usage at the lowest\
+      \ reliably measured level."
+    memory: "Ticket elapsed time covers creation through completion or the current\
+      \ instant. Every activity share uses that full elapsed duration. Active time\
+      \ includes Ready, queues and resource waits, and excludes human input, pauses\
+      \ and manual testing. Technical execution measurements overlap with activities\
+      \ and are displayed separately. Aggregate usage and costs using recorded counters\
+      \ and unrounded charges. Never infer activity-level token consumption from elapsed\
+      \ time. Identify missing runs when displaying partial totals."
+    entryId: "0e363a37-cea3-3ffa-ac24-67071e953f39"
+    title: "Account for ticket elapsed time once and retain usage at the lowest reliably\
+      \ measured level."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:57:27.201777500Z"
+origin:
+  ticketId: "CA-261221-GFC78S"
+  exchange: "9059908a-a5b7-496c-a96b-d2c66d85abde"
+  source: "fe361ecfa9fe184626b5684f6df34a8b7a9f1e7b"
+summary: "Account for ticket elapsed time once and retain usage at the lowest reliably\
+  \ measured level."
+entryId: "0e363a37-cea3-3ffa-ac24-67071e953f39"

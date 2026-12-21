@@ -12,6 +12,28 @@ proposal: !<create>
     \ the operator must confirm that the cause is resolved in the affected environment,\
     \ including any required deployment or restart. Completed investigation alone\
     \ does not establish resolution. Never resume the original operation automatically."
+publication:
+  revision: ""
+  result:
+    memoryId: "3a5fecb3-b09f-3295-8e80-507b477aa2c8.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep failed tickets paused while separately registered recovery\
+      \ work is verified."
+    memory: "Bind each recovery proposal to the original failed attempt and show existing\
+      \ recovery work before allowing another registration. Maintenance recovery requires\
+      \ verified execution and human acceptance. Implementation recovery requires\
+      \ a verified testing checkpoint and passing current human tests. Before retrying,\
+      \ the operator must confirm that the cause is resolved in the affected environment,\
+      \ including any required deployment or restart. Completed investigation alone\
+      \ does not establish resolution. Never resume the original operation automatically."
+    entryId: "da771ff5-aeea-3681-ae8b-c130d48f303e"
+    title: "Keep failed tickets paused while separately registered recovery work is\
+      \ verified."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:53:36.571867600Z"
 origin:
   ticketId: "CA-261221-4KFGEK"
   exchange: "b20164e5-8ed8-431f-8d2f-6a19881611b0"

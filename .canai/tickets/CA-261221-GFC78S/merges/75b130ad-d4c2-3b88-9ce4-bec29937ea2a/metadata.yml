@@ -1,0 +1,14 @@
+ticketId: "CA-261221-GFC78S"
+id: "75b130ad-d4c2-3b88-9ce4-bec29937ea2a"
+source: "fe361ecfa9fe184626b5684f6df34a8b7a9f1e7b"
+inputs:
+  sourceBranch: "canai/CA-261221-GFC78S"
+  source: "fe361ecfa9fe184626b5684f6df34a8b7a9f1e7b"
+  targetBranch: "test"
+  target: "22c69a4b54baa3442d9b7049b18b622e6d01ef86"
+verified: "dc57e5855373a4fa18a570b26fe220024877163c"
+knowledgeExchange: "9059908a-a5b7-496c-a96b-d2c66d85abde"
+reportExchange: "9059908a-a5b7-496c-a96b-d2c66d85abde"
+implementation:
+  exchange: "9059908a-a5b7-496c-a96b-d2c66d85abde"
+  source: "fe361ecfa9fe184626b5684f6df34a8b7a9f1e7b"

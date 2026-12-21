@@ -1,0 +1,1 @@
+Caching exposes the five retained cache lifetimes and one shared Background status checks field. Each displays its unit and defaults to 3600 seconds. No individual board refresh interval controls remain.

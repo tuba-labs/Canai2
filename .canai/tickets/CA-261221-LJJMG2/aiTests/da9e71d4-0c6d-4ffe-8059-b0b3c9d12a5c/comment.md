@@ -1,0 +1,2 @@
+Opened every tab in Chrome at desktop and mobile widths.
+Observed: All six pages showed the requested labels in the same order with a shared tab strip and a visible current tab. The separate header navigation buttons were removed.

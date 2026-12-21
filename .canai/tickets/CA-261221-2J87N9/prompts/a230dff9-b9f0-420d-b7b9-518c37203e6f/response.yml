@@ -1,0 +1,20 @@
+ticketId: "CA-261221-2J87N9"
+id: "a230dff9-b9f0-420d-b7b9-518c37203e6f"
+successfullyCalled: true
+timestamp: "2026-12-21T09:36:40.6443454Z"
+tokenUse:
+  inputTokens: 555451
+  cachedInputTokens: 528881
+  outputTokens: 1343
+sessionId: "01a297f2-86ed-7be0-b85b-683fa51feee6"
+timing:
+  elapsedMs: 217206
+  testMs: 158530
+  commandMs: 1612
+  modelMs: 50473
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.47783240"

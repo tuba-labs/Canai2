@@ -1,0 +1,8 @@
+ticketId: "CA-261221-LJJMG2"
+id: "867692ec-9c17-486b-8e33-576bc2b41c85"
+goalId: "817227c9-64e9-433a-9360-c6f0968299f4"
+implementation:
+  exchange: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+  source: "02dbb9dd357215d03a062032917fc9b76fe73505"
+created: "2026-12-21T09:17:45.9897862Z"
+verdict: "PASSED"

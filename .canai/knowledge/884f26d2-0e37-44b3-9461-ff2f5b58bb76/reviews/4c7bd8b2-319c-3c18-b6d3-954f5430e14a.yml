@@ -11,6 +11,25 @@ proposal: !<create>
     \ and implementation is a possible regression for human investigation. Lessons\
     \ remain advisory. These safeguards preserve human control over product decisions\
     \ while allowing routine knowledge maintenance."
+publication:
+  revision: ""
+  result:
+    memoryId: "1b6a2e17-2ce2-3a53-80e7-fe73e562a308.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Protect approved Product knowledge during automatic Dreaming reviews."
+    memory: "Dreaming and automatic approval default to disabled. Even with automatic\
+      \ approval enabled, removing approved Product knowledge, including through consolidation,\
+      \ requires explicit human confirmation. A conflict between approved behaviour\
+      \ and implementation is a possible regression for human investigation. Lessons\
+      \ remain advisory. These safeguards preserve human control over product decisions\
+      \ while allowing routine knowledge maintenance."
+    entryId: "aee0b916-c395-3f41-8c7b-10c9f8939842"
+    title: "Protect approved Product knowledge during automatic Dreaming reviews."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:52:57.449678500Z"
 origin:
   ticketId: "CA-261220-AHL8FQ"
   exchange: "884f26d2-0e37-44b3-9461-ff2f5b58bb76"

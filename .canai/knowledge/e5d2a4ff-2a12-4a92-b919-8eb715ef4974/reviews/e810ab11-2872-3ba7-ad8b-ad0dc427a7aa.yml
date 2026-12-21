@@ -11,6 +11,27 @@ proposal: !<create>
     \ Opening a new investigation starts an unsaved draft. Save it with the first\
     \ accepted message, including an attachment-only message, so abandoned or rejected\
     \ drafts leave no empty board cards."
+publication:
+  revision: ""
+  result:
+    memoryId: "680c865a-65ed-3431-bd72-c1e37f77bcc5.md"
+    isFact: false
+    category:
+    - "Board layout"
+    memorySummary: "Order board cards by recent activity and save investigations on\
+      \ first send."
+    memory: "Show tickets and investigations newest activity first within each board\
+      \ group. Keep active workers above queued tickets. Count recorded changes such\
+      \ as comments, messages, replies and renames independently of unread-answer\
+      \ counts. Opening a new investigation starts an unsaved draft. Save it with\
+      \ the first accepted message, including an attachment-only message, so abandoned\
+      \ or rejected drafts leave no empty board cards."
+    entryId: "10577307-b4cc-313b-9698-ec95e0a61674"
+    title: "Order board cards by recent activity and save investigations on first\
+      \ send."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:51:46.639565300Z"
 origin:
   ticketId: "CA-261221-M6VSKF"
   exchange: "e5d2a4ff-2a12-4a92-b919-8eb715ef4974"

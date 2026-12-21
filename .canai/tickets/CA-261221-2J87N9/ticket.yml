@@ -1,10 +1,9 @@
 id: "CA-261221-2J87N9"
-version: 7
+version: 10
 title: "Integrate and publish testing changes during implementation with concurrent\
   \ agents"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-21T08:05:49.1239795Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

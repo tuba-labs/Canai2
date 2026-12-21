@@ -1,0 +1,20 @@
+ticketId: "CA-261221-LJJMG2"
+id: "1abdbbf3-7f0c-4469-8ad8-331b9a85bf51"
+successfullyCalled: true
+timestamp: "2026-12-21T10:12:02.0657617Z"
+tokenUse:
+  inputTokens: 3095030
+  cachedInputTokens: 3044352
+  outputTokens: 5255
+sessionId: "01a29805-1765-7f00-8401-6e47a11d358c"
+timing:
+  elapsedMs: 1122018
+  testMs: 0
+  commandMs: 985432
+  modelMs: 123314
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "1.83336480"

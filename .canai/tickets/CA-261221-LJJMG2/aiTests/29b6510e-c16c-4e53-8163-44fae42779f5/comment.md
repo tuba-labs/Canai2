@@ -1,0 +1,2 @@
+Counted numeric fields and unit labels on the rendered Caching tab for a new board.
+Observed: The five retained lifetimes and Background status checks each displayed 3600 and an adjacent seconds label. The individual refresh controls were absent.

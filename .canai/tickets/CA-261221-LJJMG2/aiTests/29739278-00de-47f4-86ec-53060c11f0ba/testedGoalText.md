@@ -1,0 +1,1 @@
+Recovery timeout is editable only in App settings. Boards with previously saved recovery overrides use the application value, including the 300-second fallback when unset.

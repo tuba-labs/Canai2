@@ -1,1 +1,1 @@
-The Show whip setting defaults to disabled, persists independently for each board and controls whip icon visibility in every Running placement.
+The Show whip setting defaults to enabled, persists independently for each board and controls whip icon visibility in every Running placement.

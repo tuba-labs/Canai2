@@ -1,0 +1,10 @@
+ticketId: "CA-261221-GFC78S"
+id: "ce349bc9-d0ab-49d0-884a-e56025baf419"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9059908a-a5b7-496c-a96b-d2c66d85abde"
+interval:
+  startMs: 536947
+  endMs: 542654
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,1 @@
+Board settings displays General, Board defaults, Publishing & notifications, Prompt templates, Stage hooks and Caching as six consistently styled tabs, without redundant header navigation buttons.

@@ -1,0 +1,10 @@
+ticketId: "CA-261221-LJJMG2"
+id: "ce358078-9f51-402e-9491-6bd36006fe3f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+interval:
+  startMs: 1848481
+  endMs: 1914544
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

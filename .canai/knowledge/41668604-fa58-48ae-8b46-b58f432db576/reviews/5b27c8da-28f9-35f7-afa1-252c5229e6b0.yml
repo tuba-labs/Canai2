@@ -11,6 +11,25 @@ proposal: !<create>
     \ including separate announcement and body receipts, so operators can investigate\
     \ partial delivery without searching AI exchanges. Never infer missing historical\
     \ receipts."
+publication:
+  revision: ""
+  result:
+    memoryId: "7b359c42-6e1b-3fc7-b7f5-a4e7ced6407e.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep ticket publication evidence separate from AI history."
+    memory: "Show development log publications and ticket-related channel notifications\
+      \ in a dedicated Publication log. Distinguish confirmed article publication\
+      \ from channel delivery. Show each destination's delivery state and available\
+      \ receipts, including separate announcement and body receipts, so operators\
+      \ can investigate partial delivery without searching AI exchanges. Never infer\
+      \ missing historical receipts."
+    entryId: "597b1640-4e41-3dac-976f-1cb8654e21b1"
+    title: "Keep ticket publication evidence separate from AI history."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:54:06.846040100Z"
 origin:
   ticketId: "CA-261220-UQE4WP"
   exchange: "41668604-fa58-48ae-8b46-b58f432db576"

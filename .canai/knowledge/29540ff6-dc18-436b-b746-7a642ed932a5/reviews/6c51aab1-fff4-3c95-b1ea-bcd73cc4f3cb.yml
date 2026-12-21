@@ -13,6 +13,29 @@ proposal: !<create>
     \ rejected requests, running work and unconfirmed delivery. Never automatically\
     \ replay an uncertain write. Require the user to review the recovered result before\
     \ submitting again."
+publication:
+  revision: ""
+  result:
+    memoryId: "ca70b5fd-f968-310d-ac91-a0a4d6697baf.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Recover connectivity through safe reads and require explicit review\
+      \ of uncertain submissions."
+    memory: "Keep the last confirmed board visible during connectivity interruptions.\
+      \ Require consecutive failed background checks before declaring Canai offline,\
+      \ continue bounded board reads and respect confirmed restart restrictions immediately.\
+      \ On investigation recovery or revision conflict, retrieve the authoritative\
+      \ conversation while retaining unsent text, attachments and applicable review\
+      \ edits. Distinguish rejected requests, running work and unconfirmed delivery.\
+      \ Never automatically replay an uncertain write. Require the user to review\
+      \ the recovered result before submitting again."
+    entryId: "b9e25bdd-d770-33b1-b835-a3b0c648a041"
+    title: "Recover connectivity through safe reads and require explicit review of\
+      \ uncertain submissions."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:52:09.452575200Z"
 origin:
   ticketId: "CA-261220-2D4XFZ"
   exchange: "29540ff6-dc18-436b-b746-7a642ed932a5"

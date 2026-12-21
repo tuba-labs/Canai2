@@ -1,0 +1,15 @@
+ticketId: "CA-261221-2J87N9"
+id: "72ee9932-7e35-3247-9f73-af962fa4982b"
+source: "6abce537f3c8176e86bc2ed91ecd13b5edc8b17c"
+inputs:
+  sourceBranch: "canai/CA-261221-2J87N9"
+  source: "6abce537f3c8176e86bc2ed91ecd13b5edc8b17c"
+  targetBranch: "test"
+  target: "af148315dcacc5e767e6cbd93d7ae3557228d5ba"
+verified: "22c69a4b54baa3442d9b7049b18b622e6d01ef86"
+reworkExchange: "86b4270d-7e54-459c-8461-e068570bb042"
+knowledgeExchange: "e2a81f5b-636e-490b-843f-0a353a286c8f"
+reportExchange: "e2a81f5b-636e-490b-843f-0a353a286c8f"
+implementation:
+  exchange: "e2a81f5b-636e-490b-843f-0a353a286c8f"
+  source: "6abce537f3c8176e86bc2ed91ecd13b5edc8b17c"

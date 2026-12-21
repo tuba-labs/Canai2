@@ -1,0 +1,10 @@
+ticketId: "CA-261221-LJJMG2"
+id: "2874f89e-29e8-4b92-b8cd-0f2784aa6668"
+iteration: 1
+stage: "MERGE"
+exchange: "1abdbbf3-7f0c-4469-8ad8-331b9a85bf51"
+interval:
+  startMs: 59772
+  endMs: 77708
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

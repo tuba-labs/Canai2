@@ -1,0 +1,19 @@
+id: "9e1b2cc9-b690-388d-840d-8fe19c866e62"
+sequence: 42
+ticket: "CA-261221-LJJMG2"
+proposal: !<create>
+  filename: "ba126544-9da5-3cf9-b183-6a52cc74ef91.md"
+  categories:
+  - "caching"
+  content: "A board’s Background status checks interval governs passive Codex MCP\
+    \ inspection and manual test hook coverage. An explicit MCP check requests fresh\
+    \ evidence immediately. Recording a hook success or changing the testing branch\
+    \ schedules a coverage refresh. Ticket publication, browser polling, dependency\
+    \ decisions and hook execution retain independent timing."
+origin:
+  ticketId: "CA-261221-LJJMG2"
+  exchange: "931e23c1-0bfe-4280-8204-5b4cd3dc0924"
+  source: "02dbb9dd357215d03a062032917fc9b76fe73505"
+summary: "Keep passive status intervals independent of operator actions and workflow\
+  \ decisions."
+entryId: "d66d7d2b-a21b-3f89-a264-f04c865a656c"

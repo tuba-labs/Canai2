@@ -12,6 +12,28 @@ proposal: !<create>
     \ and execution occur after handoff and belong to their testing iteration. This\
     \ lets operators distinguish delivery latency from processing time and subsequent\
     \ rework."
+publication:
+  revision: ""
+  result:
+    memoryId: "b1a6a33e-9d39-3bff-9336-9c1275a3e7f3.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Keep first-delivery elapsed time separate from active ticket time\
+      \ and hook execution."
+    memory: "Measure elapsed time from the first Ready in To do through the first\
+      \ arrival in Manual test, including pauses and human input. Preserve active\
+      \ time across iterations separately. Show initial Ready waiting, later worker\
+      \ queues, merge-lock waiting, merge execution and resource waits distinctly.\
+      \ Manual-test hook delay and execution occur after handoff and belong to their\
+      \ testing iteration. This lets operators distinguish delivery latency from processing\
+      \ time and subsequent rework."
+    entryId: "e0033588-5056-3642-8b74-0089b8ad4510"
+    title: "Keep first-delivery elapsed time separate from active ticket time and\
+      \ hook execution."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:50:25.783107100Z"
 origin:
   ticketId: "CA-261220-NW4EXU"
   exchange: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"

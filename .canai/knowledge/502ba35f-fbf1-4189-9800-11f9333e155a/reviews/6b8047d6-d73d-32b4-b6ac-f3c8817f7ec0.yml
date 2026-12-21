@@ -14,6 +14,9 @@ proposal: !<create>
     \ so continuing arrivals cannot postpone deployment indefinitely. Keep blog publishing\
     \ and notification delivery available until final handover, then wait for admitted\
     \ attempts to persist their outcomes before transferring ownership."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-21T09:54:25.017343500Z"
 origin:
   ticketId: "CA-261220-U2KSJF"
   exchange: "502ba35f-fbf1-4189-9800-11f9333e155a"

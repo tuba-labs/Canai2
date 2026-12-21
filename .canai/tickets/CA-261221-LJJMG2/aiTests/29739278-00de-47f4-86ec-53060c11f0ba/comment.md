@@ -1,0 +1,2 @@
+Checked both settings editors in Chrome and exercised recovery resolution against legacy YAML in BoardSettingsManagerTest.
+Observed: Only App settings exposed Recovery timeout. A legacy 60-second board override had no effect. Recovery used 300 seconds when unset and 120 seconds when configured in App settings.

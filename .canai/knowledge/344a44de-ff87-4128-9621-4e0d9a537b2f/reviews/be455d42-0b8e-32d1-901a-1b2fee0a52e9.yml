@@ -9,6 +9,24 @@ proposal: !<create>
     \ Select all and bulk actions operate only on matching tickets, including after\
     \ automatic board refreshes. This prevents operators from changing or deleting\
     \ tickets they cannot see."
+publication:
+  revision: ""
+  result:
+    memoryId: "1d0bce8e-69a2-3ff3-8081-7665b4aba523.md"
+    isFact: false
+    category:
+    - "Board layout"
+    memorySummary: "Keep bulk actions limited to tickets visible through the board\
+      \ filter."
+    memory: "When a board filter hides a selected ticket, remove it from the selection.\
+      \ Select all and bulk actions operate only on matching tickets, including after\
+      \ automatic board refreshes. This prevents operators from changing or deleting\
+      \ tickets they cannot see."
+    entryId: "66a70891-77a8-3fb0-8b42-87610dd105b5"
+    title: "Keep bulk actions limited to tickets visible through the board filter."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:49:37.468659900Z"
 origin:
   ticketId: "CA-261220-8NFWZD"
   exchange: "344a44de-ff87-4128-9621-4e0d9a537b2f"

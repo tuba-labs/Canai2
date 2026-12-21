@@ -12,6 +12,9 @@ proposal: !<create>
     \ and category instructions outside classification so existing context cannot\
     \ bias its own selection. Preserve manual selections and allow an empty result.\
     \ Unchanged inputs and classifier failures must not delay ordinary ticket processing."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-21T09:50:51.470128300Z"
 origin:
   ticketId: "CA-261220-8HA7E3"
   exchange: "0dc6c178-d58f-44c6-b216-feb00e9d6cc0"

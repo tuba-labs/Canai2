@@ -1,0 +1,10 @@
+ticketId: "CA-261221-2J87N9"
+id: "406e311c-721d-4525-9cc5-5643a9421aa5"
+iteration: 1
+stage: "MERGE"
+exchange: "a230dff9-b9f0-420d-b7b9-518c37203e6f"
+interval:
+  startMs: 15447
+  endMs: 27657
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

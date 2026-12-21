@@ -1,0 +1,38 @@
+id: "2abc2395-bc46-30aa-84a9-b117898e516e"
+sequence: 40
+ticket: "CA-261221-TDAT88"
+proposal: !<create>
+  filename: "f004bf9f-ad57-3b7a-9c58-1c96af873667.md"
+  categories:
+  - "workflow"
+  content: "Treat the latest remotely maintained website as authoritative. Update\
+    \ only designated generated content and preview regions, preserving owner customizations\
+    \ and historical article URLs. Rebuild from current inputs after concurrent edits\
+    \ and stop for review when generated regions conflict. Keep Dreaming entries accessible\
+    \ in the log while selecting the newest article for the homepage preview."
+publication:
+  revision: ""
+  result:
+    memoryId: "f004bf9f-ad57-3b7a-9c58-1c96af873667.md"
+    isFact: false
+    category:
+    - "workflow"
+    memorySummary: "Preserve independently maintained websites during development\
+      \ blog updates."
+    memory: "Treat the latest remotely maintained website as authoritative. Update\
+      \ only designated generated content and preview regions, preserving owner customizations\
+      \ and historical article URLs. Rebuild from current inputs after concurrent\
+      \ edits and stop for review when generated regions conflict. Keep Dreaming entries\
+      \ accessible in the log while selecting the newest article for the homepage\
+      \ preview."
+    entryId: "fa346a6d-0670-351a-994d-507331f07a5d"
+    title: "Preserve independently maintained websites during development blog updates."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T09:57:19.680650900Z"
+origin:
+  ticketId: "CA-261221-TDAT88"
+  exchange: "34e7a9cb-6757-43b2-9e8e-f5b043db0dcc"
+  source: "c72d583190041e97c0713017b78dff875f93d33b"
+summary: "Preserve independently maintained websites during development blog updates."
+entryId: "fa346a6d-0670-351a-994d-507331f07a5d"
