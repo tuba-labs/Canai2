@@ -1,5 +1,5 @@
 id: "CA-261221-MQQS7W"
-version: 3
+version: 4
 title: "Allow release candidates without testable goals and warn about failed or incomplete\
   \ manual tests"
 priority: "MEDIUM"

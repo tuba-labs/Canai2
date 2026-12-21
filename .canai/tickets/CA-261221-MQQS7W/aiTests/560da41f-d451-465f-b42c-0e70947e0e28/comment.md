@@ -1,0 +1,2 @@
+Attempted start and acceptance without readiness in all four parameterized workflow cases.
+Observed: Both operations rejected every case with a Ready for history message. Setting readiness allowed each operation.

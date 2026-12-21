@@ -1,0 +1,2 @@
+Ran the no-goals case of releaseRequiresReadinessAndPreservesManualResults.
+Observed: With Ready for history set, start and acceptance succeeded without warnings or a request for goals. The archived ticket still had no goals.

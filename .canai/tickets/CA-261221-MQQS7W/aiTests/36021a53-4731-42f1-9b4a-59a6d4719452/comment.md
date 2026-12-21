@@ -1,0 +1,2 @@
+Ran the incomplete workflow case and checked creation, draft and acceptance controls in Chrome.
+Observed: The warning linked to the ticket and identified incomplete testing. Both actions were enabled once ready. The archived results stayed incomplete.

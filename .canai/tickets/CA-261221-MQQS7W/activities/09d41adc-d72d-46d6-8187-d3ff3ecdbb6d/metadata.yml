@@ -1,0 +1,10 @@
+ticketId: "CA-261221-MQQS7W"
+id: "09d41adc-d72d-46d6-8187-d3ff3ecdbb6d"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "eaf179b9-bd38-41b6-8182-888fdee24793"
+interval:
+  startMs: 687813
+  endMs: 694467
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"
