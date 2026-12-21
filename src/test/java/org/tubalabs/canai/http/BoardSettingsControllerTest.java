@@ -354,6 +354,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Write parallelism")))
         .andExpect(content().string(containsString("Read-only parallelism")))
         .andExpect(content().string(containsString("Maximum resource leases")))
+        .andExpect(content().string(containsString("Automatic test deployments")))
+        .andExpect(content().string(containsString("name=\"deploymentMinutes\" value=\"10\"")))
         .andExpect(content().string(containsString("Categorization harness")))
         .andExpect(content().string(containsString("Design harness")))
         .andExpect(content().string(containsString("Investigation harness")))
@@ -368,12 +370,22 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"gpt-6.2-sol\"")))
         .andExpect(content().string(not(containsString("Set suggestion"))))
         .andReturn();
+    for (final String invalid : List.of("0", "-1", "1.5", "", "abc", "2147483648")) {
+      mvc.perform(submit(appPage, APP_SAVE)
+              .param("automaticDeployment", "true").param("deploymentMinutes", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString(
+              invalid.equals("0") || invalid.equals("-1") ? "at least one whole minute"
+                  : "Enter a deployment interval in whole minutes")));
+    }
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
             .param("writeParallelism", "6")
             .param("readOnlyParallelism", "4")
             .param("maxResourceLeases", "2")
             .param("recoveryTimeoutSeconds", "200")
             .param("hookTimeoutSeconds", "40")
+            .param("automaticDeployment", "true")
+            .param("deploymentMinutes", "7")
             .param("designEngine.harness", "codex")
             .param("classificationEngine.harness", "codex")
             .param("classificationEngine.model", "app-classifier")
@@ -398,6 +410,7 @@ class BoardSettingsControllerTest {
         .maxResourceLeases(Optional.of(2))
         .recoveryTimeoutSeconds(Optional.of(200))
         .hookTimeoutSeconds(Optional.of(40))
+        .automaticDeployment(true).deploymentMinutes(Optional.of(7))
         .suggestedClassificationEngine(Optional.of(
             new EngineChoice("codex", new AIModel("app-classifier"), AIEffort.LOW)))
         .suggestedDesignEngine(Optional.of(
@@ -434,7 +447,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("name=\"showWhip\" value=\"true\" checked")))
         .andExpect(content().string(containsString("name=\"restartBehaviour\"")))
         .andExpect(content().string(containsString(
-            "value=\"DRAIN_CURRENT\" selected=\"selected\">Drain current work</option>")))
+            "value=\"DRAIN_CURRENT\" selected=\"selected\">Restart as soon as safe</option>")))
         .andExpect(content().string(containsString(">Drain all work</option>")))
         .andExpect(content().string(containsString(
             "value=\"SWIMLANE\" selected=\"selected\">Swimlane</option>")))
@@ -539,6 +552,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"board-investigation\"")))
         .andExpect(content().string(containsString("value=\"release/team\"")));
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(overrides.toBuilder()
+        .automaticDeployment(defaults.automaticDeployment())
+        .deploymentMinutes(defaults.deploymentMinutes())
         .writeParallelism(defaults.writeParallelism())
         .readOnlyParallelism(defaults.readOnlyParallelism())
         .maxResourceLeases(defaults.maxResourceLeases())

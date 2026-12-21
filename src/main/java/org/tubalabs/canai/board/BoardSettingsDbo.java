@@ -32,8 +32,16 @@ public record BoardSettingsDbo(
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeBlogDetails,
     Optional<Integer> recoveryTimeoutSeconds,
     Optional<CacheLifetimesDbo> cacheSeconds,
-    Optional<Integer> hookTimeoutSeconds) {
+    Optional<Integer> hookTimeoutSeconds,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean automaticDeployment,
+    Optional<Integer> deploymentMinutes) {
+  public static final int DEFAULT_DEPLOYMENT_MINUTES = 10;
+
   public BoardSettingsDbo {
+    deploymentMinutes = Objects.requireNonNullElse(deploymentMinutes, Optional.empty());
+    if (deploymentMinutes.orElse(DEFAULT_DEPLOYMENT_MINUTES) < 1) {
+      throw new IllegalArgumentException("Deployment interval must be at least one whole minute.");
+    }
     showWhip = Objects.requireNonNullElse(showWhip, true);
     aiTestsByDefault = Objects.requireNonNullElse(aiTestsByDefault, true);
     writeParallelism = Objects.requireNonNullElse(writeParallelism, Optional.empty());

@@ -83,6 +83,7 @@ public class BoardSettingsManager {
     final BoardSettingsDbo defaults = BoardSettingsResolver.withSchedulingDefaults(settings);
     resolver.validate(defaults, true);
     store.saveApp(defaults);
+    events.publishEvent(DeploymentInterval.from(defaults));
     events.publishEvent(new ResourceLimitChanged(defaults.maxResourceLeases().orElseThrow()));
   }
 

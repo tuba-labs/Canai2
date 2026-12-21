@@ -13,6 +13,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
@@ -31,8 +32,34 @@ class ManualTestHookCoverageTest extends TicketRepositoryFixture {
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final ManualTestHookSuccesses successes = mock(ManualTestHookSuccesses.class);
   private final GitMerges git = mock(GitMerges.class);
+  private final DeploymentLauncher launcher = mock(DeploymentLauncher.class);
   private final ManualTestHookCoverage coverage =
-      new ManualTestHookCoverage(boards, settings, successes, git);
+      new ManualTestHookCoverage(boards, settings, successes, git, launcher);
+
+  @Test
+  void managedReceiptCoversMultipleMergesButNotLaterTicketsOrQueuedHooks() throws IOException {
+    final Optional<String> branch = Optional.of("test");
+    final String head = "a".repeat(40);
+    final String first = "b".repeat(40);
+    final String later = "c".repeat(40);
+    when(boards.sourceCheckoutDirectory(board)).thenReturn(checkout);
+    when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch, Optional.empty()));
+    when(launcher.manages(board)).thenReturn(true);
+    final TicketMergeDbo included = manual("test", Optional.of(first));
+    final TicketMergeDbo latest = manual("test", Optional.of(head));
+    final TicketMergeDbo excluded = manual("test", Optional.of(later));
+    coverage.verifyForDisplay(board, store);
+    verifyNoInteractions(git, successes);
+    when(launcher.confirmed(board, "test")).thenReturn(Optional.of(head));
+    when(git.includes(checkout, head, first)).thenReturn(true);
+    when(git.includes(checkout, head, head)).thenReturn(true);
+    coverage.verifyForDisplay(board, store);
+    assertThat(coverage.display(board, branch).test(included)).isTrue();
+    assertThat(coverage.display(board, branch).test(latest)).isTrue();
+    assertThat(coverage.display(board, branch).test(excluded)).isFalse();
+    verify(git).includes(checkout, head, later);
+    verifyNoInteractions(successes);
+  }
 
   @Test
   void retriesUnknownAncestryAndRequiresTheCurrentBranchAndVerifiedMerge() throws IOException {

@@ -1,6 +1,9 @@
 package org.tubalabs.canai.app.settings;
 
+import static org.mockito.Mockito.mock;
+
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.tools.RepositoryYaml;
@@ -22,6 +25,7 @@ public final class BoardSettingsFixture {
   }
 
   public static BoardHookSettings createHookSettings(BoardBaseService boards) {
-    return new BoardHookSettings(boards, new YamlSettingsStore(RepositoryYaml.builder().build()));
+    return new BoardHookSettings(boards, new YamlSettingsStore(RepositoryYaml.builder().build()),
+        mock(DeploymentLauncher.class));
   }
 }
