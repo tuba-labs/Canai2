@@ -25,6 +25,7 @@ public final class PromptCatalog {
   private final String progress;
   private final String whip;
   private final String resourceLease;
+  private final String mediaCapture;
   private final String implementationReport;
   private final String testing;
   private final String aiTests;
@@ -41,6 +42,7 @@ public final class PromptCatalog {
     progress = shared("progress");
     whip = shared("whip");
     resourceLease = shared("resource-lease");
+    mediaCapture = shared("media-capture");
     implementationReport = shared("implementation-report");
     testing = shared("testing");
     aiTests = shared("ai-tests");
@@ -98,8 +100,11 @@ public final class PromptCatalog {
         ? common + "\n\n" + resourceLease : common;
     final String workflow = type.integratesTesting()
         ? instructionsForRun + "\n\n" + testing : instructionsForRun;
-    return definition(type).reply() == ReplyKind.IMPLEMENTATION
-        ? workflow + "\n\n" + implementationReport : workflow;
+    return switch (definition(type).reply()) {
+      case IMPLEMENTATION -> workflow + "\n\n" + mediaCapture + "\n\n" + implementationReport;
+      case MICRO_IMPLEMENTATION, MERGE -> workflow + "\n\n" + mediaCapture;
+      default -> workflow;
+    };
   }
 
   public List<PromptType> types() {
