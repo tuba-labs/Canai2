@@ -33,8 +33,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       return new InvestigationPrompt(withContext(draft, note, Optional.empty()), Optional.empty());
     }
     final boolean resume = chat.lastAnswer().flatMap(ExchangeDbo::thread).isPresent();
-    final RenderedPrompt base = resume ? service.investigationFollowUp(input)
-        : service.render(PromptType.INVESTIGATION, input);
+    final RenderedPrompt base = discussion(service, input, chat, resume);
     if (current.categories().isEmpty()) {
       final String reset = resume && previouslySelected(chat) ? CLEAR : "";
       return new InvestigationPrompt(withContext(base, reset, Optional.empty()), Optional.empty());
@@ -44,6 +43,23 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
         && reusable(chat).filter(context.fingerprint()::equals).isPresent();
     return new InvestigationPrompt(withContext(base, reuse ? "" : context.text(),
         Optional.of(context.revision())), Optional.of(context.fingerprint()));
+  }
+
+  private static RenderedPrompt discussion(BoardPromptService service, Investigation input,
+      Conversation chat, boolean resume) throws IOException {
+    if (chat.turns().getLast().message().interview().isPresent()) {
+      return service.render(PromptType.INVESTIGATION_INTERVIEW, input);
+    }
+    if (!resume) {
+      return service.render(PromptType.INVESTIGATION, input);
+    }
+    // A proposal fork doesn't reset the interview contract on the original thread.
+    final boolean afterInterview = chat.turns().reversed().stream().skip(1)
+        .filter(turn -> turn.message().kind() == Kind.CHAT)
+        .takeWhile(turn -> turn.message().interview().isPresent()
+            || turn.attempt().status() != Status.COMPLETED)
+        .anyMatch(turn -> turn.message().interview().isPresent());
+    return service.investigationFollowUp(input, afterInterview);
   }
 
   // Proposal forks leave the original thread untouched. Compaction or uncertain delivery

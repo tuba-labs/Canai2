@@ -51,6 +51,11 @@ public class PromptTemplates {
         && !template.variables().containsAll(PromptVariables.forType(type))) {
       throw new IllegalArgumentException("Advice requires both ${blocker} and ${message}.");
     }
+    if (type == PromptType.INVESTIGATION_INTERVIEW
+        && !template.variables().containsAll(PromptVariables.forType(type))) {
+      throw new IllegalArgumentException(
+          "Interviews require ${repository}, ${attachments} and ${message}.");
+    }
     return template;
   }
 

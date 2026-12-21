@@ -40,6 +40,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
 import org.tubalabs.canai.board.investigation.InvestigationMessage;
@@ -200,6 +201,7 @@ class InvestigationController {
   @ResponseStatus(HttpStatus.ACCEPTED)
   void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
+      @RequestParam Optional<InterviewStep> interview,
       @RequestParam(defaultValue = "") String text,
       @RequestParam(required = false) List<String> categories,
       @RequestParam(required = false) String model, @RequestParam(required = false) String effort,
@@ -218,7 +220,15 @@ class InvestigationController {
         ? Optional.empty() : Optional.of(categories.isEmpty() ? List.of()
             : InvestigationMessage.existingCategories(memories.forBoard(board), categories));
     investigations.room(board, key).send(revision, new InvestigationMessage(kind, text,
-        TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise));
+        TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
+        interview));
+  }
+
+  @PostMapping("/{key}/draft")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void draft(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision) throws IOException {
+    investigations.room(board, key).draft(revision);
   }
 
   @PostMapping("/{key}/compact")

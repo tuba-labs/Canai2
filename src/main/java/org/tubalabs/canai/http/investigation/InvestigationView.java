@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
+import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.http.preparation.PreparationView;
@@ -66,11 +67,12 @@ class InvestigationView {
           turn.attempts().stream().map(attempt -> new Attempt(attempt.number(),
               attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
           exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
-          exchange.beforeContext().orElse(null));
+          exchange.beforeContext().orElse(null), turn.message().interview().isPresent());
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.lastAnswer().isPresent(), runner.canCompact(chat), history, progress(report, preview),
-        preview(preview), memories.aliases(board).selection(chat.categories()));
+        preview(preview), memories.aliases(board).selection(chat.categories()),
+        chat.interview().orElse(null));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -108,7 +110,7 @@ class InvestigationView {
 
   record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,
-                  PreviewView preview, List<String> categories) {
+                  PreviewView preview, List<String> categories, RequirementsInterview interview) {
   }
 
   record Attempt(int number, PreparationView preparation) {
@@ -118,6 +120,7 @@ class InvestigationView {
                  List<InvestigationFileDbo> attachments, String status, String branch,
                  String commit, String error, String html, String answer, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
-                 List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext) {
+                 List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
+                 boolean interview) {
   }
 }

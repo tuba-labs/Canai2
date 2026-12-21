@@ -201,7 +201,16 @@ public final class InvestigationStore {
       throw new InvestigationConflict("Choose model and effort only before the first message.");
     }
     initialEngine.ifPresent(TicketFields::ticketEngine);
-    if (kind == Kind.CHAT && (text.isBlank() && uploads.isEmpty() || text.length() > 100000)) {
+    final boolean starting = message.interview().filter(InterviewStep::startsInterview).isPresent();
+    if (message.interview().isPresent() && chat.lastAnswer().isEmpty()) {
+      throw new InvestigationConflict("Wait for a chat reply before starting an interview.");
+    }
+    if (message.interview().filter(InterviewStep.REPLY::equals).isPresent()
+        && chat.interview().isEmpty()) {
+      throw new InvestigationConflict("This interview has ended. Review the conversation.");
+    }
+    if (kind == Kind.CHAT && (!starting && text.isBlank() && uploads.isEmpty()
+        || text.length() > 100000)) {
       throw new IllegalArgumentException("Enter a message or attach a file (100,000 characters).");
     }
     if (kind == Kind.COMPACT && (!text.isEmpty() || !uploads.isEmpty()

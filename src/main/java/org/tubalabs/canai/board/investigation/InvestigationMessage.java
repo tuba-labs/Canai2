@@ -13,8 +13,17 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 /** An omitted selection keeps the previous choice. An explicit empty selection clears it. */
 public record InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
                                    Optional<EngineChoice> initialEngine,
-                                   Optional<List<String>> categories) {
+                                   Optional<List<String>> categories,
+                                   Optional<InterviewStep> interview) {
+  public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine, Optional<List<String>> categories) {
+    this(kind, text, uploads, initialEngine, categories, Optional.empty());
+  }
+
   public InvestigationMessage {
+    if (interview.isPresent() && kind != Kind.CHAT) {
+      throw new IllegalArgumentException("Interviews belong to the investigation chat.");
+    }
     uploads = List.copyOf(uploads);
     categories = categories.map(List::copyOf);
   }

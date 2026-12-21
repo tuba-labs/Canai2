@@ -43,7 +43,8 @@ record AgentAccess(PromptType type, Harness harness) {
   }
 
   private List<Permission> read() {
-    final boolean streaming = type == PromptType.INVESTIGATION || type == PromptType.ADVICE;
+    final boolean streaming = type == PromptType.INVESTIGATION || type == PromptType.ADVICE
+        || type == PromptType.INVESTIGATION_INTERVIEW;
     return List.of(
         new Permission("Files", "Read-only", SANDBOX,
             "The agent can inspect files to inform its answer. Read-only blocks writes but"

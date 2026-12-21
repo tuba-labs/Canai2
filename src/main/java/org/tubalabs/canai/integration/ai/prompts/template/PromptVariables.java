@@ -25,7 +25,8 @@ public final class PromptVariables {
       case REPAIR -> List.of("blocker");
       case DREAMING -> List.of("dreamEvidence");
       case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
-      case INVESTIGATION -> List.of("repository", "attachments", "message");
+      case INVESTIGATION, INVESTIGATION_INTERVIEW ->
+          List.of("repository", "attachments", "message");
       case INVESTIGATION_TO_TICKETS ->
           List.of("repository", "attachments", "allCategories", "conversionInstructions");
       default -> TICKET_VARIABLES;
