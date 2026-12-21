@@ -46,7 +46,7 @@
         <p class="settings-note field-error" th:id="${field + '-harness-error'}" th:if="${invalid}">
           Choose a registered harness.
         </p>
-        <p class="settings-note" th:id="${field + '-help'}" th:if="${help != null}" th:text="${help}"></p>
+        <p data-search-description class="settings-note" th:id="${field + '-help'}" th:if="${help != null}" th:text="${help}"></p>
       </div>
     </div>
     <div class="settings-row" th:with="invalid=${#fields.hasErrors(field + '.model')}">

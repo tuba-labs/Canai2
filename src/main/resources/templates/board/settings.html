@@ -3,25 +3,13 @@
 <head th:replace="~{layout :: head(|${board.name} settings|)}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
-<main class="settings-page">
+<main class="settings-page board-settings-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
-  <div class="board-heading">
-    <h1 th:text="|${board.name} settings|">Board settings</h1>
-    <div class="board-actions">
-      <a class="secondary-action" th:href="@{/r/{id}/settings/notifications(id=${board.id})}">Publishing &amp; notifications</a>
-      <a class="secondary-action" th:href="@{/r/{id}/settings/prompts(id=${board.id})}">Prompt templates</a>
-      <a class="secondary-action" th:href="@{/r/{id}/settings/hooks(id=${board.id})}">Stage hooks</a>
-    </div>
-  </div>
+  <div th:replace="~{fragments/board-settings-nav :: navigation(
+      ${cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')})}"></div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
-    <nav class="settings-tabs" aria-label="Board settings sections"
-         th:attr="data-active-tab=${cacheError != null or cachingSaved == true ? 'caching' : (dreamError != null or dreamSaved == true ? 'dreaming' : 'general')}">
-      <a id="general-tab" href="#general">General</a>
-      <a id="dreaming-tab" href="#dreaming">Dreaming</a>
-      <a id="caching-tab" href="#caching">Caching</a>
-    </nav>
-    <section class="settings-pane" id="general" aria-labelledby="general-tab">
+    <section class="settings-pane" id="general" aria-label="General" data-settings-panel="general">
       <dl class="settings-row">
         <dt class="settings-label">Local repository path</dt>
         <dd class="runtime-value">
@@ -29,10 +17,8 @@
         </dd>
       </dl>
       <div th:replace="~{fragments/board-settings :: editor(
-          @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true)}"></div>
-    </section>
-    <section class="settings-pane" id="dreaming" aria-labelledby="dreaming-tab">
-      <form class="settings-editor" method="post"
+          @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'general')}"></div>
+      <form id="dreaming" class="settings-editor" method="post"
             th:action="@{/r/{id}/settings/dreaming(id=${board.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${dreamError}" th:text="${dreamError}"></p>
@@ -43,7 +29,7 @@
             <label class="settings-label" for="dream-enabled">Enable Dreaming</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-enabled" name="enabled" th:checked="${dream.enabled}">
-              <p class="settings-note">When tickets are idle, the investigation engine reviews
+              <p data-search-description class="settings-note">When tickets are idle, the investigation engine reviews
                 Product knowledge and Lessons against testing and completed tickets.
                 Runs use your agent allowance.</p>
             </div>
@@ -59,14 +45,14 @@
             <label class="settings-label" for="dream-end">End</label>
             <div class="settings-control">
               <input type="time" id="dream-end" name="end" th:value="${dream.end}" required>
-              <p class="settings-note">An earlier end time continues into the next day.</p>
+              <p data-search-description class="settings-note">An earlier end time continues into the next day.</p>
             </div>
           </div>
           <div class="settings-row">
             <label class="settings-label" for="dream-auto">Auto-approve dream changes</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-auto" name="autoApprove" th:checked="${dream.autoApprove}">
-              <p class="settings-note">Apply eligible findings and record them in the Development log.
+              <p data-search-description class="settings-note">Apply eligible findings and record them in the Development log.
                 Removing Product knowledge always requires your approval.
                 Possible regressions stay separate for investigation.</p>
             </div>
@@ -78,7 +64,11 @@
         </div>
       </form>
     </section>
-    <section class="settings-pane" id="caching" aria-labelledby="caching-tab">
+    <section class="settings-pane" data-settings-panel="board-defaults" id="board-defaults" aria-label="Board defaults">
+      <div th:replace="~{fragments/board-settings :: editor(
+          @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'board-defaults')}"></div>
+    </section>
+    <section class="settings-pane" id="caching" data-settings-panel="caching" aria-label="Caching">
       <p class="board-form-error" role="alert" th:if="${settingsReadFailed}"
          th:text="${settingsError}"></p>
       <form class="settings-editor" method="post" th:object="${cacheForm}"
@@ -89,7 +79,7 @@
         <p class="settings-saved" role="status" th:if="${cachingSaved}">Cache settings saved.</p>
         <section class="settings-group" aria-labelledby="lifetime-title">
           <h2 id="lifetime-title">Cache lifetimes</h2>
-          <p class="settings-note">Enter whole seconds or clear a field to restore its default.
+          <p data-search-description class="settings-note">Enter whole seconds or clear a field to restore its default.
             Canai updates saved tickets and knowledge immediately.</p>
           <div th:replace="~{fragments/cache-interval :: row('tickets', 'Entire ticket cache',
               'Reload active and archived tickets even when file timestamps match.')}"></div>
@@ -101,23 +91,8 @@
               'Refresh pending proposals and ticket review counts.')}"></div>
           <div th:replace="~{fragments/cache-interval :: row('investigations', 'Investigations',
               'Rebuild conversation summaries when the list is next opened.')}"></div>
-        </section>
-        <section class="settings-group" aria-labelledby="refresh-title">
-          <h2 id="refresh-title">Board refresh intervals</h2>
-          <div th:replace="~{fragments/cache-interval :: row('active', 'Active tickets',
-              'Check active ticket files for changes.')}"></div>
-          <div th:replace="~{fragments/cache-interval :: row('archive', 'Archived tickets',
-              'Check completed ticket files for changes.')}"></div>
-          <div th:replace="~{fragments/cache-interval :: row('overview', 'Board overview',
-              'Refresh navigation, settings, investigations and notices.')}"></div>
-          <div th:replace="~{fragments/cache-interval :: row('dependencies', 'Dependencies',
-              'Recheck dependency evidence shown on ticket cards.')}"></div>
-          <div th:replace="~{fragments/cache-interval :: row('hooks', 'Manual test hooks',
-              'Refresh the last successful hook run shown on the board.')}"></div>
-          <div th:replace="~{fragments/cache-interval :: row('mcp', 'Codex MCP status',
-              'Reuse branch inspections. Check status always runs a new inspection.')}"></div>
-          <div th:replace="~{fragments/cache-interval :: row('stale', 'Stale data warning',
-              'Warn when active refreshes fail or an archive scan stops making progress.')}"></div>
+          <div th:replace="~{fragments/cache-interval :: row('backgroundStatus', 'Background status checks',
+              'Check Codex MCP configuration and manual test hook coverage. Check status runs immediately.')}"></div>
         </section>
         <div class="settings-actions">
           <button class="primary-action" type="submit">Save cache settings</button>
@@ -126,7 +101,6 @@
     </section>
   </div>
 </main>
-<script type="module" th:src="@{/settings-tabs.js}"></script>
 <script type="module" th:src="@{/board-settings.js}"></script>
 </body>
 </html>

@@ -40,7 +40,7 @@ public final class BoardMcpStatus {
     final Inspection inspection = inspection(board);
     synchronized (inspection) {
       if (!refresh && inspection.checked != null && clock.instant().isBefore(
-          inspection.checked.plusSeconds(settings.cacheLifetimes(board).mcp()))
+          inspection.checked.plusSeconds(settings.cacheLifetimes(board).backgroundStatus()))
           && matches(board, inspection.status)) {
         return inspection.status;
       }

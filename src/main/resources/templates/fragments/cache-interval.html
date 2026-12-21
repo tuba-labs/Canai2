@@ -8,7 +8,8 @@
     <input type="number" min="1" step="1" max="2147483647" th:field="*{__${key}__}"
            th:placeholder="${cacheDefaults.__${key}__}"
            th:attr="aria-invalid=${invalid ? 'true' : null},aria-describedby=|${key}-help|">
-    <p class="settings-note" th:id="|${key}-help|" th:text="${help}"></p>
+    <span class="settings-unit">seconds</span>
+    <p data-search-description class="settings-note" th:id="|${key}-help|" th:text="${help}"></p>
     <p class="settings-note field-error" th:if="${invalid}">Enter a whole number of seconds.</p>
   </div>
 </div>

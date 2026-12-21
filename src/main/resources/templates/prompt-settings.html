@@ -3,17 +3,21 @@
 <head th:replace="~{layout :: head(${board == null ? 'App prompts' : board.name + ' prompts'})}"></head>
 <body>
 <header th:replace="~{layout :: nav(${board == null ? 'settings' : 'board'})}"></header>
-<main class="settings-page prompt-settings">
+<main class="settings-page prompt-settings" th:classappend="${board != null ? 'board-settings-page' : null}">
+  <th:block th:if="${board != null}">
+    <a th:replace="~{layout :: boardBackLink}"></a>
+    <div th:replace="~{fragments/board-settings-nav :: navigation('prompts')}"></div>
+  </th:block>
   <div class="board-heading">
     <div class="prompt-title">
-      <h1 th:text="${board == null ? 'App prompts' : board.name + ' prompts'}">Prompt templates</h1>
+      <h1 th:if="${board == null}">App prompts</h1>
       <button type="button" class="prompt-help" id="placeholder-help" aria-label="Placeholder help"
               title="Placeholder help" aria-haspopup="dialog" aria-controls="placeholder-reference"
               hidden>?</button>
     </div>
-    <a class="secondary-action" th:href="@{${settingsPath}}">Back to settings</a>
+    <a th:if="${board == null}" class="secondary-action" th:href="@{${settingsPath}}">Back to settings</a>
   </div>
-  <div class="settings-shell settings-pane">
+  <div class="settings-shell settings-pane" data-settings-panel="prompts">
     <form class="settings-group" method="get" th:action="@{|${settingsPath}/prompts|}">
       <div class="settings-row">
         <label class="settings-label" for="prompt-type">Prompt</label>
@@ -37,7 +41,7 @@
       <section class="settings-group">
         <div class="settings-row" th:if="${review.type.name() == 'INVESTIGATION_TO_TICKETS'}">
           <span class="settings-label">Depends on</span>
-          <p class="settings-note">Update each app or board override to list prerequisites first.
+          <p data-search-description class="settings-note">Update each app or board override to list prerequisites first.
             Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
             ticket or independent work. Only reviewed links control scheduling. Compare both
             examples below, then edit your override or use the latest bundled prompt.</p>
@@ -75,7 +79,7 @@
           <div>
             <textarea id="override" name="text" rows="12" spellcheck="false" data-placeholder-editor
                       aria-describedby="override-source" th:text="${editorText}"></textarea>
-            <p class="settings-note" id="override-source">
+            <p data-search-description class="settings-note" id="override-source">
               <span th:unless="${hasOverride}"
                     th:text="${review.inherited.origin().name() == 'APP' ? 'Currently using the app prompt.' : 'Currently using the bundled prompt.'}"></span>
               <span th:if="${hasOverride}"
@@ -83,7 +87,7 @@
               <span>Place placeholders last. Canai inserts the final reply schema before the first line with a placeholder.</span>
               <span id="placeholder-hint" hidden>Right-click or press Shift+F10 to insert a placeholder.</span>
             </p>
-            <p class="settings-note" th:if="${review.hasCustomAppDefault()}">
+            <p data-search-description class="settings-note" th:if="${review.hasCustomAppDefault()}">
               Choosing the latest bundled prompt saves a copy for this board.
             </p>
           </div>
@@ -105,16 +109,16 @@
         <h2 class="settings-label" id="expected-answer">Expected answer</h2>
         <div>
           <pre aria-label="Example JSON answer" tabindex="0" th:text="${answerPreview.examples[0]}"></pre>
-          <p class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
+          <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
             Each request supplies the allowed harness, model and effort combinations.
           </p>
-          <p class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
+          <p data-search-description class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
             Each request limits the fact to the maximum length in Board settings.
           </p>
-          <p class="settings-note" th:if="${review.type.name() == 'TICKET_CLASSIFICATION'}">
+          <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_CLASSIFICATION'}">
             Each request includes the available category names in its schema. An empty list is valid.
           </p>
-          <p class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
+          <p data-search-description class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
             Use a name from the board’s category catalog or <code>null</code> to keep the proposed name.
           </p>
           <details th:if="${answerPreview.examples.size() > 1}">
@@ -143,14 +147,14 @@
           <option th:each="entry : ${placeholders}" th:value="${entry.token}" th:text="${entry.token}"
                   th:attr="data-description=${entry.description},data-example=${entry.example}"></option>
         </select>
-        <p class="settings-note" id="reference-description" aria-live="polite"></p>
+        <p data-search-description class="settings-note" id="reference-description" aria-live="polite"></p>
       </div>
     </div>
     <div class="settings-row">
       <span class="settings-label" id="reference-example-label">Example output</span>
       <pre id="reference-example" aria-labelledby="reference-example-label" tabindex="0"></pre>
     </div>
-    <p class="settings-note">Use <code>$$</code> for a literal dollar sign.</p>
+    <p data-search-description class="settings-note">Use <code>$$</code> for a literal dollar sign.</p>
     <div class="settings-actions">
       <button class="primary-action" id="reference-insert" type="button">Insert placeholder</button>
     </div>
