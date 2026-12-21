@@ -74,7 +74,7 @@ final class InvestigationMessages {
     files.prepareIgnoredDirectory(files.root);
     final Path staging = Files.createTempDirectory(files.root, ".investigation-");
     try {
-      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, Kind.CHAT,
+      final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, message.kind(),
           item.created(), message.initialEngine());
       files.save(staging.resolve("investigation.yml"), item);
       stage(staging.resolve("messages").resolve(turn.id().toString()), turn, message, chat);
@@ -104,13 +104,14 @@ final class InvestigationMessages {
     String answer = "";
     boolean ready = false;
     List<PromptReply.Proposal> drafts = List.of();
-    if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT) {
+    if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
+        && message.kind() != Kind.REJECT) {
       final String raw = files.text(files.attempt(message, current).resolve("response.txt"));
       if (message.interview().isPresent()) {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
         ready = reply.questions().isEmpty();
-      } else if (message.kind() == Kind.CHAT) {
+      } else if (message.kind().answer()) {
         answer = JSON.readValue(raw, PromptReply.Answer.class).answer();
       } else {
         drafts = JSON.readValue(raw, PromptReply.Proposals.class).tickets();

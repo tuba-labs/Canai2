@@ -92,3 +92,22 @@ Ticket records stay on the Canai server, outside synchronized board history
 and development reports. Save any needed outputs separately before accepting
 in Test. Acceptance deletes the ticket, attachments and execution history,
 keeping only the identifiers needed for dependencies.
+
+## Run a task in an investigation
+
+The same board grant covers YOLO investigations. Choose Codex as the board’s
+investigation engine. Start a new investigation and select **YOLO** beside
+Model and Effort before sending the first message. That choice stays with
+the conversation. Codex can modify or delete files with the server account’s
+privileges. Keep credentials out of messages and attachments.
+
+With planning on, use **Plan** and review the proposed operations. **Request
+changes** asks for a revised read-only plan. **Reject** ends the review.
+**Approve** authorizes one attempt. With planning off, **Send and run**
+authorizes one attempt immediately. After a stop or interruption, check for
+partial changes before sending another request.
+
+Each follow-up starts a fresh Codex session with recent conversation history
+and attachment references. History stays on the server outside board sync and
+development reports. Disabling YOLO keeps history available to authorized
+operators and blocks further runs. Investigations have no ticket or Test step.

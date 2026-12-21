@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.TurnDbo;
@@ -62,7 +63,7 @@ public class InvestigationRunner {
   }
 
   public boolean canCompact(Conversation chat) {
-    return !chat.header().archived()
+    return !chat.header().yolo() && !chat.header().archived()
         && chat.latest().filter(turn -> turn.attempt().status() == Status.RUNNING).isEmpty()
         && chat.turns().stream().noneMatch(turn -> !turn.pending().isEmpty())
         && chat.lastAnswer().filter(answer -> answer.thread().isPresent())
@@ -101,6 +102,9 @@ public class InvestigationRunner {
       Updates updates, Consumer<HarnessRun> started) throws IOException {
     final Conversation.Turn latest = chat.turns().getLast();
     final TurnDbo turn = latest.message();
+    if (chat.header().yolo() || turn.kind().yolo()) {
+      throw new InvestigationConflict("YOLO requires a separate authorization.");
+    }
     final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
     final boolean interview = turn.interview().isPresent();
     final Optional<ExchangeDbo> previous = chat.lastAnswer();

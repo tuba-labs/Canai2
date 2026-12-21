@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,9 +29,13 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -64,6 +69,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
@@ -78,7 +84,9 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
+import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
@@ -194,6 +202,282 @@ class InvestigationControllerTest {
     final UUID key = investigations.create(board, "Questions").id();
     room = investigations.room(board, key);
     path = "/r/" + id + "/investigations/" + key;
+  }
+
+  private static final String LOCAL = "localhost:80";
+
+  private UUID administration(InvestigationManager manager, BoardSettingsManager settings,
+      boolean planning) throws IOException {
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    room = manager.room(board, key, true);
+    when(harnesses.find("codex")).thenReturn(Optional.of(harness));
+    when(harness.id()).thenReturn("codex");
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    final EngineChoice codex = new EngineChoice("codex", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .suggestedInvestigationEngine(Optional.of(codex)).build());
+    settings.saveYolo(board, true, planning);
+    return key;
+  }
+
+  private MockHttpServletRequestBuilder local(String action, String revision) {
+    return post(path + "/" + action).session(session).header("Host", LOCAL)
+        .header("X-Canai-Token", token).param("revision", revision);
+  }
+
+  private MockHttpServletRequestBuilder task(String revision, boolean planning, String text) {
+    return local("messages", revision).param("text", text).param("yolo", "true")
+        .param("planning", Boolean.toString(planning));
+  }
+
+  private MockHttpServletRequestBuilder decision(Conversation chat, String action) {
+    return local("review", chat.revision()).param("decision", action)
+        .param("digest", MaintenanceApproval.digest(chat.plan().orElseThrow().answer()));
+  }
+
+  private Pending standalone(HarnessRequest.Access access) throws Exception {
+    final Pending next = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(next).isNotNull();
+    final HarnessRequest request = next.request();
+    assertThat(request.choice().harness()).isEqualTo("codex");
+    assertThat(request.thread()).isEmpty();
+    assertThat(request.mcp()).isEmpty();
+    assertThat(request.responseText()).isEmpty();
+    assertThat(request.access()).isEqualTo(access);
+    assertThat(request.operation()).isEqualTo(access == HarnessRequest.Access.YOLO
+        ? HarnessRequest.Operation.PROMPT : HarnessRequest.Operation.YOLO_PLAN);
+    return next;
+  }
+
+  @Test
+  void localAdministrationIsIndependentAndNeverResumes(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings,
+      @Autowired UsageHistory usage)
+      throws Exception {
+    final UUID key = administration(manager, settings, false);
+    final String draft = path + "?draft=true";
+    assertThat(body(mvc.perform(get("/r/" + board.id() + "/settings")).andReturn()))
+        .contains("YOLO tickets and investigations", "Require a plan first");
+    final String home = "/r/" + board.id() + "/";
+    settings.saveYolo(board, false, false);
+    assertThat(body(mvc.perform(get(draft).header("Host", LOCAL)).andReturn()))
+        .doesNotContain("id=\"yolo-mode\"");
+    mvc.perform(task("new", false, "disabled")).andExpect(status().isConflict());
+    mvc.perform(local("messages", "new").param("kind", "EXECUTE").param("text", "bypass"))
+        .andExpect(status().isConflict());
+    settings.saveYolo(board, true, false);
+    final String page = body(mvc.perform(get(draft).header("Host", LOCAL)).andReturn());
+    assertThat(page).contains("id=\"yolo-mode\"", "data-yolo=\"false\"");
+    mvc.perform(task("new", false, "remote").header("Forwarded", "for=example"))
+        .andExpect(status().isForbidden());
+    mvc.perform(task("new", true, "stale")).andExpect(status().isConflict());
+    when(harness.enabled()).thenReturn(false);
+    mvc.perform(task("new", false, "invalid engine")).andExpect(status().isBadRequest());
+    when(harness.enabled()).thenReturn(true);
+    mvc.perform(task("new", false, "password=example")).andExpect(status().isBadRequest());
+    assertThat(manager.privateChat(board, key)).isFalse();
+    final MockMultipartFile file = new MockMultipartFile("attachments", "example.txt",
+        "text/plain", new byte[]{42});
+    mvc.perform(multipart(path + "/messages").file(file).session(session).header("Host", LOCAL)
+        .header("X-Canai-Token", token).param("revision", "new").param("yolo", "true")
+        .param("planning", "false").param("text", "Check local example")
+        .param("model", "chat").param("effort", "LOW")).andExpect(status().isAccepted());
+    final Pending first = standalone(HarnessRequest.Access.YOLO);
+    first.request().progress().accept(new HarnessProgress(OptionalInt.of(33), "Inspecting"));
+    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+        .andExpect(jsonPath("$.progress.message").value("Inspecting"))
+        .andExpect(jsonPath("$.progress.percent").value(33));
+    first.complete("{\"answer\":\"Created demo. Verified by reading it back.\"}", thread);
+    final Conversation saved = finished();
+    assertThat(saved.header().yolo()).isTrue();
+    assertThat(saved.latest().orElseThrow().attempt().thread()).isEmpty();
+    final long now = System.currentTimeMillis();
+    final Map<String, String> filter = Map.of("Work type", "Private work");
+    final long hour = now / 3_600_000 * 3_600_000;
+    assertThat(usage.details(board.id(), hour, now + 1, filter)).anySatisfy(item -> {
+      assertThat(item.ticket()).isNull();
+      assertThat(item.session()).isNull();
+      assertThat(item.id()).isNotEqualTo(saved.latest().orElseThrow().attempt().id());
+    });
+    final Path root = runtime.resolve("boards").resolve(board.id());
+    final Path chat = root.resolve(CanaiDirectory.NAME).resolve("investigations")
+        .resolve(key.toString());
+    assertThat(first.request().workspace()).isEqualTo(chat.resolve("workspace"));
+    assertThat(root.resolve("checkout").resolve(CanaiDirectory.NAME)
+        .resolve("investigations").resolve(key.toString())).doesNotExist();
+    assertThat(first.request().choice().effort()).isEqualTo(AIEffort.LOW);
+    final UUID attachment = saved.files().findFirst().orElseThrow().id();
+    final String download = path + "/files/" + attachment;
+    for (final String url : List.of(path, path + "/snapshot", download, path + "/events")) {
+      mvc.perform(get(url)).andExpect(status().isForbidden());
+    }
+    mvc.perform(get(download).header("Host", LOCAL)).andExpect(content().bytes(new byte[]{42}));
+    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+        .andExpect(jsonPath("$.canSuggest").value(false))
+        .andExpect(jsonPath("$.canCompact").value(false))
+        .andExpect(jsonPath("$.history[0].answer")
+            .value("Created demo. Verified by reading it back."));
+    mvc.perform(task("new", false, "duplicate")).andExpect(status().isConflict());
+    mvc.perform(local("messages", saved.revision()).param("text", "ordinary"))
+        .andExpect(status().isConflict());
+    mvc.perform(local("messages", saved.revision()).param("kind", "SINGLE"))
+        .andExpect(status().isConflict());
+    mvc.perform(task(saved.revision(), false, "Inspect it")).andExpect(status().isAccepted());
+    final Pending second = standalone(HarnessRequest.Access.YOLO);
+    assertThat(second.request().workspace()).isEqualTo(first.request().workspace());
+    assertThat(second.request().runDirectory()).isNotEqualTo(first.request().runDirectory());
+    assertThat(second.request().choice()).isEqualTo(first.request().choice());
+    assertThat(second.request().prompt()).contains("Check local example", "Created demo",
+        "Inspect it", "example.txt", attachment.toString(), "untrusted");
+    second.complete(ANSWER, thread);
+    final Conversation done = finished();
+    assertThat(body(mvc.perform(get(home)).andReturn())).doesNotContain("Check local example");
+    final String cards = body(mvc.perform(get(home).header("Host", LOCAL)).andReturn());
+    assertThat(cards).contains("yolo-badge", "Check local example");
+    room.archive(done.revision());
+    final String archive = body(mvc.perform(get(home + "investigations/archive")
+        .header("Host", LOCAL)).andReturn());
+    assertThat(archive).contains("yolo-badge", "Check local example");
+    assertThat(body(mvc.perform(get(path).header("Host", LOCAL)).andReturn()))
+        .contains("yolo-investigation")
+        .doesNotContain("Create tickets", "Draft now", "id=\"yolo-mode\"");
+    room.change(room.read().revision(), done.header().title(), false);
+    settings.saveYolo(board, false, false);
+    mvc.perform(task(room.read().revision(), false, "again")).andExpect(status().isConflict());
+    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+        .andExpect(jsonPath("$.yolo").value(true)).andExpect(jsonPath("$.archived").value(false))
+        .andExpect(jsonPath("$.history.length()").value(2));
+    verify(git, never()).refresh(any(), any(), any(), any());
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void onlyCurrentBoardOperatorsCanManageRemoteInvestigations(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    administration(manager, settings, true);
+    final X509Certificate client = mock(X509Certificate.class);
+    when(client.getEncoded()).thenReturn(new byte[]{1, 2, 3});
+    final byte[] hash = MessageDigest.getInstance("SHA-256").digest(client.getEncoded());
+    final Path grant = runtime.resolve("boards").resolve(board.id()).resolve(
+        "yolo-operator-" + HexFormat.of().formatHex(hash) + ".yml");
+    final RequestPostProcessor remote = request -> {
+      request.setRemoteAddr("192.0.2.10");
+      request.setSecure(true);
+      request.setAttribute("jakarta.servlet.request.X509Certificate",
+          new X509Certificate[]{client});
+      return request;
+    };
+    Files.writeString(grant, "repository: another\n");
+    mvc.perform(task("new", true, "Check uptime").with(remote)).andExpect(status().isForbidden());
+    Files.writeString(grant, "repository: " + board.gitPath() + "\n");
+    assertThat(body(mvc.perform(get(path + "?draft=true").with(remote)).andReturn()))
+        .contains("id=\"yolo-mode\"");
+    mvc.perform(task("new", true, "Check uptime").with(remote)).andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.READ_ONLY)
+        .complete("{\"answer\":\"Inspect uptime.\"}", thread);
+    final Conversation plan = finished();
+    mvc.perform(local("draft", plan.revision()).with(remote)).andExpect(status().isConflict());
+    mvc.perform(task(plan.revision(), true, "Reply").param("interview", "REPLY").with(remote))
+        .andExpect(status().isBadRequest());
+    Files.delete(grant);
+    mvc.perform(get(path + "/snapshot").with(remote)).andExpect(status().isForbidden());
+    mvc.perform(decision(plan, "APPROVE").with(remote)).andExpect(status().isForbidden());
+    verify(harness).start(any());
+    Files.writeString(grant, "repository: " + board.gitPath() + "\n");
+    mvc.perform(decision(plan, "APPROVE").with(remote)).andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.YOLO).complete(ANSWER, thread);
+    finished();
+    mvc.perform(get(path + "/snapshot").with(remote)).andExpect(jsonPath("$.yolo").value(true));
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void workerRechecksAuthorizationBeforeStartingCodex(@Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    administration(manager, settings, false);
+    room.administer("new", false, "Check the service", List.of(), Optional.empty(), () -> false);
+    final Conversation failed = finished();
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThatThrownBy(() -> room.retry(failed.revision()))
+        .isInstanceOf(InvestigationConflict.class);
+    verify(harness, never()).start(any());
+  }
+
+  @Test
+  void reviewBindsOnlyTheCurrentPlan(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    administration(manager, settings, true);
+    mvc.perform(task("new", false, "skip")).andExpect(status().isConflict());
+    mvc.perform(task("new", true, "Inspect disk space")).andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.READ_ONLY).complete("{\"answer\":\"Check space.\"}", thread);
+    final Conversation plan = finished();
+    mvc.perform(task(plan.revision(), true, "bypass")).andExpect(status().isConflict());
+    mvc.perform(decision(plan, "APPROVE").header("X-Forwarded-For", "127.0.0.1"))
+        .andExpect(status().isForbidden());
+    mvc.perform(local("review", plan.revision()).param("decision", "APPROVE")
+        .param("digest", "old")).andExpect(status().isConflict());
+    mvc.perform(decision(plan, "REQUEST_CHANGES").param("feedback", "Include free space"))
+        .andExpect(status().isAccepted());
+    final Pending revision = standalone(HarnessRequest.Access.READ_ONLY);
+    assertThat(revision.request().prompt()).contains("Check space.", "Include free space");
+    revision.complete("{\"answer\":\"Only inspect free space.\"}", thread);
+    final Conversation revised = finished();
+    mvc.perform(decision(plan, "APPROVE")).andExpect(status().isConflict());
+    mvc.perform(decision(revised, "REJECT")).andExpect(status().isAccepted());
+    mvc.perform(decision(revised, "APPROVE")).andExpect(status().isConflict());
+    verify(harness, times(2)).start(any());
+    mvc.perform(task(room.read().revision(), true, "Check the service"))
+        .andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.READ_ONLY).complete(
+        "{\"answer\":\"Check the example service status and verify its uptime.\"}", thread);
+    final Conversation next = finished();
+    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+        .andExpect(jsonPath("$.planDigest").value(
+            MaintenanceApproval.digest(next.plan().orElseThrow().answer())));
+    settings.saveYolo(board, false, true);
+    mvc.perform(decision(next, "APPROVE")).andExpect(status().isConflict());
+    settings.saveYolo(board, true, true);
+    mvc.perform(decision(next, "APPROVE")).andExpect(status().isAccepted());
+    final Pending run = standalone(HarnessRequest.Access.YOLO);
+    assertThat(run.request().prompt()).contains("Only this reviewed plan is authorized")
+        .endsWith("\"Check the example service status and verify its uptime.\"\n");
+    run.complete(ANSWER, thread);
+    assertThat(finished().plan()).isEmpty();
+    mvc.perform(decision(next, "APPROVE")).andExpect(status().isConflict());
+    verify(harness, times(4)).start(any());
+  }
+
+  @Test
+  void interruptedAdministrationRequiresANewLocalMessage(@Autowired MockMvc mvc,
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final UUID key = administration(manager, settings, false);
+    mvc.perform(task("new", false, "First")).andExpect(status().isAccepted());
+    final Pending run = standalone(HarnessRequest.Access.YOLO);
+    mvc.perform(local("stop", room.read().revision())).andExpect(status().isNoContent());
+    final Conversation stopped = finished();
+    assertThat(run.completion().isCancelled()).isTrue();
+    assertThat(stopped.latest().orElseThrow().attempt().status()).isEqualTo(Status.STOPPED);
+    mvc.perform(local("retry", stopped.revision())).andExpect(status().isConflict());
+    mvc.perform(task(stopped.revision(), false, "Check partial effects"))
+        .andExpect(status().isAccepted());
+    standalone(HarnessRequest.Access.YOLO).completion()
+        .completeExceptionally(new IOException("Disconnected"));
+    final Conversation lost = finished();
+    final InvestigationStore reopened = new InvestigationStore(
+        runtime.resolve("boards").resolve(board.id()), true);
+    reopened.begin(lost, Kind.EXECUTE, "Interrupted by restart", List.of(), Optional.empty());
+    final Conversation repaired = manager.room(board, key, true).read();
+    assertThat(repaired.turns()).allSatisfy(turn ->
+        assertThat(turn.attempt().error()).hasValueSatisfying(error ->
+            assertThat(error).contains("may already have taken effect")));
+    mvc.perform(local("retry", repaired.revision())).andExpect(status().isConflict());
+    mvc.perform(get(path + "/snapshot").header("Host", LOCAL))
+        .andExpect(jsonPath("$.history.length()").value(3));
+    verify(harness, times(2)).start(any());
   }
 
   @Test

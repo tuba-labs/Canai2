@@ -9,6 +9,7 @@
   <p th:if="${#lists.isEmpty(archive)}">No archived investigations.</p>
   <a th:each="entry : ${archive}" class="investigation-card"
      th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
+    <span th:if="${entry.item.yolo}" class="yolo-badge">YOLO</span>
     <strong th:text="${entry.item.title}"></strong>
     <span th:text="${entry.when()}"></span>
   </a>

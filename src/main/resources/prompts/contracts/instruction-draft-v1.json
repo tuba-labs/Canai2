@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    { "markdown": "When editing a form, check the keyboard order and focus after submission." }
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["markdown"],
+  "properties": {
+    "markdown": { "type": "string", "pattern": "\\S", "not": { "pattern": "\\u0000" } }
+  }
+}

@@ -97,6 +97,11 @@ public class HarnessRunManager {
     }
     final HarnessRun run = tracked(board, attempt, request.counters(),
         () -> start(harness, request, board, revision));
+    return awaitConversation(harness, run, discard, started);
+  }
+
+  public HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,
+      Consumer<HarnessRun> started) {
     try {
       started.accept(run);
       return HarnessRun.await(run, harness.runTimeout());
@@ -137,6 +142,18 @@ public class HarnessRunManager {
     final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
         type.name(), List.of());
     return tracked(board, attempt, request.counters(), () -> start(harness, request));
+  }
+
+  public HarnessRun privateInvestigation(BoardBaseDbo board, HarnessRequest request,
+      Supplier<HarnessRun> authorized) {
+    final Attempt attempt = Attempt.interactive(board.id(), UUID.randomUUID(), request.choice(),
+        "Private work", List.of());
+    return tracked(board, attempt, request.counters(), () -> {
+      final HarnessRun run = request.access() == Access.READ_ONLY
+          ? admitted(request, authorized) : authorized.get();
+      activity.observe(run, request.counters());
+      return run;
+    });
   }
 
   private HarnessRun tracked(BoardBaseDbo board, Attempt attempt, RunCounters counters,
