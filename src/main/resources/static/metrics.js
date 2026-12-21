@@ -7,9 +7,24 @@ const selector = document.getElementById("metrics-window");
 const warning = document.getElementById("metrics-warning");
 const renderCharts = setupCharts(document.getElementById("metrics-charts"));
 const rows = document.querySelectorAll("[data-metric]");
+const clients = document.getElementById("client-activity");
+const activityTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" });
 let history = [];
 let now;
 let pending = false;
+
+function renderClients(activity) {
+  clients.replaceChildren(...activity.map(({ ip, firstActive, lastActive }) => {
+    const row = document.createElement("tr");
+    const address = document.createElement("th");
+    address.scope = "row";
+    address.textContent = ip;
+    row.append(address);
+    row.insertCell().textContent = activityTime.format(firstActive);
+    row.insertCell().textContent = activityTime.format(lastActive);
+    return row;
+  }));
+}
 
 function render() {
   if (now == null) return;
@@ -40,6 +55,7 @@ async function refresh() {
     history = mergeHistory(history, snapshot);
     now = snapshot.now;
     render();
+    renderClients(snapshot.clients);
     warning.hidden = true;
   } catch {
     warning.hidden = false;
