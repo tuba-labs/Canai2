@@ -28,6 +28,7 @@ public final class NotificationEvents {
 
   public void replay(BoardBaseDbo board) {
     try {
+      outbox.drainDreams(board, announcements::finding);
       outbox.drain(board, announcements);
       problems.storage(board.id(), false);
     } catch (final IOException | RuntimeException failure) {

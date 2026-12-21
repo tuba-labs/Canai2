@@ -117,15 +117,50 @@ class DreamWorkflowTest {
         .isInstanceOf(IllegalStateException.class);
     decisions.decide(item(run, reject), false);
     products.rename(stale.entryId(), "Human edit");
-    decisions.decide(item(run, stale), true);
+    decisions.decide(item(run, stale), true, Optional.of("Stale"));
     decisions.decide(item(run, remove), true);
     open();
+    assertThat(log.resolve("dream-posts")).doesNotExist();
     assertThat(item(run, reject).state()).isEqualTo(State.REJECTED);
     assertThat(item(run, stale).state()).isEqualTo(State.STALE);
     assertThat(item(run, remove).previous()).contains("Old");
     assertThat(products.find(remove.entryId())).isEmpty();
     assertThat(products.find(stale.entryId()).orElseThrow().title()).isEqualTo("Human edit");
     assertThat(products.getMemories()).hasSize(3);
+  }
+
+  @Test
+  void restoresOnlyApprovedWordingAcrossCatalogAndLogInterruptions() throws IOException {
+    final MemoryDbo remove = product("Private entry");
+    final DreamScope scope = plan();
+    final DreamRunDbo run = record(scope, reply(scope, finding(Action.REMOVE, remove)));
+    decisions.finish(run, false);
+    final DreamReviewDbo pending = first(run);
+    final Optional<String> wording = Optional.of("Retired an outdated filter rule.");
+    final DreamDecisions disabled = new DreamDecisions(journal, catalog, new DreamLog(log, false));
+    assertThatThrownBy(() -> disabled.decide(pending, true, wording))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> decisions.decide(pending, true, Optional.of("  ")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(first(run).state()).isEqualTo(State.PENDING);
+    final DreamReviewDbo intent = pending.toBuilder().state(State.APPROVING)
+        .decided(Optional.of(NOW)).publicSummary(wording).build();
+    catalog.apply(intent.finding(), intent.id(), intent.expected(), "", false,
+        () -> journal.save(intent));
+    open();
+    new DreamDecisions(journal, catalog, new DreamLog(log, false)).finish(run, false);
+    assertThat(first(run).state()).isEqualTo(State.ACCEPTED);
+    final Path post = log.resolve("dream-posts").resolve(intent.id() + ".yml");
+    assertThat(post).content().contains(wording.get(), "REMOVE", "PRODUCT")
+        .doesNotContain("Private entry", FIRST, "Reviewed tests", "Decision");
+    final String original = Files.readString(post);
+    journal.save(intent.transition(State.LOGGING));
+    open();
+    decisions.finish(run, false);
+    assertThat(first(run).publicSummary()).isEqualTo(wording);
+    assertThat(post).content().isEqualTo(original);
+    assertThatThrownBy(() -> decisions.decide(first(run), true, wording))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test

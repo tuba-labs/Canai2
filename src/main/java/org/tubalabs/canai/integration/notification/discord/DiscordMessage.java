@@ -64,6 +64,7 @@ final class DiscordMessage {
 
   private static String label(Event event) {
     return switch (event) {
+      case DREAM_FINDING -> "Dreaming";
       case PUBLICATION -> "New blog post";
       case APPROVAL -> "Approval";
       case REJECTION -> "Rejection";

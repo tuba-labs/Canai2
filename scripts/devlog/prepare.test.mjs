@@ -127,6 +127,28 @@ test('adds and refreshes Dreaming without replacing owner content or the article
   assert.match(read(updated, 'index.html'), /Revision 2/);
 });
 
+test('keeps accepted pages separate from automatic anchors and owner content', t => {
+  const { old, blog, commit, prepare, publication, read } = fixture(t);
+  const page = another + '.html';
+  const section = text => '<details open><summary>Dreaming · Accepted findings</summary>' +
+    '<ol class="posts"><li><h2><a href="' + page + '">' + text + '</a></h2></li></ol></details>';
+  const index = section('Public') + dreams(dream) + read(blog, 'index.html');
+  const mixed = commit(blog, {
+    'index.html': index, [page]: article(1),
+    'articles.json': catalog(dream, another).replace('index.html#' + another, page)
+  });
+  const tree = prepare(old, mixed);
+  assert.equal(read(tree, page), article(1));
+  assert.equal(read(tree, 'devblog/' + page), article(1));
+  assert.equal(read(tree, 'devblog/index.html'), '<nav>Home</nav>' + index);
+  assert.ok(!read(tree, 'index.html').includes(page));
+  const published = publication(tree, old, mixed);
+  const site = commit(published, { 'devblog/index.html': index.replace('</details>', '</details>Owner') });
+  assert.ok(read(prepare(site, mixed), 'devblog/index.html').includes('</details>Owner'));
+  assert.throws(() => prepare(old, commit(mixed, { 'articles.json': catalog(dream) })), /disagree/);
+  assert.throws(() => prepare(old, commit(mixed, { 'index.html': index.replace(page, flat) })), /disagree/);
+});
+
 test('requires a unique catalog path per article file and per Dreaming anchor', t => {
   const { old, blog, commit, prepare, read } = fixture(t);
   const posts = read(blog, 'index.html');

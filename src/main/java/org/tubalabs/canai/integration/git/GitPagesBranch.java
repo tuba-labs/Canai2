@@ -110,6 +110,7 @@ final class GitPagesBranch implements PagesBranch {
 
   private static boolean asset(String name) {
     return name.matches("index\\.html|blog\\.css|\\.nojekyll|articles\\.json"
+        + "|dream-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\\.html"
         + "|(?:20[0-9]{2}/(?:0[1-9]|1[0-2])/)?CA-[0-9]{6}-[A-Z2-9]{6}"
         + "(?:-details\\.html|\\.html|-[0-9]+-[0-9]+\\.png)");
   }

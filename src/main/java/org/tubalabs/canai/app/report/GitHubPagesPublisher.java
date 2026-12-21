@@ -90,7 +90,8 @@ final class GitHubPagesPublisher implements ReportPublisher {
   @Override
   public void dreams(BoardBaseDbo board, List<PublicationDbo> catalog) throws IOException {
     final DreamLog log = log(board);
-    final Target target = target(settings.blog(board));
+    final BlogSettingsDbo blog = settings.blog(board);
+    final Target target = target(blog);
     final Path site = site(board, target);
     final String pending = target.name() + "-attempt";
     final String published = target.name() + "-published";
@@ -104,15 +105,22 @@ final class GitHubPagesPublisher implements ReportPublisher {
     initialize(board, !catalog.isEmpty());
     final List<DreamPostDbo> posts = log.posts();
     final UUID revision = UUID.nameUUIDFromBytes(posts.toString().getBytes(StandardCharsets.UTF_8));
-    if (log.receipt(published).filter(revision::equals).isPresent()) {
-      return;
+    if (log.receipt(published).filter(revision::equals).isEmpty()) {
+      final List<ReportSnapshot.Article> articles = catalog.stream().map(ReportAssembler::article)
+          .sorted(Comparator.comparing(ReportSnapshot.Article::published).reversed()).toList();
+      log.record(pending, revision);
+      branch.publish(site, boards.publicationRemote(board), target, prefix + revision,
+          renderer.index(articles, posts));
+      log.record(published, revision);
     }
-    final List<ReportSnapshot.Article> articles = catalog.stream().map(ReportAssembler::article)
-        .sorted(Comparator.comparing(ReportSnapshot.Article::published).reversed()).toList();
-    log.record(pending, revision);
-    branch.publish(site, boards.publicationRemote(board), target, prefix + revision,
-        renderer.index(articles, posts));
-    log.record(published, revision);
+    // Also reconcile a stop between Git confirmation and writing the announcement.
+    final DreamOutbox outbox = new DreamOutbox(site.getParent());
+    for (final DreamPostDbo post : posts) {
+      if (post.publicSummary().isPresent()) {
+        outbox.record(new DreamPublished(board.id(), post, BlogLocation.base(blog)
+            .resolve(post.path())));
+      }
+    }
   }
 
   private static Target target(BlogSettingsDbo blog) {

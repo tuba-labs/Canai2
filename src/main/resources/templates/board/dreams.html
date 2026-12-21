@@ -80,17 +80,39 @@
         Manual approval required. Product removals and changes without a completed ticket citation
         stay in review.
       </p>
-      <form class="board-actions knowledge-review-actions" method="post"
+      <p th:if="${state == 'ACCEPTED' and item.publicSummary.present}">
+        <strong>Public summary</strong> · <span th:text="${item.publicSummary.get()}"></span>
+      </p>
+      <form method="post"
             th:if="${state == 'PENDING' or state == 'REGRESSION'}"
             th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <button th:if="${state == 'PENDING'}" type="submit" name="choice" value="ACCEPT"
-                class="primary-action" th:text="${f.removal() ? 'Confirm removal' : 'Accept'}"></button>
-        <button type="submit" name="choice" value="REJECT" class="secondary-action"
-                th:text="${state == 'REGRESSION' ? 'Acknowledge' : 'Reject'}"></button>
-        <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action">
-          Start investigation
-        </button>
+        <div class="settings-row" th:if="${publishing and state == 'PENDING'}">
+          <label class="settings-label" th:for="|summary-${item.id}|">Public summary</label>
+          <div class="settings-control">
+            <input type="text" name="publicSummary" th:id="|summary-${item.id}|"
+                   maxlength="240" required th:value="${f.summary}"
+                   th:attr="aria-describedby=|sharing-${item.id}|">
+            <p class="settings-note" th:id="|sharing-${item.id}|">
+              Review for private details. Publishing shares this wording on the blog and
+              with subscribed channels. Private acceptance ignores this field.
+            </p>
+          </div>
+        </div>
+        <div class="board-actions knowledge-review-actions">
+          <button th:if="${state == 'PENDING'}" type="submit" name="choice" value="ACCEPT"
+                  formnovalidate class="primary-action"
+                  th:text="${f.removal() ? (publishing ? 'Confirm removal privately' : 'Confirm removal')
+                    : (publishing ? 'Accept privately' : 'Accept')}"></button>
+          <button th:if="${publishing and state == 'PENDING'}" type="submit" name="choice"
+                  value="PUBLISH" class="secondary-action"
+                  th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>
+          <button type="submit" name="choice" value="REJECT" class="secondary-action" formnovalidate
+                  th:text="${state == 'REGRESSION' ? 'Acknowledge' : 'Reject'}"></button>
+          <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action" formnovalidate>
+            Start investigation
+          </button>
+        </div>
       </form>
     </article>
   </section>

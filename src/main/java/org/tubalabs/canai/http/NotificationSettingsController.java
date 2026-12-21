@@ -225,6 +225,7 @@ class NotificationSettingsController {
             .approval(fields.containsKey("approval"))
             .rejection(fields.containsKey("rejection"))
             .resubmission(fields.containsKey("resubmission"))
+            .dreamFinding(fields.containsKey("dreamFinding"))
             .withdrawal(fields.containsKey("withdrawal"))
             .hookFailure(fields.containsKey("hookFailure"))
             .needsInput(fields.containsKey("needsInput"))

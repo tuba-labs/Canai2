@@ -3,6 +3,7 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,7 @@ class DreamController {
     final BoardBaseDbo board = board(id);
     return new ModelAndView("board/dreams").addObject("board", board)
         .addObject("reports", dreams.history(board))
+        .addObject("publishing", dreams.publishing(board))
         .addObject("dreamNotice", dreams.notice(board))
         .addObject("settingsToken", FormToken.forSession(session));
   }
@@ -59,6 +61,7 @@ class DreamController {
   @PostMapping("/{run}/{review}")
   String review(@PathVariable String id, @PathVariable UUID run, @PathVariable UUID review,
       @RequestParam(defaultValue = "") String settingsToken, @RequestParam Choice choice,
+      @RequestParam(defaultValue = "") String publicSummary,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Dreaming.");
     final BoardBaseDbo board = board(id);
@@ -67,10 +70,11 @@ class DreamController {
         redirect.addFlashAttribute("initialMessage", dreams.investigation(board, run, review));
         return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true";
       }
-      dreams.decide(board, run, review, choice == Choice.ACCEPT);
+      dreams.decide(board, run, review, choice == Choice.ACCEPT || choice == Choice.PUBLISH,
+          choice == Choice.PUBLISH ? Optional.of(publicSummary) : Optional.empty());
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown finding.", e);
-    } catch (final CategoryRequiredException e) {
+    } catch (final CategoryRequiredException | IllegalArgumentException e) {
       redirect.addFlashAttribute("runError", e.getMessage());
       return "redirect:/r/{id}/dreams";
     } catch (final IllegalStateException e) {
@@ -84,6 +88,6 @@ class DreamController {
   }
 
   enum Choice {
-    ACCEPT, REJECT, INVESTIGATE
+    ACCEPT, PUBLISH, REJECT, INVESTIGATE
   }
 }

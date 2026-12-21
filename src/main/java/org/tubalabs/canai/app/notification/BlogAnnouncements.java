@@ -7,6 +7,8 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.notification.delivery.NotificationQueue;
+import org.tubalabs.canai.app.report.DreamPostDbo;
+import org.tubalabs.canai.app.report.DreamPublished;
 import org.tubalabs.canai.app.report.ReportOutbox;
 import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
@@ -19,6 +21,14 @@ import org.tubalabs.canai.integration.notification.Notification.Event;
 @RequiredArgsConstructor
 public final class BlogAnnouncements implements ReportOutbox.Sink {
   private final NotificationQueue queue;
+
+  public void finding(DreamPublished event) throws IOException {
+    final DreamPostDbo post = event.finding();
+    final Notification message = new Notification(Event.DREAM_FINDING,
+        "Dreaming · Accepted finding", post.metadata(), post.publicSummary().orElseThrow(),
+        Optional.of(event.url()), Optional.empty());
+    queue.publish(event.board(), "dream-" + post.id(), Optional.empty(), 1, List.of(message));
+  }
 
   @Override
   public void accept(ReportPublished post) throws IOException {

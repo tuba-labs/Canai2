@@ -9,7 +9,14 @@ import org.tubalabs.canai.board.knowledge.DreamFinding;
 @Builder(toBuilder = true)
 public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State state,
                              Optional<Instant> decided, String previous, String expected,
-                             String survivor, String retained) {
+                             String survivor, String retained, Optional<String> publicSummary) {
+  public DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State state,
+      Optional<Instant> decided, String previous, String expected, String survivor,
+      String retained) {
+    this(run, id, finding, state, decided, previous, expected, survivor, retained,
+        Optional.empty());
+  }
+
   public enum State {
     PENDING, REGRESSION, REJECTED, DISMISSED, STALE, APPROVING, AUTOMATING,
     ACCEPTED, LOGGING, AUTOMATIC
@@ -22,7 +29,7 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
       case DISMISSED -> "Investigation acknowledged";
       case REJECTED -> "Rejected";
       case STALE -> "Skipped · entry changed or conflicting proposal";
-      case ACCEPTED -> "Accepted";
+      case ACCEPTED -> publicSummary.isPresent() ? "Accepted for publication" : "Accepted";
       case AUTOMATIC -> "Automatically approved";
       default -> "Recording decision";
     };

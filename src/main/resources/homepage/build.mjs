@@ -21,6 +21,8 @@ if (!sources.includes("index.html") || !roots.includes("index.html") || !roots.i
 }
 
 const posts = new Set(await entries(blog, asset));
+const finding = /^dream-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/;
+for (const name of await entries(blog, finding)) posts.add(name);
 for (const year of await entries(blog, /^20\d\d$/, true)) {
   for (const month of await entries(join(blog, year), /^(0[1-9]|1[0-2])$/, true)) {
     for (const name of await entries(join(blog, year, month), asset)) {

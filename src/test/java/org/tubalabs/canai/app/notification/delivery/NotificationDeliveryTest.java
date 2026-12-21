@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -25,6 +26,8 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
+import org.tubalabs.canai.app.report.DreamPostDbo;
+import org.tubalabs.canai.app.report.DreamPublished;
 import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
@@ -34,6 +37,8 @@ import org.tubalabs.canai.app.settings.HookProblemDbo;
 import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.report.Excitement;
 import org.tubalabs.canai.integration.notification.BlogPost;
@@ -84,6 +89,42 @@ class NotificationDeliveryTest {
     listener.accept(new ReportPublished(before == null ? Type.PUBLISHED : Type.REPUBLISHED,
         "team", TICKET, URL, revision, 1, after, OffsetDateTime.now(), "Public title",
         "Public excerpt", Optional.of(IMAGE), Optional.ofNullable(before), 1, Optional.empty()));
+  }
+
+  @Test
+  void findingsWaitForDeploymentAndRespectOverridesWithoutRatingsOrReplies() throws IOException {
+    add("Tickets only", ACCESS);
+    final Subscriptions findings = Subscriptions.builder().dreamFinding(true).levels(Set.of())
+        .build();
+    assertThat(findings.blogAnnouncements()).isTrue();
+    for (final String name : Set.of("News", "Mute later")) {
+      settings.save("", new Destination(UUID.randomUUID(), name, provider.id(), true, findings),
+          Optional.empty(), ACCESS, false);
+    }
+    final DreamPostDbo post = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.CREATE,
+        Kind.LESSON, Optional.of("Check filters on refresh."));
+    final DreamPublished event = new DreamPublished("team", post, URL.resolve(post.path()));
+    live = false;
+    listener.finding(event);
+    schedule.dispatch(0);
+    assertThat(provider.sent).isEmpty();
+    assertThat(deliveries.pending()).hasSize(2).allMatch(row -> row.state() == State.PAGES);
+    restart();
+    final View mute = settings.list("team").stream()
+        .filter(view -> view.destination().name().equals("Mute later")).findFirst().orElseThrow();
+    settings.save("team", mute.destination().toBuilder().events(ALL).build(),
+        Optional.of(mute.revision()), new Access("", ""), false);
+    live = true;
+    schedule.dispatch(5000);
+    restart();
+    listener.finding(event);
+    schedule.dispatch(10000);
+    assertThat(provider.sent).singleElement().satisfies(call -> {
+      assertThat(call.message().excerpt()).isEqualTo(post.publicSummary().get());
+      assertThat(call.message().article()).contains(event.url());
+      assertThat(call.parent()).isEmpty();
+    });
+    assertThat(deliveries.pending()).isEmpty();
   }
 
   @Test

@@ -25,8 +25,9 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const saved = {};
   const warning = {};
   const draft = { checked: false };
+  const finding = { checked: false };
   const choices = Object.assign(new EventTarget(), {
-    querySelector: selector => selector === "input:checked" && draft.checked ? draft : null
+    querySelector: selector => selector === "input:checked" ? draft.checked : finding.checked
   });
   const level = { checked: true };
   const levels = Object.assign(new EventTarget(), {
@@ -49,6 +50,10 @@ test("announcement warnings use saved publishing consent and keep destination ed
   level.checked = false;
   levels.dispatchEvent(new Event("change"));
   assert.equal(warning.hidden, true);
+  finding.checked = true;
+  choices.dispatchEvent(new Event("change"));
+  assert.equal(warning.hidden, false);
+  finding.checked = false;
   level.checked = true;
   levels.dispatchEvent(new Event("change"));
   assert.equal(warning.hidden, false);

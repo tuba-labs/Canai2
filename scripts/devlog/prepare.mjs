@@ -55,9 +55,10 @@ function stage(path, hash, owned = false) {
 
 // The board advertises site-root article links. The homepage links into devblog/.
 const asset = /^(?:20\d\d\/(?:0[1-9]|1[0-2])\/)?CA-\d{6}-[A-Z2-9]{6}(?:-details\.html|\.html|-\d+-\d+\.png)$/;
+const finding = /^dream-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/;
 for (const [path, file] of generated) {
   if (file.type === 'tree') continue;
-  if (file.mode !== '100644' || !(asset.test(path)
+  if (file.mode !== '100644' || !(asset.test(path) || finding.test(path)
       || ['.nojekyll', 'index.html', 'articles.json', 'blog.css'].includes(path))) {
     throw new Error('Unexpected generated file: ' + path);
   }
@@ -75,21 +76,25 @@ function samePaths(paths, expected) {
     && remaining.size === 0;
 }
 
-// Only article links have files. Dreaming catalog paths point into the log itself.
-function validateCatalog({ articles, dreams }, files) {
+// Automatic records remain anchors. Accepted findings and tickets have separate files.
+function validateCatalog({ articles, dreams, findings }, files) {
+  const pages = [...generated.keys()].filter(path => finding.test(path));
+  const accepted = [...findings.matchAll(/<h2>\s*<a href="([^"]+)">/g)].map(match => match[1]);
   const paths = JSON.parse(read(blog, 'articles.json')).map(post => post.path);
   const links = [...articles.matchAll(/<h2>\s*<a href="([^"]+)">/g)].map(match => match[1]);
   const dreamId = /<li id="(dream-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})">/g;
   const anchors = [...dreams.matchAll(dreamId)].map(match => 'index.html#' + match[1]);
-  if (!paths.length || (dreams && !anchors.length)
+  if (!paths.length || (findings && !pages.length) || !samePaths(accepted, pages)
+      || accepted.length !== (findings.match(/<li\b/g)?.length ?? 0)
+      || (dreams && !anchors.length)
       || anchors.length !== (dreams.match(/<li\b/g)?.length ?? 0)
       || links.length !== (articles.match(/<li\b/g)?.length ?? 0)
-      || !samePaths(links, files) || !samePaths(paths, [...files, ...anchors])) {
+      || !samePaths(links, files) || !samePaths(paths, [...files, ...pages, ...anchors])) {
     throw new Error('Generated articles, Dreaming anchors, catalog and index disagree');
   }
 }
 
-// Preserve owner content before, between and after the two generated regions.
+// Preserve owner content before, between and after the generated regions.
 function updateLog(incoming) {
   const remote = read(site, 'devblog/index.html');
   const live = logSections(remote);
@@ -97,16 +102,17 @@ function updateLog(incoming) {
   if (!articles.length && latestPost(original.articles)) {
     throw new Error('Refusing to clear published articles');
   }
-  for (const section of ['articles', 'dreams']) {
+  for (const section of ['articles', 'dreams', 'findings']) {
     if (live[section] !== original[section] && live[section] !== incoming[section]) {
       throw new Error('Review remote edits inside the development log: ' + section);
     }
   }
-  if (!live.dreams) {
-    return remote.replace(live.articles, () => incoming.dreams + incoming.articles);
-  }
-  return remote.replace(live.dreams, () => incoming.dreams)
-    .replace(live.articles, () => incoming.articles);
+  const log = remote.replace(live.articles, () =>
+    (live.dreams ? '' : incoming.dreams) + incoming.articles);
+  const withDreams = live.dreams ? log.replace(live.dreams, () => incoming.dreams) : log;
+  if (live.findings) return withDreams.replace(live.findings, () => incoming.findings);
+  const first = incoming.dreams || incoming.articles;
+  return withDreams.replace(first, () => incoming.findings + first);
 }
 
 const index = read(blog, 'index.html');
@@ -117,11 +123,11 @@ validateCatalog(incoming, articles);
 stage('devblog/index.html', store(updateLog(incoming)));
 
 // Keep the independent gh-pages push workflow compatible with the same log format.
-// Only upgrade the reviewed flat-only parser. A changed renderer requires reconciliation.
+// Only upgrade reviewed parsers. A changed renderer requires reconciliation.
 const parser = '.github/latest.mjs';
 const reviewed = readFileSync(new URL('./latest.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const upgraded = store(reviewed);
-if (!['d05df5d5591c9a7afa03a4045c36bcea4c5ab281', upgraded].includes(current.get(parser)?.hash)) {
+if (!['d05df5d5591c9a7afa03a4045c36bcea4c5ab281', '552b3f528479890bafdb383461b9571fec640cad', upgraded].includes(current.get(parser)?.hash)) {
   throw new Error('Review the customized gh-pages preview renderer before updating');
 }
 stage(parser, upgraded);

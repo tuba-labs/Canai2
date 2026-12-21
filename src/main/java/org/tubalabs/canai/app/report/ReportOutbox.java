@@ -73,6 +73,17 @@ public final class ReportOutbox {
     return Optional.of(event.toBuilder().post(Optional.of(post)).build());
   }
 
+  public synchronized void drainDreams(BoardBaseDbo board, DreamSink sink) throws IOException {
+    final Path root = BlogLocation.directory(boards.sourceCheckoutDirectory(board), board);
+    if (Files.exists(root.resolve("dream-announcements"))) {
+      new DreamOutbox(root).drain(board.id(), sink);
+    }
+  }
+
+  public interface DreamSink {
+    void accept(DreamPublished event) throws IOException;
+  }
+
   public interface Sink {
     void accept(ReportPublished event) throws IOException;
   }

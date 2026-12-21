@@ -13,8 +13,9 @@ function updateWarnings() {
   const published = form.elements.publishBlog.defaultChecked;
   if (saved) saved.hidden = published;
   if (warning) {
-    warning.hidden = published || !choices.querySelector("input:checked") ||
-      !levels.querySelector("input:checked");
+    const findings = choices.querySelector('input[name="dreamFinding"]:checked');
+    warning.hidden = published || (!findings &&
+      (!choices.querySelector("input:checked") || !levels.querySelector("input:checked")));
   }
 }
 
