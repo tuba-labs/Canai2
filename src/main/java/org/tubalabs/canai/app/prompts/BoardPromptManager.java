@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.PromptCatalog;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptContracts;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
@@ -43,13 +44,18 @@ public final class BoardPromptManager {
         checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, app::get);
     return new BoardPromptService(templates, catalog, contracts, harnesses,
         () -> tickets.forBoard(board), SingletonSupplier.of(() -> memoryCatalog(board)),
-        () -> settings.loadBranches(board), Clock.systemUTC());
+        () -> settings.boardOverrides(board), Clock.systemUTC(),
+        () -> memories.current(board));
   }
 
   /** Validates a persisted reply during workflow recovery. */
   public PromptReply validateSaved(TicketPromptRequestDbo request, String response) {
-    return contracts.forSavedWorkflow(catalog.definition(request.type()).reply(), request.message())
-        .validate(response);
+    return restore(request).validateReply(response);
+  }
+
+  public RenderedPrompt restore(TicketPromptRequestDbo request) {
+    return new RenderedPrompt(request.type(), request.message(), contracts.forSavedWorkflow(
+        catalog.definition(request.type()).reply(), request.message()));
   }
 
   public PromptReply validateSaved(PromptType type, String response) {
@@ -61,7 +67,7 @@ public final class BoardPromptManager {
     try {
       return memories.forBoard(board);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Cannot load the memory catalog for " + board.id(), e);
+      throw new UncheckedIOException("Cannot load the knowledge catalog for " + board.id(), e);
     }
   }
 }

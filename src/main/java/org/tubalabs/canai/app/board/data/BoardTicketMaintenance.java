@@ -1,0 +1,158 @@
+package org.tubalabs.canai.app.board.data;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+
+/** Dispatch only. Slow archive scans and Git calls never occupy the scheduling thread. */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+final class BoardTicketMaintenance {
+  private final BoardTicketManager tickets;
+  private final DependencyGate dependencies;
+  private final ManualTestHookCoverage hooks;
+  private final RestartAdmission admission;
+  private final BoardMemoryManager memories;
+  private final BoardSettingsManager settings;
+  private final Clock clock;
+  private final Executor executor;
+  private final Map<Task, Instant> finished = new ConcurrentHashMap<>();
+  private final Map<Task, Instant> reloaded = new ConcurrentHashMap<>();
+
+  @Autowired
+  BoardTicketMaintenance(BoardTicketManager tickets, DependencyGate dependencies,
+      ManualTestHookCoverage hooks, RestartAdmission admission, BoardMemoryManager memories,
+      BoardSettingsManager settings) {
+    this(tickets, dependencies, hooks, admission, memories, settings, Clock.systemUTC(),
+        Thread::startVirtualThread);
+  }
+
+  @EventListener(OwnershipAcquired.class)
+  void reset() {
+    finished.clear();
+    reloaded.clear();
+  }
+
+  // Keep display maintenance independent of the worker queue's remote Git checks.
+  @Bean(defaultCandidate = false)
+  static ThreadPoolTaskScheduler displayScheduler() {
+    final ThreadPoolTaskScheduler timer = new ThreadPoolTaskScheduler();
+    timer.setThreadNamePrefix("board-refresh-");
+    return timer;
+  }
+
+  @Scheduled(fixedDelay = 1000, scheduler = "displayScheduler")
+  void dispatch() {
+    // Keep the snapshot of opened stores within one period of ownership.
+    final Optional<Permit> dispatch = admission.reconciliation();
+    if (dispatch.isEmpty()) {
+      return;
+    }
+    try (final Permit permit = dispatch.orElseThrow()) {
+      tickets.opened().forEach(this::scheduleTickets);
+      memories.catalogs().forEach((board, catalog) -> {
+        final CacheLifetimesDbo times = settings.cacheLifetimes(board);
+        schedule(new Task(board.id(), Job.PRODUCTS), times.knowledge(), catalog::refreshProducts);
+        schedule(new Task(board.id(), Job.LESSONS), times.lessons(), catalog::refreshCategories);
+      });
+      memories.reviewQueues().forEach((board, queue) ->
+          schedule(new Task(board.id(), Job.REVIEWS), settings.cacheLifetimes(board).reviews(),
+              queue::refreshReviews));
+    }
+  }
+
+  private void scheduleTickets(BoardBaseDbo board, TicketGitRepoStorage store) {
+    final CacheLifetimesDbo times = settings.cacheLifetimes(board);
+    final int active = Math.min(times.active(), times.tickets());
+    store.warningThresholds(Math.max(active, times.stale()), times.stale());
+    scan(new Task(board.id(), Job.ACTIVE), times.active(), times.tickets(), store);
+    scan(new Task(board.id(), Job.ARCHIVE), times.archive(), times.tickets(), store);
+    schedule(new Task(board.id(), Job.DEPENDENCIES), times.dependencies(),
+        () -> dependencies.verifyForDisplay(board, store));
+    schedule(new Task(board.id(), Job.HOOKS), times.hooks(),
+        () -> hooks.verifyForDisplay(board, store));
+  }
+
+  private void scan(Task task, int interval, int lifetime, TicketGitRepoStorage store) {
+    final Instant last = reloaded.computeIfAbsent(task, ignored -> clock.instant());
+    final boolean expired = !last.plusSeconds(lifetime).isAfter(clock.instant());
+    schedule(task, expired ? 0 : interval, () -> {
+      if (expired) {
+        store.reloadTickets(task.job() == Job.ARCHIVE);
+        reloaded.put(task, clock.instant());
+      } else if (task.job() == Job.ACTIVE) {
+        store.reconcileActive();
+      } else {
+        store.reconcileArchive();
+      }
+    });
+  }
+
+  private void schedule(Task task, int seconds, Refresh action) {
+    final Instant last = finished.computeIfAbsent(task, ignored -> switch (task.job()) {
+      case PRODUCTS, LESSONS, REVIEWS -> clock.instant();
+      default -> Instant.MIN;
+    });
+    if (last == Instant.MAX || last.plusSeconds(seconds).isAfter(clock.instant())) {
+      return;
+    }
+    final Optional<Permit> permit = switch (task.job()) {
+      case ACTIVE, ARCHIVE -> admission.reconciliation();
+      default -> admission.background();
+    };
+    permit.ifPresent(granted -> start(task, action, granted));
+  }
+
+  private void start(Task task, Refresh action, Permit permit) {
+    finished.put(task, Instant.MAX);
+    try {
+      executor.execute(() -> {
+        try (permit) {
+          try {
+            action.run();
+          } catch (final IOException | RuntimeException e) {
+            log.warn("Board maintenance failed for {}", task.job(), e);
+          } finally {
+            finished.put(task, clock.instant());
+          }
+        }
+      });
+    } catch (final RuntimeException | Error e) {
+      finished.remove(task);
+      permit.close();
+      throw e;
+    }
+  }
+
+  private record Task(String board, Job job) {
+  }
+
+  private enum Job {
+    ACTIVE, ARCHIVE, DEPENDENCIES, HOOKS, PRODUCTS, LESSONS, REVIEWS
+  }
+
+  private interface Refresh {
+    void run() throws IOException;
+  }
+}

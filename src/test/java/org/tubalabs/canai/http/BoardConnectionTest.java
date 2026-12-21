@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +21,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,7 @@ import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class BoardConnectionTest {
@@ -73,10 +76,30 @@ class BoardConnectionTest {
       Files.createDirectories(call.getArgument(2, Path.class).resolve(".git"));
       return null;
     }).when(git).cloneRepository(eq(repository), eq(access), any(Path.class));
-    mvc.perform(get("/"))
+    doAnswer(call -> Files.createDirectory(call.getArgument(1, Path.class)))
+        .when(git).createBoard(any(), any(), any());
+    final String home = mvc.perform(get("/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"/boards/new\">Setup first board")))
-        .andExpect(content().string(not(containsString("class=\"board-tabs\""))));
+        .andExpect(content().string(not(containsString("board-poll.js"))))
+        .andExpect(content().string(not(containsString("class=\"board-tabs\""))))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(home).containsSubsequence("src=\"/theme.js\"", "href=\"/app.css\"",
+        "href=\"/metrics\"", "aria-label=\"Metrics\"", "<svg", "</a>",
+        "id=\"theme-toggle\"", "aria-label=\"Dark theme\"", "<svg", "</button>",
+        "aria-label=\"Usage\"", "<svg", "</button>",
+        "href=\"/settings\"", "aria-label=\"App settings\"", "<svg", "</a>")
+        .doesNotContain(">App settings</a>", ">Usage</button>");
+    final String metrics = mvc.perform(get("/metrics")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(metrics).contains("Machine-wide CPU", "data-url=\"/metrics/samples\"",
+        "value=\"60\" selected", "src=\"/metrics.js\"")
+        .containsSubsequence("5 minutes", "15 minutes", "1 hour", "6 hours");
+    mvc.perform(get("/metrics/samples")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.samples[0].timestamp").isNumber())
+        .andExpect(jsonPath("$.samples[0].leases.occupied").value(0))
+        .andExpect(jsonPath("$.samples[0].leases.capacity").isNumber())
+        .andExpect(jsonPath("$.samples[0].tokens").isEmpty());
     final MvcResult page = mvc.perform(get("/boards/new"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Git clone URL")))
@@ -108,6 +131,17 @@ class BoardConnectionTest {
         .doesNotContain("fixture-app-token", "fixture-write", "sshKey");
     assertThat(runtime.resolve("boards/team-board/checkout/.git")).isDirectory();
     mvc.perform(get("/r/team-board/"))
+        .andExpect(content().string(containsString("data-board-id=\"team-board\"")))
+        .andExpect(content().string(containsString(
+            "href=\"jetbrains://open/project?git_url="
+                + "https%3A%2F%2Fgithub.com%2Fteam%2Fboard.git\"")))
+        .andExpect(content().string(containsString("src=\"/board-poll.js\"")))
+        .andExpect(content().string(containsString("Enable sounds")))
+        .andExpect(content().string(containsString("name=\"investigation_answer\"")))
+        .andExpect(content().string(containsString("name=\"ticket_goes_need_input\"")))
+        .andExpect(content().string(containsString("name=\"ticket_goes_manual_test\"")))
+        .andExpect(content().string(containsString("id=\"board-poll-warning\"")))
+        .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString("aria-current=\"page\">Team board")))
         .andExpect(content().string(containsString("aria-label=\"Add board\"")));
 

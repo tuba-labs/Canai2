@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai.prompts;
 
 import java.util.List;
+import java.util.Optional;
 import lombok.NonNull;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -28,6 +29,38 @@ public sealed interface PromptInput {
       testableGoals = List.copyOf(testableGoals);
       attachments = List.copyOf(attachments);
     }
+  }
+
+  record Repair(@NonNull String blocker) implements PromptInput {
+  }
+
+  record Advice(@NonNull String blocker, @NonNull String message) implements PromptInput {
+  }
+
+  record Investigation(String branch, String commit, Optional<String> previous,
+                       List<File> files, String message) implements PromptInput {
+    public Investigation {
+      files = List.copyOf(files);
+    }
+
+    public record File(String id, String name, String path) {
+    }
+  }
+
+  record Dream(@NonNull String evidence) implements PromptInput {
+  }
+
+  record Fact(String entryText, int maxFactCharacters) implements PromptInput {
+  }
+
+  record Classification(@NonNull TicketId id, boolean implementation, List<String> categories)
+      implements PromptInput {
+    public Classification {
+      categories = List.copyOf(categories);
+    }
+  }
+
+  record Discovery(@NonNull String evidence) implements PromptInput {
   }
 
   record Category(String categoryText) implements PromptInput {

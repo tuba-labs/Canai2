@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
 
 /** Only publish verified objects from the board, never from an agent-controlled remote. */
 record GitPublication(Path board, GitRemote remote) {
@@ -23,26 +24,96 @@ record GitPublication(Path board, GitRemote remote) {
   }
 
   void advance(MergeRefs refs, String result) {
-    final String branch = "refs/heads/" + refs.targetBranch();
-    final Map<String, String> expected = Map.of(branch, result);
-    final Map<String, String> current = read(expected.keySet());
-    if (!current.equals(expected)) {
-      if (refs.tag().isEmpty() && current.containsKey(branch)
-          && !refs.target().equals(current.get(branch))) {
+    advance(refs.targetBranch(), refs.target(), result, refs.tag().isEmpty());
+  }
+
+  void advance(String targetBranch, String parent, String result, boolean acceptDescendant) {
+    final String branch = "refs/heads/" + targetBranch;
+    final String current;
+    try {
+      current = read(Set.of(branch)).get(branch);
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.REMOTE_READ_FAILED.causedBy(e, parent, null);
+    }
+    if (!result.equals(current)) {
+      if (current == null) {
+        throw GitFailure.TARGET_MISSING.mismatch(parent, null);
+      }
+      if (!parent.equals(current)) {
         // A previous push may have succeeded just before the worker stopped.
-        final String tip = fetch(refs.targetBranch());
-        if (run(board, "merge-base", "--is-ancestor", result, tip).ok()) {
+        if (acceptDescendant && includesResult(targetBranch, parent, current, result)) {
           return;
         }
+        throw GitFailure.TARGET_CHANGED.mismatch(parent, current);
       }
-      if (!current.equals(Map.of(branch, refs.target()))) {
-        throw new GitCheckoutException("The target branch changed.");
+      if (!publish(branch, parent, result, acceptDescendant)) {
+        return;
       }
-      push(expected, current);
-      confirm(expected);
     }
-    run(board, "update-ref", "refs/remotes/origin/" + refs.targetBranch(), result)
-        .require("Record the verified remote head");
+    try {
+      run(board, "update-ref", "refs/remotes/origin/" + targetBranch, result)
+          .require("Record the verified remote head");
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TRACKING_UPDATE_FAILED.causedBy(e, result, null);
+    }
+  }
+
+  private boolean includesResult(String targetBranch, String parent, String current,
+      String result) {
+    try {
+      final String tip = fetch(targetBranch);
+      final Result ancestry = run(board, "merge-base", "--is-ancestor", result, tip);
+      if (ancestry.exit() != 1) {
+        ancestry.require("Check previous publication");
+      }
+      return ancestry.ok();
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TARGET_CHANGED.causedBy(e, parent, current);
+    }
+  }
+
+  /** A descendant is already recorded by fetch. Never move that tracking ref backwards. */
+  private boolean publish(String branch, String parent, String result, boolean acceptDescendant) {
+    GitCheckoutException failure = null;
+    try {
+      push(Map.of(branch, result), Map.of(branch, parent));
+    } catch (final GitCheckoutException e) {
+      if (Thread.currentThread().isInterrupted()) {
+        throw GitFailure.PUSH_FAILED.causedBy(e, result, null);
+      }
+      failure = e;
+    }
+    final String observed;
+    try {
+      observed = read(Set.of(branch)).get(branch);
+    } catch (final GitCheckoutException unavailable) {
+      if (failure != null) {
+        failure.addSuppressed(unavailable);
+        throw GitFailure.PUSH_FAILED.causedBy(failure, result, null);
+      }
+      throw GitFailure.PUBLICATION_UNCONFIRMED.causedBy(unavailable, result, null);
+    }
+    if (result.equals(observed)) {
+      return true;
+    }
+    if (acceptDescendant && observed != null && !parent.equals(observed)) {
+      try {
+        if (includesResult(branch.substring("refs/heads/".length()), parent, observed, result)) {
+          return false;
+        }
+      } catch (final GitOperationException unknown) {
+        if (failure != null) {
+          failure.addSuppressed(unknown);
+          throw GitFailure.TARGET_CHANGED_DURING_PUSH.causedBy(failure, parent, observed);
+        }
+        throw GitFailure.PUBLICATION_UNCONFIRMED.causedBy(unknown, result, observed);
+      }
+      throw GitFailure.TARGET_CHANGED.mismatch(parent, observed);
+    }
+    if (failure != null) {
+      throw GitFailure.PUSH_FAILED.causedBy(failure, result, observed);
+    }
+    throw GitFailure.PUBLICATION_UNCONFIRMED.mismatch(result, observed);
   }
 
   void tag(MergeRefs refs) {

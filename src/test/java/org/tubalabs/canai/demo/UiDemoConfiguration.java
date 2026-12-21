@@ -22,6 +22,7 @@ import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.git.GitBranchSync;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.GitInvestigation;
 import org.tubalabs.canai.integration.github.GitHubInstallationToken;
 import org.tubalabs.canai.integration.github.GitHubRepository;
 import org.tubalabs.canai.integration.path.PathToolManager;
@@ -44,6 +45,12 @@ class UiDemoConfiguration {
   @Primary
   GitCheckout uiDemoCheckout() {
     return new FixtureCheckout();
+  }
+
+  @Bean
+  @Primary
+  GitInvestigation demoInvestigation() {
+    return (path, remote, testing) -> "a5b462c0123456789abcdef0123456789abcdef0";
   }
 
   @Bean
@@ -74,9 +81,12 @@ class UiDemoConfiguration {
           .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("deploy")).build());
       readiness.refresh(denied);
       boards.connect("UI Demo - Setup", "https://example.invalid/setup.git");
-      UiDemoMemories.seed(memories.forBoard(board), memories.suggestionsForBoard(board));
+      UiDemoMemories.seed(memories.forBoard(board));
       final UiDemoTickets fixtures = new UiDemoTickets(tickets.forBoard(board));
       final UiDemoTickets.Seeded seeded = fixtures.seed(prompts.forBoard(board));
+      UiDemoMemories.review(memories.suggestionsForBoard(board), prompts.forBoard(board),
+          seeded.manual());
+      UiDemoMemories.lessons(memories.lessonsForBoard(board), seeded.archived());
       final String boardUrl = "http://127.0.0.1:" + web.getWebServer().getPort()
           + "/r/" + board.id() + "/";
       System.out.println("UI demo board " + boardUrl);
@@ -90,6 +100,17 @@ class UiDemoConfiguration {
   }
 
   private static final class FixtureCheckout implements GitCheckout {
+    @Override
+    public void createBoard(Path source, Path destination,
+        org.tubalabs.canai.integration.git.GitRemote remote) {
+      cloneRepository(remote.url(), Optional.empty(), destination);
+    }
+
+    @Override
+    public void verifyBoard(Path directory, String url) {
+      // The demo uses local fixture directories.
+    }
+
     @Override
     public void cloneRepository(String url, Optional<Path> sshKey, Path destination) {
       try {

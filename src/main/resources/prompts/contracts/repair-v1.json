@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operation", "summary", "replacements"],
+  "properties": {
+    "operation": {"enum": ["CHECKOUT", "EXECUTION", "MERGE", "BUILD", "STOP"]},
+    "summary": {"type": "string", "maxLength": 600, "pattern": "\\S"},
+    "replacements": {
+      "type": "array", "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "before", "after"],
+        "properties": {
+          "path": {"type": "string", "maxLength": 240},
+          "before": {"type": "string", "maxLength": 2000, "pattern": "\\S"},
+          "after": {"type": "string", "maxLength": 2000, "pattern": "\\S"}
+        }
+      }
+    }
+  },
+  "examples": [
+    {"operation":"CHECKOUT","summary":"Restore the missing workspace base from the ticket pin.","replacements":[]},
+    {"operation":"STOP","summary":"The workspace contains an unrelated merge. Review it before retrying.","replacements":[]}
+  ]
+}

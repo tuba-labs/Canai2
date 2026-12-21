@@ -1,0 +1,343 @@
+package org.tubalabs.canai.app.investigation;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InvestigationConflict;
+import org.tubalabs.canai.board.investigation.InvestigationDbo;
+import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Review;
+import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.TurnDbo;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
+
+@Slf4j
+@RequiredArgsConstructor
+public final class InvestigationRoom {
+  private final BoardBaseDbo board;
+  private final UUID id;
+  private final InvestigationStore store;
+  private final InvestigationRunner runner;
+  private final BoardTicketManager tickets;
+  private final InvestigationLogs logs;
+  private final RestartAdmission admission;
+  private final Runnable remove;
+  private Thread worker;
+  private boolean stopping;
+  private long change;
+  private long snapshot;
+  private HarnessProgress progress = new HarnessProgress(OptionalInt.empty(), "");
+  private UUID attempt;
+  private String messageId;
+  private AnswerPreview preview;
+  private long previewRevision;
+
+  public synchronized boolean running() {
+    return worker != null;
+  }
+
+  synchronized Optional<HarnessProgress> activeProgress() {
+    return running() ? Optional.of(progress) : Optional.empty();
+  }
+
+  public synchronized Conversation read() throws IOException {
+    final Conversation chat = store.read(id);
+    if (!running() && chat.latest().filter(t -> t.attempt().status() == Status.RUNNING)
+        .isPresent()) {
+      final TurnDbo turn = chat.turns().getLast().message();
+      store.exchanges().finish(turn, Status.FAILED, Optional.empty(), Optional.of(
+          turn.kind() == Kind.COMPACT ? "Context compaction interrupted. Completion unconfirmed."
+              : "Interrupted. Retry this message."));
+      return store.read(id);
+    }
+    return chat;
+  }
+
+  private Conversation check(String revision) throws IOException {
+    final Conversation chat = read();
+    if (running() || !chat.revision().equals(revision)) {
+      throw new InvestigationConflict("This investigation changed. Check the latest message.");
+    }
+    return chat;
+  }
+
+  public void send(String revision, Kind kind, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine) throws IOException {
+    if (kind == Kind.COMPACT) {
+      throw new IllegalArgumentException("Use Compact context to compact the investigation.");
+    }
+    final Operation operation = kind == Kind.CHAT ? Operation.INVESTIGATION : Operation.SUGGESTION;
+    start(operation, revision, kind, text, uploads, initialEngine);
+  }
+
+  public void compact(String revision) throws IOException {
+    start(Operation.INVESTIGATION, revision, Kind.COMPACT, "", List.of(), Optional.empty());
+  }
+
+  public void retry(String revision) throws IOException {
+    start(Operation.RETRY, revision, Kind.CHAT, "", List.of(), Optional.empty());
+  }
+
+  private synchronized void start(Operation operation, String revision, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
+      throws IOException {
+    final Permit permit = admission.interactive(operation);
+    try {
+      final Conversation current = prepare(revision, kind, text, uploads, initialEngine,
+          operation == Operation.RETRY);
+      worker = Thread.ofVirtual().start(() -> {
+        try (permit) {
+          execute(current);
+        }
+      });
+    } catch (final IOException | RuntimeException | Error e) {
+      permit.close();
+      throw e;
+    }
+  }
+
+  private Conversation prepare(String revision, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
+      throws IOException {
+    if (!retry && kind == Kind.CHAT && "new".equals(revision)) {
+      store.start(titled(InvestigationDbo.draft(id), text), text, uploads, initialEngine);
+    } else {
+      continueChat(revision, kind, text, uploads, initialEngine, retry);
+    }
+    final Conversation current = store.read(id);
+    attempt = current.turns().getLast().attempt().id();
+    preview = new AnswerPreview();
+    publish(kind == Kind.COMPACT ? "Preparing to compact context…" : "Updating testing branch…");
+    return current;
+  }
+
+  private void continueChat(String revision, Kind kind, String text,
+      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine, boolean retry)
+      throws IOException {
+    final Conversation chat = check(revision);
+    if (chat.header().archived()) {
+      throw new InvestigationConflict("Reopen this investigation to continue.");
+    }
+    if (kind == Kind.COMPACT && !runner.canCompact(chat)) {
+      throw new InvestigationConflict("Context compaction is unavailable for this investigation.");
+    }
+    if (retry) {
+      store.retry(chat);
+    } else {
+      store.begin(chat, kind, text, uploads, initialEngine);
+    }
+    if (chat.turns().isEmpty()) {
+      final InvestigationDbo titled = titled(chat.header(), text);
+      if (!titled.equals(chat.header())) {
+        store.save(titled);
+      }
+    }
+  }
+
+  private static InvestigationDbo titled(InvestigationDbo item, String text) {
+    if (!item.title().equals("New investigation") || text.isBlank()) {
+      return item;
+    }
+    final String line = text.strip().lines().findFirst().orElseThrow()
+        .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ").strip();
+    if (line.isBlank()) {
+      return item;
+    }
+    final int length = Math.min(80, line.codePointCount(0, line.length()));
+    return item.toBuilder().title(line.substring(0, line.offsetByCodePoints(0, length))).build();
+  }
+
+  private void execute(Conversation current) {
+    final Conversation.Turn latest = current.turns().getLast();
+    final UUID exchange = latest.attempt().id();
+    final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
+        report -> progress(exchange, report), (key, delta) -> append(exchange, key, delta),
+        () -> discard(exchange));
+    Optional<UUID> thread = Optional.empty();
+    String error = "";
+    try {
+      thread = Optional.of(runner.run(board, store, current, updates));
+    } catch (final IOException | RuntimeException e) {
+      if (!Thread.currentThread().isInterrupted()) {
+        log.warn("Investigation {} attempt failed", id, e);
+      }
+      error = latest.message().kind() == Kind.COMPACT
+          ? "Context compaction failed. Check the Design engine and run log."
+          : e instanceof GitCheckoutException
+          ? "Could not update testing. Check remote access, branch and local changes."
+          : e instanceof InvalidPromptReplyException
+              ? "The investigation engine returned an invalid reply."
+              : "Could not complete this message. Check investigation settings and the run log.";
+    } finally {
+      finish(latest.message(), thread, error);
+    }
+  }
+
+  private synchronized void finish(TurnDbo turn, Optional<UUID> thread, String error) {
+    Thread.interrupted();
+    try {
+      final Status status = stopping ? Status.STOPPED
+          : thread.isPresent() ? Status.COMPLETED : Status.FAILED;
+      final String stopped = turn.kind() == Kind.COMPACT
+          ? "Context compaction stopped. Completion unconfirmed." : "Stopped.";
+      store.exchanges().finish(turn, status, thread, stopping ? Optional.of(stopped)
+          : Optional.of(error).filter(message -> !message.isBlank()));
+    } catch (final IOException e) {
+      log.error("Could not save investigation response {}", id, e);
+    } finally {
+      worker = null;
+      stopping = false;
+      discard(attempt);
+      attempt = null;
+      publish("");
+    }
+  }
+
+  public synchronized void stop(String revision) throws IOException {
+    if (running() && read().revision().equals(revision)) {
+      shutdown();
+      update(new HarnessProgress(OptionalInt.empty(), "Stopping…"));
+    }
+  }
+
+  synchronized void shutdown() {
+    if (running()) {
+      stopping = true;
+      discard(attempt);
+      worker.interrupt();
+    }
+  }
+
+  public synchronized void change(String revision, String title, boolean archived)
+      throws IOException {
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    save(chat.header().toBuilder().title(title.strip()).archived(archived).build());
+  }
+
+  public synchronized void archive(String revision) throws IOException {
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    final InvestigationDbo item = chat.header();
+    if (!item.archived()) {
+      save(item.toBuilder().archived(true).build());
+    }
+  }
+
+  private void save(InvestigationDbo item) throws IOException {
+    store.save(item.toBuilder().modified(Instant.now()).build());
+    publish("");
+  }
+
+  public synchronized void trash(String revision) throws IOException {
+    store.requireIdle(check(revision));
+    logs.delete(board, id);
+    store.delete(id);
+    remove.run();
+    publish("");
+  }
+
+  public synchronized List<TicketId> promote(String revision, UUID turn,
+      List<? extends Review> selected, String user) throws IOException {
+    final Conversation chat = read();
+    final boolean replay = selected != null && selected.size() == 1 && selected.getFirst() != null
+        && chat.alreadyPublished(revision, turn, selected.getFirst().number());
+    if (running() || !chat.revision().equals(revision) && !replay) {
+      throw new InvestigationConflict("This investigation changed. Check the latest message.");
+    }
+    try {
+      return new InvestigationPromotion(store, tickets.forBoard(board))
+          .create(chat, turn, selected, user);
+    } finally {
+      if (!chat.revision().equals(store.read(id).revision())) {
+        publish("");
+      }
+    }
+  }
+
+  public synchronized InputStream open(InvestigationFileDbo file) throws IOException {
+    return store.open(id, file);
+  }
+
+  private synchronized void progress(UUID exchange, HarnessProgress report) {
+    if (exchange.equals(attempt) && preview != null) {
+      update(report);
+    }
+  }
+
+  private synchronized void append(UUID exchange, String key, String delta) {
+    if (!exchange.equals(attempt) || preview == null) {
+      return;
+    }
+    final boolean replaced = messageId != null && !key.equals(messageId);
+    if (replaced) {
+      preview = new AnswerPreview();
+    }
+    messageId = key;
+    if (preview.append(delta) || replaced) {
+      previewRevision++;
+      update(progress);
+    }
+  }
+
+  private synchronized void discard(UUID exchange) {
+    if (exchange.equals(attempt) && preview != null) {
+      messageId = null;
+      preview = null;
+      previewRevision++;
+      update(progress);
+    }
+  }
+
+  private void publish(String text) {
+    snapshot++;
+    update(new HarnessProgress(OptionalInt.empty(), text));
+  }
+
+  private void update(HarnessProgress report) {
+    progress = report;
+    change++;
+    notifyAll();
+  }
+
+  public synchronized Signal await(long seen, long previousSnapshot)
+      throws InterruptedException, IOException {
+    if (seen == change) {
+      wait(15000);
+    }
+    // The streaming thread outlives its servlet request. read() can repair interrupted turns.
+    try (final Permit permit = admission.read().orElseThrow()) {
+      final Optional<Conversation> chat = previousSnapshot == snapshot ? Optional.empty()
+          : Optional.of(read());
+      return new Signal(change, snapshot, progress, chat, new Preview(Optional.ofNullable(attempt),
+          previewRevision, preview == null ? "" : preview.answer()));
+    }
+  }
+
+  public record Signal(long version, long snapshot, HarnessProgress progress,
+                       Optional<Conversation> chat, Preview preview) {
+  }
+
+  public record Preview(Optional<UUID> attempt, long revision, String answer) {
+  }
+}

@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -21,6 +22,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketService;
 import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
@@ -31,11 +33,26 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 final class FileTickets implements TicketService, TicketHistoryService {
   private final TicketBoard board;
   private final TicketIdGenerator ids;
+  private final PromotionBatches batches;
   private final ChildRecords<TicketTransitionDbo> transitions;
 
   @Override
   public TicketId newDraftId() {
     return ids.generateTicketId(board.now().toInstant());
+  }
+
+  void restart(TicketDbo ticket, InitialChildren children) {
+    final boolean merging = ticket.ticketSubState()
+        .filter(TicketStatus.RUNNING.substate().MERGING::equals).isPresent();
+    final TicketDbo next = ticket.toBuilder().ready(true).ticketSubState(merging
+        ? Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)
+        : ticket.ticketSubState()).build();
+    saveWithChildren(next, (saved, write) -> {
+      if (!merging) {
+        stageTransition(write, saved, board.now(), Optional.empty());
+      }
+      children.stage(saved, write);
+    });
   }
 
   @Override
@@ -49,11 +66,14 @@ final class FileTickets implements TicketService, TicketHistoryService {
     while (true) {
       final TicketId id = candidate;
       final Optional<TicketDbo> created = board.locked(id, () -> {
-        if (board.locations.occupied(id) || board.files().occupied(board.writes().pending(id))) {
+        if (board.locations.occupied(id) || board.writes().unfinished(id)) {
           return Optional.empty();
         }
+        if (draft.type() == TicketType.YOLO && !board.yoloEnabled.get()) {
+          throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
+        }
         final TicketDbo ticket = draft.allocate(id, now);
-        final Path directory = board.locations.active(id);
+        final Path directory = board.headers.location(ticket.metadata());
         try (final TicketWrite write = board.writes().begin(id, directory)) {
           write.yaml("ticket.yml", ticket.metadata());
           write.text("description.md", ticket.text());
@@ -62,8 +82,10 @@ final class FileTickets implements TicketService, TicketHistoryService {
               *.md -text
               *.txt -text
               attachments/** -text
+              reportImages/** -text
               """);
           stageTransition(write, ticket, now, Optional.empty());
+          board.timeLog().changed(write, ticket, now);
           children.stage(ticket, write);
           write.create();
         }
@@ -84,7 +106,15 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   @Override
   public Optional<TicketDbo> find(TicketId id) {
-    return board.locked(id, () -> {
+    if (board.view != null) {
+      try {
+        final CachedTicket ticket = board.view.require(id);
+        return Optional.of(ticket.header().withDescription(description(ticket.directory())));
+      } catch (final NoSuchElementException missing) {
+        return Optional.empty();
+      }
+    }
+    return board.reading(id, () -> {
       board.checkPending(id);
       return board.locations.find(id)
           .map(dir -> board.headers.read(dir).withDescription(description(dir)));
@@ -93,17 +123,28 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   @Override
   public List<TicketMetadata> listActive() {
+    if (board.view != null) {
+      return board.view.list(null);
+    }
     return board.indexed(
         () -> list(board.locations.activeIds(), data -> data.completed().isEmpty()));
   }
 
   @Override
+  public List<TicketId> allIds() {
+    return board.view == null ? board.indexed(board.locations::allIds) : board.view.allIds();
+  }
+
+  @Override
   public List<YearMonth> archiveMonths() {
-    return board.indexed(board.locations::archiveMonths);
+    return board.view == null ? board.indexed(board.locations::archiveMonths) : board.view.months();
   }
 
   @Override
   public List<TicketMetadata> listArchived(YearMonth month) {
+    if (board.view != null) {
+      return board.view.list(month);
+    }
     return board.indexed(() -> list(board.locations.archivedIds(month),
         data -> data.completed().map(YearMonth::from).filter(month::equals).isPresent()));
   }
@@ -117,9 +158,9 @@ final class FileTickets implements TicketService, TicketHistoryService {
   private List<TicketMetadata> list(List<TicketId> ids, Predicate<TicketMetadata> include) {
     return ids.stream().flatMap(id -> {
       try {
-        return board.at(id, dir -> Optional.of(board.headers.forListing(dir)).filter(include))
+        return board.readAt(id, dir -> Optional.of(board.headers.forListing(dir)).filter(include))
             .stream();
-      } catch (final TicketDataException e) {
+      } catch (final TicketDataException | NoSuchElementException e) {
         return java.util.stream.Stream.empty();
       }
     }).toList();
@@ -150,13 +191,17 @@ final class FileTickets implements TicketService, TicketHistoryService {
   TicketDbo edit(TicketId id, long version, TicketDraft draft, EditChildren children) {
     return board.at(id, directory -> {
       final TicketMetadata current = board.headers.read(directory);
-      requireEditable(current, version, TicketType.IMPLEMENTATION);
+      if (draft.type() == TicketType.RELEASE_CANDIDATE) {
+        throw new IllegalArgumentException("Use the release editor.");
+      }
+      requireEditable(current, version, draft.type());
       final TicketDbo previous = current.withDescription(draft.text());
       final String branchName = draft.branchSuffix().equals(TicketBranchName.suffix(previous))
           ? previous.branchName() : TicketBranchName.fromSuffix(id, draft.branchSuffix());
       final TicketDbo input = previous.toBuilder().version(version)
           .title(draft.title()).priority(draft.priority()).ready(draft.ready())
-          .branchName(branchName)
+          .maintenance(draft.maintenance()).skipDesign(draft.skipDesign())
+          .aiTests(draft.aiTests()).branchName(branchName)
           .suggestedDesignEngine(draft.designEngine())
           .suggestedImplementationEngine(draft.implementationEngine()).build();
       return save(directory, input, current, children.prepare(), Optional.empty());
@@ -183,12 +228,20 @@ final class FileTickets implements TicketService, TicketHistoryService {
 
   private TicketDbo save(Path directory, TicketDbo input, TicketMetadata current,
       InitialChildren children, Optional<FailedRun> failedRun) throws IOException {
+    if (input.type() == TicketType.YOLO && input.status() == TicketStatus.DONE) {
+      throw new IllegalArgumentException("Approve YOLO results from Test to delete the ticket.");
+    }
+    if (current.status() == TicketStatus.TODO) {
+      batches.requireComplete(input.id());
+    }
     if (input.version() != current.version()) {
       throw new TicketOptimisticLockingException("Stale ticket version for " + input.id());
     }
     final Optional<String> sourceBranch = input.releaseCandidate()
         .map(ReleaseCandidate::sourceBranch);
     if (input.type() != current.type()
+        || current.status() != TicketStatus.TODO
+        && !input.maintenance().equals(current.maintenance())
         || !sourceBranch.equals(current.releaseCandidate().map(ReleaseCandidate::sourceBranch))) {
       throw new IllegalArgumentException("The ticket type and release source are fixed.");
     }
@@ -215,20 +268,33 @@ final class FileTickets implements TicketService, TicketHistoryService {
     final TicketDbo updated = input.toBuilder().version(Math.incrementExact(current.version()))
         .responseVersion(iteration).completed(completed).build();
     final Path destination = board.headers.location(updated.metadata());
+    final boolean moved = current.status() != updated.status()
+        || !current.ticketSubState().equals(updated.ticketSubState());
     try (final TicketWrite write = board.writes().begin(input.id(), directory)) {
       write.yaml("ticket.yml", updated.metadata());
       if (!description(directory).equals(updated.text())) {
         write.text("description.md", updated.text());
       }
-      if (current.status() != updated.status()
-          || !current.ticketSubState().equals(updated.ticketSubState())) {
+      if (moved) {
         stageTransition(write, updated, now, failedRun);
+      }
+      if (moved || (current.ready() != updated.ready() && updated.status() != TicketStatus.TEST
+          && updated.status() != TicketStatus.DONE)) {
+        board.timeLog().changed(write, updated, now);
       }
       children.stage(updated, write);
       write.update(destination);
     }
     board.locations.published(input.id(), destination);
     board.headers.invalidate(input.id());
+    if (moved && (updated.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE
+        || updated.releaseCandidate().isPresent() && !updated.ready())) {
+      board.workflowChanged(new TicketWorkflowChange.Transition(updated.id(), updated.version()));
+    }
+    if (updated.responseVersion() > 0 && (updated.status() == TicketStatus.TEST
+        || current.status() == TicketStatus.TEST || updated.status() == TicketStatus.DONE)) {
+      board.testingChanged(input.id());
+    }
     return updated;
   }
 

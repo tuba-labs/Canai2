@@ -7,6 +7,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +37,15 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.HtmlUtils;
+import org.tubalabs.canai.app.restart.StandaloneShutdown;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 import org.tubalabs.canai.integration.path.PathTool;
 import org.tubalabs.canai.integration.path.PathToolManager;
 
+@Tag("automated-integration")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "canai.engine.enabled=true")
 @AutoConfigureMockMvc
@@ -60,15 +67,30 @@ class CanaiApplicationTest {
 
   @Test
   void startsJettyOnAnEphemeralPort(@Autowired ServletWebServerApplicationContext context) {
+    assertThat(context.getBeansOfType(StandaloneShutdown.class)).hasSize(1);
     final WebServer server = context.getWebServer();
     assertThat(server).isInstanceOf(JettyWebServer.class);
     assertThat(server.getPort()).isPositive();
   }
 
   @Test
+  void displayLoaderCoversEveryTicketDocument(@Autowired TicketDocuments documents,
+      @Autowired List<TicketDocument<?>> declared) {
+    // TicketLoader reads legacy and current interview headers separately.
+    assertThat(declared).filteredOn(document -> !document.equals(documents.interviewRounds()))
+        .containsExactlyInAnyOrderElementsOf(documents.children());
+  }
+
+  @Test
   void registersTheTicketEngineSchedule(@Autowired ScheduledTaskHolder schedule) {
-    assertThat(schedule.getScheduledTasks()).singleElement()
-        .hasToString("org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll");
+    assertThat(schedule.getScheduledTasks()).extracting(Object::toString).containsExactlyInAnyOrder(
+        "org.tubalabs.canai.app.ticket.execution.BoardTicketEngine.poll",
+        "org.tubalabs.canai.app.notification.delivery.NotificationSchedule.poll",
+        "org.tubalabs.canai.app.notification.problems.ProblemSchedule.poll",
+        "org.tubalabs.canai.app.report.ReportSchedule.publish",
+        "org.tubalabs.canai.app.board.data.BoardTicketMaintenance.dispatch",
+        "org.tubalabs.canai.http.BoardOverviewCache.refresh",
+        "org.tubalabs.canai.app.board.data.BoardSynchronization.poll");
   }
 
   @Test
@@ -107,6 +129,11 @@ class CanaiApplicationTest {
     mvc.perform(get("/settings"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString(displayedPath)))
+        .andExpect(content().string(containsString("Canai logs")))
+        .andExpect(content().string(containsString(">Console</span>")))
+        .andExpect(content().string(containsString("Harness run logs")))
+        .andExpect(content().string(containsString(
+            HtmlUtils.htmlEscape(runtimeDirectory.resolve("runs").toString()))))
         .andExpect(content().string(containsString("CANAI_RUNTIME_DIR")))
         .andExpect(content().string(containsString("Development tools")))
         .andExpect(content().string(containsString("<code>mvn</code>")))
@@ -163,21 +190,27 @@ class CanaiApplicationTest {
   }
 
   @Test
-  void showsInstalledHarnessQuotaToTheLeftOfAppSettings(@Autowired MockMvc mvc) throws Exception {
+  void showsInstalledHarnessQuotaInUsageTooltip(@Autowired MockMvc mvc) throws Exception {
     doReturn(true).when(harness).enabled();
     doReturn(List.of(new HarnessQuota.Percent("5h", new BigDecimal("42.5")),
         new HarnessQuota.Tokens("", 12345))).when(harness).remainingQuota();
     final String html = mvc.perform(get("/markdown")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    final String quota = "data-quota-url=\"/harnesses/codex/quota\"";
-    assertThat(html).contains(quota, "OpenAI Codex");
-    assertThat(html.indexOf(quota)).isLessThan(html.indexOf("App settings</a>"));
+    final String quota = "data-quota-url=\"/harnesses/codex/quota?details=true\"";
+    assertThat(html).containsSubsequence("aria-label=\"Usage\"",
+        "aria-describedby=\"usage-details\"", "id=\"usage-details\" role=\"tooltip\"",
+        quota, "OpenAI Codex", "data-remaining", "aria-label=\"App settings\"");
     mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isOk())
         .andExpect(content().string("5h 42.5% left · 12,345 tokens left"));
+    mvc.perform(get("/harnesses/codex/quota?details=true")).andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.label").value("42.5% left"))
+        .andExpect(jsonPath("$.tooltip").value("OpenAI Codex\n5h 42.5% left\n12,345 tokens left"));
 
     doReturn(false).when(harness).enabled();
     mvc.perform(get("/markdown")).andExpect(content().string(not(containsString(quota))));
     mvc.perform(get("/harnesses/codex/quota")).andExpect(status().isNotFound());
+    mvc.perform(get("/harnesses/codex/quota?details=true")).andExpect(status().isNotFound());
   }
 
   @Test

@@ -22,10 +22,10 @@
             Ready tickets stay queued. Canai retries failed remote checks after one minute.
           </p>
           <p role="status" th:if="${checkedCommit != null && #lists.isEmpty(branchProblems)}">
-            Both branches are readable. Fetched deployment commit <code th:text="${checkedCommit}"></code>.
+            Both branches are readable. Fetched testing commit <code th:text="${checkedCommit}"></code>.
           </p>
           <p class="settings-note" th:if="${checkedCommit == null && #lists.isEmpty(branchProblems)}">
-            Check both remote branches and fetch the deployment commit without starting a ticket.
+            Check both remote branches and fetch the testing commit without starting a ticket.
           </p>
           <form class="ticket-feedback-actions" method="post"
                 th:action="@{/r/{id}/problems/check-branches(id=${board.id})}">
@@ -36,14 +36,48 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" th:if="${mcpProblem != null}" aria-labelledby="mcp-issue">
+      <h2 id="mcp-issue">Codex MCP</h2>
+      <div class="settings-row" th:with="missing=${mcpProblem.result.state.name() == 'MISSING'}">
+        <span class="settings-label">Warning</span>
+        <div class="settings-control">
+          <p th:if="${missing}">
+            Repository MCP configuration is missing on <code th:text="${mcpProblem.testing}"></code>.
+          </p>
+          <p th:unless="${missing}">Could not verify the repository MCP configuration.</p>
+          <p class="settings-note" th:if="${!mcpProblem.result.message.isEmpty()}"
+             th:text="${mcpProblem.result.message}"></p>
+          <p class="settings-note">
+            This warning does not pause tickets. Managed runs receive MCP access at launch.
+          </p>
+          <a th:href="@{/r/{id}/settings#codex-mcp(id=${board.id})}">Codex MCP settings</a>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="board-issues">
-      <h2 id="board-issues">Tickets and memories</h2>
+      <h2 id="board-issues">Tickets and knowledge</h2>
       <p class="settings-note" th:if="${#lists.isEmpty(ticketProblems)}">No current problems.</p>
       <div class="settings-row" th:each="issue : ${ticketProblems}">
         <span class="settings-label" th:text="${issue.level}"></span>
         <div class="settings-control">
           <span th:text="${issue.name}"></span>
           <p class="settings-note" th:text="${issue.problemId}"></p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="notification-issues">
+      <h2 id="notification-issues">Notifications</h2>
+      <div class="settings-row">
+        <span class="settings-label">Delivery</span>
+        <div class="settings-control">
+          <p class="settings-note" th:if="${#lists.isEmpty(notificationProblems)}">No current problems.</p>
+          <p class="settings-note field-error" th:each="issue : ${notificationProblems}" th:text="${issue.name}"></p>
+          <div th:each="room : ${matrixRooms}" class="settings-note">
+            <a th:href="|/r/${board.id}/settings/notifications/matrix/devices/${room.key.destination.id}|"
+               th:text="|Review devices · ${room.key.destination.name}|"></a>
+            <p th:each="blocker : ${room.value}" th:text="${blocker}"></p>
+          </div>
+          <a th:href="@{/r/{id}/settings/notifications#destinations(id=${board.id})}">Publishing &amp; notifications</a>
         </div>
       </div>
     </section>

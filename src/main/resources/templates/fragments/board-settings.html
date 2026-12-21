@@ -19,7 +19,8 @@
           <input type="text" th:field="*{testingBranch}" placeholder="test"
                  aria-describedby="testing-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="testing-branch-help">
-            Canai pushes each verified ticket merge here for manual testing.
+            New tickets start here. Implementation workers integrate and publish verified changes
+            to this branch for manual testing.
           </p>
         </div>
       </div>
@@ -29,39 +30,205 @@
           <input type="text" th:field="*{deploymentBranch}" placeholder="deploy"
                  aria-describedby="deployment-branch-help" autocapitalize="none" spellcheck="false">
           <p class="settings-note" id="deployment-branch-help">
-            Design and implementation start at the same fetched commit. Starting a release advances
-            this branch to the selected testing commit.
+            Starting a release advances this branch to the selected testing commit.
             <a th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check saved branches</a>
+          </p>
+        </div>
+      </div>
+      <div class="settings-row" id="codex-mcp">
+        <label class="settings-label" for="mcp-install">Codex MCP</label>
+        <div class="settings-control">
+          <div class="mcp-actions">
+            <button id="mcp-install" class="secondary-action" type="submit" form="mcp-form"
+                    aria-describedby="mcp-status mcp-help" disabled>Install MCP configuration</button>
+            <button id="mcp-check" type="button" disabled>Check status</button>
+          </div>
+          <div role="status" id="mcp-status" aria-atomic="true">
+            <p class="settings-note">
+              <strong id="mcp-state">Checking…</strong>
+            </p>
+            <p class="settings-note" id="mcp-commit" hidden>
+              Checked commit: <code id="mcp-revision"></code>
+            </p>
+            <p class="settings-note" id="mcp-missing" hidden>
+              This configuration is for independently launched Codex sessions.
+              Canai-managed runs receive MCP access automatically.
+              This warning does not pause ticket processing.
+            </p>
+            <p class="settings-note" id="mcp-result" hidden></p>
+            <p class="settings-note" id="mcp-unsaved" hidden>Save or undo branch edits first.</p>
+          </div>
+          <p class="settings-note" id="mcp-help">
+            Installation commits and pushes <code>.codex/config.toml</code> to the saved testing
+            branch <code id="mcp-branch" th:text="${savedTestingBranch ?: '—'}"></code>.
+          </p>
+          <p class="settings-note">
+            For independent Codex sessions, trust the project and run Canai locally.
+            Set <code>CANAI_MCP_TOKEN</code> in the client environment using a short-lived
+            token from local JMX <code>BoardMcp.issue('<span th:text="${board.id}"></span>')</code>.
+          </p>
+        </div>
+      </div>
+      <div th:replace="~{fragments/mcp-catalog :: catalog(${mcpCatalog})}"></div>
+    </section>
+    <section class="settings-group" aria-labelledby="layout-title" th:if="${boardOverrides}">
+      <h2 id="layout-title">Board layout</h2>
+      <div class="settings-row" th:with="invalid=${#fields.hasErrors('runningPlacement')}">
+        <label class="settings-label" for="runningPlacement">Running placement</label>
+        <div class="settings-control">
+          <select th:field="*{runningPlacement}" required
+                  th:attr="aria-invalid=${invalid ? 'true' : null},
+                           aria-describedby=${invalid ? 'running-error' : 'running-help'}">
+            <option value="SWIMLANE">Swimlane</option>
+            <option value="FIRST_COLUMN">Firstcolumn</option>
+            <option value="BEFORE_NEEDS_INPUT">Before Needs input</option>
+            <option value="LAST_COLUMN">Lastcolumn</option>
+          </select>
+          <p class="settings-note field-error" id="running-error" th:if="${invalid}">
+            Choose a Running placement from the list.
+          </p>
+          <p class="settings-note" id="running-help">
+            Choose where everyone on this board sees running tickets.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="ticket-defaults-title"
+             th:if="${boardOverrides}">
+      <h2 id="ticket-defaults-title">Ticket defaults</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="markReadyByDefault">Mark ready</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="markReadyByDefault" th:field="*{markReadyByDefault}"
+                   aria-describedby="mark-ready-help">
+          </div>
+          <p class="settings-note" id="mark-ready-help">
+            Preselect Mark ready so new tickets can start as soon as they’re registered.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('markReadyByDefault')}">
+            Choose whether to mark new tickets ready.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="skipDesignByDefault">Skip design</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="skipDesignByDefault" th:field="*{skipDesignByDefault}"
+                   aria-describedby="skip-design-help">
+          </div>
+          <p class="settings-note" id="skip-design-help">
+            Preselect Skip design so new tickets start with implementation when ready.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('skipDesignByDefault')}">
+            Choose whether to skip design for new tickets.
+          </p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="aiTestsByDefault">AI tests</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="aiTestsByDefault" th:field="*{aiTestsByDefault}"
+                   aria-describedby="ai-tests-help">
+          </div>
+          <p class="settings-note" id="ai-tests-help">
+            Verify each goal during implementation on new tickets. Human acceptance is still required.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('aiTestsByDefault')}">
+            Choose whether to verify goals with AI for new tickets.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="yolo-title" th:if="${boardOverrides}">
+      <h2 id="yolo-title">YOLO tickets</h2>
+      <input type="hidden" name="yoloSettings" value="true" disabled id="yolo-change">
+      <div class="settings-row">
+        <label class="settings-label" for="yolo-enabled">Enable YOLO tickets</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="yolo-enabled" name="yoloEnabled" value="true"
+                 th:checked="${yolo.enabled}" aria-describedby="yolo-risk">
+          </div>
+          <p class="settings-note" id="yolo-risk">Codex runs without a sandbox or routine permission prompts.
+            It can read or delete personal files, use installed programs and act on untrusted web content
+            with all the privileges of this account. Disabling pauses queued work. Running processes continue.</p>
+          <p class="settings-note">These settings and tickets stay on this machine. Approval in Test
+            deletes the ticket, attachments and exchanges. Only local dependency IDs remain.</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="yolo-planning">Require YOLO tickets to be planned first</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="yolo-planning" name="yoloPlanning" value="true"
+                 th:checked="${yolo.planningRequired}" th:disabled="${!yolo.enabled}"
+                 aria-describedby="yolo-planning-help">
+          </div>
+          <p class="settings-note" id="yolo-planning-help">Review a read-only plan before approving execution.
+            Approval cannot technically constrain an unrestricted process. With planning off, marking
+            a ticket Ready locally authorizes execution immediately.</p>
+        </div>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="knowledge-title" th:if="${boardOverrides}">
+      <h2 id="knowledge-title">Product knowledge</h2>
+      <div class="settings-row" th:with="maximum=${T(org.tubalabs.canai.board.memories.MemoryDbo).DEFAULT_MAX_FACT_CHARACTERS}">
+        <label class="settings-label" for="maxFactCharacters">Maximum fact length</label>
+        <div class="settings-control">
+          <input type="number" min="1" step="1" th:field="*{maxFactCharacters}"
+                 th:placeholder="${maximum}" aria-describedby="fact-length-help">
+          <p class="settings-note" id="fact-length-help">
+            Ticket prompts include the full text up to this many characters. Longer entries
+            appear as references. Leave blank for <span th:text="${maximum}"></span> characters.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('maxFactCharacters')}">
+            Enter a positive whole number.
           </p>
         </div>
       </div>
     </section>
     <section class="settings-group" aria-labelledby="scheduling-title">
-      <h2 id="scheduling-title">Scheduling</h2>
-      <div class="settings-row" th:unless="${boardOverrides}"
-           th:with="invalid=${#fields.hasErrors('maxParallelism')},
-                    minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
-                    maximum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM},
-                    appValue=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_PARALLELISM}">
-        <label class="settings-label" for="maxParallelism">Max parallelism</label>
-        <div class="settings-control" data-parallelism-slider>
-          <div class="parallelism-slider">
-            <input type="range" step="1" th:field="*{maxParallelism}"
-                   th:attr="min=${minimum},max=${maximum},
-                            aria-invalid=${invalid ? 'true' : null},
-                            aria-describedby=${(invalid ? 'parallelism-error ' : '')
-                                              + 'parallelism-help'}">
-            <output for="maxParallelism"
-                    th:text="${settingsForm?.maxParallelism ?: appValue}">1</output>
-          </div>
-          <p class="settings-note field-error" id="parallelism-error" th:if="${invalid}">
-            Enter a whole number.
+      <h2 id="scheduling-title" th:if="${boardOverrides}">Scheduling</h2>
+      <div class="settings-row" th:if="${boardOverrides}"
+           th:with="invalid=${#fields.hasErrors('restartBehaviour')}">
+        <label class="settings-label" for="restartBehaviour">Restart behaviour</label>
+        <div class="settings-control">
+          <select th:field="*{restartBehaviour}" required
+                  th:attr="aria-invalid=${invalid ? 'true' : null},
+                           aria-describedby=${invalid ? 'restart-error restart-help' : 'restart-help'}">
+            <option value="DRAIN_CURRENT">Drain current work</option>
+            <option value="DRAIN_ALL">Drain all work</option>
+          </select>
+          <p class="settings-note field-error" id="restart-error" th:if="${invalid}">
+            Choose a restart behaviour from the list.
           </p>
-          <p class="settings-note" id="parallelism-help">
-            Limits simultaneous ticket runs across all boards.
+          <p class="settings-note" id="restart-help">
+            Drain current work lets running workers finish. Drain all work also runs the existing
+            queue and automatic next steps until they finish or need input.
+            New work waits until after restart.
           </p>
         </div>
       </div>
+      <th:block th:unless="${boardOverrides}"
+                th:with="writeDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_WRITE_PARALLELISM},
+                         readDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_READ_ONLY_PARALLELISM},
+                         leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
+        <div th:replace="~{fragments/board-settings :: parallelism(
+            'writeParallelism', 'Write parallelism', ${writeDefault},
+            'Limits concurrent ticket work across all boards, including read-only design runs.')}">
+        </div>
+        <div th:replace="~{fragments/board-settings :: parallelism(
+            'readOnlyParallelism', 'Read-only parallelism', ${readDefault},
+            'Limits concurrent AI rewrites, investigations and pricing suggestions across all boards.')}">
+        </div>
+        <div th:replace="~{fragments/board-settings :: parallelism(
+            'maxResourceLeases', 'Maximum resource leases', ${leaseDefault},
+            'Limits simultaneous builds, test suites and application launches across all boards. Workers can keep doing lightweight work without a lease.')}">
+        </div>
+      </th:block>
       <div class="settings-row">
         <label class="settings-label" for="recoveryTimeoutSeconds">Recovery timeout</label>
         <div class="settings-control">
@@ -96,6 +263,11 @@
     <section class="settings-group" aria-labelledby="suggested-engines-title">
       <h2 id="suggested-engines-title">Suggested engines</h2>
       <div th:replace="~{fragments/engine-choice :: engine(
+          'Ticket categorization', 'Categorization harness', 'classificationEngine',
+          ${defaults?.classificationEngine}, ${boardOverrides}, 'app',
+          'Choose a lightweight model to match tickets to existing categories before design and implementation.')}">
+      </div>
+      <div th:replace="~{fragments/engine-choice :: engine(
           'Design', 'Design harness', 'designEngine',
           ${defaults?.designEngine}, ${boardOverrides}, 'app',
           'Use your strongest model to plan broad changes or clarify ambiguous requirements.')}">
@@ -103,11 +275,16 @@
       <div th:replace="~{fragments/engine-choice :: engine(
           'Implementation', 'Implementation harness', 'implementationEngine',
           ${defaults?.implementationEngine}, ${boardOverrides}, 'app',
-          'Start with a mid-tier model when the plan and tests are clear. Step up for difficult bugs or broad refactors.')}">
+          'Implements the ticket, resolves conflicts and publishes to testing before Manual test.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
-          'Merge', 'Merge harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
-          'Reviews merges and reverts and resolves conflicts.')}">
+          'Investigation', 'Investigation harness', 'investigationEngine',
+          ${defaults?.investigationEngine}, ${boardOverrides}, 'app',
+          'New investigations suggest this model and effort. You can change both before the first message.')}">
+      </div>
+      <div th:replace="~{fragments/engine-choice :: engine(
+          'Revert', 'Revert harness', 'mergeEngine', ${defaults?.mergeEngine}, ${boardOverrides}, 'app',
+          'Handles reverts and recovers older tickets already in the merge stage.')}">
       </div>
       <div th:replace="~{fragments/engine-choice :: engine(
           'Withdraw ticket', 'Withdraw ticket harness', 'withdrawTicketEngine',
@@ -119,6 +296,34 @@
       <button class="primary-action" type="submit">Save settings</button>
     </div>
   </form>
+  <form id="mcp-form" th:if="${boardOverrides and settingsReadFailed != true}" method="post"
+        th:action="@{/r/{id}/settings/mcp/install(id=${board.id})}"
+        th:data-inspect="@{/r/{id}/settings/mcp(id=${board.id})}">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <input type="hidden" name="testing">
+    <input type="hidden" name="deployment">
+    <input type="hidden" name="revision">
+  </form>
+</div>
+
+<div class="settings-row" th:fragment="parallelism(field, label, defaultValue, help)"
+     th:with="invalid=${#fields.hasErrors(field)},
+              minimum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MIN_PARALLELISM},
+              maximum=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).MAX_PARALLELISM}">
+  <label class="settings-label" th:for="${field}" th:text="${label}"></label>
+  <div class="settings-control" data-parallelism-slider>
+    <div class="parallelism-slider">
+      <input type="range" step="1" th:field="*{__${field}__}"
+             th:attr="min=${minimum},max=${maximum},
+                      aria-invalid=${invalid ? 'true' : null},
+                      aria-describedby=${(invalid ? field + '-error ' : '') + field + '-help'}">
+      <output th:for="${field}" th:text="${settingsForm?.__${field}__ ?: defaultValue}"></output>
+    </div>
+    <p class="settings-note field-error" th:id="${field + '-error'}" th:if="${invalid}">
+      Enter a whole number.
+    </p>
+    <p class="settings-note" th:id="${field + '-help'}" th:text="${help}"></p>
+  </div>
 </div>
 </body>
 </html>

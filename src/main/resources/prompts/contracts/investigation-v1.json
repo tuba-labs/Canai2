@@ -1,0 +1,7 @@
+{
+  "examples": [{"answer": "The testing branch contains the **new layout**."}],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer"],
+  "properties": {"answer": {"type": "string", "pattern": "\\S"}}
+}

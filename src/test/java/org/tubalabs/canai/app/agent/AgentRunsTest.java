@@ -1,0 +1,194 @@
+package org.tubalabs.canai.app.agent;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.app.agent.RunSnapshot.State;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.http.mcp.AgentBoardRoute;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+class AgentRunsTest {
+  private final Harness harness = mock(Harness.class);
+  private final HarnessRun running = mock(HarnessRun.class);
+  private final CompletableFuture<HarnessResult> completion = new CompletableFuture<>();
+  private final ResourceLeaseManager leases = ResourceLeaseManager.service();
+  private final UUID id = UUID.randomUUID();
+  private final EngineChoice choice = new EngineChoice("fixture", null, null);
+  private final BoardBaseDbo board = new BoardBaseDbo("one", "One", "repo", null);
+  private final CountDownLatch drained = new CountDownLatch(1);
+  @TempDir
+  Path root;
+  private AgentRuns runs;
+  private AgentService service;
+
+  @BeforeEach
+  void setup() throws IOException {
+    when(harness.id()).thenReturn("fixture");
+    when(harness.enabled()).thenReturn(true);
+    when(harness.start(any())).thenReturn(running);
+    when(running.completion()).thenReturn(completion);
+    when(running.progress()).thenReturn(OptionalInt.of(48));
+    runs = open();
+    service = new AgentService(root, runs, new AgentResources(leases),
+        mock(AgentBoardRoute.class), drained);
+    service.bind("first", 1, 1);
+  }
+
+  private AgentRuns open() {
+    return new AgentRuns(new HarnessRegistry(List.of(harness)), new RunStore(root), request -> {
+      throw new AssertionError();
+    });
+  }
+
+  private RunSubmission request(UUID run, Duration budget) {
+    final TicketPromptRequestDbo exchange = new TicketPromptRequestDbo(
+        new TicketId("CA-261220-ABC234"), run, PromptType.DESIGN, "Plan", choice,
+        OffsetDateTime.parse("2026-12-21T00:00:00Z"), Optional.empty());
+    return new RunSubmission(board, exchange, root.toString(), root.resolve(run.toString())
+        .toString(), Access.READ_ONLY, Operation.PROMPT, budget);
+  }
+
+  @Test
+  void secondHarnessSurvivesOwnerChangeAndLostAcknowledgementWithoutNativeResume()
+      throws Exception {
+    final RunSubmission input = request(id, Duration.ofMinutes(1));
+    final String encoded = AgentJson.encode(input);
+    final RunSnapshot first = AgentJson.decode(service.submit("first", encoded), RunSnapshot.class);
+    service.bind("second", 2, 1);
+    assertThat(service.submit("second", encoded)).isEqualTo(AgentJson.encode(first));
+    assertThatThrownBy(() -> service.cancel("first", id.toString()))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> runs.submit(request(id, Duration.ofMinutes(2))))
+        .isInstanceOf(IllegalArgumentException.class);
+    when(running.timing()).thenReturn(Optional.of(new RunTiming(300, 20, 10,
+        OptionalLong.empty(), OptionalLong.empty(), OptionalLong.of(70))));
+    final HarnessResult reply = new HarnessResult("done", Optional.of(choice),
+        Optional.of(new TokenUsage(10, OptionalLong.of(2), 5)));
+    completion.complete(reply);
+    await().until(() -> runs.inspect(id).state() == State.SUCCEEDED);
+    final AgentRuns restored = open();
+    assertThat(restored.submit(input)).isEqualTo(runs.inspect(id));
+    assertThat(restored.inspect(id).result()).contains(reply);
+    assertThat(restored.inspect(id).measurement().orElseThrow().timing().resourceWaitMs())
+        .hasValue(70);
+    restored.acknowledge(id);
+    restored.acknowledge(id);
+    assertThat(restored.outstanding()).isEmpty();
+    assertThat(restored.submit(input).state()).isEqualTo(State.UNKNOWN);
+    verify(harness).start(any());
+    verify(running, never()).cancel();
+    restored.submit(request(UUID.randomUUID(), Duration.ofSeconds(5)));
+    restored.drain();
+    verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void abandonedReservationAndUnknownIdNeverRelaunch() throws Exception {
+    final RunSubmission input = request(id, Duration.ofMinutes(1));
+    new RunStore(root).reserve(input);
+    assertThat(open().submit(input).state()).isEqualTo(State.UNKNOWN);
+    assertThat(runs.inspect(UUID.randomUUID()).state()).isEqualTo(State.UNKNOWN);
+    assertThatThrownBy(() -> runs.acknowledge(id)).isInstanceOf(IllegalStateException.class);
+    final AgentRuns recovered = open();
+    assertThatThrownBy(() -> recovered.confirmStopped(id, "other", input.request().ticketId()))
+        .isInstanceOf(IllegalArgumentException.class);
+    recovered.confirmStopped(id, board.id(), input.request().ticketId());
+    assertThat(recovered.inspect(id).state()).isEqualTo(State.FAILED);
+    verify(harness, never()).start(any());
+  }
+
+  @Test
+  void onlyNewOwnerCanCancelAndOnlyOnce() throws Exception {
+    runs.submit(request(id, Duration.ofMinutes(1)));
+    service.bind("second", 2, 1);
+    service.cancel("second", id.toString());
+    service.cancel("second", id.toString());
+    verify(running).cancel();
+    assertThat(runs.inspect(id).state()).isEqualTo(State.ACTIVE);
+    assertThatThrownBy(() -> runs.confirmStopped(id, board.id(), new TicketId("CA-261220-ABC234")))
+        .isInstanceOf(IllegalStateException.class);
+    completion.cancel(false);
+    await().until(() -> runs.inspect(id).state() == State.CANCELLED);
+  }
+
+  @Test
+  void timeoutAndDrainWaitForShutdownAcrossHandover() throws Exception {
+    final RunSnapshot initial = runs.submit(request(id, Duration.ofMillis(350)));
+    service.bind("second", 2, 1);
+    Thread.startVirtualThread(service::drain);
+    await().untilAsserted(() -> verify(running).cancel());
+    assertThat(drained.await(100, TimeUnit.MILLISECONDS)).isFalse();
+    assertThat(runs.inspect(id).deadline()).isEqualTo(initial.deadline());
+    completion.cancel(false);
+    assertThat(drained.await(5, TimeUnit.SECONDS)).isTrue();
+    assertThat(runs.inspect(id).state()).isEqualTo(State.TIMEOUT);
+  }
+
+  @Test
+  void queuedOperationsKeepPositionAndHolderUntilRelease() throws Exception {
+    final Duration budget = Duration.ofMinutes(1);
+    final Instant end = Instant.now().plus(budget);
+    try (final Run first = leases.open("a", id, budget, end);
+        final Run second = leases.open("b", UUID.randomUUID(), budget, end);
+        final Run third = leases.open("c", UUID.randomUUID(), budget, end)) {
+      final UUID holder = first.acquire().orElseThrow();
+      final CompletableFuture<UUID> waiting = acquire(second);
+      await().until(() -> leases.occupancy().waiting() == 1);
+      service.bind("second", 2, 1);
+      final CompletableFuture<UUID> last = acquire(third);
+      await().until(() -> leases.occupancy().waiting() == 2);
+      assertThat(leases.positions("b")).containsValue(1);
+      assertThat(leases.positions("c")).containsValue(2);
+      assertThat(first.release(holder)).isTrue();
+      assertThat(second.release(waiting.get(5, TimeUnit.SECONDS))).isTrue();
+      assertThat(third.release(last.get(5, TimeUnit.SECONDS))).isTrue();
+    }
+  }
+
+  private CompletableFuture<UUID> acquire(Run run) {
+    return CompletableFuture.supplyAsync(() -> {
+      try {
+        return run.acquire().orElseThrow();
+      } catch (final InterruptedException failure) {
+        throw new AssertionError(failure);
+      }
+    }, Thread::startVirtualThread);
+  }
+}

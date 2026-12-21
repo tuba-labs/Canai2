@@ -13,6 +13,7 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -24,9 +25,31 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 
 class FileTicketsTest extends TicketRepositoryFixture {
+  @Test
+  void interruptedAcceptanceKeepsTheLocalTicketAndBlocksDependencyEvidence(
+      @TempDir Path registration) throws IOException {
+    final TicketFiles files = new TicketFiles(Files.createDirectory(registration.resolve("board")));
+    final TicketId id = new TicketId("CA-261128-ABC234");
+    final Path local = Files.createDirectories(files.privateTickets().resolve(id.value()));
+    Files.writeString(local.resolve("description.md"), "Private task");
+    Files.createDirectories(files.acceptance(id));
+    final TicketTransactions writes = new TicketTransactions(files);
+    assertThatThrownBy(() -> writes.accept(id, List.of()))
+        .isInstanceOf(java.nio.file.FileAlreadyExistsException.class);
+    final Path pending = writes.privateWork().resolve(id.value());
+    assertThat(pending.resolve("old/description.md")).hasContent("Private task");
+    assertThat(pending.resolve("committed")).doesNotExist();
+    assertThat(pending.resolve("plan.yml")).content().contains("accepted/" + id);
+    final TicketGitRepoStorage recovered = new TicketGitRepoStorage(registration.resolve("board"),
+        date -> id, CLOCK, () -> DEFAULTS);
+    assertThat(recovered.dependencies().acceptedParents(id)).isEmpty();
+  }
+
   @Test
   void publishesTheTicketOnlyAfterStagingAllCategoryLinks() throws IOException {
     final TicketId id = new TicketId("CA-261128-ABC234");
@@ -61,6 +84,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     assertThat(initial.branchName()).isEmpty();
     final ObjectNode fields = TicketYaml.fields(initial.metadata());
     fields.remove("suggestedDesignEngine");
+    fields.remove("skipDesign");
     fields.remove("branchName");
     fields.remove("type");
     ((ObjectNode) fields.get("suggestedImplementationEngine")).remove("harness");
@@ -74,7 +98,7 @@ class FileTicketsTest extends TicketRepositoryFixture {
     assertThat(Files.readAllBytes(yaml)).isEqualTo(legacy);
     store.tickets().saveTicket(initial.toBuilder().title("Edited").build());
     assertThat(Files.readString(yaml)).contains("suggestedDesignEngine:", "harness: \"fixture\"",
-        "type: \"IMPLEMENTATION\"");
+        "skipDesign: false", "type: \"IMPLEMENTATION\"");
   }
 
   @Test

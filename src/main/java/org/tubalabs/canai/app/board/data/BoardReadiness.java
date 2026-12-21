@@ -18,7 +18,7 @@ import org.tubalabs.canai.integration.git.GitBranchSync.Heads;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 
-/** Only failures are cached. A worker must always obtain its own deployment revision. */
+/** Track branch health without reusing revisions. Each worker fetches the current testing head. */
 @Component
 @RequiredArgsConstructor
 public class BoardReadiness {
@@ -26,6 +26,13 @@ public class BoardReadiness {
   private final BoardSettingsManager settings;
   private final GitBranchSync git;
   private final Map<String, Failure> failures = new ConcurrentHashMap<>();
+  private final Map<String, BoardBranches> checked = new ConcurrentHashMap<>();
+
+  /** An empty failure cache immediately after restart is not a successful remote check. */
+  public boolean checked(BoardBaseDbo board) {
+    return configured(board).map(branches -> !missing(branches).isEmpty()
+        || branches.equals(checked.get(board.id()))).orElse(true);
+  }
 
   public List<String> problems(BoardBaseDbo board) {
     return configured(board).map(branches -> failure(board, branches)
@@ -70,16 +77,18 @@ public class BoardReadiness {
           return Optional.empty();
         }
         failures.remove(board.id());
-        return Optional.of(new Source(branches, heads.deployment().orElseThrow()));
+        checked.put(board.id(), branches);
+        return Optional.of(new Source(branches, heads.testing().orElseThrow()));
       }
     } catch (final GitHubAppException e) {
       messages.add("GitHub App access failed. Check the installation and Contents permissions.");
     } catch (final GitCheckoutException | IOException e) {
-      messages.add("Cannot read “" + test + "” or fetch “" + deploy
+      messages.add("Cannot read “" + deploy + "” or fetch “" + test
           + "”. Check the remote, network and repository access.");
     }
     failures.put(board.id(), new Failure(branches, List.copyOf(messages),
         Instant.now().plusSeconds(60)));
+    checked.put(board.id(), branches);
     return Optional.empty();
   }
 

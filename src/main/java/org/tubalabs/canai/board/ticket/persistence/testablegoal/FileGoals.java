@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
@@ -27,9 +28,11 @@ public final class FileGoals implements TicketGoalService {
   private final TicketRecordStore board;
   private final ChildRecords<TicketTestableGoalDbo> records;
   private final String responseFolder;
+  private final ChildRecords<AiTestDbo> aiTests;
 
   public FileGoals(TicketRecordStore board, TicketDocument<TicketTestableGoalDbo> document,
-      String responseFolder) {
+      String responseFolder, ChildRecords<AiTestDbo> aiTests) {
+    this.aiTests = aiTests;
     this.board = board;
     records = new ChildRecords<>(board, document);
     this.responseFolder = responseFolder;
@@ -37,7 +40,12 @@ public final class FileGoals implements TicketGoalService {
 
   @Override
   public TicketTestableGoalDbo add(TicketId ticket, int sortingValue, String userId, String text) {
-    return records.create(ticket, () -> goal(ticket, sortingValue, userId, text, board.now()));
+    return board.at(ticket, dir -> {
+      final TicketTestableGoalDbo saved = records.create(dir,
+          goal(ticket, sortingValue, userId, text, board.now()));
+      board.testingChanged(ticket);
+      return saved;
+    });
   }
 
   @Override
@@ -99,8 +107,9 @@ public final class FileGoals implements TicketGoalService {
   }
 
   public Set<UUID> withHistory(TicketId ticket, List<TicketTestableGoalDbo> previous) {
-    return board.at(ticket, directory -> {
+    return board.readAt(ticket, directory -> {
       final Set<UUID> result = new HashSet<>();
+      aiTests.list(ticket).forEach(test -> result.add(test.goalId()));
       for (final TicketTestableGoalDbo goal : previous) {
         if (!board.files().entries(responses(directory, goal.id())).isEmpty()) {
           result.add(goal.id());
@@ -114,8 +123,11 @@ public final class FileGoals implements TicketGoalService {
   public TicketTestableGoalDbo edit(TicketId ticket, UUID goal, int sortingValue, String text) {
     return board.at(ticket, dir -> {
       final TicketTestableGoalDbo current = active(dir, goal);
-      return records.update(dir, current.toBuilder().sortingValue(sortingValue).text(text).build(),
+      final TicketTestableGoalDbo saved = records.update(dir,
+          current.toBuilder().sortingValue(sortingValue).text(text).build(),
           Optional.of(current));
+      board.testingChanged(ticket);
+      return saved;
     });
   }
 
@@ -144,11 +156,13 @@ public final class FileGoals implements TicketGoalService {
   public void delete(TicketId ticket, UUID goal) {
     board.at(ticket, dir -> {
       final TicketTestableGoalDbo current = records.require(dir, goal);
-      if (board.files().entries(responses(dir, goal)).isEmpty()) {
+      if (board.files().entries(responses(dir, goal)).isEmpty()
+          && aiTests.list(ticket).stream().noneMatch(item -> item.goalId().equals(goal))) {
         records.delete(dir, current, responseFolder);
       } else if (!current.archived()) {
         records.update(dir, current.toBuilder().archived(true).build(), Optional.of(current));
       }
+      board.testingChanged(ticket);
       return null;
     });
   }

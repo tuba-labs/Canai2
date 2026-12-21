@@ -17,7 +17,8 @@ public class SetReadyAction extends StatusRestrictedAction {
 
   @Override
   public boolean isAvailable(TicketMetadata ticket) {
-    return ticket.type() == TicketType.IMPLEMENTATION && super.isAvailable(ticket);
+    return ticket.type() == TicketType.MAINTENANCE ? ticket.status() == TicketStatus.TODO
+        : ticket.type().implementation() && super.isAvailable(ticket);
   }
 
   @Override

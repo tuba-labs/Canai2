@@ -2,26 +2,82 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
-/** Pending memory proposals for one board. */
+/** Pending proposals and permanent review history for one board. */
 public interface MemorySuggestionService {
 
   static MemorySuggestionService open(Path boardDirectory, MemoryService approved)
       throws IOException {
-    return new RepositoryMemorySuggestionService(new MemorySuggestionFiles(boardDirectory),
-        approved);
+    return approved.suggestions(boardDirectory);
   }
 
-  UUID submit(MemoryProposal proposal, Optional<TicketId> ticket) throws IOException;
+  default UUID submit(MemoryProposal proposal, Optional<TicketId> ticket) throws IOException {
+    return submitAll(List.of(proposal), ticket).getFirst();
+  }
+
+  List<UUID> submitAll(List<MemoryProposal> proposals, Optional<TicketId> ticket)
+      throws IOException;
+
+  KnowledgeSnapshot snapshot() throws IOException;
+
+  void validate(KnowledgeBatch batch) throws IOException;
+
+  TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket, KnowledgeBatch batch)
+      throws IOException;
+
+  void refresh(TicketGitRepoStorage store) throws IOException;
+
+  void recover(TicketGitRepoStorage store) throws IOException;
 
   Queue queue() throws IOException;
 
-  void reject(UUID id) throws IOException;
+  List<MemoryReview> pending(TicketId ticket) throws IOException;
 
-  void accept(UUID id, String revision, MemoryReview.Edit edit) throws IOException;
+  void refreshReviews();
+
+  ReviewCounts reviewCounts() throws IOException;
+
+  default Map<TicketId, Counts> counts() throws IOException {
+    return reviewCounts().byTicket();
+  }
+
+  List<MemorySuggestionDbo> history() throws IOException;
+
+  default void reject(UUID id) throws IOException {
+    reject(id, Optional.empty());
+  }
+
+  void reject(UUID id, Optional<TicketId> ticket) throws IOException;
+
+  MemoryDbo preview(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
+      throws IOException;
+
+  default void accept(UUID id, String revision, MemoryReview.Edit edit) throws IOException {
+    accept(id, Optional.empty(), revision, edit);
+  }
+
+  void accept(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
+      throws IOException;
+
+  record ReviewCounts(int pending, Map<TicketId, Counts> byTicket) {
+  }
+
+  record Counts(int reviewed, int total) {
+    public static final Counts NONE = new Counts(0, 0);
+
+    Counts plus(Counts other) {
+      return new Counts(reviewed + other.reviewed, total + other.total);
+    }
+  }
 
   record Queue(int size, Optional<MemoryReview> next) {
   }

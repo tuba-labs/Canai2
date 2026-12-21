@@ -2,12 +2,20 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record Dream(String examined, List<UUID> checked, List<String> tickets,
+               List<DreamFinding> findings) implements PromptReply {
+  }
+
   record Rewrite(String title, String text, PromptEngineChoice designEngine,
                  PromptEngineChoice implementationEngine, List<String> categories,
                  List<String> proposedTestableGoals)
@@ -17,6 +25,84 @@ public sealed interface PromptReply {
       categories = categoryNames(categories);
       proposedTestableGoals = proposedTestableGoals == null ? List.of()
           : List.copyOf(proposedTestableGoals);
+    }
+  }
+
+  record YoloPlan(String outcome, String operations, String resources, String effects,
+                  String verification) implements PromptReply {
+    public String review() {
+      return "Operations\n" + operations + "\n\nAffected resources\n" + resources
+          + "\n\nExpected effects\n" + effects + "\n\nVerification\n" + verification;
+    }
+  }
+
+  record YoloResult(String outcome, String summary, String verification) implements PromptReply {
+  }
+
+  record MaintenancePlan(String outcome, String operation, String inspection,
+                         String effects, String verification) implements PromptReply {
+  }
+
+  record MaintenanceExecution(String outcome, String planId) implements PromptReply {
+  }
+
+  record MaintenanceVerification(String outcome, String evidence) implements PromptReply {
+  }
+
+  record Discovery(List<Equivalent> proposals) implements PromptReply {
+    public Discovery {
+      proposals = List.copyOf(proposals);
+    }
+
+    public record Equivalent(String recommended, String other, String reason) {
+    }
+  }
+
+  record Fact(String fact) implements PromptReply {
+  }
+
+  record Repair(String operation, String summary, List<Replacement> replacements)
+      implements PromptReply {
+    public Repair {
+      replacements = List.copyOf(replacements);
+    }
+  }
+
+  record Replacement(String path, String before, String after) {
+  }
+
+  record Answer(String answer) implements PromptReply {
+  }
+
+  record Proposals(List<Proposal> tickets) implements PromptReply {
+    public Proposals {
+      tickets = List.copyOf(tickets);
+      for (int i = 0; i < tickets.size(); i++) {
+        for (final int dependency : tickets.get(i).dependsOn()) {
+          if (dependency < 1 || dependency > i) {
+            throw new IllegalArgumentException("Expected a dependency on an earlier ticket.");
+          }
+        }
+      }
+    }
+  }
+
+  record Proposal(String title, String text, PromptEngineChoice designEngine,
+                  PromptEngineChoice implementationEngine, List<String> categories,
+                  List<String> proposedTestableGoals, List<UUID> attachmentIds,
+                  List<Integer> dependsOn) {
+    public Proposal {
+      TicketFields.title(title);
+      categories = categoryNames(categories);
+      proposedTestableGoals = List.copyOf(proposedTestableGoals);
+      attachmentIds = List.copyOf(attachmentIds);
+      dependsOn = List.copyOf(dependsOn);
+    }
+  }
+
+  record Classification(List<String> categories) implements PromptReply {
+    public Classification {
+      categories = categoryNames(categories);
     }
   }
 
@@ -32,10 +118,37 @@ public sealed interface PromptReply {
     }
   }
 
-  record Implementation(String outcome, String summary, List<MemoryProposal> proposedMemories,
-                        List<String> proposedTestableGoals) implements PromptReply {
+  record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
+                             String browserVerification, Optional<String> testingCommit)
+      implements PromptReply {
+    public MicroImplementation {
+      reviewedFiles = List.copyOf(reviewedFiles);
+    }
+
+    public String evidence() {
+      return summary + "\n\nBrowser verification\n" + browserVerification;
+    }
+  }
+
+  record Escalation(String outcome, String reason) implements PromptReply {
+  }
+
+  record Implementation(String outcome, String summary,
+                        List<KnowledgeChange> proposedProductKnowledge,
+                        List<KnowledgeChange> lessons, List<MemoryProposal> proposedMemories,
+                        List<String> proposedTestableGoals,
+                        Optional<ImplementationReport> report, Optional<String> testingCommit,
+                        List<GoalResult> goalResults)
+      implements PromptReply {
     public Implementation {
-      // Only saved v2 implementations carried proposals.
+      goalResults = goalResults == null ? List.of() : List.copyOf(goalResults);
+      if (proposedProductKnowledge != null && summary.isBlank()) {
+        throw new IllegalArgumentException("An implementation summary is required.");
+      }
+      proposedProductKnowledge = proposedProductKnowledge == null ? List.of()
+          : List.copyOf(proposedProductKnowledge);
+      lessons = lessons == null ? List.of() : List.copyOf(lessons);
+      KnowledgeChange.validateBatch(proposedProductKnowledge, lessons);
       proposedMemories = proposedMemories == null ? List.of() : List.copyOf(proposedMemories);
       proposedMemories.forEach(MemoryProposal::validateCategories);
       proposedTestableGoals = proposedTestableGoals == null ? List.of()
@@ -43,9 +156,11 @@ public sealed interface PromptReply {
     }
   }
 
-  record GitChange(String outcome, String summary, List<String> commits) implements PromptReply {
+  record GitChange(String outcome, String summary, List<String> commits,
+                   List<UUID> invalidatedGoals) implements PromptReply {
     public GitChange {
       commits = List.copyOf(commits);
+      invalidatedGoals = invalidatedGoals == null ? List.of() : List.copyOf(invalidatedGoals);
     }
   }
 
@@ -64,10 +179,7 @@ public sealed interface PromptReply {
   }
 
   private static List<String> categoryNames(List<String> names) {
-    final List<String> valid = names.stream().map(MemoryCategoryName::require).toList();
-    if (valid.stream().map(MemoryCategoryName::key).distinct().count() != valid.size()) {
-      throw new IllegalArgumentException("Duplicate category names.");
-    }
-    return valid;
+    MemoryCategoryName.keys(names);
+    return List.copyOf(names);
   }
 }

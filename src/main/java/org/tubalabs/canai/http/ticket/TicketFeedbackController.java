@@ -1,10 +1,14 @@
 package org.tubalabs.canai.http.ticket;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.security.Principal;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,17 +22,26 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Decision;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval.Review;
+import org.tubalabs.canai.app.ticket.execution.YoloApproval;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.persistence.AiTestReview;
+import org.tubalabs.canai.board.ticket.persistence.MergeRework;
 import org.tubalabs.canai.board.ticket.persistence.TestResolution;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo.TestResult;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.LocalRequest;
 
 @Controller
 @RequestMapping("/r/{id}/tickets/{ticketId}")
@@ -40,6 +53,89 @@ class TicketFeedbackController {
   private final BoardBaseService boards;
   private final BoardTicketManager tickets;
   private final StartupChecks startup;
+  private final MaintenanceApproval approvals;
+  private final YoloApproval yolo;
+
+  @PostMapping("/yolo/ready")
+  String readyYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam boolean planning,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    requireLocal(request, session, ticketToken);
+    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    return change(id, ticketId, "", "YOLO ticket queued.", redirect,
+        (store, key) -> yolo.ready(board, store, key, version, planning));
+  }
+
+  @PostMapping("/yolo/review")
+  String reviewYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam UUID round, @RequestParam String digest,
+      @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    requireLocal(request, session, ticketToken);
+    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    return change(id, ticketId, "", "YOLO decision saved.", redirect,
+        (store, key) -> yolo.decide(board, store, key, version, round, digest, decision, feedback));
+  }
+
+  @PostMapping("/yolo/accept")
+  String acceptYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    requireLocal(request, session, ticketToken);
+    return change(id, ticketId, "", "YOLO ticket accepted and deleted.", redirect,
+        (store, key) -> {
+          if (store.metadata(key).type() != TicketType.YOLO) {
+            throw new IllegalArgumentException("Expected a YOLO ticket.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        }, true);
+  }
+
+  private static void requireLocal(HttpServletRequest request, HttpSession session, String token) {
+    FormToken.require(session, token, "Reopen this YOLO ticket.");
+    if (!LocalRequest.direct(request)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Open Canai on the local machine.");
+    }
+  }
+
+  @PostMapping("/maintenance/review")
+  String review(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam UUID round, @RequestParam String digest,
+      @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
+      @RequestParam(defaultValue = "false") boolean destructive,
+      @RequestParam(defaultValue = "false") boolean administrator,
+      @RequestParam(defaultValue = "") String ticketToken, HttpServletRequest request,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Reopen the maintenance plan.");
+    if (decision == Decision.APPROVE && !LocalRequest.direct(request)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+          "Open Canai on the local machine to approve maintenance.");
+    }
+    final Review review = new Review(version, round, digest, decision, feedback,
+        destructive, administrator);
+    final BoardBaseDbo board = boards.find(id).orElseThrow();
+    final Path source = boards.sourceCheckoutDirectory(board);
+    return change(id, ticketId, "", "Maintenance decision saved.", redirect,
+        (store, key) -> approvals.decide(store, key, source, review));
+  }
+
+  @PostMapping("/maintenance/accept")
+  String accept(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Review the current maintenance results.");
+    return change(id, ticketId, "", "Maintenance accepted and archived.", redirect,
+        (store, key) -> {
+          if (store.metadata(key).maintenance().isEmpty()) {
+            throw new IllegalArgumentException("Expected a maintenance ticket.");
+          }
+          TestResolution.ACCEPT.queue(store, key, version, responseVersion);
+        });
+  }
 
   @PostMapping("/input/{roundId}/questions/{questionId}")
   String answer(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -88,13 +184,15 @@ class TicketFeedbackController {
   @PostMapping("/failed-test/{decision:fix|revert}")
   String resolve(@PathVariable String id, @PathVariable String ticketId,
       @PathVariable String decision, @RequestParam long version, @RequestParam int responseVersion,
+      @RequestParam(defaultValue = "") String replacement,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before resolving a failed test.");
     final TestResolution resolution = "fix".equals(decision)
         ? TestResolution.FIX : TestResolution.REVERT;
     return change(id, ticketId, "", "Ticket queued.", redirect,
-        (store, key) -> resolution.queue(store, key, version, responseVersion));
+        (store, key) -> resolution.queue(store, key, version, responseVersion,
+            Optional.of(replacement.strip()).filter(value -> !value.isEmpty()).map(TicketId::new)));
   }
 
   @PostMapping("/comments")
@@ -114,53 +212,117 @@ class TicketFeedbackController {
   @PostMapping("/invalid-reply/{exchangeId}/{decision:retry|archive}")
   String failedReply(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @PathVariable("exchangeId") String exchange, @PathVariable("decision") String decision,
+      @RequestParam(defaultValue = "") String recoveryConfirmation,
       @RequestParam("version") long version,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before resolving the invalid reply.");
     if ("retry".equals(decision)) {
       return change(id, ticketId, "#invalid-reply", "Retry queued.", redirect,
-          (store, key) -> store.retryInvalidReply(key, version, TicketFields.uuid(exchange)));
+          (store, key) -> store.retryInvalidReply(key, version, TicketFields.uuid(exchange),
+            recoveryConfirmation));
     }
     return change(id, ticketId, "#invalid-reply", "Ticket moved to history.", redirect,
         (store, key) -> store.archiveInvalidReply(key, version, TicketFields.uuid(exchange)));
   }
 
+  @PostMapping("/ai-tests/{choice}")
+  String decideTests(@PathVariable String id, @PathVariable String ticketId,
+      @PathVariable String choice, @RequestParam long version, @RequestParam String source,
+      @RequestParam String exchange, @RequestParam String childrenRevision,
+      @RequestParam(defaultValue = "") String ticketToken,
+      @RequestParam(defaultValue = "") String comment,
+      @RequestParam(defaultValue = "false") boolean confirmed,
+      HttpServletRequest request, HttpSession session, Principal user, RedirectAttributes redirect)
+      throws IOException {
+    FormToken.require(session, ticketToken, "Reload the ticket before reviewing AI tests.");
+    return change(id, ticketId, "", "Decision saved.", redirect, (store, key) -> {
+      final AiTestReview review = new AiTestReview(version, childrenRevision,
+          TicketFields.uuid(exchange), source, userId(user), comment);
+      switch (choice) {
+        case "merge" -> store.confirmManualTest(key, review, confirmed);
+        case "revise" -> store.reviseImplementation(key, review,
+            new AiTestReview.Revision(request.getParameter("description"),
+                TicketRegistrationChildren.goals(request.getParameterValues("goals"),
+                    request.getParameterValues("goalIds"))));
+        default -> throw new IllegalArgumentException("Unknown AI test decision.");
+      }
+    });
+  }
+
   @PostMapping("/cancel")
   String cancel(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @RequestParam("version") long version, @RequestParam("blocker") String blocker,
+      @RequestParam(defaultValue = "") String comment,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before canceling.");
     return change(id, ticketId, "#ticket-cancellation", "Cancellation queued.", redirect,
-        (store, key) -> store.cancellations()
-            .request(key, version, TicketFields.uuid(blocker), userId(user)));
+        (store, key) -> {
+          if (store.metadata(key).maintenance().isPresent()) {
+            approvals.cancel(store, key, version, TicketFields.uuid(blocker));
+          } else {
+            store.cancellations().request(key, version, TicketFields.uuid(blocker), userId(user),
+                comment);
+          }
+        });
+  }
+
+  @PostMapping("/execution-error/{exchangeId}/repair")
+  String repair(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before requesting a repair.");
+    return change(id, ticketId, "#ticket-repair", "Repair requested.", redirect,
+        (store, key) -> store.repairs().queue(key, version, TicketFields.uuid(exchange)));
+  }
+
+  @PostMapping("/execution-error/{exchangeId}/rework")
+  String rework(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before requesting rework.");
+    return change(id, ticketId, "", "Implementation queued against the latest testing commit.",
+        redirect, (store, key) -> new MergeRework(store)
+            .queue(key, version, TicketFields.uuid(exchange)));
   }
 
   @PostMapping("/execution-error/{exchangeId}/retry")
   String retryExecution(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @RequestParam(defaultValue = "") String recoveryConfirmation,
       @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before retrying.");
     return change(id, ticketId, "#execution-error", "Retry queued.", redirect,
-        (store, key) -> store.retryExecution(key, version, TicketFields.uuid(exchange)));
+        (store, key) -> store.retryExecution(key, version, TicketFields.uuid(exchange),
+            recoveryConfirmation));
   }
 
   @PostMapping("/cancel/retry")
   String retryCancellation(@PathVariable("id") String id,
       @PathVariable("ticketId") String ticketId, @RequestParam("version") long version,
       @RequestParam("exchange") String exchange,
+      @RequestParam(defaultValue = "") String recoveryConfirmation,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before retrying cleanup.");
     return change(id, ticketId, "#ticket-cancellation", "Cleanup retry queued.", redirect,
-        (store, key) -> store.cancellations().retry(key, version, TicketFields.uuid(exchange)));
+        (store, key) -> store.cancellations().retry(key, version, TicketFields.uuid(exchange),
+            recoveryConfirmation));
   }
 
   private String change(String id, String ticketId, String anchor, String message,
       RedirectAttributes redirect, BiConsumer<TicketGitRepoStorage, TicketId> operation)
       throws IOException {
+    return change(id, ticketId, anchor, message, redirect, operation, false);
+  }
+
+  private String change(String id, String ticketId, String anchor, String message,
+      RedirectAttributes redirect, BiConsumer<TicketGitRepoStorage, TicketId> operation,
+      boolean deleted) throws IOException {
     if (!startup.ready()) {
       return "redirect:/setup";
     }
@@ -169,7 +331,7 @@ class TicketFeedbackController {
       operation.accept(tickets.forBoard(boards.find(id).orElseThrow(
           () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"))), key);
       redirect.addFlashAttribute("ticketFeedbackSaved", message);
-      return "redirect:/r/{id}/tickets/{ticketId}" + anchor;
+      return deleted ? "redirect:/r/{id}/" : "redirect:/r/{id}/tickets/{ticketId}" + anchor;
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket or item", e);
     } catch (final TicketOptimisticLockingException e) {

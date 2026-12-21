@@ -1,7 +1,9 @@
 package org.tubalabs.canai.http;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.ZoneId;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +22,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Controller
@@ -30,13 +34,16 @@ class BoardSettingsController {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final HarnessRegistry harnesses;
+  private final BoardTools tools;
 
   @GetMapping
   ModelAndView settings(@PathVariable("id") String id, HttpSession session) throws IOException {
     final BoardBaseDbo board = findBoard(id);
     final ModelAndView page = settingsPage(board, session, HttpStatus.OK);
     try {
-      page.addObject("settingsForm", BoardSettingsForm.from(settings.loadActualSettings(board)));
+      final BoardSettingsForm form = BoardSettingsForm.from(settings.loadActualSettings(board));
+      page.addObject("cacheForm", settings.cacheLifetimes(board));
+      page.addObject("settingsForm", form).addObject("savedTestingBranch", form.testingBranch());
     } catch (final IOException e) {
       log.error("Could not load settings for board {}", id, e);
       page.setStatus(HttpStatus.INTERNAL_SERVER_ERROR);
@@ -46,13 +53,65 @@ class BoardSettingsController {
     return page;
   }
 
+  @PostMapping("/dreaming")
+  ModelAndView saveDreaming(@PathVariable String id,
+      @RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam(defaultValue = "false") boolean enabled,
+      @RequestParam String start, @RequestParam String end,
+      @RequestParam(defaultValue = "false") boolean autoApprove,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    try {
+      settings.saveDreaming(findBoard(id), enabled, start, end, autoApprove);
+    } catch (final IllegalArgumentException e) {
+      final ModelAndView page = settings(id, session);
+      page.setStatus(HttpStatus.BAD_REQUEST);
+      return page.addObject("dreamError", e.getMessage());
+    }
+    redirect.addFlashAttribute("dreamSaved", true);
+    return new ModelAndView("redirect:/r/{id}/settings#dreaming");
+  }
+
+  @PostMapping("/caching")
+  ModelAndView saveCaching(@PathVariable String id,
+      @ModelAttribute("cacheForm") CacheLifetimesDbo form, BindingResult binding,
+      @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    try {
+      if (binding.hasErrors()) {
+        throw new IllegalArgumentException("Enter whole seconds for each cache interval.");
+      }
+      settings.saveCacheLifetimes(board, form);
+    } catch (final IllegalArgumentException e) {
+      return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (final IOException e) {
+      log.error("Could not save cache settings for board {}", id, e);
+      return cacheError(id, session, binding, HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not save cache settings.");
+    }
+    redirect.addFlashAttribute("cachingSaved", true);
+    return new ModelAndView("redirect:/r/{id}/settings#caching");
+  }
+
+  private ModelAndView cacheError(String id, HttpSession session, BindingResult binding,
+      HttpStatus status, String message) throws IOException {
+    final ModelAndView page = settings(id, session);
+    page.setStatus(status);
+    return page.addAllObjects(binding.getModel()).addObject("cacheError", message);
+  }
+
   @PostMapping
   ModelAndView saveSettings(
       @PathVariable("id") String id,
       @ModelAttribute("settingsForm") BoardSettingsForm form,
       BindingResult binding,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
-      HttpSession session,
+      @RequestParam(defaultValue = "false") boolean yoloSettings,
+      @RequestParam(defaultValue = "false") boolean yoloEnabled,
+      @RequestParam(defaultValue = "false") boolean yoloPlanning,
+      HttpServletRequest request, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
@@ -60,7 +119,13 @@ class BoardSettingsController {
       return settingsPage(board, session, HttpStatus.BAD_REQUEST);
     }
     try {
+      if (yoloSettings && !LocalRequest.direct(request)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Change YOLO settings locally.");
+      }
       settings.saveBoardSettings(board, form.toSettings(true));
+      if (yoloSettings) {
+        settings.saveYolo(board, yoloEnabled, yoloPlanning);
+      }
     } catch (final IllegalArgumentException e) {
       return settingsPage(board, session, HttpStatus.BAD_REQUEST)
           .addObject("settingsError", e.getMessage());
@@ -78,9 +143,17 @@ class BoardSettingsController {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
   }
 
-  private ModelAndView settingsPage(BoardBaseDbo board, HttpSession session, HttpStatus status) {
+  private ModelAndView settingsPage(BoardBaseDbo board, HttpSession session, HttpStatus status)
+      throws IOException {
     final ModelAndView page = new ModelAndView("board/settings", status)
         .addObject("board", board)
+        .addObject("yolo", settings.yolo(board))
+        .addObject("dream", settings.dreaming(board))
+        .addObject("zone", ZoneId.systemDefault().getId())
+        .addObject("cacheForm", settings.cacheLifetimes(board))
+        .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)
+        .addObject("mcpCatalog", tools.catalog(board))
+        .addObject("checkoutPath", boards.checkoutDirectory(board).toString())
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("harnesses", harnesses.all())
         .addObject("modelsByHarness", harnesses.modelsByHarness());

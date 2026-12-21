@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="settings" th:with="maintenance=${form.ticketType == 'MAINTENANCE'}">
+  <div class="settings-row">
+    <label class="settings-label" for="ticket-type">Ticket type</label>
+    <div class="settings-control ticket-wide-control">
+      <select id="ticket-type" name="ticketType" th:disabled="${editorTicket != null || suggestion != null}">
+        <option value="IMPLEMENTATION">Implementation</option>
+        <option th:if="${recoveryDraft == null}" value="MICRO_IMPLEMENTATION" th:selected="${form.ticketType == 'MICRO_IMPLEMENTATION'}">Micro implementation</option>
+        <option value="YOLO" th:if="${(yolo != null && yolo.enabled && suggestion == null && recoveryDraft == null) || (editorTicket != null && editorTicket.type.name() == 'YOLO')}"
+                th:selected="${form.ticketType == 'YOLO'}">YOLO · unrestricted Codex access</option>
+        <option value="MAINTENANCE" th:selected="${maintenance}">Maintenance</option>
+      </select>
+      <p class="settings-note" data-micro-only th:hidden="${form.ticketType != 'MICRO_IMPLEMENTATION'}">
+        For small cosmetic changes. Skips design and automated tests. After browser checks,
+        Canai merges clean changes into testing for manual review. Broader changes use standard implementation.</p>
+      <p class="settings-note" data-yolo-only th:hidden="${form.ticketType != 'YOLO'}">
+        Codex can change personal files and run programs with your account privileges.
+        Use Codex for execution. Save first, then mark Ready locally. Approval in Test
+        deletes this local ticket and its history.</p>
+      <input type="hidden" th:if="${editorTicket != null}" name="ticketType" th:value="${editorTicket.type.name()}">
+      <p class="settings-note field-error" th:if="${#fields.hasErrors('ticketType')}">Choose a ticket type.</p>
+    </div>
+  </div>
+  <div class="settings-row" data-maintenance-only th:hidden="${!maintenance}">
+    <label class="settings-label" for="maintenance-scope">Permitted access</label>
+    <div class="settings-control ticket-wide-control">
+      <select id="maintenance-scope" name="scope" th:field="*{scope}">
+        <option value="READ_ONLY">Read-only inspection</option>
+        <option value="REPOSITORY">Repository · verify a file checksum</option>
+        <option value="LOCAL_FILESYSTEM">Local filesystem · delete one file</option>
+        <option value="HOST">Host · install Maven 3.9.11 for this user</option>
+        <option value="ADMINISTRATOR">Administrator · install Maven 3.9.11 for all users</option>
+      </select>
+      <p class="settings-note">Design inspects and plans. Implementation checks execution and verifies
+        results. Review each plan locally before Canai acts. No branch or release required.</p>
+      <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('scope')}">
+        Choose a scope and supply the exact file when required.</p>
+    </div>
+  </div>
+  <div class="settings-row" data-maintenance-file
+       th:hidden="${!maintenance || (form.scope != 'REPOSITORY' && form.scope != 'LOCAL_FILESYSTEM')}">
+    <label class="settings-label" for="maintenance-file">File</label>
+    <div class="settings-control ticket-wide-control">
+      <input id="maintenance-file" type="text" name="resource" th:value="${form.resource}"
+             maxlength="1024" spellcheck="false" autocomplete="off">
+      <p class="settings-note">Use a repository-relative path for checksums or an absolute local path
+        outside Git and Canai for deletion. No links or directories. Use Implementation for Git changes.</p>
+    </div>
+  </div>
+</th:block>
+
+<section th:fragment="review" class="ticket-feedback-section" id="ticket-input"
+         th:with="round=${feedback.current}">
+  <h2>Review maintenance plan</h2>
+  <pre class="maintenance-detail" th:text="${round.questions.getFirst().question}"></pre>
+  <details th:replace="~{fragments/ticket-feedback :: advice(${round.header.id}, ${round.questions.getFirst().id})}"></details>
+  <form method="post" th:action="@{/r/{id}/tickets/{key}/maintenance/review(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <input type="hidden" name="round" th:value="${round.header.id}">
+    <input type="hidden" name="digest" th:value="${planDigest}">
+    <p>Approve on this machine. Permission expires after one hour or a restart and covers one attempt.</p>
+    <label class="settings-toggle" th:if="${reviewScope == 'LOCAL_FILESYSTEM'}">
+      <input type="checkbox" name="destructive" value="true" required>
+      I authorize permanent deletion of the file shown above.
+    </label>
+    <label class="settings-toggle" th:if="${reviewScope == 'ADMINISTRATOR'}">
+      <input type="checkbox" name="administrator" value="true" required>
+      I authorize this machine-wide installation with administrator privileges.
+    </label>
+    <label class="ticket-feedback-form-field">Feedback for changes or rejection
+      <textarea name="feedback" rows="2"></textarea>
+    </label>
+    <div class="ticket-feedback-actions">
+      <button type="submit" class="primary-action" name="decision" value="APPROVE">Approve</button>
+      <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES" formnovalidate>Request changes</button>
+      <button type="submit" class="secondary-action" name="decision" value="REJECT" formnovalidate>Reject</button>
+    </div>
+  </form>
+</section>
+
+<section th:fragment="history" class="ticket-feedback-section">
+  <h2>Maintenance history</h2>
+  <details class="ticket-feedback-item" th:each="event, state : ${maintenanceEvents}" th:open="${state.last}">
+    <summary th:text="|${#strings.capitalize(#strings.toLowerCase(#strings.replace(event.phase.name(), '_', ' ')))} · ${event.time}|"></summary>
+    <p class="settings-note" th:text="|Plan ${event.planId}|"></p>
+    <pre class="maintenance-detail" th:text="${event.detail}"></pre>
+  </details>
+</section>
+
+<div th:fragment="acceptance" class="ticket-feedback-item">
+  <p class="settings-note">Pass every goal to accept and archive this maintenance ticket.
+    Failed tests require another plan and approval.</p>
+  <form method="post" th:if="${failedTest || canAcceptMaintenance}"
+        th:action="${failedTest} ? @{/r/{id}/tickets/{key}/failed-test/fix(id=${board.id},key=${editorTicket.id.value})}
+                    : @{/r/{id}/tickets/{key}/maintenance/accept(id=${board.id},key=${editorTicket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${editorVersion}">
+    <input type="hidden" name="responseVersion" th:value="${editorTicket.responseVersion}">
+    <button type="submit" class="primary-action" th:text="${failedTest ? 'Request new plan' : 'Accept and archive'}"></button>
+  </form>
+</div>
+</body>
+</html>

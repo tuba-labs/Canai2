@@ -13,7 +13,11 @@ public final class TicketBranchName {
   }
 
   private static String prefix(TicketId id) {
-    return NAMESPACE + id.value() + "_";
+    return base(id) + "_";
+  }
+
+  private static String base(TicketId id) {
+    return NAMESPACE + id.value();
   }
 
   public static boolean validInput(String suffix) {
@@ -31,17 +35,26 @@ public final class TicketBranchName {
     if (name == null || name.isEmpty()) {
       return "";
     }
-    final String prefix = prefix(id);
-    if (!name.startsWith(prefix) || name.length() == prefix.length()
-        || name.length() > prefix.length() + MAX_STORED_SUFFIX_LENGTH
-        || !SUFFIX.matcher(name.substring(prefix.length())).matches()) {
+    if (!hasStoredSuffix(id, name)) {
       throw new IllegalArgumentException("Invalid branch name for ticket " + id + ".");
     }
     return name;
   }
 
   public static String forTicket(TicketMetadata ticket) {
-    return ticket.branchName().isEmpty() ? NAMESPACE + ticket.id().value() : ticket.branchName();
+    return ticket.branchName().isEmpty() ? base(ticket.id()) : ticket.branchName();
+  }
+
+  public static boolean belongsTo(TicketMetadata ticket, String branch) {
+    return branch.equals(forTicket(ticket)) || branch.equals(base(ticket.id()))
+        || hasStoredSuffix(ticket.id(), branch);
+  }
+
+  private static boolean hasStoredSuffix(TicketId id, String name) {
+    final String prefix = prefix(id);
+    return name.startsWith(prefix) && name.length() > prefix.length()
+        && name.length() <= prefix.length() + MAX_STORED_SUFFIX_LENGTH
+        && SUFFIX.matcher(name.substring(prefix.length())).matches();
   }
 
   public static String suffix(TicketDbo ticket) {

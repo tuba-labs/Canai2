@@ -5,37 +5,87 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${title + ' · Canai'}">Canai</title>
   <link rel="icon" type="image/svg+xml" th:href="@{/canai-mark.svg}">
+  <script th:src="@{/theme.js}"></script>
   <link rel="stylesheet" th:href="@{/app.css}">
 </head>
 <body>
 <header class="top" th:fragment="nav(active)">
   <div class="top-inner">
-    <div class="top-left">
-      <a class="brand" th:href="@{/}">
-        <img th:src="@{/canai-mark.svg}" width="28" height="28" alt="">
-        Canai
+    <a class="brand" th:href="@{/}">
+      <img th:src="@{/canai-mark.svg}" width="28" height="28" alt="">
+      Canai
+    </a>
+    <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
+      <a th:each="entry : ${boards}" th:href="@{/r/{id}/(id=${entry.id})}"
+         th:text="${entry.name}" th:title="${entry.name}"
+         th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"></a>
+      <a class="board-add" th:href="@{/boards/new}" aria-label="Add board" title="Add board">
+        <span aria-hidden="true">+</span>
       </a>
-      <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
-        <a th:each="entry : ${boards}" th:href="@{/r/{id}/(id=${entry.id})}"
-           th:text="${entry.name}" th:title="${entry.name}"
-           th:attr="aria-current=${board != null && entry.id == board.id ? 'page' : null}"></a>
-        <a class="board-add" th:href="@{/boards/new}" aria-label="Add board" title="Add board">
-          <span aria-hidden="true">+</span>
-        </a>
-      </nav>
-    </div>
+    </nav>
     <nav class="main-nav" aria-label="Main navigation">
-      <span class="harness-quota" th:each="harness : ${installedHarnesses}"
-            th:attr="data-quota-url=@{/harnesses/{id}/quota(id=${harness.id()})}" role="status">
-        <strong th:text="${harness.name()}"></strong>
-        <span data-remaining>Checking quota…</span>
+      <th:block th:if="${active == 'live' && board != null}">
+        <button type="button" id="sound-settings" aria-haspopup="dialog"
+                aria-controls="sounds" hidden>Sounds off</button>
+        <dialog th:replace="~{fragments/sounds :: settings}"></dialog>
+      </th:block>
+      <span class="app-controls">
+        <a class="nav-icon" th:href="@{/metrics}" aria-label="Metrics" title="Metrics"
+           th:attr="aria-current=${active == 'metrics' ? 'page' : null}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18M6 14l4-5 4 4 7-9"/>
+          </svg>
+        </a>
+        <button class="nav-icon" id="theme-toggle" type="button" aria-label="Dark theme" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="moon" d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>
+            <g class="sun">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+            </g>
+          </svg>
+        </button>
+        <span class="usage">
+          <button class="nav-icon" type="button" aria-label="Usage" aria-describedby="usage-details">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19a10 10 0 1 1 16 0ZM12 14l5-6M5 13h1m6-7v1m6 6h1"/>
+              <circle cx="12" cy="14" r="1"/>
+            </svg>
+          </button>
+          <span id="usage-details" role="tooltip">
+            <strong>Usage</strong>
+            <span class="harness-quota" th:each="harness : ${installedHarnesses}"
+                  th:attr="data-quota-url=@{/harnesses/{id}/quota(id=${harness.id()},details=true)}">
+              <b th:text="${harness.name()}"></b>
+              <span data-remaining>Checking quota…</span>
+            </span>
+            <span class="usage-empty">No harnesses installed</span>
+          </span>
+        </span>
+        <a class="nav-icon" th:href="@{/settings}" aria-label="App settings" title="App settings"
+           th:attr="aria-current=${active == 'settings' ? 'page' : null}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.6 2.5 2.6 1.5 2.5-.7 2 3.4-1.9 1.8v3l1.9 1.8-2 3.4-2.5-.7-2.6 1.5L14 22h-4l-.6-2.5L6.8 18l-2.5.7-2-3.4 1.9-1.8v-3L2.3 8.7l2-3.4 2.5.7 2.6-1.5Z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+        </a>
       </span>
-      <a th:href="@{/settings}"
-         th:attr="aria-current=${active == 'settings' ? 'page' : null}">App settings</a>
     </nav>
   </div>
-  <script type="module" th:unless="${#lists.isEmpty(installedHarnesses)}"
-          th:src="@{/harness-quotas.js}"></script>
+  <div id="restart-notice" role="status" aria-live="polite" aria-atomic="true"
+       th:hidden="${restart.heading.isEmpty()}"
+       th:attr="data-phase=${restart.status.phase.name()},data-instance=${restart.status.instance},
+                data-ai-paused=${restart.status.aiPaused},
+                data-status=@{/restart/status},data-session=@{/restart/session}">
+    <strong th:text="${restart.heading}"></strong>
+    <span th:text="${restart.detail}"></span>
+  </div>
+  <script type="module" th:src="@{/restart.js}"></script>
+  <script type="module" th:src="@{/harness-quotas.js}"></script>
 </header>
 <a class="board-back-link" th:fragment="boardBackLink" th:href="@{/r/{id}/(id=${board.id})}"
    th:attr="aria-label=|Back to ${board.name}|">

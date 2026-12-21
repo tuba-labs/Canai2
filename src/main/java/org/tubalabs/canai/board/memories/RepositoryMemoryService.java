@@ -3,88 +3,230 @@ package org.tubalabs.canai.board.memories;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.Stream;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 
-/** Coordinates repository writes and updates the cache once they succeed. */
+/** Serializes catalog writes. Review writers take the review monitor before this monitor. */
 final class RepositoryMemoryService implements MemoryService {
-  private final MemoryFiles files;
-  private MemoryCache cache;
-  private List<String> savedCategories;
+  private final CategoryInstructionFiles instructionFiles;
+  private volatile MemoryFiles files;
+  private MemorySuggestionFiles suggestions;
+  private RepositoryMemorySuggestionService reviews;
+  private volatile MemoryCache cache;
+  private KnowledgeVersion version;
+  private volatile boolean refreshRequired;
 
   RepositoryMemoryService(MemoryFiles files) throws IOException {
     this.files = files;
+    instructionFiles = files.instructions();
+    suggestions = new MemorySuggestionFiles(files.root());
     refresh();
   }
 
   @Override
-  public synchronized Optional<MemoryDbo> find(String memoryId) {
-    return cache.find(files.path(memoryId));
+  public synchronized MemorySuggestionService suggestions(Path board) throws IOException {
+    if (!suggestions.at(board) && (reviews != null || files.products())) {
+      throw new IllegalArgumentException("The review queue belongs to another board.");
+    }
+    if (reviews == null) {
+      // Legacy callers can keep the review queue outside the product checkout.
+      if (!suggestions.at(board)) {
+        suggestions = new MemorySuggestionFiles(board);
+        refresh();
+      }
+      reviews = new RepositoryMemorySuggestionService(suggestions, this);
+    }
+    return reviews;
+  }
+
+  static RepositoryMemoryService forCheckout(MemoryService service, Path checkout) {
+    if (service instanceof RepositoryMemoryService repository
+        && repository.files.root().equals(checkout.toAbsolutePath().normalize())) {
+      return repository;
+    }
+    throw new IllegalArgumentException("The Lesson catalog belongs to another board.");
+  }
+
+  MemoryCache cache() {
+    return cache;
+  }
+
+  void requireWritable() throws IOException {
+    if (refreshRequired) {
+      throw new IOException("Refresh board knowledge before saving changes.");
+    }
+  }
+
+  void publish(MemoryCache updated) {
+    if (version != null && (!version.snapshot().equals(updated.snapshot())
+        || !version.categories().equals(updated.categories())
+        || !version.aliases().equals(updated.aliases())
+        || !version.origins().equals(updated.origins()))) {
+      version = null;
+    }
+    cache = updated;
+  }
+
+  @Override
+  public synchronized KnowledgeVersion current() throws IOException {
+    if (version == null) {
+      version = KnowledgeVersion.capture(files.root(), cache.snapshot(), cache.categories(),
+          cache.origins(), cache.aliases());
+    }
+    return version;
+  }
+
+  @Override
+  public synchronized void invalidate() {
+    refreshRequired = true;
+  }
+
+  @Override
+  public boolean refreshRequired() {
+    return refreshRequired;
   }
 
   @Override
   public synchronized void refresh() throws IOException {
-    final MemoryCache loaded = new MemoryCache(files.load());
-    final List<String> categories = files.loadCategories();
-    cache = loaded;
-    savedCategories = categories;
+    reload(List.of());
+  }
+
+  @Override
+  public synchronized void refreshProducts() throws IOException {
+    requireWritable();
+    final MemoryFiles staged = files.fresh();
+    final Map<Path, MemoryDbo> entries = staged.load();
+    if (!entries.equals(cache.memories())) {
+      // Check for an interrupted acceptance before exposing externally changed products.
+      final ReviewCache saved = suggestions.load(cache.publications());
+      saved.pending().stream().flatMap(item -> item.publication().stream())
+          .filter(item -> !item.revision().equals(item.result().revision()))
+          .map(MemorySuggestionDbo.Publication::result)
+          .forEach(item -> entries.remove(staged.path(item.memoryId()), item));
+    }
+    final CategoryAliases aliases = staged.instructions().merges().load();
+    if (!aliases.equals(cache.aliases())) {
+      refresh();
+      return;
+    }
+    final MemoryCache updated = cache.toBuilder().memories(entries)
+        .savedCategories(staged.loadCategories()).instructions(staged.instructions().load()).build();
+    files = staged;
+    publish(updated);
+  }
+
+  @Override
+  public synchronized void refreshCategories() throws IOException {
+    requireWritable();
+    final KnowledgeFiles knowledge = suggestions.knowledge();
+    if (!knowledge.publications(true).equals(cache.publications())) {
+      refresh();
+      return;
+    }
+    publish(cache.toBuilder().lessons(knowledge.lessons(cache.publications())).build());
+  }
+
+  synchronized void refreshReviews() throws IOException {
+    requireWritable();
+    if (!suggestions.knowledge().publications(true).equals(cache.publications())) {
+      refresh();
+      return;
+    }
+    final ReviewCache saved = suggestions.load(cache.publications());
+    if (!saved.history().equals(cache.reviews().history())) {
+      // A review decision may have committed a product in the same operation.
+      refresh();
+      return;
+    }
+    publish(cache.toBuilder().reviews(saved).build());
+  }
+
+  void reload(List<KnowledgePublicationDbo> recovered) throws IOException {
+    refreshRequired = true;
+    final MemoryFiles staged = files.fresh();
+    final MemoryCache loaded = new CatalogLoader(staged, suggestions).load(recovered);
+    files = staged;
+    publish(loaded);
+    refreshRequired = false;
+  }
+
+  @Override
+  public Optional<MemoryDbo> find(String memoryId) {
+    return find(cache, memoryId);
+  }
+
+  @Override
+  public Optional<MemoryDbo> find(UUID id) {
+    return cache.entry(id.toString());
+  }
+
+  Optional<MemoryDbo> find(MemoryCache published, String memoryId) {
+    return published.find(files.path(memoryId)).or(() -> published.entry(memoryId));
   }
 
   @Override
   public synchronized void saveMemory(MemoryDbo input) {
     final Path file = files.path(input.memoryId());
     final String filename = cache.find(file).map(MemoryDbo::memoryId).orElse(input.memoryId());
-    final MemoryDbo memory = MemoryFile.prepare(input, filename);
+    final MemoryDbo prepared = aliases().product(MemoryFile.prepare(input, filename));
+    final MemoryDbo memory = cache.find(file).map(existing -> prepared.toBuilder()
+        .entryId(existing.entryId()).title(existing.title()).build()).orElse(prepared);
     try {
-      publish(file, memory);
+      requireWritable();
+      final MemoryCache updated = cache.with(file, Optional.of(memory));
+      files.save(file.resolveSibling(memory.memoryId()), memory);
+      publish(updated);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Could not save memory " + filename, e);
+      throw new UncheckedIOException("Could not save entry " + filename, e);
     }
   }
 
   @Override
   public synchronized void saveReviewed(MemoryDbo input, String expectedRevision) {
+    publish(writeReviewed(input, expectedRevision));
+  }
+
+  /** Approval publishes this candidate together with its decision after both writes succeed. */
+  MemoryCache writeReviewed(MemoryDbo input, String expectedRevision) {
     final Path file = files.path(input.memoryId());
     try {
-      final Optional<MemoryDbo> saved = files.find(file);
+      requireWritable();
+      final Optional<MemoryDbo> saved = files.find(file).map(aliases()::product);
       final String filename = saved.map(MemoryDbo::memoryId).orElse(input.memoryId());
-      final MemoryDbo result = MemoryFile.prepare(input, filename);
-      saved.ifPresentOrElse(memory -> cache.put(file, memory), () -> cache.remove(file));
-      if (saved.filter(result::equals).isPresent()) {
-        return;
+      final MemoryDbo result = aliases().product(MemoryFile.prepare(input, filename));
+      final MemoryCache updated = cache.with(file, Optional.of(result));
+      if (saved.filter(result::equals).isEmpty()) {
+        if (!saved.map(MemoryDbo::revision).orElse("").equals(expectedRevision)) {
+          publish(cache.with(file, saved));
+          throw new MemoryReviewConflict("The saved entry changed. Review the current version.");
+        }
+        files.save(file.resolveSibling(filename), result);
       }
-      if (!saved.map(MemoryDbo::revision).orElse("").equals(expectedRevision)) {
-        throw new MemoryReviewConflict("The saved memory changed. Review the current version.");
-      }
-      publish(file, result);
+      return updated;
     } catch (final IOException e) {
-      throw new UncheckedIOException("Could not save memory " + input.memoryId(), e);
+      throw new UncheckedIOException("Could not save entry " + input.memoryId(), e);
     }
   }
 
-  private void publish(Path file, MemoryDbo memory) throws IOException {
-    files.save(file.resolveSibling(memory.memoryId()), memory);
-    cache.put(file, memory);
-  }
-
   @Override
-  public synchronized Set<MemoryDbo> getMemories() {
+  public Set<MemoryDbo> getMemories() {
     return cache.all();
   }
 
   @Override
-  public Optional<String> repositoryPath(String memoryId) {
-    try {
-      return files.relativePath(memoryId);
-    } catch (final IOException e) {
-      throw new UncheckedIOException("Cannot resolve memory " + memoryId, e);
-    }
+  public synchronized Optional<String> repositoryPath(String memoryId) {
+    return cache.find(files.path(memoryId)).flatMap(item -> files.relativePath(item.memoryId()));
   }
 
   @Override
-  public synchronized Set<MemoryDbo> getMemoriesByCategory(List<String> memoryCategory) {
+  public Set<MemoryDbo> getMemoriesByCategory(List<String> memoryCategory) {
     return cache.byCategory(memoryCategory);
   }
 
@@ -92,32 +234,84 @@ final class RepositoryMemoryService implements MemoryService {
   public synchronized void deleteMemory(MemoryDbo memory) {
     final Path file = files.path(memory.memoryId());
     try {
+      requireWritable();
       files.delete(file);
     } catch (final IOException e) {
-      throw new UncheckedIOException("Could not delete memory " + memory.memoryId(), e);
+      throw new UncheckedIOException("Could not delete entry " + memory.memoryId(), e);
     }
-    cache.remove(file);
+    publish(cache.with(file, Optional.empty()));
   }
 
   @Override
-  public synchronized List<String> listCategories() {
-    return Stream.concat(savedCategories.stream(), cache.categories().stream())
-        .distinct().sorted().toList();
+  public CategoryAliases aliases() {
+    return cache.aliases();
+  }
+
+  synchronized void consolidate(CategoryMergeDbo approval) throws IOException {
+    requireWritable();
+    invalidate();
+    instructionFiles.merges().prepare(approval);
+    refresh();
+  }
+
+  @Override
+  public List<String> listCategories() {
+    return cache.categories();
+  }
+
+  @Override
+  public List<CategoryInstructionsDbo> categoryInstructions(List<String> selected) {
+    final MemoryCache current = cache;
+    final Map<String, CategoryInstructionsDbo> instructions = current.instructions();
+    final Map<String, CategoryInstructionsDbo> result = new TreeMap<>();
+    for (final String name : current.aliases().selection(selected)) {
+      final String key = MemoryCategoryName.key(name);
+      result.putIfAbsent(key, instructions.getOrDefault(key,
+          new CategoryInstructionsDbo(name, "")));
+    }
+    return List.copyOf(result.values());
+  }
+
+  @Override
+  public synchronized void saveCategoryInstructions(String category, String markdown,
+      String expectedRevision) throws IOException {
+    requireWritable();
+    if (!listCategories().contains(category)) {
+      throw new MemoryReviewConflict("Category unavailable. Reopen the category list.");
+    }
+    final Map<String, CategoryInstructionsDbo> instructions = new HashMap<>(cache.instructions());
+    final String key = MemoryCategoryName.key(category);
+    final CategoryInstructionsDbo current = instructions.getOrDefault(key,
+        new CategoryInstructionsDbo(category, ""));
+    if (!current.revision().equals(expectedRevision)) {
+      throw new MemoryReviewConflict("Category instructions changed. Reload before saving.");
+    }
+    if (markdown.isBlank()) {
+      instructionFiles.clear(key);
+      instructions.remove(key);
+    } else {
+      final CategoryInstructionsDbo entry = new CategoryInstructionsDbo(
+          MemoryCategoryName.require(category), markdown);
+      instructionFiles.save(entry);
+      instructions.put(key, entry);
+    }
+    publish(cache.toBuilder().instructions(instructions).build());
   }
 
   @Override
   public synchronized String createCategory(String input) throws IOException {
-    final String name = MemoryCategoryName.normalize(input);
+    requireWritable();
+    final String name = aliases().canonical(MemoryCategoryName.normalize(input));
     final String key = MemoryCategoryName.key(name);
     final Optional<String> existing = listCategories().stream()
         .filter(category -> MemoryCategoryName.key(category).equals(key)).findFirst();
     if (existing.isPresent()) {
       return existing.get();
     }
-    final List<String> added = Stream.concat(savedCategories.stream(), Stream.of(name))
+    final List<String> added = Stream.concat(cache.savedCategories().stream(), Stream.of(name))
         .sorted().toList();
     files.saveCategories(added);
-    savedCategories = added;
+    publish(cache.toBuilder().savedCategories(added).build());
     return name;
   }
 }

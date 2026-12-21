@@ -5,18 +5,29 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitRemote;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
-public class BoardBaseService {
+public class BoardBaseService implements BoardLookup {
   private final BoardBaseStore store;
   private final BoardGitAccess git;
+  private final Map<Path, String> checked = new HashMap<>();
+
+  @EventListener(OwnershipAcquired.class)
+  synchronized void discardChecks() {
+    checked.clear();
+  }
 
   public Path boardsDirectory() {
     return store.directory();
@@ -27,9 +38,38 @@ public class BoardBaseService {
     return store.prepareRoot();
   }
 
-  /** Resolves the board's checkout on disk. */
+  /** Compatibility accessor for callers operating on source code. */
   public Path checkoutDirectory(BoardBaseDbo board) throws IOException {
+    return sourceCheckoutDirectory(board);
+  }
+
+  public Path sourceCheckoutDirectory(BoardBaseDbo board) throws IOException {
     return store.checkoutDirectory(board);
+  }
+
+  /** Provision older registrations once, keeping a missing registered checkout recoverable. */
+  public synchronized Path boardCheckoutDirectory(BoardBaseDbo board) throws IOException {
+    final Path source = sourceCheckoutDirectory(board);
+    final Path data = store.boardCheckoutDirectory(board);
+    final Path marker = data.resolveSibling(".board-initialized");
+    try {
+      if (!Files.exists(data, LinkOption.NOFOLLOW_LINKS)) {
+        if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
+          throw new IOException("Restore the missing board checkout at " + data);
+        }
+        git.createBoard(board, source, data);
+      }
+      if (!board.gitPath().equals(checked.get(data))) {
+        git.verifyBoard(board, data);
+        checked.put(data, board.gitPath());
+      }
+    } catch (final GitCheckoutException e) {
+      throw new IOException("Cannot open board data for " + board.name() + ". " + e.getMessage(), e);
+    }
+    if (!Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) {
+      Files.createFile(marker);
+    }
+    return data;
   }
 
   /** Returns the checkout folder relative to the Canai runtime directory. */
@@ -57,6 +97,10 @@ public class BoardBaseService {
     return git.publicationRemote(board);
   }
 
+  public GitRemote workflowRemote(BoardBaseDbo board) {
+    return git.workflowRemote(board);
+  }
+
   public BoardBaseDbo connect(String name, String folder, String gitPath, String sshKey)
       throws IOException {
     return connect(new BoardBaseDbo(folder, name, gitPath, sshKey));
@@ -74,6 +118,11 @@ public class BoardBaseService {
 
     try (final BoardBaseStore.Staging staging = store.stage(board)) {
       final BoardBaseDbo connected = git.cloneBoard(board, staging.checkout());
+      final Path data = staging.directory().resolve(BoardFolders.boardName(connected));
+      git.createBoard(connected, staging.checkout(), data);
+      if (Files.isDirectory(data, LinkOption.NOFOLLOW_LINKS)) {
+        Files.createFile(staging.directory().resolve(".board-initialized"));
+      }
       store.publish(staging, connected);
       return connected;
     }

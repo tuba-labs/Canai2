@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.ticket.Maintenance.Scope;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 
@@ -29,7 +30,23 @@ public interface TicketInputService {
     }
   }
 
-  TicketInputDbo request(TicketId ticket, long version, List<String> questions);
+  TicketInputDbo reviewYolo(TicketId ticket, long version, String text, UUID plan);
+
+  TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
+      Scope scope);
+
+  TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target);
+
+  default TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+      Optional<UUID> originatingExchange) {
+    return request(ticket, version, questions, originatingExchange, Optional.empty(),
+        Optional.empty());
+  }
+
+  default TicketInputDbo request(TicketId ticket, long version, List<String> questions) {
+    return request(ticket, version, questions, Optional.empty());
+  }
 
   default TicketInputDbo request(TicketId ticket, long version, String question) {
     return request(ticket, version, List.of(question));

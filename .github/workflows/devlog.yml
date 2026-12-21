@@ -1,0 +1,44 @@
+name: Publish Canai devlog
+
+on:
+  repository_dispatch:
+    types: [canai-blog]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/devlog.yml', 'scripts/devlog/**']
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: canai-devlog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'tuba-labs/Canai2' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the custom preview and update rules
+        run: node --test scripts/devlog/*.test.mjs
+      - name: Confirm Pages still serves the root of gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" |
+            jq -e '.build_type == "legacy" and .source.branch == "gh-pages" and .source.path == "/"'
+      - name: Reconcile the latest website and blog
+        id: sync
+        run: bash scripts/devlog/sync.sh
+      # Token pushes skip branch-based Pages builds. Request one even on a retry
+      # with no diff, in case the previous run stopped immediately after pushing.
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Check public pages against the website commit
+        run: node scripts/devlog/verify.mjs "${{ steps.sync.outputs.commit }}"

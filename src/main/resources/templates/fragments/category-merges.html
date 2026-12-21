@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="reviews">
+  <form class="knowledge-filter" method="post" id="category-discovery"
+        th:action="@{/r/{id}/knowledge/merges/discover(id=${board.id})}">
+    <button type="submit" class="secondary-action" th:disabled="${!canDiscover}">Discover equivalent categories</button>
+    <input type="hidden" name="token" th:value="${token}">
+    <span class="settings-note" th:if="${canDiscover}">AI compares names and usage. Only you can approve a merge.</span>
+    <span class="settings-note" th:unless="${canDiscover}">Add at least two categories to run discovery.</span>
+  </form>
+  <p class="settings-note" th:if="${merges.isEmpty()}">No category merges awaiting review.</p>
+  <form class="settings-group knowledge-review knowledge-editor" method="post"
+        th:each="review : ${merges}" th:with="item=${review.proposal()}"
+        th:action="@{/r/{id}/knowledge/merges/{key}/approve(id=${board.id},key=${item.id()})}">
+    <input type="hidden" name="token" th:value="${token}">
+    <h2 th:text="${item.recommended() + ' and ' + item.other()}"></h2>
+    <p><strong th:text="${'Recommended name · ' + item.recommended()}"></strong></p>
+    <p th:text="${item.reason()}"></p>
+    <div class="knowledge-sources category-impact">
+      <section th:replace="~{fragments/category-merges :: impact(${review.recommended()})}"></section>
+      <section th:replace="~{fragments/category-merges :: impact(${review.other()})}"></section>
+    </div>
+    <div class="settings-row">
+      <label class="settings-label" th:for="${'keep-' + item.id()}">Keep category</label>
+      <div class="settings-control">
+        <select name="survivor" th:id="${'keep-' + item.id()}">
+          <option th:value="${item.recommended()}" th:text="${item.recommended()}"></option>
+          <option th:value="${item.other()}" th:text="${item.other()}"></option>
+        </select>
+        <p class="settings-note">The other name becomes an alias. Tickets using either name receive the combined context once.</p>
+      </div>
+    </div>
+    <div class="settings-row" th:if="${review.conflict()}">
+      <label class="settings-label" th:for="${'resolve-' + item.id()}">Final instructions</label>
+      <div class="settings-control">
+        <textarea rows="4" required name="resolution" th:id="${'resolve-' + item.id()}"></textarea>
+        <p class="settings-note">Instructions differ. Enter the Markdown to use for both categories.</p>
+      </div>
+    </div>
+    <div class="settings-actions">
+      <button type="submit" class="primary-action">Approve merge</button>
+      <button type="submit" class="secondary-action" formnovalidate
+              th:formaction="@{/r/{id}/knowledge/merges/{key}/reject(id=${board.id},key=${item.id()})}">Reject</button>
+    </div>
+  </form>
+</section>
+
+<section th:fragment="impact(side)">
+  <h3 th:text="${side.name()}"></h3>
+  <p class="settings-note" th:unless="${side.aliases().isEmpty()}"
+     th:text="${'Aliases · ' + #strings.listJoin(side.aliases(), ', ')}"></p>
+  <details th:attr="open=${!side.products().isEmpty() and side.products().size() <= 3 ? 'open' : null}">
+    <summary th:text="${'Product knowledge (' + side.products().size() + ')'}"></summary>
+    <a th:each="entry : ${side.products()}" th:text="${entry.title()}"
+       th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.id()})}"></a>
+  </details>
+  <details th:attr="open=${!side.lessons().isEmpty() and side.lessons().size() <= 3 ? 'open' : null}">
+    <summary th:text="${'Lessons (' + side.lessons().size() + ')'}"></summary>
+    <a th:each="entry : ${side.lessons()}" th:text="${entry.title()}"
+       th:href="@{/r/{id}/knowledge/lessons(id=${board.id},lesson=${entry.id()})}"></a>
+  </details>
+  <details th:attr="open=${!side.tickets().isEmpty() and side.tickets().size() <= 3 ? 'open' : null}">
+    <summary th:text="${'Ticket associations (' + side.tickets().size() + ')'}"></summary>
+    <a th:each="ticket : ${side.tickets()}" th:text="${ticket.id() + ' · ' + ticket.title()}"
+       th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id()})}"></a>
+  </details>
+  <h3>Instructions</h3>
+  <pre th:text="${side.instructions().isBlank() ? 'None' : side.instructions()}"></pre>
+</section>
+</body>
+</html>

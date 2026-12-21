@@ -1,71 +1,119 @@
 package org.tubalabs.canai.app.board.data;
 
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryAliases;
+import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
-/** Opens one memory service per source checkout. */
+/** Board-scoped Product knowledge catalog and human review queue. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class BoardMemoryManager {
   private final BoardBaseService boards;
-  private final Map<Path, MemoryService> services = new HashMap<>();
-  private final Map<Path, MemorySuggestionService> suggestions = new HashMap<>();
+  private final Map<Path, Catalog> services = new HashMap<>();
+  private final Map<BoardBaseDbo, Catalog> opened = new ConcurrentHashMap<>();
 
-  @PostConstruct
-  void loadRegisteredBoards() {
+  @EventListener
+  synchronized void loadRegisteredBoards(OwnershipAcquired event) {
+    opened.clear();
+    services.clear();
+    if (!event.standalone()) {
+      return;
+    }
     final List<BoardBaseDbo> registered;
     try {
       registered = boards.list();
     } catch (final IOException e) {
-      log.warn("Could not list boards while loading memories", e);
+      log.warn("Could not list boards while loading Product knowledge", e);
       return;
     }
     for (final BoardBaseDbo board : registered) {
       try {
         forBoard(board);
-      } catch (final IOException e) {
-        log.warn("Could not load memories for board {}", board.id(), e);
+      } catch (final IOException | RuntimeException e) {
+        log.warn("Could not load Product knowledge for board {}", board.id(), e);
       }
     }
   }
 
-  public synchronized MemoryService forBoard(BoardBaseDbo board) throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
-    return memories(checkout);
+  public MemoryService forBoard(BoardBaseDbo board) throws IOException {
+    return catalog(board).products();
   }
 
-  public synchronized MemorySuggestionService suggestionsForBoard(BoardBaseDbo board)
-      throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
-    final MemorySuggestionService existing = suggestions.get(checkout);
-    if (existing != null) {
-      return existing;
-    }
-    final MemorySuggestionService loaded =
-        MemorySuggestionService.open(checkout.getParent(), memories(checkout));
-    suggestions.put(checkout, loaded);
-    return loaded;
+  Map<BoardBaseDbo, MemoryService> catalogs() {
+    final Map<BoardBaseDbo, MemoryService> result = new HashMap<>();
+    opened.forEach((board, catalog) -> result.put(board, catalog.products()));
+    return Map.copyOf(result);
   }
 
-  private MemoryService memories(Path checkout) throws IOException {
-    final MemoryService existing = services.get(checkout);
-    if (existing != null) {
-      return existing;
+  Map<BoardBaseDbo, MemorySuggestionService> reviewQueues() {
+    final Map<BoardBaseDbo, MemorySuggestionService> result = new HashMap<>();
+    opened.forEach((board, catalog) -> result.put(board, catalog.reviews()));
+    return Map.copyOf(result);
+  }
+
+  public CategoryAliases aliases(BoardBaseDbo board) {
+    return Optional.ofNullable(opened.get(board)).map(Catalog::products)
+        .map(MemoryService::aliases).orElse(CategoryAliases.NONE);
+  }
+
+  public Optional<List<String>> displayCategories(BoardBaseDbo board) {
+    return Optional.ofNullable(opened.get(board)).map(Catalog::products)
+        .flatMap(MemoryService::displayCategories);
+  }
+
+  public KnowledgeVersion current(BoardBaseDbo board) throws IOException {
+    return forBoard(board).current();
+  }
+
+  public KnowledgeVersion revision(BoardBaseDbo board, String revision) throws IOException {
+    return KnowledgeVersion.read(boards.boardCheckoutDirectory(board), revision);
+  }
+
+  public LessonService lessonsForBoard(BoardBaseDbo board) throws IOException {
+    return catalog(board).lessons();
+  }
+
+  public MemorySuggestionService suggestionsForBoard(BoardBaseDbo board) throws IOException {
+    return catalog(board).reviews();
+  }
+
+  private Catalog catalog(BoardBaseDbo board) throws IOException {
+    final Catalog cached = opened.get(board);
+    return cached == null ? open(board) : cached;
+  }
+
+  private synchronized Catalog open(BoardBaseDbo board) throws IOException {
+    final Path checkout = boards.boardCheckoutDirectory(board);
+    Catalog catalog = services.get(checkout);
+    if (catalog == null) {
+      new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).knowledge();
+      final MemoryService products = MemoryService.products(checkout);
+      catalog = new Catalog(products, new LessonService(checkout, products),
+          MemorySuggestionService.open(checkout, products));
+      services.put(checkout, catalog);
     }
-    final MemoryService loaded = MemoryService.open(checkout);
-    services.put(checkout, loaded);
-    return loaded;
+    opened.put(board, catalog);
+    return catalog;
+  }
+
+  private record Catalog(MemoryService products, LessonService lessons,
+                         MemorySuggestionService reviews) {
   }
 }

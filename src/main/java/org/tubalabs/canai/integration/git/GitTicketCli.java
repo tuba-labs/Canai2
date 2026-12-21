@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -12,24 +14,24 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
 final class GitTicketCli implements GitTicketWorkspace {
-  private static final String BASE = "refs/canai/base";
+  static final String BASE = "refs/canai/base";
 
   @Override
-  public Checkout open(Path board, Path directory, String branch, String deploymentCommit,
+  public Checkout open(Path board, Path directory, String branch, String testingCommit,
       boolean starting) {
-    if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(deploymentCommit)) {
-      throw new GitCheckoutException("An exact deployment commit and ticket branch are required.");
+    if (!GitRefNames.validBranch(branch) || !MergeRefs.validCommit(testingCommit)) {
+      throw new GitCheckoutException("An exact testing commit and ticket branch are required.");
     }
-    final String pin = "refs/canai/bases/" + branch;
+    final String pin = GitRefNames.TICKET_BASES + branch;
     final Optional<String> pinned = ref(board, pin);
     final boolean exists = Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS);
     if (starting && (exists || pinned.isPresent()
         || ref(board, "refs/heads/" + branch).isPresent())) {
-      throw new GitCheckoutException("A checkout or branch already exists for this new ticket.");
+      throw GitFailure.CHECKOUT_EXISTS.failure();
     }
     if (!exists) {
       final String initial = pinned.or(() -> ref(board, "refs/heads/" + branch))
-          .orElse(deploymentCommit);
+          .orElse(testingCommit);
       if (pinned.isEmpty()) {
         LocalGitCommand.run(board, "update-ref", pin, initial, "0".repeat(initial.length()))
             .require("Pin the ticket's starting commit");
@@ -38,14 +40,14 @@ final class GitTicketCli implements GitTicketWorkspace {
       create(board, directory, branch, initial, head);
     }
     final String baseline = ref(directory, BASE)
-        .orElseThrow(() -> new GitCheckoutException("The ticket checkout has no starting commit."));
+        .orElseThrow(() -> GitFailure.BASE_MISSING.failure());
     if (pinned.isPresent() && !pinned.orElseThrow().equals(baseline)) {
-      throw new GitCheckoutException("The ticket's starting commit changed.");
+      throw GitFailure.BASE_CHANGED.mismatch(pinned.orElseThrow(), baseline);
     }
     return new Checkout(directory, branch, verifyBranch(directory, branch), baseline);
   }
 
-  private static void create(Path board, Path directory, String branch, String base, String head) {
+  static void create(Path board, Path directory, String branch, String base, String head) {
     try {
       final Path parent = Files.createDirectories(directory.getParent());
       final Path staging = Files.createTempDirectory(parent, ".preparing-");
@@ -68,7 +70,159 @@ final class GitTicketCli implements GitTicketWorkspace {
           .require("Open the ticket branch");
       Files.move(staging, directory);
     } catch (final IOException e) {
-      throw new GitCheckoutException("Could not create the ticket checkout.", e);
+      throw GitFailure.CHECKOUT_CREATE_FAILED.causedBy(e);
+    }
+  }
+
+  @Override
+  public Checkout rework(Path board, Checkout checkout, MergeRefs previous, String testingCommit) {
+    return new GitTicketRework(board, checkout, previous).prepare(testingCommit);
+  }
+
+  @Override
+  public List<Pin> pins(Path board, Path directory, String branch, Optional<String> reworkSource) {
+    final List<Pin> pins = new ArrayList<>();
+    final Optional<String> saved = ref(board, GitRefNames.TICKET_BASES + branch);
+    saved.ifPresent(base -> pins.add(Pin.testing(board, base)));
+    if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+      final String base = ref(directory, BASE).orElseThrow(() ->
+          new GitCheckoutException("Missing workspace base."));
+      if (saved.isPresent() && !saved.get().equals(base)) {
+        throw GitFailure.BASE_CHANGED.mismatch(saved.get(), base);
+      }
+      if (saved.isEmpty()) {
+        pins.add(Pin.testing(directory, base));
+      }
+      final String head = verifyBranch(directory, branch);
+      LocalGitCommand.run(directory, "merge-base", "--is-ancestor", base, head)
+          .require("Check the workspace still contains its base");
+      if (!head.equals(base)) {
+        pins.add(new Pin(directory, head));
+      }
+      reworkSource.flatMap(id -> ref(directory, "refs/canai/rework/" + id))
+          .ifPresent(target -> pins.add(Pin.testing(directory, target)));
+    } else if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
+      ref(board, "refs/heads/" + branch).ifPresent(head -> pins.add(new Pin(board, head)));
+    } else {
+      throw new GitCheckoutException("Cannot read the ticket workspace.");
+    }
+    return List.copyOf(pins);
+  }
+
+  @Override
+  public void restoreBase(Path board, Path directory, String branch) {
+    final String head = verifyBranch(directory, branch);
+    final String base = ref(board, GitRefNames.TICKET_BASES + branch)
+        .orElseThrow(GitFailure.BASE_MISSING::failure);
+    LocalGitCommand.run(directory, "merge-base", "--is-ancestor", base, head)
+        .require("Check the original ticket base");
+    LocalGitCommand.run(directory, "update-ref", "--no-deref", BASE, base,
+        "0".repeat(base.length())).require("Restore the missing ticket base");
+  }
+
+  @Override
+  public void verifyRepair(Path board, Checkout checkout) {
+    final Path directory = checkout.directory();
+    final String branch = checkout.branch();
+    if (!checkout.head().equals(verifyBranch(directory, branch))
+        || ref(board, GitRefNames.TICKET_BASES + branch).filter(checkout.base()::equals).isEmpty()
+        || ref(directory, BASE).filter(checkout.base()::equals).isEmpty()) {
+      throw GitFailure.BASE_CHANGED.failure();
+    }
+    LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.base(), checkout.head())
+        .require("Verify the saved base in ticket history");
+    final Optional<String> pending = ref(directory, "MERGE_HEAD");
+    if (checkout.reworkTarget().isEmpty()) {
+      if (refreshBlocker(directory).isPresent()) {
+        throw GitFailure.REWORK_DIRTY.failure();
+      }
+      return;
+    }
+    final String target = checkout.reworkTarget().orElseThrow();
+    if (!LocalGitCommand.run(directory, "ls-files", "-u").require("Check conflicts").isEmpty()
+        || pending.isPresent() && !pending.get().equals(target)
+        || !ref(board, "refs/heads/" + branch).equals(Optional.of(checkout.head()))) {
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
+    }
+    if (pending.isEmpty()) {
+      LocalGitCommand.run(directory, "merge-base", "--is-ancestor", target, checkout.head())
+          .require("Verify testing in the ticket history");
+    }
+    checkResolution(directory, "--cached", target);
+    LocalGitCommand.run(directory, "diff", "--check").require("Check the repair diff");
+  }
+
+  @Override
+  public String repairIndex(Path directory) {
+    return LocalGitCommand.run(directory, "write-tree").require("Read the prepared merge tree");
+  }
+
+  @Override
+  public void requireTicketSource(Checkout checkout, String path) {
+    LocalGitCommand.run(checkout.directory(), "ls-files", "--error-unmatch", "--", path)
+        .require("Check tracked repair source");
+    final String changes = LocalGitCommand.run(checkout.directory(), "diff", "--name-only",
+        checkout.reworkTarget().orElseThrow() + "..." + checkout.head(), "--", path)
+        .require("Check that the ticket changed this source");
+    if (!path.equals(changes)) {
+      throw GitFailure.MERGE_CONFLICT_SCOPE.failure();
+    }
+  }
+
+  @Override
+  public void verifyEdits(Path directory, List<String> expected) {
+    final String changes = LocalGitCommand.run(directory, "diff", "--name-only")
+        .require("Inspect the build repair");
+    if (!changes.lines().sorted().toList().equals(expected.stream().sorted().toList())
+        || !LocalGitCommand.run(directory, "ls-files", "--others", "--exclude-standard")
+            .require("Inspect untracked files").isEmpty()) {
+      throw GitFailure.REWORK_DIRTY.failure();
+    }
+  }
+
+  @Override
+  public Optional<String> refreshBlocker(Path directory) {
+    return GitTicketRefresh.blocker(directory);
+  }
+
+  @Override
+  public void recoverRefresh(Path board, Path directory, String branch, Refresh interrupted) {
+    new GitRefreshSwap(board, directory, branch, interrupted).recover();
+  }
+
+  @Override
+  public void refresh(Path board, Path directory, String branch, Refresh request,
+      Runnable restart) {
+    new GitTicketRefresh(board, directory, branch).refresh(request, restart);
+  }
+
+  @Override
+  public List<String> changedFiles(Path board, String base, String source) {
+    final String changes = LocalGitCommand.exact(board, "diff", "--name-only", "--no-renames",
+        "-z", base, source, "--");
+    return changes.isEmpty() ? List.of() : Arrays.asList(changes.split("\0"));
+  }
+
+  @Override
+  public Optional<String> pending(Path directory) {
+    final Optional<String> pending = ref(directory, "MERGE_HEAD");
+    if (pending.isPresent()) {
+      final String head = ref(directory, "HEAD").orElseThrow();
+      if (!pending.equals(ref(directory, "refs/canai/rework/" + head))) {
+        throw GitFailure.REWORK_INPUT_CHANGED.failure();
+      }
+    }
+    return pending;
+  }
+
+  @Override
+  public void requireReviewed(Checkout checkout) {
+    final Path directory = checkout.directory();
+    if (!checkout.head().equals(verifyBranch(directory, checkout.branch()))
+        || pending(directory).isPresent()
+        || !LocalGitCommand.run(directory, "status", "--porcelain")
+        .require("Inspect the reviewed checkout").isEmpty()) {
+      throw GitFailure.DIRTY_RESULT.failure();
     }
   }
 
@@ -83,13 +237,18 @@ final class GitTicketCli implements GitTicketWorkspace {
         .require("Inspect the committed ticket changes").isEmpty()
         || !LocalGitCommand.run(directory, "status", "--porcelain", "--", reserved)
         .require("Inspect board files in the ticket checkout").isEmpty()) {
-      throw new GitCheckoutException("The implementation changed Canai board data.");
+      throw GitFailure.PROTECTED_DATA_CHANGED.failure();
     }
-    if (!LocalGitCommand.run(directory, "status", "--porcelain")
+    final Optional<String> pending = pending(directory);
+    if (pending.isPresent() && !pending.equals(checkout.reworkTarget())) {
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
+    }
+    if (pending.isPresent() || !LocalGitCommand.run(directory, "status", "--porcelain")
         .require("Inspect the implementation checkout").isEmpty()) {
       LocalGitCommand.run(directory, "add", "--all").require("Stage the ticket changes");
+      checkout.reworkTarget().ifPresent(target -> checkResolution(directory, "--cached", target));
       final Result staged = LocalGitCommand.run(directory, "diff", "--cached", "--quiet");
-      if (staged.exit() == 1) {
+      if (staged.exit() == 1 || pending.isPresent() && staged.ok()) {
         LocalGitCommand.run(directory, "commit", "-m", commitMessage)
             .require("Checkpoint the ticket changes");
       } else {
@@ -97,34 +256,59 @@ final class GitTicketCli implements GitTicketWorkspace {
       }
     }
     final String saved = verifyBranch(directory, checkout.branch());
+    checkout.reworkTarget().ifPresent(target -> {
+      LocalGitCommand.run(directory, "merge-base", "--is-ancestor", target, saved)
+          .require("Verify that rework includes testing");
+      checkResolution(directory, target, saved);
+    });
     if (saved.equals(checkout.base())) {
-      throw new GitCheckoutException("The implementation produced no ticket commit.");
+      throw GitFailure.NO_TICKET_COMMIT.failure();
     }
+    LocalGitCommand.run(directory, "diff", "--quiet", checkout.base(), saved, "--", reserved)
+        .require("Protect board data in the staged result");
     final String branchRef = "refs/heads/" + checkout.branch();
     LocalGitCommand.run(directory, "merge-base", "--is-ancestor", checkout.head(), branchRef)
         .require("Verify the ticket checkout retained its saved checkpoint");
-    LocalGitCommand.run(board, "fetch", "--no-tags", "--no-recurse-submodules",
-        "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef)
-        .require("Publish the ticket branch");
-    if (ref(board, branchRef).filter(saved::equals).isEmpty()) {
-      throw new GitCheckoutException("The published ticket branch changed.");
+    try {
+      LocalGitCommand.run(board, "fetch", "--no-tags", "--no-recurse-submodules",
+          "--no-write-fetch-head", "--", directory.toString(), saved + ":" + branchRef)
+          .require("Publish the ticket branch");
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TICKET_PUBLICATION_FAILED.causedBy(e, saved, null);
+    }
+    final Optional<String> published;
+    try {
+      published = ref(board, branchRef);
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TICKET_PUBLICATION_UNCONFIRMED.causedBy(e, saved, null);
+    }
+    if (published.filter(saved::equals).isEmpty()) {
+      throw GitFailure.TICKET_PUBLICATION_UNCONFIRMED.mismatch(saved, published.orElse(null));
     }
     return saved;
   }
 
-  private static String verifyBranch(Path directory, String branch) {
+  private static void checkResolution(Path directory, String from, String to) {
+    LocalGitCommand.run(directory, "-c", "core.whitespace=-trailing-space,-space-before-tab",
+        "diff", "--check", from, to).require("Check the reworked files for conflict markers");
+  }
+
+  static String verifyBranch(Path directory, String branch) {
     final String actual = LocalGitCommand.run(directory, "symbolic-ref", "--short", "HEAD")
         .require("Read the ticket checkout branch");
     if (!actual.equals(branch)) {
-      throw new GitCheckoutException("The implementation checkout is on a different branch.");
+      throw GitFailure.WRONG_BRANCH.failure();
     }
     return LocalGitCommand.run(directory, "rev-parse", "--verify", "HEAD")
         .require("Read the ticket checkout revision");
   }
 
-  private static Optional<String> ref(Path directory, String ref) {
+  static Optional<String> ref(Path directory, String ref) {
     final Result result = LocalGitCommand.run(directory, "rev-parse", "--verify", "--quiet",
         ref + "^{commit}");
+    if (result.exit() != 1) {
+      result.require("Read ticket reference");
+    }
     return result.ok() ? Optional.of(result.output()) : Optional.empty();
   }
 }

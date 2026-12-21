@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
@@ -26,8 +27,12 @@ class TicketStepHistory {
     return attempts(execution, ticket, false).findFirst().isPresent();
   }
 
+  static Optional<TicketPromptExchange> latest(TicketExecution execution, TicketDbo ticket) {
+    return attempts(execution, ticket, true).findFirst();
+  }
+
   static Optional<SavedReply> reusableReply(TicketExecution execution, TicketDbo ticket) {
-    final Optional<TicketPromptExchange> latest = attempts(execution, ticket, true).findFirst();
+    final Optional<TicketPromptExchange> latest = latest(execution, ticket);
     if (execution.store().currentRetry(ticket.id()).isPresent() || latest
         .flatMap(TicketPromptExchange::response)
         .filter(TicketPromptExchange.Response::successfullyCalled).isEmpty()) {
@@ -43,14 +48,19 @@ class TicketStepHistory {
   private static Stream<TicketPromptExchange> attempts(TicketExecution execution, TicketDbo ticket,
       boolean afterAnswers) {
     final TicketSubState step = ticket.ticketSubState().orElseThrow();
-    final OffsetDateTime entered = transition(execution).entered();
+    final TicketTransitionDbo transition = transition(execution);
+    // startWork consumes readiness with the first exchange. A newly queued step has none,
+    // even if the previous implementation or merge shares its timestamp.
+    if (ticket.ready() && ticket.version() == transition.ticketVersion()) {
+      return Stream.empty();
+    }
+    final OffsetDateTime entered = transition.entered();
     final OffsetDateTime cutoff = afterAnswers ? execution.store().input().history(ticket.id())
         .stream().filter(round -> round.step().equals(ticket.ticketSubState()))
         .flatMap(round -> round.resumedAt().stream()).max(OffsetDateTime::compareTo)
         .filter(instant -> instant.isAfter(entered)).orElse(entered) : entered;
-    return execution.store().prompts().history(ticket.id()).reversed().stream()
-        .filter(exchange -> !exchange.request().timestamp().isBefore(cutoff)
-            && FilePromptRequests.matchesStep(exchange.request().type(), step));
+    return FilePromptRequests.stepHistory(execution.store().prompts().history(ticket.id()), step)
+        .filter(exchange -> !exchange.request().timestamp().isBefore(cutoff));
   }
 
   static TicketTransitionDbo transition(TicketExecution execution) {
@@ -64,6 +74,17 @@ class TicketStepHistory {
         ticket.created(), ticket.status(), ticket.ticketSubState(), Optional.empty());
   }
 
+  Optional<String> implementationProgress(TicketExecution execution, TicketDbo ticket) {
+    final Optional<String> previous = progress(execution, ticket);
+    return TestingSession.active(execution).map(saved -> {
+      final String state = saved.verified().map(head -> "Publication attempted for " + head
+          + ". Reconcile with refresh_testing before editing. If PUBLISHED, finish the report.")
+          .orElse("Resume combined verification from the ticket checkout.");
+      return state + " Saved source " + saved.source() + "."
+          + previous.map(text -> "\n" + text).orElse("");
+    }).or(() -> previous);
+  }
+
   Optional<String> progress(TicketExecution execution, TicketDbo ticket) {
     return attempts(execution, ticket, false)
         .filter(exchange -> exchange.response().filter(
@@ -74,9 +95,37 @@ class TicketStepHistory {
             .stream()).filter(value -> !value.isBlank()).findFirst();
   }
 
+  Optional<String> escalation(TicketExecution execution, TicketDbo ticket) {
+    if (ticket.type() != TicketType.MICRO_IMPLEMENTATION || ticket.responseVersion() > 0) {
+      return Optional.empty();
+    }
+    return execution.store().prompts().history(ticket.id()).reversed().stream()
+        .filter(item -> item.request().type() == PromptType.MICRO_IMPLEMENTATION)
+        .findFirst().flatMap(item -> execution.store().promptResponses()
+            .find(ticket.id(), item.request().id()))
+        .flatMap(response -> progress(PromptType.MICRO_IMPLEMENTATION, response.message()))
+        .map(reason -> "Escalated to standard implementation. " + reason);
+  }
+
+  Optional<String> previousExecution(TicketExecution execution) {
+    return execution.store().prompts().history(execution.id()).reversed().stream()
+        .filter(exchange -> exchange.request().type() == PromptType.YOLO_EXECUTE)
+        .findFirst().map(exchange -> execution.store().promptResponses()
+            .find(execution.id(), exchange.request().id())
+            .filter(response -> response.successfullyCalled())
+            .flatMap(response -> progress(PromptType.YOLO_EXECUTE, response.message()))
+            .filter(value -> !value.isBlank())
+            .orElse("Previous execution interrupted or unconfirmed. Check for partial effects."));
+  }
+
   private Optional<String> progress(PromptType type, String text) {
     try {
       return switch (prompts.validateSaved(type, text)) {
+        case PromptReply.YoloResult result ->
+            Optional.of(result.summary() + "\n" + result.verification());
+        case PromptReply.MicroImplementation micro -> Optional.of(
+            "The published diff differs from the reviewed files. Inspect and verify all changes.");
+        case PromptReply.Escalation escalation -> Optional.of(escalation.reason());
         case PromptReply.Questions questions -> Optional.of(questions.progress());
         case PromptReply.Failure failure -> Optional.of(failure.progress());
         default -> Optional.empty();

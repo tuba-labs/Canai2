@@ -9,8 +9,13 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.ticket.execution.TicketStepHistory.SavedReply;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -26,62 +31,125 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 @Slf4j
 class TicketStepAttempts {
   private final BoardPromptManager prompts;
+  private final TicketClassification classification;
   private final TicketHarnessRunner runner;
+
+  Optional<Result> recover(TicketExecution execution) throws IOException {
+    final AgentRun run = execution.lease().agent().orElseThrow();
+    final TicketDbo ticket = execution.ticket();
+    if (ticket.version() != run.version()) {
+      throw new IllegalStateException("Ticket changed during the agent invocation.");
+    }
+    final TicketPromptRequestDbo request = execution.store().prompts()
+        .find(ticket.id(), run.exchange()).orElseThrow();
+    final AttemptDiagnostics attempt = new AttemptDiagnostics(ticket.id(), run.exchange(),
+        ticket.ticketSubState().orElseThrow(), run.source(), run.target());
+    final TicketAgentTurn turn = TicketAgentTurn.managed(execution, request, attempt).orElseThrow();
+    final Optional<TicketPromptResponseDbo> saved = execution.store().promptResponses()
+        .find(ticket.id(), run.exchange());
+    if (saved.isPresent()) {
+      turn.recorded();
+      return saved.get().successfullyCalled() ? validated(execution, request, attempt,
+          () -> prompts.validateSaved(request, saved.get().message())) : Optional.empty();
+    }
+    final Access access = request.type() == PromptType.YOLO_EXECUTE ? Access.YOLO
+        : request.type().usesResourceLeases() ? Access.WORKSPACE_WRITE : Access.READ_ONLY;
+    // Attachment bypasses workspace preparation and opening a provider conversation.
+    return validated(execution, request, attempt, () -> runner.run(execution,
+        prompts.restore(request), request, access, execution.store().checkout(), attempt));
+  }
 
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
       throws IOException {
-    final Optional<SavedReply> previous = TicketStepHistory.reusableReply(execution, ticket);
+    final Optional<Result> recovered = execution.recovered().filter(result ->
+        ticket.ticketSubState().filter(result.diagnostics().stage()::equals).isPresent());
+    if (recovered.isPresent()) {
+      return recovered;
+    }
+    final Optional<SavedReply> previous = invocation.type().maintenance() || invocation.type().yolo()
+        ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket);
+    final TicketSubState stage = ticket.ticketSubState().orElseThrow();
     if (previous.isPresent()) {
       final SavedReply saved = previous.orElseThrow();
       return validated(execution, saved.request(),
+          AttemptDiagnostics.forRequest(saved.request(), stage, invocation.work()),
           () -> prompts.validateSaved(saved.request(), saved.message()));
+    }
+    if (invocation.type() == PromptType.DESIGN || invocation.type() == PromptType.IMPLEMENTATION
+        || invocation.type() == PromptType.IMPLEMENTATION_RESUME) {
+      classification.consider(execution, ticket, invocation.type() != PromptType.DESIGN);
+      TicketExecution.checkInterrupted();
     }
     final RenderedPrompt prompt = render(execution, invocation);
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
-    return validated(execution, request, () -> runner.run(execution.board(), prompt, request,
-        invocation.access(), invocation.workspace(), execution::record,
-        execution::track));
+    final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request, stage,
+        invocation.work());
+    return validated(execution, request, attempt, () -> runner.run(execution, prompt, request,
+        invocation.access(), invocation.workspace(), attempt));
   }
 
   void reject(TicketExecution execution, TicketDbo ticket, Invocation invocation,
-      String reason) throws IOException {
+      RepositoryStep step, RuntimeException cause) throws IOException {
     final RenderedPrompt prompt = render(execution, invocation);
     final TicketPromptRequestDbo request = execution.owned(() -> execution.store()
         .startWork(ticket.id(), ticket.version(), invocation.engine(), prompt));
-    execution.record(TicketHarnessRunner.failed(request, reason));
+    final AttemptDiagnostics attempt = AttemptDiagnostics.forRequest(request,
+        ticket.ticketSubState().orElseThrow(), invocation.work());
+    final TicketDiagnosticDbo diagnostic = step.diagnostic(attempt, cause, Optional.empty());
+    execution.record(TicketHarnessRunner.failed(request, diagnostic.observed()),
+        Optional.of(diagnostic));
   }
 
   private RenderedPrompt render(TicketExecution execution, Invocation invocation)
       throws IOException {
-    return prompts.forBoard(execution.board()).render(invocation.type(),
+    final RenderedPrompt rendered = prompts.forBoard(execution.board()).render(invocation.type(),
         new PromptInput.Saved(execution.id(), invocation.work()));
+    if (!invocation.type().maintenance() && !invocation.type().yolo()) {
+      return rendered;
+    }
+    final String text = invocation.type().yolo()
+        ? EvidenceText.withoutCredentials(rendered.text()) : RepairEvidence.safe(rendered.text());
+    return new RenderedPrompt(rendered.type(), text, rendered.contract(),
+        rendered.knowledgeRevisions(), rendered.contextRevision());
   }
 
   private static Optional<Result> validated(TicketExecution execution,
-      TicketPromptRequestDbo request, ReplyCall run) throws IOException {
+      TicketPromptRequestDbo request, AttemptDiagnostics attempt, ReplyCall run)
+      throws IOException {
     try {
-      return Optional.of(new Result(request, run.get()));
+      return Optional.of(new Result(request, run.get(), attempt));
     } catch (final InvalidPromptReplyException e) {
-      execution.owned(() -> {
-        execution.store().prompts().recordInvalidReply(new TicketInvalidReplyDbo(execution.id(),
-            request.id(), execution.store().metadata(execution.id()).version(), e.getMessage()));
-        return null;
-      });
+      final TicketDiagnosticDbo diagnostic = attempt.invalid(e.violation());
+      invalid(execution, diagnostic, diagnostic.contract().orElseThrow() + " reply. "
+          + diagnostic.observed() + " Expected " + diagnostic.expected());
     } catch (final AgentException e) {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
       }
-      log.warn("Harness run {} failed for {}", request.id(), execution.id(), e);
+      if (request.type().yolo()) {
+        log.warn("Private YOLO run {} failed for {}", request.id(), execution.id());
+      } else {
+        log.warn("Harness run {} failed for {}", request.id(), execution.id(), e);
+      }
     }
     return Optional.empty();
+  }
+
+  static void invalid(TicketExecution execution, TicketDiagnosticDbo diagnostic, String message) {
+    execution.owned(() -> {
+      execution.store().prompts().recordInvalidReply(new TicketInvalidReplyDbo(execution.id(),
+          diagnostic.id(), execution.store().metadata(execution.id()).version(), message),
+          Optional.of(diagnostic));
+      return null;
+    });
   }
 
   record Invocation(PromptType type, PromptWork work, EngineChoice engine, Path workspace,
                     Access access) {
   }
 
-  record Result(TicketPromptRequestDbo request, PromptReply reply) {
+  record Result(TicketPromptRequestDbo request, PromptReply reply, AttemptDiagnostics diagnostics) {
   }
 
   @FunctionalInterface

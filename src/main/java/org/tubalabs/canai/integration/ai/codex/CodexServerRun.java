@@ -1,0 +1,145 @@
+package org.tubalabs.canai.integration.ai.codex;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.ForkUnavailableException;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+
+@Slf4j
+final class CodexServerRun implements HarnessRun {
+  private final Process process;
+  private final CodexServer server;
+  private final CodexTurnUsage usage;
+  private final CompletionStage<HarnessResult> completion;
+  private volatile HarnessRun fallback;
+  private CompletableFuture<Void> exit;
+  private volatile boolean cancelled;
+
+  @FunctionalInterface
+  interface Exec {
+    HarnessRun start() throws IOException;
+  }
+
+  CodexServerRun(Process process, CodexRunFiles files, ObjectMapper json, HarnessRequest request,
+      Exec exec) {
+    this.process = process;
+    usage = new CodexTurnUsage(request.thread().isPresent());
+    server = new CodexServer(process, json, request, usage);
+    completion = CompletableFuture.supplyAsync(() -> execute(files, exec),
+        Thread::startVirtualThread).minimalCompletionStage();
+  }
+
+  @Override
+  public CompletionStage<HarnessResult> completion() {
+    return completion;
+  }
+
+  @Override
+  public void onUsage(Consumer<TokenUsage> observer) {
+    usage.observe(observer);
+  }
+
+  @Override
+  public Optional<ProcessHandle> process() {
+    final HarnessRun run = fallback;
+    return run == null ? Optional.of(process.toHandle()) : run.process();
+  }
+
+  private HarnessResult execute(CodexRunFiles files, Exec exec) {
+    try {
+      final Optional<HarnessResult> result = exchange(files);
+      if (result.isPresent()) {
+        Files.writeString(files.response(), result.get().response(), StandardOpenOption.CREATE_NEW);
+        return result.get();
+      }
+      synchronized (this) {
+        if (cancelled) {
+          throw new CancellationException();
+        }
+        fallback = exec.start();
+      }
+      return fallback.completion().toCompletableFuture().join();
+    } catch (final ForkUnavailableException e) {
+      throw e;
+    } catch (final IOException | RuntimeException e) {
+      throw new AgentException("Codex app server run failed. See " + files.directory(), e);
+    }
+  }
+
+  private Optional<HarnessResult> exchange(CodexRunFiles files) throws IOException {
+    try {
+      try (final BufferedWriter events = Files.newBufferedWriter(files.stdout())) {
+        return server.run(events);
+      } finally {
+        shutdown();
+      }
+    } catch (final IOException e) {
+      // Older CLIs can reject the app-server command before speaking JSON-RPC.
+      if (!server.submitted() && process.exitValue() == 2) {
+        final String error = Files.readString(files.stderr());
+        if (error.contains("unrecognized subcommand 'app-server'")
+            || error.contains("unexpected argument '--listen'")) {
+          return Optional.empty();
+        }
+      }
+      throw e;
+    }
+  }
+
+  @Override
+  public synchronized void cancel() {
+    if (fallback != null) {
+      fallback.cancel();
+    } else if (!cancelled) {
+      cancelled = true;
+      server.cancel();
+      deadline();
+    }
+  }
+
+  private synchronized CompletableFuture<Void> deadline() {
+    if (exit == null) {
+      exit = CompletableFuture.runAsync(this::awaitExit, Thread::startVirtualThread);
+    }
+    return exit;
+  }
+
+  private void shutdown() {
+    try {
+      process.getOutputStream().close();
+    } catch (final IOException e) {
+      log.debug("Could not close Codex input", e);
+    }
+    deadline().join();
+    if (cancelled) {
+      throw new CancellationException("Codex run cancelled");
+    }
+  }
+
+  private void awaitExit() {
+    try {
+      if (!process.waitFor(1500, TimeUnit.MILLISECONDS)) {
+        CodexRun.stopProcessTree(process.toHandle());
+      }
+    } catch (final InterruptedException e) {
+      Thread.currentThread().interrupt();
+      CodexRun.stopProcessTree(process.toHandle());
+    } finally {
+      process.onExit().join();
+    }
+  }
+}

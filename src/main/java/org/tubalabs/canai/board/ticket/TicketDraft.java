@@ -16,24 +16,49 @@ public record TicketDraft(
     @NonNull String text,
     @NonNull TicketPriority priority,
     boolean ready,
+    boolean skipDesign,
+    boolean aiTests,
     @NonNull EngineChoice designEngine,
     @NonNull EngineChoice implementationEngine,
     @NonNull String branchSuffix,
     Optional<TicketId> candidateId,
     Optional<ReleaseCandidate> releaseCandidate,
-    Optional<Instant> releaseTagSuggestedAt) {
+    Optional<Instant> releaseTagSuggestedAt,
+    Optional<Maintenance> maintenance,
+    TicketType type) {
 
   public TicketDraft {
+    if (type == TicketType.YOLO) {
+      ready = false;
+      skipDesign = false;
+      branchSuffix = "";
+      if (!"codex".equals(implementationEngine.harness())) {
+        throw new IllegalArgumentException("Choose Codex for YOLO execution.");
+      }
+    }
     candidateId = Objects.requireNonNullElse(candidateId, Optional.empty());
+    maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
+    if (maintenance.isPresent()) {
+      type = TicketType.MAINTENANCE;
+    } else if (releaseCandidate.isPresent()) {
+      type = TicketType.RELEASE_CANDIDATE;
+    } else {
+      type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    }
+    if (type == TicketType.MICRO_IMPLEMENTATION) {
+      skipDesign = true;
+    }
+    aiTests = aiTests && type == TicketType.IMPLEMENTATION;
     releaseTagSuggestedAt = Objects.requireNonNullElse(releaseTagSuggestedAt, Optional.empty());
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
       EngineChoice designEngine, EngineChoice implementationEngine, String branchSuffix,
       Optional<TicketId> candidateId) {
-    this(title, text, priority, ready, designEngine, implementationEngine, branchSuffix,
-        candidateId, Optional.empty(), Optional.empty());
+    this(title, text, priority, ready, false, false, designEngine, implementationEngine, branchSuffix,
+        candidateId, Optional.empty(), Optional.empty(), Optional.empty(),
+        TicketType.IMPLEMENTATION);
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
@@ -52,12 +77,9 @@ public record TicketDraft(
     final Optional<Instant> suggestedAt = release.tagName()
         .equals(ReleaseCandidate.suggestTag(openedAt, candidateId))
         ? Optional.of(openedAt) : Optional.empty();
-    return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, design,
-        implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt);
-  }
-
-  public TicketType type() {
-    return releaseCandidate.isPresent() ? TicketType.RELEASE_CANDIDATE : TicketType.IMPLEMENTATION;
+    return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, false, false, design,
+        implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt,
+        Optional.empty(), TicketType.RELEASE_CANDIDATE);
   }
 
   public TicketDbo allocate(TicketId id, OffsetDateTime created) {
@@ -65,7 +87,8 @@ public record TicketDraft(
         : releaseCandidate.map(fields -> fields.toBuilder().tagName(
             ReleaseCandidate.suggestTag(releaseTagSuggestedAt.orElseThrow(), id)).build());
     return new TicketDbo(id, 1, release.map(ReleaseCandidate::title).orElse(title), text, priority,
-        TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, created,
-        Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix), type(), release);
+        TicketStatus.TODO, Optional.empty(), designEngine, implementationEngine, ready, skipDesign,
+        aiTests, created, Optional.empty(), 0, TicketBranchName.fromSuffix(id, branchSuffix),
+        type(), release, maintenance);
   }
 }

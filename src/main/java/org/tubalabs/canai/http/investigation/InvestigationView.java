@@ -1,0 +1,115 @@
+package org.tubalabs.canai.http.investigation;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.InvestigationRoom.Preview;
+import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
+import org.tubalabs.canai.app.investigation.InvestigationRunner;
+import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.ExchangeDbo;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
+import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
+import org.tubalabs.canai.board.investigation.PromotionDbo;
+import org.tubalabs.canai.http.TicketCost;
+import org.tubalabs.canai.http.markdown.MarkdownRenderer;
+import org.tubalabs.canai.integration.ai.ContextUsage;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
+
+@Component
+@RequiredArgsConstructor
+class InvestigationView {
+  private final MarkdownRenderer markdown;
+  private final ModelPricingService pricing;
+  private final InvestigationRunner runner;
+
+  PreviewView preview(Preview preview) {
+    return new PreviewView(preview.attempt().orElse(null), preview.revision(),
+        markdown.render(preview.answer()));
+  }
+
+  Progress progress(HarnessProgress report, Preview preview) {
+    return new Progress(preview.attempt().orElse(null), report.message(),
+        report.percent().isPresent() ? report.percent().getAsInt() : null);
+  }
+
+  Snapshot snapshot(BoardBaseDbo board, Signal update) {
+    return snapshot(board, update.chat().orElseThrow(), update.progress(), update.preview());
+  }
+
+  Snapshot snapshot(BoardBaseDbo board, Conversation chat, HarnessProgress report,
+      Preview preview) {
+    final List<Message> history = chat.turns().stream().map(turn -> {
+      final ExchangeDbo exchange = turn.attempt();
+      final ChatLinks links = new ChatLinks(board, chat, exchange.commit());
+      return new Message(turn.message().id(), turn.message().kind().name(),
+          markdown.render(links.labelFiles(turn.text()), links::resolve), turn.text(),
+          turn.attachments(),
+          exchange.status().name(), exchange.branch().orElse(""), exchange.commit().orElse(""),
+          exchange.error().orElse(""), markdown.render(links.labelFiles(turn.answer()),
+              links::resolve),
+          turn.answer(), turn.proposals(), turn.promotions().stream()
+              .filter(PromotionDbo::published).toList(), turn.pending(), metrics(exchange),
+          exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
+          exchange.beforeContext().orElse(null));
+    }).toList();
+    return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
+        chat.lastAnswer().isPresent(), runner.canCompact(chat), history, progress(report, preview),
+        preview(preview));
+  }
+
+  private String metrics(ExchangeDbo exchange) {
+    if (exchange.completed().isEmpty()) {
+      return "";
+    }
+    final long seconds = Duration.between(exchange.started(), exchange.completed().get())
+        .toSeconds();
+    final Optional<EngineChoice> engine = exchange.engine();
+    final String model = engine.map(EngineChoice::mode).map(mode -> mode.modelName())
+        .orElse("Tool default");
+    final String label = model + " · " + seconds + "s";
+    if (exchange.usage().isEmpty()) {
+      return label;
+    }
+    final TokenUsage usage = exchange.usage().get();
+    final String tokens = label + " · " + (usage.inputTokens() + usage.outputTokens()) + " tokens";
+    if (engine.isPresent() && engine.get().mode() != null) {
+      try {
+        return pricing.cost(engine.get().harness(), model)
+            .map(cost -> tokens + " · ~" + TicketCost.total(cost.estimate(usage)))
+            .orElse(tokens);
+      } catch (final IOException | IllegalArgumentException unavailable) {
+        return tokens;
+      }
+    }
+    return tokens;
+  }
+
+  record PreviewView(UUID attempt, long revision, String html) {
+  }
+
+  record Progress(UUID attempt, String message, Integer percent) {
+  }
+
+  record Snapshot(String title, boolean archived, String revision, boolean canSuggest,
+                  boolean canCompact, List<Message> history, Progress progress,
+                  PreviewView preview) {
+  }
+
+  record Message(UUID id, String kind, String inputHtml, String input,
+                 List<InvestigationFileDbo> attachments, String status, String branch,
+                 String commit, String error, String html, String answer, List<Proposal> proposals,
+                 List<PromotionDbo> promotions, List<Selection> pending, String metrics,
+                 ContextUsage context, ContextUsage beforeContext) {
+  }
+}

@@ -1,35 +1,74 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head(${editorTicket == null ? 'Register implementation' : editorTicket.title})}"></head>
+<head th:replace="~{layout :: head(${editorTicket == null ? 'Create Ticket' : editorTicket.title})}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page ticket-registration"
-      th:attr="aria-label=${editorTicket == null ? 'Implementation ticket registration' : editorTicket.title}">
+      th:attr="aria-label=${editorTicket == null ? 'Ticket registration' : editorTicket.title}">
   <a th:replace="~{layout :: boardBackLink}"></a>
+  <p class="ticket-card-meta ticket-editor-id" th:if="${suggestion != null}">
+    <a th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${suggestion.investigation})}">Source investigation</a>
+  </p>
   <p class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
+    <a th:if="${sourceInvestigation != null}"
+       th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${sourceInvestigation})}">Source investigation</a>
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
-          th:attr="data-progress-ticket=${editorTicket.status.name() == 'RUNNING' ? editorTicket.id.value : null},
+          th:attr="data-progress-ticket=${editorTicket.status.name() == 'RUNNING' && (dependencyDecision == null || dependencyDecision.allowed()) ? editorTicket.id.value : null},
                    data-progress-url=@{/r/{id}/progress(id=${board.id})}"
-          th:text="${feedback.stage}"></span>
+          th:text="${feedback.repair.pending() ? '' : feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
   </p>
   <p class="ticket-card-meta ticket-merge-result" th:if="${testMerge != null}">
     Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>
     at <code th:text="${testMerge.verified.orElseThrow()}"></code>
   </p>
+  <section th:replace="~{fragments/recovery :: draft}"></section>
+  <div th:replace="~{fragments/recovery :: history}"></div>
+  <th:block th:replace="~{fragments/ticket-history :: tabs}"></th:block>
+  <div id="ticket-panel" role="tabpanel" aria-labelledby="ticket-tab"
+       th:remove="${editorTicket == null ? 'tag' : 'none'}">
   <p th:replace="~{fragments/tickets :: registered}"></p>
   <p th:replace="~{fragments/tickets :: actionError}"></p>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
-  <th:block th:if="${feedback != null && feedback.current != null}">
-    <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
+  <th:block th:if="${editorTicket != null && editorTicket.type.name() == 'YOLO'}">
+    <section th:replace="~{fragments/yolo :: task}"></section>
+  </th:block>
+  <th:block th:if="${feedback != null && feedback.current != null && !feedback.current.header.yoloReview()}">
+    <th:block th:if="${planDigest != null}">
+      <section th:replace="~{fragments/maintenance :: review}"></section>
+    </th:block>
+    <th:block th:unless="${planDigest != null}">
+      <section th:replace="~{fragments/ticket-feedback :: interview(${feedback.current})}"></section>
+    </th:block>
   </th:block>
   <th:block th:if="${feedback != null}">
     <th:block th:if="${feedback.invalidReply != null && !feedback.invalidReply.archived}">
       <section th:replace="~{fragments/ticket-feedback :: invalidReply(${feedback.invalidReply})}"></section>
     </th:block>
+    <th:block th:if="${feedback.aiFailure()}">
+      <section th:replace="~{fragments/ai-tests :: failed}"></section>
+    </th:block>
+    <section th:replace="~{fragments/repair :: history(${feedback.repair})}"></section>
     <section th:replace="~{fragments/ticket-feedback :: executionError}"></section>
     <section th:replace="~{fragments/ticket-feedback :: cancellation}"></section>
+  </th:block>
+  <th:block th:if="${maintenanceEvents != null && !maintenanceEvents.isEmpty()}">
+    <section th:replace="~{fragments/maintenance :: history}"></section>
+  </th:block>
+  <div id="ticket-dependencies" class="ticket-notice ticket-blockers" th:if="${dependencyDecision != null && !dependencyDecision.allowed()}">
+    <span th:text="${dependencyDecision.reason}"></span>
+    <th:block th:if="${dependencyDecision.refreshRevision.isPresent()}">
+      <p class="settings-note">Refresh preserves the previous checkout and starts a new attempt
+        with the current testing changes.</p>
+      <form th:replace="~{fragments/tickets :: refresh(${editorTicket}, ${dependencyDecision})}"></form>
+    </th:block>
+    <th:block th:if="${dependencyDecision.needsInput() && editorTicket.status.name() == 'RUNNING' && feedback?.attention == null}">
+      <details th:replace="~{fragments/ticket-feedback :: advice(${dependencyDecision.adviceReference(editorTicket.version)}, null)}"></details>
+    </th:block>
+  </div>
+  <th:block th:if="${dependencyReviews != null && !dependencyReviews.isEmpty()}">
+    <details th:replace="~{fragments/dependency-review :: history}"></details>
   </th:block>
   <form id="ticket-editor" class="settings-shell settings-pane settings-editor"
         method="post" enctype="multipart/form-data"
@@ -41,6 +80,16 @@
           : @{/r/{id}/tickets/{key}/rewrite(id=${board.id},key=${editorTicket.id.value})}"
         th:object="${form}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <th:block th:if="${suggestion != null}">
+      <input type="hidden" name="investigation" th:value="${suggestion.investigation}">
+      <input type="hidden" name="turn" th:value="${suggestion.turn}">
+      <input type="hidden" name="proposal" th:value="${suggestion.proposal}">
+      <input type="hidden" name="revision" th:value="${suggestion.revision}">
+      <input type="hidden" name="reviewed" value="true">
+      <input type="hidden" name="reviewOptions" th:value="${reviewOptions}">
+    </th:block>
+    <input type="hidden" th:if="${recoveryDraft != null}" name="recovery"
+           th:value="${recoveryDraft.request.reference()}">
     <input type="hidden" th:if="${editorTicket == null}" th:field="*{rewriteKey}">
     <th:block th:if="${editorTicket != null}">
       <input type="hidden" name="version" th:value="${editorVersion}">
@@ -52,6 +101,7 @@
     <div class="ticket-editor-layout">
       <fieldset class="ticket-editor-main ticket-editor-fields" th:disabled="${writeProtected == true}">
         <div class="settings-group ticket-fields">
+          <div th:replace="~{fragments/maintenance :: settings}"></div>
           <div class="settings-row" th:with="invalid=${#fields.hasErrors('title')}">
             <label class="settings-label" for="ticket-title">Title</label>
             <div class="settings-control ticket-wide-control">
@@ -121,10 +171,13 @@
               <select id="ticket-priority" name="priority" required th:disabled="${writeProtected == true}"
                       th:attr="aria-invalid=${invalid ? 'true' : null},
                                aria-describedby=${invalid ? 'ticket-priority-error' : null}">
+                <button type="button"><selectedcontent></selectedcontent></button>
                 <option value="" disabled selected th:if="${invalid}">Choose a priority</option>
                 <option th:each="level : ${priorities}" th:value="${level.name()}"
-                        th:selected="${!invalid && form.priority == level.name()}"
-                        th:text="${#strings.capitalize(#strings.toLowerCase(level.name()))}"></option>
+                        th:selected="${!invalid && form.priority == level.name()}">
+                  [[${#strings.capitalize(#strings.toLowerCase(level.name()))}]]
+                  <span th:replace="~{fragments/tickets :: priorityIcon(${level})}"></span>
+                </option>
               </select>
               <p id="ticket-priority-error" class="settings-note field-error" role="alert"
                  th:if="${invalid}">Choose one of the available priorities.</p>
@@ -200,6 +253,15 @@
                 </p>
               </div>
               <ul class="ticket-upload-list" data-attachment-list aria-label="Attachments">
+                <li th:each="file : ${investigationFiles}" th:attr="data-id=${file.id}">
+                  <input type="checkbox" name="retainedAttachments" th:value="${file.id}"
+                         th:checked="${selectedFiles != null && selectedFiles.contains(file.id)}"
+                         th:attr="aria-label=|Include ${file.name}|">
+                  <a data-attachment-name
+                     th:href="@{/r/{id}/investigations/{key}/files/{fileId}(id=${board.id},
+                       key=${suggestion.investigation},fileId=${file.id})}"
+                     th:text="${file.name}"></a>
+                </li>
                 <li th:each="file : ${savedAttachments}" th:attr="data-id=${file.id}">
                   <input type="hidden" name="retainedAttachments" th:value="${file.id}">
                   <a data-attachment-name
@@ -238,11 +300,83 @@
         </th:block>
       </aside>
     </div>
+    <fieldset class="ticket-editor-fields ticket-dependencies" th:disabled="${writeProtected == true}">
+      <div class="settings-row">
+        <span class="settings-label" id="dependency-label">Depends on</span>
+        <div class="settings-control ticket-wide-control" aria-labelledby="dependency-label" data-dependencies>
+          <p class="settings-note" th:if="${#lists.isEmpty(form.dependsOn) && writeProtected == true}">None</p>
+          <div th:each="earlier : ${earlierProposals}">
+            <label>
+              <input type="checkbox" name="prerequisites" th:value="${earlier.number}"
+                     th:checked="${earlier.selected}">
+              <span th:text="|${earlier.number}. ${earlier.title}|"></span>
+            </label>
+            <a th:if="${earlier.ticket != null}" th:text="${earlier.ticket}"
+               th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${earlier.ticket})}"></a>
+          </div>
+          <div class="settings-note" role="status" data-registration-preview
+               th:if="${suggestion != null}" th:hidden="${#lists.isEmpty(requiredTickets)}">
+            Will register first
+            <ol>
+              <li th:each="earlier : ${earlierProposals}" th:if="${earlier.ticket == null}"
+                  th:attr="data-proposal=${earlier.number}" th:value="${earlier.number}"
+                  th:hidden="${!requiredTickets.contains(earlier.number)}"
+                  th:text="${earlier.title}"></li>
+            </ol>
+          </div>
+          <div th:each="link : ${form.dependsOn}" data-prerequisite>
+            <label th:unless="${writeProtected}">
+              <input type="checkbox" name="dependsOn" th:value="${link}" checked
+                     th:aria-label="|Keep prerequisite ${link}|">
+            </label>
+            <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${link})}" th:text="${link}"></a>
+            <span th:text="${dependencyTitles.get(link)}"></span>
+            <p class="settings-note" th:text="${dependencyReasons.get(link)}"></p>
+          </div>
+          <div th:unless="${writeProtected}" class="settings-control">
+            <p class="settings-note" th:unless="${#lists.isEmpty(legacyLinks)}">
+              Review recovered links from the investigation. Select links to import on save.
+            </p>
+            <div th:each="link : ${legacyLinks}">
+              <label>
+                <input type="checkbox" name="dependsOn" th:value="${link.value}">
+                Import
+              </label>
+              <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${link.value})}" th:text="${link.value}"></a>
+            </div>
+            <p class="settings-note field-error" th:if="${dependenciesUnavailable}">
+              Could not load prerequisites. Check board storage.
+            </p>
+            <input type="search" id="dependency-search" autocomplete="off"
+                   aria-label="Find a prerequisite" placeholder="Find by ticket ID or title">
+            <div data-targets>
+              <div th:each="target : ${dependencyTargets}"
+                   th:unless="${(editorTicket != null && target.id == editorTicket.id) ||
+                     form.dependsOn.contains(target.id.value) || (legacyLinks != null && legacyLinks.contains(target.id))
+                     || (registeredProposals != null && registeredProposals.contains(target.id))}"
+                   hidden>
+                <label>
+                  <input type="checkbox" name="dependsOn" th:value="${target.id.value}">
+                  <span th:text="${target.title}"></span>
+                </label>
+                <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${target.id.value})}"
+                   th:text="${target.id.value}"></a>
+              </div>
+            </div>
+            <p class="settings-note" role="status" data-match-count></p>
+            <p class="settings-note">Ready tickets wait for verified changes on testing and accepted
+              maintenance. A failed test blocks new work.</p>
+          </div>
+        </div>
+      </div>
+    </fieldset>
     <details class="settings-group ticket-engine-options"
-             th:attr="data-board-engines=${board.id}">
+             th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">
       <summary>Technicals</summary>
       <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
-      <div class="settings-row" th:with="invalid=${#fields.hasErrors('branchSuffix')}">
+      <div class="settings-row" data-implementation-only
+           th:hidden="${form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'MICRO_IMPLEMENTATION'}"
+           th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
           <th:block th:unless="${writeProtected}">
@@ -278,19 +412,36 @@
     </details>
     <div class="settings-actions ticket-registration-actions" th:unless="${writeProtected}">
       <div>
-        <label class="settings-toggle">
-          <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
-          Mark ready
-        </label>
+        <div class="ticket-registration-options">
+          <label class="settings-toggle" data-ticket-ready th:hidden="${form.ticketType == 'YOLO'}">
+            <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
+            Mark ready
+          </label>
+          <label class="settings-toggle" data-implementation-only data-skip-design th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+            <input type="checkbox" name="skipDesign" value="true"
+                   th:checked="${form.skipDesign == 'true'}">
+            Skip design
+          </label>
+          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+            <input type="checkbox" name="aiTests" value="true" th:checked="${form.aiTests == 'true'}">
+            AI tests
+          </label>
+        </div>
         <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('ready')}">
           Choose whether to mark the ticket ready.
+        </p>
+        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('skipDesign')}">
+          Choose whether to skip design.
+        </p>
+        <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('aiTests')}">
+          Choose whether to verify goals with AI.
         </p>
       </div>
       <div class="ticket-registration-buttons">
         <button class="primary-action" type="submit"
                 th:text="${editorTicket == null ? 'Register ticket' : 'Save changes'}">Save</button>
         <button class="secondary-action" type="submit" name="registerAnother" value="true"
-                th:if="${editorTicket == null}">
+                th:if="${editorTicket == null && recoveryDraft == null}">
           Register and add another
         </button>
         <button class="secondary-action" type="button" id="ticket-rewrite" aria-haspopup="dialog"
@@ -298,12 +449,14 @@
       </div>
     </div>
   </form>
+  <a th:replace="~{fragments/tickets :: deleteLink(${editorTicket}, 'detail')}"></a>
   <th:block th:if="${feedback != null}">
     <div th:replace="~{fragments/ticket-feedback :: feedback}"></div>
   </th:block>
   <dialog id="ticket-rewrite-review" class="ticket-rewrite-review" th:unless="${writeProtected}"
           aria-labelledby="ticket-rewrite-title">
     <h2 id="ticket-rewrite-title">Review rewrite</h2>
+    <progress data-rewrite-progress aria-label="AI rewrite progress" max="100" hidden></progress>
     <p class="settings-note" data-rewrite-status role="status"></p>
     <div data-rewrite-changes></div>
     <template data-rewrite-change>
@@ -320,13 +473,18 @@
       <button type="button" class="primary-action" data-rewrite-apply hidden>Apply selected</button>
     </div>
   </dialog>
+  </div>
 </main>
 <script type="module" th:src="@{/board-settings.js}"></script>
+<script type="module" th:src="@{/knowledge-editor.js}" th:if="${productReviews != null}"></script>
+<script type="module" th:src="@{/ticket-dependencies.js}" th:unless="${writeProtected}"></script>
+<script type="module" th:src="@{/ticket-maintenance.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-branch.js}" th:unless="${writeProtected}"></script>
 <script type="module" th:src="@{/ticket-categories.js}" th:unless="${writeProtected}"></script>
-<script type="module" th:src="@{/ticket-goals.js}" th:unless="${writeProtected}"></script>
+<script type="module" th:src="@{/ticket-goals.js}" th:if="${writeProtected != true || (feedback != null && feedback.aiFailure())}"></script>
 <script type="module" th:src="@{/ticket-attachments.js}"></script>
 <script type="module" th:src="@{/ticket-progress.js}" th:if="${editorTicket != null}"></script>
+<script type="module" th:src="@{/ticket-advice.js}" th:if="${feedback?.attention != null || dependencyDecision?.needsInput() == true}"></script>
 <script type="module" th:src="@{/ticket-engines.js}"></script>
 <script type="module" th:src="@{/ticket-rewrite.js}" th:unless="${writeProtected}"></script>
 </body>

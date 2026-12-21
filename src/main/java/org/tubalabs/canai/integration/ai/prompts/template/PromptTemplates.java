@@ -38,12 +38,24 @@ public class PromptTemplates {
       throw new IOException("Cannot read " + origin + " prompt " + type + " at "
           + files.path(filename), e);
     }
-    return text.isPresent() ? new PromptTemplate(type, origin, text.orElseThrow())
+    return text.isPresent() ? override(type, text.orElseThrow())
         : inherited.get(type);
   }
 
+  private PromptTemplate override(PromptType type, String text) {
+    final PromptTemplate template = new PromptTemplate(type, origin, text);
+    if (type == PromptType.REPAIR && !template.variables().contains("blocker")) {
+      throw new IllegalArgumentException("Repair requires ${blocker}.");
+    }
+    if (type == PromptType.ADVICE
+        && !template.variables().containsAll(PromptVariables.forType(type))) {
+      throw new IllegalArgumentException("Advice requires both ${blocker} and ${message}.");
+    }
+    return template;
+  }
+
   public void save(PromptType type, String text) throws IOException {
-    final PromptTemplate validated = new PromptTemplate(type, origin, text);
+    final PromptTemplate validated = override(type, text);
     synchronized (type) {
       final String bundled = catalog.bundled(type).text();
       files.save(filename(type), new PromptOverrideDbo(validated.text(), bundled));

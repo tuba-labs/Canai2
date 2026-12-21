@@ -8,12 +8,15 @@ import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -34,8 +37,10 @@ class BoardTicketManagerTest {
     final TicketId id = new TicketId("CA-261128-ABC234");
     final BoardMemoryManager memories = new BoardMemoryManager(boards);
     final BoardTicketManager manager = new BoardTicketManager(boards, memories,
-        instant -> id, mock(BoardSettingsManager.class), new TicketDocuments());
-    final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager);
+        instant -> id, mock(BoardSettingsManager.class), new TicketDocuments(),
+        mock(ModelPricingService.class), mock(OperationalAlerts.class), ignored -> {});
+    final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager,
+        Optional.empty());
     final TicketGitRepoStorage first = manager.forBoard(one);
     assertThat(manager.forBoard(one)).isSameAs(first);
     final EngineChoice engine = new EngineChoice("codex", null, null);
@@ -50,7 +55,7 @@ class BoardTicketManagerTest {
       assertThat(problem.problemId()).startsWith("one/");
       assertThat(problem.name()).contains("deleted.md");
     });
-    final Path catalog = Files.createDirectories(boards.checkoutDirectory(one)
+    final Path catalog = Files.createDirectories(boards.boardCheckoutDirectory(one)
         .resolve(".canai/memories"));
     Files.writeString(catalog.resolve("deleted.md"), "Build\nRestored from Git");
     manager.refresh(one);

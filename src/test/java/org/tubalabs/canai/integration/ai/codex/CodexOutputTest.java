@@ -17,7 +17,8 @@ class CodexOutputTest {
   void keepsTheExactLogAndRecoversAfterLargeOrMalformedEvents(@TempDir Path root)
       throws IOException {
     final CodexTiming timing = new CodexTiming();
-    final CodexOutput output = new CodexOutput(new ObjectMapper(), timing);
+    final CodexOutput output = new CodexOutput(new ObjectMapper(), timing,
+        new CodexProgress(update -> {}));
     final Path file = Files.createFile(root.resolve("stdout.jsonl"));
     final String command = """
         {"type":"item.started","item":{"id":"a","type":"command_execution","command":"pytest"}}""";

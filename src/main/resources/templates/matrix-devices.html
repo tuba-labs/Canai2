@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Matrix devices')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page notification-settings matrix-devices"
+      th:with="settings=|/r/${board.id}/settings/notifications|">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <div class="board-heading">
+    <h1>Matrix devices</h1>
+    <a class="secondary-action" th:href="|${settings}?edit=${destination}#destination-editor|">Edit destination</a>
+  </div>
+  <div class="settings-shell settings-pane">
+    <p class="board-form-error" role="alert" th:if="${matrixError}" th:text="${matrixError}"></p>
+    <p class="settings-saved" role="status" th:if="${matrixNotice}" th:text="${matrixNotice}"></p>
+    <th:block th:if="${view != null}">
+      <section class="settings-group" aria-labelledby="room">
+        <div class="board-heading">
+          <h2 id="room" th:text="${view.destination.name}"></h2>
+          <form method="post" th:action="${path}">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <input type="hidden" name="revision" th:value="${view.revision}">
+            <button class="secondary-action" type="submit" name="choice" value="REFRESH">Refresh devices</button>
+          </form>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Room protection</span>
+          <div class="settings-control">
+            <strong th:text="${review?.protection() ?: 'Check room access'}"></strong>
+            <p class="settings-note" th:if="${review == null or review.identity.isEmpty()}">
+              Refresh to check the room and load device keys. This sends no message.
+              Unencrypted rooms require separate permission in the destination editor.
+            </p>
+            <th:block th:if="${review != null and !review.identity.isEmpty()}">
+              <p class="settings-note">Last device check · <time th:text="${review.checked}"></time></p>
+              <p class="settings-note field-error" th:if="${!review.ready() and !review.accounts.isEmpty()}">
+                Delivery blocked. Resolve the device issues below and refresh.</p>
+              <p class="settings-note field-error" th:if="${review.accounts.isEmpty()}">
+                No recipients. Invite a recipient and ask them to join and publish device keys.</p>
+              <p class="settings-note" th:if="${review.ready() and matrixError == null}">All listed devices can receive notifications. Canai checks again before sending.</p>
+            </th:block>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">Encrypted delivery</span>
+          <div class="settings-control">
+            <strong th:text="${view.trustAllDevices ? 'Trust all devices in this room' : 'Require manually verified fingerprints'}"></strong>
+            <p class="settings-note" th:if="${view.trustAllDevices}">
+              This destination automatically accepts valid devices of current and future joined members.
+              Saved fingerprints still have to match. Removing trust lets this destination accept
+              that device automatically.</p>
+            <p class="settings-note" th:unless="${view.trustAllDevices}">
+              Verify every recipient device before sending. Edit the destination to change this policy.</p>
+          </div>
+        </div>
+        <div class="settings-row" th:if="${review != null}">
+          <span class="settings-label">Sender device</span>
+          <div class="settings-control">
+            <bdi th:text="${review.sender}"></bdi> · <bdi th:text="${review.device}"></bdi>
+            <code th:if="${!review.identity.isEmpty()}" th:text="${review.identity}"></code>
+            <p class="settings-note">
+              <span th:if="${!review.identity.isEmpty()}">Share this Ed25519 fingerprint with recipients over a trusted channel.</span>
+              <a th:href="|${settings}/matrix?edit=${view.matrixSession.get()}|">Manage sender</a></p>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group" aria-labelledby="recipients"
+               th:if="${review != null and !review.accounts.isEmpty()}">
+        <h2 id="recipients">Recipient devices</h2>
+        <p class="settings-note">To verify manually, call the owner on a known number or meet in person. Compare the account,
+          device ID and full Ed25519 fingerprint with their client. Never rely on this room alone.
+          Manual trust changes apply to all rooms using this sender.</p>
+        <div class="settings-row" th:each="account : ${review.accounts}">
+          <strong class="settings-label" dir="auto" th:text="${account.key}"></strong>
+          <div class="settings-control">
+            <div class="matrix-recipient" th:each="recipient : ${account.value}">
+              <div class="matrix-device-line">
+                <bdi th:text="${recipient.label()}"></bdi>
+                <strong th:class="${recipient.ready() ? 'device-trusted' : 'field-error'}"
+                        th:text="${recipient.status()}"></strong>
+              </div>
+              <code th:if="${!recipient.fingerprint.isEmpty()}" th:text="${recipient.fingerprint}"></code>
+              <th:block th:if="${!recipient.trusted() and !recipient.saved.isEmpty()}">
+                <p class="settings-note">Previously trusted fingerprint</p>
+                <code th:text="${recipient.saved}"></code>
+              </th:block>
+              <p class="settings-note" th:if="${recipient.fingerprint.isEmpty()}">
+                Ask the owner to reconnect and publish keys, then refresh. Remove trust for a retired device.</p>
+              <p class="settings-note" th:if="${recipient.missingSession}">
+                Reconnect this device to replenish one-time keys. If replaced, use a fresh device ID.
+                Refresh and test again.</p>
+              <p class="settings-note field-error" th:if="${recipient.status() == 'Changed'}">
+                Stop and confirm the replacement independently before verifying the new key.</p>
+              <form method="post" th:action="${path}" th:if="${!recipient.trusted() and !recipient.fingerprint.isEmpty()}">
+                <th:block th:replace="~{:: decision}"></th:block>
+                <input type="hidden" name="fingerprint" th:value="${recipient.fingerprint}">
+                <label class="settings-toggle">
+                  <input type="checkbox" name="compared" required> I compared the full fingerprint
+                </label>
+                <button class="secondary-action" type="submit" name="choice" value="VERIFY">Verify fingerprint</button>
+              </form>
+              <form method="post" th:action="${path}" th:if="${!recipient.saved.isEmpty()}">
+                <th:block th:fragment="decision">
+                  <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+                  <input type="hidden" name="revision" th:value="${view.revision}">
+                  <input type="hidden" name="sessionRevision" th:value="${review.revision}">
+                  <input type="hidden" name="account" th:value="${account.key}">
+                  <input type="hidden" name="device" th:value="${recipient.device}">
+                </th:block>
+                <input type="hidden" name="fingerprint" th:value="${recipient.saved}">
+                <button class="secondary-action" type="submit" name="choice" value="REMOVE">Remove trust</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group" aria-labelledby="test">
+        <div class="settings-row">
+          <h2 class="settings-label" id="test">Test delivery</h2>
+          <form method="post" th:action="${settings}" class="settings-control">
+            <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+            <input type="hidden" name="destination" th:value="${view.destination.id}">
+            <input type="hidden" name="revision" th:value="${view.revision}">
+            <button type="submit" class="primary-action" name="choice" value="TEST"
+                    th:disabled="${matrixError != null or review == null or !review.canTest(view.trustAllDevices)}">Send test</button>
+            <p class="settings-note" th:if="${matrixError != null}">Refresh after resolving the issue to check the room again.</p>
+            <p class="settings-note" th:if="${lastTest != null and !lastTest.isEmpty()}" th:text="|Last test · ${lastTest}|"></p>
+          </form>
+        </div>
+      </section>
+    </th:block>
+  </div>
+</main>
+</body>
+</html>

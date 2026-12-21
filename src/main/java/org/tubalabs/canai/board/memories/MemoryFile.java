@@ -11,50 +11,55 @@ final class MemoryFile {
   private MemoryFile() {
   }
 
+  static MemoryDbo preview(String body) {
+    final String text = normalizeLineEndings(body);
+    return new MemoryDbo("preview", isFact(text), List.of(), summary(text), text);
+  }
+
   static MemoryDbo read(String filename, String text) {
     final String normalized = normalizeLineEndings(text);
     final int endOfHeader = normalized.indexOf('\n');
     final String header = endOfHeader < 0 ? normalized : normalized.substring(0, endOfHeader);
     final String content = endOfHeader < 0 ? "" : normalized.substring(endOfHeader + 1);
+    // Keep legacy headers readable so an operator can reassign the entry.
     final List<String> categories = header.isBlank() ? List.of()
-        : categories(Arrays.asList(header.split(",", -1)));
+        : Arrays.stream(header.split(",", -1)).map(MemoryFile::category).distinct().toList();
     return new MemoryDbo(filename, isFact(content), categories, summary(content), content);
   }
 
   static MemoryDbo prepare(MemoryDbo memory, String filename) {
+    MemoryCategoryName.single(memory.category());
     final String content = normalizeLineEndings(memory.memory());
     return memory.toBuilder()
         .memoryId(filename)
         .isFact(isFact(content))
-        .category(categories(memory.category()))
-        .memorySummary(summary(content))
+        .memorySummary(memory.memorySummary().isBlank()
+            ? summary(content) : memory.memorySummary())
         .memory(content)
         .build();
   }
 
   static String write(MemoryDbo memory) {
-    return String.join(", ", memory.category()) + "\n" + memory.memory();
-  }
-
-  private static List<String> categories(List<String> categories) {
-    return categories.stream().map(MemoryFile::category).distinct().toList();
+    return MemoryCategoryName.single(memory.category()) + "\n" + memory.memory();
   }
 
   private static String category(String category) {
     final String name = category.strip();
     if (name.isEmpty() || CATEGORY_SEPARATORS.matcher(category).find()) {
-      throw new IllegalArgumentException("Memory categories must be nonempty single-line names "
+      throw new IllegalArgumentException("Categories must be nonempty single-line names "
           + "without commas.");
     }
     return name;
   }
 
   private static boolean isFact(String content) {
-    return content.codePointCount(0, content.length()) < MemoryDbo.FACT_CHARACTER_LIMIT;
+    return content.codePointCount(0, content.length()) <= MemoryDbo.DEFAULT_MAX_FACT_CHARACTERS;
   }
 
-  private static String summary(String content) {
-    return content.lines().findFirst().orElse("");
+  static String summary(String content) {
+    final String first = content.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
+    return first.codePointCount(0, first.length()) < 200 ? first
+        : first.substring(0, first.offsetByCodePoints(0, 160)) + "…";
   }
 
   private static String normalizeLineEndings(String text) {

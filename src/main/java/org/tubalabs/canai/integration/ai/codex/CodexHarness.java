@@ -1,7 +1,9 @@
 package org.tubalabs.canai.integration.ai.codex;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -13,7 +15,9 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
@@ -27,6 +31,31 @@ public class CodexHarness implements Harness {
   private final CodexCli cli;
   private final ObjectMapper json;
   private final CodexModelCatalog models;
+  private volatile Binary withoutCompaction;
+
+  @Override
+  public boolean supportsTextOnly() {
+    return true;
+  }
+
+  @Override
+  public boolean supportsBoardMcp() {
+    return true;
+  }
+
+  @Override
+  public boolean supportsCompaction() {
+    final Binary unsupported = withoutCompaction;
+    return unsupported == null || !unsupported.equals(Binary.of(cli.appServer()));
+  }
+
+  // Remember explicit method-not-found replies only until the configured CLI changes.
+  private record Binary(File file, long modified) {
+    static Binary of(ProcessBuilder server) {
+      final File file = new File(server.command().getFirst());
+      return new Binary(file, file.lastModified());
+    }
+  }
 
   @Override
   public String id() {
@@ -50,7 +79,22 @@ public class CodexHarness implements Harness {
 
   @Override
   public Optional<TokenCost> cost(EngineChoice engineChoice) {
-    return Optional.empty();
+    if (engineChoice.mode() == null) {
+      return Optional.empty();
+    }
+    // Standard USD estimates per million tokens. Account allowances can differ.
+    return switch (engineChoice.mode().modelName()) {
+      case "gpt-6.3-astra", "gpt-6.2-astra" -> rates("8", "0.40", "40");
+      case "gpt-6.2-sol", "gpt-6.1-sol" -> rates("2", "0.10", "10");
+      case "gpt-6.1-terra" -> rates("1", "0.05", "5");
+      case "gpt-6-luna" -> rates("0.10", "0.01", "0.50");
+      default -> Optional.empty();
+    };
+  }
+
+  private static Optional<TokenCost> rates(String input, String cached, String output) {
+    return Optional.of(TokenCost.perMillion(new BigDecimal(input), new BigDecimal(cached),
+        new BigDecimal(output)));
   }
 
   @Override
@@ -74,6 +118,24 @@ public class CodexHarness implements Harness {
     }
     try {
       final CodexRunFiles files = CodexRunFiles.prepare(request);
+      if (request.operation() == Operation.TEXT_ONLY) {
+        CodexTextOnly.prepare(files.directory(), models.home());
+      }
+      final boolean stream = request.access() == Access.READ_ONLY
+          && request.responseText().isPresent();
+      if (request.operation() == Operation.COMPACT || stream) {
+        final ProcessBuilder server = request.mcp().map(cli::appServer).orElseGet(cli::appServer);
+        final Binary binary = Binary.of(server);
+        final Process process = server.directory(request.workspace().toFile())
+            .redirectError(files.stderr().toFile()).start();
+        return new CodexServerRun(process, files, json, request, () -> {
+          withoutCompaction = binary;
+          if (request.operation() == Operation.COMPACT) {
+            throw new AgentException("This Codex version does not support native compaction.");
+          }
+          return launch(request, files);
+        });
+      }
       return launch(request, files);
     } catch (final IOException e) {
       throw new AgentException("Could not start Codex for run " + request.runDirectory(), e);
@@ -81,7 +143,9 @@ public class CodexHarness implements Harness {
   }
 
   private CodexRun launch(HarnessRequest request, CodexRunFiles files) throws IOException {
-    final CodexTiming timing = new CodexTiming();
+    final CodexTiming timing = new CodexTiming(request.mcp()
+        .filter(connection -> connection.leaseTimeout().isPresent())
+        .map(McpConnection::resourceWaits));
     final Optional<CodexTelemetry> telemetry = CodexTelemetry.open(json, timing);
     try {
       final List<String> options = telemetry.map(CodexTelemetry::options).orElseGet(List::of);
@@ -89,7 +153,7 @@ public class CodexHarness implements Harness {
           .redirectInput(files.prompt().toFile())
           .redirectError(files.stderr().toFile())
           .start();
-      return new CodexRun(process, files, json, timing, telemetry);
+      return new CodexRun(process, files, json, timing, telemetry, request.progress());
     } catch (final IOException | RuntimeException e) {
       telemetry.ifPresent(CodexTelemetry::close);
       throw e;

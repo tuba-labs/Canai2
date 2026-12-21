@@ -8,7 +8,7 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 public final class PromptVariables {
   public static final List<String> TICKET_FIELDS = ticketFields(List.of());
   public static final List<String> FULL_TICKET_FIELDS = ticketFields(
-      List.of("memories", "designDocument", "interviewRounds", "comments"));
+      List.of("productKnowledge", "lessons", "designDocument", "interviewRounds", "comments"));
   public static final List<String> BRANCH_VARIABLES = List.of("testingBranch", "deploymentBranch");
   private static final List<String> TICKET_VARIABLES = ticketVariables();
   private static final List<String> CATEGORY_VARIABLES = List.of("categoryText", "allCategories");
@@ -17,7 +17,19 @@ public final class PromptVariables {
   }
 
   public static List<String> forType(PromptType type) {
-    return type == PromptType.CATEGORY_CHECK ? CATEGORY_VARIABLES : TICKET_VARIABLES;
+    return switch (type) {
+      case CATEGORY_CHECK -> CATEGORY_VARIABLES;
+      case CATEGORY_DISCOVERY -> List.of("categoryEvidence");
+      case TICKET_CLASSIFICATION -> List.of("classificationScope", "allCategories");
+      case ADVICE -> List.of("blocker", "message");
+      case REPAIR -> List.of("blocker");
+      case DREAMING -> List.of("dreamEvidence");
+      case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
+      case INVESTIGATION -> List.of("repository", "attachments", "message");
+      case INVESTIGATION_TO_TICKETS ->
+          List.of("repository", "attachments", "allCategories", "conversionInstructions");
+      default -> TICKET_VARIABLES;
+    };
   }
 
   /** Prompt selections that can be passed as a single console argument. */
@@ -42,8 +54,8 @@ public final class PromptVariables {
 
   private static List<String> ticketVariables() {
     final List<String> names = new ArrayList<>(List.of("ticket", "fullTicket", "ticketCategories",
-        "allCategories", "comments", "memories", "designDocument", "interview", "testResults",
-        "operation"));
+        "allCategories", "categoryInstructions", "comments", "productKnowledge", "lessons",
+        "designDocument", "interview", "testResults", "operation"));
     names.addAll(BRANCH_VARIABLES);
     for (final String root : List.of("ticket.", "fullTicket.")) {
       final List<String> fields = root.equals("ticket.") ? TICKET_FIELDS : FULL_TICKET_FIELDS;
@@ -59,10 +71,15 @@ public final class PromptVariables {
         names.add(root + "releaseCandidate." + field);
       }
     }
-    names.addAll(List.of("fullTicket.memories.facts", "fullTicket.memories.references",
-        "memories.facts", "memories.references", "operation.progress", "operation.sourceRef",
+    for (final String root : List.of("", "fullTicket.")) {
+      for (final String field : List.of("productKnowledge.facts", "productKnowledge.references",
+          "lessons.references", "memories", "memories.facts", "memories.references")) {
+        names.add(root + field);
+      }
+    }
+    names.addAll(List.of("operation.progress", "operation.sourceRef",
         "operation.targetRef", "operation.mergedCommits", "operation.conflicts",
-        "operation.reason", "operation.boardCheckout"));
+        "operation.reason", "operation.boardCheckout", "operation.implementationVerification"));
     return List.copyOf(names);
   }
 }

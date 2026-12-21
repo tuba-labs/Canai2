@@ -2,6 +2,16 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="editor(fieldId, fieldName, source, labelId)">
+  <th:block th:replace="~{fragments/markdown :: workspace(${fieldId}, ${source}, ~{::textarea})}">
+    <textarea class="markdown-source" th:id="${fieldId}" th:name="${fieldName}"
+              th:attr="aria-labelledby=${labelId},
+                       aria-label=${labelId == null ? 'Markdown source' : null}"
+              placeholder="Write in Markdown">
+[[${source}]]</textarea>
+  </th:block>
+</th:block>
+
+<th:block th:fragment="workspace(fieldId, source, input)">
   <div class="markdown-workspace" data-markdown-editor th:attr="data-preview-url=@{/markdown/preview}">
     <div class="markdown-toolbar" data-markdown-toolbar role="group" aria-label="Markdown tools" hidden>
       <button type="button" data-marker="**" aria-label="Bold" title="Bold">
@@ -16,11 +26,7 @@
       <button type="button" class="markdown-preview-toggle" data-markdown-toggle aria-pressed="false"
               th:attr="aria-controls=${fieldId + '-preview'}">Preview</button>
     </div>
-    <textarea class="markdown-source" th:id="${fieldId}" th:name="${fieldName}"
-              th:attr="aria-labelledby=${labelId},
-                       aria-label=${labelId == null ? 'Markdown source' : null}"
-              placeholder="Write in Markdown">
-[[${source}]]</textarea>
+    <th:block th:replace="${input}"></th:block>
     <section class="markdown-preview" th:id="${fieldId + '-preview'}" aria-label="Rendered Markdown" hidden>
       <div th:replace="~{fragments/markdown :: viewer(${source})}"></div>
       <p class="markdown-preview-error" data-markdown-error role="status" hidden>

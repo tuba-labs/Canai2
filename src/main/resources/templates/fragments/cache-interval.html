@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="row(key, label, help)" class="settings-row"
+     th:with="invalid=${#fields.hasErrors(key)}">
+  <label class="settings-label" th:for="${key}" th:text="${label}"></label>
+  <div class="settings-control">
+    <input type="number" min="1" step="1" max="2147483647" th:field="*{__${key}__}"
+           th:placeholder="${cacheDefaults.__${key}__}"
+           th:attr="aria-invalid=${invalid ? 'true' : null},aria-describedby=|${key}-help|">
+    <p class="settings-note" th:id="|${key}-help|" th:text="${help}"></p>
+    <p class="settings-note field-error" th:if="${invalid}">Enter a whole number of seconds.</p>
+  </div>
+</div>
+</body>
+</html>

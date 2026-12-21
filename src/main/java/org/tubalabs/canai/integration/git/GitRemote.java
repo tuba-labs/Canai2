@@ -27,8 +27,7 @@ public record GitRemote(String url, Optional<Path> key, Optional<GitHubInstallat
     }
     final LocalGitCommand.Result result = LocalGitCommand.run(board, command);
     if (!result.ok()) {
-      throw new GitCheckoutException(description
-          + " failed. Check remote access and branch state.");
+      throw new GitRemoteException(result.output());
     }
     return result.output();
   }

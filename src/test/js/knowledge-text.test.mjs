@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bindKnowledgeText } from "../../main/resources/static/knowledge-text.js";
+
+function review(mutate, updating = true) {
+  const fields = new Map();
+  function field(selector) {
+    if (!fields.has(selector)) {
+      const element = new EventTarget();
+      element.querySelector = field;
+      element.dataset = {};
+      fields.set(selector, element);
+    }
+    return fields.get(selector);
+  }
+  const mode = updating ? field("select[name=mode]") : null;
+  if (mode) mode.value = "APPEND";
+  fields.set("select[name=mode]", mode);
+  fields.set("textarea[name=summary]", null);
+  const editor = field("body");
+  editor.closest = () => field("scope");
+  editor.focus = () => {};
+  editor.value = "First\n\nSecond";
+  field("[data-knowledge-appended]").textContent = editor.value;
+  field("[data-knowledge-proposed]").textContent = "Second";
+  field("[data-fact-limit]").dataset.factLimit = "4";
+  field("[data-rewrite-url]").dataset.rewriteUrl = "/proposal/rewrite";
+  const button = field("[data-rewrite-fact]");
+  button.addEventListener = (_, click) => { button.click = click; };
+  bindKnowledgeText(editor, mutate);
+  return { editor, mode, button, field };
+}
+
+test("a suggested fact stays separate until applied to the editable merge result", async () => {
+  const { editor, mode, button, field } = review(async () => Response.json({fact: "📝abc"}));
+  assert.ok(editor.readOnly);
+  assert.ok(field("[data-knowledge-fact]").hidden);
+  await button.click();
+  assert.equal(editor.value, "First\n\nSecond");
+  assert.equal(field("[data-fact-text]").textContent, "📝abc");
+  assert.equal(field("[data-fact-suggestion]").hidden, false);
+  field("[data-use-fact]").dispatchEvent(new Event("click"));
+  assert.equal(mode.value, "MERGE");
+  assert.equal(editor.readOnly, false);
+  assert.equal(editor.value, "📝abc");
+  assert.equal(field("[data-knowledge-count]").textContent, "4 characters");
+  assert.equal(field("[data-knowledge-fact]").hidden, false);
+  assert.ok(field("[data-knowledge-reference]").hidden);
+  editor.value += "!";
+  editor.dispatchEvent(new Event("input"));
+  assert.equal(field("[data-knowledge-reference]").hidden, false);
+  assert.equal(field("[data-knowledge-summary]").textContent, "📝abc!");
+});
+
+test("late replies and failed rewrites preserve a new proposal draft", async () => {
+  let finish;
+  const { editor, button, field } = review(() => new Promise(resolve => { finish = resolve; }), false);
+  const pending = button.click();
+  assert.ok(button.disabled);
+  editor.value = "Manual edit";
+  editor.dispatchEvent(new Event("input"));
+  finish(Response.json({fact: "Old"}));
+  await pending;
+  assert.ok(field("[data-fact-suggestion]").hidden);
+  assert.equal(button.disabled, false);
+  const failed = button.click();
+  finish(Response.json({error: "Try again."}, {status: 502}));
+  await failed;
+  assert.equal(field("[data-fact-status]").textContent, "Try again.");
+  assert.equal(editor.value, "Manual edit");
+});

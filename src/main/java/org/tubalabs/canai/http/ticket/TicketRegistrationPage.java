@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -14,13 +15,15 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
-import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
@@ -34,21 +37,27 @@ class TicketRegistrationPage {
   private final BoardSettingsManager settings;
   private final BoardMemoryManager memories;
   private final HarnessRegistry harnesses;
+  private final TicketDependencyFields dependencies;
+
+  boolean yoloEnabled(BoardBaseDbo board) throws IOException {
+    return settings.yolo(board).enabled();
+  }
 
   Choices choices(BoardBaseDbo board) {
-    return new Choices(defaults(board), categories(board));
+    return new Choices(defaults(board), categories(board), memories.aliases(board));
   }
 
   ModelAndView existing(BoardBaseDbo board, HttpSession session, TicketDbo ticket,
-      Children children) throws IOException {
+      Children children, TicketGitRepoStorage store) throws IOException {
     final List<String> selected = children.categories().stream()
         .map(TicketMemoryCategoryDbo::categoryId).toList();
-    return render(board, session, TicketRegistrationForm.from(ticket, selected),
-        choices(board).withCategories(selected), HttpStatus.OK)
+    return render(board, session, TicketRegistrationForm.from(ticket, selected,
+        children.dependsOn()),
+        new Choices(defaults(board), memories.displayCategories(board), memories.aliases(board))
+            .withCategories(selected), HttpStatus.OK, ticket.metadata(), store)
         .addObject("editorTicket", ticket)
         .addObject("editorVersion", ticket.version())
         .addObject("childrenRevision", children.revision())
-        .addObject("writeProtected", ticket.status() != TicketStatus.TODO)
         .addObject("savedAttachments", children.attachments())
         .addObject("goalRows", children.goals().stream()
             .map(goal -> new TicketGoalEdit(Optional.of(goal.id()), goal.text())).toList());
@@ -56,7 +65,18 @@ class TicketRegistrationPage {
 
   ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
       Choices choices, HttpStatus status) {
-    return new ModelAndView("board/ticket/register", status)
+    return render(board, session, form, choices, status, null, null);
+  }
+
+  private ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
+      Choices choices, HttpStatus status, TicketMetadata owner, TicketGitRepoStorage store) {
+    final ModelAndView view = new ModelAndView("board/ticket/register", status);
+    try {
+      view.addObject("yolo", settings.yolo(board));
+    } catch (final IOException error) {
+      log.warn("YOLO settings unavailable for {}", board.id(), error);
+    }
+    return dependencies.render(view, board, form.dependsOn(), owner, store)
         .addObject("board", board)
         .addObject("form", form)
         .addObject("ticketToken", FormToken.forSession(session))
@@ -85,16 +105,18 @@ class TicketRegistrationPage {
   private Optional<List<String>> categories(BoardBaseDbo board) {
     try {
       return Optional.of(memories.forBoard(board).listCategories());
-    } catch (final IOException e) {
-      log.warn("Could not load memory categories for board {}", board.id(), e);
+    } catch (final IOException | UncheckedIOException e) {
+      log.warn("Could not load knowledge categories for board {}", board.id(), e);
       return Optional.empty();
     }
   }
 
-  record Choices(Optional<BoardSettingsDbo> defaults, Optional<List<String>> categories) {
+  record Choices(Optional<BoardSettingsDbo> defaults, Optional<List<String>> categories,
+                 CategoryAliases aliases) {
     Choices withCategories(List<String> previous) {
       return new Choices(defaults, categories.map(available ->
-          Stream.concat(available.stream(), previous.stream()).distinct().sorted().toList()));
+          Stream.concat(available.stream(), previous.stream()).distinct().sorted().toList()),
+          aliases);
     }
 
     Optional<EngineChoice> design() {

@@ -41,6 +41,28 @@ class PromptUpgradeTest {
   }
 
   @Test
+  void offersDependencyInstructionsIndependentlyForBothOverrides() throws IOException {
+    final PromptType type = PromptType.INVESTIGATION_TO_TICKETS;
+    when(catalog.types()).thenReturn(List.of(type));
+    when(catalog.definition(type)).thenReturn(
+        new PromptDefinition(type, ReplyKind.INVESTIGATION_TO_TICKETS));
+    release(type, "List tasks.");
+    final PromptTemplates board = new PromptTemplates(catalog, root, root.resolve("board/prompts"),
+        Origin.BOARD, app::get);
+    app.save(type, "Custom app");
+    board.save(type, "Custom board");
+    release(type, "Use dependsOn for direct earlier proposals.");
+    assertThat(app.updates()).containsExactly(type);
+    assertThat(board.updates()).containsExactly(type);
+    board.apply(type, board.review(type).revision(), Choice.USE_BUNDLED, "");
+    assertThat(board.get(type).text()).contains("dependsOn");
+    assertThat(app.get(type).text()).isEqualTo("Custom app");
+    app.apply(type, app.review(type).revision(), Choice.SAVE, "App with dependsOn");
+    board.apply(type, board.review(type).revision(), Choice.INHERIT, "");
+    assertThat(board.get(type).text()).isEqualTo("App with dependsOn");
+  }
+
+  @Test
   void comparesTheReviewedBundleAcrossReleasesAndRemembersKeepingAnOverride() throws IOException {
     app.save(TYPE, MINE);
     app.save(PromptType.DESIGN, "Custom design");
@@ -107,6 +129,30 @@ class PromptUpgradeTest {
     assertThat(board.get(TYPE).origin()).isEqualTo(Origin.APP);
     release(TYPE, "Third default");
     assertThat(board.updates()).isEmpty();
+  }
+
+  @Test
+  void reviewsLegacyKnowledgeSelectorsIndependentlyAtBothScopes() throws IOException {
+    final PromptType design = PromptType.DESIGN;
+    final PromptTemplates board = new PromptTemplates(catalog, root, root.resolve("board/prompts"),
+        Origin.BOARD, app::get);
+    final String legacy = "Our rules\n${fullTicket.memories.references}\n${memories.facts}";
+    app.save(design, legacy);
+    board.save(design, "Board\n${memories}");
+    release(design, "Use MCP\n${fullTicket}");
+    assertThat(app.updates()).containsExactly(design);
+    final PromptReview review = board.review(design);
+    assertThat(review.reviewedDefault()).contains("Design");
+    board.apply(design, review.revision(), Choice.KEEP, "");
+    assertThat(board.get(design).text()).isEqualTo("Board\n${memories}");
+    assertThat(board.updates()).isEmpty();
+    assertThat(app.updates()).containsExactly(design);
+    assertThat(app.get(design).text()).isEqualTo(legacy);
+    final String revised = "Our rules\n${productKnowledge}\n${lessons}";
+    app.apply(design, app.review(design).revision(), Choice.SAVE, revised);
+    assertThat(openApp().updates()).isEmpty();
+    board.apply(design, board.review(design).revision(), Choice.INHERIT, "");
+    assertThat(board.get(design).text()).isEqualTo(revised);
   }
 
   @Test

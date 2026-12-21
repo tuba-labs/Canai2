@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "merged",
+      "summary": "Resolved filter conflict. 6 unit tests passed.",
+      "commits": ["a5b462c0123456789abcdef0123456789abcdef0"]
+    },
+    {
+      "outcome": "build_conflict",
+      "reason": "The merged settings class declares the same field twice outside Git's conflicts.",
+      "progress": "Both branches added the field. Reuse the existing declaration."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "reason", "progress"],
+      "properties": {
+        "outcome": {"const": "build_conflict"},
+        "reason": {"type": "string", "pattern": "\\S"},
+        "progress": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "summary",
+        "commits"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "merged"
+        },
+        "summary": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  ]
+}

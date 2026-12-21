@@ -173,6 +173,8 @@ if (dropArea && window.FormDataEvent) {
     const ids = id ? (entry?.file || entry?.saved ? [id] : [])
       : addFiles(event.dataTransfer.files, form);
     if (offset !== null && ids.length) {
+      const include = entry?.row.querySelector('input[type=checkbox][name=retainedAttachments]');
+      if (include) include.checked = true;
       field.setRangeText(ids.map(reference).join(" "), offset, offset, "end");
       field.focus();
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -200,7 +202,7 @@ if (dropArea && window.FormDataEvent) {
   }
 }
 
-function attachmentId() {
+export function attachmentId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

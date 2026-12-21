@@ -16,8 +16,9 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.tools.MetadataText;
 
-record TicketRegistrationChildren(List<TicketGoalEdit> goals, List<TicketAttachmentUpload> uploads,
-                                  Set<UUID> retained) {
+public record TicketRegistrationChildren(List<TicketGoalEdit> goals,
+                                         List<TicketAttachmentUpload> uploads,
+                                         Set<UUID> retained) {
   static TicketRegistrationChildren from(String[] goals, String[] goalIds,
       List<MultipartFile> files, String[] attachmentIds, String[] retained) {
     return new TicketRegistrationChildren(goals(goals, goalIds), uploads(files, attachmentIds),
@@ -43,7 +44,7 @@ record TicketRegistrationChildren(List<TicketGoalEdit> goals, List<TicketAttachm
     return result;
   }
 
-  static List<TicketAttachmentUpload> uploads(List<MultipartFile> files, String[] ids) {
+  public static List<TicketAttachmentUpload> uploads(List<MultipartFile> files, String[] ids) {
     final List<MultipartFile> named = files == null ? List.of() : files.stream()
         .filter(file -> StringUtils.hasLength(file.getOriginalFilename())).toList();
     if (ids != null && ids.length != named.size()) {
@@ -61,6 +62,10 @@ record TicketRegistrationChildren(List<TicketGoalEdit> goals, List<TicketAttachm
           mimeType(file.getContentType()), file::getInputStream));
     }
     return List.copyOf(result);
+  }
+
+  List<String> goalTexts() {
+    return goals.stream().map(TicketGoalEdit::text).toList();
   }
 
   boolean hasMissingReferences(String description) {

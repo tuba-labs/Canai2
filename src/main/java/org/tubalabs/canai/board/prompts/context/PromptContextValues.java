@@ -18,7 +18,28 @@ final class PromptContextValues {
   private final Map<String, JsonNode> values = new HashMap<>();
 
   String render(String name) {
-    return PromptYaml.render(name, resolve(name));
+    final JsonNode value = resolve(name);
+    return name.equals("categoryInstructions")
+        ? instructions(value) : PromptYaml.render(name, value);
+  }
+
+  private static String instructions(JsonNode categories) {
+    final StringBuilder sections = new StringBuilder();
+    for (final JsonNode category : categories) {
+      final String markdown = category.required("markdown").textValue();
+      if (!markdown.isBlank()) {
+        sections.append("\n\n### ").append(category.required("category").textValue())
+            .append("\n\n").append(markdown);
+      }
+    }
+    if (sections.isEmpty()) {
+      return "";
+    }
+    return """
+        ## Category instructions
+        Combine this guidance from the ticket's selected categories. Order implies no priority.
+        Workflow constraints, human instructions, approved Product knowledge, communication
+        requirements and response contracts always take precedence.""" + sections;
   }
 
   static String sourceName(String name) {
@@ -31,8 +52,9 @@ final class PromptContextValues {
     final String field = name.substring("fullTicket.".length());
     return switch (field) {
       case "interviewRounds" -> "interview";
-      case "comments", "designDocument", "memories", "memories.facts", "memories.references" ->
-          field;
+      case "comments", "designDocument", "memories", "memories.facts", "memories.references",
+          "productKnowledge", "productKnowledge.facts",
+          "productKnowledge.references", "lessons", "lessons.references" -> field;
       default -> "ticket." + field;
     };
   }
@@ -56,6 +78,7 @@ final class PromptContextValues {
     return switch (name) {
       case "ticket" -> ticket(name, PromptVariables.TICKET_FIELDS);
       case "fullTicket" -> ticket(name, PromptVariables.FULL_TICKET_FIELDS);
+      case "memories" -> resolve("productKnowledge");
       default -> fields.apply(name);
     };
   }

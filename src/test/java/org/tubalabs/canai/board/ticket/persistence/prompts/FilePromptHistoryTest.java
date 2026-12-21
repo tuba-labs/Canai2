@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -18,17 +20,55 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
+import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.tools.IdGenerator;
 
 class FilePromptHistoryTest extends TicketRepositoryFixture {
+  @Test
+  void savesExactPricingWithTheWriteOnceResponseAndReadsItWithoutRates() throws IOException {
+    final TokenCost rates = TokenCost.perMillion(new BigDecimal("0.12345678901234567890"),
+        new BigDecimal("0.01"), BigDecimal.ZERO);
+    store = new TicketGitRepoStorage(checkout, new IdGenerator(), CLOCK, () -> DEFAULTS,
+        new TicketDocuments(), (requested, actual, usage) ->
+            Optional.of(new PromptPricing(rates, usage)));
+    final TicketId id = create().id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.DESIGN, ENGINE,
+        "Private request", Optional.empty());
+    final TicketPromptResponseDbo response = new TicketPromptResponseDbo(id, request.id(), false,
+        "Private response", request.timestamp(), Optional.empty(),
+        Optional.of(new TokenUsage(2, OptionalLong.of(1), 1)), Optional.empty());
+    final long version = store.metadata(id).version();
+    store.promptResponses().record(response);
+    assertThat(store.metadata(id).version()).isEqualTo(version);
+    final Path dir = active(id).resolve("prompts").resolve(request.id().toString());
+    assertThat(Files.readString(dir.resolve("response.yml"))).contains("pricing:", "usd:",
+        "inputPerMillion:", "cachedPerMillion:", "outputPerMillion:")
+        .doesNotContain("Private", "sessionId");
+    open();
+    final PromptPricing saved = store.promptResponses().find(id, request.id()).orElseThrow()
+        .pricing().orElseThrow();
+    assertThat(new BigDecimal(saved.usd())).isEqualByComparingTo("0.00000013345678901234567890");
+    assertThat(saved.rates().costPerCachedToken()).isEqualByComparingTo("0.00000001");
+    assertThat(saved.rates().costPerOutputToken()).isZero();
+    assertThat(store.prompts().history(id).getFirst().response().orElseThrow().pricing())
+        .contains(saved);
+    assertThatThrownBy(() -> store.promptResponses().record(response))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
   @Test
   void retainsAnInvalidReplyForItsWorkflowStepAndTicketVersion() throws IOException {
     final TicketDbo ticket = store.tickets().saveTicket(create().toBuilder()
@@ -68,6 +108,8 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     final TicketInvalidReplyDbo failure =
         new TicketInvalidReplyDbo(id, prompt.id(), ticket.version(), "Invalid JSON");
     store.prompts().recordInvalidReply(failure);
+    open();
+    assertThat(store.prompts().diagnostic(id, prompt.id())).isEmpty();
     final TicketRetryDbo queued = store.retryInvalidReply(id, ticket.version(), prompt.id());
     assertThat(queued.operation()).isEqualTo(PromptType.MERGE_RESUME);
     open();
@@ -134,6 +176,36 @@ class FilePromptHistoryTest extends TicketRepositoryFixture {
     assertThat(store.prompts().history(ticket)).hasSize(2);
     assertThatThrownBy(() -> store.prompts().find(ticket, request.id()))
         .isInstanceOf(TicketDataException.class);
+  }
+
+  @Test
+  void journalsFailureAndEvidenceTogetherOnlyForTheOwningExchange() throws IOException {
+    final TicketId ticket = create().id();
+    final TicketPromptRequestDbo request = store.prompts().create(ticket, PromptType.DESIGN,
+        ENGINE, "Design", Optional.empty());
+    final TicketPromptResponseDbo failure = new TicketPromptResponseDbo(ticket, request.id(),
+        false, "Checkout unavailable", OffsetDateTime.now(CLOCK), Optional.empty(),
+        Optional.empty(), Optional.empty());
+    final TicketDiagnosticDbo diagnostic = TicketDiagnosticDbo.builder().ticketId(ticket)
+        .id(request.id()).stage(TicketStatus.RUNNING.substate().DESIGNING)
+        .code("CHECKOUT_FAILED").origin(TicketDiagnosticDbo.Origin.CHECKOUT)
+        .operation("Open").expected("Pinned checkout").observed("Unavailable")
+        .completed("Request saved").uncertainty("Incomplete checkout")
+        .sourceRevision(Optional.of("https://user:secret@example.invalid/repo")).build();
+    final long version = store.metadata(ticket).version();
+    assertThatThrownBy(() -> store.promptResponses().record(failure,
+        Optional.of(diagnostic.toBuilder().id(UUID.randomUUID()).build())))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.promptResponses().find(ticket, request.id())).isEmpty();
+    assertThat(store.prompts().diagnostic(ticket, request.id())).isEmpty();
+    store.promptResponses().record(failure, Optional.of(diagnostic));
+    open();
+    assertThat(store.metadata(ticket).version()).isEqualTo(version);
+    assertThat(store.promptResponses().find(ticket, request.id())).contains(failure);
+    assertThat(store.prompts().diagnostic(ticket, request.id())).contains(diagnostic);
+    assertThat(diagnostic.sourceRevision()).isEmpty();
+    assertThatThrownBy(() -> store.promptResponses().record(failure, Optional.of(diagnostic)))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test

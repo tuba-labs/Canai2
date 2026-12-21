@@ -6,11 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.report.Excitement;
 
 class PromptContractsTest {
   private static final PromptEngineChoice ENGINE = new PromptEngineChoice("fixture", null, null);
@@ -31,8 +35,10 @@ class PromptContractsTest {
         List.of(new PromptEngineChoice("codex", null, null)), List.of("Interface"));
     final PromptContracts.Preview preview = contracts.preview(kind);
     final ObjectNode schema = ResponseContract.JSON.readValue(contract.schema(), ObjectNode.class);
-    if (kind == ReplyKind.REWRITE) {
+    if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
       assertThat(schema.withObject("/$defs/engine").remove("enum")).isNotNull();
+    } else if (kind == ReplyKind.CLASSIFICATION) {
+      assertThat(schema.withObject("/properties/categories/items").remove("enum")).isNotNull();
     } else if (kind == ReplyKind.CATEGORY) {
       assertThat(schema.withObject("/properties/existingCategory").remove("enum")).isNotNull();
     }
@@ -41,6 +47,45 @@ class PromptContractsTest {
     assertThat(preview.version()).isEqualTo(contract.version());
     assertThat(preview.examples()).isNotEmpty()
         .allSatisfy(example -> assertThat(contract.validate(example)).isNotNull());
+  }
+
+  @Test
+  void microRequiresBrowserEvidenceAndReviewedFiles() {
+    final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
+    final String valid = """
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
+         "browserVerification":"Chrome showed the star. Keyboard activation worked."}
+        """;
+    assertThat(micro.validate(valid)).isInstanceOf(PromptReply.MicroImplementation.class);
+    rejects(micro, valid.replace("[\"icon.svg\"]", "[]"),
+        valid.replace("Chrome showed the star. Keyboard activation worked.", " "),
+        valid.replace("cosmetic", "implemented"), valid.replace("}", ",\"lessons\":[]}"));
+    rejects(contract(ReplyKind.IMPLEMENTATION), valid);
+  }
+
+  @Test
+  void requiresExplicitDistinctEarlierNumbersForEveryProposal() throws IOException {
+    final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
+    final ResponseContract contract = contracts.forRequest(kind,
+        List.of(new PromptEngineChoice("codex", null, null)), List.of());
+    final List<String> examples = contracts.preview(kind).examples();
+    assertThat(examples).hasSize(2);
+    final PromptReply.Proposals single = (PromptReply.Proposals) contract.validate(examples.get(0));
+    assertThat(single.tickets()).singleElement()
+        .satisfies(proposal -> assertThat(proposal.dependsOn()).isEmpty());
+    final PromptReply.Proposals graph = (PromptReply.Proposals) contract.validate(examples.get(1));
+    assertThat(graph.tickets()).extracting(PromptReply.Proposal::dependsOn)
+        .containsExactly(List.of(), List.of(1), List.of(1), List.of(2, 3));
+    final ObjectNode json = (ObjectNode) ResponseContract.JSON.readTree(examples.get(1));
+    final ObjectNode second = (ObjectNode) json.at("/tickets/1");
+    second.remove("dependsOn");
+    rejects(contract, json.toString());
+    for (final String invalid : List.of("[0]", "[2]", "[3]", "[1,1]", "null", "[1.5]",
+        "[\"1\"]", "1")) {
+      second.set("dependsOn", ResponseContract.JSON.readTree(invalid));
+      rejects(contract, json.toString());
+    }
   }
 
   @Test
@@ -86,19 +131,123 @@ class PromptContractsTest {
   }
 
   @Test
+  void onlyMergeCanReportABuildConflict() throws IOException {
+    final String reply = """
+        {"outcome":"build_conflict","reason":"Duplicate field.","progress":"Checked build."}
+        """;
+    assertThat(contract(ReplyKind.MERGE).validate(reply)).isEqualTo(
+        new PromptReply.Failure("build_conflict", "Duplicate field.", "Checked build."));
+    rejects(contract(ReplyKind.MERGE), reply.replace("Duplicate field.", ""));
+    rejects(contract(ReplyKind.IMPLEMENTATION), reply);
+    rejects(contract(ReplyKind.REVERT), reply);
+    final String original = ReplySchema.read("merge-v1")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"))
+        .json().toString();
+    final String saved = "Merge task\n\n## Final reply (merge-v1)\n" + original + "\n\nTicket";
+    final ResponseContract legacy = contracts.forSavedWorkflow(ReplyKind.MERGE, saved);
+    assertThat(legacy.version()).isEqualTo("merge-v1");
+    rejects(legacy, reply);
+    final String current = "## Final reply (merge-v2)\n" + contract(ReplyKind.MERGE).schema();
+    assertThat(contracts.forSavedWorkflow(ReplyKind.MERGE, current + saved).version())
+        .isEqualTo("merge-v2");
+  }
+
+  @Test
+  void goalRepliesBindEveryIdAndTheOriginalTestedText() throws IOException {
+    final UUID first = UUID.randomUUID();
+    final UUID second = UUID.randomUUID();
+    final Map<UUID, String> goals = Map.of(first, "Open settings", second, "Inspect filter");
+    final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION, goals);
+    final String prompt = "## Final reply (" + contract.version() + ")\n" + contract.schema();
+    final String reply = """
+        {"outcome":"implemented","testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "summary":"Verified layout",
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
+         "proposedProductKnowledge":[],"lessons":[],"goalResults":[
+         {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Filter shown"},
+         {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
+          "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
+    final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+    assertThat(saved.version()).isEqualTo("implementation-v11");
+    final String unpublished = reply.replace("\"testingCommit\":\"" + "c".repeat(40) + "\",", "");
+    rejects(saved, unpublished);
+    final ResponseContract previous = SavedImplementation.withGoals(goals);
+    final String historical = "## Final reply (implementation-v10)\n" + previous.schema();
+    final ResponseContract recovered = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        historical + "\n" + prompt);
+    assertThat(recovered.validate(unpublished)).isEqualTo(previous.validate(unpublished));
+    rejects(recovered, reply);
+    assertThatThrownBy(() -> contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        historical.replace("minItems\":2", "minItems\":1")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(GoalContract.goals(prompt, ReplyKind.IMPLEMENTATION)).isEqualTo(goals);
+    assertThat(saved.validate(reply)).isEqualTo(contract.validate(reply));
+    rejects(saved, reply.replace(second.toString(), first.toString()),
+        reply.replace(first.toString(), UUID.randomUUID().toString()),
+        reply.replace("Filter shown", " "), reply.replace("Verify filter on phone", ""),
+        reply.substring(0, reply.indexOf("\"goalResults\"")) + "\"goalResults\":[]}",
+        reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}");
+    assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);
+    final String none = reply.substring(0, reply.indexOf("\"goalResults\""))
+        + "\"goalResults\":[]}";
+    final ResponseContract empty = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
+    assertThat(empty.validate(none)).isInstanceOf(PromptReply.Implementation.class);
+    rejects(empty, reply);
+    final String oldReply = reply.substring(0, reply.indexOf(",\"goalResults\"")) + "}";
+    final ResponseContract old = contracts.forRequest(ReplyKind.IMPLEMENTATION, List.of(),
+        List.of());
+    final String original = "## Final reply (" + old.version() + ")\n" + old.schema();
+    assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original).validate(oldReply))
+        .isInstanceOfSatisfying(PromptReply.Implementation.class,
+            work -> assertThat(work.goalResults()).isEmpty());
+    rejects(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original), unpublished);
+  }
+
+  @Test
+  void failedGoalsRequireAnUnpublishedReplyAndCannotAuthorizeAPush() throws IOException {
+    final UUID goal = UUID.randomUUID();
+    final ResponseContract contract = contracts.forGoals(ReplyKind.IMPLEMENTATION,
+        Map.of(goal, "Save settings"));
+    final String result = """
+        {"goalId":"%s","verdict":"FAILED","comment":"Still fails","expected":"Saved",
+         "observed":"Timeout","repairs":"Retried after reconnecting"}""".formatted(goal);
+    final String reply = """
+        {"outcome":"implemented","summary":"Failed to save",
+         "report":{"excitement":"AVERAGE","paragraphs":["Saving settings.","Retry."],"images":[]},
+         "proposedProductKnowledge":[],"lessons":[],"goalResults":[%s]}""".formatted(result);
+    assertThat(contract.validate(reply)).isInstanceOfSatisfying(PromptReply.Implementation.class,
+        work -> assertThat(work.testingCommit()).isEmpty());
+    rejects(contract, reply.replace("\"summary\"", "\"testingCommit\":\"" + "c".repeat(40)
+        + "\",\"summary\""));
+    assertThat(contract.permitsPublication(List.of(ResponseContract.JSON.readTree(result))))
+        .isFalse();
+    assertThat(contract.permitsPublication(List.of())).isFalse();
+  }
+
+  @Test
   void resultShapesAreSpecificToTheOperation() {
     final String design = "{\"outcome\":\"designed\",\"designDocument\":\"# Plan\"}";
     final String implementation = """
-        {"outcome":"implemented","summary":"Verified layout"}""";
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Verified layout",
+         "report":{"excitement":"AVERAGE",
+           "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
+         "proposedProductKnowledge":[],"lessons":[]}""";
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v3");
+    assertThat(current.version()).isEqualTo("implementation-v10");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
-    assertThat(current.schema()).doesNotContain("proposedMemories", "proposedTestableGoals");
-    rejects(current, design, implementation.replace("}", ",\"proposedMemories\":[]}"),
+    assertThat(result.proposedProductKnowledge()).isEmpty();
+    assertThat(result.lessons()).isEmpty();
+    rejects(current, design, implementation.replace(",\"lessons\":[]", ""),
+        implementation.replace("\"proposedProductKnowledge\":[],", ""),
+        implementation.replace("Verified layout", " "),
+        implementation.replace("}", ",\"proposedMemories\":[]}"),
+        implementation.replace("[]", "[{}]"),
         implementation.replace("}", ",\"proposedTestableGoals\":[]}"));
     final String merged = """
         {"outcome":"merged","summary":"Integrated","commits":["%s"]}""".formatted("a".repeat(40));
@@ -108,6 +257,136 @@ class PromptContractsTest {
         .isInstanceOf(PromptReply.GitChange.class);
     rejects(contract(ReplyKind.REVERT), merged);
     rejects(contract(ReplyKind.MERGE), merged.replace("a".repeat(40), "guessed"), design);
+  }
+
+  @Test
+  void acceptsOptionalVideoAndRecoversSavedScreenshotOnlyContracts() throws IOException {
+    final ReplySchema schema = ReplySchema.read("implementation-v6")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
+    final ResponseContract old = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (implementation-v6)\n" + schema.json());
+    final String image = schema.examples().getFirst();
+    final String video = contracts.preview(ReplyKind.IMPLEMENTATION).examples().getFirst();
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    assertThat(old.version()).isEqualTo("implementation-v6");
+    final ReplySchema previous = ReplySchema.read("implementation-v7")
+        .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
+    final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+        "## Final reply (implementation-v7)\n" + previous.json());
+    assertThat(saved.validate(image)).isEqualTo(old.validate(image));
+    assertThat(((PromptReply.Implementation) current.validate(video)).report().orElseThrow()
+        .video()).contains("Watch filters persist across navigation");
+    rejects(old, previous.examples().getFirst(), video);
+  }
+
+  @Test
+  void validatesPublicContentAndPortableImageNames() {
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    final String template = """
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Checked","proposedProductKnowledge":[],"lessons":[],
+         "report":{"excitement":"EXCITING","paragraphs":[%s],"images":[%s]}}""";
+    final String image = """
+        {"file":"filters.png","alt":"Selected board categories"}""";
+    final String pair = "\"Filters persist.\",\"Refresh the board.\"";
+    final String valid = template.formatted(pair, image);
+    final String four = String.join(",", image, image.replace("filters.png", "test.jpeg"),
+        image.replace("filters", "one-2"), image.replace("filters.png", "other_3.jpg"));
+    final PromptReply.Implementation parsed = (PromptReply.Implementation)
+        current.validate(template.formatted(pair + "," + pair, four));
+    assertThat(parsed.report().orElseThrow().images()).hasSize(4);
+    assertThat(parsed.report().orElseThrow().paragraphs()).hasSize(4);
+    assertThat(parsed.report().orElseThrow().excitement()).isEqualTo(Excitement.EXCITING);
+    rejects(current, valid.replace("\"excitement\":\"EXCITING\",", ""),
+        valid.replace("EXCITING", "UNKNOWN"), valid.replace("\"EXCITING\"", "null"));
+    rejects(current, template.formatted("", ""), template.formatted("\"x\"", ""),
+        template.formatted(pair + "," + pair + ",\"x\"", ""),
+        template.formatted(pair, four + "," + image.replace("filters", "another")),
+        template.formatted(pair, image + "," + image.replace("filters", "Filters")),
+        valid.replace("Filters persist.", " "), valid.replace("Selected board categories", " "),
+        valid.replace("report", "article"), valid.replace("images", "pictures"),
+        valid.replace("alt", "comment"));
+    for (final String file : List.of("../file.png", "/path.png", "D:\\\\file.png", "a/b.png",
+        ".png", "x.png:alt", "filters.svg", "file.png.exe", "NUL.png", "CON.jpg", "")) {
+      rejects(current, valid.replace("filters.png", file));
+    }
+  }
+
+  @Test
+  void rejectsInvalidProposalFieldsAndDuplicateItems() {
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    final String create = """
+        {"operation":"create","summary":"Focus","content":"Preserve focus.","category":"UI"}
+        """;
+    final String proposal = """
+        {"operation":"update","entryId":"1b9c3425-0c19-4d25-9646-4f03c3f27c89",
+         "summary":"Verify keyboard focus","content":"Inspect document.activeElement.",
+         "category":"Testing"}""";
+    final String reply = """
+        {"testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
+         "outcome":"implemented","summary":"Verified",
+         "report":{"excitement":"UNEXCITING",
+           "paragraphs":["Filters persist.","Refresh the board."],"images":[]},
+         "proposedProductKnowledge":[%s],"lessons":[%s]}""";
+    final String valid = reply.formatted(create, proposal);
+    final PromptReply.Implementation parsed = (PromptReply.Implementation) current.validate(valid);
+    assertThat(parsed.proposedProductKnowledge()).containsExactly(
+        new KnowledgeChange.Create("Focus", "Preserve focus.", List.of("UI")));
+    assertThat(((KnowledgeChange.Update) parsed.lessons().getFirst()).category())
+        .isEqualTo("Testing");
+    assertThat(current.validate(reply.formatted(proposal, create)))
+        .isInstanceOf(PromptReply.Implementation.class);
+    rejects(current, valid.replace("entryId", "filename"),
+        valid.replace("create", "delete"), valid.replace("Focus", " "),
+        valid.replace("Preserve focus.", " "), valid.replace("UI", "a,b"),
+        valid.replace("\"category\"", "\"filename\":\"a.md\",\"category\""),
+        valid.replace("\"category\"", "\"entryId\":\"abc\",\"category\""),
+        valid.replace("\"category\":\"UI\"", "\"categories\":[\"UI\"]"),
+        valid.replace("\"category\":\"Testing\"", "\"addCategories\":[],\"removeCategories\":[]"),
+        reply.formatted(proposal, proposal.replace("Inspect", "Check")),
+        reply.formatted(create, create), reply.formatted("", proposal + "," + proposal));
+    for (final String invalid : List.of("null", "\"\"", "\" \"", "\"UI, QA\"", "\"UI，QA\"",
+        "[]", "[\"UI\",\"QA\"]", "\"UI\\nQA\"")) {
+      rejects(current, valid.replace("\"UI\"", invalid), valid.replace("\"Testing\"", invalid));
+    }
+    rejects(current, valid.replace(",\"category\":\"UI\"", ""),
+        valid.replace("\"category\":\"Testing\"", "\"missing\":true"));
+  }
+
+  @Test
+  void recoversSavedImplementationsBeforeAndAfterProposalsWereRemoved() throws IOException {
+    for (final String version : List.of("implementation-v1", "implementation-v2",
+        "implementation-v3", "implementation-v4", "implementation-v5", "implementation-v6",
+        "implementation-v7", "implementation-v8")) {
+      final ReplySchema schema = ReplySchema.read(version)
+          .withWorkflowOutcomes(ReplySchema.read("questions-v1"), ReplySchema.read("failure-v1"));
+      final String prompt = "## Final reply (" + version + ")\n" + schema.json() + "\nTicket";
+      final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
+      assertThat(saved.version()).isEqualTo(version);
+      final String example = schema.examples().getFirst();
+      final PromptReply.Implementation reply = (PromptReply.Implementation) saved.validate(example);
+      final String original = "Return one JSON object matching " + version + ".\n" + schema.json();
+      assertThat(contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original).validate(example))
+          .isEqualTo(reply);
+      assertThat(reply.proposedMemories()).hasSize(switch (version) {
+        case "implementation-v1" -> 1;
+        case "implementation-v3", "implementation-v5", "implementation-v6", "implementation-v7",
+             "implementation-v8" -> 0;
+        default -> 2;
+      });
+      assertThat(reply.proposedTestableGoals()).hasSize(
+          version.endsWith("v1") || version.endsWith("v2") ? 1 : 0);
+      final boolean hasReport = version.endsWith("v6") || version.endsWith("v7")
+          || version.endsWith("v8");
+      reply.report().ifPresent(report ->
+          assertThat(report.excitement()).isEqualTo(Excitement.AVERAGE));
+      assertThat(reply.report().isPresent()).isEqualTo(hasReport);
+      final int changes = version.endsWith("v5") || hasReport ? 1 : 0;
+      assertThat(reply.proposedProductKnowledge()).hasSize(changes);
+      assertThat(reply.lessons()).hasSize(changes);
+      assertThat(saved.validate(QUESTIONS)).isInstanceOf(PromptReply.Questions.class);
+      rejects(contract(ReplyKind.IMPLEMENTATION), example);
+    }
   }
 
   @Test

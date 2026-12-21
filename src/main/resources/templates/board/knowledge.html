@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Knowledge')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page knowledge-page">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Knowledge</h1>
+  <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${!advice and tab != 'categories' and tab != 'merges'}">
+    <nav class="settings-tabs knowledge-tabs" aria-label="Knowledge">
+      <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
+         th:attr="aria-current=${products ? 'page' : null}">Product knowledge</a>
+      <a th:href="@{/r/{id}/knowledge/lessons(id=${board.id})}"
+         th:attr="aria-current=${advice ? 'page' : null}">Lessons</a>
+      <a th:href="@{/r/{id}/knowledge/categories(id=${board.id})}"
+         th:attr="aria-current=${tab == 'categories' ? 'page' : null}">Category instructions</a>
+      <a th:href="@{/r/{id}/knowledge/merges(id=${board.id})}"
+         th:attr="aria-current=${tab == 'merges' ? 'page' : null}">Category merges</a>
+      <a th:href="@{/r/{id}/dreams(id=${board.id})}">Dreaming</a>
+    </nav>
+    <div class="settings-pane">
+      <p class="settings-note" th:if="${advice}">
+        Canai records engineering advice automatically for future agents.
+        Lessons cannot override Product knowledge or human instructions. Edits take effect immediately.
+      </p>
+      <th:block th:if="${products}">
+        <p class="settings-note">
+          AI suggestions require approval by default. Dreaming can auto-approve eligible changes.
+          Removing Product knowledge always requires your approval.
+        </p>
+        <nav class="knowledge-sections" aria-label="Product knowledge">
+          <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
+             th:attr="aria-current=${tab == 'entries' ? 'page' : null}">Entries</a>
+          <a th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}"
+             th:attr="aria-current=${tab == 'proposals' ? 'page' : null}"
+             th:text="${pendingCount > 0 ? 'Proposed (' + pendingCount + ')' : 'Proposed'}">Proposed</a>
+          <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}"
+             th:attr="aria-current=${tab == 'history' ? 'page' : null}">History</a>
+          <a class="secondary-action" th:if="${tab == 'entries' and creating != true}"
+             th:href="@{/r/{id}/knowledge/new(id=${board.id})}">New entry</a>
+        </nav>
+        <p class="board-form-error" role="alert" th:if="${queueUnavailable == true}">
+          Product knowledge suggestions are unavailable.
+        </p>
+      </th:block>
+      <p class="board-form-error" id="knowledge-error" role="alert"
+         th:if="${knowledgeError != null}" th:text="${knowledgeError}"></p>
+      <p class="settings-saved" role="status" th:if="${knowledgeNotice != null}"
+         th:text="${knowledgeNotice}"></p>
+      <details open th:if="${draft != null and (unavailable == true or (selected == null and creating != true))}">
+        <summary>Unsaved changes</summary>
+        <p th:text="${draft.title()}"></p>
+        <p th:text="${draft.summary()}"></p>
+        <p th:text="${draft.categories()}"></p>
+        <pre th:text="${draft.body()}"></pre>
+      </details>
+      <th:block th:unless="${unavailable == true}" th:switch="${tab}">
+        <th:block th:case="'entries'">
+          <p class="settings-note" role="status"
+             th:if="${!creating and entries.isEmpty() and knowledgeError == null}">
+            No entries yet. Create an entry or review a suggestion.
+          </p>
+          <div th:class="${entries.isEmpty() ? null : 'knowledge-library'}">
+            <nav class="knowledge-list" aria-label="Entries" th:unless="${entries.isEmpty()}">
+              <a th:each="item : ${entries}"
+                 th:href="@{/r/{id}/knowledge(id=${board.id},entry=${item.entryId()})}"
+                 th:attr="aria-current=${item == selected ? 'page' : null}"
+                 th:text="${item.title()}"></a>
+            </nav>
+            <th:block th:if="${creating or selected != null}">
+              <form th:replace="~{fragments/knowledge :: editor}"></form>
+            </th:block>
+          </div>
+        </th:block>
+        <th:block th:case="'proposals'">
+          <details th:replace="~{fragments/knowledge-review :: unsaved}"></details>
+          <p class="settings-note" role="status" th:if="${review == null and queueUnavailable != true}">
+            No pending proposals.
+          </p>
+          <section th:replace="~{fragments/knowledge-review :: review}"></section>
+        </th:block>
+        <th:block th:case="'history'">
+          <p class="settings-note" role="status" th:if="${history.isEmpty()}">No reviewed proposals.</p>
+          <th:block th:each="item : ${history}">
+            <section th:replace="~{fragments/knowledge-review :: history(${item})}"></section>
+          </th:block>
+        </th:block>
+        <th:block th:case="'lessons'">
+          <section th:replace="~{fragments/lessons :: library}"></section>
+        </th:block>
+        <th:block th:case="'merges'">
+          <section th:replace="~{fragments/category-merges :: reviews}"></section>
+        </th:block>
+        <th:block th:case="'categories'">
+          <section th:replace="~{fragments/knowledge :: categories}"></section>
+        </th:block>
+      </th:block>
+    </div>
+  </div>
+</main>
+<script type="module" th:src="@{/knowledge-editor.js}"></script>
+</body>
+</html>

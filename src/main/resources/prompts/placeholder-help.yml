@@ -1,18 +1,24 @@
 descriptions:
+  dreamEvidence: Pinned testing and board revisions, changed tickets and entries due for review.
+  blocker: The selected Needs input question or failure and Canai's recovery guidance.
+  repository: Testing branch, latest fetched commit and previous conversation commit.
+  attachments: Files for this turn, with stable IDs and readable paths.
+  message: New user message, without earlier chat messages.
+  conversionInstructions: Single ticket or breakdown. Each dependsOn array names direct, earlier one-based proposals.
   ticket: The ticket as YAML, including its fields, selected categories, goals and attachments.
-  fullTicket: The ticket plus its comments, linked memories, design document and interview rounds.
+  fullTicket: The ticket plus its comments, design, interview rounds, Product knowledge and Lessons.
   ticket.id: The full ticket ID. A new draft uses its proposed ID.
   ticket.title: The ticket title.
   ticket.description: The ticket description, including its Markdown and line breaks.
-  ticket.type: The ticket type. Either IMPLEMENTATION or RELEASE_CANDIDATE.
+  ticket.type: The ticket type. IMPLEMENTATION, MICRO_IMPLEMENTATION, MAINTENANCE, YOLO or RELEASE_CANDIDATE.
   ticket.releaseCandidate: The saved release inputs and their source branch. Implementation tickets yield null.
   ticket.releaseCandidate.commitId: The testing commit preview in a draft, refreshed and pinned when Start release is pressed. Implementation tickets yield null.
   ticket.releaseCandidate.sourceBranch: The testing branch saved with the release ticket. Implementation tickets yield null.
   ticket.releaseCandidate.targetBranch: The branch that receives the selected revision. Implementation tickets yield null.
   ticket.releaseCandidate.tagName: The tag for the resulting target commit. The source tag adds -source.
   ticket.branchName: The implementation branch name, including the canai/ prefix. Release candidates yield null.
-  testingBranch: The board's current testing branch setting.
-  deploymentBranch: The base for new ticket branches. It receives the approved testing commit.
+  testingBranch: New tickets start from this branch. Implementation publishes verified changes here for manual testing.
+  deploymentBranch: Starting a release advances this branch to the captured testing commit.
   ticket.createdAgo: Time since the ticket was registered. A new draft yields null.
   ticket.lastEditedAgo: Time since the last recorded ticket activity. A new draft yields null.
   ticket.priority: The priority assigned to the ticket.
@@ -29,12 +35,22 @@ descriptions:
   ticket.categories: The names of the categories selected on the ticket.
   ticket.testableGoals: The text of each active testable goal, in ticket order.
   ticket.attachments: Attachment references. Saved files use paths relative to the checkout.
-  allCategories: All category names in the board’s memory catalog.
+  classificationScope: Title, description and active goals, plus available design and answered questions for implementation.
+  allCategories: All board categories shared by Product knowledge and Lessons.
+  categoryInstructions: Optional Markdown guidance grouped by selected category. Separate from ${fullTicket}. Expands to empty text when no instructions apply.
   categoryText: The proposed category name to check against the board’s catalog.
+  categoryEvidence: Category names, instructions, usage counts and sample entries and ticket titles.
+  entryText: The current result text in the Product knowledge review.
+  maxFactCharacters: Inclusive maximum number of Unicode code points in a fact on this board.
   comments: The ticket’s comments with each author, age and ticket state when posted.
-  memories: Facts and file references linked directly to the ticket or through its categories.
-  memories.facts: The text of each linked memory classified as a fact.
-  memories.references: The repository path and summary of each linked reference memory.
+  productKnowledge: Approved Product knowledge linked directly or through ticket categories.
+  productKnowledge.facts: IDs and complete text of selected entries within the board’s fact limit.
+  productKnowledge.references: IDs and summaries of longer entries. Use get_product_knowledge over MCP for full text.
+  lessons: Advisory Lessons selected through ticket categories.
+  lessons.references: IDs and summaries of selected Lessons. Use get_lesson over MCP for full text.
+  memories: Compatibility alias for Product knowledge, including inline facts and references by ID.
+  memories.facts: Compatibility alias for Product knowledge facts.
+  memories.references: Compatibility alias for Product knowledge IDs and summaries.
   designDocument: The current design document as Markdown. A ticket without a design yields null.
   interview: The interview rounds in order, with each question and its answer when available.
   testResults: Recorded goal checks, including the wording that was tested, result and feedback.
@@ -46,8 +62,15 @@ descriptions:
   operation.conflicts: The conflicts reported for the operation.
   operation.reason: The reason supplied for the operation.
   operation.boardCheckout: The local board checkout containing the ticket and its attachments.
+  operation.implementationVerification: The implementation exchange, saved source revision and verification summary for older merges or human-confirmed merges after failed AI tests, when available.
 
 example:
+  dreamEvidence: Review the new testing commit and the listed completed tickets.
+  blocker: The testing branch changed before publication. Resume implementation to reconcile publication.
+  repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}
+  attachments: [{id: 123, name: notes.md}]
+  message: How does the board refresh?
+  conversionInstructions: Create one ticket to improve refresh with an empty dependsOn array.
   ticket.id: CA-261201-ABC234
   ticket.title: Remember the board filter
   ticket.description: Restore the selected category when I reopen the board.
@@ -60,26 +83,42 @@ example:
   ticket.lastEditedAgo: 10 minutes
   ticket.priority: HIGH
   ticket.status: RUNNING
-  ticket.ticketSubState: MERGING
+  ticket.ticketSubState: IMPLEMENTING
   ticket.designEngine: { harness: codex, model: example-model, effort: HIGH }
   ticket.implementationEngine: { harness: codex, model: example-model, effort: MEDIUM }
   ticket.categories: [Interface]
   ticket.testableGoals: [Reopening the board restores the selected category.]
   ticket.attachments:
     - .canai/tickets/CA-261201-ABC234/attachments/d2bc8d3b-6f2e-4901-bd80-ad940949da99/filter.png
+  classificationScope:
+    title: Restore board filters
+    description: Keep the selected filters after refresh.
+    testableGoals: [Selected filters survive reload.]
   allCategories: [Interface, Storage]
+  categoryInstructions:
+    - category: Interface
+      markdown: "Check **keyboard navigation** after restoring the filter."
   categoryText: User interface
+  categoryEvidence: '[{"category":"Interface","ticketCount":3,"ticketTitles":["Align toolbar"]}]'
+  entryText: Keep active board filters when the page refreshes so operators can monitor one queue.
+  maxFactCharacters: 199
   comments:
     - author: { id: Sam, type: human }
       createdAgo: 1 day
       status: TODO
       ticketSubState: null
       content: I use different filters on my two boards.
-  memories:
-    facts: [Filters belong to individual boards.]
+  productKnowledge:
+    facts:
+      - id: 12d909cb-05a4-460f-a6ed-7551943019df
+        content: Filters belong to individual boards.
     references:
-      - path: .canai/memories/board-settings.md
-        summary: Where board preferences are stored.
+      - id: 98488a35-3482-461a-9696-31e01a775684
+        summary: How the board restores saved preferences.
+  lessons:
+    references:
+      - id: b239a097-d284-4215-9080-fe33fbc24d67
+        summary: Test filter changes during a delayed board refresh.
   designDocument: Store the last selected category with the board preferences.
   interview:
     - sequence: 1
@@ -97,13 +136,17 @@ example:
       testedAt: '2026-12-02T09:15:00Z'
       comment: The filter survived a restart.
   operation:
-    progress: The filter ticket is ready to merge into the testing branch.
+    progress: The filter changes are ready for combined verification.
     sourceRef: a5b462c0123456789abcdef0123456789abcdef0
     targetRef: b6c573d123456789abcdef0123456789abcdef01
     mergedCommits: [a5b462c]
     conflicts: [src/board/filter.js]
     reason: The target branch also changed the filter.
     boardCheckout: /workspace/source
+    implementationVerification:
+      exchange: 1ed19876-02d9-42fb-81bc-2b83fe02ff03
+      sourceRef: a5b462c0123456789abcdef0123456789abcdef0
+      summary: Browser checks passed for restoring filters on refresh. Keyboard navigation remains untested.
 
 releaseExample:
   ticket.type: RELEASE_CANDIDATE

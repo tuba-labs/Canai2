@@ -40,7 +40,20 @@ final class BoardBaseStore {
     if (!BoardFolders.validName(board.id())) {
       throw new IllegalArgumentException("Invalid board ID.");
     }
-    return prepareRoot().resolve(board.id()).resolve(BoardFolders.checkoutName(board));
+    final Path registration = prepareRoot().resolve(board.id());
+    final Path source = registration.resolve(BoardFolders.checkoutName(board));
+    if (Files.isSymbolicLink(registration) || Files.isSymbolicLink(source)) {
+      throw new IOException("Cannot use a linked board checkout.");
+    }
+    return source;
+  }
+
+  Path boardCheckoutDirectory(BoardBaseDbo board) throws IOException {
+    final Path path = checkoutDirectory(board).resolveSibling(BoardFolders.boardName(board));
+    if (Files.isSymbolicLink(path)) {
+      throw new IOException("Cannot use a linked board data directory.");
+    }
+    return path;
   }
 
   Staging stage(BoardBaseDbo board) throws IOException {

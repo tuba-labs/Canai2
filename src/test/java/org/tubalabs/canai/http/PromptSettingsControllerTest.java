@@ -13,7 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,9 +38,13 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptReview;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptReview.Choice;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 
+@Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 class PromptSettingsControllerTest {
+  @MockitoBean
+  org.tubalabs.canai.integration.git.GitCheckout git;
+
   private static final String APP = "/settings/prompts";
   private static final String BOARD = "/r/team/settings/prompts";
   private static final PromptType TYPE = PromptType.TICKET_REWRITE;
@@ -58,17 +64,27 @@ class PromptSettingsControllerTest {
       @Autowired AppPromptService app) throws Exception {
     when(startup.ready()).thenReturn(true);
     final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
     Files.writeString(checkout.getParent().resolve("settings.yml"), """
         id: team
         name: Team
         gitPath: fixture
         """);
+    for (final String path : List.of(APP, BOARD)) {
+      mvc.perform(get(path).param("type", "MICRO_IMPLEMENTATION"))
+          .andExpect(status().isOk())
+          .andExpect(content().string(containsString("Placeholder help")))
+          .andExpect(content().string(containsString("micro-implementation-v2")))
+          .andExpect(content().string(containsString("browserVerification")));
+    }
     final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
     mvc.perform(submit(APP, appPage, Choice.SAVE).param("text", "App wording"))
         .andExpect(redirectedUrl(APP + "?type=" + TYPE));
     final MvcResult boardPage = mvc.perform(get(BOARD)).andExpect(status().isOk())
         .andExpect(content().string(containsString("rewrite-v2")))
         .andExpect(content().string(containsString("value=\"${fullTicket}\"")))
+        .andExpect(content().string(containsString("value=\"${categoryInstructions}\"")))
+        .andExpect(content().string(containsString("Optional Markdown guidance")))
         .andExpect(content().string(containsString("App wording"))).andReturn();
     mvc.perform(submit(BOARD, boardPage, Choice.SAVE).param("text", "Board wording"))
         .andExpect(redirectedUrl(BOARD + "?type=" + TYPE));
@@ -93,13 +109,14 @@ class PromptSettingsControllerTest {
         .andExpect(content().string(containsString("rewrite-v2")))
         .andExpect(content().string(containsString("value=\"${ticket.priority}\"")))
         .andExpect(content().string(containsString("My ${invalid} draft")));
-    mvc.perform(submit(BOARD, boardUpdate, Choice.SAVE).param("text", "Revised board wording"))
+    final String revised = "Revised board wording\n${categoryInstructions}";
+    mvc.perform(submit(BOARD, boardUpdate, Choice.SAVE).param("text", revised))
         .andExpect(status().is3xxRedirection());
     mvc.perform(submit(BOARD, boardUpdate, Choice.USE_BUNDLED)).andExpect(status().isConflict());
     mvc.perform(get("/r/team/")).andExpect(content().string(
         not(containsString("Review board prompt updates"))));
     assertThat(checkout.resolve(".canai/prompts/ticket-rewrite.md"))
-        .hasContent("Revised board wording");
+        .hasContent(revised);
 
     final MvcResult appUpdate = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
     mvc.perform(submit(APP, appUpdate, Choice.KEEP)).andExpect(status().is3xxRedirection());
@@ -113,6 +130,11 @@ class PromptSettingsControllerTest {
 
   @Test
   void showsHelpForTheOpenPrompt(@Autowired MockMvc mvc) throws Exception {
+    mvc.perform(get(APP).param("type", "TICKET_CLASSIFICATION")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("classification-v1")))
+        .andExpect(content().string(containsString("available category names")))
+        .andExpect(content().string(containsString("value=\"${classificationScope}\"")))
+        .andExpect(content().string(not(containsString("value=\"${fullTicket}\""))));
     mvc.perform(get(APP).param("type", "CATEGORY_CHECK")).andExpect(status().isOk())
         .andExpect(content().string(containsString("category-v1")))
         .andExpect(content().string(containsString("Placeholder help")))
@@ -144,7 +166,10 @@ class PromptSettingsControllerTest {
   void requiresTheSessionAndRegisteredPrompt(@Autowired MockMvc mvc) throws Exception {
     mvc.perform(post(APP).param("type", TYPE.name()).param("choice", "KEEP").param("revision", "x"))
         .andExpect(status().isForbidden());
-    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isNotFound());
+    mvc.perform(get(APP).param("type", "ADVICE")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("investigation-v1")))
+        .andExpect(content().string(containsString("value=\"${blocker}\"")));
+    mvc.perform(get(APP).param("type", "MEMORY_CHOICE")).andExpect(status().isNotFound());
     mvc.perform(get("/r/unknown/settings/prompts")).andExpect(status().isNotFound());
   }
 

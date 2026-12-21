@@ -5,9 +5,12 @@ import static java.util.stream.Collectors.toMap;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
@@ -15,36 +18,62 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
+import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.InvestigationManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
+import org.tubalabs.canai.app.ticket.execution.TicketProgress;
+import org.tubalabs.canai.board.investigation.LegacyDependencies;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
+import org.tubalabs.canai.board.ticket.diagnostic.TicketExplanation;
+import org.tubalabs.canai.board.ticket.history.AgentAttempt;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
+import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Round;
+import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
+import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
+import org.tubalabs.canai.http.TicketRepairView;
+import org.tubalabs.canai.http.knowledge.ReviewPage;
+import org.tubalabs.canai.http.ticket.statistics.TicketStatistics;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 @Component
 @RequiredArgsConstructor
 class TicketDetailPage {
   private final TicketRegistrationPage page;
   private final TicketWorkReports reports;
+  private final ReviewPage reviews;
+  private final InvestigationManager investigations;
+  private final ModelPricingService pricing;
+  private final TicketProgress progress;
 
   ModelAndView view(BoardBaseDbo board, HttpSession session, TicketGitRepoStorage store,
       TicketId key) throws IOException {
     final Snapshot snapshot;
     try {
-      snapshot = store.readConsistently(key, () -> Snapshot.read(store, key, reports));
+      snapshot = store.readSnapshot(key, () ->
+          Snapshot.read(store, key, reports, progress, board.id()));
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket", e);
     }
@@ -52,8 +81,51 @@ class TicketDetailPage {
     final ModelAndView view = ticket.releaseCandidate().isPresent()
         ? ReleaseCandidatePage.existing(board, session, ticket,
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
-        : page.existing(board, session, ticket, snapshot.children());
+        : page.existing(board, session, ticket, snapshot.children(), store);
+    view.addObject("exchangeCount", snapshot.history().size());
+    new TicketRecoveryPanel(store, ticket).show(view);
+    store.origins().list(key).stream().findFirst()
+        .filter(origin -> investigations.exists(board, origin.investigationId()))
+        .ifPresent(origin -> {
+          view.addObject("sourceInvestigation", origin.investigationId());
+          if (origin.batch().isEmpty() && snapshot.children().dependsOn().isEmpty()
+              && ticket.status() == TicketStatus.TODO) {
+            try {
+              view.addObject("legacyLinks", LegacyDependencies.review(store, origin,
+                  investigations.room(board, origin.investigationId()).read()));
+            } catch (final IOException | IllegalArgumentException | NoSuchElementException e) {
+              // Unavailable historical evidence never changes scheduling.
+              view.addObject("legacyLinks", List.of());
+            }
+          }
+        });
+    if (ticket.type() == TicketType.YOLO && snapshot.feedback() != null) {
+      final Round round = snapshot.feedback().current();
+      if (round != null && round.header().yoloReview()) {
+        view.addObject("yoloDigest",
+            MaintenanceApproval.digest(round.questions().getFirst().question()));
+      }
+      view.addObject("canAcceptYolo", !snapshot.feedback().goals().isEmpty()
+          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
+      view.addObject("priorExecution", snapshot.history().stream()
+          .anyMatch(exchange -> exchange.request().type() == PromptType.YOLO_EXECUTE));
+    }
+    if (ticket.maintenance().isPresent() && snapshot.feedback() != null) {
+      final Round round = snapshot.feedback().current();
+      if (round != null && round.header().maintenanceReview()) {
+        view.addObject("reviewScope", round.header().maintenanceScope().orElseThrow().name());
+        view.addObject("planDigest",
+            MaintenanceApproval.digest(round.questions().getFirst().question()));
+      }
+      view.addObject("maintenanceEvents", store.maintenanceEvents().list(key).stream()
+          .sorted(Comparator.comparingLong(MaintenanceEventDbo::version)).toList());
+      view.addObject("canAcceptMaintenance", !snapshot.feedback().goals().isEmpty()
+          && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
+    }
     if (ticket.status() == TicketStatus.TEST) {
+      if (ticket.type().implementation()) {
+        reviews.ticketReviews(view, board, key);
+      }
       view.addObject("failedTest", snapshot.feedback() != null
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
       store.merges().find(key, TicketMergeDbo.key(key))
@@ -65,65 +137,106 @@ class TicketDetailPage {
     }
     return view.addObject("feedback", snapshot.feedback())
         .addObject("workReports", snapshot.reports())
-        .addObject("runTimes", snapshot.runTimes());
+        .addObject("hookTimes", snapshot.hooks())
+        .addObject("statistics", snapshot.statistics().summarize(
+            new TicketCostEstimator(pricing).estimateRuns(snapshot.history())));
   }
 
   private record Snapshot(TicketDbo ticket, Children children, Feedback feedback,
-                          List<TicketWorkReports.Report> reports, TicketRunTimes runTimes) {
-    static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports) {
+                          List<TicketWorkReports.Report> reports,
+                          List<TicketPromptExchange> history,
+                          TicketStatistics.History statistics, List<HookView> hooks) {
+    static Snapshot read(TicketGitRepoStorage store, TicketId key, TicketWorkReports reports,
+        TicketProgress progress, String board) {
       final TicketDbo ticket = store.tickets().find(key).orElseThrow();
       final Children children = store.children(key);
+      final List<TicketPromptExchange> history = store.prompts().history(key);
       try {
-        final List<TicketPromptExchange> history = store.prompts().history(key);
-        return new Snapshot(ticket, children, Feedback.read(store, ticket, children),
-            reports.read(store, ticket, history), TicketRunTimes.from(history).orElse(null));
+        final List<TicketTransitionDbo> changes = store.history().transitions(key);
+        final WorkflowHistory workflow = new WorkflowHistory(ticket.responseVersion(), changes);
+        final List<TicketTimeDbo> events = store.timeLog().history(key);
+        final List<AgentAttempt> attempts = AgentAttempt.collect(history,
+            store.activities().list(key), workflow, id -> progress.measurement(board, key, id));
+        final OffsetDateTime now = store.timeLog().now();
+        final TicketStatistics.History statistics = new TicketStatistics.History(ticket, events,
+            changes, workflow, attempts, progress.running(board, key), now);
+        return new Snapshot(ticket, children, Feedback.read(store, ticket, children, changes),
+            reports.read(store, ticket, history), history, statistics,
+            HookView.from(ticket.responseVersion(), events, workflow, store.manualHooks().list(key)));
       } catch (final TicketDataException e) {
-        return new Snapshot(ticket, children, null, List.of(), null);
+        return new Snapshot(ticket, children, null, List.of(), history, null, List.of());
       }
     }
   }
 
   record Feedback(Round current, List<Round> previous, TicketInvalidReplyView invalidReply,
                   TicketAttentionView attention, TicketCancellationView cancellation,
-                  String executionError,
+                  UUID executionError, String workFailure, TicketExplanation diagnostic,
+                  TicketRepairView repair,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
+                  List<AiTestDbo> evidence, List<AiReviewDbo> decisions,
                   List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
-    static Feedback read(TicketGitRepoStorage store, TicketDbo ticket, Children children) {
+    static Feedback read(TicketGitRepoStorage store, TicketDbo ticket, Children children,
+        List<TicketTransitionDbo> changes) {
       final TicketId key = ticket.id();
       final List<Round> rounds = store.input().transcript(key);
       final Round current = store.input().current(key).flatMap(header -> rounds.stream()
           .filter(round -> round.header().id().equals(header.id())).findFirst()).orElse(null);
-      final List<TicketTransitionDbo> changes = store.history().transitions(key);
       final TicketInvalidReplyView invalid = current == null
           ? TicketInvalidReplyView.find(store, ticket, changes).orElse(null) : null;
       final TicketAttentionView attention = TicketAttentionView.read(store, ticket.metadata())
           .orElse(null);
       final TicketCancellationView cancellation = TicketCancellationView.find(store, key)
           .orElse(null);
-      final String executionError = store.blocker(key)
-          .filter(blocker -> blocker.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
-          .flatMap(blocker -> store.executionExplanation(key, blocker.reference())).orElse(null);
+      final Optional<TicketBlocker> blocker = cancellation == null
+          ? store.blocker(key) : Optional.empty();
+      final Optional<UUID> executionError = blocker
+          .filter(item -> item.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
+          .map(TicketBlocker::reference);
+      final String workFailure = executionError.flatMap(id -> store.prompts().workFailure(key, id))
+          .map(TicketWorkFailureDbo::explanation).orElse(null);
+      final TicketDiagnostics diagnostics = new TicketDiagnostics(store);
+      final TicketExplanation diagnostic = cancellation == null
+          ? blocker.flatMap(item -> diagnostics.explain(ticket.metadata(), item)).orElse(null)
+          : diagnostics.cleanup(cancellation.job()).orElse(null);
       final boolean canceled = cancellation != null && cancellation.canceled();
-      final String stage = displayStage(ticket, attention, canceled, invalid);
+      final String stage = displayStage(store, ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError,
+          invalid, attention, cancellation,
+          executionError.map(id -> store.publications().exchange(key, id)).orElse(null),
+          workFailure, diagnostic,
+          TicketRepairView.read(store, ticket.metadata()),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage,
+          store.aiTests().history(key), store.aiTests().decisions(key),
           testGoals(store, ticket, children.goals()),
           TicketTimeline.build(ticket, changes, rounds.stream().map(Round::header).toList(),
-              canceled),
+              canceled, store.refreshes().history(key)),
           store.attachments().list(key).stream().filter(file -> file.target().isPresent())
               .collect(groupingBy(file -> file.target().orElseThrow())));
     }
 
-    private static String displayStage(TicketDbo ticket, TicketAttentionView attention,
-        boolean canceled, TicketInvalidReplyView invalid) {
+    public boolean aiFailure() {
+      return attention != null && attention.anchor().equals("ai-tests-failed");
+    }
+
+    public List<AiTestDbo> reviewed() {
+      return evidence.stream().filter(item -> attention.cancelReference()
+          .filter(item.implementation().exchange()::equals).isPresent()).toList();
+    }
+
+    private static String displayStage(TicketGitRepoStorage store, TicketDbo ticket,
+        TicketAttentionView attention, boolean canceled, TicketInvalidReplyView invalid) {
       if (canceled || (invalid != null && invalid.archived())) {
         return "History";
       }
-      return attention == null ? TicketTimeline.stage(ticket.status(), ticket.ticketSubState()) : "";
+      if (attention != null) {
+        return "";
+      }
+      return new MergeRetries(store).progress(ticket.metadata()).map(label -> "Running · " + label)
+          .orElseGet(() -> TicketTimeline.stage(ticket.status(), ticket.ticketSubState()));
     }
 
     public List<TicketAttachmentDbo> commentFiles(UUID id) {
@@ -141,18 +254,29 @@ class TicketDetailPage {
 
   private static List<TestGoal> testGoals(TicketGitRepoStorage store, TicketDbo ticket,
       List<TicketTestableGoalDbo> goals) {
-    if (ticket.responseVersion() < 1
-        || (ticket.status() != TicketStatus.TEST && ticket.status() != TicketStatus.DONE)) {
+    final boolean manual = ticket.responseVersion() > 0
+        && (ticket.status() == TicketStatus.TEST || ticket.status() == TicketStatus.DONE);
+    if (!manual && (ticket.type() != TicketType.IMPLEMENTATION
+        || ticket.status() == TicketStatus.TODO)) {
       return List.of();
     }
     final List<UUID> ids = goals.stream().map(TicketTestableGoalDbo::id).toList();
-    final Map<UUID, TicketTestableGoalTestDbo> results = store.testResponses()
+    final Map<UUID, TicketTestableGoalTestDbo> results = !manual ? Map.of() : store.testResponses()
         .forIteration(ticket.id(), ids, ticket.responseVersion()).stream()
         .collect(toMap(TicketTestableGoalTestDbo::goalId, Function.identity()));
-    return goals.stream().map(goal -> new TestGoal(goal, results.get(goal.id()))).toList();
+    final Map<UUID, AiTestDbo> ai = store.aiTests().current(ticket.metadata(), goals)
+        .stream()
+        .collect(toMap(AiTestDbo::goalId, Function.identity()));
+    return goals.stream().map(goal -> new TestGoal(goal, results.get(goal.id()), ai.get(goal.id())))
+        .toList();
   }
 
-  record TestGoal(TicketTestableGoalDbo goal, TicketTestableGoalTestDbo result) {
+  record TestGoal(TicketTestableGoalDbo goal, TicketTestableGoalTestDbo result, AiTestDbo ai) {
+    boolean passed() {
+      return result != null && result.result() == TicketTestableGoalTestDbo.TestResult.PASSED
+          && goal.text().equals(result.testedGoalText());
+    }
+
     boolean failed() {
       return result != null && result.result() == TicketTestableGoalTestDbo.TestResult.FAILED
           && goal.text().equals(result.testedGoalText());

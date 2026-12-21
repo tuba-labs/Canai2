@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 
@@ -15,12 +16,32 @@ public final class PromptCatalog {
   private final Map<PromptType, PromptDefinition> definitions = new EnumMap<>(PromptType.class);
   private final Map<PromptType, PromptTemplate> defaults = new EnumMap<>(PromptType.class);
 
+  private final String investigation;
+  private final String advice;
+  private final String investigationProgress;
   private final String communication;
+  private final String blockingQuestions;
   private final String progress;
+  private final String resourceLease;
+  private final String implementationReport;
+  private final String testing;
+  private final String aiTests;
+  private final String mergeTests;
+  private final String rewriteProgress;
 
   public PromptCatalog(List<PromptDefinition> operations) throws IOException {
+    investigation = shared("investigation");
+    advice = shared("advice");
+    investigationProgress = shared("investigation-progress");
     communication = shared("communication");
+    blockingQuestions = shared("blocking-questions");
     progress = shared("progress");
+    resourceLease = shared("resource-lease");
+    implementationReport = shared("implementation-report");
+    testing = shared("testing");
+    aiTests = shared("ai-tests");
+    mergeTests = shared("merge-ai-tests");
+    rewriteProgress = shared("rewrite-progress");
     for (final PromptDefinition definition : operations) {
       final PromptType type = definition.type();
       if (definitions.putIfAbsent(type, definition) != null) {
@@ -37,8 +58,36 @@ public final class PromptCatalog {
         .getContentAsString(StandardCharsets.UTF_8).strip();
   }
 
+  public String goalInstructions(ReplyKind kind) {
+    return kind == ReplyKind.MERGE ? mergeTests : aiTests;
+  }
+
+  public String investigationProgress() {
+    return investigationProgress;
+  }
+
   public String instructions(PromptType type) {
-    return type.reportsProgress() ? communication + "\n\n" + progress : communication;
+    if (type == PromptType.ADVICE) {
+      return investigation + "\n\n" + advice + "\n\n" + investigationProgress;
+    }
+    if (type == PromptType.INVESTIGATION || type == PromptType.INVESTIGATION_TO_TICKETS) {
+      return investigation + "\n\n" + investigationProgress;
+    }
+    if (type == PromptType.TICKET_REWRITE) {
+      return communication + "\n\n" + rewriteProgress;
+    }
+    final String instructions = type.supportsBlockingQuestions()
+        ? communication + "\n\n" + blockingQuestions : communication;
+    if (!type.reportsProgress()) {
+      return instructions;
+    }
+    final String common = instructions + "\n\n" + progress;
+    final String instructionsForRun = type.usesResourceLeases()
+        ? common + "\n\n" + resourceLease : common;
+    final String workflow = type.integratesTesting()
+        ? instructionsForRun + "\n\n" + testing : instructionsForRun;
+    return definition(type).reply() == ReplyKind.IMPLEMENTATION
+        ? workflow + "\n\n" + implementationReport : workflow;
   }
 
   public List<PromptType> types() {

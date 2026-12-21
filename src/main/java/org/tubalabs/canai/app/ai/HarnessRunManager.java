@@ -1,0 +1,230 @@
+package org.tubalabs.canai.app.ai;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.board.data.BoardMcpAccess;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.integration.ai.AgentException;
+import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+
+@Component
+public class HarnessRunManager {
+  private final Optional<BoardMcpAccess> connections;
+  private final BoardSettingsManager settings;
+  private final HarnessActivity activity;
+  private final ReentrantLock lock = new ReentrantLock(true);
+  private final Condition available = lock.newCondition();
+  private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
+  private int readers;
+
+  public HarnessRunManager(BoardSettingsManager settings) {
+    this(settings, Optional.empty());
+  }
+
+  public HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections) {
+    this(settings, connections, new HarnessActivity());
+  }
+
+  @Autowired
+  HarnessRunManager(BoardSettingsManager settings, Optional<BoardMcpAccess> connections,
+      HarnessActivity activity) {
+    this.settings = settings;
+    this.connections = connections;
+    this.activity = activity;
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      Optional<String> revision) {
+    return admitted(request, () -> launch(harness, request,
+        access -> access.connect(board, revision)));
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard) {
+    return converse(board, harness, request, discard, run -> {});
+  }
+
+  public HarnessResult converse(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      Runnable discard, Consumer<HarnessRun> started) {
+    if (request.access() != Access.READ_ONLY || Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Cannot start a read-only conversation.");
+    }
+    final HarnessRun run = start(harness, request, board, Optional.empty());
+    try {
+      started.accept(run);
+      return HarnessRun.await(run, harness.runTimeout());
+    } catch (final RuntimeException e) {
+      discard.run();
+      run.cancel();
+      run.completion().handle((value, failure) -> null).toCompletableFuture().join();
+      throw e;
+    }
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout) {
+    return start(harness, request, board, exchange, timeout, Optional.empty());
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request, BoardBaseDbo board,
+      TicketPromptRequestDbo exchange, Duration timeout, Optional<Supplier<HarnessRun>> service) {
+    if (request.access() == Access.YOLO && exchange.type() != PromptType.YOLO_EXECUTE) {
+      throw new AgentException("Unrestricted access requires a YOLO execution exchange.");
+    }
+    if (exchange.type().yolo()) {
+      synchronized (settings) {
+        try {
+          final Access expected = exchange.type() == PromptType.YOLO_EXECUTE
+              ? Access.YOLO : Access.READ_ONLY;
+          if (request.access() != expected || !settings.yolo(board).enabled()) {
+            throw new AgentException("YOLO access is unavailable.");
+          }
+          return service.map(this::observe).orElseGet(() -> startRun(harness, request));
+        } catch (final IOException failure) {
+          throw new AgentException("Could not check local YOLO settings.", failure);
+        }
+      }
+    }
+    if (exchange.type() == PromptType.TICKET_CLASSIFICATION) {
+      if (request.operation() != HarnessRequest.Operation.TEXT_ONLY || !harness.supportsTextOnly()) {
+        throw new AgentException("Ticket classification requires a text-only harness.");
+      }
+      // Already admitted as a ticket worker. Never provision board access for classification.
+      return startRun(harness, request);
+    }
+    if (service.isPresent()) {
+      return observe(service.orElseThrow());
+    }
+    if (request.access() == Access.WORKSPACE_WRITE && exchange.type().usesResourceLeases()) {
+      return launch(harness, request, access ->
+          access.connectWrite(board, exchange.contextRevision(), exchange.id(), timeout,
+                exchange.type().integratesTesting()));
+    }
+    if (exchange.type() == PromptType.DESIGN || exchange.type() == PromptType.REPAIR
+        || exchange.type().maintenance()) {
+      // The ticket worker already holds a write slot. Both operations have read-only access.
+      return launch(harness, request, access -> access.connect(board, exchange.contextRevision()));
+    }
+    return start(harness, request, board, exchange.contextRevision());
+  }
+
+  private HarnessRun launch(Harness harness, HarnessRequest request,
+      Function<BoardMcpAccess, Optional<McpConnection>> connect) {
+    if (request.operation() == HarnessRequest.Operation.COMPACT) {
+      if (!harness.supportsCompaction()) {
+        throw new AgentException("The selected engine cannot compact context.");
+      }
+      return harness.start(request);
+    }
+    if (!harness.supportsBoardMcp() || request.access() == Access.REPOSITORY_CLEANUP) {
+      return startRun(harness, request);
+    }
+    final McpConnection connection = connections.flatMap(connect)
+        .orElseThrow(() -> new AgentException(
+            "Canai MCP is unavailable. Check the local listener and retry the run."));
+    try {
+      final HarnessRun run = startRun(harness, request.withMcp(connection));
+      run.completion().whenComplete((result, failure) -> connection.close());
+      return run;
+    } catch (final RuntimeException | Error e) {
+      connection.close();
+      throw e;
+    }
+  }
+
+  public HarnessRun start(Harness harness, HarnessRequest request) {
+    return admitted(request, () -> startRun(harness, request));
+  }
+
+  private HarnessRun startRun(Harness harness, HarnessRequest request) {
+    return observe(() -> harness.start(request));
+  }
+
+  public HarnessRun observe(Supplier<HarnessRun> start) {
+    final HarnessRun run = start.get();
+    activity.observe(run);
+    return run;
+  }
+
+  private HarnessRun admitted(HarnessRequest request, Supplier<HarnessRun> launch) {
+    if (request.access() == Access.YOLO) {
+      throw new AgentException("YOLO requires an authorized ticket worker.");
+    }
+    if (request.access() != Access.READ_ONLY) {
+      return launch.get();
+    }
+    acquire();
+    try {
+      final HarnessRun run = launch.get();
+      // Cancellation can return before the process stops. Count it until completion.
+      run.completion().whenComplete((result, failure) -> release());
+      return run;
+    } catch (final RuntimeException | Error e) {
+      release();
+      throw e;
+    }
+  }
+
+  public void cancel(HarnessRun run) {
+    // A timed-out caller can finish before Codex has shut down its process tree.
+    final CompletableFuture<?> stopped = run.completion().toCompletableFuture();
+    stopping.add(stopped);
+    stopped.whenComplete((result, failure) -> stopping.remove(stopped));
+    run.cancel();
+  }
+
+  public void awaitCancellations() {
+    CompletableFuture.allOf(stopping.toArray(CompletableFuture<?>[]::new))
+        .handle((result, failure) -> null).join();
+  }
+
+  private void acquire() {
+    try {
+      lock.lockInterruptibly();
+      try {
+        while (readers >= settings.loadScheduling().readOnlyParallelism().orElseThrow()) {
+          // Recheck increases even when all current runs are still active.
+          available.await(1, TimeUnit.SECONDS);
+        }
+        readers++;
+      } finally {
+        lock.unlock();
+      }
+    } catch (final InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AgentException("Interrupted waiting for a read-only run.", e);
+    } catch (final IOException | IllegalArgumentException e) {
+      throw new AgentException("Cannot read scheduling settings.", e);
+    }
+  }
+
+  private void release() {
+    lock.lock();
+    try {
+      readers--;
+      available.signal();
+    } finally {
+      lock.unlock();
+    }
+  }
+}

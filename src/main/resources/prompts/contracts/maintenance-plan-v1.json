@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "planned",
+      "operation": "DELETE_FILE",
+      "inspection": "The named file is an obsolete copy.",
+      "effects": "Remove that copy permanently.",
+      "verification": "Confirm this file is absent."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "operation",
+        "inspection",
+        "effects",
+        "verification"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "planned"
+        },
+        "operation": {
+          "enum": [
+            "INSPECT",
+            "CHECKSUM",
+            "DELETE_FILE",
+            "INSTALL_MAVEN"
+          ]
+        },
+        "inspection": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 2000
+        },
+        "effects": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 2000
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 2000
+        }
+      }
+    }
+  ]
+}

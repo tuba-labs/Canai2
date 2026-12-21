@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
@@ -31,9 +32,13 @@ final class TicketHeaders {
   private final Map<TicketId, Cached> cache = new ConcurrentHashMap<>();
 
   TicketMetadata read(Path directory) {
+    return read(files, directory);
+  }
+
+  TicketMetadata read(TicketFiles source, Path directory) {
     return problems.read(directory.resolve("ticket.yml"), () -> {
-      files.requireFile(directory.resolve("description.md"));
-      return load(directory).metadata();
+      source.requireFile(directory.resolve("description.md"));
+      return load(source, directory).metadata();
     });
   }
 
@@ -49,7 +54,7 @@ final class TicketHeaders {
       if (cached != null && cached.stamp().equals(stamp)) {
         return cached.metadata();
       }
-      final Header header = load(directory);
+      final Header header = load(files, directory);
       if (!header.usesDefaults()) {
         cache.put(id, new Cached(stamp, header.metadata()));
       }
@@ -57,9 +62,12 @@ final class TicketHeaders {
     });
   }
 
-  private Header load(Path directory) throws IOException {
+  private Header load(TicketFiles files, Path directory) throws IOException {
     final ObjectNode fields = TicketYaml.read(files, directory.resolve("ticket.yml"),
         ObjectNode.class);
+    if (!fields.has("aiTests")) {
+      fields.put("aiTests", false);
+    }
     final String design = "suggestedDesignEngine";
     final String implementation = "suggestedImplementationEngine";
     final boolean missingDesign = needsDefault(fields.get(design));
@@ -72,6 +80,9 @@ final class TicketHeaders {
       if (missingImplementation) {
         supplyEngine(fields, implementation, settings.suggestedImplementationEngine());
       }
+    }
+    if (!fields.has("skipDesign")) {
+      fields.put("skipDesign", false);
     }
     final TicketMetadata data = TicketYaml.bind(fields, TicketMetadata.class);
     if (!directory.equals(location(data))) {
@@ -97,6 +108,9 @@ final class TicketHeaders {
   }
 
   Path location(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.YOLO) {
+      return files.privateTickets().resolve(ticket.id().value());
+    }
     return ticket.completed()
         .map(date -> locations.archive(ticket.id(), YearMonth.from(date)))
         .orElseGet(() -> locations.active(ticket.id()));

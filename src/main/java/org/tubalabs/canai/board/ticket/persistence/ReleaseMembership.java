@@ -2,12 +2,12 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Predicate;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 
@@ -16,15 +16,19 @@ record ReleaseMembership(TicketBoard board, TicketGitRepoStorage store) {
   List<ReleaseMemberDbo> capture(TicketId release, Predicate<String> included) {
     final List<ReleaseMemberDbo> members = new ArrayList<>();
     for (final TicketId id : board.indexed(board.locations::activeIds)) {
-      store.readConsistently(id, () -> member(release, store.metadata(id), included))
-          .ifPresent(members::add);
+      try {
+        store.readConsistently(id, () -> member(release, store.metadata(id), included))
+            .ifPresent(members::add);
+      } catch (final NoSuchElementException e) {
+        // The ticket was deleted after the scan collected its ID.
+      }
     }
     return List.copyOf(members);
   }
 
   private Optional<ReleaseMemberDbo> member(TicketId release, TicketMetadata ticket,
       Predicate<String> included) {
-    if (ticket.type() != TicketType.IMPLEMENTATION) {
+    if (!ticket.type().implementation()) {
       return Optional.empty();
     }
     final TicketId id = ticket.id();

@@ -21,13 +21,37 @@ and read tokens for cloning and fetching. Git must support `merge-tree --write-t
 with `--merge-base` and the remote must support atomic pushes. Review any local merge,
 revert and implementation prompt overrides when upgrading.
 
-Before design or implementation, Canai checks both remote branches and fetches deployment.
+Before design or implementation, Canai checks both remote branches and fetches testing.
+New tickets start from the fetched testing commit, including tickets that skip design.
 Ready tickets stay in To do when branch settings are missing or the check fails. The board
 and Problems show the cause. After a remote failure, queued work retries once a minute.
 **Check branches** in Problems reruns the check immediately without starting an agent.
 Design runs read-only in the ticket checkout. Implementation uses that same checkout.
 A local Git ref keeps the initial commit fixed across interviews, restarts and corrections.
-The board checkout holds tickets and referenced files. Synchronization leaves its worktree alone.
+The board checkout holds tickets and referenced files. After publishing a merge or revert,
+Canai selects and fast-forwards the configured testing branch in that checkout. A local
+conflict leaves the remote publication intact. Investigations retry synchronization before
+each turn and stop if local changes or divergent history prevent a safe update.
+
+## Investigations
+
+Use **New investigation** before To do to discuss the testing branch. Set the Investigation
+engine in App settings or override it in Board settings. The model button beside **Send**
+lets you change the suggested model and effort for this chat before the first message.
+The board toggle remembers column visibility and counts unseen chat answers in this browser.
+Chat content stays under the Git-ignored `.canai/investigations/` in the board checkout.
+Only the seen answer IDs and visibility preference are kept in browser storage.
+
+The first message uses the **Investigation** template. Codex must support
+`exec resume` and `exec fork` and have access to its saved sessions. Follow-ups resume
+the exact saved thread with the new message, files and testing revisions. The chat shows live
+progress and completed replies over SSE. Closing the page does not cancel the run.
+
+**Create tickets** forks the thread using **Investigation to tickets**. Review and edit
+the suggestions, include dependencies and confirm the selection. Each To do ticket starts
+with Ready off and owns copies of its selected attachments. Archiving a chat lets you reopen
+it later. Trashing it removes Canai's transcript, uploads and run logs. Created tickets
+and the provider's own retained history have separate lifecycles.
 
 The UI demo includes a missing deployment branch on **UI Demo**, unavailable credentials on
 **UI Demo - Access denied**, and unset branches on **UI Demo - Setup**. Set the first board
@@ -37,6 +61,11 @@ to `test` and `deploy` and check the saved branches to see a successful check.
    head, and prepares an isolated Git merge. Each merge or retry gets a read-only origin
    for that testing revision. Codex fetches it, reviews the merge and resolves conflicts.
    Questions go to **Needs input**. Canai can commit a resolution left in the checkout.
+   If a build fix requires editing files outside Git's conflict list, the merge reports
+   **Build conflict**. Before the first publication, **Rework on latest testing branch**
+   brings the latest testing commit into the ticket branch for implementation. Canai keeps
+   the original work and pins the new input across retries. A new merge still needs the
+   same verification before publication. **Retry** repeats the current step.
 2. Canai checks the history, the expected file tree outside conflicting paths and the
    actual remote revision. Only a confirmed push moves a ticket to **Manual test**.
    If a goal fails, choose **Send back to Codex** to correct the ticket and retest or
@@ -51,6 +80,13 @@ to `test` and `deploy` and check the saved branches to see a successful check.
    creates `tagName` and `tagName-source` together and archives the included tickets.
    Later testing commits stay for the next release. **Abandon release** leaves both branches
    in place. Only one candidate can be open at a time. Production is outside this board.
+
+## Unattended Codex approvals
+
+Use a Codex CLI that lists `--approve-for-me` in `codex exec --help`. Canai uses it for
+workspace-write runs. Commands outside the sandbox need approval from the automatic
+reviewer, which can deny them. Read-only runs keep `--sandbox read-only`. These options
+apply per invocation and leave the user's Codex settings unchanged.
 
 ## Agent time on tickets
 
@@ -421,7 +457,7 @@ editor calls use their own receipts.
 
 Adapt `CodeGit`, `ImplementationVerification`, `TicketMergeWork`,
 `MergeResolutionAgent` and `LifecycleHooks` to the worker steps. Start each new ticket branch
-from the board's deployment revision. Record that revision and verify the ticket changes
+from the board's testing revision. Record that revision and verify the ticket changes
 before publishing the reviewed commit. Codex owns the merge onto the
 current testing branch, including conflict resolution. Give it the
 expected revisions and worktree. Verify the reported paths and resulting Git ancestry

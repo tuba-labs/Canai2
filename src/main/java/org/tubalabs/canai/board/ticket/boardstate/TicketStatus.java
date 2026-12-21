@@ -60,7 +60,13 @@ public abstract sealed class TicketStatus {
     }
 
     public static final class Substates {
+      public final Step YOLO_PLAN = new Step("YOLO_PLAN");
+      public final Step YOLO_EXECUTE = new Step("YOLO_EXECUTE");
+      public final Step MAINTENANCE_PLAN = new Step("MAINTENANCE_PLAN");
+      public final Step MAINTENANCE_EXECUTE = new Step("MAINTENANCE_EXECUTE");
+      public final Step MAINTENANCE_VERIFY = new Step("MAINTENANCE_VERIFY");
       public final Step DESIGNING = new Step("DESIGNING");
+      public final Step MICRO_IMPLEMENTATION = new Step("MICRO_IMPLEMENTATION");
       public final Step IMPLEMENTING = new Step("IMPLEMENTING");
       public final Step MERGING = new Step("MERGING");
       public final Step REVERTING = new Step("REVERTING");

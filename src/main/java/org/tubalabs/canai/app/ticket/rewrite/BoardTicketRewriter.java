@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.ticket.rewrite;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -19,6 +20,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -32,39 +34,42 @@ public class BoardTicketRewriter {
   private final TicketHarnessRunner runner;
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketRewriteDraft draft,
-      TicketRewriteInput input) throws IOException {
+      TicketRewriteInput input, Consumer<HarnessProgress> updates) throws IOException {
     final TicketPromptResponseService responses = tickets.forBoard(board).promptResponses();
     final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.TICKET_REWRITE,
         input.prompt(draft.candidate(), List.of(), false));
     final TicketPromptRequestDbo request = draft.begin(prompt, input.ticket().designEngine());
     return (PromptReply.Rewrite) runner.run(board, prompt, request, Access.READ_ONLY,
-        response -> draft.finish(response).ifPresent(responses::record));
+        response -> draft.finish(responses.priced(request.requestedEngine(), response))
+            .ifPresent(responses::record), updates);
   }
 
   public PromptReply.Rewrite suggest(BoardBaseDbo board, TicketId id, long version,
-      String childrenRevision, TicketRewriteInput input) throws IOException {
+      String childrenRevision, TicketRewriteInput input, Consumer<HarnessProgress> updates)
+      throws IOException {
     final BoardPromptService service = prompts.forBoard(board);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final Exchange exchange = store.readConsistently(id, () -> {
       final TicketMetadata metadata = store.metadata(id);
-      if (metadata.status() != TicketStatus.TODO || metadata.version() != version
+      if (store.batches().pending(id).isPresent()
+          || metadata.status() != TicketStatus.TODO || metadata.version() != version
           || !store.children(id).revision().equals(childrenRevision)) {
         throw new TicketOptimisticLockingException(
             "Reopen the ticket to rewrite the latest draft.");
       }
       final List<String> paths = store.attachments()
-          .repositoryPaths(id, input.retained()::contains);
+          .repositoryPaths(id, input.retained()::contains).stream()
+          .map(path -> store.checkout().resolve(path).toString()).toList();
       if (paths.size() != input.retained().size()) {
         throw new TicketOptimisticLockingException("Reopen the ticket to review its attachments.");
       }
       final RenderedPrompt prompt = service.render(PromptType.TICKET_REWRITE,
           input.prompt(id, paths, true));
       return new Exchange(prompt, store.prompts().create(id, prompt.type(),
-          input.ticket().designEngine(), prompt.text(), Optional.empty()));
+          input.ticket().designEngine(), prompt.text(), prompt.contextRevision()));
     });
     return (PromptReply.Rewrite) runner.run(board, exchange.prompt(), exchange.request(),
-        Access.READ_ONLY,
-        store.promptResponses()::record);
+        Access.READ_ONLY, store.promptResponses()::record, updates);
   }
 
   private record Exchange(RenderedPrompt prompt, TicketPromptRequestDbo request) {

@@ -6,7 +6,10 @@
 <main class="settings-page">
   <div class="board-heading">
     <h1>App settings</h1>
-    <a class="secondary-action" th:href="@{/settings/prompts}">Prompt templates</a>
+    <div class="board-actions">
+      <a class="secondary-action" th:href="@{/settings/notifications}">Notifications</a>
+      <a class="secondary-action" th:href="@{/settings/prompts}">Prompt templates</a>
+    </div>
   </div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
@@ -18,6 +21,42 @@
       <a id="development-tools-tab" href="#development-tools">Development tools</a>
     </nav>
     <section class="settings-pane" id="board-defaults" aria-labelledby="board-defaults-tab">
+      <form id="work-settings" method="post" th:action="@{/settings/work}" data-refresh-status
+            class="settings-group" aria-labelledby="scheduling-title">
+        <h2 id="scheduling-title">Scheduling</h2>
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <p class="board-form-error" role="alert" th:if="${workError}" th:text="${workError}"></p>
+        <div class="settings-row">
+          <span class="settings-label">New ticket work</span>
+          <div>
+            <div class="work-actions">
+              <button class="secondary-action" type="submit" name="paused"
+                      th:value="${!workSettings.paused}" id="work-toggle"
+                      aria-describedby="work-help"
+                      th:text="${workSettings.paused ? 'Resume work' : 'Do not accept work'}"></button>
+              <label class="settings-toggle">
+                <input type="checkbox" name="enableOnStart" th:checked="${workSettings.enableOnStart}">
+                Enable work again on start
+              </label>
+            </div>
+            <p class="settings-note" id="work-help">
+              Applies immediately across all boards. Running tickets can finish.
+            </p>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label class="settings-label" for="work-reason">Reason</label>
+          <div class="work-actions">
+            <div class="settings-control">
+              <input type="text" id="work-reason" name="reason" maxlength="250"
+                     th:value="${workSettings.reason}" aria-describedby="work-reason-help">
+              <p class="settings-note" id="work-reason-help">Optional. Shown on every board while paused.</p>
+            </div>
+            <button id="work-update" class="secondary-action" name="paused" value="true"
+                    type="submit" th:hidden="${!workSettings.paused}">Update pause</button>
+          </div>
+        </div>
+      </form>
       <div th:replace="~{fragments/board-settings :: editor(@{/settings/board-defaults}, null, false)}">
       </div>
     </section>
@@ -59,6 +98,61 @@
           <button class="primary-action" type="submit">Save settings</button>
         </div>
       </form>
+      <p class="board-form-error" role="alert" th:if="${pricingError != null}"
+         th:text="${pricingError}"></p>
+      <form class="settings-editor" id="model-pricing" method="post"
+            th:unless="${#lists.isEmpty(pricingOptions)}" th:action="@{/settings/pricing}"
+            th:attr="data-suggest=@{/settings/pricing/suggest}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <section class="settings-group" aria-labelledby="pricing-title">
+          <h2 id="pricing-title">Model pricing</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="pricing-harness">Harness</label>
+            <div class="settings-control">
+              <select id="pricing-harness" name="harness">
+                <option th:each="item : ${harnesses}" th:value="${item.id()}"
+                        th:text="${item.name()}"></option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="pricing-model">Model</label>
+            <div class="settings-control">
+              <select id="pricing-model" name="model" aria-describedby="pricing-help">
+                <option th:each="item : ${pricingOptions}" th:value="${item.model}"
+                        th:text="${item.model.isEmpty() ? 'Tool default' : item.model}"
+                        th:attr="data-harness=${item.harness},data-input=${item.input},
+                                 data-cached=${item.cached},data-output=${item.output}"></option>
+              </select>
+              <p id="pricing-help" class="settings-note">
+                USD per million tokens, across all reasoning efforts. Ticket estimates use
+                current rates. Subscription allowances and credit pricing may differ.
+              </p>
+            </div>
+          </div>
+          <div class="settings-row" th:each="field : ${ {'input', 'cached', 'output'} }">
+            <label class="settings-label" th:for="|pricing-${field}|"
+                   th:text="${field == 'input' ? 'Uncached input' : (field == 'cached' ? 'Cached input' : 'Output')}"></label>
+            <div class="settings-control">
+              <input th:id="|pricing-${field}|" th:name="${field}" inputmode="decimal"
+                     required maxlength="100" placeholder="Unpriced" aria-describedby="pricing-help">
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-control pricing-preview">
+              <button type="button" class="secondary-action">Suggest rates with AI</button>
+              <p class="settings-note">Uses the connected subscription and available model names.
+                Review suggested rates before saving.</p>
+              <progress hidden max="100" aria-label="Rate lookup"></progress>
+              <p class="settings-note" role="status"></p>
+              <a class="settings-note" hidden target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit">Save pricing</button>
+        </div>
+      </form>
     </section>
     <section class="settings-pane runtime-pane" id="runtime" aria-labelledby="runtime-tab">
       <dl class="settings-row">
@@ -71,6 +165,38 @@
           <a class="settings-note" th:href="@{/setup}">Startup checks</a>
         </dd>
       </dl>
+      <section class="settings-group" aria-labelledby="log-locations-title">
+        <h2 id="log-locations-title">Log locations</h2>
+        <dl class="settings-row">
+          <dt class="settings-label">Canai logs</dt>
+          <dd class="runtime-value">
+            <code class="runtime-path" th:if="${consoleLogDirectory != null}"
+                  th:text="${consoleLogDirectory}"></code>
+            <p class="settings-note" th:if="${consoleLogDirectory != null}">
+              The launcher saves console output in <code>app.log</code> and errors in
+              <code>app-errors.log</code>.
+            </p>
+            <code class="runtime-path" th:if="${applicationLogFile != null}"
+                  th:text="${applicationLogFile}"></code>
+            <th:block th:if="${consoleLogDirectory == null and applicationLogFile == null}">
+              <span class="runtime-path">Console</span>
+              <p class="settings-note">
+                Check the terminal or launcher that started Canai for redirected output.
+              </p>
+            </th:block>
+          </dd>
+        </dl>
+        <dl class="settings-row">
+          <dt class="settings-label">Harness run logs</dt>
+          <dd class="runtime-value">
+            <code class="runtime-path" th:text="${harnessRunDirectory}"></code>
+            <p class="settings-note">
+              For ticket runs, open the board ID, ticket ID and run ID folders in order.
+              Codex writes <code>stdout.jsonl</code> and <code>stderr.log</code> there.
+            </p>
+          </dd>
+        </dl>
+      </section>
     </section>
     <section th:replace="~{fragments/development-tools :: inventory}"></section>
   </div>
@@ -78,5 +204,6 @@
 <script type="module" th:src="@{/settings-tabs.js}"></script>
 <script type="module" th:src="@{/tools-filter.js}"></script>
 <script type="module" th:src="@{/board-settings.js}"></script>
+<script type="module" th:src="@{/model-pricing.js}"></script>
 </body>
 </html>

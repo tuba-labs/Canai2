@@ -3,16 +3,20 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardReadiness.Source;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
@@ -21,29 +25,76 @@ class BoardTicketWorkflow {
   private static final Substates STEPS = TicketStatus.RUNNING.substate();
 
   private final BoardBaseService boards;
+  private final TicketMaintenance maintenance;
+  private final TicketYolo yolo;
   private final TicketDesign design;
   private final TicketImplementation implementation;
+  private final TicketMicroImplementation microImplementation;
   private final BoardTicketCancellation cancellation;
   private final TicketIntegration integration;
   private final ReleasePreparation preparation;
-  private final BoardReadiness readiness;
   private final TicketWorkspace workspaces;
+  private final DependencyGate dependencies;
+  private final TicketRepairWorker repairs;
+  private final TicketStepAttempts attempts;
+
+  Optional<TicketLeaseDbo> claim(TicketWorkCandidate candidate, UUID instance) {
+    synchronized (candidate.store().dependencies()) {
+      if (!candidate.repair()
+          && !dependencies.snapshot(candidate.board(), candidate.store())
+          .check(candidate.ticket()).allowed()) {
+        return Optional.empty();
+      }
+      return candidate.store().releases().claim(candidate.ticket(), instance, candidate.cutoff());
+    }
+  }
+
+  void recover(TicketExecution execution, TicketMetadata expected) throws IOException {
+    final Optional<Result> result = attempts.recover(execution);
+    if (result.isEmpty()) {
+      return;
+    }
+    if (expected.type() == TicketType.YOLO) {
+      yolo.finish(execution, result.orElseThrow());
+      return;
+    }
+    run(new TicketExecution(execution.board(), execution.store(), execution.lease(),
+        execution.service(), result), expected);
+  }
 
   void run(TicketExecution execution, TicketMetadata expected) throws IOException {
     TicketExecution.checkInterrupted();
-    final boolean coding = TicketWorkEligibility.needsWorkspace(expected);
-    final Optional<Source> source = coding ? readiness.refresh(execution.board()) : Optional.empty();
-    if (coding && source.isEmpty()) {
+    if (execution.ticket().version() != expected.version() || repairs.process(execution)) {
       return;
     }
-    TicketExecution.checkInterrupted();
-    final Optional<TicketDbo> claimed = execution.owned(() -> begin(execution, expected));
-    if (claimed.isEmpty()) {
-      return;
-    }
-    final TicketDbo ticket = claimed.orElseThrow();
     final Path board = boards.checkoutDirectory(execution.board());
-    if (ticket.ticketSubState().filter(step -> step == STEPS.CANCELING).isPresent()) {
+    final TicketDbo ticket;
+    final Optional<Checkout> checkout;
+    synchronized (execution.store().dependencies()) {
+      final DependencyGate.Snapshot snapshot =
+          dependencies.snapshot(execution.board(), execution.store());
+      if (!snapshot.check(expected).allowed()) {
+        return;
+      }
+      final boolean coding = TicketWorkEligibility.needsWorkspace(expected);
+      final Optional<Source> source = coding ? snapshot.source() : Optional.empty();
+      if (coding && source.isEmpty()) {
+        return;
+      }
+      TicketExecution.checkInterrupted();
+      final Optional<TicketDbo> claimed = execution.owned(() -> begin(execution, expected));
+      if (claimed.isEmpty()) {
+        return;
+      }
+      ticket = claimed.orElseThrow();
+      checkout = coding ? workspaces.open(execution, board, ticket, source.orElseThrow(),
+          expected.status() == TicketStatus.TODO) : Optional.empty();
+    }
+    if (ticket.type() == TicketType.YOLO) {
+      yolo.run(execution, ticket);
+    } else if (ticket.maintenance().isPresent()) {
+      maintenance.run(execution, board, ticket);
+    } else if (ticket.ticketSubState().filter(step -> step == STEPS.CANCELING).isPresent()) {
       cancellation.process(execution, board);
     } else if (ticket.ticketSubState().filter(step -> step == STEPS.PREPARING_RELEASE
         || step == STEPS.RELEASING || step == STEPS.ARCHIVING).isPresent()) {
@@ -51,18 +102,22 @@ class BoardTicketWorkflow {
     } else if (ticket.ticketSubState().filter(step -> step == STEPS.MERGING
         || step == STEPS.REVERTING).isPresent()) {
       integration.run(execution, board);
-    } else if (source.isPresent()) {
-      final Optional<Checkout> checkout = workspaces.open(execution, board, ticket,
-          source.orElseThrow(), expected.status() == TicketStatus.TODO);
-      if (checkout.isEmpty()) {
+    } else if (checkout.isPresent()) {
+      if (ticket.ticketSubState().orElseThrow() == STEPS.DESIGNING) {
+        design.run(execution, board, ticket, checkout.orElseThrow());
         return;
       }
-      if (ticket.ticketSubState().orElseThrow() == STEPS.DESIGNING
-          && !design.run(execution, board, ticket, checkout.orElseThrow())) {
+      if (ticket.ticketSubState().orElseThrow() == STEPS.MICRO_IMPLEMENTATION) {
+        final Optional<MicroMerge> micro =
+            microImplementation.run(execution, board, checkout.orElseThrow());
+        if (micro.isPresent()) {
+          integration.run(execution, board, micro);
+        }
         return;
       }
       implementation.run(execution, board, checkout.orElseThrow());
-      if (execution.ticket().ticketSubState().filter(step -> step == STEPS.MERGING).isPresent()) {
+      if (execution.ticket().ready() && execution.ticket().ticketSubState()
+          .filter(step -> step == STEPS.MERGING).isPresent()) {
         integration.run(execution, board);
       }
     }
@@ -75,12 +130,20 @@ class BoardTicketWorkflow {
     }
     if (ticket.status() == TicketStatus.TODO) {
       return Optional.of(execution.store().tickets().saveTicket(ticket.toBuilder()
-          .status(TicketStatus.RUNNING).ticketSubState(Optional.of(STEPS.DESIGNING))
+          .status(TicketStatus.RUNNING)
+          .ticketSubState(Optional.of(TicketWorkEligibility.initialStep(expected)))
           .ready(false).build()));
     }
-    execution.store().input().current(ticket.id()).filter(TicketInputDbo::readyToResume)
-        .ifPresent(round -> execution.store().input().resume(ticket.id(), ticket.version(),
-            round.id()));
+    final Optional<TicketInputDbo> input = execution.store().input().current(ticket.id())
+        .filter(TicketInputDbo::readyToResume);
+    if (input.isPresent()) {
+      execution.store().input().resume(ticket.id(), ticket.version(), input.orElseThrow().id());
+    }
+    final boolean integration = ticket.ticketSubState()
+        .filter(step -> step == STEPS.MERGING || step == STEPS.REVERTING).isPresent();
+    if (integration || (input.isEmpty() && ticket.ready())) {
+      execution.store().timeLog().record(execution.ticket(), Phase.WORKING);
+    }
     return Optional.of(execution.ticket());
   }
 }

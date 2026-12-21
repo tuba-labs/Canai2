@@ -1,0 +1,65 @@
+package org.tubalabs.canai.app.metrics;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.NavigableMap;
+import java.util.TreeMap;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.ai.HarnessActivity;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager;
+import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
+
+@Service
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+public final class MetricsService {
+  static final int INTERVAL_SECONDS = 5;
+  private static final Duration RETENTION = Duration.ofHours(6);
+  private static final long LIMIT = RETENTION.toSeconds() / INTERVAL_SECONDS;
+
+  private final MachineProbe machine;
+  private final HarnessActivity activity;
+  private final ResourceLeaseManager leases;
+  private final Clock clock;
+  private final NavigableMap<Long, MetricSample> history = new TreeMap<>();
+
+  @Autowired
+  MetricsService(MachineProbe machine, HarnessActivity activity, ResourceLeaseManager leases) {
+    this(machine, activity, leases, Clock.systemUTC());
+  }
+
+  void sample() {
+    final MachineUsage usage = machine.read();
+    final Occupancy occupancy = leases.occupancy();
+    final long now = clock.millis();
+    append(new MetricSample(now, usage, activity.lastMinute(now), activity.running(), occupancy));
+  }
+
+  private synchronized void append(MetricSample sample) {
+    expire(sample.timestamp());
+    history.put(sample.timestamp(), sample);
+    if (history.size() > LIMIT) {
+      history.pollFirstEntry();
+    }
+  }
+
+  /** Send only new samples while the caller's last timestamp still belongs to this history. */
+  public synchronized Snapshot snapshot(long after) {
+    final long now = clock.millis();
+    expire(now);
+    final NavigableMap<Long, MetricSample> updates = history.containsKey(after)
+        ? history.tailMap(after, false) : history;
+    return new Snapshot(now, history.size(), List.copyOf(updates.values()));
+  }
+
+  private void expire(long now) {
+    history.headMap(now - RETENTION.toMillis(), true).clear();
+    history.tailMap(now, false).clear();
+  }
+
+  public record Snapshot(long now, int size, List<MetricSample> samples) {
+  }
+}

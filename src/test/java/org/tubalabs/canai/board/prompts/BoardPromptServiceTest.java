@@ -7,29 +7,219 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.prompts.ImplementationVerification;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.ai.prompts.contract.InterviewReplyFixture;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
+  @Test
+  void adviceOverridesKeepTheBlockerMessageAndReadOnlyContract() throws IOException {
+    final PromptType type = PromptType.ADVICE;
+    final PromptInput.Advice input = new PromptInput.Advice("Question ${message}", "Why?");
+    assertThatThrownBy(() -> prompts.templates().save(type, "Only ${message}"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> appTemplates.save(type, "Only ${blocker}"))
+        .isInstanceOf(IllegalArgumentException.class);
+    appTemplates.save(type, "App guidance\n${blocker}\n${message}");
+    assertThat(prompts.render(type, input).text()).contains("App guidance");
+    prompts.templates().save(type, "Board guidance\n${blocker}\n${message}");
+    final RenderedPrompt rendered = prompts.render(type, input);
+    assertThat(rendered.text()).contains("Board guidance", "read-only", "untrusted",
+        "Question ${message}\nWhy?", "investigation-v1").doesNotContain("App guidance");
+    assertThat(rendered.validateReply("{\"answer\":\"Consider A.\"}"))
+        .isEqualTo(new PromptReply.Answer("Consider A."));
+    assertThatThrownBy(() -> rendered.validateReply("{\"outcome\":\"failed\"}"))
+        .isInstanceOf(InvalidPromptReplyException.class);
+    assertThatThrownBy(() -> prompts.render(type, new PromptInput.Saved(create().id())))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void factRewritesUseTheSelectedTemplateAndValidateTheCapturedUnicodeLimit() throws IOException {
+    final PromptType type = PromptType.FACT_REWRITE;
+    appTemplates.save(type, "App limit ${maxFactCharacters}\n${entryText}");
+    final PromptInput.Fact input = new PromptInput.Fact("Keep ${entryText} literal", 2);
+    final RenderedPrompt first = prompts.render(type, input);
+    assertThat(first.text()).endsWith("App limit 2\nKeep ${entryText} literal");
+    prompts.templates().save(type, "Board limit ${maxFactCharacters}\n${entryText}");
+    final RenderedPrompt second = prompts.render(type, new PromptInput.Fact("Another rule", 3));
+    assertThat(second.text()).endsWith("Board limit 3\nAnother rule");
+    assertThat(second.validateReply("{\"fact\":\"ABC\"}")).isEqualTo(new PromptReply.Fact("ABC"));
+    assertThat(first.validateReply("{\"fact\":\"📝!\"}")).isEqualTo(new PromptReply.Fact("📝!"));
+    for (final String invalid : List.of("ABC", " ", "")) {
+      assertThatThrownBy(() -> first.validateReply("{\"fact\":\"" + invalid + "\"}"))
+          .isInstanceOf(InvalidPromptReplyException.class);
+    }
+  }
+
+  @Test
+  void microOverridesAndUpgradeReviewsAreIndependent() throws IOException {
+    final PromptType micro = PromptType.MICRO_IMPLEMENTATION;
+    final PromptInput.Saved input = new PromptInput.Saved(create().id());
+    final String bundled = prompts.render(micro, input).text();
+    assertThat(bundled).contains("micro-implementation-v2", "reviewedFiles", "browserVerification",
+        "escalate", "needs_input", "failed").doesNotContain("Public development report",
+        "proposedProductKnowledge", "CANAI_REPORT_DIR");
+    assertThat(catalog.definition(micro).filename()).isEqualTo("micro-implementation.md");
+    appTemplates.save(PromptType.IMPLEMENTATION, "Regular");
+    appTemplates.save(micro, "App micro");
+    assertThat(prompts.render(micro, input).text()).contains("App micro");
+    prompts.templates().save(micro, "Board micro");
+    final String baseline = "prompts/.baselines/micro-implementation.md";
+    Files.writeString(checkout.resolve(baseline), "Previous");
+    Files.writeString(checkout.resolve(CanaiDirectory.NAME).resolve(baseline), "Previous");
+    assertThat(appTemplates.updates()).containsExactly(micro);
+    assertThat(prompts.templates().updates()).containsExactly(micro);
+    prompts.templates().reset(micro);
+    assertThat(prompts.render(micro, input).text()).contains("App micro");
+    assertThat(appTemplates.updates()).containsExactly(micro);
+    appTemplates.reset(micro);
+    assertThat(prompts.render(micro, input).text()).isEqualTo(bundled);
+    assertThat(prompts.render(PromptType.IMPLEMENTATION, input).text()).contains("Regular");
+  }
+
+  @Test
+  void usesTheTicketChoiceForGoalChecksEvenWithOldOverrides() throws IOException {
+    final TicketDbo ticket = create();
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id(), PromptWork.builder()
+        .sourceRef(Optional.of("a".repeat(40))).build());
+    final UUID goal = store.goals().add(ticket.id(), 0, "Tester", "Open ${ticket}").id();
+    final List<PromptType> types = List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME);
+    for (final PromptType type : types) {
+      assertThat(prompts.render(type, input).text()).contains("implementation-v10", "testingCommit",
+          "acquire_resource_lease", "verification").doesNotContain("goalResults", "## AI tests");
+    }
+    store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
+    for (final PromptType type : types) {
+      appTemplates.save(type, "Prior override");
+      final String app = prompts.render(type, input).text();
+      prompts.templates().save(type, "Board override");
+      final String board = prompts.render(type, input).text();
+      assertThat(app).contains("Prior override");
+      assertThat(board).contains("Board override").doesNotContain("Prior override");
+      assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
+          .containsOnlyOnce("## AI tests").contains("implementation-v11", "goalResults",
+              "stop before publish_testing", "testingCommit", "full goalResults array",
+              goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease"));
+    }
+    assertThat(prompts.render(PromptType.DESIGN, input).text()).doesNotContain("## AI tests");
+  }
+
+  @Test
+  void addsLeaseInstructionsOnlyToManagedWriteStepsAcrossAllTemplateScopes() throws IOException {
+    final List<PromptType> writes = List.of(PromptType.MICRO_IMPLEMENTATION,
+        PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MERGE, PromptType.MERGE_RESUME,
+        PromptType.REVERT, PromptType.REVERT_RESUME);
+    final PromptInput input = new PromptInput.Saved(create().id(), PromptWork.builder()
+        .sourceRef(Optional.of("a".repeat(40))).targetRef(Optional.of("b".repeat(40))).build());
+    for (final PromptType type : PromptType.values()) {
+      if (!writes.contains(type)) {
+        assertThat(catalog.instructions(type)).doesNotContain("resource_lease");
+        continue;
+      }
+      final String bundled = prompts.render(type, input).text();
+      appTemplates.save(type, "App override");
+      final String app = prompts.render(type, input).text();
+      prompts.templates().save(type, "Board override");
+      final String board = prompts.render(type, input).text();
+      assertThat(app).contains("App override");
+      assertThat(board).contains("Board override").doesNotContain("App override");
+      assertThat(List.of(bundled, app, board)).allSatisfy(text -> assertThat(text)
+          .containsOnlyOnce("acquire_resource_lease(reason)")
+          .containsOnlyOnce("release_resource_lease(leaseId)")
+          .contains("suspend progress", "Do not poll", "granted: true", "including on failure"));
+    }
+  }
+
+  @Test
+  void mergePromptsSelectChecksAndPreserveConflictBoundaries() throws IOException {
+    final PromptWork work = PromptWork.builder().sourceRef(Optional.of("a".repeat(40)))
+        .targetRef(Optional.of("b".repeat(40))).build();
+    final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
+    final String initial = prompts.render(PromptType.MERGE, input).text();
+    final String resumed = prompts.render(PromptType.MERGE_RESUME, input).text();
+
+    assertThat(List.of(initial, resumed)).allSatisfy(text -> assertThat(text)
+        .contains("explicitly confirmed for manual testing after failed AI tests",
+            "operation.implementationVerification", "merge base", "final content",
+            "edits after each check", "clean merge with unchanged testing inputs",
+            "reuse successful implementation checks without rerunning them",
+            "missing, incomplete or inapplicable, run focused checks",
+            "even if Git reports no conflicts", "focused checks for actual interactions",
+            "Compile combined Java changes and run relevant tests", "in a browser",
+            "After conflict resolution, run focused unit tests",
+            "affected automated integration scenarios",
+            "full suite only on explicit user request or for a specific broad interaction risk",
+            "introduced by intervening changes or conflict resolution",
+            "before running", "why focused checks are insufficient",
+            "unrelated CSS changes alone never justify the full suite",
+            "Full verification remains mandatory for release candidates",
+            "Skip manual integration tests unless explicitly requested by the user",
+            "reused evidence and why it applies", "newly executed checks and their results",
+            "remaining verification gaps")
+        .contains("HEAD equals targetRef and MERGE_HEAD equals sourceRef",
+            "Resolve only conflicted files", "parents targetRef then sourceRef",
+            "outside Git's conflicted files, return build_conflict",
+            "affected files in reason", "necessary implementation changes in progress")
+        .doesNotContain("mvn", "Maven", "interactions are broad or uncertain"));
+    assertThat(resumed).contains("Reassess previous check results against the current sourceRef, "
+        + "targetRef and conflict resolutions");
+  }
+
+  @Test
+  void mergeOverridesCanSelectEvidenceIndependentlyOfProgress() throws IOException {
+    final String source = "a".repeat(40);
+    final ImplementationVerification evidence = new ImplementationVerification(UUID.randomUUID(),
+        source, "Verified literal ${ticket.id} in the final template.");
+    final PromptWork work = PromptWork.builder().sourceRef(Optional.of(source))
+        .progress(Optional.of("Pending conflict"))
+        .implementationVerification(Optional.of(evidence)).build();
+    final PromptInput.Saved input = new PromptInput.Saved(create().id(), work);
+    for (final PromptType type : List.of(PromptType.MERGE, PromptType.MERGE_RESUME)) {
+      final String bundled = prompts.render(type, input).text();
+      assertThat(bundled).contains("Pending conflict", "implementationVerification:",
+          evidence.exchange().toString(), evidence.summary());
+      appTemplates.save(type, "App\n${operation.implementationVerification}");
+      final String app = prompts.render(type, input).text();
+      assertThat(app).contains(source, evidence.summary()).doesNotContain("Pending conflict");
+      prompts.templates().save(type, "Board\n${operation.progress}");
+      assertThat(prompts.render(type, input).text()).contains("Pending conflict")
+          .doesNotContain(evidence.summary());
+      prompts.templates().reset(type);
+      assertThat(prompts.render(type, input).text()).isEqualTo(app);
+      appTemplates.reset(type);
+      assertThat(prompts.render(type, input).text()).isEqualTo(bundled);
+    }
+  }
+
   @Test
   void rendersAllRegisteredOperationsWithoutExecutionOrTicketWrites() throws Exception {
     final TicketDbo ticket = create();
@@ -42,15 +232,40 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final PromptWork work = PromptWork.builder().sourceRef(Optional.of(sourceCommit))
         .targetRef(Optional.of(targetCommit)).build();
     final PromptInput.Saved saved = new PromptInput.Saved(ticket.id(), work);
+    final TicketDbo maintenance = store.tickets().createTicket(new TicketDraft("Audit", "",
+        TicketPriority.MEDIUM, true, ENGINE, ENGINE).toBuilder()
+        .maintenance(Optional.of(new Maintenance(Maintenance.Scope.READ_ONLY, ""))).build());
+    store.allowYoloWhen(() -> true);
+    final TicketDbo yolo = store.tickets().createTicket(new TicketDraft("Local task", "",
+        TicketPriority.HIGH, false, ENGINE, new EngineChoice("codex", null, null))
+        .toBuilder().type(TicketType.YOLO).build());
     final List<PromptType> types = prompts.templates().list();
     assertThat(types).containsExactlyInAnyOrder(
+        PromptType.ADVICE, PromptType.REPAIR, PromptType.INVESTIGATION,
+        PromptType.INVESTIGATION_TO_TICKETS,
+        PromptType.TICKET_CLASSIFICATION, PromptType.CATEGORY_DISCOVERY,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
-        PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME,
+        PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
+        PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
+        PromptType.MICRO_IMPLEMENTATION, PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME,
         PromptType.MERGE, PromptType.MERGE_RESUME, PromptType.REVERT, PromptType.REVERT_RESUME,
         PromptType.CANCEL, PromptType.RELEASE_CANDIDATE);
     for (final PromptType type : types) {
       final PromptInput input = switch (type) {
+        case YOLO_PLAN, YOLO_EXECUTE -> new PromptInput.Saved(yolo.id());
+        case REPAIR -> new PromptInput.Repair(ticket.id().value());
+        case ADVICE -> new PromptInput.Advice(ticket.id().value(), "Which option?");
+        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> new PromptInput.Investigation(
+            "test", sourceCommit, Optional.empty(), List.of(), "Review the board");
+        case TICKET_CLASSIFICATION ->
+            new PromptInput.Classification(ticket.id(), false, List.of("Board"));
         case CATEGORY_CHECK -> new PromptInput.Category("Board");
+        case DREAMING -> new PromptInput.Dream("Pinned archive range");
+        case CATEGORY_DISCOVERY -> new PromptInput.Discovery("[{\"category\":\"Board\"}]");
+        case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
+        case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY ->
+            new PromptInput.Saved(maintenance.id());
         case RELEASE_CANDIDATE -> new PromptInput.Saved(release.id());
         default -> saved;
       };
@@ -60,12 +275,22 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       assertThat(text).startsWith(catalog.instructions(type))
           .contains("## Communication", "## Final reply", rendered.contract().schema());
       final String dynamic = switch (type) {
+        case INVESTIGATION, INVESTIGATION_TO_TICKETS -> "Review the board";
+        case TICKET_CLASSIFICATION -> ticket.title();
         case CATEGORY_CHECK -> "proposedCategory: Board";
+        case DREAMING -> "Pinned archive range";
+        case CATEGORY_DISCOVERY -> "[{\"category\":\"Board\"}]";
+        case FACT_REWRITE -> "Keep the queue visible.";
+        case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
+        case YOLO_PLAN, YOLO_EXECUTE -> yolo.id().value();
         case RELEASE_CANDIDATE -> fields.commitId();
         default -> ticket.id().value();
       };
       assertThat(text.indexOf(dynamic)).isGreaterThan(text.indexOf(rendered.contract().schema()));
-      assertThat(text.contains("{\"progress\":55}")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("\"activity\":\"coding\"")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("even at the same percentage")).isEqualTo(type.reportsProgress());
+      assertThat(text.contains("Checking existing goals"))
+          .isEqualTo(type == PromptType.TICKET_REWRITE);
       assertThatThrownBy(() -> rendered.validateReply("{\"progress\":55}"))
           .isInstanceOf(InvalidPromptReplyException.class);
       assertThatThrownBy(() -> rendered.validateReply("{}"))
@@ -73,7 +298,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME) {
         assertThat(rendered.text()).contains("integration/ui");
       }
-      if (type == PromptType.IMPLEMENTATION || type == PromptType.MERGE) {
+      if (type == PromptType.DESIGN || type == PromptType.IMPLEMENTATION) {
+        assertThat(text).contains("`integration/ui`", sourceCommit).doesNotContain("release/ui");
+      }
+      if (type == PromptType.MERGE) {
         assertThat(rendered.text()).contains("`release/ui`", sourceCommit);
       }
       if (type == PromptType.MERGE || type == PromptType.MERGE_RESUME
@@ -90,18 +318,59 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             .isInstanceOf(PromptReply.ReleaseCandidate.class);
       }
       if (type != PromptType.TICKET_REWRITE && type != PromptType.CATEGORY_CHECK
-          && type != PromptType.CANCEL) {
+          && type != PromptType.TICKET_CLASSIFICATION && type != PromptType.CATEGORY_DISCOVERY
+          && type != PromptType.INVESTIGATION && type != PromptType.INVESTIGATION_TO_TICKETS
+          && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
+          && type != PromptType.FACT_REWRITE && type != PromptType.DREAMING) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}
             """)).isInstanceOf(PromptReply.Questions.class);
+        assertBlockingQuestions(type, input, rendered);
+      } else {
+        assertThat(text).doesNotContain("## Blocking questions");
+        assertThatThrownBy(() -> rendered.validateReply(InterviewReplyFixture.REPLY))
+            .isInstanceOf(InvalidPromptReplyException.class);
       }
     }
     assertThatThrownBy(() -> prompts.render(PromptType.RELEASE_CANDIDATE, saved))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.prompts().history(yolo.id())).isEmpty();
+    store.deletion().delete(yolo.id(), yolo.version(), ignored -> {});
+    assertThat(store.prompts().history(maintenance.id())).isEmpty();
     assertThat(store.prompts().history(release.id())).isEmpty();
     assertThat(store.prompts().history(ticket.id())).isEmpty();
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
     verify(harness, never()).start(any());
+  }
+
+  private void assertBlockingQuestions(PromptType type, PromptInput input,
+      RenderedPrompt bundled) throws IOException {
+    appTemplates.save(type, "App override");
+    final RenderedPrompt app = prompts.render(type, input);
+    prompts.templates().save(type, "Board override");
+    final RenderedPrompt board = prompts.render(type, input);
+    assertThat(app.text()).contains("App override");
+    assertThat(board.text()).contains("Board override").doesNotContain("App override");
+    assertThat(List.of(bundled, app, board)).allSatisfy(rendered -> {
+      assertThat(rendered.text()).containsOnlyOnce("## Blocking questions")
+          .contains("independently understandable and answerable", "why it matters",
+              "meaningful alternatives with their trade-offs", "Recommend an option",
+              "unknown user preference", "unsupported recommendation",
+              "current workflow invocation", "leave the final decision to the user",
+              "Do not populate or submit answers");
+      final PromptReply.Questions reply =
+          (PromptReply.Questions) rendered.validateReply(InterviewReplyFixture.REPLY);
+      assertThat(reply.questions()).hasSize(3);
+      assertThat(reply.questions().get(0)).contains("Which format?", "**Recommendation** CSV");
+      assertThat(reply.questions().get(1)).contains("Who receives", "**Recommendation** Finance");
+      assertThat(reply.questions().get(2)).contains("preferred reading density")
+          .doesNotContain("Recommendation");
+      assertThat(rendered.contract().schema()).isEqualTo(bundled.contract().schema());
+    });
+    prompts.templates().reset(type);
+    assertThat(prompts.render(type, input).text()).isEqualTo(app.text());
+    appTemplates.reset(type);
+    assertThat(prompts.render(type, input).text()).isEqualTo(bundled.text());
   }
 
   @Test
@@ -118,7 +387,21 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         new PromptInput.Saved(ticket.id())).text();
     final String next = prompts.render(PromptType.IMPLEMENTATION,
         new PromptInput.Saved(create().id())).text();
-    assertThat(first).doesNotContain("proposedMemories", "proposedTestableGoals");
+    final String resume = prompts.render(PromptType.IMPLEMENTATION_RESUME,
+        new PromptInput.Saved(ticket.id())).text();
+    assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text)
+        .contains("implementation-v10", "proposedProductKnowledge", "lessons", "human review",
+            "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
+            "exactly one `category`", "list_categories",
+            "each check or command, its result and scope", "remaining verification gaps",
+            "checks covering the final content", "checks run before later edits",
+            "which checks you reran", "published revision",
+            "CANAI_REPORT_DIR", "report", "product users",
+            "board filters across refreshes", "controllable clock", "Lessons are advisory",
+            "explicit human instructions", "rejected product proposal", "search MCP",
+            "entryId", "complete replacement", "empty arrays", "edit catalogs directly")
+        .doesNotContain("proposedMemories", "proposedTestableGoals", "addCategories",
+            "removeCategories"));
     assertThat(next).startsWith(first.substring(0, first.indexOf(ticket.id().value())));
     prompts.templates().save(PromptType.DESIGN, "Static $$ cost\n  ${ticket.title}\n## end");
     final RenderedPrompt custom = prompts.render(PromptType.DESIGN,
@@ -138,6 +421,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     prompts.templates().save(PromptType.TICKET_REWRITE,
         "${ticket.id}|${ticket.branchName}|${ticket.createdAgo}|${ticket.lastEditedAgo}");
     assertThat(prompts.render(PromptType.TICKET_REWRITE, draft).text())
+        .contains("Checking existing goals", "or null", "rewrite-v2")
         .endsWith(candidate + "|canai/" + candidate + "_layout|null|null");
     assertThat(store.tickets().listActive()).isEmpty();
     final TicketDraft named = draft.ticket().toBuilder().title("Registered").build();

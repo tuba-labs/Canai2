@@ -33,6 +33,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -64,7 +65,7 @@ class GitHubAppTest {
         .andExpect(method(HttpMethod.POST))
         .andExpect(content().json("""
             {"repositories":["board"],"permissions":{"contents":"read"}}
-            """))
+            """, JsonCompareMode.STRICT))
         .andRespond(withStatus(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON)
             .body("{\"token\":\"fixture-app-token\"}"));
 
@@ -95,11 +96,35 @@ class GitHubAppTest {
         .andExpect(method(HttpMethod.POST))
         .andExpect(content().json("""
             {"repositories":["board"],"permissions":{"contents":"write"}}
-            """))
+            """, JsonCompareMode.STRICT))
         .andRespond(withSuccess("{\"token\":\"fixture-publish\"}", MediaType.APPLICATION_JSON));
     final GitHubApp app = new GitHubApp(jwt, builder.build());
     assertThat(app.authorizePublication(REPOSITORY))
         .isEqualTo(new GitHubInstallationToken(321, "fixture-publish"));
+    server.verify();
+  }
+
+  @Test
+  void requestsBothWritesOnlyForThisRepositoryAndExplainsMissingApproval() {
+    final GitHubAppJwt jwt = mock(GitHubAppJwt.class);
+    when(jwt.sign()).thenReturn("fixture-jwt");
+    final RestClient.Builder builder = GitHubApp.configure(RestClient.builder());
+    final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    server.expect(requestTo(INSTALLATION))
+        .andRespond(withSuccess("{\"id\":321}", MediaType.APPLICATION_JSON));
+    server.expect(requestTo("https://api.github.com/app/installations/321/access_tokens"))
+        .andExpect(content().json("""
+            {"repositories":["board"],"permissions":{"contents":"write","workflows":"write"}}
+            """, JsonCompareMode.STRICT))
+        .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+            .body("Permissions requested are not granted. Authorization: Bearer secret"));
+    final GitHubApp app = new GitHubApp(jwt, builder.build());
+    assertThatThrownBy(() -> app.authorizeWorkflowPublication(REPOSITORY))
+        .isInstanceOfSatisfying(GitHubRepositoryAccessException.class,
+            error -> assertThat(error.reason())
+                .isEqualTo(GitHubRepositoryAccessException.Reason.WORKFLOWS))
+        .hasMessageContainingAll("Contents", "Workflows", "approve", "retry")
+        .hasMessageNotContaining("secret");
     server.verify();
   }
 

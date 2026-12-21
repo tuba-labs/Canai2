@@ -1,30 +1,81 @@
 package org.tubalabs.canai.board.ticket.persistence.records;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.tubalabs.canai.board.ticket.TicketDependencyDbo;
+import org.tubalabs.canai.board.ticket.TicketOriginDbo;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
+import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.memory.ConnectedMemoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveryDbo;
+import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
+import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
+import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
+import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 
 /** Immutable formats shared by all board checkouts. Each path starts at the owning record. */
 @Configuration
 public class TicketDocuments {
+  public List<TicketDocument<?>> children() {
+    return List.of(dependencies(), origins(), recoveries(), maintenanceEvents(), releaseMembers(),
+        merges(), checkoutRefreshes(), dependencyReviews(),
+        repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
+        ticketMemories(), ticketGoals(), testResponses(), aiTests(), aiReviews(),
+        knowledgeContexts(), promptRequests(),
+        promptResponses(), ticketActivities(), manualHooks(),
+        diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
+        ticketTimes(), ticketTransitions(), cancellations(), interviewQuestions(),
+        blockerMessages());
+  }
+
+  @Bean
+  public TicketDocument<MaintenanceEventDbo> maintenanceEvents() {
+    return new TicketDocument<>(MaintenanceEventDbo.class, "maintenance", "metadata.yml",
+        Map.of("detail", "detail.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketDependencyDbo> dependencies() {
+    return new TicketDocument<>(TicketDependencyDbo.class, "dependencies");
+  }
+
+  @Bean
+  public TicketDocument<TicketRecoveryDbo> recoveries() {
+    return new TicketDocument<>(TicketRecoveryDbo.class, "recoveries");
+  }
+
+  @Bean
+  public TicketDocument<TicketOriginDbo> origins() {
+    return new TicketDocument<>(TicketOriginDbo.class, "origins");
+  }
+
   @Bean
   public TicketDocument<ReleaseMemberDbo> releaseMembers() {
     return new TicketDocument<>(ReleaseMemberDbo.class, "releaseMembers");
@@ -33,6 +84,28 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketMergeDbo> merges() {
     return new TicketDocument<>(TicketMergeDbo.class, "merges");
+  }
+
+  @Bean
+  public TicketDocument<DependencyReviewDbo> dependencyReviews() {
+    return new TicketDocument<>(DependencyReviewDbo.class, "dependencyReviews", "metadata.yml",
+        Map.of("files", "files.txt", "diff", "diff.txt", "feedback", "feedback.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketRefreshDbo> checkoutRefreshes() {
+    return new TicketDocument<>(TicketRefreshDbo.class, "checkoutRefreshes");
+  }
+
+  @Bean
+  public TicketDocument<TicketRepairDbo> repairs() {
+    return new TicketDocument<>(TicketRepairDbo.class, "repairs", "metadata.yml",
+        Map.of("result", "result.md"));
+  }
+
+  @Bean
+  public TicketDocument<ReportImageDbo> reportImages() {
+    return new TicketDocument<>(ReportImageDbo.class, "reportImages");
   }
 
   @Bean
@@ -57,6 +130,18 @@ public class TicketDocuments {
   }
 
   @Bean
+  public TicketDocument<AiTestDbo> aiTests() {
+    return new TicketDocument<>(AiTestDbo.class, "aiTests", "metadata.yml",
+        Map.of("comment", "comment.md", "testedGoalText", "testedGoalText.md"));
+  }
+
+  @Bean
+  public TicketDocument<AiReviewDbo> aiReviews() {
+    return new TicketDocument<>(AiReviewDbo.class, "aiReviews", "metadata.yml",
+        Map.of("comment", "comment.md"));
+  }
+
+  @Bean
   public TicketDocument<TicketTestableGoalDbo> ticketGoals() {
     return new TicketDocument<>(TicketTestableGoalDbo.class, "testableGoals", "goal.yml",
         Map.of("text", "description.md"));
@@ -69,6 +154,11 @@ public class TicketDocuments {
   }
 
   @Bean
+  public TicketDocument<TicketKnowledgeContextDbo> knowledgeContexts() {
+    return new TicketDocument<>(TicketKnowledgeContextDbo.class, "knowledgeContexts");
+  }
+
+  @Bean
   public TicketDocument<TicketPromptRequestDbo> promptRequests() {
     return new TicketDocument<>(TicketPromptRequestDbo.class, "prompts", "request.yml",
         Map.of("message", "request.txt"));
@@ -78,6 +168,17 @@ public class TicketDocuments {
   public TicketDocument<TicketPromptResponseDbo> promptResponses() {
     return new TicketDocument<>(TicketPromptResponseDbo.class, "prompts", "response.yml",
         Map.of("message", "response.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketPublicationDbo> publications() {
+    return new TicketDocument<>(TicketPublicationDbo.class, "publications", "metadata.yml",
+        Map.of("explanation", "explanation.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketDiagnosticDbo> diagnostics() {
+    return new TicketDocument<>(TicketDiagnosticDbo.class, "prompts", "diagnostic.yml", Map.of());
   }
 
   @Bean
@@ -95,6 +196,21 @@ public class TicketDocuments {
   public TicketDocument<TicketWorkFailureDbo> workFailures() {
     return new TicketDocument<>(TicketWorkFailureDbo.class, "prompts", "work_failure.yml",
         Map.of("explanation", "work_failure.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketActivityDbo> ticketActivities() {
+    return new TicketDocument<>(TicketActivityDbo.class, "activities");
+  }
+
+  @Bean
+  public TicketDocument<ManualHookDbo> manualHooks() {
+    return new TicketDocument<>(ManualHookDbo.class, "manualHooks");
+  }
+
+  @Bean
+  public TicketDocument<TicketTimeDbo> ticketTimes() {
+    return new TicketDocument<>(TicketTimeDbo.class, "timing");
   }
 
   @Bean
@@ -117,5 +233,12 @@ public class TicketDocuments {
   public TicketDocument<TicketInputQuestionDbo> interviewQuestions() {
     return new TicketDocument<>(TicketInputQuestionDbo.class, "questions", "metadata.yml",
         Map.of("question", "question.md", "answer", "answer.md"), Set.of("answer"));
+  }
+
+  @Bean
+  public TicketDocument<BlockerMessageDbo> blockerMessages() {
+    return new TicketDocument<>(BlockerMessageDbo.class, "adviceMessages", "metadata.yml",
+        Map.of("message", "message.md", "prompt", "prompt.txt", "answer", "answer.md",
+            "error", "error.txt"), Set.of("answer", "error"));
   }
 }

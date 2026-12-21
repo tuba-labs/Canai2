@@ -45,5 +45,25 @@ class PromptPlaceholderHelpTest {
         .isEqualTo(PromptYaml.YAML.readTree(output.get("${fullTicket.interviewRounds}")));
     assertThat(PromptYaml.YAML.readTree(output.get("${ticket}")).has("comments")).isFalse();
     assertThat(full.has("comments")).isTrue();
+    assertThat(full.has("memories")).isFalse();
+    for (final String section : List.of("productKnowledge", "lessons", "memories")) {
+      final JsonNode expected = full.required(section.equals("memories")
+          ? "productKnowledge" : section);
+      final String block = output.get("${" + section + "}");
+      assertThat(PromptYaml.YAML.readTree(block).required(section)).isEqualTo(expected);
+      assertThat(expected.at("/references/0/id").asText()).matches("[a-f0-9-]{36}");
+      assertThat(block).doesNotContain("path:", ".canai");
+      assertThat(PromptYaml.YAML.readTree(output.get("${fullTicket." + section + "}")))
+          .isEqualTo(expected);
+      for (final String prefix : List.of("", "fullTicket.")) {
+        final String root = "${" + prefix + section + ".";
+        assertThat(PromptYaml.YAML.readTree(output.get(root + "references}")))
+            .isEqualTo(expected.required("references"));
+        if (!section.equals("lessons")) {
+          assertThat(PromptYaml.YAML.readTree(output.get(root + "facts}")))
+              .isEqualTo(expected.required("facts"));
+        }
+      }
+    }
   }
 }

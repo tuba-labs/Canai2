@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.tubalabs.canai.app.restart.WorkSettingsDbo;
+import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
@@ -25,12 +27,31 @@ class CanaiController {
   private static final String BOARD_DEFAULTS = "board-defaults";
   private static final String HARNESSES = "harnesses";
   private final AppSettingsPage page;
+  private final WorkSettingsService work;
   private final BoardSettingsManager settings;
   private final CodexCliSettingsService codexSettings;
 
   @GetMapping("/settings")
   ModelAndView settings(HttpSession session, Model model) {
     return page.render(session, model, HttpStatus.OK, BOARD_DEFAULTS);
+  }
+
+  @PostMapping("/settings/work")
+  ModelAndView saveWork(@RequestParam(defaultValue = "") String settingsToken,
+      @RequestParam boolean paused, @RequestParam(defaultValue = "false") boolean enableOnStart,
+      @RequestParam(defaultValue = "") String reason, HttpSession session, Model model) {
+    FormToken.require(session, settingsToken, "Reopen App settings.");
+    try {
+      work.save(new WorkSettingsDbo(paused, enableOnStart, reason));
+    } catch (final IllegalArgumentException e) {
+      return page.render(session, model, HttpStatus.BAD_REQUEST, BOARD_DEFAULTS)
+          .addObject("workError", e.getMessage());
+    } catch (final IOException e) {
+      log.error("Could not save ticket scheduling", e);
+      return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, BOARD_DEFAULTS)
+          .addObject("workError", "Could not save ticket scheduling.");
+    }
+    return new ModelAndView("redirect:/settings#board-defaults");
   }
 
   @PostMapping("/settings/board-defaults")

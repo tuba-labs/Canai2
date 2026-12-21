@@ -1,0 +1,141 @@
+package org.tubalabs.canai.board.investigation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
+import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+
+class InvestigationStoreTest {
+  private InvestigationStore store;
+  private InvestigationFiles files;
+
+  @BeforeEach
+  void setup(@TempDir Path checkout) throws IOException {
+    store = new InvestigationStore(checkout);
+    files = new InvestigationFiles(checkout);
+  }
+
+  @Test
+  void expiresUnchangedInvestigationSummaries() throws IOException {
+    final InvestigationDbo item = investigation("Original", 1);
+    store.list(10, Instant.EPOCH);
+    final InvestigationDbo changed = item.toBuilder().title("External edit").build();
+    files.save(files.home(item.id()).resolve("investigation.yml"), changed);
+    assertThat(store.list(10, Instant.ofEpochSecond(9)).getFirst().item()).isEqualTo(item);
+    assertThat(store.list(10, Instant.ofEpochSecond(10)).getFirst().item()).isEqualTo(changed);
+  }
+
+  @Test
+  void ordersByLatestActionButCountsOnlyCompletedChatAnswers() throws IOException {
+    final InvestigationDbo first = investigation("First", 1);
+    final InvestigationDbo second = investigation("Second", 2);
+    final TurnDbo answer = turn(first, 1, Kind.CHAT, Status.COMPLETED, 3);
+    turn(second, 1, Kind.CHAT, Status.COMPLETED, 4);
+    turn(first, 2, Kind.BREAKDOWN, Status.COMPLETED, 5);
+    turn(first, 3, Kind.CHAT, Status.FAILED, 6);
+    turn(first, 4, Kind.CHAT, Status.STOPPED, 7);
+    final InvestigationDbo renamed = first.toBuilder().title("Renamed")
+        .modified(Instant.ofEpochSecond(8)).build();
+    store.save(renamed);
+    final TurnDbo pending = turn(renamed, 5, Kind.CHAT, Status.RUNNING, 9);
+
+    final List<Card> cards = store.list();
+    assertThat(cards).extracting(Card::item).containsExactly(renamed, second);
+    assertThat(cards.getFirst().activity()).isEqualTo(Instant.ofEpochSecond(9));
+    assertThat(cards.getFirst().answers()).containsExactly(answer.id());
+
+    store.save(second.toBuilder().modified(Instant.ofEpochSecond(10)).build());
+    assertThat(store.list().getFirst().item().id()).isEqualTo(second.id());
+    store.exchanges().finish(pending, Status.COMPLETED, Optional.empty(), Optional.empty());
+    assertThat(store.list().getFirst().item()).isEqualTo(renamed);
+  }
+
+  @Test
+  void includesUnansweredAndLegacyEmptyInvestigationsInActivityOrder() throws IOException {
+    final InvestigationDbo answered = investigation("Answered", 1);
+    turn(answered, 1, Kind.CHAT, Status.COMPLETED, 2);
+    final InvestigationDbo waiting = investigation("Waiting", 3);
+    final InvestigationDbo empty = investigation("Empty", 4);
+    turn(waiting, 1, Kind.CHAT, Status.RUNNING, 5);
+
+    assertThat(store.list()).extracting(Card::item).containsExactly(waiting, empty, answered);
+  }
+
+  @Test
+  void usesPublishedTicketTimeWhenAvailable() throws IOException {
+    final InvestigationDbo first = investigation("Planning", 1);
+    final TurnDbo proposals = turn(first, 1, Kind.BREAKDOWN, Status.COMPLETED, 2);
+    final PromotionDbo receipt = new PromotionDbo(proposals.id(), UUID.randomUUID(), 1,
+        new TicketId("CA-261220-ABC234"), true);
+    store.receipts.save(proposals, receipt);
+    assertThat(store.list().getFirst().activity()).isEqualTo(Instant.ofEpochSecond(2));
+    store.receipts.save(proposals, receipt.toBuilder()
+        .publishedAt(Optional.of(Instant.ofEpochSecond(5))).build());
+    store.invalidate(first.id());
+    assertThat(store.list().getFirst().activity()).isEqualTo(Instant.ofEpochSecond(5));
+  }
+
+  @Test
+  void failedUploadLeavesNoInvestigationAndCanBeRetriedWithJustAFile() throws IOException {
+    final InvestigationDbo draft = InvestigationDbo.draft(UUID.randomUUID());
+    final TicketAttachmentUpload broken = new TicketAttachmentUpload("notes", "text/plain",
+        () -> {
+          throw new IOException("Upload interrupted");
+        });
+    assertThatThrownBy(() -> store.start(draft, "", List.of(broken), Optional.empty()))
+        .isInstanceOf(IOException.class).hasMessage("Upload interrupted");
+    assertThat(files.home(draft.id())).doesNotExist();
+    assertThat(store.list()).isEmpty();
+    final TicketAttachmentUpload upload = new TicketAttachmentUpload("notes", "text/plain",
+        InputStream::nullInputStream);
+    store.start(draft, "", List.of(upload), Optional.empty());
+    assertThat(store.read(draft.id()).file(upload.id()).name()).isEqualTo("notes");
+    assertThat(store.list().getFirst().turns()).isOne();
+  }
+
+  @Test
+  void keepsArchiveOrderedByActivity() throws IOException {
+    final InvestigationDbo answered = investigation("Answered", 1);
+    turn(answered, 1, Kind.CHAT, Status.COMPLETED, 2);
+    store.save(answered.toBuilder().archived(true).modified(Instant.ofEpochSecond(3)).build());
+    final InvestigationDbo empty = investigation("Empty", 4);
+    store.save(empty.toBuilder().archived(true).build());
+
+    assertThat(store.list()).extracting(Card::activity)
+        .containsExactly(Instant.ofEpochSecond(4), Instant.ofEpochSecond(3));
+  }
+
+  private InvestigationDbo investigation(String title, long created) throws IOException {
+    final Instant time = Instant.ofEpochSecond(created);
+    final InvestigationDbo item = new InvestigationDbo(UUID.randomUUID(), title, false, time, time);
+    store.save(item);
+    return item;
+  }
+
+  private TurnDbo turn(InvestigationDbo item, int sequence, Kind kind, Status status, long second)
+      throws IOException {
+    final Instant time = Instant.ofEpochSecond(second);
+    final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), sequence, kind, time,
+        Optional.empty());
+    files.save(files.turn(turn).resolve("metadata.yml"), turn);
+    final ExchangeDbo exchange = ExchangeDbo.begin(turn.id(), 1).toBuilder()
+        .started(time).status(status)
+        .completed(status == Status.RUNNING ? Optional.empty() : Optional.of(time)).build();
+    files.save(files.attempt(turn, exchange).resolve("metadata.yml"), exchange);
+    return turn;
+  }
+}

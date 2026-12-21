@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
@@ -24,6 +25,8 @@ final class InputRoundWrites {
     final Path dir = rounds.directory(ticket, round.id());
     try (final TicketWrite write = board.writes().begin(round.ticketId(), ticket)) {
       final long version = board.stageReadiness(write, ticket, false);
+      board.timeLog().stage(write, round.ticketId(), version, round.requestedAt().orElseThrow(),
+          Phase.NEEDS_INPUT);
       final TicketInputDbo requested = round.toBuilder().ticketVersion(version).build();
       rounds.document().stage(write.at(dir), requested, Optional.empty());
       for (final TicketInputQuestionDbo question : questions) {
@@ -41,6 +44,10 @@ final class InputRoundWrites {
     final Path dir = rounds.directory(ticket, round.id());
     try (final TicketWrite write = board.writes().begin(round.ticketId(), ticket)) {
       final long version = board.stageReadiness(write, ticket, round.readyToResume());
+      if (round.state() == TicketInputDbo.State.RESUMED) {
+        board.timeLog().stage(write, round.ticketId(), version, round.resumedAt().orElseThrow(),
+            Phase.WORKING);
+      }
       final TicketInputDbo updatedRound = round.toBuilder().ticketVersion(version).build();
       final TicketWrite.Staged header = write.at(dir);
       rounds.document().stage(header, updatedRound, Optional.of(before.round()));

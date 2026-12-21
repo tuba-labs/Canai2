@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
@@ -23,6 +24,7 @@ final class TicketLocations {
   private final Path active;
   private final Path archive;
   private final Map<TicketId, List<Path>> locations = new ConcurrentHashMap<>();
+  private final Set<TicketId> activeIndex = ConcurrentHashMap.newKeySet();
   private boolean complete;
 
   TicketLocations(TicketFiles files, TicketProblems problems) {
@@ -45,9 +47,11 @@ final class TicketLocations {
 
   void refresh(TicketTransactions transactions) {
     locations.clear();
+    activeIndex.clear();
     problems.clear();
     complete = true;
     scanTickets(active);
+    scanTickets(files.privateTickets());
     for (final Path month : entries(archive)) {
       try {
         parseMonth(month);
@@ -56,7 +60,12 @@ final class TicketLocations {
         problems.invalid(month, "Invalid archive month directory", e);
       }
     }
-    for (final Path pending : entries(transactions.directory())) {
+    inspectPending(transactions.directory());
+    inspectPending(transactions.privateWork());
+  }
+
+  private void inspectPending(Path work) {
+    for (final Path pending : entries(work)) {
       if (!pending.getFileName().toString().equals(".gitignore")) {
         problems.invalid(pending, "Unfinished ticket write. Inspect the staged files.", null);
       }
@@ -78,6 +87,9 @@ final class TicketLocations {
       if (id.isPresent()) {
         final List<Path> paths = locations.computeIfAbsent(id.get(), key -> new ArrayList<>());
         paths.add(dir);
+        if (parent.equals(active) || parent.equals(files.privateTickets())) {
+          activeIndex.add(id.get());
+        }
         if (paths.size() > 1) {
           problems.invalid(dir, "Duplicate ticket ID at " + paths, null);
         }
@@ -97,7 +109,9 @@ final class TicketLocations {
     if (!complete) {
       throw new IOException("Cannot allocate an ID while ticket directories are unreadable.");
     }
-    if (locations.containsKey(id) || files.occupied(active(id))) {
+    if (locations.containsKey(id) || files.occupied(active(id))
+        || files.occupied(files.privateTickets().resolve(id.value()))
+        || files.occupied(files.acceptance(id))) {
       return true;
     }
     // A Git checkout may have introduced a ticket since the last index refresh.
@@ -112,9 +126,19 @@ final class TicketLocations {
 
   void published(TicketId id, Path directory) {
     locations.put(id, List.of(directory));
+    if (directory.getParent().equals(active) || directory.startsWith(files.privateTickets())) {
+      activeIndex.add(id);
+    } else {
+      activeIndex.remove(id);
+    }
   }
 
-  private static YearMonth parseMonth(Path directory) {
+  void deleted(TicketId id) {
+    locations.remove(id);
+    activeIndex.remove(id);
+  }
+
+  static YearMonth parseMonth(Path directory) {
     final String name = directory.getFileName().toString();
     if (!name.matches("[0-9]{4}-[0-9]{2}")) {
       throw new IllegalArgumentException("Expected yyyy-MM.");
@@ -129,7 +153,11 @@ final class TicketLocations {
   }
 
   List<TicketId> activeIds() {
-    return ids(active);
+    return activeIndex.stream().sorted(Comparator.comparing(TicketId::value)).toList();
+  }
+
+  boolean hasArchive() {
+    return !complete || locations.size() > activeIndex.size();
   }
 
   List<TicketId> allIds() {

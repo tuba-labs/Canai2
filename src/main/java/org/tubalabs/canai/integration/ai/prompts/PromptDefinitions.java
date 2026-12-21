@@ -12,13 +12,84 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition advicePrompt() {
+    return new PromptDefinition(PromptType.ADVICE, ReplyKind.INVESTIGATION);
+  }
+
+  @Bean
+  PromptDefinition repairPrompt() {
+    return new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR);
+  }
+
+  @Bean
+  PromptDefinition dreamingPrompt() {
+    return new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING);
+  }
+
+  @Bean
+  PromptDefinition factRewritePrompt() {
+    return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
+  }
+
+  @Bean
+  PromptDefinition investigationPrompt() {
+    return new PromptDefinition(PromptType.INVESTIGATION, ReplyKind.INVESTIGATION);
+  }
+
+  @Bean
+  PromptDefinition investigationTicketsPrompt() {
+    return new PromptDefinition(PromptType.INVESTIGATION_TO_TICKETS,
+        ReplyKind.INVESTIGATION_TO_TICKETS);
+  }
+
+  @Bean
+  PromptDefinition categoryDiscoveryPrompt() {
+    return new PromptDefinition(PromptType.CATEGORY_DISCOVERY, ReplyKind.CATEGORY_DISCOVERY);
+  }
+
+  @Bean
   PromptDefinition categoryCheckPrompt() {
     return new PromptDefinition(PromptType.CATEGORY_CHECK, ReplyKind.CATEGORY);
   }
 
   @Bean
+  PromptDefinition ticketClassificationPrompt() {
+    return new PromptDefinition(PromptType.TICKET_CLASSIFICATION, ReplyKind.CLASSIFICATION);
+  }
+
+  @Bean
+  PromptDefinition yoloPlanPrompt() {
+    return new PromptDefinition(PromptType.YOLO_PLAN, ReplyKind.YOLO_PLAN);
+  }
+
+  @Bean
+  PromptDefinition yoloExecutePrompt() {
+    return new PromptDefinition(PromptType.YOLO_EXECUTE, ReplyKind.YOLO_EXECUTE);
+  }
+
+  @Bean
+  PromptDefinition maintenancePlanPrompt() {
+    return new PromptDefinition(PromptType.MAINTENANCE_PLAN, ReplyKind.MAINTENANCE_PLAN);
+  }
+
+  @Bean
+  PromptDefinition maintenanceExecutePrompt() {
+    return new PromptDefinition(PromptType.MAINTENANCE_EXECUTE, ReplyKind.MAINTENANCE_EXECUTE);
+  }
+
+  @Bean
+  PromptDefinition maintenanceVerifyPrompt() {
+    return new PromptDefinition(PromptType.MAINTENANCE_VERIFY, ReplyKind.MAINTENANCE_VERIFY);
+  }
+
+  @Bean
   PromptDefinition designPrompt() {
     return new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN);
+  }
+
+  @Bean
+  PromptDefinition microImplementationPrompt() {
+    return new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION);
   }
 
   @Bean

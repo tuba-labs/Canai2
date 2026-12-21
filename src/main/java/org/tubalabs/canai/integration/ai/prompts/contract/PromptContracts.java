@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /** Builds self-contained contracts. Dynamic choices belong to a single rendered request. */
@@ -15,22 +16,52 @@ public final class PromptContracts {
   private final Map<ReplyKind, ReplySchema> schemas = new EnumMap<>(ReplyKind.class);
   private final Map<ReplyKind, ResponseContract> fixed = new EnumMap<>(ReplyKind.class);
 
-  private final ResponseContract implementationV2;
+  private final List<ResponseContract> previousImplementations;
+  private final ReplySchema implementationV9;
+  private final ResponseContract mergeV1;
+  private final ResponseContract microV1;
 
   public PromptContracts() throws IOException {
     final ReplySchema questions = ReplySchema.read("questions-v1");
     final ReplySchema failure = ReplySchema.read("failure-v1");
-    implementationV2 = new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v2",
-        ReplySchema.read("implementation-v2").withWorkflowOutcomes(questions, failure).json());
+    implementationV9 = ReplySchema.read("implementation-v9")
+        .withWorkflowOutcomes(questions, failure);
+    previousImplementations = List.of(
+        new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v9",
+            implementationV9.json()),
+        previousImplementation("implementation-v8", questions, failure),
+        previousImplementation("implementation-v7", questions, failure),
+        previousImplementation("implementation-v6", questions, failure),
+        previousImplementation("implementation-v5", questions, failure),
+        previousImplementation("implementation-v4", questions, failure),
+        previousImplementation("implementation-v3", questions, failure),
+        previousImplementation("implementation-v2", questions, failure),
+        previousImplementation("implementation-v1", questions, failure));
+    microV1 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v1",
+        ReplySchema.read("micro-implementation-v1")
+            .withWorkflowOutcomes(questions, failure).json());
+    mergeV1 = new ResponseContract(ReplyKind.MERGE, "merge-v1",
+        ReplySchema.read("merge-v1").withWorkflowOutcomes(questions, failure).json());
     for (final ReplyKind kind : ReplyKind.values()) {
       final ReplySchema bundled = ReplySchema.read(version(kind));
       final ReplySchema schema = kind == ReplyKind.CANCEL
           ? bundled.withWorkflowOutcomes(failure) : bundled.withWorkflowOutcomes(questions, failure);
       schemas.put(kind, schema);
-      if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY) {
+      if (kind != ReplyKind.REWRITE && kind != ReplyKind.CATEGORY
+          && kind != ReplyKind.CLASSIFICATION && kind != ReplyKind.INVESTIGATION_TO_TICKETS) {
         fixed.put(kind, contract(kind, schema.json()));
       }
     }
+  }
+
+  public ResponseContract forGoals(ReplyKind kind, Map<UUID, String> goals) {
+    return GoalContract.build(kind, schemas.get(kind).json().deepCopy(), goals);
+  }
+
+  public ResponseContract forFact(int maximum) {
+    final ObjectNode schema = schemas.get(ReplyKind.FACT).json().deepCopy();
+    schema.withObject("/properties/fact").put("maxLength", maximum);
+    return contract(ReplyKind.FACT, schema);
   }
 
   public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,
@@ -39,11 +70,18 @@ public final class PromptContracts {
       return fixed.get(kind);
     }
     final ObjectNode schema = schemas.get(kind).json().deepCopy();
-    if (kind == ReplyKind.REWRITE) {
+    if (kind == ReplyKind.REWRITE || kind == ReplyKind.INVESTIGATION_TO_TICKETS) {
       if (engines.isEmpty()) {
         throw new IllegalArgumentException("Ticket rewrite requires an available engine choice.");
       }
       schema.withObject("/$defs/engine").set("enum", ResponseContract.JSON.valueToTree(engines));
+    } else if (kind == ReplyKind.CLASSIFICATION) {
+      final ObjectNode choices = schema.withObject("/properties/categories");
+      if (categories.isEmpty()) {
+        choices.put("maxItems", 0);
+      } else {
+        choices.withObject("/items").set("enum", ResponseContract.JSON.valueToTree(categories));
+      }
     } else {
       final ArrayNode choices = schema.withObject("/properties/existingCategory").putArray("enum");
       categories.forEach(choices::add);
@@ -52,13 +90,54 @@ public final class PromptContracts {
     return contract(kind, schema);
   }
 
-  /** Reuse the original implementation contract for attempts saved before the v3 upgrade. */
+  /** Validate recovered replies against the contract included in the saved prompt. */
   public ResponseContract forSavedWorkflow(ReplyKind kind, String prompt) {
-    if (kind == ReplyKind.IMPLEMENTATION && prompt.endsWith("Return one JSON object matching "
-        + implementationV2.version() + ".\n" + implementationV2.schema())) {
-      return implementationV2;
+    // Publication and goal verification independently used the v10 header.
+    // Match the fixed publication schema before trying the historical v9 + goals shape.
+    if (kind == ReplyKind.IMPLEMENTATION && matches(prompt, fixed.get(kind))) {
+      return fixed.get(kind);
+    }
+    if (GoalContract.present(prompt, kind)) {
+      final Map<UUID, String> goals = GoalContract.goals(prompt, kind);
+      final boolean legacy = kind == ReplyKind.IMPLEMENTATION && GoalContract.legacy(prompt);
+      final ResponseContract contract = legacy
+          ? GoalContract.build(kind, implementationV9.json().deepCopy(), goals)
+          : forGoals(kind, goals);
+      if (!matches(prompt, contract)) {
+        throw new IllegalArgumentException("Saved goal contract has changed.");
+      }
+      return contract;
+    }
+    if (kind == ReplyKind.IMPLEMENTATION) {
+      for (final ResponseContract previous : previousImplementations) {
+        if (matches(prompt, previous)) {
+          return previous;
+        }
+      }
+    }
+    if (kind == ReplyKind.MICRO_IMPLEMENTATION && matches(prompt, microV1)) {
+      return microV1;
+    }
+    if (kind == ReplyKind.MERGE && matches(prompt, mergeV1)) {
+      return mergeV1;
     }
     return forRequest(kind, List.of(), List.of());
+  }
+
+  private static ResponseContract previousImplementation(String version, ReplySchema questions,
+      ReplySchema failure) throws IOException {
+    return new ResponseContract(ReplyKind.IMPLEMENTATION, version,
+        ReplySchema.read(version).withWorkflowOutcomes(questions, failure).json());
+  }
+
+  private static boolean matches(String prompt, ResponseContract contract) {
+    final String header = "## Final reply (";
+    final int start = prompt.indexOf(header);
+    if (start >= 0) {
+      return prompt.startsWith(header + contract.version() + ")\n" + contract.schema(), start);
+    }
+    return prompt.endsWith("Return one JSON object matching " + contract.version() + ".\n"
+        + contract.schema());
   }
 
   /** The response format before a request supplies its permitted engines or categories. */
@@ -73,8 +152,8 @@ public final class PromptContracts {
 
   private static String version(ReplyKind kind) {
     final String suffix = switch (kind) {
-      case REWRITE -> "-v2";
-      case IMPLEMENTATION -> "-v3";
+      case REWRITE, MERGE, MICRO_IMPLEMENTATION -> "-v2";
+      case IMPLEMENTATION -> "-v10";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

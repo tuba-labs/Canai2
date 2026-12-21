@@ -2,11 +2,11 @@ package org.tubalabs.canai.board.ticket.persistence;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.testablegoal.ManualTestReadiness;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
@@ -23,8 +23,12 @@ public record ReleaseReview(TicketGitRepoStorage store) {
   public List<Issue> pending() {
     final List<Issue> issues = new ArrayList<>();
     for (final TicketMetadata ticket : store.tickets().listActive()) {
-      if (ticket.type() == TicketType.IMPLEMENTATION && ticket.responseVersion() > 0) {
-        issue(ticket.id(), Optional.empty()).ifPresent(issues::add);
+      if (ticket.type().implementation() && ticket.responseVersion() > 0) {
+        try {
+          issue(ticket.id(), Optional.empty()).ifPresent(issues::add);
+        } catch (final NoSuchElementException e) {
+          // The ticket was deleted after it was listed.
+        }
       }
     }
     return List.copyOf(issues);

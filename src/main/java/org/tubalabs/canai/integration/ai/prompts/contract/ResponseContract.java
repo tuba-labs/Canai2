@@ -5,12 +5,12 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
-import java.util.Set;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
+import java.util.List;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -19,8 +19,8 @@ public final class ResponseContract {
   static final JsonMapper JSON = JsonMapper.builder().addModule(new Jdk8Module())
       .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
-  private static final JsonSchemaFactory FACTORY =
-      JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+  private static final SchemaRegistry FACTORY =
+      SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
   private final ReplyKind kind;
   @Getter
   @Accessors(fluent = true)
@@ -28,44 +28,85 @@ public final class ResponseContract {
   @Getter
   @Accessors(fluent = true)
   private final String schema;
-  private final JsonSchema validator;
+  private final Schema validator;
+  private final JsonNode requirements;
 
   ResponseContract(ReplyKind kind, String version, JsonNode schema) {
     this.kind = kind;
     this.version = version;
     this.schema = schema.toString();
+    requirements = schema;
     validator = FACTORY.getSchema(schema);
+  }
+
+  /** Check the same goal IDs and evidence before allowing a testing branch write. */
+  public boolean permitsPublication(List<?> results) {
+    final JsonNode properties = requirements.at("/oneOf/0/properties");
+    if (!properties.has("testingCommit")) {
+      return false;
+    }
+    if (!properties.has("goalResults")) {
+      return results.isEmpty();
+    }
+    final ObjectNode goals = properties.path("goalResults").deepCopy();
+    goals.set("$defs", requirements.required("$defs"));
+    final JsonNode supplied = JSON.valueToTree(results);
+    return FACTORY.getSchema(goals).validate(supplied).isEmpty()
+        && supplied.findValuesAsText("verdict").stream().noneMatch("FAILED"::equals);
   }
 
   public PromptReply validate(String supplied) {
     if (supplied == null || supplied.isBlank()) {
-      throw new InvalidPromptReplyException("Missing reply for " + version);
+      throw new InvalidPromptReplyException("Missing reply for " + version,
+          ReplyViolation.missing(version), null);
     }
+    JsonNode reply = null;
     try {
-      final JsonNode reply = JSON.readTree(supplied);
-      final Set<ValidationMessage> errors = validator.validate(reply);
+      reply = JSON.readTree(supplied);
+      final List<com.networknt.schema.Error> errors = validator.validate(reply);
       if (!errors.isEmpty()) {
         throw new InvalidPromptReplyException(version + " reply: " + errors.stream()
-            .map(ValidationMessage::getMessage).sorted().collect(Collectors.joining(", ")));
+            .map(error -> error.getMessage()).sorted().collect(Collectors.joining(", ")),
+            ReplyViolation.schema(version, requirements, reply, errors), null);
+      }
+      if (version.equals("implementation-v1")) {
+        reply.path("proposedMemories").forEach(item -> ((ObjectNode) item).put("operation",
+            "create"));
       }
       return JSON.treeToValue(reply, resultType(reply.path("outcome").asText()));
     } catch (final JsonProcessingException e) {
       throw new InvalidPromptReplyException("Invalid " + version + " reply: "
-          + e.getOriginalMessage(), e);
+          + e.getOriginalMessage(), reply == null
+              ? ReplyViolation.malformed(version, e.getLocation())
+              : ReplyViolation.binding(version), e);
     }
   }
 
   private Class<? extends PromptReply> resultType(String outcome) {
     return switch (outcome) {
       case "needs_input" -> PromptReply.Questions.class;
-      case "failed" -> PromptReply.Failure.class;
+      case "failed", "build_conflict" -> PromptReply.Failure.class;
       default -> switch (kind) {
         case REWRITE -> PromptReply.Rewrite.class;
+        case DREAMING -> PromptReply.Dream.class;
+        case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;
+        case CATEGORY_DISCOVERY -> PromptReply.Discovery.class;
+        case CLASSIFICATION -> PromptReply.Classification.class;
+        case INVESTIGATION -> PromptReply.Answer.class;
+        case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;
+        case YOLO_PLAN -> PromptReply.YoloPlan.class;
+        case YOLO_EXECUTE -> PromptReply.YoloResult.class;
+        case MAINTENANCE_PLAN -> PromptReply.MaintenancePlan.class;
+        case MAINTENANCE_EXECUTE -> PromptReply.MaintenanceExecution.class;
+        case MAINTENANCE_VERIFY -> PromptReply.MaintenanceVerification.class;
         case DESIGN -> PromptReply.Design.class;
+        case MICRO_IMPLEMENTATION -> outcome.equals("escalate")
+            ? PromptReply.Escalation.class : PromptReply.MicroImplementation.class;
         case IMPLEMENTATION -> PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
         case CANCEL -> PromptReply.Cancellation.class;
+        case REPAIR -> PromptReply.Repair.class;
         case RELEASE_CANDIDATE -> PromptReply.ReleaseCandidate.class;
       };
     };

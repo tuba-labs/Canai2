@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.HookCommand;
 import org.tubalabs.canai.board.hooks.TicketHook;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
+import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 
@@ -34,12 +35,18 @@ class TicketStageHooks {
   private final CanaiRuntimeDirectory runtime;
   private final HookProblems problems;
 
-  void run(TicketExecution execution, TicketHook hook, long stageVersion, Path workspace,
+  enum Outcome {
+    SKIPPED, FAILED, SUCCEEDED
+  }
+
+  Outcome run(TicketExecution execution, TicketHook hook, long stageVersion, Path workspace,
       PromptWork work) {
+    final ManualHookTiming timing = new ManualHookTiming(execution, hook, stageVersion);
     try {
       final Hook configured = commands.load(execution.board()).commands().get(hook);
       if (configured == null || !configured.enabled()) {
-        return;
+        timing.record(ManualHookDbo.Outcome.SKIPPED);
+        return Outcome.SKIPPED;
       }
       final Path logFile = claim(execution, hook, stageVersion);
       final HookCommand command = new HookCommand(configured.command());
@@ -47,20 +54,54 @@ class TicketStageHooks {
       final ProcessBuilder builder = command.process(values).directory(workspace.toFile())
           .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(
               logFile.toFile()));
-      execute(execution, builder, settings.hookTimeout()).ifPresent(reason -> {
-        log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
-        report(execution, hook, stageVersion, reason);
-      });
+      final Optional<String> failure = execute(execution, builder, settings.hookTimeout(),
+          hook == TicketHook.BEGIN_MANUAL_TEST ? Optional.of(timing) : Optional.empty());
+      if (failure.isEmpty()) {
+        timing.record(ManualHookDbo.Outcome.SUCCEEDED);
+        return Outcome.SUCCEEDED;
+      }
+      timing.record(ManualHookDbo.Outcome.FAILED);
+      final String reason = failure.orElseThrow();
+      log.warn("Stage hook {} failed for {}. {} See {}", hook, execution.id(), reason, logFile);
+      report(execution, hook, stageVersion, reason);
     } catch (final FileAlreadyExistsException ignored) {
       // Each stage entry owns one log. A resumed worker must not repeat its side effects.
+      return Outcome.SKIPPED;
     } catch (final InterruptedException e) {
+      timing.record(ManualHookDbo.Outcome.FAILED);
       report(execution, hook, stageVersion, "Hook interrupted.");
       Thread.currentThread().interrupt();
       log.warn("Stage hook {} interrupted for {}", hook, execution.id());
     } catch (final IOException | RuntimeException e) {
+      timing.record(ManualHookDbo.Outcome.FAILED);
       report(execution, hook, stageVersion, "Could not run the hook. Check the Canai log.");
       log.warn("Stage hook {} failed for {}", hook, execution.id(), e);
     }
+    return Outcome.FAILED;
+  }
+
+  Hook verifier(TicketExecution execution) throws IOException {
+    final Hook verifier = commands.load(execution.board()).commands().get(TicketHook.VERIFY_REPAIR);
+    return Optional.ofNullable(verifier)
+        .filter(Hook::enabled).orElseThrow(() -> new RepairStopped(
+            "Build check unavailable. Enable Verify build repair in Stage hooks or choose Rework."));
+  }
+
+  void verifyRepair(TicketExecution execution, Hook configured, PromptWork work, Path workspace)
+      throws IOException, InterruptedException {
+    if (!configured.equals(verifier(execution))) {
+      throw new RepairStopped("The build check changed. Review Stage hooks before retrying.");
+    }
+    final HookCommand command = new HookCommand(configured.command());
+    final long version = execution.ticket().version();
+    final Path log = claim(execution, TicketHook.VERIFY_REPAIR, version);
+    final ProcessBuilder builder = command.process(values(execution, work, command.variables()))
+        .directory(workspace.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+    execute(execution, builder, settings.hookTimeout(), Optional.empty()).ifPresent(reason -> {
+      report(execution, TicketHook.VERIFY_REPAIR, version, reason);
+      throw new RepairStopped("Build verification failed. " + reason
+          + " Changes retained. Review the build log and choose Rework.");
+    });
   }
 
   private void report(TicketExecution execution, TicketHook hook, long version, String reason) {
@@ -88,11 +129,16 @@ class TicketStageHooks {
   }
 
   private static Optional<String> execute(TicketExecution execution, ProcessBuilder builder,
-      Duration timeout) throws IOException, InterruptedException {
+      Duration timeout, Optional<ManualHookTiming> timing)
+      throws IOException, InterruptedException {
     final Process process = builder.start();
     try {
+      timing.ifPresent(ManualHookTiming::started);
       execution.track(process.toHandle(), timeout);
       process.getOutputStream().close();
+      if (timing.isPresent() && process.isAlive()) {
+        timing.orElseThrow().record(ManualHookDbo.Outcome.STARTED);
+      }
       if (!process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS)) {
         return Optional.of("Timed out after " + timeout.toSeconds() + " seconds.");
       }

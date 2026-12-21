@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "examples": [
+    {
+      "outcome": "completed",
+      "summary": "Saved the requested spreadsheet.",
+      "verification": "Read back all ten expected rows."
+    }
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "summary",
+        "verification"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "completed"
+        },
+        "summary": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16000
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16000
+        }
+      }
+    }
+  ]
+}

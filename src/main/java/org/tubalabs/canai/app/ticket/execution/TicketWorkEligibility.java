@@ -20,30 +20,45 @@ final class TicketWorkEligibility {
   }
 
   static boolean canInspect(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.YOLO) {
+      return ticket.status() == TicketStatus.RUNNING;
+    }
     return ticket.status() == TicketStatus.RUNNING
-        || (ticket.type() == TicketType.IMPLEMENTATION && ticket.status() == TicketStatus.TODO
+        || (ticket.type() != TicketType.RELEASE_CANDIDATE && ticket.status() == TicketStatus.TODO
             && ticket.ready());
   }
 
   static boolean needsWorkspace(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.MAINTENANCE || ticket.type() == TicketType.YOLO) {
+      return false;
+    }
     return ticket.status() == TicketStatus.TODO || ticket.ticketSubState()
-        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING).isPresent();
+        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING
+            || step == STEPS.MICRO_IMPLEMENTATION).isPresent();
   }
 
   static boolean hasActiveLease(Optional<TicketLeaseDbo> lease, Instant now, Instant cutoff) {
-    return lease.filter(value -> value.heartbeat().isAfter(cutoff)
+    return lease.filter(value -> value.agent().isPresent() || value.heartbeat().isAfter(cutoff)
         || value.child().filter(child -> !child.canRecover(now)).isPresent()).isPresent();
   }
 
-  static boolean canDesign(TicketMetadata ticket, Set<String> available) {
-    return available.contains(ticket.suggestedDesignEngine().harness());
+  static TicketSubState initialStep(TicketMetadata ticket) {
+    if (ticket.type() == TicketType.MAINTENANCE) {
+      return STEPS.MAINTENANCE_PLAN;
+    }
+    if (ticket.type() == TicketType.MICRO_IMPLEMENTATION) {
+      return STEPS.MICRO_IMPLEMENTATION;
+    }
+    return ticket.skipDesign() ? STEPS.IMPLEMENTING : STEPS.DESIGNING;
   }
 
   static boolean canContinue(TicketMetadata ticket, TicketSubState step, Set<String> available) {
-    if (step == STEPS.DESIGNING) {
-      return canDesign(ticket, available);
+    if (step == STEPS.DESIGNING || step == STEPS.YOLO_PLAN || step == STEPS.MAINTENANCE_PLAN) {
+      return available.contains(ticket.suggestedDesignEngine().harness());
     }
-    return step == STEPS.IMPLEMENTING
+    return (step == STEPS.YOLO_EXECUTE || step == STEPS.IMPLEMENTING
+        || step == STEPS.MICRO_IMPLEMENTATION
+        || step == STEPS.MAINTENANCE_EXECUTE || step == STEPS.MAINTENANCE_VERIFY)
         && available.contains(ticket.suggestedImplementationEngine().harness());
   }
 

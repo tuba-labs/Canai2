@@ -3,19 +3,32 @@ package org.tubalabs.canai.app.settings;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.ReportReady;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.integration.github.GitHubRepository;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class BoardSettingsManager {
   public static final int MIN_PARALLELISM = BoardSettingsResolver.MIN_PARALLELISM;
   public static final int MAX_PARALLELISM = BoardSettingsResolver.MAX_PARALLELISM;
-  public static final int DEFAULT_PARALLELISM = BoardSettingsResolver.DEFAULT_PARALLELISM;
+  public static final int DEFAULT_WRITE_PARALLELISM =
+      BoardSettingsResolver.DEFAULT_WRITE_PARALLELISM;
+  public static final int DEFAULT_READ_ONLY_PARALLELISM =
+      BoardSettingsResolver.DEFAULT_READ_ONLY_PARALLELISM;
+  public static final int DEFAULT_MAX_RESOURCE_LEASES =
+      BoardSettingsResolver.DEFAULT_MAX_RESOURCE_LEASES;
   public static final int DEFAULT_RECOVERY_TIMEOUT_SECONDS =
       BoardSettingsResolver.DEFAULT_RECOVERY_TIMEOUT_SECONDS;
   public static final int DEFAULT_HOOK_TIMEOUT_SECONDS =
@@ -25,6 +38,38 @@ public class BoardSettingsManager {
 
   private final BoardSettingsStore store;
   private final BoardSettingsResolver resolver;
+  private final ApplicationEventPublisher events;
+  private final ConcurrentMap<String, Object> branchLocks = new ConcurrentHashMap<>();
+
+  private final ConcurrentMap<String, CacheLifetimesDbo> intervals = new ConcurrentHashMap<>();
+
+  @EventListener(OwnershipAcquired.class)
+  void resetIntervals() {
+    intervals.clear();
+  }
+
+  public CacheLifetimesDbo cacheLifetimes(BoardBaseDbo board) {
+    final CacheLifetimesDbo current = intervals.get(board.id());
+    if (current != null) {
+      return current;
+    }
+    try {
+      return boardOverrides(board).cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS);
+    } catch (final IOException e) {
+      // Keep maintenance available until a successful settings read replaces the fallback.
+      intervals.putIfAbsent(board.id(), CacheLifetimesDbo.DEFAULTS);
+      return CacheLifetimesDbo.DEFAULTS;
+    }
+  }
+
+  public void saveCacheLifetimes(BoardBaseDbo board, CacheLifetimesDbo values) throws IOException {
+    synchronized (branchLock(board)) {
+      final BoardSettingsDbo updated = boardOverrides(board).toBuilder()
+          .cacheSeconds(Optional.of(values)).build();
+      store.saveBoard(board, updated);
+      intervals.put(board.id(), values);
+    }
+  }
 
   public Optional<BoardSettingsDbo> loadAppSettings() throws IOException {
     return store.loadApp();
@@ -34,21 +79,106 @@ public class BoardSettingsManager {
     return resolver.appDefaults(loadAppSettings().orElse(EMPTY));
   }
 
-  public void saveAppSettings(BoardSettingsDbo settings) throws IOException {
-    final BoardSettingsDbo defaults = BoardSettingsResolver.withDefaultParallelism(settings);
+  public synchronized void saveAppSettings(BoardSettingsDbo settings) throws IOException {
+    final BoardSettingsDbo defaults = BoardSettingsResolver.withSchedulingDefaults(settings);
     resolver.validate(defaults, true);
     store.saveApp(defaults);
+    events.publishEvent(new ResourceLimitChanged(defaults.maxResourceLeases().orElseThrow()));
   }
 
   /** Returns the saved settings for this board, including only its own overrides. */
   public Optional<BoardSettingsDbo> loadActualSettings(BoardBaseDbo board) throws IOException {
-    return store.loadBoard(board).map(BoardSettingsResolver::boardFields);
+    final CacheLifetimesDbo before = intervals.get(board.id());
+    final Optional<BoardSettingsDbo> saved = store.loadBoard(board)
+        .map(BoardSettingsResolver::boardFields);
+    final CacheLifetimesDbo loaded = saved.flatMap(BoardSettingsDbo::cacheSeconds)
+        .orElse(CacheLifetimesDbo.DEFAULTS);
+    // Pick up checkout changes without letting a slow read undo a concurrent save.
+    intervals.compute(board.id(), (id, current) -> current == before ? loaded : current);
+    return saved;
   }
 
+  /** Save general settings without changing the registration's publishing consent. */
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
-    final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings);
-    resolver.validate(overrides, false);
-    store.saveBoard(board, overrides);
+    synchronized (branchLock(board)) {
+      final Optional<BlogSettingsDbo> active = store.blog(board).filter(BlogSettingsDbo::publish);
+      final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings).toBuilder()
+          .publishBlog(active.isPresent()).build();
+      if (active.filter(BlogSettingsDbo::integrated).isPresent()) {
+        BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
+      }
+      resolver.validate(overrides, false);
+      final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
+          : overrides.toBuilder().cacheSeconds(boardOverrides(board).cacheSeconds()).build();
+      store.saveBoard(board, updated);
+      intervals.put(board.id(), updated.cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS));
+    }
+  }
+
+  public DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
+    return store.dreaming(board);
+  }
+
+  public void saveDreaming(BoardBaseDbo board, boolean enabled, String start, String end,
+      boolean autoApprove) throws IOException {
+    synchronized (branchLock(board)) {
+      store.saveDreaming(board,
+          new DreamSettingsDbo(board.gitPath(), enabled, start, end, autoApprove));
+    }
+  }
+
+  public YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
+    return store.yolo(board);
+  }
+
+  public synchronized void saveYolo(BoardBaseDbo board, boolean enabled, boolean planning) throws IOException {
+    synchronized (branchLock(board)) {
+      final YoloSettingsDbo current = yolo(board);
+      store.saveYolo(board, current.toBuilder().enabled(enabled)
+          .planningRequired(!enabled ? current.planningRequired() : planning).build());
+    }
+  }
+
+  public BlogSettingsDbo blog(BoardBaseDbo board) throws IOException {
+    return store.readBlog(board).orElseGet(() ->
+        new BlogSettingsDbo(board.gitPath(), false, false, true, Optional.empty()));
+  }
+
+  public void savePublishing(BoardBaseDbo board, boolean publish, boolean details)
+      throws IOException {
+    savePublishing(board, publish, details, false, Optional.empty());
+  }
+
+  public void savePublishing(BoardBaseDbo board, boolean publish, boolean details,
+      boolean integrate, Optional<String> publicUrl) throws IOException {
+    synchronized (branchLock(board)) {
+      final BlogSettingsDbo saved = blog(board);
+      final boolean integrated = saved.integrated() || integrate;
+      if (publish) {
+        if (board.gitPath() == null || GitHubRepository.fromCloneUrl(board.gitPath()).isEmpty()) {
+          throw new IllegalArgumentException("Publishing requires a registered GitHub repository.");
+        }
+        final BoardSettingsDbo branches = boardOverrides(board);
+        BoardSettingsResolver.validateBlogBranches(branches, "gh-pages");
+        if (integrated) {
+          BoardSettingsResolver.validateBlogBranches(branches, "canai-blog");
+        }
+      }
+      final Optional<String> url = publicUrl.or(saved::publicUrl).map(String::strip)
+          .filter(value -> !value.isEmpty()).map(PublicBlogUrl::normalize);
+      if (!integrated && url.isPresent()) {
+        throw new IllegalArgumentException("Switch to integrated publishing for a custom URL.");
+      }
+      store.saveBlog(board, saved.toBuilder().publish(publish).details(details)
+          .integrated(integrated).publicUrl(url).build());
+      if (publish) {
+        events.publishEvent(new ReportReady(board));
+      }
+    }
+  }
+
+  Object branchLock(BoardBaseDbo board) {
+    return branchLocks.computeIfAbsent(board.id(), ignored -> new Object());
   }
 
   public BoardSettingsDbo loadScheduling() throws IOException {
@@ -68,6 +198,10 @@ public class BoardSettingsManager {
     return loadActualSettings(board).map(BoardSettingsDbo::branches).orElseGet(BoardBranches::unset);
   }
 
+  public BoardSettingsDbo boardOverrides(BoardBaseDbo board) throws IOException {
+    return loadActualSettings(board).orElse(EMPTY);
+  }
+
   /** Applies board overrides and resolves the harness used for each stage. */
   public BoardSettingsDbo loadEffectiveSettings(BoardBaseDbo board) throws IOException {
     final BoardSettingsDbo effective = loadTicketDefaults(board);
@@ -82,6 +216,6 @@ public class BoardSettingsManager {
   /** Resolves board and app preferences even when some stages still need configuration. */
   public BoardSettingsDbo loadTicketDefaults(BoardBaseDbo board) throws IOException {
     final BoardSettingsDbo defaults = loadAppDefaults();
-    return BoardSettingsResolver.overlay(defaults, loadActualSettings(board).orElse(EMPTY));
+    return BoardSettingsResolver.overlay(defaults, boardOverrides(board));
   }
 }

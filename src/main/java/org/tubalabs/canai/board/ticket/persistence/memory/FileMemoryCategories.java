@@ -4,10 +4,15 @@ import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
+import org.tubalabs.canai.board.memories.CategoryAliases;
+import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryService;
@@ -19,6 +24,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 
 public final class FileMemoryCategories implements TicketMemoryCategoryService {
   private final TicketRecordStore board;
+  private Supplier<CategoryAliases> resolver = () -> CategoryAliases.NONE;
   private final MemoryLinks<TicketMemoryCategoryDbo> links;
 
   public FileMemoryCategories(TicketRecordStore board,
@@ -28,29 +34,54 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
         TicketMemoryCategoryDbo::categoryId, TicketMemoryIds::category);
   }
 
+  public void resolveWith(MemoryService catalog) {
+    resolver = catalog::aliases;
+  }
+
+  public void pin(CategoryAliases aliases) {
+    resolver = () -> aliases;
+  }
+
+  @Override
+  public CategoryAliases aliases() {
+    return resolver.get();
+  }
+
+  private String canonical(String name) {
+    return aliases().canonical(name);
+  }
+
   @Override
   public TicketMemoryCategoryDbo add(TicketId ticket, String categoryId, String userId) {
-    return links.add(association(ticket, categoryId, userId, board.now()));
+    return board.at(ticket, dir -> {
+      final String name = canonical(categoryId);
+      if (aliases().targets().containsValue(name) && find(ticket, name).isPresent()) {
+        throw new IllegalStateException("Ticket already has this knowledge link.");
+      }
+      return links.add(association(ticket, name, userId, board.now()));
+    });
   }
 
   public void stageInitial(TicketWrite write, TicketId ticket, List<String> categories,
       String userId, OffsetDateTime created) throws IOException {
-    for (final String category : categories.stream().distinct().toList()) {
+    for (final String category : aliases().selection(categories)) {
       links.stage(write, association(ticket, category, userId, created));
     }
   }
 
   public void stageEdits(TicketWrite write, TicketId ticket, List<String> categories,
       List<TicketMemoryCategoryDbo> previous, String userId, OffsetDateTime now) throws IOException {
-    final Set<String> submitted = Set.copyOf(categories);
+    final List<String> selected = aliases().selection(categories);
+    final Set<String> submitted = Set.copyOf(selected);
     final Set<String> known = new HashSet<>();
     for (final TicketMemoryCategoryDbo existing : previous) {
-      known.add(existing.categoryId());
-      if (!submitted.contains(existing.categoryId())) {
+      final String name = canonical(existing.categoryId());
+      known.add(name);
+      if (!submitted.contains(name)) {
         links.stageRemoval(write, existing.id());
       }
     }
-    stageInitial(write, ticket, categories.stream().filter(name -> !known.contains(name)).toList(),
+    stageInitial(write, ticket, selected.stream().filter(name -> !known.contains(name)).toList(),
         userId, now);
   }
 
@@ -62,11 +93,29 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
 
   @Override
   public Optional<TicketMemoryCategoryDbo> find(TicketId ticket, String categoryId) {
-    return links.find(ticket, categoryId);
+    final String name = canonical(categoryId);
+    return aliases().targets().containsValue(name)
+        ? list(ticket).stream().filter(link -> link.categoryId().equals(name)).findFirst()
+        : links.find(ticket, name);
   }
 
   @Override
   public List<TicketMemoryCategoryDbo> list(TicketId ticket) {
+    final List<TicketMemoryCategoryDbo> saved = originals(ticket);
+    final CategoryAliases aliases = aliases();
+    if (aliases.targets().isEmpty()) {
+      return saved;
+    }
+    final Map<String, TicketMemoryCategoryDbo> selected = new LinkedHashMap<>();
+    for (final TicketMemoryCategoryDbo link : saved) {
+      final String name = aliases.canonical(link.categoryId());
+      selected.putIfAbsent(name, name.equals(link.categoryId()) ? link
+          : association(ticket, name, link.userId(), link.timestamp()));
+    }
+    return List.copyOf(selected.values());
+  }
+
+  public List<TicketMemoryCategoryDbo> originals(TicketId ticket) {
     return links.list(ticket);
   }
 
@@ -76,8 +125,8 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
     for (final TicketId ticket : tickets) {
       try {
         result.put(ticket, list(ticket));
-      } catch (final TicketDataException e) {
-        // The repository reports the unreadable record through Problems.
+      } catch (final TicketDataException | NoSuchElementException e) {
+        // A ticket can disappear during a board scan. Unreadable records are reported in Problems.
       }
     }
     return Map.copyOf(result);
@@ -85,6 +134,21 @@ public final class FileMemoryCategories implements TicketMemoryCategoryService {
 
   @Override
   public void remove(TicketId ticket, String categoryId) {
-    links.remove(ticket, categoryId);
+    board.at(ticket, dir -> {
+      final String name = canonical(categoryId);
+      if (!aliases().targets().containsValue(name)) {
+        links.remove(ticket, name);
+        return null;
+      }
+      final List<TicketMemoryCategoryDbo> matches = originals(ticket).stream()
+          .filter(link -> canonical(link.categoryId()).equals(name)).toList();
+      if (!matches.isEmpty()) {
+        try (final TicketWrite write = board.writes().begin(ticket, dir)) {
+          matches.forEach(link -> links.stageRemoval(write, link.id()));
+          write.update();
+        }
+      }
+      return null;
+    });
   }
 }

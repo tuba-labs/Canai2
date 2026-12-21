@@ -28,8 +28,12 @@ public final class FixtureCodex {
 
   public static void main(String[] args) throws IOException, InterruptedException {
     final String mode = args[0];
-    if (mode.equals("quota")) {
-      accountQuota();
+    if (mode.startsWith("server")) {
+      new FixtureServer(Path.of(args[1])).run(mode);
+      return;
+    }
+    if (mode.equals("quota") || mode.equals("quota-only")) {
+      accountQuota(mode.equals("quota"));
       return;
     }
     if (mode.equals("child")) {
@@ -48,7 +52,7 @@ public final class FixtureCodex {
     }
   }
 
-  private static void accountQuota() throws IOException {
+  private static void accountQuota(boolean withAccount) throws IOException {
     final BufferedReader in = new BufferedReader(new InputStreamReader(System.in,
         StandardCharsets.UTF_8));
     if (!in.readLine().contains("\"method\":\"initialize\"")) {
@@ -62,9 +66,20 @@ public final class FixtureCodex {
     System.out.println("{\"method\":\"account/updated\",\"params\":{}}");
     System.out.println("""
         {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":1}},"rateLimitsByLimitId":{\
-        "codex":{"primary":{"usedPercent":27,"windowDurationMins":300},\
-        "secondary":{"usedPercent":100,"windowDurationMins":10080}}}}}
+        "codex":{"planType":"plus","primary":{"usedPercent":27,"windowDurationMins":300},\
+        "secondary":{"usedPercent":100,"windowDurationMins":10080,"resetsAt":1800000000}}}}}
         """);
+    if (!in.readLine().contains("\"method\":\"account/read\"")) {
+      throw new IOException("Expected an account request");
+    }
+    if (withAccount) {
+      System.out.println("""
+          {"id":3,"result":{"account":{"type":"chatgpt","planType":"prolite",\
+          "email":"alex@example.org"},"userId":"private-id"}}
+          """);
+    } else {
+      System.out.println("{\"id\":3,\"error\":{\"code\":-32601,\"message\":\"Unavailable\"}}");
+    }
   }
 
   private static void respond(Path response, String prompt)
@@ -74,6 +89,9 @@ public final class FixtureCodex {
         """);
     System.out.println("""
         {"type":"item.completed","item":{"type":"agent_message","text":"{\\"progress\\":55}"}}""");
+    System.out.println("""
+        {"type":"item.completed","item":{"type":"agent_message",\
+        "text":"{\\"progress\\":35,\\"message\\":\\"Checking goals\\"}"}}""");
     final Path release = response.resolveSibling("release");
     final long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
     while (!Files.exists(release)) {
@@ -91,7 +109,7 @@ public final class FixtureCodex {
             + "\"cached_input_tokens\":4,\"output_tokens\":2}}");
   }
 
-  private static void waitForChild(Path directory) throws IOException, InterruptedException {
+  static void waitForChild(Path directory) throws IOException, InterruptedException {
     final Process child = command("child", directory)
         .redirectInput(ProcessBuilder.Redirect.INHERIT)
         .start();

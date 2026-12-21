@@ -22,11 +22,12 @@ class TicketDesign {
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
 
-  boolean run(TicketExecution execution, Path board, TicketDbo ticket, Checkout checkout)
+  void run(TicketExecution execution, Path board, TicketDbo ticket, Checkout checkout)
       throws IOException {
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
     final PromptWork work = PromptWork.builder().progress(history.progress(execution, ticket))
-        .sourceRef(Optional.of(checkout.base())).boardCheckout(Optional.of(board.toString()))
+        .sourceRef(Optional.of(checkout.base()))
+        .boardCheckout(Optional.of(execution.store().checkout().toString()))
         .build();
     final Path directory = checkout.directory();
     hooks.run(execution, TicketHook.BEGIN_DESIGN, entry, directory, work);
@@ -34,17 +35,16 @@ class TicketDesign {
     final Optional<Result> answered = attempts.obtain(execution, ticket, new Invocation(
         PromptType.DESIGN, work, ticket.suggestedDesignEngine(), directory, Access.READ_ONLY));
     if (answered.isEmpty()) {
-      return false;
+      return;
     }
     final Result result = answered.orElseThrow();
     if (!(result.reply() instanceof PromptReply.Design design)) {
       TicketStepOutcome.park(execution, result);
-      return false;
+      return;
     }
     hooks.run(execution, TicketHook.END_DESIGN, entry, directory, work);
     TicketExecution.checkInterrupted();
     execution.owned(() -> execution.store().finishDesign(execution.ticket(),
         design.designDocument()));
-    return true;
   }
 }

@@ -12,7 +12,12 @@ import org.tubalabs.canai.board.ticket.TicketId;
 @Builder(toBuilder = true)
 public record TicketLeaseDbo(@NonNull TicketId ticketId, @NonNull UUID instance,
                              @NonNull UUID token, @NonNull Instant heartbeat,
-                             @NonNull Optional<ChildProcess> child) {
+                             @NonNull Optional<ChildProcess> child,
+                             @NonNull Optional<AgentRun> agent) {
+  public record AgentRun(UUID exchange, long version, long timeoutMs, Optional<String> source,
+                         Optional<String> target) {
+  }
+
   public record ChildProcess(long pid, @NonNull Optional<Instant> started,
                              @NonNull Instant deadline) {
     public static ChildProcess of(ProcessHandle process, Instant deadline) {

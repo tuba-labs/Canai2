@@ -3,21 +3,35 @@ package org.tubalabs.canai.http;
 import java.util.Objects;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.RestartBehaviour;
+import org.tubalabs.canai.board.RunningPlacement;
 
 record BoardSettingsForm(
-    Integer maxParallelism,
+    Integer writeParallelism,
+    Integer readOnlyParallelism,
+    Integer maxResourceLeases,
+    Integer maxFactCharacters,
     Integer recoveryTimeoutSeconds,
     Integer hookTimeoutSeconds,
+    EngineChoiceForm classificationEngine,
     EngineChoiceForm designEngine,
     EngineChoiceForm implementationEngine,
+    EngineChoiceForm investigationEngine,
     EngineChoiceForm mergeEngine,
     EngineChoiceForm withdrawTicketEngine,
+    Boolean markReadyByDefault,
+    Boolean skipDesignByDefault,
+    Boolean aiTestsByDefault,
     String testingBranch,
-    String deploymentBranch) {
+    String deploymentBranch,
+    RunningPlacement runningPlacement,
+    RestartBehaviour restartBehaviour) {
   BoardSettingsForm {
+    classificationEngine = Objects.requireNonNullElse(classificationEngine, EngineChoiceForm.EMPTY);
     designEngine = Objects.requireNonNullElse(designEngine, EngineChoiceForm.EMPTY);
     implementationEngine = Objects.requireNonNullElse(
         implementationEngine, EngineChoiceForm.EMPTY);
+    investigationEngine = Objects.requireNonNullElse(investigationEngine, EngineChoiceForm.EMPTY);
     mergeEngine = Objects.requireNonNullElse(mergeEngine, EngineChoiceForm.EMPTY);
     withdrawTicketEngine = Objects.requireNonNullElse(withdrawTicketEngine, EngineChoiceForm.EMPTY);
   }
@@ -25,29 +39,53 @@ record BoardSettingsForm(
   static BoardSettingsForm from(Optional<BoardSettingsDbo> settings) {
     final BoardSettingsDbo values = settings.orElseGet(() -> BoardSettingsDbo.builder().build());
     return new BoardSettingsForm(
-        values.maxParallelism().orElse(null),
+        values.writeParallelism().orElse(null),
+        values.readOnlyParallelism().orElse(null),
+        values.maxResourceLeases().orElse(null),
+        values.maxFactCharacters().orElse(null),
         values.recoveryTimeoutSeconds().orElse(null),
         values.hookTimeoutSeconds().orElse(null),
+        EngineChoiceForm.from(values.suggestedClassificationEngine()),
         EngineChoiceForm.from(values.suggestedDesignEngine()),
         EngineChoiceForm.from(values.suggestedImplementationEngine()),
+        EngineChoiceForm.from(values.suggestedInvestigationEngine()),
         EngineChoiceForm.from(values.suggestedMergeEngine()),
         EngineChoiceForm.from(values.suggestedWithdrawTicketEngine()),
+        values.markReadyByDefault(),
+        values.skipDesignByDefault(),
+        values.aiTestsByDefault(),
         values.testingBranch().orElse(""),
-        values.deploymentBranch().orElse(""));
+        values.deploymentBranch().orElse(""),
+        values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
+        values.restartBehaviour());
   }
 
   BoardSettingsDbo toSettings(boolean boardOverrides) {
     return BoardSettingsDbo.builder()
-        .maxParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(maxParallelism))
+        .writeParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(
+            writeParallelism))
+        .readOnlyParallelism(boardOverrides ? Optional.empty() : Optional.ofNullable(
+            readOnlyParallelism))
+        .maxResourceLeases(boardOverrides ? Optional.empty() : Optional.ofNullable(
+            maxResourceLeases))
+        .maxFactCharacters(boardOverrides ? Optional.ofNullable(maxFactCharacters)
+            : Optional.empty())
         .recoveryTimeoutSeconds(Optional.ofNullable(recoveryTimeoutSeconds))
         .hookTimeoutSeconds(boardOverrides ? Optional.empty() : Optional.ofNullable(
             hookTimeoutSeconds))
+        .suggestedClassificationEngine(classificationEngine.toChoice(boardOverrides))
         .suggestedDesignEngine(designEngine.toChoice(boardOverrides))
         .suggestedImplementationEngine(implementationEngine.toChoice(boardOverrides))
+        .suggestedInvestigationEngine(investigationEngine.toChoice(boardOverrides))
         .suggestedMergeEngine(mergeEngine.toChoice(boardOverrides))
         .suggestedWithdrawTicketEngine(withdrawTicketEngine.toChoice(boardOverrides))
+        .markReadyByDefault(boardOverrides && Boolean.TRUE.equals(markReadyByDefault))
+        .skipDesignByDefault(boardOverrides && Boolean.TRUE.equals(skipDesignByDefault))
+        .aiTestsByDefault(!boardOverrides || !Boolean.FALSE.equals(aiTestsByDefault))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .deploymentBranch(boardOverrides ? branch(deploymentBranch) : Optional.empty())
+        .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())
+        .restartBehaviour(boardOverrides ? restartBehaviour : RestartBehaviour.DRAIN_CURRENT)
         .build();
   }
 

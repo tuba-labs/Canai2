@@ -10,7 +10,11 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.prompts.context.ClassificationContext;
+import org.tubalabs.canai.board.prompts.context.InvestigationContext;
 import org.tubalabs.canai.board.prompts.context.TicketPromptContext;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -42,8 +46,9 @@ public final class BoardPromptService implements PromptGeneratorService {
   private final HarnessRegistry harnesses;
   private final IoSupplier<TicketGitRepoStorage> tickets;
   private final Supplier<MemoryService> memories;
-  private final IoSupplier<BoardBranches> branches;
+  private final IoSupplier<BoardSettingsDbo> settings;
   private final Clock clock;
+  private final IoSupplier<KnowledgeVersion> knowledge;
 
   public PromptInput.Draft prepareDraft(TicketDraft draft, List<String> categories,
       List<String> goals) throws IOException {
@@ -52,10 +57,76 @@ public final class BoardPromptService implements PromptGeneratorService {
     return new PromptInput.Draft(identified, categories, goals);
   }
 
+  public RenderedPrompt investigationFollowUp(PromptInput.Investigation input) {
+    final String text = catalog.investigationProgress() + "\n\n"
+        + InvestigationContext.followUp(input);
+    return new RenderedPrompt(PromptType.INVESTIGATION, text,
+        contracts.forRequest(ReplyKind.INVESTIGATION, List.of(), List.of()));
+  }
+
   @Override
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
     final PromptTemplate template = templates.get(type);
+    if (kind == ReplyKind.CLASSIFICATION && input instanceof PromptInput.Classification scope) {
+      final TicketGitRepoStorage store = tickets.get();
+      return assemble(template, store.readSnapshot(scope.id(),
+          () -> ClassificationContext.fields(store, scope)),
+          contracts.forRequest(kind, List.of(), scope.categories()));
+    }
+    if (kind == ReplyKind.CLASSIFICATION || input instanceof PromptInput.Classification) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
+    if (type == PromptType.REPAIR && input instanceof PromptInput.Repair repair) {
+      return assemble(template, Map.of("blocker", repair.blocker()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (type == PromptType.REPAIR || input instanceof PromptInput.Repair) {
+      throw new IllegalArgumentException("Repair requires the current failure evidence.");
+    }
+    if (type == PromptType.ADVICE && input instanceof PromptInput.Advice advice) {
+      return assemble(template, Map.of("blocker", advice.blocker(), "message", advice.message()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
+      throw new IllegalArgumentException("Advice requires a specific blocker and message.");
+    }
+    if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
+      return assemble(template, Map.of("dreamEvidence", dream.evidence()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {
+      throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
+    }
+    if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
+      return assemble(template, Map.of("entryText", fact.entryText(),
+          "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),
+          contracts.forFact(fact.maxFactCharacters()));
+    }
+    if (kind == ReplyKind.FACT || input instanceof PromptInput.Fact) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
+    final boolean proposals = kind == ReplyKind.INVESTIGATION_TO_TICKETS;
+    if (kind == ReplyKind.INVESTIGATION || proposals) {
+      if (!(input instanceof PromptInput.Investigation conversation)) {
+        throw new IllegalArgumentException("Expected investigation input.");
+      }
+      final List<String> categories = proposals ? memories.get().listCategories().stream().toList()
+          : List.of();
+      return assemble(template, InvestigationContext.fields(conversation, categories),
+          contracts.forRequest(kind, proposals ? RewriteEngines.choices(harnesses, List.of())
+              : List.of(), categories));
+    }
+    if (input instanceof PromptInput.Investigation) {
+      throw new IllegalArgumentException("Expected investigation prompt.");
+    }
+    if (kind == ReplyKind.CATEGORY_DISCOVERY && input instanceof PromptInput.Discovery scan) {
+      return assemble(template, Map.of("categoryEvidence", scan.evidence()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.CATEGORY_DISCOVERY || input instanceof PromptInput.Discovery) {
+      throw new IllegalArgumentException("Invalid input for " + type);
+    }
     if (kind == ReplyKind.CATEGORY && input instanceof PromptInput.Category category) {
       final List<String> names = List.copyOf(memories.get().listCategories());
       return assemble(template, Map.of("categoryText", category.categoryText(),
@@ -66,8 +137,7 @@ public final class BoardPromptService implements PromptGeneratorService {
         || (input instanceof PromptInput.Draft && kind != ReplyKind.REWRITE)) {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
-    final BoardBranches boardBranches = template.variables().stream()
-        .anyMatch(PromptVariables.BRANCH_VARIABLES::contains) ? branches.get() : BoardBranches.unset();
+    final BoardSettingsDbo board = settings.get();
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -77,35 +147,63 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (stored.isPresent()) {
       final TicketGitRepoStorage store = tickets.get();
       values = store.readConsistently(stored.orElseThrow(),
-          () -> collect(template, kind, input, store, boardBranches));
+          () -> collect(template, kind, input, store, board));
     } else {
-      values = collect(template, kind, input, null, boardBranches);
+      values = collect(template, kind, input, null, board);
     }
     final List<PromptEngineChoice> engines = kind == ReplyKind.REWRITE
         ? RewriteEngines.choices(harnesses, values.engines()) : List.of();
-    return assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+    final RenderedPrompt rendered;
+    if (values.tests().isPresent()) {
+      final GoalVerification tests = values.tests().orElseThrow();
+      final ResponseContract contract = contracts.forGoals(kind, tests.goals());
+      final String text = catalog.instructions(type) + "\n\n" + catalog.goalInstructions(kind)
+          + "\n\n" + template.render(values.fields(), replyFormat(contract)) + tests.revision();
+      rendered = new RenderedPrompt(type, text, contract);
+    } else {
+      rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()));
+    }
+    return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
+        kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
+        Optional.of(values.version().revision()));
   }
 
   private TicketValues collect(PromptTemplate template, ReplyKind kind, PromptInput input,
-      TicketGitRepoStorage store, BoardBranches boardBranches) {
+      TicketGitRepoStorage store, BoardSettingsDbo board) throws IOException {
     final List<String> variables = template.variables();
+    final BoardBranches boardBranches = variables.stream()
+        .anyMatch(PromptVariables.BRANCH_VARIABLES::contains)
+        ? board.branches() : BoardBranches.unset();
+    final KnowledgeVersion version = knowledge.get();
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
-        clock.instant(), variables, boardBranches);
+        clock.instant(), variables, boardBranches, Optional.of(version.snapshot()),
+        board.factLimit());
+    if (template.type().yolo() && context.type() != TicketType.YOLO) {
+      throw new IllegalArgumentException("YOLO prompts require a local YOLO ticket.");
+    }
+    if (template.type().maintenance() && context.type() != TicketType.MAINTENANCE) {
+      throw new IllegalArgumentException("Maintenance prompts require a Maintenance ticket.");
+    }
     if (kind == ReplyKind.RELEASE_CANDIDATE && context.type() != TicketType.RELEASE_CANDIDATE) {
       throw new IllegalArgumentException("The release prompt requires a Release Candidate ticket.");
     }
     return new TicketValues(context.values(variables),
-        kind == ReplyKind.REWRITE ? context.engines() : List.of());
+        kind == ReplyKind.REWRITE ? context.engines() : List.of(), version,
+        GoalVerification.read(store, input, kind));
   }
 
   private RenderedPrompt assemble(PromptTemplate template, Map<String, String> values,
       ResponseContract contract) {
-    final String format = "## Final reply (" + contract.version() + ")\n" + contract.schema();
     final String text = catalog.instructions(template.type()) + "\n\n"
-        + template.render(values, format);
+        + template.render(values, replyFormat(contract));
     return new RenderedPrompt(template.type(), text, contract);
   }
 
-  private record TicketValues(Map<String, String> fields, List<EngineChoice> engines) {
+  private static String replyFormat(ResponseContract contract) {
+    return "## Final reply (" + contract.version() + ")\n" + contract.schema();
+  }
+
+  private record TicketValues(Map<String, String> fields, List<EngineChoice> engines,
+                              KnowledgeVersion version, Optional<GoalVerification> tests) {
   }
 }

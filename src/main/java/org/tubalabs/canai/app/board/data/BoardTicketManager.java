@@ -5,11 +5,19 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.notification.OperationalAlerts;
+import org.tubalabs.canai.app.report.ReportCapture;
+import org.tubalabs.canai.app.report.ReportReady;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.board.ticket.TicketIdGenerator;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
@@ -22,24 +30,54 @@ public class BoardTicketManager {
   private final TicketIdGenerator ids;
   private final BoardSettingsManager settings;
   private final TicketDocuments documents;
+  private final ModelPricingService pricing;
+  private final OperationalAlerts alerts;
+  private final ApplicationEventPublisher events;
   private final Map<Path, TicketGitRepoStorage> stores = new HashMap<>();
+  private final Map<BoardBaseDbo, TicketGitRepoStorage> opened = new ConcurrentHashMap<>();
+
+  @EventListener(OwnershipAcquired.class)
+  synchronized void discardStores() {
+    opened.clear();
+    stores.clear();
+  }
+
+  Map<BoardBaseDbo, TicketGitRepoStorage> opened() {
+    return Map.copyOf(opened);
+  }
+
+  public TicketGitRepoStorage display(BoardBaseDbo board) throws IOException {
+    final TicketGitRepoStorage ready = opened.get(board);
+    return (ready == null ? forBoard(board) : ready).display();
+  }
 
   public synchronized TicketGitRepoStorage forBoard(BoardBaseDbo board) throws IOException {
-    final Path checkout = boards.checkoutDirectory(board);
+    final Path checkout = boards.boardCheckoutDirectory(board);
     final TicketGitRepoStorage existing = stores.get(checkout);
     if (existing != null) {
+      opened.put(board, existing);
       return existing;
     }
+    new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).tickets();
     final TicketGitRepoStorage opened = new TicketGitRepoStorage(checkout, ids, Clock.systemUTC(),
-        () -> settings.loadTicketDefaults(board), documents);
+        () -> settings.loadTicketDefaults(board), documents, (requested, actual, usage) ->
+            new TicketCostEstimator(pricing).estimate(requested, actual, usage));
+    opened.resolveCategoriesWith(memories.forBoard(board));
+    opened.allowYoloWhen(() -> settings.yolo(board).enabled());
+    opened.onTestingChange(new ReportCapture(board, settings, opened)::record,
+        () -> events.publishEvent(new ReportReady(board)));
+    opened.onWorkflowChange(change -> alerts.ticket(board, opened, change));
+    memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);
+    this.opened.put(board, opened);
     return opened;
   }
 
-  /** Call after Git has changed the source checkout used by this board. */
+  /** Call after Git has changed the board data checkout. */
   public void refresh(BoardBaseDbo board) throws IOException {
-    forBoard(board).refresh();
-    memories.forBoard(board).refresh();
+    final TicketGitRepoStorage store = forBoard(board);
+    store.refresh();
+    memories.suggestionsForBoard(board).refresh(store);
   }
 
 }

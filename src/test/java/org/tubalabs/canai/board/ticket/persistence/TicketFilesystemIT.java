@@ -5,6 +5,7 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
@@ -15,16 +16,27 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.advice.AdviceSubject;
+import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.prompts.PromptPricing;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.report.ImplementationReport;
+import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.integration.ai.RunTiming;
+import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.IdGenerator;
 
@@ -50,6 +62,29 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
 
   @Test
   @EnabledOnOs(OS.WINDOWS)
+  void rejectsReportDirectoryJunctions() throws Exception {
+    final Path outside = Files.createDirectory(checkout.resolve("outside"));
+    final Path junction = checkout.resolve("report");
+    final ImplementationReport.Image image = new ImplementationReport.Image("one.png", "One");
+    final Path file = outside.resolve(image.file());
+    ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", file.toFile());
+    assertThat(ReportScreenshot.read(outside, image).filename()).isEqualTo(image.file());
+    run(checkout, "cmd.exe", "/d", "/c", "mklink", "/J", "report", "outside");
+    try {
+      final Path clip = Files.writeString(outside.resolve("demo.webm"), "private");
+      new VideoCapture(new BoardBaseDbo("demo", "Demo", "repo", null), checkout)
+          .stage(checkout, junction, new TicketId("CA-261220-W6968C"),
+              UUID.randomUUID(), 1, Optional.empty());
+      assertThat(clip).hasContent("private");
+      assertThatThrownBy(() -> ReportScreenshot.read(junction, image))
+          .isInstanceOf(IOException.class);
+    } finally {
+      Files.delete(junction);
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
   void retainsBothGenerationsWhenAFileLockInterruptsAnArchiveCommit() throws IOException {
     final TicketDbo ticket = create();
     store = new TicketGitRepoStorage(checkout, new IdGenerator(),
@@ -63,6 +98,8 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
           .status(TicketStatus.DONE).text("Proposed edit").build()))
           .isInstanceOf(TicketStorageException.class);
     }
+    store.reconcileActive();
+    assertThat(store.display().tickets().find(ticket.id())).contains(ticket);
     open();
     assertThat(store.tickets().listActive()).isEmpty();
     assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
@@ -86,6 +123,43 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
   }
 
   @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void journalsAnInterruptedWholeTicketDeletion() throws IOException {
+    final TicketDbo ticket = create();
+    final TicketDbo unrelated = create();
+    final Path dir = active(ticket.id());
+    final Path pending = checkout.resolve(".canai/.ticket-work").resolve(ticket.id().value());
+    final String text = "Keep this attachment during recovery";
+    final TicketAttachmentDbo attachment = store.attachments().add(ticket.id(), "Tester",
+        "notes.txt", "text/plain", new ByteArrayInputStream(text.getBytes(UTF_8)));
+    assertThat(store.tickets().listActive()).contains(ticket.metadata(), unrelated.metadata());
+
+    try (final FileInputStream handle = new FileInputStream(dir.resolve("ticket.yml").toFile())) {
+      assertThat(handle.read()).isNotNegative();
+      assertThatThrownBy(() -> store.deletion().delete(ticket.id(), ticket.version(), ignored -> {}))
+          .isInstanceOf(TicketStorageException.class);
+    }
+    assertThat(Files.readString(pending.resolve("plan.yml")))
+        .contains("delete", "tickets/" + ticket.id());
+    assertThat(pending.resolve("committed")).doesNotExist();
+    assertThat(dir.resolve("ticket.yml")).exists();
+    open();
+    assertThat(store.tickets().listActive()).containsExactly(unrelated.metadata());
+    assertThat(store.problems()).anyMatch(problem -> problem.name().contains("Unfinished"));
+
+    Files.move(pending, checkout.resolve("reviewed-deletion"));
+    store.refresh();
+    assertThat(store.tickets().find(ticket.id())).contains(ticket);
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    store.attachments().copyContent(ticket.id(), attachment.id(), bytes);
+    assertThat(bytes.toString(UTF_8)).isEqualTo(text);
+    store.deletion().delete(ticket.id(), ticket.version(), ignored -> {});
+    assertThat(dir).doesNotExist();
+    assertThat(archived(ticket.id())).doesNotExist();
+    assertThat(store.problems()).isEmpty();
+  }
+
+  @Test
   void gitCheckoutPreservesUploadBytesAndExactPromptLineEndings() throws Exception {
     final TicketDbo ticket = create();
     final byte[] content = "text upload\nwith\r\nmixed endings\n".getBytes(UTF_8);
@@ -95,15 +169,24 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
         ENGINE, "a\nb\r\n", Optional.empty());
     final RunTiming timing = new RunTiming(150, 50, 20, OptionalLong.of(70), OptionalLong.empty());
     final TicketPromptResponseDbo response = new TicketPromptResponseDbo(ticket.id(), request.id(),
-        true, "Reply", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
-        Optional.of(timing));
+        true, "Reply\r\n  exact\n", request.timestamp(), Optional.empty(),
+        Optional.of(new TokenUsage(1, OptionalLong.empty(), 0)), Optional.empty(),
+        Optional.of(timing), Optional.of(new PromptPricing("1", "0", "0", "0.000001")));
     store.promptResponses().record(response);
+    final AdviceSubject subject = new AdviceSubject(ticket.id(), UUID.randomUUID(),
+        Optional.empty());
+    final BlockerMessageDbo advice = store.blockerMessages().begin(subject, 1,
+        "Explain this", ENGINE, "First line\r\nSecond line\n");
     run(checkout, "git", "init", "--quiet");
     run(checkout, "git", "-c", "core.autocrlf=true", "add", ".canai");
     run(checkout, "git", "check-ignore", "--quiet", ".canai/.ticket-work/example");
     final Path dir = active(ticket.id());
     Files.delete(dir.resolve("attachments").resolve(upload.id().toString()).resolve("notes.txt"));
     Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("request.txt"));
+    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.txt"));
+    Files.delete(dir.resolve("prompts").resolve(request.id().toString()).resolve("response.yml"));
+    Files.delete(dir.resolve("adviceMessages").resolve(advice.id().toString())
+        .resolve("prompt.txt"));
     run(checkout, "git", "-c", "core.autocrlf=true", "checkout-index", "--all", "--force");
     store.refresh();
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -111,6 +194,7 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(bytes.toByteArray()).isEqualTo(content);
     assertThat(store.prompts().find(ticket.id(), request.id())).contains(request);
     assertThat(store.promptResponses().find(ticket.id(), request.id())).contains(response);
+    assertThat(store.blockerMessages().history(subject)).containsExactly(advice);
   }
 
   private static void run(Path dir, String... args) throws Exception {

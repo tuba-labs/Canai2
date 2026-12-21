@@ -8,6 +8,7 @@ import static org.tubalabs.canai.app.board.registration.BoardRegistrationFixture
 import static org.tubalabs.canai.app.settings.BoardSettingsFixture.createSettings;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -22,11 +23,14 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
+import org.tubalabs.canai.board.RestartBehaviour;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.TokenCost;
 
 class BoardSettingsManagerTest {
   @TempDir
@@ -44,6 +48,108 @@ class BoardSettingsManagerTest {
   }
 
   @Test
+  void restartBehaviourIsLocalToTheBoardAndDefaultsForLegacyAndNewBoards() throws IOException {
+    final BoardBaseDbo first = board("first");
+    final BoardBaseDbo other = board("other");
+    final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, "testingBranch: test\n");
+    assertThat(settings.boardOverrides(first).restartBehaviour())
+        .isEqualTo(RestartBehaviour.DRAIN_CURRENT);
+    settings.saveBoardSettings(first, settings.boardOverrides(first).toBuilder()
+        .restartBehaviour(RestartBehaviour.DRAIN_ALL).build());
+    final BoardSettingsManager reopened =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(reopened.loadEffectiveSettings(first).restartBehaviour())
+        .isEqualTo(RestartBehaviour.DRAIN_ALL);
+    assertThat(reopened.loadEffectiveSettings(other).restartBehaviour())
+        .isEqualTo(RestartBehaviour.DRAIN_CURRENT);
+  }
+
+  @Test
+  void blogRequiresLocalBoardConsentAndAnIndependentPublishingBranch() throws IOException {
+    final BoardBaseDbo board = board("blog").toBuilder()
+        .gitPath("https://github.com/team/project.git").build();
+    final Path file = boards.checkoutDirectory(board).resolve(".canai/board-settings.yml");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, "publishBlog: true\nincludeBlogDetails: true\n");
+    Files.writeString(runtime.path().resolve("board-settings.yml"), "publishBlog: true\n");
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+    assertThat(settings.boardOverrides(board).includeBlogDetails()).isFalse();
+    assertThat(settings.loadTicketDefaults(board).publishBlog()).isFalse();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("GH-Pages")).build());
+    assertThatThrownBy(() -> settings.savePublishing(board, true, false))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gh-pages");
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
+    settings.savePublishing(board, true, true);
+    final BoardSettingsDbo enabled = BoardSettingsDbo.builder().publishBlog(true)
+        .includeBlogDetails(true).build();
+    assertThatThrownBy(() -> settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .deploymentBranch(Optional.of("gh-pages")).build()))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gh-pages");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().build());
+    assertThat(settings.boardOverrides(board)).isEqualTo(enabled);
+    assertThat(Files.readString(file)).doesNotContain("publishBlog", "includeBlogDetails");
+    assertThat(settings.boardOverrides(board.toBuilder()
+        .gitPath("https://github.com/team/other.git").build()).publishBlog()).isFalse();
+    settings.savePublishing(board, false, true);
+    assertThat(settings.boardOverrides(board).publishBlog()).isFalse();
+    assertThat(settings.boardOverrides(board).includeBlogDetails()).isTrue();
+  }
+
+  @Test
+  void keepsLegacyPublishingUntilExplicitOptInAndValidatesPublicDirectory() throws IOException {
+    final BoardBaseDbo board = board("first").toBuilder()
+        .gitPath("https://github.com/team/project.git").build();
+    final Path checkout = Files.createDirectories(boards.checkoutDirectory(board));
+    assertThat(settings.blog(board).integrated()).isTrue();
+    Files.writeString(checkout.resolveSibling("blog-settings.yml"), """
+        repository: https://github.com/team/project.git
+        publish: true
+        details: false
+        """);
+    settings.savePublishing(board, false, true);
+    settings.savePublishing(board, true, true);
+    assertThat(settings.blog(board).integrated()).isFalse();
+    for (final String invalid : List.of("http://test.org", "https://example.org/../",
+        "https://127.0.0.1", "https://user@example.org", "https://example.org/#frag")) {
+      assertThatThrownBy(() ->
+          settings.savePublishing(board, true, true, true, Optional.of(invalid)))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThat(settings.blog(board).integrated()).isFalse();
+    settings.savePublishing(board, true, true, true, Optional.of("https://example.org/updates"));
+    settings.savePublishing(board, false, true);
+    settings.savePublishing(board, true, true);
+    assertThat(settings.blog(board).integrated()).isTrue();
+    assertThat(settings.blog(board).publicUrl()).contains("https://example.org/updates/");
+    assertThatThrownBy(() -> settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("canai-blog")).build())).hasMessageContaining("canai-blog");
+  }
+
+  @Test
+  void publishingDoesNotCreateOrRewriteCheckoutSettings() throws IOException {
+    final BoardBaseDbo board = board("first").toBuilder()
+        .gitPath("git@github.com:team/project.git").build();
+    final Path file = boards.checkoutDirectory(board).resolve(".canai/board-settings.yml");
+    settings.savePublishing(board, true, false);
+    assertThat(file).doesNotExist();
+    assertThat(settings.boardOverrides(board).publishBlog()).isTrue();
+    Files.createDirectories(file.getParent());
+    final String original = "# Local formatting\ntestingBranch: staging\nmaxFactCharacters: 123\n";
+    Files.writeString(file, original);
+    settings.savePublishing(board, true, true);
+    assertThat(Files.readString(file)).isEqualTo(original);
+    final BoardSettingsManager restarted =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(restarted.boardOverrides(board)).isEqualTo(BoardSettingsDbo.builder()
+        .testingBranch(Optional.of("staging")).maxFactCharacters(Optional.of(123))
+        .publishBlog(true).includeBlogDetails(true).build());
+  }
+
+  @Test
   void readsMissingSettingsWithoutCreatingFiles() throws IOException {
     final BoardBaseDbo board = board("first");
     final EngineChoice codex = new EngineChoice("codex", null, null);
@@ -51,9 +157,13 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(1))
+        .writeParallelism(Optional.of(1))
+        .readOnlyParallelism(Optional.of(5))
+        .maxResourceLeases(Optional.of(1))
+        .suggestedClassificationEngine(Optional.of(codex))
         .suggestedDesignEngine(Optional.of(codex))
         .suggestedImplementationEngine(Optional.of(codex))
+        .suggestedInvestigationEngine(Optional.of(codex))
         .suggestedMergeEngine(Optional.of(codex))
         .suggestedWithdrawTicketEngine(Optional.of(codex))
         .build());
@@ -68,11 +178,17 @@ class BoardSettingsManagerTest {
     Files.createDirectories(boards.checkoutDirectory(board));
     final BoardBaseDbo other = board("other");
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(2))
+        .writeParallelism(Optional.of(2))
+        .readOnlyParallelism(Optional.of(7))
+        .maxResourceLeases(Optional.of(3))
+        .suggestedClassificationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("classify"), AIEffort.LOW)))
         .suggestedDesignEngine(Optional.of(
             new EngineChoice("codex", new AIModel("design"), AIEffort.LOW)))
         .suggestedImplementationEngine(Optional.of(
             new EngineChoice("codex", new AIModel("implement"), AIEffort.HIGH)))
+        .suggestedInvestigationEngine(Optional.of(
+            new EngineChoice("codex", new AIModel("investigate"), AIEffort.MEDIUM)))
         .suggestedMergeEngine(Optional.of(
             new EngineChoice("codex", new AIModel("merge"), AIEffort.MEDIUM)))
         .suggestedWithdrawTicketEngine(Optional.of(
@@ -85,13 +201,18 @@ class BoardSettingsManagerTest {
         .build();
 
     settings.saveAppSettings(defaults);
-    settings.saveBoardSettings(board, overrides);
+    settings.saveBoardSettings(board, overrides.toBuilder().maxResourceLeases(Optional.of(8))
+        .build());
 
     final Path file = runtime.path().resolve("boards/first/source/.canai/board-settings.yml");
     assertThat(Files.readString(file)).contains("recoveryTimeoutSeconds: 90", "EXTRA_HIGH")
-        .doesNotContain("maxParallelism", "suggestedDesignEngine", "suggestedMergeEngine",
-            "suggestedWithdrawTicketEngine", "modelName", "harness:");
+        .doesNotContain("writeParallelism", "readOnlyParallelism", "maxResourceLeases",
+            "suggestedDesignEngine", "suggestedInvestigationEngine",
+            "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "modelName", "harness:");
     assertThat(settings.loadAppSettings()).contains(defaults);
+    final BoardSettingsManager restarted =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(restarted.loadScheduling()).isEqualTo(defaults);
     assertThat(settings.loadActualSettings(board)).contains(overrides);
     assertThat(settings.loadActualSettings(other)).isEmpty();
     assertThat(settings.loadEffectiveSettings(other)).isEqualTo(defaults);
@@ -106,25 +227,69 @@ class BoardSettingsManagerTest {
   }
 
   @Test
+  void scopesLifetimesToOneBoardAndResolvesMissingFieldsAfterRestart() throws IOException {
+    final BoardBaseDbo first = board("one");
+    final BoardBaseDbo second = board("two");
+    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().archive(41).overview(3).build();
+    settings.saveCacheLifetimes(first, times);
+    final BoardSettingsManager reopened =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(reopened.cacheLifetimes(first)).isEqualTo(times);
+    assertThat(reopened.cacheLifetimes(second)).isEqualTo(CacheLifetimesDbo.DEFAULTS);
+    final Path file = boards.checkoutDirectory(first).resolve(".canai/board-settings.yml");
+    Files.writeString(file, "cacheSeconds:\n  lessons: 77\n");
+    final CacheLifetimesDbo edited = CacheLifetimesDbo.builder().lessons(77).build();
+    assertThat(reopened.loadTicketDefaults(first).cacheSeconds()).contains(edited);
+    assertThat(reopened.cacheLifetimes(first)).isEqualTo(edited);
+    Files.writeString(file, "cacheSeconds:\n  lessons: -1\n");
+    assertThatThrownBy(() -> reopened.loadActualSettings(first)).isInstanceOf(IOException.class);
+  }
+
+  @Test
   void ignoresLegacyBoardParallelismAndResolvesTimeouts() throws IOException {
     final BoardBaseDbo board = board("legacy");
     final Path local = Files.createDirectories(boards.checkoutDirectory(board).resolve(".canai"));
-    Files.writeString(local.resolve("board-settings.yml"), "maxParallelism: 8\n");
+    Files.writeString(local.resolve("board-settings.yml"),
+        "maxParallelism: 8\nmaxResourceLeases: 7\n");
 
-    assertThat(settings.loadScheduling().maxParallelism()).contains(1);
-    assertThat(settings.loadActualSettings(board).orElseThrow().maxParallelism()).isEmpty();
+    Files.writeString(runtime.path().resolve("board-settings.yml"), "maxParallelism: 4\n");
+    assertThat(settings.loadScheduling().writeParallelism()).contains(4);
+    assertThat(settings.loadScheduling().readOnlyParallelism()).contains(5);
+    assertThat(settings.loadScheduling().maxResourceLeases()).contains(1);
+    assertThat(settings.loadActualSettings(board).orElseThrow().maxResourceLeases()).isEmpty();
+    assertThat(settings.loadActualSettings(board).orElseThrow().writeParallelism()).isEmpty();
     assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
         .isEqualTo(Duration.ofMinutes(5));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(30));
 
-    settings.saveAppSettings(settings.loadAppDefaults().toBuilder().maxParallelism(Optional.of(2))
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder().writeParallelism(Optional.of(2))
         .recoveryTimeoutSeconds(Optional.of(120)).hookTimeoutSeconds(Optional.of(45)).build());
-    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxParallelism(Optional.of(8))
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().writeParallelism(Optional.of(8))
+        .readOnlyParallelism(Optional.of(9))
         .recoveryTimeoutSeconds(Optional.of(60)).hookTimeoutSeconds(Optional.of(1)).build());
-    assertThat(settings.loadScheduling().maxParallelism()).contains(2);
+    assertThat(settings.loadScheduling().writeParallelism()).contains(2);
+    assertThat(settings.loadActualSettings(board).orElseThrow().readOnlyParallelism()).isEmpty();
+    assertThat(Files.readString(runtime.path().resolve("board-settings.yml")))
+        .contains("writeParallelism: 2", "readOnlyParallelism: 5").doesNotContain("maxParallelism");
     assertThat(settings.recoveryTimeout(board, settings.loadScheduling()))
         .isEqualTo(Duration.ofSeconds(60));
     assertThat(settings.hookTimeout()).isEqualTo(Duration.ofSeconds(45));
+  }
+
+  @Test
+  void suggestsTheLeastExpensivePricedInputForClassification() throws IOException {
+    final Harness harness = harness("fixture");
+    final EngineChoice large = new EngineChoice("fixture", new AIModel("large"), null);
+    final EngineChoice small = new EngineChoice("fixture", new AIModel("small"), null);
+    when(harness.supportedChoices()).thenReturn(List.of(large, small));
+    when(harness.cost(large)).thenReturn(Optional.of(
+        TokenCost.perMillion(BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.TEN)));
+    when(harness.cost(small)).thenReturn(Optional.of(
+        TokenCost.perMillion(BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE)));
+    final BoardSettingsManager manager =
+        createSettings(runtime, boards, new HarnessRegistry(List.of(harness)));
+    assertThat(manager.loadAppDefaults().suggestedClassificationEngine())
+        .contains(small.toBuilder().effort(AIEffort.LOW).build());
   }
 
   @Test
@@ -140,6 +305,8 @@ class BoardSettingsManagerTest {
 
     assertThat(settings.loadAppDefaults().suggestedDesignEngine()).contains(
         new EngineChoice("codex", new AIModel("previous-model"), AIEffort.HIGH));
+    assertThat(settings.loadAppDefaults().suggestedInvestigationEngine())
+        .contains(new EngineChoice("codex", null, null));
     assertThat(settings.loadAppDefaults().suggestedWithdrawTicketEngine())
         .contains(new EngineChoice("codex", null, null));
     assertThat(Files.readString(file)).isEqualTo(legacy);
@@ -159,12 +326,15 @@ class BoardSettingsManagerTest {
     final BoardSettingsDbo defaults = BoardSettingsDbo.builder()
         .suggestedDesignEngine(Optional.of(other))
         .suggestedImplementationEngine(Optional.of(other))
+        .suggestedInvestigationEngine(Optional.of(other))
         .suggestedMergeEngine(Optional.of(new EngineChoice("codex", null, null)))
         .suggestedWithdrawTicketEngine(Optional.of(other))
         .build();
     multiple.saveAppSettings(defaults);
     assertThat(multiple.loadEffectiveSettings(board)).isEqualTo(defaults.toBuilder()
-        .maxParallelism(Optional.of(1))
+        .writeParallelism(Optional.of(1))
+        .readOnlyParallelism(Optional.of(5))
+        .maxResourceLeases(Optional.of(1))
         .build());
   }
 
@@ -173,11 +343,18 @@ class BoardSettingsManagerTest {
   void rejectsParallelismOutsideTheSliderRange(int parallelism) throws IOException {
     final BoardBaseDbo board = board("first");
     final BoardSettingsDbo invalid = BoardSettingsDbo.builder()
-        .maxParallelism(Optional.of(parallelism))
+        .writeParallelism(Optional.of(parallelism))
         .build();
 
     assertThatThrownBy(() -> settings.saveAppSettings(invalid))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 10");
+    assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
+        .readOnlyParallelism(Optional.of(parallelism)).build()))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Read-only parallelism");
+    assertThatThrownBy(() -> settings.saveAppSettings(BoardSettingsDbo.builder()
+        .maxResourceLeases(Optional.of(parallelism)).build()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Maximum resource leases");
     assertThat(settings.loadAppSettings()).isEmpty();
     assertThat(settings.loadActualSettings(board)).isEmpty();
   }

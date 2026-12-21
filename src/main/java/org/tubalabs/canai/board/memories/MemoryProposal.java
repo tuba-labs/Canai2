@@ -3,8 +3,6 @@ package org.tubalabs.canai.board.memories;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.NonNull;
 import org.tubalabs.canai.tools.PortableFilename;
 
@@ -19,16 +17,24 @@ public sealed interface MemoryProposal {
 
   String content();
 
+  default void validateAssignment(MemoryService approved) {
+    validateCategories();
+    switch (this) {
+      case Create create -> MemoryCategoryName.single(create.categories());
+      case Update update -> {
+        final List<String> current = approved.find(filename()).map(MemoryDbo::category)
+            .orElse(List.of());
+        MemoryCategoryName.single(MemoryCategoryName.apply(current, update.addCategories(),
+            update.removeCategories()));
+      }
+    }
+  }
+
   default void validateCategories() {
     switch (this) {
-      case Create create -> categoryKeys(create.categories());
-      case Update update -> {
-        final Set<String> added = categoryKeys(update.addCategories());
-        final Set<String> removed = categoryKeys(update.removeCategories());
-        if (added.stream().anyMatch(removed::contains)) {
-          throw new IllegalArgumentException("A category cannot be both added and removed.");
-        }
-      }
+      case Create create -> MemoryCategoryName.keys(create.categories());
+      case Update update -> MemoryCategoryName.validateChanges(
+          update.addCategories(), update.removeCategories());
     }
   }
 
@@ -51,16 +57,7 @@ public sealed interface MemoryProposal {
 
   private static void requireFilename(String filename) {
     if (!PortableFilename.valid(filename)) {
-      throw new IllegalArgumentException("Invalid proposed memory filename.");
+      throw new IllegalArgumentException("Invalid proposed entry key.");
     }
-  }
-
-  private static Set<String> categoryKeys(List<String> names) {
-    final Set<String> keys = names.stream().map(MemoryCategoryName::require)
-        .map(MemoryCategoryName::key).collect(Collectors.toUnmodifiableSet());
-    if (keys.size() != names.size()) {
-      throw new IllegalArgumentException("Duplicate category names.");
-    }
-    return keys;
   }
 }

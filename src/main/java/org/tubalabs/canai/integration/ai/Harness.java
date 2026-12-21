@@ -26,6 +26,20 @@ public interface Harness {
   /** Starts an execution and reports launch failures through AgentException. */
   HarnessRun start(HarnessRequest request) throws AgentException;
 
+  /** Fresh text-only turns without file access, tools, project context or conversation reuse. */
+  default boolean supportsTextOnly() {
+    return false;
+  }
+
+  /** Native compaction of a saved thread, with completion reported through the run. */
+  default boolean supportsCompaction() {
+    return false;
+  }
+
+  default boolean supportsBoardMcp() {
+    return false;
+  }
+
   default Duration runTimeout() {
     return Duration.ofHours(1);
   }

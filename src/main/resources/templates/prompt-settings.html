@@ -35,6 +35,13 @@
       <input type="hidden" name="revision" th:value="${review.revision()}">
       <input type="hidden" name="type" th:value="${review.type}">
       <section class="settings-group">
+        <div class="settings-row" th:if="${review.type.name() == 'INVESTIGATION_TO_TICKETS'}">
+          <span class="settings-label">Depends on</span>
+          <p class="settings-note">Update each app or board override to list prerequisites first.
+            Include direct, earlier one-based proposal numbers in dependsOn. Use [] for a single
+            ticket or independent work. Only reviewed links control scheduling. Compare both
+            examples below, then edit your override or use the latest bundled prompt.</p>
+        </div>
         <h2 th:if="${review.hasUpdate()}">Bundled prompt updated</h2>
         <div class="settings-row" th:if="${review.hasUpdate()}">
           <span class="settings-label">Previously reviewed</span>
@@ -100,6 +107,12 @@
           <pre aria-label="Example JSON answer" tabindex="0" th:text="${answerPreview.examples[0]}"></pre>
           <p class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
             Each request supplies the allowed harness, model and effort combinations.
+          </p>
+          <p class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
+            Each request limits the fact to the maximum length in Board settings.
+          </p>
+          <p class="settings-note" th:if="${review.type.name() == 'TICKET_CLASSIFICATION'}">
+            Each request includes the available category names in its schema. An empty list is valid.
           </p>
           <p class="settings-note" th:if="${review.type.name() == 'CATEGORY_CHECK'}">
             Use a name from the board’s category catalog or <code>null</code> to keep the proposed name.

@@ -24,18 +24,24 @@ public record TicketMetadata(
     @NonNull EngineChoice suggestedDesignEngine,
     @NonNull EngineChoice suggestedImplementationEngine,
     boolean ready,
+    boolean skipDesign,
+    boolean aiTests,
     @NonNull OffsetDateTime created,
     @NonNull Optional<OffsetDateTime> completed,
     int responseVersion,
     String branchName,
     TicketType type,
-    Optional<ReleaseCandidate> releaseCandidate) {
+    Optional<ReleaseCandidate> releaseCandidate,
+    Optional<Maintenance> maintenance) {
 
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    aiTests = type == TicketType.IMPLEMENTATION && aiTests;
+    maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
     TicketFields.release(type, releaseCandidate, branchName);
+    TicketFields.maintenance(type, maintenance, branchName, skipDesign, ticketSubState);
     TicketFields.core(title, version, responseVersion, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine);
     if ((status == TicketStatus.DONE) != completed.isPresent()
@@ -46,7 +52,8 @@ public record TicketMetadata(
 
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
-        suggestedDesignEngine, suggestedImplementationEngine, ready, created, completed,
-        responseVersion, branchName, type, releaseCandidate);
+        suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,
+        created,
+        completed, responseVersion, branchName, type, releaseCandidate, maintenance);
   }
 }

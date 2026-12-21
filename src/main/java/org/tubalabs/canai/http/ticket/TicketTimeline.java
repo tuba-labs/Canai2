@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 
 final class TicketTimeline {
   private static final DateTimeFormatter TIME = DateTimeFormatter
@@ -22,7 +23,7 @@ final class TicketTimeline {
   }
 
   static List<Entry> build(TicketDbo ticket, List<TicketTransitionDbo> changes,
-      List<TicketInputDbo> rounds, boolean canceled) {
+      List<TicketInputDbo> rounds, boolean canceled, List<TicketRefreshDbo> refreshes) {
     final List<Entry> entries = new ArrayList<>();
     if (changes.isEmpty() || changes.getFirst().ticketVersion() > 1) {
       entries.add(new Entry(1, ticket.created(), stage(TicketStatus.TODO, Optional.empty())));
@@ -44,6 +45,19 @@ final class TicketTimeline {
       round.resumedAt().ifPresent(time -> entries.add(new Entry(round.ticketVersion(), time,
           running + " · Resumed (round " + round.sequence() + ")")));
     }
+    for (final TicketRefreshDbo attempt : refreshes) {
+      final String label = (attempt.automatic() ? "Automatic" : "Manual")
+          + " checkout refresh to " + attempt.testing().substring(0, 12);
+      entries.add(new Entry(attempt.ticketVersion(), attempt.started(), label + " started"));
+      attempt.finished().ifPresent(time -> entries.add(new Entry(attempt.ticketVersion(), time,
+          label + switch (attempt.outcome()) {
+            case RESTARTED -> " succeeded, work requeued";
+            case CONFLICT -> " failed with conflicting changes";
+            case FAILED -> " failed, check the preserved workspace and Git refs";
+            case INTERRUPTED -> " interrupted";
+            case STARTED -> throw new IllegalStateException("Unfinished checkout refresh.");
+          })));
+    }
     return entries.stream().sorted(Comparator.comparingLong(Entry::version)
         .thenComparing(entry -> entry.time().toInstant())).toList();
   }
@@ -60,7 +74,13 @@ final class TicketTimeline {
 
   static String step(TicketSubState step) {
     return switch (step.name()) {
+      case "YOLO_PLAN" -> "Planning YOLO task";
+      case "YOLO_EXECUTE" -> "Running YOLO task";
+      case "MAINTENANCE_PLAN" -> "Planning maintenance";
+      case "MAINTENANCE_EXECUTE" -> "Performing maintenance";
+      case "MAINTENANCE_VERIFY" -> "Verifying maintenance";
       case "DESIGNING" -> "Designing";
+      case "MICRO_IMPLEMENTATION" -> "Micro implementation";
       case "IMPLEMENTING" -> "Implementing";
       case "MERGING" -> "Merging";
       case "REVERTING" -> "Reverting";
@@ -75,9 +95,13 @@ final class TicketTimeline {
     };
   }
 
+  static String format(OffsetDateTime time) {
+    return TIME.format(time);
+  }
+
   record Entry(long version, OffsetDateTime time, String label) {
     public String formattedTime() {
-      return TIME.format(time);
+      return format(time);
     }
   }
 }

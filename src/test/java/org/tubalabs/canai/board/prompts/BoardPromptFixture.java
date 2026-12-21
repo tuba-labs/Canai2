@@ -10,7 +10,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.integration.ai.Harness;
@@ -27,6 +29,10 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
   MemoryService memories;
   Harness harness;
   BoardPromptService prompts;
+  PromptTemplates appTemplates;
+  BoardSettingsDbo settings = BoardSettingsDbo.builder()
+      .testingBranch(Optional.of("integration/ui")).deploymentBranch(Optional.of("release/ui"))
+      .build();
 
   @BeforeAll
   static void definitions() {
@@ -43,14 +49,18 @@ abstract class BoardPromptFixture extends TicketRepositoryFixture {
     harness = mock(Harness.class);
     when(harness.id()).thenReturn(ENGINE.harness());
     when(harness.supportedChoices()).thenReturn(List.of(ENGINE));
+    appTemplates = new PromptTemplates(catalog, checkout, checkout.resolve("prompts"),
+        Origin.APP, catalog::bundled);
     prompts = service(CLOCK);
   }
 
   BoardPromptService service(Clock clock) {
     final PromptTemplates templates = new PromptTemplates(catalog, checkout,
-        checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, catalog::bundled);
+        checkout.resolve(CanaiDirectory.NAME).resolve("prompts"), Origin.BOARD, appTemplates::get);
     return new BoardPromptService(templates, catalog, contracts,
         new HarnessRegistry(List.of(harness)), () -> store, () -> memories,
-        () -> new BoardBranches(Optional.of("integration/ui"), Optional.of("release/ui")), clock);
+        () -> settings, clock,
+        () -> KnowledgeVersion.capture(checkout, KnowledgeSnapshot.of(memories, List.of()),
+            memories.listCategories(), java.util.Map.of()));
   }
 }

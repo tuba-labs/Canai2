@@ -17,6 +17,7 @@ final class PromptYaml {
   static final YAMLMapper YAML = RepositoryYaml.builder()
       .defaultPropertyInclusion(JsonInclude.Value.construct(
           JsonInclude.Include.ALWAYS, JsonInclude.Include.ALWAYS))
+      .disable(YAMLGenerator.Feature.SPLIT_LINES)
       .enable(YAMLGenerator.Feature.LITERAL_BLOCK_STYLE).build();
 
   private PromptYaml() {
@@ -30,7 +31,8 @@ final class PromptYaml {
     final JsonNode block = switch (name) {
       case "interview" -> named("interviewRounds", value);
       case "ticketCategories" -> named("categories", value);
-      case "comments", "memories", "testResults", "operation", "allCategories" ->
+      case "comments", "productKnowledge", "lessons", "memories", "testResults", "operation",
+          "allCategories", "repository", "attachments" ->
           named(name, value);
       default -> value;
     };

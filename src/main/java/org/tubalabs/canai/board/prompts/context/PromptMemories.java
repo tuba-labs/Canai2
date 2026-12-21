@@ -8,32 +8,41 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
-import org.tubalabs.canai.board.memories.MemoryService;
 
 final class PromptMemories {
   private PromptMemories() {
   }
 
-  static ObjectNode resolve(MemoryService catalog, Collection<String> selected,
-      Set<String> connected) {
-    final ObjectNode memories = NODES.objectNode();
-    final ArrayNode facts = memories.putArray("facts");
-    final ArrayNode references = memories.putArray("references");
+  static ObjectNode resolve(KnowledgeSnapshot snapshot, Collection<String> selected,
+      Set<String> connected, int factLimit) {
+    final ObjectNode knowledge = NODES.objectNode();
+    final ObjectNode product = knowledge.putObject("productKnowledge");
+    final ArrayNode facts = product.putArray("facts");
+    final ArrayNode references = product.putArray("references");
+    final ArrayNode lessons = knowledge.putObject("lessons").putArray("references");
     final Set<String> categories = selected.stream().map(MemoryCategoryName::key)
         .collect(Collectors.toSet());
-    catalog.getMemories().stream()
-        .filter(memory -> connected.contains(memory.memoryId()) || memory.category().stream()
+    snapshot.products().values().stream()
+        .filter(memory -> connected.contains(memory.memoryId())
+            || connected.contains(memory.entryId().toString()) || memory.category().stream()
             .map(MemoryCategoryName::key).anyMatch(categories::contains))
-        .sorted(Comparator.comparing(MemoryDbo::memoryId)).forEach(memory -> {
-          if (memory.isFact()) {
-            facts.add(memory.memory());
+        .sorted(Comparator.comparing(MemoryDbo::entryId)).forEach(memory -> {
+          if (memory.fitsFact(factLimit)) {
+            facts.addObject().put("id", memory.entryId().toString())
+                .put("content", memory.memory());
           } else {
-            catalog.repositoryPath(memory.memoryId()).ifPresent(path ->
-                references.addObject().put("path", path).put("summary", memory.memorySummary()));
+            references.addObject().put("id", memory.entryId().toString())
+                .put("summary", memory.memorySummary());
           }
         });
-    return memories;
+    snapshot.lessons().values().stream().filter(lesson -> lesson.categories().stream()
+        .map(MemoryCategoryName::key).anyMatch(categories::contains))
+        .sorted(Comparator.comparing(LessonDbo::entryId)).forEach(lesson -> lessons.addObject()
+            .put("id", lesson.entryId().toString()).put("summary", lesson.summary()));
+    return knowledge;
   }
 }

@@ -11,14 +11,36 @@ import org.tubalabs.canai.integration.git.MergeRefs;
 /** The pinned source and verified publication checkpoint for this ticket. */
 @Builder(toBuilder = true)
 public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
-                             Optional<MergeRefs> inputs, Optional<String> verified)
+                             Optional<MergeRefs> inputs, Optional<String> verified,
+                             Optional<UUID> reworkExchange, Optional<UUID> knowledgeExchange,
+                             Optional<UUID> reportExchange, Optional<TicketId> replacement,
+                             Optional<ImplementationRevision> implementation,
+                             Optional<Integer> publicationIteration)
     implements TicketChild {
+  public TicketMergeDbo(TicketId ticketId, UUID id, String source, Optional<MergeRefs> inputs,
+      Optional<String> verified) {
+    this(ticketId, id, source, inputs, verified, Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+  }
+
   public TicketMergeDbo {
+    reworkExchange = reworkExchange == null ? Optional.empty() : reworkExchange;
+    knowledgeExchange = knowledgeExchange == null ? Optional.empty() : knowledgeExchange;
+    reportExchange = reportExchange == null ? Optional.empty() : reportExchange;
+    replacement = replacement == null ? Optional.empty() : replacement;
+    publicationIteration = publicationIteration == null ? Optional.empty() : publicationIteration;
+    implementation = implementation == null ? Optional.empty() : implementation;
     if (!MergeRefs.validCommit(source) || inputs.filter(refs -> !source.equals(refs.source()))
         .isPresent() || verified.filter(sha -> inputs.isEmpty() || !MergeRefs.validCommit(sha))
         .isPresent()) {
       throw new IllegalArgumentException("Inconsistent merge checkpoint.");
     }
+  }
+
+  /** Retain the failed inputs even when the active checkpoint is replaced or refreshed. */
+  public static UUID automaticReworkKey(TicketId id) {
+    return UUID.nameUUIDFromBytes(("automatic-rework:" + id.value())
+        .getBytes(StandardCharsets.UTF_8));
   }
 
   public static UUID testedKey(TicketId id, int iteration) {

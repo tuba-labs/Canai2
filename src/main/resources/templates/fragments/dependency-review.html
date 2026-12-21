@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="evidence(item)">
+  <dl>
+    <dt>Original base</dt><dd><code th:text="${item.baseline}"></code></dd>
+    <dt>Prerequisite</dt><dd><code th:text="${item.verified}"></code></dd>
+    <dt>Testing</dt><dd><code th:text="${item.testing}"></code></dd>
+    <dt>Reviewed commit</dt><dd><code th:text="${item.reviewed}"></code></dd>
+    <dt>Changed files</dt><dd><code th:text="${item.files}"></code></dd>
+  </dl>
+  <pre tabindex="0" aria-label="Changes since the verified prerequisite" th:text="${item.diff}"></pre>
+</div>
+<details class="dependency-review" th:fragment="history">
+  <summary th:text="|Prerequisite reviews (${dependencyReviews.size()})|"></summary>
+  <details th:each="item : ${dependencyReviews}">
+    <summary>
+      <strong th:text="${item.choice.name() == 'APPROVE' ? 'Approved' : 'Returned to implementation'}"></strong>
+      <span th:text="${item.prerequisite.value}"></span>
+      <time th:text="${item.decided}"></time>
+    </summary>
+    <p th:text="${item.feedback}"></p>
+    <div th:replace="~{fragments/dependency-review :: evidence(${item})}"></div>
+  </details>
+</details>
+</body>
+</html>

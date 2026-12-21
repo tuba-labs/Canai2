@@ -19,6 +19,7 @@ import org.tubalabs.canai.integration.ai.AIModel;
 final class CodexModelCatalog {
   private static final List<AIModel> DEFAULT_MODELS = List.of(
       new AIModel("gpt-6.2-sol"),
+      new AIModel("gpt-6.3-astra"),
       new AIModel("gpt-6.2-astra"),
       new AIModel("gpt-6.1-terra"),
       new AIModel("gpt-6.1-sol"),
@@ -32,6 +33,10 @@ final class CodexModelCatalog {
     this.json = json;
     final Path directory = codexHome.isBlank() ? Path.of(userHome, ".codex") : Path.of(codexHome);
     this.cache = directory.resolve("models_cache.json");
+  }
+
+  Path home() {
+    return cache.getParent();
   }
 
   List<AIModel> models() {

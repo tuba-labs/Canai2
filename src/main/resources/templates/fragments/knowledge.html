@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="ticket(ticket)">
+  <a th:if="${linkedTickets.contains(ticket)}"
+     th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.value})}"
+     th:text="${ticket.value}"></a>
+  <span th:unless="${linkedTickets.contains(ticket)}" th:text="|${ticket.value} (unavailable)|"></span>
+</th:block>
+
+<form th:fragment="editor" method="post" class="settings-editor knowledge-editor"
+      th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
+                 : (${creating} ? @{/r/{id}/knowledge/new(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})})">
+  <input type="hidden" name="token" th:value="${token}">
+  <input type="hidden" th:if="${selected != null}" name="revision" th:value="${selected.revision()}">
+  <input type="hidden" th:if="${advice}" name="category" th:value="${category}">
+  <input type="hidden" th:if="${!advice and !creating}" name="entry" th:value="${selected.entryId()}">
+  <h2 th:text="${advice ? 'Edit lesson' : (creating ? 'New entry' : 'Edit entry')}"></h2>
+  <details class="knowledge-warning" th:if="${stale == true}" open>
+    <summary>Current saved version</summary>
+    <p th:unless="${advice}" th:text="${selected.title()}"></p>
+    <p th:text="${advice ? selected.summary() : selected.memorySummary()}"></p>
+    <p th:text="${#strings.listJoin(advice ? selected.categories() : selected.category(), ', ')}"></p>
+    <pre th:text="${advice ? selected.content() : selected.memory()}"></pre>
+  </details>
+  <div class="settings-row" th:unless="${advice}">
+    <label class="settings-label" for="entry-title">Title</label>
+    <div class="settings-control">
+      <input id="entry-title" name="title" type="text" required th:value="${draft.title()}"
+             th:attr="aria-invalid=${field == 'title'},aria-describedby=${field == 'title' ? 'knowledge-error' : null}">
+    </div>
+  </div>
+  <div class="settings-row">
+    <label class="settings-label" for="knowledge-summary">Summary</label>
+    <div class="settings-control">
+      <textarea id="knowledge-summary" name="summary" rows="2" th:required="${advice}"
+                th:attr="aria-invalid=${field == 'summary'},aria-describedby=${field == 'summary' ? 'knowledge-error' : 'summary-help'}">
+[[${draft.summary()}]]</textarea>
+      <p class="settings-note" id="summary-help" th:text="${advice ? 'Helps agents decide when to use this advice.'
+          : 'Leave blank to use the first nonempty line of the entry.'}"></p>
+    </div>
+  </div>
+  <div class="settings-row">
+    <label class="settings-label" for="knowledge-category">Category</label>
+    <div class="settings-control">
+      <input id="knowledge-category" name="categories" type="text" th:value="${draft.categories()}"
+             list="knowledge-catalog" required maxlength="256" pattern="[^,]*[^,\s][^,]*"
+             th:attr="aria-invalid=${field == 'categories'},aria-describedby=${field == 'categories' ? 'knowledge-error' : 'categories-help'}">
+      <datalist id="knowledge-catalog">
+        <option th:each="name : ${catalog}" th:value="${name}"></option>
+      </datalist>
+      <p class="settings-note" id="categories-help">Choose one category or enter a new name.</p>
+    </div>
+  </div>
+  <div class="settings-row" th:if="${advice}">
+    <label class="settings-label" for="lesson-body">Advice</label>
+    <div class="settings-control">
+      <textarea id="lesson-body" name="body" required rows="8"
+                th:attr="aria-invalid=${field == 'body'},aria-describedby=${field == 'body' ? 'knowledge-error' : null}">
+[[${draft.body()}]]</textarea>
+    </div>
+  </div>
+  <th:block th:unless="${advice}">
+    <div th:replace="~{fragments/knowledge :: text('Entry text', ${draft.body()}, ${draft.summary()}, '', ${field == 'body'})}"></div>
+  </th:block>
+  <div class="settings-actions">
+    <button class="primary-action" type="submit"
+            th:text="${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"></button>
+  </div>
+</form>
+
+<div class="settings-row knowledge-editor" th:fragment="text(label, body, summary, suffix, invalid)"
+     th:with="preview=${T(org.tubalabs.canai.board.memories.MemoryDbo).preview(body)},
+              fact=${preview.fitsFact(factLimit)}">
+  <label class="settings-label" th:for="|knowledge-body${suffix}|" th:text="${label}"></label>
+  <div class="settings-control">
+    <textarea th:id="|knowledge-body${suffix}|" name="body" rows="8" required data-knowledge-body
+              th:attr="aria-invalid=${invalid},aria-describedby=${invalid ? 'knowledge-error' : 'knowledge-metrics' + suffix}">
+[[${body}]]</textarea>
+    <div class="knowledge-metrics" th:id="|knowledge-metrics${suffix}|" th:attr="data-fact-limit=${factLimit}">
+      <span data-knowledge-count
+            th:text="|${preview.characterCount()} ${preview.characterCount() == 1 ? 'character' : 'characters'}|"></span>
+      <span class="knowledge-fact" data-knowledge-fact th:hidden="${!fact}">✓ Fact</span>
+      <span data-knowledge-reference th:hidden="${fact}">Reference</span>
+      <span th:text="|Fact limit · ${factLimit}|"></span>
+    </div>
+    <div class="knowledge-prompt-preview" data-knowledge-preview th:hidden="${fact}">
+      <p class="settings-label">Reference shown to the AI</p>
+      <p data-knowledge-summary th:text="${summary.isBlank() ? preview.memorySummary() : summary}"></p>
+    </div>
+  </div>
+</div>
+<section th:fragment="categories">
+  <p class="settings-note" role="status" th:if="${categories.isEmpty()}">
+    No categories yet. Add a category when registering a ticket or editing knowledge.
+  </p>
+  <div class="knowledge-library" th:unless="${categories.isEmpty()}">
+    <nav class="knowledge-list" aria-label="Categories">
+      <a th:each="item : ${categories}"
+         th:href="@{/r/{id}/knowledge/categories(id=${board.id},category=${item.category()})}"
+         th:attr="aria-current=${item == selected ? 'page' : null}">
+        <span th:text="${item.category()}"></span>
+        <span class="knowledge-fact" th:unless="${item.markdown().isBlank()}"
+              role="img" aria-label="Has instructions" title="Has instructions">✓</span>
+      </a>
+    </nav>
+    <form class="settings-editor knowledge-editor" method="post" th:if="${selected != null}"
+          th:action="@{/r/{id}/knowledge/categories(id=${board.id})}">
+      <input type="hidden" name="token" th:value="${token}">
+      <input type="hidden" name="category" th:value="${selected.category()}">
+      <input type="hidden" name="revision" th:value="${selected.revision()}">
+      <h2 th:text="${selected.category()}"></h2>
+      <details class="knowledge-warning" th:if="${stale == true}" open>
+        <summary>Current saved version</summary>
+        <pre th:text="${selected.markdown()}"></pre>
+      </details>
+      <div class="settings-row">
+        <label class="settings-label" for="category-instructions">Category instructions</label>
+        <div class="settings-control">
+          <textarea id="category-instructions" name="instructions" rows="10"
+                    aria-describedby="instructions-help" placeholder="Optional Markdown">
+[[${instructions}]]</textarea>
+          <div class="settings-note" id="instructions-help">
+            <p>Design and implementation prompts combine instructions from all selected categories.
+              Write them to work together. No category takes priority.</p>
+            <p>Use Markdown. Save an empty field to remove these instructions.</p>
+          </div>
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button class="primary-action" type="submit">Save instructions</button>
+        <button class="secondary-action" type="button" id="clear-instructions" hidden>Clear field</button>
+      </div>
+    </form>
+  </div>
+  <details open th:if="${selected == null and instructions != null}">
+    <summary>Unsaved changes</summary>
+    <pre th:text="${instructions}"></pre>
+  </details>
+</section>
+</body>
+</html>

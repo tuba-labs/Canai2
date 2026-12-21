@@ -13,17 +13,23 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptDiagnostics;
 import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRequests;
+import org.tubalabs.canai.board.ticket.persistence.prompts.FilePromptRetries;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseService;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
+import org.tubalabs.canai.board.ticket.testablegoal.AiReviewDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
@@ -35,12 +41,23 @@ final class FileTicketCancellations implements TicketCancellationService {
   private final FileTickets tickets;
   private final ChildRecords<TicketCancellationDbo> records;
   private final FilePromptRequests prompts;
+  private final FilePromptRetries retries;
+  private final FilePromptDiagnostics diagnostics;
   private final TicketPromptResponseService responses;
   private final Function<TicketId, Optional<TicketBlocker>> blockers;
+  private final TicketRecoveries recoveries;
+  private final AiTests aiTests;
+
+  @Override
+  public List<TicketCancellationDbo> history(TicketId id) {
+    return records.list(id).stream()
+        .sorted(Comparator.comparingLong(TicketCancellationDbo::ticketVersion)
+            .thenComparing(TicketCancellationDbo::id)).toList();
+  }
 
   @Override
   public Optional<TicketCancellationDbo> current(TicketId id) {
-    return board.at(id, dir -> {
+    return board.readAt(id, dir -> {
       final TicketMetadata ticket = board.metadata(dir);
       if (ticket.status() != TicketStatus.DONE && ticket.ticketSubState()
           .filter(step -> step == TicketStatus.RUNNING.substate().CANCELING).isEmpty()) {
@@ -53,11 +70,12 @@ final class FileTicketCancellations implements TicketCancellationService {
   }
 
   @Override
-  public void request(TicketId id, long version, UUID blocker, String user) {
+  public void request(TicketId id, long version, UUID blocker, String user, String comment) {
     board.at(id, dir -> {
       final TicketDbo ticket = tickets.find(id).orElseThrow();
       if (ticket.version() != version || ticket.responseVersion() > 0
-          || ticket.releaseCandidate().isPresent()
+          || ticket.releaseCandidate().isPresent() || ticket.maintenance().isPresent()
+          || ticket.type() == TicketType.YOLO
           || blockers.apply(id).filter(current -> current.reference().equals(blocker)).isEmpty()) {
         throw changed();
       }
@@ -67,27 +85,37 @@ final class FileTicketCancellations implements TicketCancellationService {
       final TicketCancellationDbo queued = new TicketCancellationDbo(id, UUID.randomUUID(),
           Math.incrementExact(version), user, board.now(), ticket.ticketSubState(), State.QUEUED,
           Optional.empty(), "");
-      tickets.saveWithChildren(canceling,
-          (saved, write) -> records.stage(write, queued, Optional.empty()));
+      final Optional<AiReviewDbo> decision = aiTests.blocker(ticket.metadata()).map(item ->
+          new AiReviewDbo(id, blocker, aiTests.revision(id).orElseThrow().source(),
+              AiReviewDbo.Decision.CANCEL, user, board.now(), comment.strip()));
+      tickets.saveWithChildren(canceling, (saved, write) -> {
+        records.stage(write, queued, Optional.empty());
+        if (decision.isPresent()) {
+          aiTests.stage(write, decision.orElseThrow());
+        }
+      });
       return null;
     });
   }
 
   @Override
-  public void retry(TicketId id, long version, UUID exchange) {
+  public void retry(TicketId id, long version, UUID exchange, String confirmation) {
     board.at(id, dir -> {
       final TicketCancellationDbo failed = current(id).filter(TicketCancellationDbo::failed)
           .filter(job -> job.ticketVersion() == version
               && job.exchange().equals(Optional.of(exchange)))
           .orElseThrow(FileTicketCancellations::changed);
-      try (final TicketWrite write = board.writes().begin(id, dir)) {
-        final long queuedVersion = board.stageReadiness(write, dir, true);
-        final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
-            .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
-        records.stage(write, queued, Optional.of(failed));
-        write.update();
-        return queued;
-      }
+      return recoveries.retry(id, exchange, confirmation, () -> board.at(id, directory -> {
+        try (final TicketWrite write = board.writes().begin(id, directory)) {
+          final long queuedVersion = board.stageReadiness(write, directory, true);
+          retries.stage(write, id, exchange, queuedVersion, PromptType.CANCEL);
+          final TicketCancellationDbo queued = failed.toBuilder().state(State.QUEUED)
+              .ticketVersion(queuedVersion).exchange(Optional.empty()).explanation("").build();
+          records.stage(write, queued, Optional.of(failed));
+          write.update();
+          return queued;
+        }
+      }));
     });
   }
 
@@ -107,7 +135,7 @@ final class FileTicketCancellations implements TicketCancellationService {
       RenderedPrompt prompt) throws IOException {
     final TicketId id = queued.ticketId();
     final TicketPromptRequestDbo request = new TicketPromptRequestDbo(id, UUID.randomUUID(),
-        PromptType.CANCEL, prompt.text(), engine, board.now(), Optional.empty());
+        PromptType.CANCEL, prompt.text(), engine, prompts.nextTime(id), prompt.contextRevision());
     try (final TicketWrite write = board.writes().begin(id, dir)) {
       final long version = board.stageReadiness(write, dir, false);
       final TicketCancellationDbo running = queued.toBuilder().state(State.RUNNING)
@@ -137,14 +165,16 @@ final class FileTicketCancellations implements TicketCancellationService {
   }
 
   @Override
-  public void fail(TicketPromptRequestDbo request, State state, String explanation) {
+  public void fail(TicketPromptRequestDbo request, State state, String explanation,
+      Optional<TicketDiagnosticDbo> diagnostic) {
     if (state != State.FAILED && state != State.INVALID_REPLY) {
       throw new IllegalArgumentException("Expected a cancellation failure.");
     }
     board.at(request.ticketId(), dir -> {
       final TicketCancellationDbo running = requireClaim(request);
-      return records.update(dir, running.toBuilder().state(state).explanation(explanation).build(),
-          Optional.of(running));
+      return diagnostics.update(dir, records,
+          running.toBuilder().state(state).explanation(explanation).build(), Optional.of(running),
+          request.id(), diagnostic, true);
     });
   }
 

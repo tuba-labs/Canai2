@@ -14,7 +14,57 @@ import org.tubalabs.canai.integration.git.LocalGitCommand.Result;
 final class GitMergeCli implements GitMerges {
   @Override
   public String fetch(Path board, GitRemote remote, String branch) {
-    return new GitPublication(board, remote).fetch(branch);
+    try {
+      synchronized (GitTestingCheckout.lock(board)) {
+        return new GitPublication(board, remote).fetch(branch);
+      }
+    } catch (final GitCheckoutException e) {
+      throw GitFailure.TESTING_FETCH_FAILED.causedBy(e);
+    }
+  }
+
+  @Override
+  public Membership testing(Path repository, String tip, String before, String verified) {
+    return compare(repository, GitTicketWorkspace.Pin.testing(repository, tip), before, verified,
+        true);
+  }
+
+  @Override
+  public Membership inspect(Path board, GitTicketWorkspace.Pin pin, String before,
+      String verified) {
+    return compare(board, pin, before, verified, false);
+  }
+
+  private Membership compare(Path board, GitTicketWorkspace.Pin pin, String before,
+      String verified, boolean testing) {
+    if (!MergeRefs.validCommit(pin.revision()) || !MergeRefs.validCommit(verified)
+        || !MergeRefs.validCommit(before) || verified.equals(before)) {
+      return Membership.INVALID;
+    }
+    try {
+      if (testing && !includes(board, verified, before)) {
+        return Membership.INVALID;
+      }
+      final Result base = LocalGitCommand.commonAncestor(board, pin.repository(),
+          pin.revision(), verified);
+      if (!base.ok() || !MergeRefs.validCommit(base.output())) {
+        return Membership.UNAVAILABLE;
+      }
+      if (base.output().equals(verified)) {
+        return Membership.RETAINED;
+      }
+      if (testing) {
+        return Membership.MISSING;
+      }
+      if (pin.testingBase() && !base.output().equals(pin.revision())) {
+        return Membership.INVALID;
+      }
+      return includes(board, before, base.output()) ? Membership.OUTDATED : Membership.MISSING;
+    } catch (final GitCommandException failure) {
+      return Membership.UNAVAILABLE;
+    } catch (final GitCheckoutException failure) {
+      return Membership.FAILED;
+    }
   }
 
   @Override
@@ -27,6 +77,34 @@ final class GitMergeCli implements GitMerges {
       result.require("Check ticket membership");
     }
     return result.ok();
+  }
+
+  @Override
+  public boolean changesWorkflows(Path board, String target, String result) {
+    if (!MergeRefs.validCommit(target) || !MergeRefs.validCommit(result)) {
+      throw GitFailure.CHECKPOINT_CHANGED.failure();
+    }
+    final Result changes = run(board, "diff", "--no-ext-diff", "--no-renames", "--quiet",
+        target, result, "--", ":(top,literal).github/workflows/");
+    if (changes.exit() != 1) {
+      changes.require("Inspect workflow changes");
+    }
+    return !changes.ok();
+  }
+
+  @Override
+  public void confirm(Path board, GitRemote reader, MergeRefs refs, String result) {
+    if (refs.tag().isPresent()) {
+      throw GitFailure.BRANCHES_CHANGED.failure();
+    }
+    new MergeVerification(board, refs).check(result);
+    synchronized (GitTestingCheckout.lock(board)) {
+      final String tip = fetch(board, reader, refs.targetBranch());
+      if (!includes(board, tip, result)) {
+        throw GitFailure.PRIOR_PUBLICATION_UNCONFIRMED.mismatch(result, tip);
+      }
+      GitTestingCheckout.updatePublished(board, refs.targetBranch());
+    }
   }
 
   @Override
@@ -49,8 +127,41 @@ final class GitMergeCli implements GitMerges {
   }
 
   @Override
+  public String integrated(Path board, MergeRefs refs) {
+    if (refs.tag().isPresent() || !includes(board, refs.source(), refs.target())) {
+      throw GitFailure.REWORK_INPUT_CHANGED.failure();
+    }
+    final String tree = run(board, "rev-parse", refs.source() + "^{tree}")
+        .require("Read the reviewed ticket tree");
+    final String head = run(board, "commit-tree", tree, "-p", refs.target(), "-p", refs.source(),
+        "-m", "Merge " + refs.sourceBranch() + " into " + refs.targetBranch())
+        .require("Commit the integrated ticket");
+    new MergeVerification(board, refs).check(head);
+    return head;
+  }
+
+  @Override
   public void open(Path board, Path workspace, MergeRefs refs) {
     prepare(board, workspace, refs, List.of());
+  }
+
+  @Override
+  public boolean hasConflicts(Path workspace) {
+    return !run(workspace, "ls-files", "-u").require("Read merge conflicts").isEmpty();
+  }
+
+  @Override
+  public void repairCheckout(Path board, Path workspace, MergeRefs refs) {
+    if (refs.tag().isPresent() || !Files.notExists(workspace, LinkOption.NOFOLLOW_LINKS)
+        || GitTicketCli.ref(board, "refs/heads/" + refs.sourceBranch())
+            .filter(refs.source()::equals).isEmpty()) {
+      throw GitFailure.CHECKPOINT_CHANGED.failure();
+    }
+    open(board, workspace, refs);
+    if (!GitTicketCli.verifyBranch(workspace, refs.targetBranch()).equals(refs.target())
+        || GitTicketCli.ref(workspace, "MERGE_HEAD").filter(refs.source()::equals).isEmpty()) {
+      throw GitFailure.MERGE_SOURCE_CHANGED.failure();
+    }
   }
 
   @Override
@@ -59,7 +170,11 @@ final class GitMergeCli implements GitMerges {
   }
 
   private void prepare(Path board, Path workspace, MergeRefs refs, List<String> revert) {
+    final GitFetchOrigin origin = new GitFetchOrigin(workspace.getParent(), refs);
     if (Files.isDirectory(workspace, LinkOption.NOFOLLOW_LINKS)) {
+      if (refs.tag().isEmpty()) {
+        origin.disableHeadUpdates(workspace);
+      }
       return;
     }
     try {
@@ -80,7 +195,7 @@ final class GitMergeCli implements GitMerges {
       if (refs.tag().isPresent()) {
         run(stage, "merge", "--ff-only", refs.source()).require("Prepare exact release");
       } else {
-        new GitFetchOrigin(workspace.getParent(), refs).configure(board, stage);
+        origin.configure(board, stage);
         if (revert.isEmpty()) {
           final Result merge = run(stage, "merge", "--no-commit", "--no-ff", refs.source());
           if (!merge.ok() && run(stage, "ls-files", "-u").require("Read conflicts").isEmpty()) {
@@ -92,7 +207,7 @@ final class GitMergeCli implements GitMerges {
       }
       Files.move(stage, workspace);
     } catch (final IOException e) {
-      throw new GitCheckoutException("Could not open the merge workspace.", e);
+      throw GitFailure.MERGE_CHECKOUT_FAILED.causedBy(e);
     }
   }
 
@@ -111,13 +226,18 @@ final class GitMergeCli implements GitMerges {
       List<String> reported) {
     final String branch = run(workspace, "symbolic-ref", "HEAD").require("Read target");
     if (!branch.equals("refs/heads/" + refs.targetBranch())) {
-      throw new GitCheckoutException("The merge checkout is on the wrong branch.");
+      throw GitFailure.WRONG_TARGET_BRANCH.failure();
     }
     final String head = run(workspace, "rev-parse", "HEAD").require("Read merge result");
-    if (!MergeRefs.validCommit(head) || (!reported.isEmpty() && !reported.equals(List.of(head)))
-        || !run(workspace, "status", "--porcelain").require("Inspect merge").isEmpty()
-        || run(workspace, "rev-parse", "-q", "--verify", "MERGE_HEAD").ok()) {
-      throw new GitCheckoutException("The reported merge is incomplete or does not match HEAD.");
+    if (!MergeRefs.validCommit(head) || (!reported.isEmpty() && !reported.equals(List.of(head)))) {
+      throw GitFailure.HEAD_MISMATCH.mismatch(reported.size() == 1 ? reported.getFirst() : null,
+          head);
+    }
+    if (!run(workspace, "status", "--porcelain").require("Inspect merge").isEmpty()) {
+      throw GitFailure.DIRTY_RESULT.failure();
+    }
+    if (run(workspace, "rev-parse", "-q", "--verify", "MERGE_HEAD").ok()) {
+      throw GitFailure.MERGE_PENDING.failure();
     }
     run(board, "fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
         "--", workspace.toString(), head).require("Import the merge for verification");
@@ -125,9 +245,10 @@ final class GitMergeCli implements GitMerges {
   }
 
   private static void finishPending(Path workspace, MergeRefs refs) {
-    if (!refs.source().equals(run(workspace, "rev-parse", "--verify", "MERGE_HEAD")
-        .require("Verify the pending merge"))) {
-      throw new GitCheckoutException("The pending merge source changed.");
+    final String pending = run(workspace, "rev-parse", "--verify", "MERGE_HEAD")
+        .require("Verify the pending merge");
+    if (!refs.source().equals(pending)) {
+      throw GitFailure.MERGE_SOURCE_CHANGED.mismatch(refs.source(), pending);
     }
     run(workspace, "add", "-u").require("Stage resolved conflicts");
     run(workspace, "-c", "core.whitespace=-trailing-space,-space-before-tab",
@@ -142,7 +263,7 @@ final class GitMergeCli implements GitMerges {
       throw new GitCheckoutException("Use the deployment and approval steps for releases.");
     }
     new MergeVerification(board, refs).check(result);
-    new GitPublication(board, remote).advance(refs, result);
+    GitTestingCheckout.publish(board, remote, refs, result);
   }
 
   @Override
@@ -162,6 +283,6 @@ final class GitMergeCli implements GitMerges {
   public void publishRevert(Path board, GitRemote remote, MergeRefs refs, String result,
       List<String> commits) {
     new RevertVerification(board, refs, commits).check(result);
-    new GitPublication(board, remote).advance(refs, result);
+    GitTestingCheckout.publish(board, remote, refs, result);
   }
 }

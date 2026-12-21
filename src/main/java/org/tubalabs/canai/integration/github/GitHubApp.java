@@ -41,20 +41,29 @@ public class GitHubApp {
   }
 
   public GitHubInstallationToken authorize(GitHubRepository repository) {
-    return authorize(repository, "read");
+    return authorize(repository, Map.of("contents", "read"));
   }
 
   public GitHubInstallationToken authorizePublication(GitHubRepository repository) {
-    return authorize(repository, "write");
+    return authorize(repository, Map.of("contents", "write"));
   }
 
-  private GitHubInstallationToken authorize(GitHubRepository repository, String contents) {
+  public GitHubInstallationToken authorizeWorkflowPublication(GitHubRepository repository) {
+    return authorize(repository, Map.of("contents", "write", "workflows", "write"));
+  }
+
+  RestClient api() {
+    return api;
+  }
+
+  private GitHubInstallationToken authorize(GitHubRepository repository,
+      Map<String, String> permissions) {
     final String signature = jwt.sign();
     try {
       final JsonNode installation = repositoryResponse(api.get()
           .uri("/repos/{owner}/{repo}/installation", repository.owner(), repository.name())
           .headers(headers -> headers.setBearerAuth(signature)).retrieve(),
-          "Check the clone URL or grant the GitHub App access to this repository.");
+          "find the GitHub App installation");
       final long id = installation.path("id").longValue();
       if (id <= 0) {
         throw new GitHubAppException("GitHub did not return an installation ID.");
@@ -64,9 +73,17 @@ public class GitHubApp {
           .headers(headers -> headers.setBearerAuth(signature))
           .contentType(MediaType.APPLICATION_JSON)
           .body(Map.of("repositories", List.of(repository.name()),
-              "permissions", Map.of("contents", contents))).retrieve(),
-          "Review this repository's access and the app's Contents permission on GitHub.");
+              "permissions", permissions)).retrieve(),
+          permissions.containsKey("workflows")
+              ? GitHubFailure.WORKFLOWS
+              : "request Contents " + permissions.get("contents") + " access");
       final String token = access.path("token").textValue();
+      if (permissions.containsKey("workflows") && access.has("permissions")
+          && !"write".equals(access.path("permissions").path("workflows").asText())) {
+        throw new GitHubRepositoryAccessException(
+            "Approve Workflows write permission on the GitHub App installation, then retry.",
+            GitHubRepositoryAccessException.Reason.WORKFLOWS);
+      }
       if (token == null || token.isBlank()) {
         throw new GitHubAppException("GitHub did not return an installation access token.");
       }
@@ -135,9 +152,11 @@ public class GitHubApp {
 
   private static JsonNode repositoryResponse(RestClient.ResponseSpec response, String message) {
     return requireBody(response.onStatus(
-        status -> status.value() == 403 || status.value() == 404 || status.value() == 422,
+        status -> status.value() == 401 || status.value() == 403 || status.value() == 404
+            || status.value() == 422
+            || status.value() == 429,
         (request, error) -> {
-          throw new GitHubRepositoryAccessException(message);
+          throw GitHubFailure.request(message, error);
         }).body(JsonNode.class));
   }
 

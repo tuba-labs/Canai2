@@ -26,6 +26,10 @@ class BoardGitAccess {
     return remote(board, githubApp::authorizePublication);
   }
 
+  GitRemote workflowRemote(BoardBaseDbo board) {
+    return remote(board, githubApp::authorizeWorkflowPublication);
+  }
+
   private GitRemote remote(BoardBaseDbo board,
       Function<GitHubRepository, GitHubInstallationToken> authorize) {
     if (board.githubInstallationId() != null) {
@@ -46,6 +50,14 @@ class BoardGitAccess {
     }
     return git.remoteBranchHead(board.gitPath(), Optional.ofNullable(board.sshKey()).map(Path::of),
         branch);
+  }
+
+  void createBoard(BoardBaseDbo board, Path source, Path destination) {
+    git.createBoard(source, destination, remote(board));
+  }
+
+  void verifyBoard(BoardBaseDbo board, Path directory) {
+    git.verifyBoard(directory, board.gitPath());
   }
 
   BoardBaseDbo cloneBoard(BoardBaseDbo board, Path destination) {

@@ -1,0 +1,267 @@
+import { proposalOrder } from "./proposal-order.js";
+
+export function element(tag, text = "", style = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = style;
+  return node;
+}
+
+export function button(label, action) {
+  const control = element("button", label, "chat-text-button");
+  control.type = "button";
+  control.onclick = action;
+  return control;
+}
+
+function historyDetails(card, draft, files) {
+  const dialog = card.querySelector("dialog");
+  const fields = {
+    title: draft.title, text: draft.text,
+    goals: draft.proposedTestableGoals.join("\n"), categories: draft.categories.join(", ")
+  };
+  for (const [name, value] of Object.entries(fields)) {
+    const field = dialog.querySelector("[name=" + name + "]");
+    field.readOnly = true;
+    field.value = value;
+  }
+  const attachments = dialog.querySelector("fieldset");
+  for (const file of files) {
+    if (!draft.attachmentIds.includes(file.id)) continue;
+    attachments.append(element("span", file.name));
+    attachments.hidden = false;
+  }
+  const model = engine => [engine.model || engine.harness, engine.effort].filter(Boolean).join(" · ");
+  dialog.querySelector(".chat-info").textContent = "Design · " + model(draft.designEngine)
+    + " / Implementation · " + model(draft.implementationEngine);
+  dialog.querySelector("button").onclick = () => dialog.close();
+  return dialog;
+}
+
+function check(parent, text, checked) {
+  const label = element("label");
+  const input = element("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  label.append(input, " " + text);
+  parent.append(label);
+  return input;
+}
+
+function suggestion(card, draft, files, url, register, number, titles) {
+  const open = card.querySelector("h3 button");
+  const labels = card.querySelector(".ticket-category-labels");
+  const actions = card.querySelector("footer");
+  open.textContent = titles[number - 1];
+  labels.replaceChildren(...draft.categories.map(name => element("li", name)));
+  labels.hidden = !draft.categories.length;
+  if (!url) {
+    actions.remove();
+    let dialog;
+    open.onclick = () => {
+      dialog ??= historyDetails(card, draft, files);
+      dialog.showModal();
+    };
+    if (draft.dependsOn.length) {
+      card.append(element("p", "Depends on " + draft.dependsOn.map(n => titles[n - 1]).join(", ")));
+    }
+    return;
+  }
+
+  card.querySelector("dialog").remove();
+  const ready = actions.querySelector("[name=ready]");
+  const skipDesign = actions.querySelector("[name=skipDesign]");
+  const aiTests = actions.querySelector("[name=aiTests]");
+  const edit = actions.querySelector("[data-review]");
+  const title = element("a", open.textContent);
+  title.target = edit.target;
+  title.rel = edit.rel;
+  open.replaceWith(title);
+  const group = element("fieldset", "", "proposal-files");
+  actions.before(group);
+  const box = check(group, "Include in selected tickets", true);
+  box.setAttribute("aria-label", "Include " + title.textContent);
+  box.parentElement.hidden = titles.length === 1;
+  const links = element("div", "", "settings-row");
+  const choices = element("div", "", "settings-control");
+  links.append(element("span", "Depends on", "settings-label"), choices);
+  group.append(links);
+  if (number === 1) choices.append(element("span", "None · first proposal", "chat-info"));
+  const edges = titles.slice(0, number - 1).map((label, index) => {
+    const target = index + 1;
+    const row = element("div");
+    choices.append(row);
+    const input = check(row, label, draft.dependsOn.includes(target));
+    return { target, input, row };
+  });
+  const selected = () => edges.filter(edge => edge.input.checked).map(edge => edge.target);
+  const read = () => ({
+    number, title: draft.title, text: draft.text, goals: draft.proposedTestableGoals,
+    categories: draft.categories, attachmentIds: draft.attachmentIds,
+    ready: ready.checked, skipDesign: skipDesign.checked, aiTests: aiTests.checked,
+    dependsOn: selected()
+  });
+  const submit = actions.querySelector("[data-register]");
+  const hint = actions.querySelector(".chat-info");
+  const error = actions.querySelector("[role=alert]");
+  hint.setAttribute("role", "status");
+  submit.onclick = () => register([number], message => {
+    error.textContent = message;
+    error.hidden = !message;
+  });
+  function update(options, revision) {
+    card.dataset.tone = ready.checked ? "ready" : "";
+    url.searchParams.set("revision", revision);
+    url.searchParams.set("ready", ready.checked);
+    url.searchParams.set("skipDesign", skipDesign.checked);
+    url.searchParams.set("aiTests", aiTests.checked);
+    url.searchParams.set("reviewed", true);
+    url.searchParams.delete("prerequisites");
+    for (const n of selected()) url.searchParams.append("prerequisites", n);
+    const earlier = [...options.values()].filter(item => item.number < number);
+    url.searchParams.set("reviewOptions", JSON.stringify(earlier));
+    title.href = edit.href = url.href;
+    const required = proposalOrder(selected(), options);
+    hint.hidden = !required.length;
+    hint.textContent = "Will register first · " + required.map(n => titles[n - 1]).join(", ");
+  }
+  return { box, edges, read, update };
+}
+
+function ticketLink(board, id, text = id) {
+  const link = element("a", text);
+  link.href = "/r/" + board + "/tickets/" + id;
+  return link;
+}
+
+function resume(area, turn, post, source) {
+  area.append(element("p", "Creation interrupted. Resume the saved review to unlock all tickets."));
+  for (const item of turn.pending) {
+    area.append(element("span", item.number + ". " + item.title + " · Depends on "
+      + (item.dependsOn.join(", ") || "none")));
+  }
+  if (source) {
+    const submit = button("Resume Create tickets", async () => {
+      submit.disabled = true;
+      if (!await post("promote", { turn: turn.id, selected: turn.pending })) submit.disabled = false;
+    });
+    area.append(submit);
+  }
+}
+
+export function review(turn, files, board, post, source) {
+  const area = element("section", "", "ticket-proposals");
+  area.append(element("strong", "Ticket suggestions"));
+  if (turn.pending?.length) {
+    resume(area, turn, post, source);
+    return { area, update() {} };
+  }
+  const list = element("ul", "", "ticket-list");
+  area.append(list);
+  const template = document.getElementById("ticket-proposal");
+  const titles = turn.proposals.map((draft, index) => (index + 1) + ". " + draft.title);
+  const rows = new Map();
+  let revision = source?.revision;
+  function options() {
+    const choices = new Map();
+    for (const [number, row] of rows) {
+      const { ready, skipDesign, aiTests, dependsOn } = row.read();
+      choices.set(number, { number, ready, skipDesign, aiTests, dependsOn });
+    }
+    return choices;
+  }
+  async function register(roots, report) {
+    const selected = proposalOrder(roots, options()).map(n => rows.get(n).read());
+    area.inert = true;
+    if (!await post("promote", { turn: turn.id, selected }, report)) area.inert = false;
+  }
+  turn.proposals.forEach((draft, index) => {
+    const number = index + 1;
+    const card = document.importNode(template.content.firstElementChild, true);
+    list.append(card);
+    const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
+    if (url) url.search = new URLSearchParams({ ...source, proposal: number });
+    rows.set(number, suggestion(card, draft, files, url, register, number, titles));
+  });
+  const selected = () => [...rows.keys()].filter(n => rows.get(n).box.checked);
+  const submit = button("Create selected in To do", () => register(selected()));
+  const createAll = button("Create all", () => register([...rows.keys()]));
+  const preview = element("p", "", "settings-note");
+  preview.setAttribute("role", "status");
+  const actions = element("div", "", "chat-actions");
+  if (source && titles.length > 1) {
+    createAll.className = "secondary-action";
+    submit.className = "primary-action";
+    actions.append(createAll, submit);
+    area.append(preview, actions);
+  }
+  function validate() {
+    if (!source) return;
+    const choices = options();
+    for (const row of rows.values()) row.update(choices, revision);
+    const roots = selected();
+    const extra = proposalOrder(roots, choices).filter(n => !rows.get(n).box.checked);
+    preview.hidden = !extra.length;
+    preview.textContent = "Also required · " + extra.map(n => titles[n - 1]).join(", ")
+      + ". Clear the corresponding links to leave these tickets out.";
+    submit.disabled = !roots.length;
+    createAll.hidden = rows.size < 2;
+    actions.hidden = rows.size === 0;
+  }
+  function update(promotions, current = revision) {
+    revision = current;
+    for (const { number, ticketId } of promotions) {
+      if (!rows.delete(number)) continue;
+      const card = list.children[number - 1];
+      const focused = card.contains(document.activeElement);
+      card.querySelector("dialog")?.close();
+      const link = ticketLink(board, ticketId, titles[number - 1] + " · " + ticketId);
+      card.replaceChildren(link);
+      card.removeAttribute("data-tone");
+      if (focused) link.focus({ preventScroll: true });
+      if (source) {
+        for (const other of rows.values()) {
+          other.edges.find(edge => edge.target === number)?.row.append(ticketLink(board, ticketId));
+        }
+      }
+    }
+    area.inert = false;
+    validate();
+  }
+  area.addEventListener("input", validate);
+  update(turn.promotions);
+  return { area, update };
+}
+
+let bundle;
+let diagramId = 0;
+
+function mermaid() {
+  if (!bundle) bundle = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/webjars/mermaid/12.3.0/dist/mermaid.min.js";
+    script.onerror = reject;
+    script.onload = () => {
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
+      resolve(window.mermaid);
+    };
+    document.head.append(script);
+  });
+  return bundle;
+}
+
+export async function diagrams(history) {
+  for (const code of history.querySelectorAll("pre > code.language-mermaid")) {
+    try {
+      const api = await mermaid();
+      if (!code.isConnected) return;
+      const { svg } = await api.render("diagram-" + (++diagramId), code.textContent);
+      const image = new Image();
+      image.alt = code.textContent;
+      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      code.parentElement.replaceWith(image);
+    } catch {
+      // Keep the code block when a diagram is incomplete or invalid.
+    }
+  }
+}

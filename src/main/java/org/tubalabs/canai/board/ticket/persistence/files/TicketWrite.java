@@ -14,7 +14,9 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.PortableFilename;
 
@@ -33,9 +35,12 @@ public final class TicketWrite implements AutoCloseable {
   private final List<String> removals = new ArrayList<>();
   private final List<Path> childRemovals = new ArrayList<>();
   private boolean committing;
+  private final BiConsumer<TicketId, Optional<Path>> listener;
+  private Optional<Path> publication;
 
-  TicketWrite(TicketFiles files, TicketId ticket, Path work, Path entity, Clock clock)
-      throws IOException {
+  TicketWrite(TicketFiles files, TicketId ticket, Path work, Path entity, Clock clock,
+      BiConsumer<TicketId, Optional<Path>> listener) throws IOException {
+    this.listener = listener;
     this.files = files;
     this.clock = clock;
     this.ticket = ticket;
@@ -100,7 +105,7 @@ public final class TicketWrite implements AutoCloseable {
     }
     manifest("create", entity, List.of());
     TicketFiles.move(staged, entity);
-    published();
+    published(Optional.of(files.requireTicketPath(ticket, entity)));
   }
 
   public void update() throws IOException {
@@ -136,7 +141,7 @@ public final class TicketWrite implements AutoCloseable {
     if (!destination.equals(entity)) {
       TicketFiles.move(entity, destination);
     }
-    published();
+    published(Optional.of(files.requireTicketPath(ticket, destination)));
   }
 
   private List<String> prepareFiles() throws IOException {
@@ -169,19 +174,33 @@ public final class TicketWrite implements AutoCloseable {
     }
   }
 
+  void accept(List<TicketId> parents) throws IOException {
+    final Path receipt = files.acceptance(ticket);
+    files.createDirectories(receipt.getParent());
+    for (final TicketId parent : parents) {
+      Files.createFile(staged.resolve(parent.value()));
+    }
+    manifest("accept", receipt, parents.stream().map(TicketId::value).toList());
+    TicketFiles.move(entity, previous);
+    TicketFiles.move(staged, receipt);
+    published(Optional.empty());
+  }
+
   void delete() throws IOException {
     files.requireDirectory(entity);
     manifest("delete", entity, List.of());
     TicketFiles.move(entity, previous);
-    published();
+    final Path source = files.requireTicketPath(ticket, entity);
+    published(source.equals(entity) ? Optional.empty() : Optional.of(source));
   }
 
-  private void published() throws IOException {
+  private void published(Optional<Path> destination) throws IOException {
     if (activity != null) {
       replace(work.resolve(TicketActivityFile.STAGED), activity);
     }
     Files.createFile(work.resolve("committed"));
     committing = false;
+    publication = destination;
   }
 
   private static void replace(Path source, Path current) throws IOException {
@@ -196,7 +215,7 @@ public final class TicketWrite implements AutoCloseable {
   private void manifest(String operation, Path destination,
       List<String> writes) throws IOException {
     final Path source = files.requireTicketPath(ticket, entity);
-    if (!(operation.equals("delete") && source.equals(entity))
+    if (!operation.equals("accept") && !(operation.equals("delete") && source.equals(entity))
         && TicketActivityFile.stage(files, work, source, OffsetDateTime.now(clock))) {
       activity = files.requireTicketPath(ticket, destination).resolve(TicketActivityFile.NAME);
     }
@@ -207,13 +226,17 @@ public final class TicketWrite implements AutoCloseable {
   }
 
   private String relative(Path path) {
-    return files.root().relativize(path).toString().replace('\\', '/');
+    final Path root = path.startsWith(files.local()) ? files.local() : files.root();
+    return root.relativize(path).toString().replace('\\', '/');
   }
 
   @Override
   public void close() throws IOException {
     if (!committing) {
       TicketTransactions.discard(files, work);
+      if (publication != null) {
+        listener.accept(ticket, publication);
+      }
     }
   }
 

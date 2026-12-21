@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="settings-group" th:fragment="blog" aria-labelledby="blog-title">
+  <h2 id="blog-title">Development blog</h2>
+  <p class="board-form-error" role="alert" th:if="${publishingError}" th:text="${publishingError}"></p>
+  <form id="publishing" method="post" th:if="${publishing != null}" th:action="|${path}/publishing|">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <div class="settings-row">
+      <span class="settings-label">Public site</span>
+      <div class="settings-control">
+        <label class="settings-toggle">
+          <input type="checkbox" name="publishBlog" id="publishBlog" value="true"
+                 th:checked="${publishing.publishBlog}" aria-describedby="publishing-help">
+          Publish on GitHub Pages
+        </label>
+        <div class="settings-note" id="publishing-help">
+          <p>From manual testing onward, ticket IDs, titles, reports, screenshots, goals and
+            results become public. Turning this off stops new posts and updates. Existing posts stay online.</p>
+          <p id="integrated-help" th:hidden="${!blog.integrated}">Saving starts a development log on
+            <code>canai-blog</code>. Allow Contents write access. Use the optional homepage
+            below or connect your own website build.</p>
+          <p id="standalone-help" th:hidden="${blog.integrated}">Standalone publishing uses
+            the root of <code>gh-pages</code>. Keep that branch selected in GitHub Pages.</p>
+        </div>
+      </div>
+    </div>
+    <div class="settings-row" id="integration-choice" th:unless="${blog.integrated}">
+      <span class="settings-label">Website integration</span>
+      <div class="settings-control">
+        <label class="settings-toggle">
+          <input type="checkbox" name="integrate" value="true">
+          Switch to integrated publishing
+        </label>
+        <p class="settings-note">One-way change. Copies existing posts to <code>canai-blog</code>
+          and leaves <code>gh-pages</code> unchanged.</p>
+      </div>
+    </div>
+    <div class="settings-row" id="blog-location" th:hidden="${!blog.integrated}">
+      <label class="settings-label" for="publicUrl">Public blog URL</label>
+      <div class="settings-control">
+        <input type="url" id="publicUrl" name="publicUrl" maxlength="1024"
+               th:value="${blog.publicUrl.orElse('')}" placeholder="https://example.org/devblog/"
+               aria-describedby="blog-url-help">
+        <p class="settings-note" id="blog-url-help">Leave blank for the project's GitHub Pages
+          URL under <code>/devblog/</code>. For your own site, enter its HTTPS blog directory.
+          New announcements and video descriptions use this address.</p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Post details</span>
+      <div class="settings-control">
+        <label class="settings-toggle">
+          <input type="checkbox" name="includeBlogDetails" id="includeBlogDetails" value="true"
+                 th:checked="${publishing.includeBlogDetails}" aria-describedby="blog-details-help">
+          Include ticket details and timing in blog posts
+        </label>
+        <p class="settings-note" id="blog-details-help">
+          Link to a public page with priority, creation date, status and recorded agent time.
+          Each post keeps the choice made at first publication.
+        </p>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">YouTube</span>
+      <div class="settings-control">
+        <a class="secondary-action" th:href="@{/r/{id}/settings/youtube(id=${board.id})}">Manage video uploads</a>
+        <p class="settings-note">Set up the Google OAuth client and connect a channel.
+          Automatic uploads stay off until you enable them.</p>
+      </div>
+    </div>
+    <div class="settings-actions">
+      <span role="status" id="publishing-status"></span>
+      <button class="primary-action" type="submit">Save publishing settings</button>
+    </div>
+    <div class="settings-row" id="blog-delivery" th:hidden="${!blog.publish}">
+      <span class="settings-label">Delivery</span>
+      <p class="settings-control settings-note" role="status" th:text="${blogStatus}"></p>
+    </div>
+    <script type="module" th:src="@{/publishing.js}"></script>
+  </form>
+  <form id="homepage" method="post" th:if="${publishing != null}" th:action="|${path}/homepage|">
+    <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+    <div class="settings-row">
+      <span class="settings-label">Project homepage</span>
+      <div class="settings-control">
+        <div class="work-actions">
+          <button class="secondary-action" type="button" id="homepage-create"
+                  th:disabled="${!blog.integrated or !blog.publish}"
+                  aria-describedby="homepage-help">Create default homepage</button>
+          <button class="secondary-action" type="button" id="homepage-review"
+                  th:disabled="${!blog.integrated or !blog.publish}"
+                  aria-haspopup="dialog" aria-describedby="homepage-help">Replace default homepage…</button>
+          <a th:href="|${path}/homepage.zip|">Download setup files</a>
+        </div>
+        <div class="settings-note" id="homepage-help">
+          <p id="homepage-enable" th:hidden="${blog.integrated and blog.publish}">Requires integrated publishing.
+            Enable publishing, switch from standalone if needed and save first.</p>
+          <p>Create keeps existing files. Replace lets you review five files on the default branch.
+            Deploying can replace the entire live Pages site.</p>
+          <p>For setup, grant the GitHub App Contents and Workflows write access.
+            Set GitHub Pages source to GitHub Actions. Edit <code>website/index.html</code>
+            to customize the homepage.</p>
+          <p>Have your own site? Skip setup and listen for <code>canai-blog</code> dispatches.</p>
+        </div>
+        <p id="homepage-status" role="status" aria-live="polite"></p>
+        <dialog id="homepage-confirm" aria-labelledby="homepage-title">
+          <h2 id="homepage-title">Replace default homepage?</h2>
+          <p>Push one commit to <strong id="homepage-repository"></strong> on the default
+            branch <code id="homepage-branch"></code> at <code id="homepage-revision"></code>.</p>
+          <ul id="homepage-files"></ul>
+          <p>Customizations to overwritten files will be lost. You can restore them from Git history.</p>
+          <p><strong>Deploying this website can replace your entire live GitHub Pages site.</strong></p>
+          <div class="work-actions">
+            <button type="button" class="secondary-action" id="homepage-cancel" autofocus>Cancel</button>
+            <button type="button" class="primary-action" id="homepage-overwrite">Overwrite and push</button>
+          </div>
+        </dialog>
+      </div>
+    </div>
+  </form>
+</section>
+</body>
+</html>

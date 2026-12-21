@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('install', 'queue', 'deploy', 'stop')][string]$Action = 'queue',
+    [ValidateSet('install', 'queue', 'deploy', 'stop', 'upgrade-agent')][string]$Action = 'queue',
     [string]$Source = '',
     [string]$Branch = 'test',
     [ValidateRange(1, 65535)][int]$Port = 8081,
@@ -21,6 +21,13 @@ if (!$StateDirectory) {
 $state = [IO.Path]::GetFullPath($StateDirectory)
 $installed = Join-Path $state 'restart-test.ps1'
 $receipt = Join-Path $state 'running.json'
+$pending = Join-Path $state 'pending.json'
+$retiring = Join-Path $state 'retiring.json'
+$proxyReceipt = Join-Path $state 'proxy.json'
+$agentReceipt = Join-Path $state 'agent.json'
+$caddy = Join-Path $state 'caddy.exe'
+. (Join-Path $PSScriptRoot 'canai-proxy.ps1')
+. (Join-Path $PSScriptRoot 'canai-process.ps1')
 $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { 'java.exe' }
 
@@ -68,29 +75,6 @@ function Build-Release($commit) {
     } finally { Pop-Location }
 }
 
-function Get-ManagedApp {
-    if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) { return }
-    $saved = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
-    $process = Get-Process -Id $saved.id -ErrorAction SilentlyContinue
-    if ($process -and $process.ProcessName -eq 'java' -and
-        $process.StartTime.ToUniversalTime().Ticks -eq [long]$saved.started) {
-        $null = $process.Handle
-        [pscustomobject]@{ Process = $process; Jar = $saved.jar; Port = $saved.port; Commit = $saved.commit }
-    }
-}
-
-function Stop-ManagedApp($app) {
-    if (!$app) { return }
-    if ($app.Process.HasExited) { throw 'Canai exited before the launcher could drain it.' }
-    $stopper = Join-Path $state 'StopCanai.java'
-    & $java --add-modules jdk.attach $stopper ([string]$app.Process.Id) | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Canai did not confirm that active work finished. See the launcher error log.' }
-    if (!$app.Process.WaitForExit(30000)) {
-        throw "Canai PID $($app.Process.Id) did not shut down."
-    }
-    [IO.File]::Delete($receipt)
-}
-
 function Test-Port($portNumber) {
     $socket = [Net.Sockets.TcpClient]::new()
     try {
@@ -100,79 +84,167 @@ function Test-Port($portNumber) {
     finally { $socket.Dispose() }
 }
 
-function Start-App($jar, $portNumber, $logs, $commit) {
-    if (Test-Port $portNumber) { throw "Port $portNumber is already in use." }
-    $arguments = @('-jar', (Quote-Argument $jar), "--server.port=$portNumber",
-        '--spring.application.admin.enabled=true', '--spring.jmx.enabled=true')
-    $process = Start-Process -FilePath $java -ArgumentList $arguments -WorkingDirectory $checkout `
-        -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'app.log') `
-        -RedirectStandardError (Join-Path $logs 'app-errors.log') -PassThru
-    $ready = $false
-    try {
-        $identity = @{ id = $process.Id; started = [string]$process.StartTime.ToUniversalTime().Ticks
-            jar = $jar; port = $portNumber; commit = $commit }
-        $identity | ConvertTo-Json | Set-Content -LiteralPath $receipt -Encoding UTF8
-        $deadline = [DateTime]::UtcNow.AddMinutes(2)
-        while (!$process.WaitForExit(250) -and [DateTime]::UtcNow -lt $deadline) {
-            if (Test-Port $portNumber) {
-                Write-Host "Canai is listening on port $portNumber (PID $($process.Id))."
-                $ready = $true
-                return
-            }
-        }
-        throw "Canai did not start. See $logs."
-    } finally {
-        if (!$ready) {
-            if (!$process.HasExited) {
-                $process.Kill()
-                $process.WaitForExit()
-            }
-            [IO.File]::Delete($receipt)
-        }
-        $process.Dispose()
+function Publish-Deployment($app, $old) {
+    if ($old) { Write-Receipt $retiring $old.info }
+    $app.info | Add-Member completed ([string][DateTime]::UtcNow.Ticks) -Force
+    Write-Receipt $receipt $app.info
+    [IO.File]::Delete($pending)
+    if ($old) {
+        Stop-App $old
+        [IO.File]::Delete($retiring)
     }
 }
 
-function Deploy {
-    $old = Get-ManagedApp
-    if ((!$old -or $old.Port -ne $Port) -and (Test-Port $Port)) {
-        throw "Port $Port belongs to an app outside this launcher. Stop it before the first deployment."
+function Repair-Route($owner, $proxy, $previousConfig) {
+    if (!$proxy -or $proxy.Process.HasExited) {
+        if (Test-Port $Port) { throw "Port $Port belongs to an app outside this launcher." }
+        $proxy = Start-Proxy $owner.port
+    } else {
+        try {
+            Assert-Route $Port $owner 'NORMAL'
+            return
+        } catch {
+            $null = Get-ProxyConfiguration $proxy
+            if (!$previousConfig) { $previousConfig = New-Configuration $proxy.info $owner.port }
+            Set-Route $proxy $previousConfig
+        }
     }
-    $commit = Update-Checkout
-    if ($QueuedAtTicks -and $old -and $old.Port -eq $Port -and $old.Commit -ceq $commit -and
-        $old.Process.StartTime.ToUniversalTime().Ticks -ge $QueuedAtTicks) {
-        Write-Host "An overlapping deployment already started Canai at $commit."
-        return
+    Assert-Route $Port $owner 'NORMAL'
+}
+
+function Restore-Deployment($old, $app, $proxy, $previousConfig) {
+    if ($app -and !$app.Process.HasExited) {
+        $status = Invoke-Control $app 'status'
+        if ($status -like 'ACTIVE *') {
+            # A lost commit acknowledgement must never reopen the previous writer.
+            Repair-Route $app $proxy
+            Publish-Deployment $app $old
+            return
+        }
+        if ($status -like 'ACTIVATED *') { Invoke-Control $app 'retire' }
     }
-    $release = Build-Release $commit
-    Stop-ManagedApp $old
+    if ($old) {
+        $status = Invoke-Control $old 'status'
+        if ($status -like 'PARKED *' -or $status -like 'DRAINING *') {
+            Invoke-Control $old 'resume'
+        }
+        Repair-Route $old $proxy $previousConfig
+    } elseif ($proxy) {
+        Stop-Proxy $proxy
+    }
+    Stop-App $app
+    [IO.File]::Delete($pending)
+}
+
+function Switch-Deployment($old, $app, $proxy) {
+    $previousConfig = $null
     try {
+        if ($proxy) {
+            $previousConfig = Get-ProxyConfiguration $proxy
+            $config = New-Configuration $proxy.info $app.port
+        }
+        $pause = [Diagnostics.Stopwatch]::StartNew()
+        if ($old) { Invoke-Control $old 'relinquish' }
+        Invoke-Control $app 'activate'
         if ($old) {
-            $latest = Update-Checkout
-            if ($latest -cne $commit) {
-                Write-Host "$Branch advanced while Canai was finishing work. Building $latest."
-                $release = Build-Release $latest
-            }
+            $credentials = Invoke-Control $old 'export'
+            if ($credentials) { Invoke-Control $app "import $credentials" }
         }
-        Start-App $release.Jar $Port $release.Directory $release.Commit
-    }
-    catch {
+        $routing = [Diagnostics.Stopwatch]::StartNew()
+        if ($proxy) { Set-Route $proxy $config } else { $proxy = Start-Proxy $app.port }
+        Assert-Route $Port $app 'RESTARTING'
+        $routing.Stop()
+        Invoke-Control $app 'commit'
+        $pause.Stop()
+        Assert-Route $Port $app 'NORMAL'
+        if ($old) {
+            Write-Host "Route and verification $($routing.ElapsedMilliseconds) ms. Write pause $($pause.ElapsedMilliseconds) ms."
+        }
+    } catch {
         $failure = $_
-        if ($old -and !(Test-Port $old.Port)) {
-            $rollback = [IO.Directory]::CreateDirectory((Join-Path $release.Directory 'rollback')).FullName
-            Start-App $old.Jar $old.Port $rollback $old.Commit
-            Write-Warning 'Restored the previous Canai JAR.'
-        }
+        Restore-Deployment $old $app $proxy $previousConfig
         throw $failure
     }
+    Publish-Deployment $app $old
+}
+
+function Deploy {
+    $old = Get-Managed $receipt
+    $proxy = Get-Managed $proxyReceipt 'caddy'
+    $app = $null
+    $preparing = $false
+    try {
+        if ($old -and !$old.info.publicPort) { throw 'Run stop once to drain the legacy single-port launcher.' }
+        if (($proxy -and $proxy.port -ne $Port) -or ($old -and $old.info.publicPort -ne $Port)) {
+            throw 'Run stop before changing the public port.'
+        }
+        if (!$proxy -and (Test-Port $Port)) { throw "Port $Port belongs to an app outside this launcher." }
+        $app = Get-Managed $pending
+        if ($app -and $app.Process.Id -ne $old.Process.Id) {
+            if ($app.info.publicPort -ne $Port) { throw 'Run stop before changing the public port.' }
+            try { Restore-Deployment $old $app $proxy }
+            finally { Disconnect-App $app; Disconnect-App $old }
+            $old = Get-Managed $receipt
+            $proxy = Get-Managed $proxyReceipt 'caddy'
+        }
+        $app = $null
+        [IO.File]::Delete($pending)
+        $previous = Get-Managed $retiring
+        if ($previous -and $previous.Process.Id -ne $old.Process.Id) { Stop-App $previous }
+        [IO.File]::Delete($retiring)
+        if ($old) {
+            Restore-Deployment $old $null $proxy
+            $proxy = Get-Managed $proxyReceipt 'caddy'
+        }
+        $commit = Update-Checkout
+        if ($QueuedAtTicks -and $old -and $old.info.commit -ceq $commit -and
+            [long]$old.info.completed -ge $QueuedAtTicks) {
+            Write-Host "An overlapping deployment already started Canai at $commit."
+            return
+        }
+        $app = Start-Standby (Build-Release $commit)
+        if ($old) {
+            Write-Host 'Finishing admitted work.'
+            $preparing = $true
+            Invoke-Control $old 'prepare'
+            while (($latest = Update-Checkout) -cne $commit) {
+                Write-Host "$Branch advanced while Canai was finishing work. Building $latest."
+                Stop-App $app
+                [IO.File]::Delete($pending)
+                $commit = $latest
+                $app = Start-Standby (Build-Release $commit)
+            }
+        }
+        $preparing = $false
+        Switch-Deployment $old $app $proxy
+    } catch {
+        $failure = $_
+        if ($preparing) { Restore-Deployment $old $app $proxy }
+        throw $failure
+    } finally {
+        Disconnect-App $old
+        Disconnect-App $app
+    }
+}
+
+function Stop-Deployment {
+    foreach ($path in $pending, $retiring, $receipt) {
+        Stop-App (Get-Managed $path)
+        [IO.File]::Delete($path)
+    }
+    Stop-Proxy (Get-Managed $proxyReceipt 'caddy')
+    Stop-AgentService
 }
 
 try {
     $null = [IO.Directory]::CreateDirectory($state)
     if ($Action -eq 'install') {
+        Install-Caddy
         if ($PSCommandPath -ne $installed) {
             Copy-Item -LiteralPath $PSCommandPath -Destination $installed -Force
-            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'StopCanai.java') -Destination $state -Force
+            foreach ($file in 'StopCanai.java','canai-proxy.ps1','canai-process.ps1') {
+                Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $state -Force
+            }
         }
         $pathArguments = "-File $(Quote-Argument $installed) -Source $(Quote-Argument $checkout)"
         $settings = "-Branch $(Quote-Argument $Branch) -Port $Port -StateDirectory $(Quote-Argument $state)"
@@ -205,9 +277,11 @@ try {
         }
     }
     try {
-        if ($Action -eq 'stop') { Stop-ManagedApp (Get-ManagedApp) } else { Deploy }
+        if ($Action -in 'stop','upgrade-agent') { Stop-Deployment }
+        if ($Action -ne 'stop') { Deploy }
     } finally { $lock.Dispose() }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
+    [Console]::Error.WriteLine($_.ScriptStackTrace)
     exit 1
 }

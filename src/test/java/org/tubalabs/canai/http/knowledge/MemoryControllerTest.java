@@ -1,0 +1,690 @@
+package org.tubalabs.canai.http.knowledge;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.categories.CategoryReview;
+import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.CategoryConsolidation;
+import org.tubalabs.canai.board.memories.LessonService;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.integration.ai.EngineChoice;
+import org.tubalabs.canai.integration.ai.HarnessRequest;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
+import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
+import org.tubalabs.canai.integration.git.GitCheckout;
+import org.tubalabs.canai.tools.CanaiDirectory;
+
+@Tag("automated-integration")
+@SpringBootTest
+@AutoConfigureMockMvc
+class MemoryControllerTest {
+  private static final String KNOWLEDGE = "/r/team/knowledge";
+  @TempDir
+  static Path runtime;
+  @MockitoBean
+  GitCheckout git;
+
+  @MockitoBean
+  StartupChecks startup;
+
+  @MockitoSpyBean
+  CodexHarness harness;
+
+  @DynamicPropertySource
+  static void properties(DynamicPropertyRegistry properties) {
+    properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+  }
+
+  @Test
+  void rewritesOnlyPendingResultsWithoutPublishingOrReplacingEdits(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "facts");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxFactCharacters(Optional.of(4))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    prompts.forBoard(board).templates().save(PromptType.FACT_REWRITE,
+        "Shorten to ${maxFactCharacters}\n${entryText}");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final UUID id = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
+        "Original proposal"), Optional.empty());
+    final String path = "/r/facts/knowledge";
+    final String url = path + "/proposals/" + id + "/rewrite";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    doReturn(true).when(harness).enabled();
+    doReturn(completed("Keep"), completed("Too long")).when(harness).start(any());
+    mvc.perform(get(path + "/proposals")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-rewrite-url=\"" + url + "\"")))
+        .andExpect(content().string(containsString("data-fact-limit=\"4\"")))
+        .andExpect(content().string(containsString("17 characters")));
+    mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-fact-limit=\"4\"")));
+    mvc.perform(post(url).session(session).param("token", "wrong").param("body", "Draft"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(url).session(session).param("token", token).param("body", "Draft")
+        .param("revision", "stale")).andExpect(status().isConflict());
+    mvc.perform(post(url).session(session).param("token", token).param("body", "My edits"))
+        .andExpect(status().isOk()).andExpect(content().json("{\"fact\":\"Keep\"}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.getValue().prompt()).endsWith("Shorten to 4\nMy edits");
+    mvc.perform(post(url).session(session).param("token", token).param("body", "My edits"))
+        .andExpect(status().isBadGateway());
+    assertThat(reviews.queue().next().orElseThrow().suggestion().proposal().content())
+        .isEqualTo("Original proposal");
+    assertThat(knowledge.forBoard(board).getMemories()).isEmpty();
+    assertThat(reviews.history()).isEmpty();
+    reviews.reject(id);
+    mvc.perform(post(url).session(session).param("token", token).param("body", "Draft"))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void discoversAndReviewsEquivalentCategories(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired BoardTicketManager tickets,
+      @Autowired BoardPromptManager prompts) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "templates");
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
+        .suggestedDesignEngine(Optional.of(engine)).build());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    catalog.createProduct("Template variables", List.of("prompts"), "Expand variables once.");
+    catalog.createCategory("workflow");
+    knowledge.lessonsForBoard(board).create("Test literal placeholders", "Try nested variables.",
+        List.of("prompt"), Optional.empty());
+    catalog.saveCategoryInstructions("prompts", "Keep template examples current.", "");
+    catalog.saveCategoryInstructions("prompt", "Check the rendered text.", "");
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Preview a template", "",
+        TicketPriority.MEDIUM, false, engine, engine)).id();
+    store.categories().add(id, "prompts", "Editor");
+    final PromptInput.Saved input = new PromptInput.Saved(id);
+    final RenderedPrompt before = prompts.forBoard(board).render(PromptType.DESIGN, input);
+    final TicketPromptRequestDbo saved = store.prompts().create(id, PromptType.DESIGN, engine,
+        before.text(), before.contextRevision());
+    final String path = "/r/templates/knowledge/merges";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String reply = """
+        {"proposals":[{"recommended":"prompts","other":"prompt",
+        "reason":"Both cover template rendering. The plural matches the existing ticket."}]}
+        """;
+    doReturn(true).when(harness).enabled();
+    doReturn(answer(reply)).when(harness).start(any());
+    mvc.perform(post(path + "/discover").session(session).param("token", "wrong"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(path + "/discover").session(session).param("token", token))
+        .andExpect(redirectedUrl(path));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().operation()).isEqualTo(HarnessRequest.Operation.TEXT_ONLY);
+    assertThat(request.getValue().prompt()).contains("Preview a template", "Template variables",
+        "Test literal placeholders", "Check the rendered text.", "workflow", "synonyms");
+    assertThat(catalog.listCategories()).containsExactly("prompt", "prompts", "workflow");
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Both cover template rendering.")))
+        .andExpect(content().string(containsString("Test literal placeholders")))
+        .andExpect(content().string(containsString("Template variables")))
+        .andExpect(content().string(containsString("Preview a template")))
+        .andExpect(content().string(containsString("Final instructions")));
+    final CategoryReview review = new CategoryConsolidation(store, catalog).pending().getFirst();
+    final String approval = path + "/" + review.proposal().id() + "/approve";
+    mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(approval).session(session).param("token", token).param("survivor", "prompt")
+        .param("resolution", "Check examples and rendered text.")).andExpect(redirectedUrl(path));
+    assertThat(catalog.listCategories()).containsExactly("prompt", "workflow");
+    assertThat(prompts.forBoard(board).render(PromptType.DESIGN, input).text())
+        .containsOnlyOnce("Check examples and rendered text.")
+        .containsOnlyOnce("Expand variables once.").containsOnlyOnce("Test literal placeholders")
+        .doesNotContain("Keep template examples current.");
+    assertThat(store.prompts().find(id, saved.id())).contains(saved);
+    mvc.perform(get("/r/templates/knowledge/lessons").param("category", "prompts"))
+        .andExpect(content().string(containsString("Test literal placeholders")));
+    mvc.perform(get("/r/templates/knowledge/categories").param("category", "prompts"))
+        .andExpect(content().string(containsString("Check examples and rendered text.")));
+  }
+
+  private static HarnessRun completed(String text) {
+    return answer("{\"fact\":\"" + text + "\"}");
+  }
+
+  private static HarnessRun answer(String json) {
+    final HarnessRun run = mock(HarnessRun.class);
+    when(run.completion()).thenReturn(CompletableFuture.completedFuture(
+        new HarnessResult(json, Optional.empty(), Optional.empty())));
+    return run;
+  }
+
+  @Test
+  void warnsAboutOverwritingAndKeepsSavedCategoriesForAConflictingProposal(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/team/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: team
+        name: Team
+        gitPath: fixture
+        """);
+    final BoardBaseDbo board = boards.find("team").orElseThrow();
+    final MemoryService catalog = memories.forBoard(board);
+    final MemoryDbo saved = MemoryDbo.draft("setup.md", List.of("Build"), "Original text.");
+    catalog.saveMemory(saved);
+    final String proposed = "Summary visible to the AI.\n" + "details ".repeat(26);
+    final UUID id = memories.suggestionsForBoard(board).submit(
+        new MemoryProposal.Create("setup.md", List.of("X"), proposed), Optional.empty());
+
+    mvc.perform(get("/r/team/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("href=\"" + KNOWLEDGE + "\"")));
+    mvc.perform(get(KNOWLEDGE)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("✓ Fact")));
+    final MvcResult review = mvc.perform(get(KNOWLEDGE + "/proposals")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Replace and Merge overwrite")))
+        .andExpect(content().string(containsString("Build")))
+        .andExpect(content().string(containsString("Saving the text keeps the current category.")))
+        .andExpect(content().string(containsString("Summary visible to the AI.")))
+        .andReturn();
+    final MockHttpSession session = (MockHttpSession) review.getRequest().getSession(false);
+    mvc.perform(post(KNOWLEDGE + "/proposals/" + id + "/accept").session(session)
+        .param("token", FormToken.forSession(session)).param("mode", "REPLACE")
+        .param("revision", saved.revision()))
+        .andExpect(redirectedUrl(KNOWLEDGE + "/proposals"));
+    assertThat(catalog.find("setup.md")).contains(MemoryDbo.draft("setup.md", saved.category(),
+        proposed));
+    mvc.perform(get(KNOWLEDGE + "/proposals")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No pending proposals.")));
+  }
+
+  @Test
+  void reviewsIndividualProposalsInlineAndRetainsTheHistoryAfterArchive(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager memories,
+      @Autowired BoardTicketManager manager) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/review/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"), """
+        id: review
+        name: Review
+        gitPath: fixture
+        """);
+    final BoardBaseDbo board = boards.find("review").orElseThrow();
+    final TicketService tickets = manager.forBoard(board).tickets();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo draft = tickets.createTicket(new TicketDraft("Filters", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo test = tickets.saveTicket(draft.toBuilder().status(TicketStatus.TEST).build());
+    final Optional<TicketId> origin = Optional.of(test.id());
+    final MemorySuggestionService suggestions = memories.suggestionsForBoard(board);
+    final MemoryDbo saved = MemoryDbo.draft("filters.md", List.of("UI"), "Existing text.");
+    memories.forBoard(board).saveMemory(saved);
+    final UUID reject = suggestions.submit(new MemoryProposal.Create("notes.md", List.of("UI"),
+        "One-off note."), origin);
+    final UUID accept = suggestions.submit(new MemoryProposal.Update("filters.md",
+        List.of("UX"), List.of("UI"), "Proposed <filter> rule."), origin);
+    final String detail = "/r/review/tickets/" + test.id();
+    final String library = "/r/review/knowledge";
+    final String actions = library + "/proposals/";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(detail).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Product knowledge reviewed 0/2", "One-off note.", "Existing text.",
+        "Proposed &lt;filter&gt; rule.", "Change category to UX", "knowledge-body-" + reject,
+        "knowledge-body-" + accept,
+        "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"",
+        "data-rewrite-url=\"" + actions + accept + "/rewrite\"", "Rewrite to fact");
+    doReturn(true).when(harness).enabled();
+    doReturn(completed("Keep filters.")).when(harness).start(any());
+    mvc.perform(post(actions + accept + "/rewrite").session(session)
+        .param("token", token).param("ticket", test.id().value()).param("mode", "APPEND")
+        .param("revision", saved.revision()).param("body", "Ignored for append"))
+        .andExpect(status().isOk()).andExpect(content().json("{\"fact\":\"Keep filters.\"}"));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().prompt()).contains("Existing text.\n\nProposed <filter> rule.")
+        .doesNotContain("Ignored for append");
+    assertThat(suggestions.pending(test.id())).hasSize(2);
+    mvc.perform(post(actions + accept + "/accept").session(session)
+        .param("token", token).param("ticket", test.id().value()).param("mode", "MERGE")
+        .param("revision", saved.revision()).param("body", "Edited rule."))
+        .andExpect(redirectedUrl(detail + "#memory-proposals"));
+    mvc.perform(get("/r/review/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge (1)</a>")))
+        .andExpect(content().string(containsString("Product knowledge reviewed 1/2")));
+    mvc.perform(post(actions + reject + "/reject").session(session)
+        .param("token", token).param("ticket", test.id().value()))
+        .andExpect(redirectedUrl(detail + "#memory-proposals"));
+    mvc.perform(get(detail))
+        .andExpect(content().string(containsString("Product knowledge reviewed 2/2")));
+    assertThat(memories.forBoard(board).find("notes.md")).isEmpty();
+    assertThat(memories.forBoard(board).find("filters.md").orElseThrow().memory())
+        .isEqualTo("Edited rule.");
+    tickets.saveTicket(test.toBuilder().status(TicketStatus.DONE).build());
+    final String history = mvc.perform(get(library + "/history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(history).contains("Accepted", "Rejected", "One-off note.", detail,
+        "Proposed &lt;filter&gt; rule.", "Edited rule.", "<time", "Add categories · UX")
+        .doesNotContain("data-knowledge-editor");
+  }
+
+  @Test
+  void createsAndEditsAnEntryAndKeepsConcurrentDrafts(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "empty");
+    final String path = "/r/empty/knowledge";
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("class=\"board-back-link\" href=\"/r/empty/\"", "No entries yet",
+        "Product knowledge", "Lessons", "AI suggestions require approval", path + "/new");
+    assertThat(html.indexOf("class=\"board-back-link\"")).isLessThan(html.indexOf("<h1>Knowledge"));
+    mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Create entry")));
+    for (final String invalid : List.of("", " UI, ui ", "UI, Board")) {
+      mvc.perform(post(path + "/new").session(session).param("token", token)
+          .param("title", "Board refresh").param("categories", invalid)
+          .param("body", "Draft text.")).andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("aria-invalid=\"true\"")))
+          .andExpect(content().string(containsString("Draft text.")));
+    }
+    assertThat(catalog.getMemories()).isEmpty();
+    final String fact = "📝".repeat(199);
+    final MvcResult created = mvc.perform(post(path + "/new").session(session)
+        .param("token", token).param("title", "Board refresh").param("summary", "Keep filters")
+        .param("categories", " UI ").param("body", fact)).andReturn();
+    final MemoryDbo entry = catalog.getMemories().iterator().next();
+    final String url = path + "?entry=" + entry.entryId();
+    assertThat(created.getResponse().getRedirectedUrl()).isEqualTo(url);
+    assertThat(entry.category()).containsExactly("UI");
+    assertThat(entry.isFact()).isTrue();
+    mvc.perform(get(url).flashAttrs(created.getFlashMap()))
+        .andExpect(content().string(containsString("199 characters")))
+        .andExpect(content().string(containsString("Entry saved.")));
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("entry", entry.entryId().toString()).param("revision", entry.revision())
+        .param("title", "Renamed").param("summary", "Filter persistence")
+        .param("categories", "Board").param("body", fact + "!")).andExpect(redirectedUrl(url));
+    catalog.refresh();
+    final MemoryDbo edited = catalog.find(entry.entryId()).orElseThrow();
+    assertThat(edited.title()).isEqualTo("Renamed");
+    assertThat(edited.category()).containsExactly("Board");
+    assertThat(edited.memorySummary()).isEqualTo("Filter persistence");
+    assertThat(edited.isFact()).isFalse();
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("entry", entry.entryId().toString()).param("revision", entry.revision())
+        .param("title", "Earlier draft").param("categories", "UI")
+        .param("body", "Do not lose this."))
+        .andExpect(status().isConflict())
+        .andExpect(content().string(containsString("Do not lose this.")))
+        .andExpect(content().string(containsString("Renamed")));
+    assertThat(catalog.find(entry.entryId())).contains(edited);
+  }
+
+  @Test
+  void redirectsOldBookmarksAndReportsMissingEntries(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final MemoryService catalog = knowledge.forBoard(register(boards, "old"));
+    final MemoryDbo legacy = MemoryDbo.draft("board.md", List.of("Board"), "Keep selections.");
+    catalog.saveMemory(legacy);
+    catalog.rename(legacy.entryId(), "Filter choices");
+    catalog.refresh();
+    final String old = "/r/old/memories";
+    final String path = "/r/old/knowledge";
+    for (final String tab : List.of("", "/new", "/proposals", "/history")) {
+      mvc.perform(get(old + tab)).andExpect(redirectedUrl(path + tab));
+    }
+    final String link = path + "?entry=" + legacy.entryId();
+    mvc.perform(get(old).param("memory", "board.md")).andExpect(redirectedUrl(link));
+    mvc.perform(get(link)).andExpect(content().string(containsString("Filter choices")));
+    mvc.perform(get(old).param("memory", "missing.md"))
+        .andExpect(redirectedUrl(path + "?entry=missing"));
+    mvc.perform(get(path + "?entry=missing")).andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("This entry is unavailable.")));
+  }
+
+  @Test
+  void keepsReviewDraftAndAppliesRequestedCategoryChanges(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "edits");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo entry = catalog.createProduct("Queues", List.of("Old"), "Existing");
+    final UUID proposal = knowledge.suggestionsForBoard(board).submit(new MemoryProposal.Update(
+        entry.memoryId(), List.of("New"), List.of("Old"), "Extra"), Optional.empty());
+    final MockHttpSession session = new MockHttpSession();
+    final String path = "/r/edits/knowledge/proposals";
+    final String accept = path + "/" + proposal + "/accept";
+    mvc.perform(post(accept).session(session).param("token", FormToken.forSession(session))
+        .param("revision", "stale").param("mode", "MERGE").param("applyCategories", "true")
+        .param("body", "My draft")).andExpect(status().isConflict())
+        .andExpect(content().string(containsString("My draft")))
+        .andExpect(content().string(containsString("checked=\"checked\"")));
+    mvc.perform(post(accept).session(session).param("token", FormToken.forSession(session))
+        .param("revision", entry.revision()).param("mode", "APPEND")
+        .param("applyCategories", "true")).andExpect(redirectedUrl(path));
+    final MemoryDbo saved = catalog.find(entry.entryId()).orElseThrow();
+    assertThat(saved.memory()).isEqualTo("Existing\n\nExtra");
+    assertThat(saved.title()).isEqualTo("Queues");
+    assertThat(saved.category()).containsExactly("New");
+  }
+
+  @Test
+  void filtersAndEditsAdviceWithoutTouchingReviews(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardTicketManager manager) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "advice");
+    final String path = "/r/advice/knowledge";
+    final String lessons = path + "/lessons";
+    mvc.perform(get(lessons)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No lessons recorded")));
+    final LessonService service = knowledge.lessonsForBoard(board);
+    final TicketService tickets = manager.forBoard(board).tickets();
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = tickets.createTicket(new TicketDraft("Filter", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    tickets.saveTicket(ticket.toBuilder().status(TicketStatus.DONE).build());
+    final KnowledgeOrigin origin = new KnowledgeOrigin(ticket.id(), UUID.randomUUID(),
+        "a".repeat(40));
+    final LessonDbo lesson = service.create("Delayed response", "Use a fake clock.",
+        List.of("Timing"), Optional.of(origin));
+    service.create("Another lesson", "Use a mock.", List.of("HTTP"), Optional.empty());
+    knowledge.forBoard(board).createCategory("Empty");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    reviews.submit(new MemoryProposal.Create("filter.md", List.of("UI"), "Keep filters."),
+        Optional.of(ticket.id()));
+    final MemorySuggestionService.Queue queue = reviews.queue();
+    mvc.perform(get(path + "/new")).andExpect(content().string(containsString("Timing")))
+        .andExpect(content().string(containsString("Empty")))
+        .andExpect(content().string(containsString("Proposed (1)")));
+    mvc.perform(get("/r/advice/tickets/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("value=\"Timing\"")))
+        .andExpect(content().string(containsString("value=\"Empty\"")));
+    mvc.perform(get(lessons).param("category", "Empty"))
+        .andExpect(content().string(containsString("No lessons match")));
+    final String html = mvc.perform(get(lessons).param("category", " timing "))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("Delayed response", "Use a fake clock.", origin.source(),
+        origin.exchange().toString(), "/r/advice/tickets/" + ticket.id(), "cannot override")
+        .doesNotContain("Another lesson");
+    final String action = lessons + "/" + lesson.entryId();
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    for (final String invalid : List.of(" ", "Timing, HTTP")) {
+      mvc.perform(post(action + "/save").session(session).param("token", token)
+          .param("revision", lesson.revision().toString()).param("summary", "Updated advice")
+          .param("body", "Delay the first response.").param("categories", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("Delay the first response.")));
+    }
+    assertThat(service.find(lesson.entryId())).contains(lesson);
+    mvc.perform(post(action + "/save").session(session).param("token", token)
+        .param("revision", lesson.revision().toString()).param("summary", "Updated advice")
+        .param("body", "Delay the first response.").param("categories", "timing")
+        .param("category", "Timing")).andExpect(redirectedUrl(
+            lessons + "?lesson=" + lesson.entryId() + "&category=Timing"));
+    final LessonDbo edited = service.find(lesson.entryId()).orElseThrow();
+    assertThat(edited.origin()).isEqualTo(origin);
+    assertThat(edited.summary()).isEqualTo("Updated advice");
+    assertThat(edited.categories()).containsExactly("Timing");
+    assertThat(edited.content()).isEqualTo("Delay the first response.");
+    mvc.perform(post(action + "/delete").session(session).param("token", token)
+        .param("revision", edited.revision().toString())).andExpect(status().isBadRequest());
+    mvc.perform(post(action + "/delete").session(session).param("token", token)
+        .param("revision", lesson.revision().toString()).param("confirm", "true"))
+        .andExpect(status().isConflict());
+    mvc.perform(post(action + "/delete").session(session).param("token", token)
+        .param("revision", edited.revision().toString()).param("confirm", "true")
+        .param("category", "Timing")).andExpect(redirectedUrl(lessons + "?category=Timing"));
+    assertThat(service.find(lesson.entryId())).isEmpty();
+    assertThat(reviews.queue()).isEqualTo(queue);
+    assertThat(reviews.history()).isEmpty();
+    assertThat(reviews.counts().get(ticket.id()).total()).isEqualTo(1);
+    mvc.perform(get(lessons)).andExpect(content().string(containsString("Origin unavailable.")));
+  }
+
+  private BoardBaseDbo register(BoardBaseService boards, String id) throws Exception {
+    final Path checkout = Files.createDirectories(runtime.resolve("boards/" + id + "/checkout"));
+    Files.createDirectories(checkout.resolveSibling("board"));
+    Files.writeString(checkout.getParent().resolve("settings.yml"),
+        "id: " + id + "\nname: Board " + id + "\ngitPath: fixture\n");
+    return boards.find(id).orElseThrow();
+  }
+
+  @Test
+  void editsAndClearsOptionalCategoryInstructions(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "guidance");
+    final String path = "/r/guidance/knowledge/categories";
+    final MemoryService catalog = knowledge.forBoard(board);
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No categories yet")));
+    catalog.createCategory("UI");
+    knowledge.lessonsForBoard(board).create("Advice", "Body", List.of("Accessibility"),
+        Optional.empty());
+    catalog.createProduct("Policy", List.of("Design"), "Rule");
+    mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Category instructions")))
+        .andExpect(content().string(containsString("Accessibility")))
+        .andExpect(content().string(containsString("Design")))
+        .andExpect(content().string(containsString("combine instructions")))
+        .andExpect(content().string(containsString("No category takes priority")));
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(path).session(session).param("token", "wrong").param("category", "UI")
+        .param("instructions", "Draft").param("revision", "")).andExpect(status().isForbidden());
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("instructions", "A\r\n</textarea>\r\n${ticket.title}").param("revision", ""))
+        .andExpect(redirectedUrl(path + "?category=UI"));
+    mvc.perform(get(path).param("category", "UI")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("A\n&lt;/textarea&gt;\n${ticket.title}")));
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("instructions", "Unsaved edit").param("revision", ""))
+        .andExpect(status().isConflict())
+        .andExpect(content().string(containsString("Unsaved edit")));
+    final String revision = catalog.categoryInstructions(List.of("UI")).getFirst().revision();
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("instructions", "").param("revision", revision))
+        .andExpect(redirectedUrl(path + "?category=UI"));
+    assertThat(catalog.categoryInstructions(List.of("UI")).getFirst().markdown()).isEmpty();
+    mvc.perform(get(path).param("category", "Unknown")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void boardPollTracksProposalsWithoutActiveTickets(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "product");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final String path = "/r/product/";
+    final String header = "X-Canai-Board-Revision";
+    final MockHttpSession session = new MockHttpSession();
+    final MvcResult empty = mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge</a>"))).andReturn();
+    final Object base = empty.getModelAndView().getModel().get("boardRevision");
+    final UUID first = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
+        "First proposal"), Optional.empty());
+    reviews.submit(new MemoryProposal.Create("second.md", List.of("UI"), "Second"),
+        Optional.of(new TicketId("CA-261217-ABC234")));
+    final MvcResult changed = mvc.perform(get(path).session(session).header(header, base))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge (2)</a>"))).andReturn();
+    final Object current = changed.getModelAndView().getModel().get("boardRevision");
+    mvc.perform(get(path).session(session).header(header, current))
+        .andExpect(status().isNoContent());
+    reviews.reject(first);
+    mvc.perform(get(path).session(session).header(header, current)).andExpect(status().isOk())
+        .andExpect(content().string(containsString(">Knowledge (1)</a>")));
+  }
+
+  @Test
+  void preservesAnEditedResultWhenTheQueueAdvances(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "queue");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final UUID suggestion = reviews.submit(new MemoryProposal.Create("first.md", List.of("UI"),
+        "Original suggestion"), Optional.empty());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo lost = catalog.createProduct("Lost", List.of("UI"), "Original");
+    reviews.submit(new MemoryProposal.Update(lost.memoryId(), List.of(), List.of(),
+        "Second suggestion"), Optional.empty());
+    catalog.deleteMemory(lost);
+    final String path = "/r/queue/knowledge/proposals";
+    final MockHttpSession session = new MockHttpSession();
+    final String accept = path + "/" + suggestion + "/accept";
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(accept).session(session).param("token", token)
+        .param("body", "Human edit.")).andExpect(redirectedUrl(path));
+    mvc.perform(post(accept).session(session).param("token", token)
+        .param("body", "Later draft.")).andExpect(status().isConflict())
+        .andExpect(content().string(containsString("Later draft.")))
+        .andExpect(content().string(containsString("missing from the board")))
+        .andExpect(content().string(containsString("Second suggestion")));
+    assertThat(knowledge.forBoard(board).find("first.md").orElseThrow().memory())
+        .isEqualTo("Human edit.");
+  }
+
+  @Test
+  void opensAndFiltersCachedLessonsWithTheCatalogUnavailableOnDisk(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "cached");
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    lessons.create("Build advice", "Run tests", List.of("Build"), Optional.empty());
+    lessons.create("Layout advice", "Check spacing", List.of("UI"), Optional.empty());
+    final Path data = boards.boardCheckoutDirectory(board);
+    final Path directory = data.resolve(CanaiDirectory.NAME).resolve("lessons");
+    Files.move(directory, data.resolve("offline"));
+    final String path = "/r/cached/knowledge/lessons";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Build advice")))
+        .andExpect(content().string(containsString("Layout advice")));
+    final String filtered = mvc.perform(get(path).param("category", "build"))
+        .andExpect(status().isOk()).andExpect(model().attribute("catalog", List.of("Build", "UI")))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(filtered).contains("Build advice").doesNotContain("Layout advice");
+  }
+
+  @Test
+  void scopesLessonLinksAndMutationsToTheBoard(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "one");
+    register(boards, "two");
+    final LessonService service = knowledge.lessonsForBoard(board);
+    final KnowledgeOrigin origin = new KnowledgeOrigin(new TicketId("CA-261218-ABC234"),
+        UUID.randomUUID(), "4".repeat(40));
+    final LessonDbo lesson = service.create("Missing ticket", "Original", List.of("UI"),
+        Optional.of(origin));
+    final String path = "/r/one/knowledge/lessons";
+    final String other = "/r/two/knowledge/lessons";
+    final String key = "/" + lesson.entryId();
+    final String html = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains(origin.ticketId() + " (unavailable)")
+        .doesNotContain("/tickets/" + origin.ticketId());
+    mvc.perform(get(other).param("lesson", lesson.entryId().toString()))
+        .andExpect(status().isNotFound());
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(path + key + "/delete").session(session).param("token", "wrong")
+        .param("revision", lesson.revision().toString()).param("confirm", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(other + key + "/delete").session(session).param("token", token)
+        .param("revision", lesson.revision().toString()).param("confirm", "true"))
+        .andExpect(status().isConflict());
+    mvc.perform(post(path + key + "/save").session(session).param("token", token)
+        .param("revision", lesson.revision().toString()).param("summary", " ")
+        .param("body", "Unpublished edit")).andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Unpublished edit")))
+        .andExpect(content().string(containsString("Enter a lesson summary.")));
+    assertThat(service.find(lesson.entryId())).contains(lesson);
+  }
+
+  @Test
+  void reportsUnresolvedLinksWithoutChangingDiagnosticIds(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager manager) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "issues");
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = manager.forBoard(board).tickets().createTicket(
+        new TicketDraft("Checks", "", TicketPriority.MEDIUM, false, engine, engine));
+    final UUID id = manager.forBoard(board).memories()
+        .connect(ticket.id(), "lost.md", "System").id();
+    mvc.perform(get("/r/issues/problems")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Tickets and knowledge")))
+        .andExpect(content().string(containsString("missing Product knowledge entry")))
+        .andExpect(content().string(containsString(ticket.id() + "/memory/" + id)));
+  }
+}

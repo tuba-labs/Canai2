@@ -1,20 +1,113 @@
 package org.tubalabs.canai.integration.ai;
 
 import java.nio.file.Path;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import lombok.Builder;
 import lombok.NonNull;
 
 /** The caller supplies an existing workspace and a unique run directory for each attempt. */
+@Builder(toBuilder = true)
 public record HarnessRequest(
     @NonNull EngineChoice choice,
     @NonNull String prompt,
     @NonNull Path workspace,
     @NonNull Path runDirectory,
-    @NonNull Access access) {
+    @NonNull Access access,
+    @NonNull Consumer<HarnessProgress> progress,
+    @NonNull Optional<HarnessThread> thread,
+    @NonNull Optional<ResponseText> responseText,
+    @NonNull Optional<McpConnection> mcp,
+    @NonNull Operation operation) {
+  public HarnessRequest {
+    if (operation == Operation.YOLO_PLAN && (access != Access.READ_ONLY || thread.isPresent())) {
+      throw new IllegalArgumentException("YOLO planning requires a fresh read-only invocation.");
+    }
+    if (access == Access.YOLO && (!"codex".equals(choice.harness())
+        || operation != Operation.PROMPT || thread.isPresent() || mcp.isPresent())) {
+      throw new IllegalArgumentException("YOLO requires a new standalone Codex invocation.");
+    }
+    if (operation == Operation.IMPLEMENTATION && (access != Access.WORKSPACE_WRITE
+        || runDirectory.toAbsolutePath().normalize().startsWith(workspace.toAbsolutePath()
+            .normalize()))) {
+      throw new IllegalArgumentException(
+          "Implementation outputs require a separate run directory.");
+    }
+    if (operation == Operation.TEXT_ONLY && (access != Access.READ_ONLY || thread.isPresent()
+        || mcp.isPresent() || responseText.isPresent())) {
+      throw new IllegalArgumentException("Text-only turns require an isolated read-only request.");
+    }
+    if (operation == Operation.COMPACT && (access != Access.READ_ONLY || !prompt.isEmpty()
+        || responseText.isPresent() || thread.filter(saved -> !saved.fork()).isEmpty())) {
+      throw new IllegalArgumentException("Compaction requires a read-only, resumed thread.");
+    }
+  }
+
+  public static HarnessRequest compact(EngineChoice choice, Path workspace, Path runDirectory,
+      Consumer<HarnessProgress> progress, UUID thread) {
+    return new HarnessRequest(choice, "", workspace, runDirectory, Access.READ_ONLY, progress,
+        Optional.of(new HarnessThread(thread, false)), Optional.empty(), Optional.empty(),
+        Operation.COMPACT);
+  }
+
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
+      Optional<ResponseText> responseText, Optional<McpConnection> mcp) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
+        Operation.PROMPT);
+  }
+
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread,
+      Optional<ResponseText> responseText) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText,
+        Optional.empty());
+  }
+
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress, Optional<HarnessThread> thread) {
+    this(choice, prompt, workspace, runDirectory, access, progress, thread, Optional.empty());
+  }
+
+  public HarnessRequest withMcp(McpConnection connection) {
+    return toBuilder().mcp(Optional.of(connection)).build();
+  }
+
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access, Consumer<HarnessProgress> progress) {
+    this(choice, prompt, workspace, runDirectory, access, progress, Optional.empty());
+  }
+
+  public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory,
+      Access access) {
+    this(choice, prompt, workspace, runDirectory, access, update -> {});
+  }
+
   public HarnessRequest(EngineChoice choice, String prompt, Path workspace, Path runDirectory) {
     this(choice, prompt, workspace, runDirectory, Access.READ_ONLY);
   }
 
+  public Optional<Path> reportDirectory() {
+    return operation == Operation.IMPLEMENTATION
+        ? Optional.of(reportDirectory(runDirectory)) : Optional.empty();
+  }
+
+  public static Path reportDirectory(Path runDirectory) {
+    return runDirectory.resolve("report");
+  }
+
+  public enum Operation {
+    PROMPT, IMPLEMENTATION, COMPACT, TEXT_ONLY, YOLO_PLAN
+  }
+
   public enum Access {
-    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP
+    READ_ONLY, WORKSPACE_WRITE, REPOSITORY_CLEANUP, YOLO
+  }
+
+  /** Ordered, provisional text. A different message ID starts a new candidate response. */
+  @FunctionalInterface
+  public interface ResponseText {
+    void append(String messageId, String delta);
   }
 }

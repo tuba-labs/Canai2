@@ -1,0 +1,215 @@
+package org.tubalabs.canai.app.restart;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+
+import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
+
+@Timeout(10)
+class RestartAdmissionTest {
+  private final RestartAdmission admission = new RestartAdmission();
+
+  @Test
+  void managedHandoverClosesNewOperationsEvenIfAnInteractiveRequestIsStillRunning()
+      throws Exception {
+    admission.beginPreparation();
+    admission.drainQueue();
+    assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
+    assertThat(admission.status().drainingQueue()).isTrue();
+    assertThat(admission.status().aiPaused()).isFalse();
+    admission.interactive(Operation.INVESTIGATION).close();
+    assertThat(admission.worker()).isEmpty();
+    assertThat(admission.background()).isEmpty();
+    admission.queuedWorker().orElseThrow().close();
+    final Permit delivery = admission.reconciliation().orElseThrow();
+    admission.awaitPrepared();
+    assertThat(admission.queuedWorker()).isEmpty();
+    assertThat(admission.status().aiPaused()).isFalse();
+    final Permit interactive = admission.interactive(Operation.ADVICE);
+    admission.request();
+    assertThat(admission.reconciliation()).isEmpty();
+    assertThat(admission.write()).isEmpty();
+    assertThatThrownBy(() -> admission.interactive(Operation.ADVICE))
+        .isInstanceOf(RestartPendingException.class);
+    interactive.close();
+    delivery.close();
+    admission.seal();
+    admission.open();
+    assertThat(admission.status().drainingQueue()).isFalse();
+    admission.worker().orElseThrow().close();
+    admission.reconciliation().orElseThrow().close();
+  }
+
+  @Test
+  void preparesWithWritesOpenThenWaitsForTheFinalRequestAndLazyReads() throws Exception {
+    final Permit worker = admission.worker().orElseThrow();
+    final Permit synchronization = admission.background().orElseThrow();
+    final Permit first = admission.write().orElseThrow();
+    try (final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> preparing = executor.submit(() -> {
+        admission.prepare();
+        return null;
+      });
+      await().until(() -> admission.status().phase() == Phase.TICKETS);
+      assertThat(admission.worker()).isEmpty();
+      assertThat(admission.background()).isEmpty();
+      final Permit ai = admission.interactive(Operation.REWRITE);
+      worker.close();
+      assertThat(admission.status().phase()).isEqualTo(Phase.AI);
+      assertThat(admission.status().aiPaused()).isTrue();
+      assertThatThrownBy(() -> admission.interactive(Operation.REWRITE))
+          .isInstanceOf(RestartPendingException.class);
+      final Permit later = admission.write().orElseThrow();
+      first.close();
+      ai.close();
+      assertThat(preparing.isDone()).isFalse();
+      assertThat(admission.status().phase()).isEqualTo(Phase.NORMAL);
+      assertThat(admission.status().aiPaused()).isTrue();
+      assertThatThrownBy(() -> admission.interactive(Operation.INVESTIGATION))
+          .isInstanceOf(RestartPendingException.class);
+      synchronization.close();
+      preparing.get(2, TimeUnit.SECONDS);
+      assertThat(admission.status().aiPaused()).isFalse();
+      final Permit read = admission.read().orElseThrow();
+      admission.request();
+      assertThat(admission.write()).isEmpty();
+      final Future<?> parked = executor.submit(() -> {
+        admission.seal();
+        return null;
+      });
+      assertThat(parked.isDone()).isFalse();
+      later.close();
+      assertThat(parked.isDone()).isFalse();
+      read.close();
+      parked.get(2, TimeUnit.SECONDS);
+      assertThat(admission.read()).isEmpty();
+      admission.open();
+      try (final Permit resumed = admission.write().orElseThrow()) {
+        assertThat(admission.status().phase()).isEqualTo(Phase.NORMAL);
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(Operation.class)
+  void everyInteractiveOperationDrainsBeforeHandover(Operation operation) throws Exception {
+    final Permit active = admission.interactive(operation);
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> preparing = threads.submit(() -> {
+        admission.prepare();
+        return null;
+      });
+      try {
+        await().until(admission::detaching);
+        assertThat(preparing.isDone()).isFalse();
+        assertThatThrownBy(() -> admission.interactive(operation))
+            .isInstanceOf(RestartPendingException.class);
+      } finally {
+        active.close();
+      }
+      preparing.get(2, TimeUnit.SECONDS);
+    }
+  }
+
+  @Test
+  void skipsEmptyPhasesAndNeverReopens() throws InterruptedException {
+    admission.request();
+    admission.request();
+    admission.awaitIdle();
+    assertThat(admission.status().phase()).isEqualTo(Phase.RESTARTING);
+    assertThat(admission.worker()).isEmpty();
+    assertThat(admission.write()).isEmpty();
+    assertThatThrownBy(() -> admission.interactive(Operation.REWRITE))
+        .isInstanceOf(RestartPendingException.class);
+  }
+
+  @Test
+  void onlyTheLastPermitClosesEachGate() throws Exception {
+    final Permit worker = admission.worker().orElseThrow();
+    final Permit other = admission.worker().orElseThrow();
+    admission.request();
+    worker.close();
+    worker.close();
+    assertThat(admission.status().workers()).isOne();
+    assertThat(admission.status().aiPaused()).isFalse();
+    assertThat(admission.worker()).isEmpty();
+    final Permit chat = admission.interactive(Operation.INVESTIGATION);
+    final Permit rewrite = admission.interactive(Operation.REWRITE);
+    other.close();
+    admission.request();
+    assertThat(admission.status().phase()).isEqualTo(Phase.AI);
+    chat.close();
+    assertThat(admission.status().operations()).containsOnlyKeys(Operation.REWRITE);
+    final Permit write = admission.write().orElseThrow();
+    rewrite.close();
+    assertThat(admission.write()).isEmpty();
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> ready = threads.submit(() -> {
+        admission.awaitIdle();
+        return null;
+      });
+      try {
+        assertThatThrownBy(() -> ready.get(100, TimeUnit.MILLISECONDS))
+            .isInstanceOf(TimeoutException.class);
+      } finally {
+        write.close();
+      }
+      ready.get(2, TimeUnit.SECONDS);
+    }
+  }
+
+  @Test
+  void simultaneousCompletionAndAdmissionAlwaysAgreeOnWhatRemains() throws Exception {
+    try (final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      for (int round = 0; round < 50; round++) {
+        final RestartAdmission gate = new RestartAdmission();
+        final Permit worker = gate.worker().orElseThrow();
+        final Permit chat = gate.interactive(Operation.INVESTIGATION);
+        gate.request();
+        final CyclicBarrier start = new CyclicBarrier(2);
+        final Future<?> lastWorker = threads.submit(() -> {
+          start.await();
+          worker.close();
+          return null;
+        });
+        start.await();
+        try {
+          final Permit admitted = gate.interactive(Operation.PRICING);
+          lastWorker.get();
+          assertThat(gate.status().operations()).containsEntry(Operation.PRICING, 1);
+          admitted.close();
+        } catch (final RestartPendingException closed) {
+          assertThat(gate.status().workers()).isZero();
+        }
+        final Future<?> lastChat = threads.submit(() -> {
+          start.await();
+          chat.close();
+          return null;
+        });
+        start.await();
+        final Optional<Permit> write = gate.write();
+        if (write.isEmpty()) {
+          assertThat(gate.status().phase()).isEqualTo(Phase.RESTARTING);
+        }
+        lastChat.get();
+        assertThat(gate.write()).isEmpty();
+        write.ifPresent(Permit::close);
+        gate.awaitIdle();
+      }
+    }
+  }
+}

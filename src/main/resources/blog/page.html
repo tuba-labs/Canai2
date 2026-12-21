@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta th:if="${view == 'article'}" name="canai-revision" th:content="${revision}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title th:text="${title}"></title>
+  <link rel="stylesheet" th:href="|${root}blog.css|">
+</head>
+<body>
+<nav><a th:href="|${root}index.html|">Development log</a><span>Project updates</span></nav>
+<main>
+  <th:block th:if="${view == 'index'}">
+    <h1>Development log</h1>
+    <p>Follow each change from its first test through the final result.</p>
+    <details th:unless="${dreams.isEmpty()}" open>
+      <summary>Dreaming · Automatically approved changes</summary>
+      <ol class="posts">
+        <li th:each="dream : ${dreams}" th:id="|dream-${dream.id}|">
+          <time class="meta" th:datetime="${dream.at}" th:text="${dream.at}"></time>
+          <p th:text="${dream.description()}"></p>
+        </li>
+      </ol>
+    </details>
+    <p class="update" th:if="${index.isEmpty() and dreams.isEmpty()}">No updates yet. Check back for the first post.</p>
+    <ol class="posts">
+      <li th:each="post : ${index}">
+        <div class="meta">
+          <time th:datetime="${post.published}" th:text="${fmt.date(post.published)}"></time>
+          <strong th:class="${post.status}" th:text="${fmt.status(post.status)}"></strong>
+        </div>
+        <h2><a th:href="${post.path}" th:text="${post.title}"></a></h2>
+        <small th:text="${post.ticket}"></small>
+      </li>
+    </ol>
+  </th:block>
+  <article th:if="${view == 'article'}">
+    <div class="meta">
+      <span>Published <time th:datetime="${article.published}" th:text="${fmt.date(article.published)}"></time></span>
+      <strong th:class="${article.status}" th:text="${fmt.status(article.status)}"></strong>
+    </div>
+    <h1 th:text="${article.title}"></h1>
+    <div class="meta">
+      <span th:text="${id}"></span>
+      <a th:if="${details != null}" th:href="|${id}-details.html|">Ticket details and timing →</a>
+    </div>
+    <section th:each="iteration : ${iterations}">
+      <h2 th:text="${iteration.number == 1 ? 'What changed' : 'Correction · Iteration ' + iteration.number}"></h2>
+      <p th:each="paragraph : ${iteration.paragraphs}" th:text="${paragraph}"></p>
+      <p th:if="${iteration.video.present}" th:with="clip=${iteration.video.get()}">
+        <a th:href="${clip.url}" th:text="|${clip.caption} on YouTube|"></a>
+      </p>
+      <figure th:each="image, position : ${iteration.images}">
+        <a th:href="|${id}-${iteration.number}-${position.index}.png|">
+          <img th:src="|${id}-${iteration.number}-${position.index}.png|" th:alt="${image.alt}">
+        </a>
+        <figcaption th:text="${image.alt}"></figcaption>
+      </figure>
+      <h3 th:text="|Testing · Iteration ${iteration.number}|"></h3>
+      <details class="update" th:each="update : ${iteration.updates}">
+        <summary class="meta">
+          <time th:datetime="${update.at}" th:text="${fmt.date(update.at)}"></time>
+          <strong th:class="${update.status}" th:text="${fmt.status(update.status)}"></strong>
+        </summary>
+        <ul>
+          <li th:each="goal : ${update.goals}">
+            <span th:text="${goal.text}"></span>
+            <strong th:class="${goal.result}" th:text="${fmt.label(goal.result)}"></strong>
+          </li>
+        </ul>
+        <p th:if="${update.goals.isEmpty()}">No test goals recorded.</p>
+        <p th:if="${update.replacement.isPresent()}" th:text="|Replacement ticket · ${update.replacement.get()}|"></p>
+      </details>
+    </section>
+  </article>
+  <th:block th:if="${view == 'details'}">
+    <a th:href="|${id}.html|">← Back to article</a>
+    <h1>Ticket details</h1>
+    <h2 th:text="${article.title}"></h2>
+    <dl>
+      <dt>Ticket</dt><dd th:text="${id}"></dd>
+      <dt>Created</dt><dd th:text="${fmt.date(details.created)}"></dd>
+      <dt>Priority</dt><dd th:text="${fmt.label(details.priority)}"></dd>
+      <dt>Status</dt><dd th:text="${fmt.status(article.status)}"></dd>
+    </dl>
+    <h2>Recorded agent time</h2>
+    <p th:if="${details.runs.isEmpty()}">No timing recorded.</p>
+    <p th:unless="${details.runs.isEmpty()}" th:text="|Total elapsed · ${fmt.time(total)}|"></p>
+    <section class="update" th:each="run : ${details.runs}" th:with="t=${run.timing}">
+      <div class="meta"><strong th:text="${fmt.label(run.step)}"></strong><span th:text="${fmt.time(t.elapsedMs)}"></span></div>
+      <dl>
+        <dt>Model response</dt><dd th:text="${fmt.optional(t.modelMs)}"></dd>
+        <dt>Test commands</dt><dd th:text="${fmt.time(t.testMs)}"></dd>
+        <dt>Other commands</dt><dd th:text="${fmt.time(t.commandMs)}"></dd>
+        <dt>Resource wait</dt><dd th:text="${fmt.optional(t.resourceWaitMs)}"></dd>
+        <dt>Unattributed</dt><dd th:text="${fmt.time(t.otherMs())}"></dd>
+      </dl>
+    </section>
+  </th:block>
+</main>
+<footer><a th:href="|${root}index.html|">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>

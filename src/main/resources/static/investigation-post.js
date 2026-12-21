@@ -1,0 +1,77 @@
+import { blocked, mutate, MutationBlocked } from "./restart.js";
+
+function notSent(action, failure) {
+  const reason = failure.reason === "restart" ? failure.message
+    : failure.reason === "timeout" ? "The session check timed out."
+    : "Could not check the Canai session.";
+  return (action === "messages" ? "Message not sent. " : "Request not sent. ") + reason;
+}
+
+async function rejection(response) {
+  if (response.headers.get("content-type")?.startsWith("text/plain")) {
+    const detail = await response.text().catch(() => "");
+    if (detail.trim()) return detail;
+  }
+  if (response.headers.has("X-Canai-Restart")) return "Canai is restarting. Try again after restart.";
+  if (response.status === 403) return "Session changed. Check your draft and submit again.";
+  return "Canai rejected the request (HTTP " + response.status + "). Check your entries.";
+}
+
+export function investigationPost(page, revision, error, reconcile) {
+  const temporary = new Map();
+  window.addEventListener("canai-status", () => {
+    for (const [report, ai] of temporary) {
+      if (blocked(ai)) continue;
+      temporary.delete(report);
+      report("");
+    }
+  });
+
+  return async function post(action, data = {}, report = error) {
+    const headers = { "X-Canai-Token": page.dataset.token };
+    const submitted = revision();
+    const ai = ["messages", "retry", "compact"].includes(action);
+    let body;
+    if (action === "promote") {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify({ ...data, revision: submitted });
+    } else {
+      body = data instanceof FormData ? data : new URLSearchParams(data);
+      body.set("revision", submitted);
+    }
+    temporary.delete(report);
+    report("");
+    const start = Date.now();
+    let response;
+    try {
+      response = await mutate(location.pathname + "/" + action, { method: "POST", body, headers }, ai);
+    } catch (failure) {
+      if (failure instanceof MutationBlocked) {
+        console.warn("Investigation session check", failure.reason, failure.status ?? "");
+        temporary.set(report, ai);
+        report(notSent(action, failure));
+        return false;
+      }
+    }
+    // AI requests return Accepted, synchronous edits return No Content. An HTML
+    // login page or proxy returning 200 must never cause the draft to be erased.
+    if (response?.status === (ai ? 202 : 204)) return true;
+    const restart = response?.headers.has("X-Canai-Restart");
+    if (restart || (response?.status >= 400 && response.status < 500)) {
+      console.warn("Investigation submission rejected", response.status, Date.now() - start, "ms");
+      if (response.status === 409 && !restart) {
+        reconcile(action, { revision: submitted, reason: await rejection(response) });
+        return false;
+      }
+      const message = await rejection(response);
+      if (restart) temporary.set(report, ai);
+      report(restart && action === "messages" ? "Message not sent. " + message : message);
+    } else {
+      // A gateway error can also follow a successfully accepted write.
+      console.warn("Investigation submission unconfirmed", response?.status ?? "no response",
+        Date.now() - start, "ms");
+      reconcile(action);
+    }
+    return false;
+  };
+}

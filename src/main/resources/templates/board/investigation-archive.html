@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Archived investigations')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Archived investigations</h1>
+  <p th:if="${#lists.isEmpty(archive)}">No archived investigations.</p>
+  <a th:each="entry : ${archive}" class="investigation-card"
+     th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${entry.item.id})}">
+    <strong th:text="${entry.item.title}"></strong>
+    <span th:text="${entry.when()}"></span>
+  </a>
+</main>
+</body>
+</html>

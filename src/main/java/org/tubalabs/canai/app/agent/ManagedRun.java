@@ -1,0 +1,69 @@
+package org.tubalabs.canai.app.agent;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.app.agent.RunSnapshot.State;
+import org.tubalabs.canai.integration.ai.AgentExitException;
+import org.tubalabs.canai.integration.ai.HarnessResult;
+import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.McpConnection;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+
+@RequiredArgsConstructor
+final class ManagedRun {
+  private final RunReceiptDbo receipt;
+  private final HarnessRun run;
+  private final Optional<McpConnection> connection;
+  private State stopping;
+
+  RunSnapshot live() {
+    return new RunSnapshot(receipt.id(), receipt.deadline(), State.ACTIVE, run.progress(),
+        run.activity(), RunMeasurement.read(run), Optional.empty(), OptionalInt.empty(), null);
+  }
+
+  synchronized void cancel(State reason) {
+    if (stopping == null && !run.completion().toCompletableFuture().isDone()) {
+      stopping = reason;
+      run.cancel();
+    }
+  }
+
+  RunSnapshot finish() {
+    final CompletableFuture<HarnessResult> completion = run.completion().toCompletableFuture();
+    try {
+      final long budget = Duration.between(Instant.now(), receipt.deadline()).toMillis();
+      return terminal(State.SUCCEEDED, completion.get(budget, TimeUnit.MILLISECONDS), null);
+    } catch (final TimeoutException | InterruptedException timeout) {
+      cancel(State.TIMEOUT);
+      completion.handle((result, failure) -> null).join();
+      return terminal(State.TIMEOUT, null, null);
+    } catch (final ExecutionException | RuntimeException failure) {
+      return terminal(State.FAILED, null, failure);
+    } finally {
+      connection.ifPresent(McpConnection::close);
+    }
+  }
+
+  private synchronized RunSnapshot terminal(State outcome, HarnessResult result, Throwable error) {
+    final State state = stopping == null ? outcome : stopping;
+    return new RunSnapshot(receipt.id(), receipt.deadline(), state, OptionalInt.empty(),
+        Optional.empty(), RunMeasurement.read(run), Optional.ofNullable(result), exit(error),
+        Instant.now());
+  }
+
+  private static OptionalInt exit(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof AgentExitException exit) {
+        return OptionalInt.of(exit.exitCode());
+      }
+    }
+    return OptionalInt.empty();
+  }
+}

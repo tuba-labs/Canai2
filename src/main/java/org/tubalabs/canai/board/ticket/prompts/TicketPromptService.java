@@ -13,13 +13,24 @@ public interface TicketPromptService {
 
   Optional<TicketPromptRequestDbo> find(TicketId ticket, UUID exchange);
 
+  Optional<TicketPromptExchange> exchange(TicketId ticket, UUID exchange);
+
   List<TicketPromptExchange> history(TicketId ticket);
 
-  void recordInvalidReply(TicketInvalidReplyDbo failure);
+  default void recordInvalidReply(TicketInvalidReplyDbo failure) {
+    recordInvalidReply(failure, Optional.empty());
+  }
+
+  void recordInvalidReply(TicketInvalidReplyDbo failure,
+      Optional<TicketDiagnosticDbo> diagnostic);
+
+  Optional<TicketDiagnosticDbo> diagnostic(TicketId ticket, UUID exchange);
 
   Optional<TicketInvalidReplyDbo> currentInvalidReply(TicketId ticket);
 
   Optional<TicketInvalidReplyDbo> invalidReply(TicketId ticket, UUID exchange);
 
   Optional<TicketPromptExchange> currentExecutionFailure(TicketId ticket);
+
+  Optional<TicketWorkFailureDbo> workFailure(TicketId ticket, UUID exchange);
 }
