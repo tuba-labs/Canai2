@@ -1,0 +1,1 @@
+Generated proposals incorporate confirmed decisions into standalone descriptions and observable testable goals, with independently selected categories and valid dependencies.

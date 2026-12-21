@@ -1,0 +1,1 @@
+Offline fixtures cover authentication and validation failures. A dedicated non-production private homeserver verifies patient sign-in, room access and actual test delivery.

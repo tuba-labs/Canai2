@@ -1,0 +1,1 @@
+Ticket history exposes the plans, decisions, feedback, execution outcomes, verification evidence, timing and token usage without exposing credentials. Approval requests generate the appropriate notification.

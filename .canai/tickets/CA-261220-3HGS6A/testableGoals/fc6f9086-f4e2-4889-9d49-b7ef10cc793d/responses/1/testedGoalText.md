@@ -1,0 +1,1 @@
+A rejected proposal is suppressed on subsequent unchanged scans and can be reconsidered when materially relevant evidence changes.

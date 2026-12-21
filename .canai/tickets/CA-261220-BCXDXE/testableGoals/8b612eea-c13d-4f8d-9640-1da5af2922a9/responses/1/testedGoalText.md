@@ -1,0 +1,1 @@
+Normal scheduled reconciliation continues after a successful deployment or recovery from an abandoned handover, without duplicate maintenance jobs.

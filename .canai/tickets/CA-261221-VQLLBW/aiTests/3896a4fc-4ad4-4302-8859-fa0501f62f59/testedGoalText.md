@@ -1,0 +1,1 @@
+With Knowledge enabled, a repository missing AGENTS.md or containing only a mention of CanAI Knowledge receives a Competing sources of truth warning, even with no design documents or approved Knowledge entries. An instruction clearly directing product requirements into CanAI Knowledge satisfies the check.

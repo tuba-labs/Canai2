@@ -1,0 +1,1 @@
+The three notification types have audibly distinct sounds and can be enabled or disabled independently.

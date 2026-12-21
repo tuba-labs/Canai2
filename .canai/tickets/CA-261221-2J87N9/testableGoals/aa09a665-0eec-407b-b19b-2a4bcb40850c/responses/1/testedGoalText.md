@@ -1,0 +1,1 @@
+The implementation agent can resolve textual conflicts and correct integration-related compilation or test failures outside Git's conflicted files while preserving unrelated changes and test coverage.

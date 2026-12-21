@@ -1,0 +1,16 @@
+id: "512a2b12-2e4c-3d09-b529-21471f2a21b4"
+sequence: 65
+ticket: "CA-261221-VQLLBW"
+proposal: !<create>
+  filename: "cb593cec-04e6-3c61-9c1e-635bb2689056.md"
+  categories:
+  - "workflow"
+  content: "Knowledge defaults on. Turning it off pauses Knowledge use and all Dreaming\
+    \ while preserving entries, review history, ticket categories, category instructions\
+    \ and repository skills."
+origin:
+  ticketId: "CA-261221-VQLLBW"
+  exchange: "6cc5f54e-3f0d-490f-ae1b-f58b475dfdcc"
+  source: "f3979d4b9fbb9a4bdcb664cdbee7fd9f7dd6662f"
+summary: "Keep board Knowledge optional without disabling category guidance."
+entryId: "cbfe5144-e235-3762-a0c4-2c28ab31663c"

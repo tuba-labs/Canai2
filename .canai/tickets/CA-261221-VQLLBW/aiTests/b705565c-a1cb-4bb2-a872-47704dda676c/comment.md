@@ -1,0 +1,2 @@
+BoardJobsTest ran the scheduler without notification services and simulated a failed inspection. CanaiApplicationTest verified automatic registration.
+Observed: The independent task started once, recorded Failed and skipped a second dispatch inside the configured interval.

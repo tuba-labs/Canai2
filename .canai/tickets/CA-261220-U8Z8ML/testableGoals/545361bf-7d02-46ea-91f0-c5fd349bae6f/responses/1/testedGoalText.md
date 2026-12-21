@@ -1,0 +1,1 @@
+Existing interviews, invalid replies, execution failures and cancellation failures retain their current attention controls and remain accessible on desktop and narrow screens.

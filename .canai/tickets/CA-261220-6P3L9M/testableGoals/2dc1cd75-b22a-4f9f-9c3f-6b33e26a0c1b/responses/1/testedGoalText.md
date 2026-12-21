@@ -1,0 +1,1 @@
+When a later ticket triggers a successful hook, both that ticket and earlier Manual test tickets included in the hook's testing revision display the indicator.

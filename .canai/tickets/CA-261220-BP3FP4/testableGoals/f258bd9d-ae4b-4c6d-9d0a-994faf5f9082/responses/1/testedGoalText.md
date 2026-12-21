@@ -1,0 +1,1 @@
+Verify that enabling blog publishing alone leaves the project's homepage and workflow configuration untouched.

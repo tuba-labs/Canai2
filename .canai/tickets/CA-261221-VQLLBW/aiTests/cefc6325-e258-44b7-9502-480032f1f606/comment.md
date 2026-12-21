@@ -1,0 +1,2 @@
+InstructionReviewTest changed both review inputs, simulated failed preservation and assessed insufficient instructions. Chrome cancelled a preview and later ran a new assessment after approval.
+Observed: Changed Knowledge and repository snapshots blocked reuse of the preview. Cancelled review access returned 409. Mention-only instructions warned and the approved correction was reassessed.

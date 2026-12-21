@@ -1,0 +1,1 @@
+An unavailable service or unknown run cannot cause automatic duplicate execution against a potentially active workspace. Recovery exposes the unresolved state and permits safe reconciliation.

@@ -1,0 +1,1 @@
+A revealed reaction cannot be repeatedly triggered until a new progress update supplies another reaction.

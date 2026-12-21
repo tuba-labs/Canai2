@@ -1,0 +1,1 @@
+When the repository MCP configuration is missing, Board settings explicitly identifies what is missing.

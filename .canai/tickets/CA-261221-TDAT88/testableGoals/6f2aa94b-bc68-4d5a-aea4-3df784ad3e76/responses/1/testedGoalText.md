@@ -1,0 +1,1 @@
+Concurrent remote website changes are preserved or cause a safe retry without overwriting those changes.

@@ -1,0 +1,1 @@
+Two boards can have different saved themes, and changing one board's theme leaves the other board's appearance unchanged.

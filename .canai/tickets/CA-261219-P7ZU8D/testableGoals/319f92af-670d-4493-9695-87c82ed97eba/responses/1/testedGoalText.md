@@ -1,0 +1,1 @@
+Expanding the breakdown for a ticket with multiple agent runs shows each run's token usage and estimated cost, including retries, while preserving its existing timing breakdown.

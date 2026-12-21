@@ -1,0 +1,1 @@
+A wrong branch, detached HEAD, unexpected commit or inconsistent pinned base prevents agent startup and produces a recoverable checkout failure without discarding existing work.

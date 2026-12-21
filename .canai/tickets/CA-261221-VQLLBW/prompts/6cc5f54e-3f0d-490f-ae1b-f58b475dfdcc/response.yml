@@ -1,0 +1,20 @@
+ticketId: "CA-261221-VQLLBW"
+id: "6cc5f54e-3f0d-490f-ae1b-f58b475dfdcc"
+successfullyCalled: true
+timestamp: "2026-12-21T23:30:06.7680777Z"
+tokenUse:
+  inputTokens: 35877794
+  cachedInputTokens: 35638881
+  outputTokens: 53559
+sessionId: "01a29abe-c4f1-7b03-ac9c-d257cace8702"
+timing:
+  elapsedMs: 3286527
+  testMs: 1285099
+  commandMs: 154997
+  modelMs: 1415699
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "18.30921640"

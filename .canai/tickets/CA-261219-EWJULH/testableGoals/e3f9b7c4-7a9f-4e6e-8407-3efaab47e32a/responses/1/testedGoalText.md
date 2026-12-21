@@ -1,0 +1,1 @@
+Advice exchanges remain available after reopening and record supplied token usage without counting previous conversation usage again.

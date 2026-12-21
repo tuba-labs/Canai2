@@ -1,0 +1,1 @@
+With automatic publication enabled, a valid supplied recording is uploaded to the configured YouTube channel when its implementation enters manual testing, without human review or approval.

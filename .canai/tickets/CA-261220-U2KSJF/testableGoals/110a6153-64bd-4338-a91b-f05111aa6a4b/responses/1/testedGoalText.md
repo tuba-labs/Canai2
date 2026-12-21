@@ -1,0 +1,1 @@
+Drain current work allows admitted workers to finish and leaves queued ticket work for the replacement instance.

@@ -1,0 +1,1 @@
+Send test works with delivery disabled and presents a meaningful result or corrective action for the saved configuration.

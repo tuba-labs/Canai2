@@ -1,0 +1,1 @@
+Dreaming starts only during the configured window when tickets are idle. Incoming ticket work takes priority, and multiple dreams cannot overlap on the same board.

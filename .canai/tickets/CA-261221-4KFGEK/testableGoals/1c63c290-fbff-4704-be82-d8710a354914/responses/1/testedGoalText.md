@@ -1,0 +1,1 @@
+Verified recovery makes an explicit retry available for the original unresolved failure without automatically resuming it. Failed, canceled or unverified recovery does not falsely indicate that the problem is resolved.

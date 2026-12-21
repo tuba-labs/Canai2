@@ -1,0 +1,1 @@
+Relevant changes to the reviewed implementation or prerequisite invalidate outdated approval, and stale or concurrent submissions cannot authorize unintended changes.

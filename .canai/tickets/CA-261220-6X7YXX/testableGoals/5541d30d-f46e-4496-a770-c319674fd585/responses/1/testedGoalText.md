@@ -1,0 +1,1 @@
+Selecting or inheriting public blog announcement subscriptions while publishing is disabled displays a clear warning. Enabling publishing resolves the warning without changing the selected subscriptions.

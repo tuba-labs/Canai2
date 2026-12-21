@@ -1,0 +1,1 @@
+An open board updates affected indicators through normal polling without a manual reload. Unchanged polls reuse cached coverage without repeating Git ancestry checks.

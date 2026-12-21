@@ -1,0 +1,1 @@
+Whenever a revision is available, its first ten characters appear separately with the label 'Checked commit'.

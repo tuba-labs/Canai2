@@ -1,0 +1,1 @@
+Finishing with discovery selected starts background analysis for the chosen scope, explains agent usage and leaves the board usable. Repeated submission does not start duplicate runs.

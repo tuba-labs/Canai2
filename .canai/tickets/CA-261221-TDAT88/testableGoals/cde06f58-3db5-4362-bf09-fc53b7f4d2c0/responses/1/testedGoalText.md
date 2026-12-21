@@ -1,0 +1,1 @@
+A subsequent blog publication or correction automatically reaches the public website without manual synchronization or homepage replacement.

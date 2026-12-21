@@ -1,0 +1,1 @@
+A simulated provider receives an initial blog announcement containing the public title, excerpt, status and permanent article URL without an additional AI invocation.

@@ -1,0 +1,1 @@
+Both actions retain visible hover and keyboard focus states, their existing accessible labels and their original behavior.

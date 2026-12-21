@@ -1,0 +1,1 @@
+A ticket blocked by a competing push explains the changed testing branch, preserved implementation and effect of Retry without opening technical details.

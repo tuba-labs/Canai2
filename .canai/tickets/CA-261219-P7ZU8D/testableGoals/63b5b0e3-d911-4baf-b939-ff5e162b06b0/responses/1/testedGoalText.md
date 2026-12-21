@@ -1,0 +1,1 @@
+Each token type is priced using its corresponding configured rate, and the total matches the sum of the unrounded component costs rounded for display.

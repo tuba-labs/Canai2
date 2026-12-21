@@ -1,0 +1,1 @@
+Successful rework proceeds through normal merge verification and publication before the ticket enters Manual test.

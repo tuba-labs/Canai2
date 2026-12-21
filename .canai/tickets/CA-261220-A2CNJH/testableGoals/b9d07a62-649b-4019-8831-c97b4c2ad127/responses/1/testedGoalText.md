@@ -1,0 +1,1 @@
+A successful implementation's verification results, scope, gaps and associated source revision appear in the rendered merge prompt, including when no optional implementation report was produced.

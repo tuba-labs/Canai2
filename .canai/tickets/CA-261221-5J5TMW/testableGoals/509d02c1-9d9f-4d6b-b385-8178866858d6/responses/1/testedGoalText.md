@@ -1,0 +1,1 @@
+Remote human acceptance in Test deletes the host's YOLO ticket, attachments and execution history while preserving dependency evidence and separately saved outputs. YOLO records remain excluded from synchronization and public reporting.

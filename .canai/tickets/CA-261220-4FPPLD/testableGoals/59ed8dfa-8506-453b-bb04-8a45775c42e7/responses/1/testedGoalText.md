@@ -1,0 +1,1 @@
+Existing destination names, subscriptions, room associations, delivery history and plaintext permissions survive the transition.

@@ -1,0 +1,1 @@
+Agent permissions is accessible from both App settings and Board settings, with the correct scope and navigation preserved.

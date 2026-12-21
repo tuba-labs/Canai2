@@ -1,0 +1,1 @@
+Expanded statistics display first invocation, last successful invocation, seven-day and thirty-day counts, and separate managed and independent client usage, including correct attribution of managed read-only calls.

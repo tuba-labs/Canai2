@@ -1,0 +1,1 @@
+Preparation retries and final tagging succeed despite manual testing warnings when all mandatory release conditions are satisfied. Unfinished work and changes to the captured ticket revision continue to block release.

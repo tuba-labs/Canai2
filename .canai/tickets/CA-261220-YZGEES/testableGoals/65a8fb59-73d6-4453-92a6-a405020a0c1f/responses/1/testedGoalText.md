@@ -1,0 +1,1 @@
+Installation completes without Matrix credentials or homeserver requests and leaves saved sessions, encryption keys, destinations and subscriptions unchanged.

@@ -1,0 +1,1 @@
+A board with confirmed missing MCP configuration shows a non-blocking Problem linking directly to Codex MCP settings. Ticket starts remain available.

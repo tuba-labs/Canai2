@@ -1,0 +1,1 @@
+Board polling updates the ticket's placement and available actions after resolution, and the review controls remain usable on desktop and narrow screens.

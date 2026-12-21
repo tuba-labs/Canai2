@@ -1,0 +1,1 @@
+Connection settings survive an application restart and remain manageable through the board settings UI.

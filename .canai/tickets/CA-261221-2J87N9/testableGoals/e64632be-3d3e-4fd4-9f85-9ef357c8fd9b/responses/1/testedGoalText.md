@@ -1,0 +1,1 @@
+Micro tickets retain their cosmetic verification policy and complete without a separate merge agent when integration succeeds normally.

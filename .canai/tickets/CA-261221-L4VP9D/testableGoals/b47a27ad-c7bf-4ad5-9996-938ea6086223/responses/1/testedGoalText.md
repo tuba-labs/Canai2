@@ -1,0 +1,1 @@
+Denied Git access, failed creation and a branch appearing during confirmation produce actionable feedback without overwriting remote branches. Users can retry without reconnecting.

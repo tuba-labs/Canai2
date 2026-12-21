@@ -1,0 +1,1 @@
+Unsafe storage locations and insufficient filesystem protection produce actionable errors without exposing sensitive values.

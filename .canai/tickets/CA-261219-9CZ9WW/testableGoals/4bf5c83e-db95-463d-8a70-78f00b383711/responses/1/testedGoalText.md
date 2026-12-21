@@ -1,0 +1,1 @@
+A long-running ticket, an active AI request and an admitted HTTP write finish without interruption or duplicate execution. New writes are accepted until the final safe cutoff and resume automatically after activation.

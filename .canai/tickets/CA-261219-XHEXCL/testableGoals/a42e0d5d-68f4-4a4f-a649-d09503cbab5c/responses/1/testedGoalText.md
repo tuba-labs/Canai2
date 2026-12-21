@@ -1,0 +1,1 @@
+An unencrypted room can receive ordinary text notifications without requiring an encrypted-room configuration.

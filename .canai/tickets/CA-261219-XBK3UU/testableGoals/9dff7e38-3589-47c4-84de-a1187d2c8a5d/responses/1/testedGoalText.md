@@ -1,0 +1,1 @@
+The read-only tool catalog endpoint and Board settings show all currently registered tools, including the four knowledge tools, six ticket tools and two restricted resource lease tools. Adding a registered tool does not require updating a separate UI list.

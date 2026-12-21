@@ -1,0 +1,1 @@
+Trust removal, new devices, missing keys and membership changes are reflected before subsequent encrypted delivery.

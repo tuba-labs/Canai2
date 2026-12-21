@@ -1,0 +1,1 @@
+An ordinary implementation completes integration and reaches Manual test using its implementation agent without a separate merge stage, merge engine invocation or merge queue.

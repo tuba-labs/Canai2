@@ -1,0 +1,1 @@
+Missing model rates leave reported token counts visible and produce a clearly marked partial estimate when some runs can be priced, or an unavailable estimate when none can be priced.

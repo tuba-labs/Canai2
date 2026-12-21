@@ -1,0 +1,1 @@
+A dream identifies outdated, duplicate and contradictory knowledge, presenting proposed corrections, consolidations or removals with supporting evidence.

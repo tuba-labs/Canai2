@@ -1,0 +1,1 @@
+Users can compare the suggestion with their original draft, accept it into the editor, discard it or request another suggestion.

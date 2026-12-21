@@ -1,0 +1,1 @@
+The existing review interface accurately displays trusted, unverified, changed and missing devices, including missing session keys.

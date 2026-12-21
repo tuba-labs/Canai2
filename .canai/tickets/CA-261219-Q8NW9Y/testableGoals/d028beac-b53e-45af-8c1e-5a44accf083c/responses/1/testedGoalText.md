@@ -1,0 +1,1 @@
+Both quick registration and full editor registration preserve individual ticket settings and unrelated suggestion edits.

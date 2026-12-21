@@ -1,0 +1,1 @@
+Tool rankings distinguish all observed tools from internal Canai MCP tools. Managed MCP calls are counted once even when observed by both the harness and server. Independent MCP calls remain attributable to their board.

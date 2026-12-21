@@ -1,0 +1,1 @@
+A hook returning exit status zero after queuing asynchronous work establishes coverage without waiting for or verifying the downstream work.

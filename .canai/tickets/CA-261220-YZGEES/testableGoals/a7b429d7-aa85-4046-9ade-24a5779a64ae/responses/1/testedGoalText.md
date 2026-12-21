@@ -1,0 +1,1 @@
+The settings page displays meaningful installation progress and actionable, sanitized failure information without exposing credentials or private command output.

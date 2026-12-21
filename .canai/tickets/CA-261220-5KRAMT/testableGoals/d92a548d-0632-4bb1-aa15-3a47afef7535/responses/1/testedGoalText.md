@@ -1,0 +1,1 @@
+A maintenance task can reach Test and Done without creating a source branch, commit, merge or release candidate, invoking deployment hooks, compiling unrelated code or publishing a blog post.

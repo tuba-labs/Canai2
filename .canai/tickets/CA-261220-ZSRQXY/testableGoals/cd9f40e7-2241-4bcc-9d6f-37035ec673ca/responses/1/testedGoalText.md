@@ -1,0 +1,1 @@
+Offline authentication fixtures and relevant settings controller tests cover the connection scenarios without contacting a real homeserver.

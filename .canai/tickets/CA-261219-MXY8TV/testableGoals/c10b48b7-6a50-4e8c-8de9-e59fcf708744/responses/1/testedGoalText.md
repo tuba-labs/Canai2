@@ -1,0 +1,1 @@
+Headings, notices, validation errors, feedback and action areas remain within the same centered column as their associated content, including on Add board, Knowledge and Delete ticket.

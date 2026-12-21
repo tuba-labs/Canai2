@@ -1,0 +1,1 @@
+Changes to selected Category instructions and knowledge become available on subsequent questions, including instruction-only edits that leave the knowledge revision unchanged.

@@ -1,0 +1,1 @@
+YOLO tickets support explicit readiness, priorities, dependencies, engine choices, goals, comments and attachments. Ordinary Mark ready and Skip design defaults cannot bypass YOLO authorization or planning.

@@ -1,0 +1,1 @@
+Missing keys, lost encryption state or uncertain room encryption produce actionable feedback and never result in plaintext delivery.

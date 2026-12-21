@@ -1,0 +1,1 @@
+Conflict resolution calls for relevant unit and automated integration checks, with full verify reserved for broad or uncertain interactions.

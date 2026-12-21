@@ -1,0 +1,1 @@
+Offline automated integration scenarios demonstrate concurrent integration, conflict resolution, permission enforcement, publication recovery and restart compatibility.

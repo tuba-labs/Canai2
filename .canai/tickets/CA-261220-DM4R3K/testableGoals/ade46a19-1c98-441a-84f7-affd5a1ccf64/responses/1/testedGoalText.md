@@ -1,0 +1,1 @@
+A simulated lost acknowledgement followed by parent disappearance and retry creates no duplicate announcement and preserves the original transaction scope.

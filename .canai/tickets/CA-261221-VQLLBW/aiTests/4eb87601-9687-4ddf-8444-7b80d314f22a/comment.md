@@ -1,0 +1,2 @@
+Isolated Chrome checked six job rows, opened history and ran five maintenance checks. Dreaming was exercised separately in integration tests.
+Observed: All six rows showed conditions, status, results, history and Run now. Completed rows showed dated evidence. Compatibility and Dreaming displayed AI allowance notices.

@@ -1,0 +1,1 @@
+Customer deployment scripts can complete a ten-minute build without restarting Canai. Scheduled deployment avoids duplicate immediate deployment triggers while unrelated stage hooks continue to work.

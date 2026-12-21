@@ -1,0 +1,1 @@
+Revise and resend rejects unchanged submissions, accepts revised requirements or additional guidance, preserves existing work and resumes implementation with the previous failure evidence.

@@ -1,0 +1,1 @@
+Build the website with existing published articles and verify that recent titles, dates, previews and article links appear directly on the root homepage in reverse publication order.

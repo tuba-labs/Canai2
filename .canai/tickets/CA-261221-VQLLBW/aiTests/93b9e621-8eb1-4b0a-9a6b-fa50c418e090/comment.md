@@ -1,0 +1,2 @@
+BoardJobsTest held a scheduled inspection open across manual and scheduled triggers. InstructionReviewTest forced fresh analysis. Chrome checked active and disabled controls.
+Observed: Only one inspection entered during overlap. Manual refresh bypassed reuse. Running and Disabled appeared and both AI controls were disabled with Knowledge off.

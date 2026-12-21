@@ -1,0 +1,1 @@
+Repeated requests for unchanged current knowledge reuse the captured KnowledgeVersion. Relevant changes produce an updated version, while previously pinned prompt and MCP revisions continue to return their original content.

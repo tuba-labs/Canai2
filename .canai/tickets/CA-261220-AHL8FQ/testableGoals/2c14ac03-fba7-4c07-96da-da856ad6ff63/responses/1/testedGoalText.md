@@ -1,0 +1,1 @@
+Board settings provide persistent Dreaming controls with a configurable time window and an Auto-approve dream changes flag that defaults to false on new and existing boards.

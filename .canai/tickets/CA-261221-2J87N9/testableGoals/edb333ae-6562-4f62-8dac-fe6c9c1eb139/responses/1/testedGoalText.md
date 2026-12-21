@@ -1,0 +1,1 @@
+Interrupted publication, competing updates and lost acknowledgements recover without duplicate commits, repeated implementation or duplicate manual testing handoffs. Genuine failures remain actionable.

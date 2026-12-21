@@ -1,0 +1,1 @@
+An interview round containing multiple questions resolves to the exchange that produced those questions.

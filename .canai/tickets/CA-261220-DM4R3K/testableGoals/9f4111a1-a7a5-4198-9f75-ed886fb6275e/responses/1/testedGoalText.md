@@ -1,0 +1,1 @@
+A new or changed recipient fingerprint requires renewed verification. Removing trust prevents subsequent encrypted delivery to that device.

@@ -1,0 +1,1 @@
+The category editor explains how multiple instructions combine, and rendered prompts establish that category guidance cannot override workflow constraints or response requirements.

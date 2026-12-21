@@ -1,0 +1,1 @@
+Failures occurring before an agent starts produce useful diagnostics without requiring an AI response.

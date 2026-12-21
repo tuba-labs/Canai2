@@ -1,0 +1,1 @@
+Verify that missing workflow permissions, protected branches and conflicting existing files produce actionable feedback while ordinary blog publishing retains its existing permission requirements.

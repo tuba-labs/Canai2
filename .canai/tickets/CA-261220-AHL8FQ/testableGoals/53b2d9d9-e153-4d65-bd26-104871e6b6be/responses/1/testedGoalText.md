@@ -1,0 +1,1 @@
+A conflict between approved product behaviour and current code is reported as a possible regression without silently removing or rewriting the approved requirement.

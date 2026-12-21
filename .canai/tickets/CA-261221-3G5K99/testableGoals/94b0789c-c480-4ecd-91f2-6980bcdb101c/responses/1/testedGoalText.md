@@ -1,0 +1,1 @@
+Users can optionally select relevant Lessons, and the AI receives only the intended editor context, request and selected supporting material.

@@ -1,0 +1,1 @@
+Incremental cumulative token reports, resumed threads and final completion reports are accounted for without duplicate tokens. Completion-only runs contribute usage when reported, and the page explains the resulting timing limitation.

@@ -1,0 +1,1 @@
+Execution progress, results, verification evidence, timing and supplied token usage are available in ticket history. Interrupted execution preserves information about possible partial effects and avoids automatically repeating uncertain operations.

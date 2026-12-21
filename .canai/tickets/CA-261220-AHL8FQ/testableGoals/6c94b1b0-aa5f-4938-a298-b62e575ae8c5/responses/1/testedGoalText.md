@@ -1,0 +1,1 @@
+Every automatically applied change appears in the Development log with its time, action and rationale. Disabling public publishing preserves local history and prevents external publication.

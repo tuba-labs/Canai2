@@ -1,0 +1,1 @@
+An existing ULE5HE-style MERGING ticket with a preserved source commit and no merge target resumes automatically, completes ordinary merge verification and reaches Manual test without repeating implementation.

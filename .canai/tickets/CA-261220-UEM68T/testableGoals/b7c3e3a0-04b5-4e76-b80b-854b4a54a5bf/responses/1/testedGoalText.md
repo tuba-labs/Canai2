@@ -1,0 +1,1 @@
+Repeated submission of the same run ID, repeated result delivery and a lost acknowledgement produce no duplicate harness execution, response record or workflow transition. An explicit retry uses a new exchange UUID.

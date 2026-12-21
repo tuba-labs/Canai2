@@ -1,0 +1,1 @@
+Existing automatic refresh behavior for genuinely outdated checkouts remains functional without introducing repeated refresh attempts or discarding work.

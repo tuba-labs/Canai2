@@ -1,0 +1,1 @@
+A successful incoming Git fast-forward refreshes both active and archived data, including additions, removals and moves. A failed synchronization preserves the last consistent view and existing publication safeguards.

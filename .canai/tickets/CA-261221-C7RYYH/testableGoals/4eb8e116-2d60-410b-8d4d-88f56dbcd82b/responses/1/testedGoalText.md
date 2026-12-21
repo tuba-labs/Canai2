@@ -1,0 +1,1 @@
+An enabled implementation returns exactly one validated AI verdict and explanatory comment for every active goal within the existing implementation invocation. Missing, duplicate or unknown goal results are rejected.

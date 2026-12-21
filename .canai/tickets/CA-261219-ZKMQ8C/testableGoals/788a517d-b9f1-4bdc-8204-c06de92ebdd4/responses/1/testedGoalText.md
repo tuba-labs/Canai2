@@ -1,0 +1,1 @@
+New board problems are announced once per occurrence. Resolved and recurring problems are handled correctly, and delivery failures cannot create notification loops.

@@ -1,0 +1,1 @@
+Disabling Knowledge persists across restart for the selected board and suppresses Product knowledge, Lessons, Knowledge MCP access, generation, proposals, automatic Lesson publication, compatibility analysis and every Dreaming mode. Other boards remain unaffected.

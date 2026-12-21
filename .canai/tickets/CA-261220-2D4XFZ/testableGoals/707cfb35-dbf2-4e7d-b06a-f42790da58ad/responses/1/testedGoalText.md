@@ -1,0 +1,1 @@
+An HTTP 409 caused by an outdated investigation revision triggers a fresh conversation read, preserves unsent text and attachments, and allows explicit resubmission using the refreshed revision.

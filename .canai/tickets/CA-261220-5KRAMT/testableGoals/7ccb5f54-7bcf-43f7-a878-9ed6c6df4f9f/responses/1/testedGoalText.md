@@ -1,0 +1,1 @@
+An approved local cleanup removes only the authorized targets. Unexpected targets, changed plans, stale approvals and requests for additional privileges cannot execute without renewed approval.

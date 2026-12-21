@@ -1,0 +1,2 @@
+InstructionReviewTest exercised approved overlaps and read-only assessment. Chrome opened the conflicting shop fixture in Problems.
+Observed: The fixture linked the conflict to an approved entry. Problems showed file names, excerpts and reasons. Inspection invoked no Git publication or ticket work and the catalog stayed unchanged until approval.

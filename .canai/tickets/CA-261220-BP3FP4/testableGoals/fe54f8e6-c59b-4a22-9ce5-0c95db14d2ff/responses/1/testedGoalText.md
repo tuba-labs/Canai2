@@ -1,0 +1,1 @@
+Build the generated website with no articles and verify that the homepage and development blog are navigable on desktop and mobile.

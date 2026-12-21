@@ -1,0 +1,1 @@
+Manual compaction targets the existing investigation thread, displays progress and prevents overlapping conversation operations or duplicate submissions.

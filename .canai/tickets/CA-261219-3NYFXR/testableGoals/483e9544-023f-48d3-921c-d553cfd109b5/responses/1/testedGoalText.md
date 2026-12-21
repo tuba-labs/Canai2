@@ -1,0 +1,1 @@
+A rejected implementation sent back for correction retains its original testing history when a new testing iteration is published.

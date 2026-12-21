@@ -1,0 +1,2 @@
+BoardPromptServiceTest rendered design, implementation, resume, Micro and custom legacy fields. InvestigationPromptTest changed policy mid-chat. BoardTicketEngineTest ran categorization in both modes.
+Observed: Disabled prompts had no Knowledge revision or required lookup and empty Knowledge selections. Category guidance remained in chat, design and implementation. Categorization reached Manual test in both modes.

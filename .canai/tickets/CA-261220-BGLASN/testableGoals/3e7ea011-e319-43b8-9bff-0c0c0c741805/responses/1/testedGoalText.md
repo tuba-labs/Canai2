@@ -1,0 +1,1 @@
+Approve changes and continue resumes the preserved workflow exactly once and completes the ordinary merge verification and publication process.

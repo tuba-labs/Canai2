@@ -1,0 +1,1 @@
+The blog index and individual articles render correctly in a browser with Canai offline, including image assets and navigation.

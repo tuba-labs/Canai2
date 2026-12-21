@@ -1,0 +1,1 @@
+Approve automatically resumes execution. Request changes produces a revised plan for review. Reject cancels the work without applying the proposed operations.

@@ -1,0 +1,1 @@
+Merge handoffs identify reused evidence, newly executed checks, results and outstanding verification gaps.

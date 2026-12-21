@@ -1,0 +1,1 @@
+Submitting an unsupported theme value produces a validation error without overwriting the previously saved appearance.

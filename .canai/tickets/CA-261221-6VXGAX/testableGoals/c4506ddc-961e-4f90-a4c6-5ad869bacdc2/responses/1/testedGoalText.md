@@ -1,0 +1,1 @@
+Automated tests using controlled timing and Git and harness test doubles verify measurement boundaries, aggregation and persistence without invoking a real AI provider or remote repository.

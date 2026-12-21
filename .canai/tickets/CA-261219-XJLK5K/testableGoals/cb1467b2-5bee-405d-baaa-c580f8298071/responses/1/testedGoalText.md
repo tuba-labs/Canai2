@@ -1,0 +1,1 @@
+Opening a saved ticket shows Ticket and AI history tabs, with Ticket selected by default and the correct exchange count displayed.

@@ -1,0 +1,1 @@
+Missing cached input counts are distinguished from a reported zero and disclose the assumption that all input is priced as uncached.

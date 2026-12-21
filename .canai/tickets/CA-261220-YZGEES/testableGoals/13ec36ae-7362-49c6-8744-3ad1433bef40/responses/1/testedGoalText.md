@@ -1,0 +1,1 @@
+Codex can download the supported Matrix SDK and native binary, diagnose a recoverable installation failure and retry successfully within the same installation attempt.

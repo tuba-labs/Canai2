@@ -1,0 +1,1 @@
+Retired category names resolve to the surviving category after a restart, cannot recreate duplicate catalog entries and do not cause missing-category warnings on existing or archived tickets.

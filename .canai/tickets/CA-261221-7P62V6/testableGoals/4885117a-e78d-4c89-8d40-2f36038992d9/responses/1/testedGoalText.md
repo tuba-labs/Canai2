@@ -1,0 +1,1 @@
+Repeated scheduled checks against an unchanged testing revision perform no application build, drain or restart.

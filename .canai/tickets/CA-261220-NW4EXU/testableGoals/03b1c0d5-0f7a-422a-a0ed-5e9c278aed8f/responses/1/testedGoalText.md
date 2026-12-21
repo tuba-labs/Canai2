@@ -1,0 +1,1 @@
+The workflow summary distinguishes initial Ready waiting, subsequent worker queues, merge queue time, merge execution, resource waits and human interruptions.

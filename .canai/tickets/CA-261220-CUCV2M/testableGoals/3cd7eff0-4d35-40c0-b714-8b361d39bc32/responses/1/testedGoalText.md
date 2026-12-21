@@ -1,0 +1,1 @@
+The checkbox can be enabled and disabled on a saved destination without reconnecting or re-entering access details. Its saved state survives reopening settings and restarting Canai.

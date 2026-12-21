@@ -1,0 +1,1 @@
+A user can ask what an execution error means and what the available recovery actions would do.

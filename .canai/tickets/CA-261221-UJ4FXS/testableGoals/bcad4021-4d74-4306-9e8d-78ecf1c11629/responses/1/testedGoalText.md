@@ -1,0 +1,1 @@
+Repeated publication failures preserve earlier diagnostics and remain recoverable after reopening the board.

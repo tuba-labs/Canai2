@@ -1,0 +1,1 @@
+A blog announcement renders its public title, status, excerpt and article link correctly within Discord message limits.

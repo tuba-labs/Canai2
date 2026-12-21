@@ -1,0 +1,1 @@
+The Matrix documentation and checkbox description explain automatic inclusion of future members and devices, the destination-specific scope and the risk of unauthorized devices receiving notifications.

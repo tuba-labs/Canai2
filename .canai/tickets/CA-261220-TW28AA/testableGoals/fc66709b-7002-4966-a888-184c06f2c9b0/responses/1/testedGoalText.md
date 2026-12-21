@@ -1,0 +1,1 @@
+Two boards using identical Matrix device IDs on different homeservers maintain independent credentials and encryption state.

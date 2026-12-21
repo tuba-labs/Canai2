@@ -1,0 +1,1 @@
+When the session check times out before submission, the investigation explains that the message was not sent, retains the text and attachments, and issues no message POST.

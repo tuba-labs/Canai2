@@ -1,0 +1,1 @@
+Direct and transitive dependencies continue to prevent premature execution when required verified commits are absent from testing or the selected checkout.

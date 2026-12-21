@@ -1,0 +1,1 @@
+Choosing Draft now ends the interview and preserves unresolved decisions as explicit open questions in the relevant ticket descriptions.

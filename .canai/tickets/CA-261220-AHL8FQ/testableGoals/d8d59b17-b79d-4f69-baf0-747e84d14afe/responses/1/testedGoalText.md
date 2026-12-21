@@ -1,0 +1,1 @@
+A failed or interrupted dream can resume without skipping unprocessed evidence, duplicating proposals, applying changes twice or duplicating Development log entries.

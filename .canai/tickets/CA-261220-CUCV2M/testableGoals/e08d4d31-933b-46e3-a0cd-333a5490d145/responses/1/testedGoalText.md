@@ -1,0 +1,1 @@
+Encrypted notifications, test messages and replies retain their existing encryption and conversation behaviour through both the JVM client and legacy Node helper. The option never authorizes plaintext delivery.

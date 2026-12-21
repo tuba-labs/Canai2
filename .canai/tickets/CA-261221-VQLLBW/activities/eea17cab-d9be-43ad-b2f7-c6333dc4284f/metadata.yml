@@ -1,0 +1,10 @@
+ticketId: "CA-261221-VQLLBW"
+id: "eea17cab-d9be-43ad-b2f7-c6333dc4284f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6cc5f54e-3f0d-490f-ae1b-f58b475dfdcc"
+interval:
+  startMs: 2770232
+  endMs: 3206744
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

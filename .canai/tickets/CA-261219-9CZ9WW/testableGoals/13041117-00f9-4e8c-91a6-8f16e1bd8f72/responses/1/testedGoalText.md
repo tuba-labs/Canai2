@@ -1,0 +1,1 @@
+A failed build, failed readiness check, failed activation or rejected proxy configuration leaves or restores one usable application instance with consistent deployment records and no competing writers.

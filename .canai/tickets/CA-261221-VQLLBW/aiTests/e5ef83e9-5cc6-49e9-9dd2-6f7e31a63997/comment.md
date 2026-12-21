@@ -1,0 +1,2 @@
+BoardSettingsManagerTest reopened two boards. KnowledgeToolsTest, BoardJobsTest, DreamMaintenanceTest and BoardTicketEngineTest exercised disabled paths.
+Observed: Only the selected board stayed disabled. Pinned Knowledge lookups, compatibility and all three Dreaming paths were blocked. An implementation reached Manual test without staging returned proposals or publishing Lessons.

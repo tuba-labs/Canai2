@@ -1,0 +1,1 @@
+Codex receives unrestricted execution access only during authorized YOLO execution. Read-only planning, ordinary Implementation, Maintenance and other existing workflows retain their current access policies.

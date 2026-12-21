@@ -1,0 +1,1 @@
+Recovery drafts exclude credentials, sensitive environment values and raw execution output, and untrusted diagnostic text cannot grant additional permissions.

@@ -1,0 +1,1 @@
+A user can leave setup after checkout, open the board and resume from Board settings → General without repeating checkout. Ready tickets remain queued while required branches are unavailable.

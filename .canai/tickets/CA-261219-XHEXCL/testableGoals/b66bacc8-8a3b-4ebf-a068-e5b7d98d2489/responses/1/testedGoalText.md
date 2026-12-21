@@ -1,0 +1,1 @@
+Restarting Canai preserves the configured Matrix device and required encryption state, allowing unattended delivery to resume.

@@ -1,0 +1,1 @@
+An ambiguous prerequisite change appears in Needs input with the affected prerequisite, relevant revisions, diff and actionable explanation visible in ticket details.

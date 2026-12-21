@@ -1,0 +1,1 @@
+Missing recording tools, invalid recordings and YouTube outages do not prevent successful implementation, merging, testing or ordinary blog publication.

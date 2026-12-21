@@ -1,0 +1,1 @@
+The dashboard displays token breakdowns, tool calls, skill activations, prompt attempts, distinct sessions, agent runtime, estimated USD cost and average worker queue time. Missing telemetry and incomplete pricing are visibly distinguished from measured zero values.

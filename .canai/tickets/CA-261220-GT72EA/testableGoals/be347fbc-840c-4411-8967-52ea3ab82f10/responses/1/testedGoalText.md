@@ -1,0 +1,1 @@
+Customize the homepage introduction and styling, add another project page, then publish and correct an article. Verify that customizations survive, navigation works and the article appears only once.

@@ -1,0 +1,1 @@
+On every affected page that has Back to board, the link starts at the left edge of the centered content column and returns to the correct board.

@@ -1,0 +1,1 @@
+A clean merge with unrelated intervening CSS changes does not require full Maven verification solely because testing advanced.

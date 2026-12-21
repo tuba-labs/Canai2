@@ -1,0 +1,1 @@
+Queued tickets, tickets waiting for resources and tickets without an available reaction cannot be whipped.

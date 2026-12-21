@@ -1,0 +1,1 @@
+Micro tickets participate correctly in dependency checks, human feedback, corrections, reverts and release membership. Standard tickets and full release-candidate verification retain their existing behaviour.

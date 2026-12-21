@@ -1,0 +1,1 @@
+Managed agents retain authenticated MCP access throughout their drain. Independently configured local clients retain a stable endpoint across deployments, and unauthorized or improperly forwarded requests remain rejected.

@@ -1,0 +1,1 @@
+A sustained outage produces an accurate connection warning, continues bounded read retries and clears obsolete warnings after successful recovery.

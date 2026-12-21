@@ -1,0 +1,24 @@
+id: "CA-261221-MQQS7W"
+version: 3
+title: "Allow release candidates without testable goals and warn about failed or incomplete\
+  \ manual tests"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T23:25:07.4875551Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

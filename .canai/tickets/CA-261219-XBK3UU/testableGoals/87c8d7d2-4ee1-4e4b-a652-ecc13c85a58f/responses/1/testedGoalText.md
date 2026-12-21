@@ -1,0 +1,1 @@
+The catalog remains usable on narrow screens, preserves the existing installation controls and creates no Problems solely because a tool has never been used.

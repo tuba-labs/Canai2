@@ -1,0 +1,1 @@
+A blog update replies to the saved original message when available. A confirmed missing parent causes a standalone replacement whose identifier is used for subsequent updates.

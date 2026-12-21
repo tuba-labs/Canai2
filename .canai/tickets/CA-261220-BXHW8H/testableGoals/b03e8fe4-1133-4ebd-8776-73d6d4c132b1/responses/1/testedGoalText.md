@@ -1,0 +1,1 @@
+A lost acknowledgement followed by a retry or application restart produces one visible message and preserves the original transaction identifier and event type.

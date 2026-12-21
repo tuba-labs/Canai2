@@ -1,0 +1,1 @@
+AI tests is enabled by default in Board settings and can be overridden on individual implementation tickets, including investigation-generated ticket suggestions.

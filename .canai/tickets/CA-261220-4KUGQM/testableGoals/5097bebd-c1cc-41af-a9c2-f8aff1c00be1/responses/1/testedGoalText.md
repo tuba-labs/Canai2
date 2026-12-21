@@ -1,0 +1,1 @@
+Existing stale-write protection, category normalization, review ordering, review counts, approval restrictions and persisted data compatibility remain intact.

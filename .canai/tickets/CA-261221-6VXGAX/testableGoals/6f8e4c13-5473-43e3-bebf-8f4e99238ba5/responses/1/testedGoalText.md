@@ -1,0 +1,1 @@
+Fresh and resumed ticket runs expose separate measurements for applicable Git operations, workspace preparation, setup hooks, prompt preparation and harness startup.

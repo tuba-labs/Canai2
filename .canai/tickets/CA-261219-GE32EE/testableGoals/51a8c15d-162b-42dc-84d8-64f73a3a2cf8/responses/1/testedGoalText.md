@@ -1,0 +1,1 @@
+A confirmed missing parent triggers a standalone replacement. Subsequent announcements use the replacement as their thread parent.

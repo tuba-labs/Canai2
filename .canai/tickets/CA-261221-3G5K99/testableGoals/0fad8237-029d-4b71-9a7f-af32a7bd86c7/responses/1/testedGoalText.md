@@ -1,0 +1,1 @@
+An AI response arriving after the user changes the draft or switches entries cannot silently replace newer work.

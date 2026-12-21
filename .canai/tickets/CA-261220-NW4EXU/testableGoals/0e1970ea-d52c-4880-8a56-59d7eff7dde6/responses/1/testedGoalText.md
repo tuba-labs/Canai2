@@ -1,0 +1,1 @@
+The activity table and workflow summary remain readable and aligned on desktop and narrow screens.

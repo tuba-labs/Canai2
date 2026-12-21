@@ -1,0 +1,1 @@
+Successful verification is reused when applicable. Intervening changes receive relevant additional checks without automatically repeating the full verification suite.

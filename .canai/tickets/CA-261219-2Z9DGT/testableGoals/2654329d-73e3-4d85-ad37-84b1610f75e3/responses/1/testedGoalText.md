@@ -1,0 +1,1 @@
+A simulated machine with eight logical processors at 40% utilization displays 3.2 equivalent cores in use. A machine using 16 GB of 32 GB displays 50% memory usage.

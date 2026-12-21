@@ -1,0 +1,1 @@
+Changing or clearing the selection updates the investigator’s active perspective on the next question without discarding conversation history or continuing to apply removed instructions.

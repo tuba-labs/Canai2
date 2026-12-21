@@ -1,0 +1,1 @@
+Operational alerts respect subscriptions and remain independent of blog reply history.

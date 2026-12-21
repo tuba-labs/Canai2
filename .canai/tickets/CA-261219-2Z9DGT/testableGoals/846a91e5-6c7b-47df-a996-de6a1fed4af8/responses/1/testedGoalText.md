@@ -1,0 +1,1 @@
+The in-memory history remains bounded to six hours. Expired peaks disappear from the relevant window, and restarting Canai clears all metrics history without creating metrics persistence files.

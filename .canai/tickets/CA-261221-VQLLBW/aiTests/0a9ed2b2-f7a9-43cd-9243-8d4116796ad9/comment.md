@@ -1,0 +1,2 @@
+Chrome previewed the instruction-only correction and cancelled it. GitSkillsIT published reviewed files in an isolated Git repository and retried a stale revision.
+Observed: The preview contained only AGENTS.md before and after, including document authority. The cancelled URL returned 409. Git updated testing, preserved deployment and rejected the stale publication.

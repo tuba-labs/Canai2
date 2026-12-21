@@ -1,0 +1,1 @@
+A ticket marked Ready for history with no testable goals can be included in a release candidate and accepted without a manual testing warning or request to add goals.

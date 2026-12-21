@@ -1,0 +1,1 @@
+A report containing 1,000 input tokens, including 400 cached input tokens, and 200 output tokens contributes 1,200 total tokens with a breakdown of 600 uncached input, 400 cached input and 200 output.

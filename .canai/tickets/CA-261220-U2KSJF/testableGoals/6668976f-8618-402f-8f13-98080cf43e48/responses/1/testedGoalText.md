@@ -1,0 +1,1 @@
+Final handover waits for admitted workers and publishing or delivery attempts to finish and persist their outcomes before ownership transfers.

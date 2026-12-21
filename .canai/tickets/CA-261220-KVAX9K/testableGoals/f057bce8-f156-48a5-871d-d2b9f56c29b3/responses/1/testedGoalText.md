@@ -1,0 +1,1 @@
+A standby or retired instance cannot publish or send notifications. Existing restrictions on new ticket workers and unrelated background jobs remain effective during restart preparation.

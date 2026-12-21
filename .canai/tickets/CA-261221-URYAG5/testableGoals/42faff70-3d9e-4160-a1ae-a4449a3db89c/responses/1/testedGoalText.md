@@ -1,0 +1,1 @@
+Restart behaviour and Drain all work are absent from Board settings. Existing saved settings containing either legacy restart policy load successfully and use safe managed handover.

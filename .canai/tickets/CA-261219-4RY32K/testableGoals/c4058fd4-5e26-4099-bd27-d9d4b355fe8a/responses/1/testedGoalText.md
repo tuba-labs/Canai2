@@ -1,0 +1,1 @@
+Blocked playback, unavailable storage or unavailable cross-tab coordination cannot produce duplicate sounds or interrupt board and investigation updates.

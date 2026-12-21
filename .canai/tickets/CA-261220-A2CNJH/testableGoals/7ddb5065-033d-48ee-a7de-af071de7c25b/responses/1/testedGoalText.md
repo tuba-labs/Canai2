@@ -1,0 +1,1 @@
+Reworked or superseded implementations cannot cause stale verification results to be presented as applicable to the new source revision.

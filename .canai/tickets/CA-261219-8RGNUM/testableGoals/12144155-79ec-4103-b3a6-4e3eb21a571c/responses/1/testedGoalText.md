@@ -1,0 +1,1 @@
+An invalid AI reply explains which response requirement failed while retaining the existing reply and prompt inspection controls.

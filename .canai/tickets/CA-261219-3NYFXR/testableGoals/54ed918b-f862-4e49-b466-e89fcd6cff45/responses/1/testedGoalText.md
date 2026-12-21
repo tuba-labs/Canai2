@@ -1,0 +1,1 @@
+A failed publication does not prevent ticket processing. Retrying publication preserves existing history without duplicate entries.

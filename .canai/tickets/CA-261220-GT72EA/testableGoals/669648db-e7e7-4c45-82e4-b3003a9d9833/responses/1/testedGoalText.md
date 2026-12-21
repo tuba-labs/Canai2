@@ -1,0 +1,1 @@
+Build the generated website with no published articles and verify that the homepage remains usable and displays an appropriate empty state.

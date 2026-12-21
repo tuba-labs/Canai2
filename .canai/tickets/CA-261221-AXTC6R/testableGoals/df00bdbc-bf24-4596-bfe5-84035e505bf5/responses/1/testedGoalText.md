@@ -1,0 +1,1 @@
+Ticket-specific colors, workflow status indicators, warnings and errors remain distinguishable and readable across all ten themes.

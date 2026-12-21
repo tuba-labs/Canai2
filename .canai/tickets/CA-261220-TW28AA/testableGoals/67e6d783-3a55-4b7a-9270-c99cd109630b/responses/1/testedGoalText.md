@@ -1,0 +1,1 @@
+Replacing a token for the same device preserves article reply history. Changing the device or room prevents queued deliveries from reaching the new recipient.

@@ -1,0 +1,1 @@
+A prewarmed standby performs no ticket processing, board synchronization, agent execution or shared application writes. After activation, exactly one instance owns these operations and sees the latest persisted board state.

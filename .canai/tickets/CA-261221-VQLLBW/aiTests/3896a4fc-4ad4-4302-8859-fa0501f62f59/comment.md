@@ -1,0 +1,2 @@
+InstructionReviewTest exercised an empty tree and fixture replies for a mention and an explicit directive with no products.
+Observed: Missing and mention-only instructions warned. The directive with a verified AGENTS.md excerpt passed.

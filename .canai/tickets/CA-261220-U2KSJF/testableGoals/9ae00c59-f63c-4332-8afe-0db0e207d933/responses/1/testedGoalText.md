@@ -1,0 +1,1 @@
+Blog publishing, automatic notifications and Matrix Send test requests continue during preparation under both policies.

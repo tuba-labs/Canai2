@@ -1,0 +1,1 @@
+Opening or discarding a recovery draft creates no ticket, starts no recovery operation and leaves the original ticket and workspace unchanged.

@@ -1,0 +1,1 @@
+Explicitly reverted, canceled, failed or missing prerequisites and unavailable Git evidence continue to block dependent work with an actionable explanation.

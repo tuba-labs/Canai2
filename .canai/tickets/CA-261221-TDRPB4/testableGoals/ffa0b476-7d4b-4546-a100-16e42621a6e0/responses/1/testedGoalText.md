@@ -1,0 +1,1 @@
+Selecting multiple eligible To do tickets and choosing Ready marks the selected tickets ready without displaying the generic error. Unselected tickets remain unchanged.

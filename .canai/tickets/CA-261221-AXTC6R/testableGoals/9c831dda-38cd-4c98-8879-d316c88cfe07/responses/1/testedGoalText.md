@@ -1,0 +1,1 @@
+Board settings → Appearance offers exactly ten distinct named color themes and no longer offers an unrestricted background color picker or its associated default checkbox.

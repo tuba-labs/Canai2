@@ -1,0 +1,1 @@
+Ticket history retains the original failed merge, the automatic rework exchange and the subsequent merge outcome.

@@ -1,0 +1,1 @@
+Genuine reversions, missing prerequisites, failed manual tests, canceled prerequisites and unavailable Git evidence remain blocking and cannot be overridden through the review action.

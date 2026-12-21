@@ -1,0 +1,1 @@
+Synchronization does not fetch unrelated room timelines or enable incoming chat commands.

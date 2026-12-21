@@ -1,0 +1,1 @@
+With the feature enabled, ordinary Codex ticket progress updates request a percentage, a factual status and a humorous medieval servant-style reaction describing the same work.

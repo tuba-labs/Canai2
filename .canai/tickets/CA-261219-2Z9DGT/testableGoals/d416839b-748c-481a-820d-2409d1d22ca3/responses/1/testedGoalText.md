@@ -1,0 +1,1 @@
+Reported tokens per minute reflect usage reported during the preceding 60 seconds across concurrent runs, including ticket execution and investigations.

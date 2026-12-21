@@ -1,0 +1,1 @@
+Confirmed changes are version-controlled in the source repository and remain visible when the editor is reopened.

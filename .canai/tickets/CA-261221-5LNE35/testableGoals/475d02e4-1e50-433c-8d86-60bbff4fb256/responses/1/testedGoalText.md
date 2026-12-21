@@ -1,0 +1,1 @@
+Existing preparation measurements remain available and new measurements continue to be recorded as before.

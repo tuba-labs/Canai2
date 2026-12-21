@@ -1,0 +1,1 @@
+Expanding a tool displays its description, parameter definitions, required fields and availability restrictions. Independent clients retain their existing MCP discovery and execution restrictions.

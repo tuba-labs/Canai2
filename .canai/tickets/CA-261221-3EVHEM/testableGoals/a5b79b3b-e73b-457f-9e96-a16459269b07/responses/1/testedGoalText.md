@@ -1,0 +1,1 @@
+An interrupted registration can resume after application restart without creating duplicate tickets, losing completed registrations or overwriting subsequent human edits.

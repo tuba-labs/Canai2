@@ -1,0 +1,1 @@
+The time selector offers 5 minutes, 15 minutes, 1 hour and 6 hours, defaults to 1 hour, and updates graphs and peaks to reflect only the selected window.

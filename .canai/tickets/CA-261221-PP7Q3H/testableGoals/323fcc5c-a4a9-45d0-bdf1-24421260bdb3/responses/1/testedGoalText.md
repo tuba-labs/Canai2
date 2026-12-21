@@ -1,0 +1,1 @@
+Exactly one new Micro prompt is available in app and board prompt settings. Overrides, inheritance, reset, upgrade review and ordinary retries work independently of standard implementation prompts.

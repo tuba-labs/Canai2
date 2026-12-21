@@ -1,0 +1,1 @@
+Restart notices accurately communicate whether Canai is finishing active workers or draining queued work.

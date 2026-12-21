@@ -1,0 +1,1 @@
+Existing tickets without structured diagnostics remain readable and retain their available recovery actions.

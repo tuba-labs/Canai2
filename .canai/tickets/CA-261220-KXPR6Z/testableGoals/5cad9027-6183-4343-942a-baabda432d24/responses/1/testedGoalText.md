@@ -1,0 +1,1 @@
+Clicking Install with Codex launches a predefined Codex maintenance task without requiring the user to enter a prompt or execute terminal commands.

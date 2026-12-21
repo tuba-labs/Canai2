@@ -1,0 +1,1 @@
+A failing test fixture outside Git's conflict set can be corrected during rework while preserving its original behavioural assertions.

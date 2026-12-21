@@ -1,0 +1,1 @@
+Rendered initial and resumed merge prompts both describe selective verification without Maven-specific commands. Resumed merges require reassessment against current inputs.

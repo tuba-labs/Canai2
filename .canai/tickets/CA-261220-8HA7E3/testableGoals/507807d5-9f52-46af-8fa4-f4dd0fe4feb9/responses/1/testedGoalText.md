@@ -1,0 +1,1 @@
+Existing manually selected categories remain intact, and repeated suggestions do not create duplicate associations.

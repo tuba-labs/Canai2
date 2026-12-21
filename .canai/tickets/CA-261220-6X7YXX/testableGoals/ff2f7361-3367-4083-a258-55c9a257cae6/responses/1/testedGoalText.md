@@ -1,0 +1,1 @@
+Publishing preferences remain bound to the registered repository, and credentials remain outside Git and absent from rendered responses.

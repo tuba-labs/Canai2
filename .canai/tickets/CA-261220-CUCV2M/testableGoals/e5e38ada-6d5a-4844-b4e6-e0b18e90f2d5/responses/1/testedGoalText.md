@@ -1,0 +1,1 @@
+The destination editor and Review devices page show the active policy, distinguish automatically accepted devices from manually verified devices and allow Send test when no other blockers exist.

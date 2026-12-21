@@ -1,0 +1,1 @@
+Verify that article links in public announcements and video descriptions resolve to the configured development blog location.

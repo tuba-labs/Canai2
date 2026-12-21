@@ -1,0 +1,1 @@
+An installation missing the required Workflows permission produces an actionable diagnostic identifying the permission and the required corrective action.

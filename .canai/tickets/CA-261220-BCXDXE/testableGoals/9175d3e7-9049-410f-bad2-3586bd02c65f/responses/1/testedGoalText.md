@@ -1,0 +1,1 @@
+Automated regression tests verify refresh continuity, genuine failure reporting, handover safety and standalone shutdown behavior.

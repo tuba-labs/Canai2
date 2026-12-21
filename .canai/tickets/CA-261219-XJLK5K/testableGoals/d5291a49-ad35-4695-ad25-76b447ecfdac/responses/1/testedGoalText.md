@@ -1,0 +1,1 @@
+Expanding an exchange displays the complete saved request and available raw response, preserving whitespace and malformed replies without executing embedded markup.

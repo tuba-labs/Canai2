@@ -1,0 +1,1 @@
+Ticket history records the recovery request, agent exchange, attempted repair, verification result and final outcome without credentials or raw environment data.

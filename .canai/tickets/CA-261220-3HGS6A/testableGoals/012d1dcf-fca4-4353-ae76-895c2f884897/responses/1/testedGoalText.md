@@ -1,0 +1,1 @@
+An approved merge preserves knowledge and Lesson identities, content and provenance, leaves each entry assigned to one category and removes duplicate ticket associations without losing unrelated selections.

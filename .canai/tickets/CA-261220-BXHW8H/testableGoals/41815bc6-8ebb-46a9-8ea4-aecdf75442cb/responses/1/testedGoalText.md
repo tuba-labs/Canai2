@@ -1,0 +1,1 @@
+Encrypted and explicitly authorized plain destinations receive readable test notifications, operational alerts and publication announcements.

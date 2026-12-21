@@ -1,0 +1,1 @@
+Custom HTTPS ports and path prefixes work, trusted private certificates are accepted and redirects or invalid certificates are rejected.
