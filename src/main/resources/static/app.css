@@ -579,18 +579,31 @@ h1 {
 }
 #composer:focus-within, #composer.drag { border-color: var(--focus-ring); }
 #investigation-engine {
-  --settings-label-width: 4rem;
-  --settings-gap: .75rem;
+  --settings-label-width: auto;
+  --settings-gap: .45rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem;
+  gap: .85rem;
   min-width: 0;
-  max-width: min(14rem, 38vw);
+  max-width: 36rem;
   margin: 0;
   padding: 0;
   border: 0;
 }
-#change-model { max-width: 100%; gap: .35rem; font-size: .86rem; min-height: 2rem; }
-#current-model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#model-options h2 { margin-bottom: .65rem; font-size: 1.2rem; }
-#model-options .chat-actions { margin-top: .65rem; justify-content: end; }
+#investigation-engine .settings-row { padding: 0; align-items: center; }
+#investigation-engine .settings-control { width: 100%; }
+#investigation-engine select { text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  #investigation-engine {
+    order: -1;
+    flex-basis: 100%;
+    max-width: none;
+    grid-template-columns: minmax(0, 3fr) minmax(12rem, 2fr);
+  }
+}
+@media (max-width: 380px) {
+  #investigation-engine { --settings-label-width: 3rem; grid-template-columns: 1fr; gap: .5rem; }
+}
 #composer .markdown-workspace { border: 0; }
 #composer .markdown-toolbar { padding: 0 0 .5rem; min-height: 0; }
 #composer .markdown-source, #composer .markdown-preview {
