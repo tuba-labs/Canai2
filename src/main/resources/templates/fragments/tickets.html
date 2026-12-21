@@ -52,12 +52,7 @@
     <a class="lane-icon" th:if="${activeRelease == null}"
        aria-label="Release Candidate" title="Release Candidate"
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M7 13C10 6 15 2 22 2c0 7-4 12-11 15ZM10 8H6l-4 4 5 1m9 1v4l-4 4-1-5"/>
-        <circle cx="16" cy="8" r="1.5"/>
-        <path d="M7 17c-3-1-4 2-4 4 2 0 5-1 4-4Z"/>
-      </svg>
+      <svg th:replace="~{fragments/tickets :: typeIcon('RELEASE_CANDIDATE')}"></svg>
     </a>
     <button type="button" th:if="${deployment != null}" id="deploy-now"
             th:data-url="@{/r/{id}/deploy(id=${board.id})}" th:disabled="${!deployment.available}"
@@ -105,7 +100,8 @@
   <th:block th:each="ticket : ${tickets}" th:with="reuse=${reuseCards.contains(ticket.id)}">
   <li th:if="${reuse}" th:attr="data-reuse-card=${ticket.id.value}"></li>
   <li class="ticket-card" th:unless="${reuse}"
-      th:with="attention=${ticketAttention.get(ticket.id)}, manual=${stage == 'MANUAL_TEST'},
+      th:with="type=${ticket.type.name()}, attention=${ticketAttention.get(ticket.id)},
+               manual=${stage == 'MANUAL_TEST'},
                card=${manual ? manualTests.get(ticket.id) : null},
                summary=${boardRows.tickets.get(ticket.id).card},
                dependency=${dependencyBlocks?.get(ticket.id)},
@@ -115,6 +111,7 @@
                step=${stage == 'RUNNING' && ticket.ticketSubState.isPresent()
                    ? #strings.capitalize(#strings.toLowerCase(#strings.replace(ticket.ticketSubState.get().name(), '_', ' '))) : null}"
       th:attr="data-board-card=${ticket.id.value},
+               aria-description=${type == 'IMPLEMENTATION' ? 'Implementation' : null},
                data-filter-title=${manual ? ticket.title : null},
                data-filter-description=${summary.description},
                data-filter-dependencies=${#strings.listJoin(summary.dependencies.ids, ' ')},
@@ -123,17 +120,21 @@
                data-blocker=${attention != null ? attention.notificationReference().orElse(null) : null},
                data-response-version=${manual ? ticket.responseVersion : null}">
     <header class="ticket-card-header">
+      <span class="ticket-card-type" role="img" th:unless="${type == 'IMPLEMENTATION'}"
+            th:with="label=${ {'MICRO_IMPLEMENTATION':'Micro implementation',
+                              'MAINTENANCE':'Maintenance', 'YOLO':'YOLO', 'DREAMING':'Dreaming',
+                              'RELEASE_CANDIDATE':'Release Candidate'}[type] }"
+            th:title="${label}" th:attr="aria-label=${label}">
+        <svg th:replace="~{fragments/tickets :: typeIcon(${type})}"></svg>
+      </span>
       <h3><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}"
              th:text="${manual ? ticket.id.value + ' · ' + ticket.title : ticket.title}"></a></h3>
-      <span class="ticket-card-meta" th:if="${ticket.type.name() == 'YOLO'}">YOLO · unrestricted</span>
-      <span class="ticket-card-meta"
-            th:if="${ticket.type.name() == 'MICRO_IMPLEMENTATION' && step != 'Micro implementation'}">Micro implementation</span>
-      <span class="ticket-card-meta" th:if="${ticket.maintenance.isPresent()}">Maintenance</span>
       <span class="manual-cost" th:if="${manual}"
             th:title="${card == null ? 'Estimate unavailable' : card.tooltip}"
             th:text="${card == null ? '—' : card.cost}"></span>
       <th:block th:replace="~{fragments/tickets :: priority(${ticket}, 'board')}"></th:block>
     </header>
+    <div class="ticket-card-meta" th:if="${type == 'YOLO'}">YOLO · unrestricted</div>
     <div class="ticket-card-meta" th:unless="${manual}">
       <code th:text="${ticket.id.value}"></code>
       <span th:if="${(waiting != null or step != null) and repair?.pending() != true}"
@@ -274,6 +275,20 @@
   <input type="hidden" name="revision" th:value="${decision.refreshRevision.orElseThrow()}">
   <button class="secondary-action" type="submit">Refresh from testing</button>
 </form>
+<svg th:fragment="typeIcon(type)" class="ticket-type-icon" th:switch="${type}"
+     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path th:case="'MICRO_IMPLEMENTATION'" d="M14 2 4 14h7l-1 8 10-12h-7z"/>
+  <path th:case="'MAINTENANCE'"
+        d="M21 6a6 6 0 0 1-8 8L6 21a2.12 2.12 0 0 1-3-3l7-7a6 6 0 0 1 8-8l-4 4 3 3z"/>
+  <path th:case="'YOLO'" d="M12 3 1.5 21h21ZM12 9v5m0 3v.2"/>
+  <path th:case="'DREAMING'" d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/>
+  <g th:case="'RELEASE_CANDIDATE'">
+    <path d="M7 13C10 6 15 2 22 2c0 7-4 12-11 15ZM10 8H6l-4 4 5 1m9 1v4l-4 4-1-5"/>
+    <circle cx="16" cy="8" r="1.5"/>
+    <path d="M7 17c-3-1-4 2-4 4 2 0 5-1 4-4Z"/>
+  </g>
+</svg>
 <th:block th:fragment="priority(ticket, from)">
   <details class="ticket-priority-menu" th:if="${ticketActions.isEnabled('priority', ticket)}"
            th:id="|priority-${ticket.id.value}|">
