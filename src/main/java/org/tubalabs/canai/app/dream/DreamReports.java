@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -56,11 +57,21 @@ public final class DreamReports {
     return reports;
   }
 
+  public String investigation(BoardBaseDbo board, UUID run, UUID review) throws IOException {
+    synchronized (lock(board)) {
+      final DreamJournal journal = new DreamJournal(directory(board));
+      final DreamReviewDbo item = journal.review(run, review);
+      if (item.state() != State.PENDING && item.state() != State.REGRESSION) {
+        throw new IllegalStateException("This finding is no longer awaiting a decision.");
+      }
+      return DreamInvestigation.message(journal.run(run), item);
+    }
+  }
+
   public void decide(BoardBaseDbo board, UUID run, UUID review, boolean accept) throws IOException {
     synchronized (lock(board)) {
       final DreamJournal journal = new DreamJournal(directory(board));
-      final DreamReviewDbo item = journal.reviews(run).stream()
-          .filter(row -> row.id().equals(review)).findFirst().orElseThrow();
+      final DreamReviewDbo item = journal.review(run, review);
       decisions(board, journal).decide(item, accept);
     }
   }

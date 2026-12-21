@@ -58,16 +58,23 @@ final class DreamJournal {
     final List<DreamRunDbo> runs = new ArrayList<>();
     for (final Path folder : files.entries(root)) {
       if (!folder.getFileName().toString().startsWith(".")) {
-        final DreamRunDbo run = TicketYaml.read(files, folder.resolve("run.yml"),
-            DreamRunDbo.class);
-        if (!folder.equals(path(run.id()))) {
-          throw new IOException("Dream identity mismatch.");
-        }
-        runs.add(run);
+        runs.add(run(folder));
       }
     }
     runs.sort(Comparator.comparing(DreamRunDbo::at).reversed());
     return runs;
+  }
+
+  DreamRunDbo run(UUID id) throws IOException {
+    return run(path(id));
+  }
+
+  private DreamRunDbo run(Path folder) throws IOException {
+    final DreamRunDbo run = TicketYaml.read(files, folder.resolve("run.yml"), DreamRunDbo.class);
+    if (!folder.equals(path(run.id()))) {
+      throw new IOException("Dream identity mismatch.");
+    }
+    return run;
   }
 
   List<DreamCheckDbo> checks(UUID run) throws IOException {
@@ -88,6 +95,10 @@ final class DreamJournal {
       reviews.add(item);
     }
     return reviews;
+  }
+
+  DreamReviewDbo review(UUID run, UUID review) throws IOException {
+    return reviews(run).stream().filter(row -> row.id().equals(review)).findFirst().orElseThrow();
   }
 
   void save(DreamReviewDbo item) throws IOException {
