@@ -64,8 +64,7 @@ public class VideoDelivery {
       store.discard(job.exchange());
       return;
     }
-    if (store.linked(job.exchange())
-        || job.created().plus(Duration.ofDays(7)).isBefore(Instant.now())) {
+    if (store.linked(job.exchange()) || job.expired()) {
       store.discard(job.exchange());
       return;
     }

@@ -534,18 +534,12 @@ class ReportDeliveryTest {
         .hasToString("https://team.github.io/app/" + ticket.id() + ".html");
   }
 
-  @Test
-  void linksLateVideosToTheirOwnIterationsWithoutReannouncing() throws Exception {
-    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
-        true, Optional.of("https://project.example.org/devblog/")));
-    final BoardBaseService boards = mock(BoardBaseService.class);
-    when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(root.resolve("checkout"));
+  private YouTubeSettings connect(BoardBaseService boards, YouTubeApi api) throws IOException {
     Files.writeString(root.resolve("youtube-client.yml"), """
         clientId: client
         clientSecret: private
         redirectUri: http://localhost/r/team/settings/youtube/callback
         """);
-    final YouTubeApi api = mock(YouTubeApi.class);
     when(api.exchange(any(), any(), any())).thenReturn(new YouTubeApi.Grant("access", "refresh"));
     when(api.refresh(any(), eq("refresh"))).thenReturn("access");
     when(api.channel("access")).thenReturn(new Channel("channel", "Team"));
@@ -553,6 +547,68 @@ class ReportDeliveryTest {
     youtube.connect(BOARD, "code", "verifier", youtube.client(BOARD).orElseThrow().revision());
     youtube.enable(BOARD, youtube.view(BOARD).authorization().orElseThrow(),
         new UploadOptions("{caption}", "Demo {iteration}", "unlisted", false, true));
+    return youtube;
+  }
+
+  @Test
+  void waitsForTheFirstVideoWithoutDelayingArticlesOrOtherTickets() throws Exception {
+    final BoardBaseService boards = registry();
+    final YouTubeApi api = mock(YouTubeApi.class);
+    final YouTubeSettings youtube = connect(boards, api);
+    when(api.begin(eq("access"), any(), anyInt()))
+        .thenReturn(URI.create("https://example.test/session"));
+    when(api.send(eq("access"), any(), any(), eq(0)))
+        .thenReturn(new Progress(Optional.of("first_video"), 0, 0));
+    video = true;
+    ticket = submit(ticket, "Using filters");
+    delivery.deliver(BOARD);
+    assertThat(posts).hasSize(1);
+    final List<ReportPublished> ready = new ArrayList<>();
+    final ReportOutbox outbox = new ReportOutbox(boards, settings);
+    outbox.drain(BOARD, ready::add);
+    assertThat(ready).isEmpty();
+    record(TestResult.PASSED);
+    video = false;
+    final TicketDbo other = submit(draft(), "Another feature");
+    delivery.deliver(BOARD);
+    outbox.drain(BOARD, ready::add);
+    assertThat(ready).extracting(ReportPublished::ticket).containsExactly(other.id());
+
+    final DiscordFixture discord = new DiscordFixture();
+    try (final AnnotationConfigApplicationContext context =
+        new AnnotationConfigApplicationContext()) {
+      final DeliveryFixture fixture = new DeliveryFixture(context,
+          new CanaiRuntimeDirectory("", root.toString()), boards, admission, Clock.systemUTC(),
+          discord.provider());
+      final BoardSettingsDbo enabled = settings.boardOverrides(BOARD);
+      when(fixture.boardSettings.boardOverrides(BOARD)).thenReturn(enabled);
+      context.refresh();
+      fixture.settings.save("team", new Destination(UUID.randomUUID(), "News", "Discord", true,
+          Subscriptions.builder().publication(true).approval(true).build()), Optional.empty(),
+          new Access("123456789012345678", "fixture"), false);
+      fixture.poll();
+      assertThat(discord.requests()).isEmpty();
+      new VideoDelivery(youtube, api, ignored -> {}).deliver(BOARD);
+      for (int id = 101; id <= 104; id++) {
+        discord.reply(200, "{\"id\":\"" + id + "\"}");
+      }
+      fixture.poll();
+      delivery.deliver(BOARD);
+      fixture.poll();
+      assertThat(discord.requests()).hasSize(4);
+      assertThat(discord.body(0).at("/embeds/0/url").asText())
+          .isEqualTo("https://www.youtube.com/watch?v=first_video");
+      assertThat(discord.body(1).toString()).contains("Using filters").doesNotContain("youtube");
+      assertThat(discord.body(2).at("/message_reference/message_id").asText()).isEqualTo("101");
+    }
+  }
+
+  @Test
+  void linksLateVideosToTheirOwnIterationsWithoutReannouncing() throws Exception {
+    when(settings.blog(BOARD)).thenReturn(new BlogSettingsDbo(BOARD.gitPath(), true, true,
+        true, Optional.of("https://project.example.org/devblog/")));
+    final YouTubeApi api = mock(YouTubeApi.class);
+    final YouTubeSettings youtube = connect(registry(), api);
     final List<Object> changes = new ArrayList<>();
     final VideoDelivery uploads = new VideoDelivery(youtube, api, changes::add);
     final List<Upload> metadata = new ArrayList<>();
@@ -700,7 +756,7 @@ class ReportDeliveryTest {
     final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.sourceCheckoutDirectory(BOARD)).thenReturn(store.checkout().resolveSibling("src"));
     when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
-    final ReportOutbox replay = new ReportOutbox(boards);
+    final ReportOutbox replay = new ReportOutbox(boards, settings);
     ticket = submit(ticket, "Public filter");
     fail = true;
     assertThatThrownBy(() -> delivery.deliver(BOARD)).isInstanceOf(IOException.class);
@@ -717,7 +773,7 @@ class ReportDeliveryTest {
     record(TestResult.PASSED);
     delivery.deliver(BOARD);
     final List<ReportPublished> recovered = new ArrayList<>();
-    new ReportOutbox(boards).drain(BOARD, recovered::add);
+    new ReportOutbox(boards, settings).drain(BOARD, recovered::add);
     replay.drain(BOARD, recovered::add);
     assertThat(recovered).containsExactlyElementsOf(events).hasSize(2);
     final List<BlogReceiptDbo> receipts = log.history(ticket.id());
