@@ -119,6 +119,7 @@
   --control-line: color-mix(in srgb, var(--ink) 42%, var(--surface));
   --selected: color-mix(in srgb, var(--green) 16%, var(--surface));
   --focus-ring: var(--green);
+  --settings-tabs-background: var(--lane);
   --primary-hover: color-mix(in srgb, var(--green) 70%, var(--ink));
 }
 
@@ -1489,7 +1490,7 @@ details.dependency-review { margin-block: .6rem; }
   padding-inline: var(--settings-inset);
   border-bottom: 1px solid var(--line);
   border-radius: 10px 10px 0 0;
-  background: light-dark(#f7faf6, #1a2522);
+  background: var(--settings-tabs-background, light-dark(#f7faf6, #1a2522));
 }
 
 .settings-tabs a {
