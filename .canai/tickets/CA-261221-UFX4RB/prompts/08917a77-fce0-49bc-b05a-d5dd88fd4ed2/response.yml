@@ -1,0 +1,20 @@
+ticketId: "CA-261221-UFX4RB"
+id: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+successfullyCalled: true
+timestamp: "2026-12-21T13:24:28.5854166Z"
+tokenUse:
+  inputTokens: 24846038
+  cachedInputTokens: 24653931
+  outputTokens: 32295
+sessionId: "01a298a1-80de-74b2-ad39-77d5440f61ca"
+timing:
+  elapsedMs: 2417967
+  testMs: 1441144
+  commandMs: 52275
+  modelMs: 838754
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "12.69022840"

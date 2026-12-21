@@ -1,0 +1,10 @@
+ticketId: "CA-261221-UFX4RB"
+id: "69739e5d-3f73-4ea5-9bb0-7913b784a755"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+interval:
+  startMs: 1883731
+  endMs: 1999512
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

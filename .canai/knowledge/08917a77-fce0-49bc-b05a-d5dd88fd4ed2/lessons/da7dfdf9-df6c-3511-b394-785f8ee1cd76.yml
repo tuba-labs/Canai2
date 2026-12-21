@@ -1,0 +1,15 @@
+entryId: "da7dfdf9-df6c-3511-b394-785f8ee1cd76"
+summary: "Exclude review-generated archives from incremental evidence selection."
+content: "When a background review becomes an archived ticket, its own completion\
+  \ can create fresh evidence and trigger another review indefinitely. Filter review\
+  \ tickets using metadata at the pinned history revision. Exercise both initial and\
+  \ incremental archive scans in a real Git fixture containing ordinary tickets and\
+  \ quoted Dreaming ticket types. On Windows, embedded quotation marks in Git command\
+  \ arguments can change matching behavior."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-UFX4RB"
+  exchange: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+  source: "5ae965f783edf6cf81715b99cdf08686a89ccef9"
+revision: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"

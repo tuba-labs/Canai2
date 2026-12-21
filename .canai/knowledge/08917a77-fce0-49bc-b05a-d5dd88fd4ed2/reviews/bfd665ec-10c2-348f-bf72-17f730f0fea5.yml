@@ -1,0 +1,18 @@
+id: "bfd665ec-10c2-348f-bf72-17f730f0fea5"
+sequence: 45
+ticket: "CA-261221-UFX4RB"
+proposal: !<create>
+  filename: "7dd44f96-6339-3af4-8fd1-a90bd80ba0a8.md"
+  categories:
+  - "workflow"
+  content: "Run Dreaming now queues a read-only Dreaming ticket using the board's\
+    \ investigation engine, even when scheduling is disabled. Repeated requests open\
+    \ the existing active review to avoid duplicate agent charges. Successful reviews\
+    \ archive automatically, with findings available in Dreaming history. Archived\
+    \ Dreaming tickets must not trigger further reviews."
+origin:
+  ticketId: "CA-261221-UFX4RB"
+  exchange: "08917a77-fce0-49bc-b05a-d5dd88fd4ed2"
+  source: "5ae965f783edf6cf81715b99cdf08686a89ccef9"
+summary: "Allow on-demand Dreaming independently of scheduled reviews."
+entryId: "374d037c-fe58-3787-bd0f-8cfaac3463dc"
