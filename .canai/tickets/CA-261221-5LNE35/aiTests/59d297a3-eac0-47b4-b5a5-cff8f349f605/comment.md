@@ -1,0 +1,2 @@
+Opened the integrated MockMvc-rendered boards in Chrome before and after storing a preparation measurement.
+Observed: Neither board displayed AI preparation or contained a link to the preparation report.

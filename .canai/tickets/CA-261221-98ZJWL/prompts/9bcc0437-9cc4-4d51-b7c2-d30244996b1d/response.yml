@@ -1,0 +1,20 @@
+ticketId: "CA-261221-98ZJWL"
+id: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+successfullyCalled: true
+timestamp: "2026-12-21T19:56:37.5574729Z"
+tokenUse:
+  inputTokens: 3136211
+  cachedInputTokens: 3085563
+  outputTokens: 9468
+sessionId: "01a29a23-f898-7ec0-b6fc-799d9dd0f287"
+timing:
+  elapsedMs: 619289
+  testMs: 128079
+  commandMs: 49670
+  modelMs: 378238
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "2.01812920"

@@ -1,0 +1,16 @@
+id: "1ed3e4c5-986c-3769-b686-99e09e249231"
+sequence: 60
+ticket: "CA-261221-TAALDM"
+proposal: !<create>
+  filename: "bc821543-9374-3b7e-a74a-d99432c7832e.md"
+  categories:
+  - "Board layout"
+  content: "Dashboard resource history covers the whole machine across boards. Only\
+    \ the selected period applies. Board filters must never imply that machine-wide\
+    \ consumption belongs exclusively to one board."
+origin:
+  ticketId: "CA-261221-TAALDM"
+  exchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
+  source: "38b855440469a944bfe829c47043605be88f2d2e"
+summary: "Keep Dashboard machine resource history independent of board filters."
+entryId: "268cb83b-cf05-3a21-a4e6-d1378d205fbf"

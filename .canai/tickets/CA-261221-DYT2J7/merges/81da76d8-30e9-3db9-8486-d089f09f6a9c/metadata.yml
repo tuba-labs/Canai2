@@ -1,0 +1,13 @@
+ticketId: "CA-261221-DYT2J7"
+id: "81da76d8-30e9-3db9-8486-d089f09f6a9c"
+source: "56dccf6c97c17b9a7298dfe12f6f68c40d4cfd58"
+inputs:
+  sourceBranch: "canai/CA-261221-DYT2J7"
+  source: "56dccf6c97c17b9a7298dfe12f6f68c40d4cfd58"
+  targetBranch: "test"
+  target: "b5fdcadbc71fd7b64d7114131a86448cba1941ca"
+verified: "e4288e746dd4b530ed64717d33664843ec33a12e"
+implementation:
+  exchange: "b5a3d1dd-4583-44ab-b127-ebe73066ce2e"
+  source: "56dccf6c97c17b9a7298dfe12f6f68c40d4cfd58"
+publicationIteration: 1

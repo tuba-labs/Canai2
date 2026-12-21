@@ -1,0 +1,1 @@
+The Dashboard retains its snapshot behaviour. Opening it, changing the selection or pressing Refresh retrieves updated measurements, while an idle Dashboard generates no recurring requests.

@@ -1,9 +1,14 @@
 ticketId: "CA-261221-5LNE35"
 id: "472b4562-9672-3776-adb4-ce97c42a6273"
-source: "3ff333092f3b33f63b8d708d2d0eb81061ead3ce"
+source: "3d77e5f331ca71daafcf872f44d6095d121333b2"
 inputs:
   sourceBranch: "canai/CA-261221-5LNE35"
-  source: "3ff333092f3b33f63b8d708d2d0eb81061ead3ce"
+  source: "3d77e5f331ca71daafcf872f44d6095d121333b2"
   targetBranch: "test"
-  target: "eaa292d9e1f29ada45ee63effb711c6295d2f15d"
+  target: "e4288e746dd4b530ed64717d33664843ec33a12e"
+verified: "93ed07503d0bff532902a530573f6ec6601582c2"
+reportExchange: "cafa7026-16f1-485c-a385-398a971f7e76"
+implementation:
+  exchange: "cafa7026-16f1-485c-a385-398a971f7e76"
+  source: "3d77e5f331ca71daafcf872f44d6095d121333b2"
 publicationIteration: 1

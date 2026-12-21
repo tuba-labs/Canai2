@@ -1,0 +1,8 @@
+ticketId: "CA-261221-5LNE35"
+id: "a31f7cab-0590-4256-929f-30b312f90f45"
+goalId: "475d02e4-1e50-433c-8d86-60bbff4fb256"
+implementation:
+  exchange: "cafa7026-16f1-485c-a385-398a971f7e76"
+  source: "3d77e5f331ca71daafcf872f44d6095d121333b2"
+created: "2026-12-21T19:45:39.7506034Z"
+verdict: "PASSED"

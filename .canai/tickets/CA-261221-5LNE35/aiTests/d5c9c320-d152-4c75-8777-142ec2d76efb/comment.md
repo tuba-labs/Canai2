@@ -1,0 +1,2 @@
+Checked the rendered board and opened Dashboard in Chrome. Reviewed the full target-to-source diff.
+Observed: The toolbar had just the seven existing controls. No replacement navigation, dashboard section or explanatory text appeared. The only change was deletion of one anchor.

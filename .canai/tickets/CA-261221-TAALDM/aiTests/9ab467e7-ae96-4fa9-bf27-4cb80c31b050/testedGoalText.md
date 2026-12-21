@@ -1,0 +1,1 @@
+The existing live Metrics page continues to provide bounded recent history, and existing Dashboard statistics, filters, execution inspection and CSV export remain functional.

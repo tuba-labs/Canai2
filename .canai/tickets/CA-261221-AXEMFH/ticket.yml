@@ -1,0 +1,23 @@
+id: "CA-261221-AXEMFH"
+version: 2
+title: "Publication of accepted dream findings"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "DESIGNING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: false
+aiTests: true
+created: "2026-12-21T19:59:21.3507642Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

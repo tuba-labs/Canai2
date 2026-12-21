@@ -1,0 +1,23 @@
+id: "CA-261221-MEH22B"
+version: 2
+title: "Dashboard should show dreaming cost and when ran"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T20:04:27.4495774Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

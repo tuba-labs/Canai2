@@ -1,0 +1,13 @@
+ticketId: "CA-261221-MEH22B"
+id: "8c28cb54-42b6-4d51-9ef5-acd522f280a5"
+timing:
+  started: "2026-12-21T20:13:34.355637500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 19
+    PROMPT: 82
+    MODEL_REQUEST: 13128
+    FIRST_INVOCATION: 11673
+    INVOCATION: 11673
+    STARTUP: 1455

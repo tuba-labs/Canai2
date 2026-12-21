@@ -1,0 +1,1 @@
+Changing the Dashboard period, including custom UTC ranges and the one-year selection, updates resource history consistently with the selected period and identifies the available measurement resolution.

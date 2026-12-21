@@ -1,0 +1,14 @@
+ticketId: "CA-261221-98ZJWL"
+id: "096b6969-c110-34d6-9619-57056c2cd80c"
+source: "1ced781ae24673702cdc57780f9ef6c009560653"
+inputs:
+  sourceBranch: "canai/CA-261221-98ZJWL"
+  source: "1ced781ae24673702cdc57780f9ef6c009560653"
+  targetBranch: "test"
+  target: "93ed07503d0bff532902a530573f6ec6601582c2"
+verified: "f368ecf6505668460baabed10c64a94b8ee459dc"
+reportExchange: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+implementation:
+  exchange: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+  source: "1ced781ae24673702cdc57780f9ef6c009560653"
+publicationIteration: 1

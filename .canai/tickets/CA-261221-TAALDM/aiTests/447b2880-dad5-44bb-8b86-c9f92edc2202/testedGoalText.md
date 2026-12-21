@@ -1,0 +1,1 @@
+The Dashboard clearly identifies the agreed measurement scope. Measurements shared across boards are stored once, and machine-wide activity is never presented as consumption attributable exclusively to a board.

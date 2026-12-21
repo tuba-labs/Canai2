@@ -1,0 +1,10 @@
+ticketId: "CA-261221-5LNE35"
+id: "550f80de-0986-4104-ae1e-254d1c1850ad"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "cafa7026-16f1-485c-a385-398a971f7e76"
+interval:
+  startMs: 94841
+  endMs: 113848
+  activity: "CODING"
+  source: "REPORTED"

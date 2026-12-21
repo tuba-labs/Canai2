@@ -1,0 +1,10 @@
+ticketId: "CA-261221-98ZJWL"
+id: "8d008f94-f416-4ac0-b903-86176ca499ee"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+interval:
+  startMs: 5111
+  endMs: 94465
+  activity: "RESEARCHING"
+  source: "REPORTED"

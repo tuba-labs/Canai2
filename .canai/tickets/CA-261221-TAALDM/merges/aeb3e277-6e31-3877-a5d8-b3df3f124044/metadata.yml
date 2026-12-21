@@ -1,0 +1,15 @@
+ticketId: "CA-261221-TAALDM"
+id: "aeb3e277-6e31-3877-a5d8-b3df3f124044"
+source: "38b855440469a944bfe829c47043605be88f2d2e"
+inputs:
+  sourceBranch: "canai/CA-261221-TAALDM"
+  source: "38b855440469a944bfe829c47043605be88f2d2e"
+  targetBranch: "test"
+  target: "f368ecf6505668460baabed10c64a94b8ee459dc"
+verified: "daaaeb3ec91d52bb01c58ae4e6ce8210a435a72e"
+knowledgeExchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
+reportExchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
+implementation:
+  exchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
+  source: "38b855440469a944bfe829c47043605be88f2d2e"
+publicationIteration: 1

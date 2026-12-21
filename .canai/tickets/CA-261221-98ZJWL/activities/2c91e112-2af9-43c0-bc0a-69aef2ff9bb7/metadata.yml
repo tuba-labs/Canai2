@@ -1,0 +1,10 @@
+ticketId: "CA-261221-98ZJWL"
+id: "2c91e112-2af9-43c0-bc0a-69aef2ff9bb7"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+interval:
+  startMs: 252227
+  endMs: 340008
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

@@ -1,0 +1,1 @@
+Persisted summaries survive application restarts. Historical data outside the agreed retention periods expires automatically, and simulated operation beyond those periods demonstrates bounded storage growth.

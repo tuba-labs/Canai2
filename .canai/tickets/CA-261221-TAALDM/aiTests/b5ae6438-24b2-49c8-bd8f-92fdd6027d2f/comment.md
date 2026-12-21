@@ -1,0 +1,2 @@
+Switched between 1Y, 15M and custom UTC periods in Chrome and checked controller responses.
+Observed: 1Y returned hourly summaries. Recent ranges used minutes. The custom snapshot matched both UTC endpoints and an earlier empty period cleared the charts.

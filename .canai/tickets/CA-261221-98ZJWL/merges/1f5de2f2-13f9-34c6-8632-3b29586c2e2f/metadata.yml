@@ -1,9 +1,14 @@
 ticketId: "CA-261221-98ZJWL"
 id: "1f5de2f2-13f9-34c6-8632-3b29586c2e2f"
-source: "c55a1f49d1b8a7296869f60594ac0cd1c29c038f"
+source: "1ced781ae24673702cdc57780f9ef6c009560653"
 inputs:
   sourceBranch: "canai/CA-261221-98ZJWL"
-  source: "c55a1f49d1b8a7296869f60594ac0cd1c29c038f"
+  source: "1ced781ae24673702cdc57780f9ef6c009560653"
   targetBranch: "test"
-  target: "eaa292d9e1f29ada45ee63effb711c6295d2f15d"
+  target: "93ed07503d0bff532902a530573f6ec6601582c2"
+verified: "f368ecf6505668460baabed10c64a94b8ee459dc"
+reportExchange: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+implementation:
+  exchange: "9bcc0437-9cc4-4d51-b7c2-d30244996b1d"
+  source: "1ced781ae24673702cdc57780f9ef6c009560653"
 publicationIteration: 1

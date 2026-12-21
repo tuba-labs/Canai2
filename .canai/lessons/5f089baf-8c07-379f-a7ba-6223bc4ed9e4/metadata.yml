@@ -1,0 +1,11 @@
+id: "5f089baf-8c07-379f-a7ba-6223bc4ed9e4"
+revision: "b564fab7-6635-47b6-90eb-68444c977133"
+base: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+deleted: false
+summary: "Distinguish interactive Codex progress, workflow activity and transient\
+  \ reactions."
+count: 1
+origin:
+  ticketId: "CA-261220-NW4EXU"
+  exchange: "3ffc7644-f0b9-4bf1-ba98-e586f5eded58"
+  source: "7af0d798031482376c68c4107f5d7cf4c84c46ae"

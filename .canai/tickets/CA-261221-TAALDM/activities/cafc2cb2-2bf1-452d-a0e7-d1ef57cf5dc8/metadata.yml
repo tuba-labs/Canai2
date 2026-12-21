@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TAALDM"
+id: "cafc2cb2-2bf1-452d-a0e7-d1ef57cf5dc8"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "a2afcb19-d130-49a2-8f5e-dc02ce31dc89"
+interval:
+  startMs: 663969
+  endMs: 851912
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

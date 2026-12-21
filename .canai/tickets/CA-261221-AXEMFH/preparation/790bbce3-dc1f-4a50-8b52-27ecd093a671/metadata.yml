@@ -1,0 +1,13 @@
+ticketId: "CA-261221-AXEMFH"
+id: "790bbce3-dc1f-4a50-8b52-27ecd093a671"
+timing:
+  started: "2026-12-21T20:13:34.311466300Z"
+  operation: "DESIGN"
+  mode: "FRESH"
+  milliseconds:
+    WORKSPACE: 3888
+    SCHEDULING: 1
+    PROMPT: 156
+    FETCH: 1933
+    FIRST_INVOCATION: 6497
+    CLASSIFICATION: 3487

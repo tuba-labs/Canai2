@@ -1,0 +1,10 @@
+ticketId: "CA-261221-DYT2J7"
+id: "1b42430e-c7c8-47f1-8da0-5b7d9fbb2e68"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "b5a3d1dd-4583-44ab-b127-ebe73066ce2e"
+interval:
+  startMs: 111824
+  endMs: 137017
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

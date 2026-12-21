@@ -1,0 +1,2 @@
+Checked 1500 and 375 px Chrome views and blocked the minute file in a temporary runtime. Tested recovery in ResourceHistoryTest.
+Observed: Charts stacked without horizontal overflow. A demo worker completed, the board returned HTTP 200, Dashboard results and live Metrics remained available, and recording resumed after the fault cleared.

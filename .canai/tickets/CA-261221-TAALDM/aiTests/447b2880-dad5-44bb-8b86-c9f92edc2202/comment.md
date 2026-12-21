@@ -1,0 +1,2 @@
+UiDemoApplicationTest recorded once and requested the same filtered period from two boards. Checked the scope label in Chrome.
+Observed: Both boards returned the same 40% CPU and two waiting agents. The section identifies all boards and other applications and says only the period applies.

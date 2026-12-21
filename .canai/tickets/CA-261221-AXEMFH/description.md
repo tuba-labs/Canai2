@@ -1,0 +1,1 @@
+Make a seperat dream finding on the devblog and make public findings by the dreaming we accept. Also allow these to be made public to notification channels
