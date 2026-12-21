@@ -1,0 +1,16 @@
+ticketId: "CA-261221-N3788A"
+id: "fa2ae91d-7981-441b-8c83-ef4e3bd6c042"
+timing:
+  started: "2026-12-21T18:43:26.583988Z"
+  operation: "IMPLEMENTATION_RESUME"
+  mode: "RESUMED"
+  milliseconds:
+    LAUNCH: 13
+    CLASSIFICATION: 2967
+    FIRST_INVOCATION: 2472
+    FETCH: 1785
+    INVOCATION: 5928
+    CHECKOUT: 340
+    SCHEDULING: 0
+    WORKSPACE: 296
+    PROMPT: 229

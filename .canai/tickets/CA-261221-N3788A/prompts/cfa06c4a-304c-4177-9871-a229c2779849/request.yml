@@ -1,0 +1,9 @@
+ticketId: "CA-261221-N3788A"
+id: "cfa06c4a-304c-4177-9871-a229c2779849"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T18:43:29.0026448Z"
