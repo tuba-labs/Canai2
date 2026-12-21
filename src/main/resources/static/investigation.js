@@ -1,3 +1,4 @@
+import { interviewComposer } from "./investigation-interview.js";
 import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
@@ -18,7 +19,6 @@ const composer = byId("composer");
 const expertise = byId("investigation-expertise");
 const showExpertise = investigationExpertise(expertise);
 const text = composer.elements.text;
-const defaultPlaceholder = text.placeholder;
 const picker = byId("picker");
 const mode = investigationMode(page, text);
 const pending = new Map();
@@ -30,6 +30,7 @@ const notifyChanges = conversationNotifications(page.dataset.board, chatId, setu
   Number(page.dataset.answerCount));
 const options = byId("ticket-options");
 if (options) setupOrder(options);
+const interview = options && interviewComposer(composer, updateActions, post);
 const jump = byId("jump-bottom");
 let chat;
 let events;
@@ -80,10 +81,11 @@ function updateActions() {
   byId("send").hidden = busy;
   byId("send").disabled = locked || busy;
   const suggest = byId("suggest");
-  if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
+  if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming
+    || chat.archived || Boolean(chat.interview);
   const plan = history.querySelector(".yolo-review");
   if (plan) plan.inert = locked || busy;
-  if (suggest) byId("draft-now").disabled = suggest.disabled || !chat.interview;
+  interview?.controls(locked || busy || resuming || chat.archived);
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
@@ -150,11 +152,14 @@ function pick(files) {
     const token = "${attachment:" + id + "}";
     const row = element("div", "", "chat-actions");
     row.append(button(file.name, () => {
-      text.setRangeText(token, text.selectionStart, text.selectionEnd, "end");
-      text.dispatchEvent(new Event("input", { bubbles: true }));
-      text.focus();
+      const target = chat.interview ? interview.answer : text;
+      if (target.disabled || (chat.interview && !chat.interview.questionsHtml.length)) return;
+      target.setRangeText(token, target.selectionStart, target.selectionEnd, "end");
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+      target.focus();
     }), button("Remove", () => {
       pending.delete(id);
+      interview?.removeReference(token);
       if (text.value.includes(token)) {
         text.value = text.value.replaceAll(token, "");
         text.dispatchEvent(new Event("input", { bubbles: true }));
@@ -188,12 +193,17 @@ text.onkeydown = event => {
     composer.requestSubmit();
   }
 };
+if (interview) {
+  interview.answer.onpaste = text.onpaste;
+  interview.answer.onkeydown = text.onkeydown;
+}
 composer.onsubmit = async event => {
   event.preventDefault();
   if (sending || byId("send").disabled || byId("send").hidden
-      || (!text.value.trim() && !pending.size)) return;
+      || (!chat.interview && !text.value.trim() && !pending.size)) return;
   const form = new FormData(composer);
-  if (chat.interview) form.set("interview", "REPLY");
+  const replying = Boolean(chat.interview);
+  if (replying && !interview.submit(form)) return;
   if (!form.has("categories")) form.set("categories", "");
   mode.submit(form);
   const submitted = new Map(pending);
@@ -215,8 +225,10 @@ composer.onsubmit = async event => {
       connect();
     }
     engine?.remove();
-    text.value = "";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    if (!replying) {
+      text.value = "";
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     for (const [id, { row }] of submitted) {
       pending.delete(id);
       row.remove();
@@ -230,7 +242,7 @@ composer.onsubmit = async event => {
   expertise.inert = false;
   byId("files").inert = false;
   sending = false;
-  text.focus();
+  if (!chat.interview) text.focus();
 };
 async function compact() {
   if (sending || !chat.canCompact) return;
@@ -367,22 +379,6 @@ function showProgress({ message, percent, attempt }) {
   byId("chat-status").textContent = message + (estimated ? " · ~" + percent + "%" : "");
 }
 
-function showInterview(interview) {
-  byId("suggest").hidden = Boolean(interview);
-  byId("interview").hidden = !interview;
-  text.placeholder = interview ? "Answer, correct a decision or ask for an explanation…" : defaultPlaceholder;
-  if (!interview) return;
-  byId("draft-now").textContent = interview.order?.automatic ? "Plan now" : "Draft now";
-  const mode = interview.mode === "SINGLE" ? "One ticket" : "Breakdown";
-  byId("interview-title").textContent =
-    (interview.ready ? "Ready to draft" : "Requirements interview") + " · " + mode
-      + (interview.order?.automatic ? " · Automatic registration" : "");
-  byId("interview-help").textContent = interview.ready
-    ? interview.order?.automatic ? "Draft a plan for approval or continue the discussion."
-      : "Continue the discussion or draft suggestions for review."
-    : "Reply in chat or say “skip 2”. Unanswered questions stay open.";
-}
-
 function show(next) {
   showExpertise(next.categories);
   byId("chat-actions").hidden = false;
@@ -414,7 +410,7 @@ function show(next) {
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived || resuming || Boolean(chat.planDigest)
     || (chat.yolo && page.dataset.enabled !== "true" && !running());
-  if (!chat.yolo) showInterview(chat.interview);
+  if (!chat.yolo) interview.show(chat.interview, running());
   preview = null;
   const retainedReview = sameReview ? latestReview : null;
   latestReview = null;
@@ -483,7 +479,7 @@ function show(next) {
     }
     if (turn.error) {
       const warning = element("div", turn.error, "board-form-error");
-      if (turn === latest && !chat.archived && !chat.yolo) {
+      if (turn === latest && !chat.archived && !chat.yolo && (!turn.interview || chat.interview)) {
         const retry = button("Retry", () => post("retry"));
         retry.dataset.retryMessage = "";
         warning.append(retry);

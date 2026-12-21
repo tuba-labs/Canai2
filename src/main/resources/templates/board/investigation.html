@@ -49,13 +49,22 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden th:with="message=${draft and initialMessage != null ? initialMessage : ''}">
-    <div id="interview" class="chat-actions" hidden th:unless="${chat.yolo}">
-      <div role="status">
-        <strong id="interview-title"></strong>
-        <div id="interview-help" class="settings-note"></div>
+    <section id="interview" hidden th:unless="${chat.yolo}" aria-labelledby="interview-title">
+      <div class="chat-actions">
+        <div role="status">
+          <strong id="interview-title"></strong>
+          <div id="interview-help" class="settings-note"></div>
+        </div>
+        <button type="button" class="secondary-action" id="draft-now" hidden>Draft now</button>
+        <button type="button" class="chat-text-button" id="end-interview">End interview</button>
       </div>
-      <button type="button" class="secondary-action" id="draft-now">Draft now</button>
-    </div>
+      <div id="interview-step" hidden>
+        <div id="interview-question" class="chat-content"></div>
+        <textarea id="interview-answer" rows="3" maxlength="100000" placeholder="Your answer"
+                  aria-labelledby="interview-question" aria-describedby="interview-title"></textarea>
+        <label><input type="checkbox" id="no-answer"> No answer</label>
+      </div>
+    </section>
     <div id="files"></div>
     <th:block th:replace="~{fragments/markdown :: workspace('chat-message', ${message}, ~{::#chat-message})}">
       <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
@@ -111,6 +120,7 @@
           YOLO<span th:if="${engine.suggested.harness != 'codex'}"> requires Codex</span>
         </label>
       </fieldset>
+      <button type="button" class="secondary-action" id="previous-question" hidden>Back</button>
       <button id="send" class="primary-action">Send</button>
     </div>
   </form>
@@ -118,8 +128,7 @@
     <form method="dialog" th:object="${ticketOrder}">
       <template th:replace="~{fragments/engine-choice :: models}"></template>
       <h2>Create tickets</h2>
-      <p>Suggest tickets checks requirements first. Answer any questions in chat or use
-        Draft now to skip the interview.</p>
+      <p>Suggest tickets checks requirements before drafting. Draft now skips the interview.</p>
       <div class="settings-row" role="group" aria-labelledby="ticket-mode">
         <span id="ticket-mode" class="settings-label">Output</span>
         <div class="settings-control">

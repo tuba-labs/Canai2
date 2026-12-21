@@ -20,7 +20,6 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
-import org.tubalabs.canai.board.investigation.RequirementsInterview;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
@@ -74,11 +73,19 @@ class InvestigationView {
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.header().yolo(), chat.plan().map(t -> MaintenanceApproval.digest(t.answer()))
-            .orElse(""), chat.lastAnswer().isPresent(), runner.canCompact(chat), history,
+            .orElse(""), chat.lastAnswer().isPresent() && chat.interview().isEmpty(),
+        runner.canCompact(chat), history,
         progress(report, preview),
         preview(preview), chat.header().yolo() ? List.of()
             : memories.aliases(board).selection(chat.categories()),
-        chat.interview().orElse(null));
+        chat.interview().map(item -> {
+          final ChatLinks links = new ChatLinks(board, chat,
+              chat.lastAnswer().flatMap(ExchangeDbo::commit));
+          return new Interview(item.mode().name(), item.instructions(), item.ready(),
+              item.order().orElse(null), item.round(), item.questions().stream()
+                  .map(question -> markdown.render(links.labelFiles(question), links::resolve))
+                  .toList());
+        }).orElse(null));
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -117,7 +124,11 @@ class InvestigationView {
   record Snapshot(String title, boolean archived, String revision, boolean yolo,
                   String planDigest, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,
-                  PreviewView preview, List<String> categories, RequirementsInterview interview) {
+                  PreviewView preview, List<String> categories, Interview interview) {
+  }
+
+  record Interview(String mode, String instructions, boolean ready, TicketOrder order, UUID round,
+                   List<String> questionsHtml) {
   }
 
   record Attempt(int number, PreparationView preparation) {

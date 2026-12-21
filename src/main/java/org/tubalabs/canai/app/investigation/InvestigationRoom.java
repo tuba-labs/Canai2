@@ -117,6 +117,23 @@ public final class InvestigationRoom {
         List.of(), Optional.empty(), Optional.empty()));
   }
 
+  public synchronized void answer(String revision, List<String> answers,
+      List<TicketAttachmentUpload> uploads, Optional<List<String>> categories) throws IOException {
+    final RequirementsInterview interview = check(revision).interview()
+        .orElseThrow(() -> new InvestigationConflict("This interview has ended."));
+    send(revision, new InvestigationMessage(Kind.CHAT, interview.reply(answers), uploads,
+        Optional.empty(), categories, Optional.of(InterviewStep.REPLY)));
+  }
+
+  public synchronized void endInterview(String revision) throws IOException {
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    final RequirementsInterview interview = chat.interview()
+        .filter(item -> !chat.header().archived())
+        .orElseThrow(() -> new InvestigationConflict("No active interview."));
+    save(chat.header().toBuilder().endedInterview(Optional.of(interview.round())).build());
+  }
+
   public synchronized void draft(String revision) throws IOException {
     final RequirementsInterview interview = check(revision).interview()
         .orElseThrow(() -> new InvestigationConflict("This interview has ended."));
@@ -355,9 +372,7 @@ public final class InvestigationRoom {
       attempt = null;
       publish("");
     }
-    // Only the original Suggest request authorizes automatic drafting. Answers stay in chat.
-    if (status == Status.COMPLETED && turn.interview().filter(InterviewStep::startsInterview)
-        .isPresent()) {
+    if (status == Status.COMPLETED && turn.interview().isPresent()) {
       suggestIfClear();
     }
   }

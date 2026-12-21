@@ -726,14 +726,39 @@ h1 {
   color: var(--ink);
 }
 #composer:focus-within, #composer.drag { border-color: var(--focus-ring); }
-#interview {
-  justify-content: space-between;
-  padding-bottom: .6rem;
-  margin-bottom: .6rem;
-  border-bottom: 1px solid var(--line);
+#suggest:disabled, #send:disabled {
+  background: var(--lane);
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
 }
-#interview strong { color: var(--green); font-size: .95rem; }
+#composer:has(#interview:not([hidden])) { max-height: 60dvh; overflow: auto; }
+#interview { margin-bottom: .65rem; }
+#interview [role=status] { flex: 1 1 16rem; }
+#interview-title { color: var(--green); }
 #interview-help { margin: .15rem 0 0; }
+#interview-step {
+  display: grid;
+  gap: .55rem;
+  margin-top: .65rem;
+  padding-block: .65rem;
+  border-top: 1px solid var(--line);
+}
+#interview-question { overflow-wrap: anywhere; max-height: 18dvh; overflow: auto; }
+#interview-question > * + * { margin-top: .5rem; }
+#interview-question img { max-width: 100%; }
+#interview-answer {
+  width: 100%;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--paper);
+  padding: .55rem;
+  border: 1px solid var(--control-line);
+  border-radius: .4rem;
+}
+#interview-answer:disabled { opacity: .55; }
+#composer #interview-answer:focus-visible { outline: 2px solid var(--focus-ring); }
+#no-answer { vertical-align: middle; margin: 0 .25rem 0 0; }
 #history .interview-answer li + li { margin-top: .65rem; }
 #ticket-options {
   --settings-label-width: 11rem;

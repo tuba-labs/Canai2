@@ -1234,7 +1234,7 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void interviewSurvivesReopenAndDraftsOnlyOnRequest(@Autowired MockMvc mvc,
+  void interviewSurvivesReopenAndDraftsAfterFollowUp(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories, @Autowired BoardBaseService bases,
       @Autowired BoardTicketManager tickets) throws Exception {
     final MemoryService catalog = memories.forBoard(board);
@@ -1271,26 +1271,40 @@ class InvestigationControllerTest {
     assertThat(reopened.read(initial.header().id()).turns()).isEqualTo(asked.turns());
     mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.interview.mode").value("BREAKDOWN"))
         .andExpect(jsonPath("$.interview.instructions").value(instructions))
+        .andExpect(jsonPath("$.canSuggest").value(false))
+        .andExpect(jsonPath("$.interview.questionsHtml[0]").value(containsString("<strong>Which")))
+        .andExpect(jsonPath("$.interview.questionsHtml[1]").value(containsString("filename")))
         .andExpect(jsonPath("$.history[1].html").value(containsString("<strong>Which rows?")))
         .andExpect(jsonPath("$.categories[0]").value("Reports"));
-    final Pending clarify = interview(mvc, "REPLY", "All rows. Skip 2. Explain filtering.");
-    assertThat(clarify.request().prompt()).contains(instructions, "Skip 2", "sample.csv");
+    final String revision = room.read().revision();
+    mvc.perform(local("messages", revision).param("text", "Bypass"))
+        .andExpect(status().isConflict());
+    mvc.perform(local("messages", revision).param("kind", "SINGLE"))
+        .andExpect(status().isConflict());
+    mvc.perform(local("messages", revision).param("interview", "BREAKDOWN"))
+        .andExpect(status().isConflict());
+    mvc.perform(local("draft", revision)).andExpect(status().isConflict());
+    mvc.perform(local("messages", revision).param("interview", "REPLY").param("answer", "All"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "All", "  ")).andExpect(status().isBadRequest());
+    assertThat(pending).isEmpty();
+    final Pending clarify = interview(mvc, "REPLY", "All rows. Explain filtering.", "No answer");
+    assertThat(clarify.request().prompt()).contains(instructions, "1. All rows.", "2. No answer",
+        "sample.csv");
     clarify.complete("""
         {"answer":"Filtering exports only visible rows. The filename remains open.",
-         "questions":[]}
+         "questions":["Include hidden columns?"]}
         """, thread);
-    assertThat(finished().interview().orElseThrow().ready()).isTrue();
-    assertThat(pending).isEmpty();
+    assertThat(finished().interview().orElseThrow().questions())
+        .containsExactly("Include hidden columns?");
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "Stale")).andExpect(status().isConflict());
+    mvc.perform(local("draft", asked.revision())).andExpect(status().isConflict());
     final Pending correction = interview(mvc, "REPLY", "Correction, filtered rows only.");
     correction.complete("""
-        {"answer":"Only visible rows.","questions":["Include hidden columns?"]}
+        {"answer":"Only filtered rows. Hidden columns remain open.","questions":[]}
         """, thread);
-    final Conversation corrected = finished();
-    assertThat(corrected.interview().orElseThrow().ready()).isFalse();
-    mvc.perform(post(path + "/draft").session(session).param("ticketToken", token)
-        .param("revision", asked.revision())).andExpect(status().isConflict());
-    mvc.perform(post(path + "/draft").session(session).param("ticketToken", token)
-        .param("revision", corrected.revision())).andExpect(status().isAccepted());
     checkExportDrafts(file, instructions);
     assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
   }
@@ -1301,8 +1315,8 @@ class InvestigationControllerTest {
     assertThat(fork.request().thread()).contains(new HarnessThread(thread, true));
     assertThat(fork.request().prompt()).contains(instructions, "sample.csv", "Reports",
         "prerequisites first", "Open questions", "separately for each proposal")
-        .containsSubsequence("filename include a date?", "All rows. Skip 2.", "only visible rows",
-            "Correction, filtered rows only.", "Include hidden columns?");
+        .containsSubsequence("filename include a date?", "All rows.", "2. No answer",
+            "only visible rows", "Include hidden columns?", "Correction, filtered rows only.");
     fork.complete(exportProposals(file), UUID.randomUUID());
     final Conversation drafts = finished();
     assertThat(drafts.interview()).isEmpty();
@@ -1357,7 +1371,16 @@ class InvestigationControllerTest {
     room.stop(room.read().revision());
     final Conversation stopped = finished();
     assertThat(stopped.turns().getLast().attempt().status()).isEqualTo(Status.STOPPED);
-    room.draft(stopped.revision());
+    assertThatThrownBy(() -> room.draft(stopped.revision()))
+        .isInstanceOf(InvestigationConflict.class);
+    mvc.perform(local("compact", stopped.revision())).andExpect(status().isConflict());
+    room.retry(stopped.revision());
+    final Pending resumed = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(resumed.request().prompt()).containsSubsequence("Which columns?",
+        "1. Actually filtered rows");
+    resumed.complete("""
+        {"answer":"Filtered rows confirmed.","questions":[]}
+        """, thread);
     final Pending draft = pending.poll(5, TimeUnit.SECONDS);
     assertThat(draft.request().prompt()).containsSubsequence("Use all rows", "Which columns?",
         "Actually filtered rows").doesNotContain("Ignore this preview");
@@ -1366,7 +1389,7 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void retriesInvalidAssessmentAndOffersDraftAfterASingleTicketInterview(@Autowired MockMvc mvc)
+  void retriesInvalidAssessmentAndDraftsAfterASingleTicketInterview(@Autowired MockMvc mvc)
       throws Exception {
     question(mvc, "Add export");
     final Pending first = interview(mvc, "SINGLE", "Use CSV");
@@ -1387,10 +1410,6 @@ class InvestigationControllerTest {
     answer.complete("""
         {"answer":"Visible columns only.","questions":[]}
         """, thread);
-    final Conversation ready = finished();
-    assertThat(ready.interview().orElseThrow().ready()).isTrue();
-    assertThat(pending).isEmpty();
-    room.draft(ready.revision());
     final Pending draft = pending.poll(5, TimeUnit.SECONDS);
     assertThat(draft.request().prompt()).contains("Create exactly one ticket", "Use CSV",
         "Visible columns.").doesNotContain("Too many");
@@ -1404,9 +1423,30 @@ class InvestigationControllerTest {
     assertThat(finished().turns().getLast().proposals()).hasSize(1);
   }
 
-  private Pending interview(MockMvc mvc, String step, String text) throws Exception {
+  @Test
+  void endingInterviewRestoresChatWithoutDrafting(@Autowired MockMvc mvc) throws Exception {
+    question(mvc, "Add export");
+    interview(mvc, "SINGLE", "Use CSV").complete("""
+        {"answer":"CSV confirmed.","questions":["Which columns?"]}
+        """, thread);
+    final Conversation asked = finished();
+    mvc.perform(local("end-interview", asked.revision())).andExpect(status().isNoContent());
+    final Conversation ended = room.read();
+    assertThat(ended.interview()).isEmpty();
+    assertThat(ended.turns()).isEqualTo(asked.turns());
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.canSuggest").value(true));
+    mvc.perform(local("draft", ended.revision())).andExpect(status().isConflict());
+    mvc.perform(local("messages", ended.revision()).param("interview", "REPLY")
+        .param("answer", "Visible")).andExpect(status().isConflict());
+    assertThat(pending).isEmpty();
+    assertThat(question(mvc, "Explain the filters")).contains("End the interview",
+        "## Final reply (investigation-v1)").doesNotContain("investigation-interview-v1");
+  }
+
+  private Pending interview(MockMvc mvc, String step, String... values) throws Exception {
     mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
-        .param("revision", room.read().revision()).param("interview", step).param("text", text))
+        .param("revision", room.read().revision()).param("interview", step)
+        .param(step.equals("REPLY") ? "answer" : "text", values))
         .andExpect(status().isAccepted());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
@@ -2107,10 +2147,15 @@ class InvestigationControllerTest {
     final McpConnection ordinary = assessment.request().mcp().orElseThrow();
     assertThat(batchCall(mvc, ordinary.token())).contains("NOT_AUTHORIZED");
     assessment.complete("""
+        {"answer":"Native species.","questions":["Which trees?"]}
+        """, thread);
+    finished();
+    interview(mvc, "REPLY", "Birch and pine").complete("""
         {"answer":"Clear","questions":[]}
         """, thread);
     final Pending plan = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(plan.request().prompt()).contains("Estimated tickets", "Native species");
+    assertThat(plan.request().prompt()).contains("Estimated tickets", "Native species",
+        "Birch and pine");
     plan.complete("""
         {"answer":"Estimated tickets: 3\\nPrepare terrain, then add birch and pine."}
         """, UUID.randomUUID());

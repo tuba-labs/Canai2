@@ -67,6 +67,8 @@ public class InvestigationRunner {
   public boolean canCompact(Conversation chat) {
     return !chat.header().yolo() && !chat.header().archived()
         && chat.latest().filter(turn -> turn.attempt().status() == Status.RUNNING).isEmpty()
+        // Compaction would replace the failed interview turn as the retry target.
+        && chat.interview().filter(item -> !item.ready() && item.questions().isEmpty()).isEmpty()
         && chat.turns().stream().noneMatch(turn -> !turn.pending().isEmpty())
         && chat.lastAnswer().filter(answer -> answer.thread().isPresent())
             .flatMap(ExchangeDbo::engine).flatMap(choice -> harnesses.find(choice.harness()))

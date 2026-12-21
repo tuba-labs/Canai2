@@ -45,7 +45,7 @@ public final class InvestigationContext {
           + draft(chat);
     }
     return switch (current.message().kind()) {
-      case CHAT -> chat.interview().map(interview -> assess(interview, current))
+      case CHAT -> chat.interview().map(interview -> assess(interview, chat))
           .orElse(current.text());
       case COMPACT, PLAN, EXECUTE, REJECT ->
           throw new IllegalArgumentException("Expected a read-only investigation message.");
@@ -66,17 +66,25 @@ public final class InvestigationContext {
     return PromptYaml.render("conversation", history);
   }
 
-  private static String assess(RequirementsInterview interview, Turn current) {
+  private static String assess(RequirementsInterview interview, Conversation chat) {
     final String mode = interview.mode() == Kind.SINGLE ? "One ticket" : "A breakdown";
-    final String reply = current.message().interview().orElseThrow() == InterviewStep.REPLY
-        ? "\n\nLatest user reply\n" + current.text() : "";
-    return mode + "\nAdditional instructions\n" + interview.instructions() + reply;
+    final String request = mode + "\nAdditional instructions\n" + interview.instructions();
+    final Turn current = chat.turns().getLast();
+    if (current.message().interview().orElseThrow() != InterviewStep.REPLY) {
+      return request;
+    }
+    // Preserve the numbering even when compaction summarized the previous exchange.
+    final List<Turn> rounds = RequirementsInterview.rounds(chat.header(), chat.turns());
+    final Turn previous = rounds.get(rounds.size() - 2);
+    return request + "\n\nPrevious assessment\n" + previous.answer()
+        + "\n\nLatest user reply\n" + current.text();
   }
 
   // Include the saved exchanges explicitly even if the provider compacted the original thread.
   private static String draft(Conversation chat) {
     final List<Turn> turns = chat.turns();
-    final List<Turn> rounds = RequirementsInterview.rounds(turns.subList(0, turns.size() - 1));
+    final List<Turn> rounds = RequirementsInterview.rounds(chat.header(),
+        turns.subList(0, turns.size() - 1));
     final String instructions = chat.turns().getLast().text();
     if (rounds.isEmpty()) {
       return instructions;
