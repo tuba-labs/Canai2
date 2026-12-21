@@ -340,6 +340,11 @@ h1 {
   gap: .5rem;
   margin-inline-start: auto;
 }
+.board-project-actions .project-icon {
+  justify-content: center;
+  min-width: 2.5rem;
+  padding: .3rem;
+}
 #running-toggle[hidden], #toggle-investigations[hidden], #investigations-lane[hidden] { display: none; }
 #running-toggle[aria-expanded="true"], #toggle-investigations[aria-expanded="true"] {
   border-color: var(--green);

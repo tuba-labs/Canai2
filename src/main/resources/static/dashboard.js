@@ -1,15 +1,14 @@
 import { charts, ranking } from "./dashboard-charts.js";
+import { dimensions, filters, pretty } from "./dashboard-filters.js";
+import { exportCsv } from "./dashboard-csv.js";
 
 const byId = id => document.getElementById(id);
 const form = byId("selection");
 const url = document.querySelector(".dashboard").dataset.url;
-const dimensions = ["Category", "Harness", "Model", "Effort", "Work type"];
 const hour = 3600000;
 const stamp = t => new Date(t).toISOString().replace("T", " ").slice(0, 19);
 const number = n => n.toLocaleString("en-US");
 const money = n => n > 0 && n < .01 ? "<$0.01" : "$" + n.toFixed(2);
-const pretty = value => /^[A-Z_]+$/.test(value)
-    ? value.replaceAll("_", " ").toLowerCase().replace(/^./, c => c.toUpperCase()) : value;
 const duration = ms => ms < 1000 ? Math.round(ms) + " ms"
     : ms < 60000 ? (ms / 1000).toFixed(1) + " s"
     : Math.floor(ms / 60000) + " min " + Math.floor(ms / 1000 % 60) + " s";
@@ -22,29 +21,7 @@ function element(tag, text) {
   return node;
 }
 
-for (const name of dimensions) {
-  const label = element("label", name);
-  const select = document.createElement("select");
-  select.name = name;
-  select.add(new Option("All", ""));
-  label.append(select);
-  byId("filters").append(label);
-  byId("group").add(new Option(name, name));
-}
-
-function filters() {
-  for (const name of dimensions) {
-    const select = form.elements.namedItem(name);
-    const chosen = selection.get(name);
-    const values = new Set(snapshot.choices[name]);
-    if (chosen) values.add(chosen);
-    select.replaceChildren(new Option("All", ""));
-    for (const value of values) {
-      select.add(new Option(name === "Work type" || name === "Effort" ? pretty(value) : value, value));
-    }
-    select.value = chosen || "";
-  }
-}
+for (const name of dimensions) byId("group").add(new Option(name, name));
 
 function metric(value, known, partial = false, format = number) {
   return { value: known ? value : -1, text: known ? format(value) : "Unavailable",
@@ -133,17 +110,18 @@ async function inspect() {
   table.replaceChildren();
   const status = byId("detail-status");
   const selected = byId("hour").value;
-  status.textContent = selected ? "Loading…" : "Select an hour to inspect whole attempts.";
-  if (!selected) return;
+  status.textContent = "Loading…";
   const params = new URLSearchParams(selection);
   params.set("from", Math.max(+selected, snapshot.from));
   params.set("to", Math.min(+selected + hour, snapshot.to));
-  inspection = new AbortController();
+  const controller = new AbortController();
+  inspection = controller;
   try {
-    const response = await fetch(url + "/executions?" + params, {signal: inspection.signal, cache: "no-store"});
+    const response = await fetch(url + "/executions?" + params, {signal: controller.signal, cache: "no-store"});
     if (!response.ok) throw Error();
     const executions = await response.json();
-    status.textContent = "Whole attempts · Times in UTC";
+    if (controller.signal.aborted) return;
+    status.textContent = executions.length ? "Whole attempts · Times in UTC" : "No attempts found.";
     const head = table.createTHead().insertRow();
     for (const name of ["Attempt", "Ticket", "Started", "Completed", "Work type", "Model", "Tokens", "Reporting", "Runtime", "Outcome"]) {
       head.append(element("th", name));
@@ -172,8 +150,20 @@ async function inspect() {
   }
 }
 
+function showExecutions() {
+  const hours = byId("hour");
+  hours.replaceChildren();
+  for (const time of snapshot.executions.toReversed()) {
+    const start = stamp(Math.max(time, snapshot.from));
+    const end = stamp(Math.min(time + hour, snapshot.to)).slice(11);
+    hours.add(new Option(start + " – " + end, time));
+  }
+  byId("executions").showModal();
+  inspect();
+}
+
 function display() {
-  filters();
+  filters(snapshot.choices, selection);
   const t = snapshot.totals;
   const notes = [snapshot.started ? "Tracking since " + stamp(snapshot.started) + " UTC"
       : "Tracking start unavailable"];
@@ -189,15 +179,12 @@ function display() {
   byId("status").textContent = !empty ? "" : snapshot.incomplete ? "Usage data unavailable."
       : "No activity recorded for this selection. Try another period or refresh after work finishes. Skill measurements unavailable.";
   if (empty) return;
+  byId("export").disabled = false;
   totals(t);
   charts(snapshot);
   for (const id of ["tools", "internal", "skills"]) ranking(byId(id), snapshot[id]);
   breakdown();
   byId("inspect").hidden = !snapshot.executions.length;
-  const hours = byId("hour");
-  hours.replaceChildren(new Option("Choose an hour", ""));
-  for (const time of snapshot.executions.toReversed()) hours.add(new Option(stamp(time).slice(0, 13) + ":00", time));
-  inspect();
 }
 
 async function refresh() {
@@ -205,13 +192,17 @@ async function refresh() {
   inspection?.abort();
   const custom = form.elements.range.value === "custom";
   byId("custom").hidden = !custom;
-  for (const input of form.querySelectorAll("input")) input.disabled = !custom;
+  for (const input of byId("custom").querySelectorAll("input")) input.disabled = !custom;
   const params = new URLSearchParams(new FormData(form));
   if (custom) {
     for (const key of ["from", "to"]) params.set(key, form.elements[key].valueAsNumber);
   }
   const controller = new AbortController();
   request = controller;
+  byId("export").disabled = true;
+  byId("results").hidden = true;
+  byId("snapshot").textContent = "";
+  byId("coverage").textContent = "";
   byId("status").textContent = "Loading usage…";
   try {
     const response = await fetch(url + "/snapshot?" + params, {signal: controller.signal, cache: "no-store"});
@@ -224,9 +215,6 @@ async function refresh() {
     display();
   } catch (error) {
     if (controller.signal.aborted) return;
-    byId("results").hidden = true;
-    byId("snapshot").textContent = "";
-    byId("coverage").textContent = "";
     byId("status").textContent = error instanceof RangeError
         ? "Select a valid UTC range of up to one year." : "Usage unavailable. Press Refresh to retry.";
   }
@@ -237,6 +225,10 @@ form.elements.to.value = new Date(Date.now() + 60000).toISOString().slice(0, 16)
 form.onchange = refresh;
 form.onsubmit = event => { event.preventDefault(); refresh(); };
 byId("refresh").onclick = refresh;
+byId("export").onclick = () => exportCsv(snapshot, selection, readings);
+byId("inspect").onclick = showExecutions;
+byId("close").onclick = () => byId("executions").close();
+byId("executions").onclose = () => inspection?.abort();
 byId("group").onchange = breakdown;
 byId("hour").onchange = inspect;
 refresh();

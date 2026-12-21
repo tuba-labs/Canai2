@@ -10,38 +10,60 @@
     <h1>Dashboard</h1>
     <div class="board-actions">
       <span id="snapshot"></span>
+      <button type="button" class="secondary-action" id="export" disabled
+              title="Download filtered totals, breakdowns, hourly tokens and rankings">Export CSV</button>
       <button type="button" class="primary-action" id="refresh">Refresh</button>
     </div>
   </div>
   <form id="selection">
-    <label>Period<select name="range">
-      <option value="15m">15 minutes</option>
-      <option value="current">Current hour</option>
-      <option value="1h">1 hour</option>
-      <option value="6h">6 hours</option>
-      <option value="24h">24 hours</option>
-      <option value="7d" selected>7 days</option>
-      <option value="30d">30 days</option>
-      <option value="90d">90 days</option>
-      <option value="1y">1 year</option>
-      <option value="custom">Custom range</option>
-    </select></label>
-    <div id="custom" hidden>
-      <label>From (UTC)<input type="datetime-local" name="from" required disabled></label>
-      <label>Until (UTC)<input type="datetime-local" name="to" required disabled></label>
+    <div class="field">
+      <span id="period-label">Period</span>
+      <div class="segments" role="radiogroup" aria-labelledby="period-label">
+        <label><input type="radio" name="range" value="15m">15M</label>
+        <label><input type="radio" name="range" value="current">Current hour</label>
+        <label><input type="radio" name="range" value="1h">1H</label>
+        <label><input type="radio" name="range" value="6h">6H</label>
+        <label><input type="radio" name="range" value="24h">24H</label>
+        <label><input type="radio" name="range" value="7d" checked>7D</label>
+        <label><input type="radio" name="range" value="30d">30D</label>
+        <label><input type="radio" name="range" value="90d">90D</label>
+        <label><input type="radio" name="range" value="1y">1Y</label>
+        <label><input type="radio" name="range" value="custom">Custom</label>
+      </div>
     </div>
-    <div id="filters"></div>
+    <label class="field">Harness<select name="Harness"></select></label>
+    <div id="custom" hidden>
+      <label class="field">From (UTC)<input type="datetime-local" name="from" required disabled></label>
+      <label class="field">Until (UTC)<input type="datetime-local" name="to" required disabled></label>
+    </div>
+    <div class="field">
+      <span id="category-label">Category</span>
+      <div class="segments" id="category" role="radiogroup" aria-labelledby="category-label"></div>
+    </div>
+    <label class="field">Model<select name="Model"></select></label>
+    <div class="field">
+      <span id="work-label">Work type</span>
+      <div class="segments" id="work" role="radiogroup" aria-labelledby="work-label"></div>
+    </div>
+    <div class="field">
+      <span id="effort-label">Effort</span>
+      <div class="segments" id="effort" role="radiogroup" aria-labelledby="effort-label"></div>
+    </div>
   </form>
   <p id="coverage"></p>
   <p id="status" role="status">Loading usage…</p>
   <div id="results" hidden>
     <dl id="totals"></dl>
-    <section>
-      <div class="board-heading"><h2>Token trend</h2><span id="scale"></span></div>
-      <div id="trend"></div>
-      <div class="axis"><span id="first"></span><span id="last"></span></div>
-      <h2>Tokens by weekday and hour · UTC</h2>
-      <div class="scroll"><div id="heatmap"></div></div>
+    <section id="charts">
+      <div>
+        <div class="board-heading"><h2>Token trend</h2><span id="scale"></span></div>
+        <div id="trend"></div>
+        <div class="axis"><span id="first"></span><span id="last"></span></div>
+      </div>
+      <div>
+        <h2>Tokens by weekday and hour · UTC</h2>
+        <div class="scroll"><div id="heatmap"></div></div>
+      </div>
       <p id="legend"></p>
     </section>
     <section id="rankings">
@@ -52,20 +74,24 @@
     <section>
       <div class="board-heading">
         <h2>Breakdown</h2>
-        <label>Group by<select id="group"></select></label>
+        <label>Group by <select id="group"></select></label>
+        <button type="button" class="secondary-action" id="inspect" aria-haspopup="dialog">
+          Inspect executions
+        </button>
       </div>
       <div class="scroll"><table id="breakdown"></table></div>
       <p>Tickets can appear in several categories. Overall totals count each attempt once.</p>
     </section>
-    <section id="inspect">
-      <div class="board-heading">
-        <h2>Contributing executions</h2>
-        <label>Hour (UTC)<select id="hour"></select></label>
-      </div>
-      <p id="detail-status" role="status"></p>
-      <div class="scroll"><table id="details"></table></div>
-    </section>
   </div>
+  <dialog id="executions" aria-labelledby="execution-title">
+    <div class="board-heading">
+      <h2 id="execution-title">Contributing executions</h2>
+      <button class="secondary-action" id="close" type="button">Close</button>
+    </div>
+    <label>Activity within the selected period (UTC) <select id="hour"></select></label>
+    <p id="detail-status" role="status"></p>
+    <div class="scroll"><table id="details"></table></div>
+  </dialog>
 </main>
 <script type="module" th:src="@{/dashboard.js}"></script>
 </body>

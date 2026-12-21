@@ -110,14 +110,22 @@
         <span>Investigations</span>
         <b aria-live="polite" title="Unseen answers">0</b>
       </button>
-      <a class="secondary-action" th:href="@{/r/{id}/dashboard(id=${board.id})}">Dashboard</a>
       <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}"
          th:text="${pendingCount > 0 ? 'Knowledge (' + pendingCount + ')' : 'Knowledge'}">Knowledge</a>
       <a class="secondary-action" th:href="@{/r/{id}/problems(id=${board.id})}">Problems</a>
       <a class="secondary-action" th:href="@{/r/{id}/preparation(id=${board.id})}">AI preparation</a>
       <div class="board-project-actions">
-        <a class="secondary-action" th:href="${intellijUrl}"
-           th:title="|Select the ${testingBranch} branch in IntelliJ after opening the project.|">Open in IntelliJ</a>
+        <a class="secondary-action project-icon" aria-label="Open in IntelliJ" th:href="${intellijUrl}"
+           th:title="|Open in IntelliJ. Select the ${testingBranch} branch in IntelliJ after opening the project.|">
+          <img th:src="@{/intellij-idea.svg}" width="18" height="18" alt="">
+        </a>
+        <a class="secondary-action project-icon" aria-label="Dashboard" title="Dashboard"
+           th:href="@{/r/{id}/dashboard(id=${board.id})}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/>
+          </svg>
+        </a>
         <a class="secondary-action" th:href="@{/r/{id}/settings(id=${board.id})}"
            th:title="${board.gitPath}">Board settings</a>
       </div>

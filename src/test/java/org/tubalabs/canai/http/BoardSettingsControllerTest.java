@@ -493,9 +493,11 @@ class BoardSettingsControllerTest {
     final String toolbar = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(toolbar).containsSubsequence("class=\"board-project-actions\"",
+        "aria-label=\"Open in IntelliJ\"",
         "href=\"jetbrains://open/project?git_url=git%40example.test%3Ateam%2Fboard.git\"",
         "Select the testing branch in IntelliJ after opening the project.",
-        ">Open in IntelliJ</a>", "href=\"/r/team/settings\"", ">Board settings</a>");
+        "src=\"/intellij-idea.svg\"", "aria-label=\"Dashboard\"", "href=\"/r/team/dashboard\"",
+        "href=\"/r/team/settings\"", ">Board settings</a>");
     final MvcResult boardPage = mvc.perform(get(BOARD_SETTINGS))
         .andExpect(content().string(not(containsString("Do not accept work"))))
         .andExpect(status().isOk())
