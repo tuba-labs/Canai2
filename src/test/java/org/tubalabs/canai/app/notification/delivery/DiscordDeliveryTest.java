@@ -1,7 +1,6 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -21,9 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.BlogAnnouncements;
-import org.tubalabs.canai.app.notification.NotificationEvents;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.settings.BotConnections;
 import org.tubalabs.canai.app.notification.settings.Destination;
@@ -31,11 +28,9 @@ import org.tubalabs.canai.app.notification.settings.Destination.Subscriptions;
 import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
-import org.tubalabs.canai.app.report.ReportOutbox;
 import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
-import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
@@ -58,7 +53,7 @@ class DiscordDeliveryTest {
   private final SlackFixture slack = new SlackFixture();
   private NotificationSettings settings;
   private BotConnections bots;
-  private NotificationSchedule schedule;
+  private ManualDispatch schedule;
   private NotificationProblems problems;
   private BlogAnnouncements blog;
   private NotificationQueue queue;
@@ -79,14 +74,11 @@ class DiscordDeliveryTest {
     bots = NotificationFixture.bots(runtime, yaml);
     final DeliveryRepository deliveries = new DeliveryRepository(runtime, yaml);
     problems = new NotificationProblems(deliveries, settings);
-    queue = new NotificationQueue(settings, deliveries);
+    queue = new NotificationQueue(settings, deliveries, ignored -> {});
     blog = new BlogAnnouncements(queue);
-    final NotificationEvents events = new NotificationEvents(blog, mock(ReportOutbox.class),
-        problems);
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
         (url, revision) -> true, new DeliveryAttempt(deliveries));
-    schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
-        events, deliveries, delivery, problems);
+    schedule = new ManualDispatch(deliveries, delivery, problems);
   }
 
   private void publish(int revision, Status before, Status after) throws IOException {

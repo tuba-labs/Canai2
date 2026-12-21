@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -286,8 +287,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     board.yoloEnabled = enabled;
   }
 
-  public void onTestingChange(Consumer<TicketId> listener) {
-    board.testingListener = listener;
+  public void onTestingChange(Predicate<TicketId> capture, Runnable recorded) {
+    board.testingListener = ticket -> {
+      if (capture.test(ticket)) {
+        // Make the new revision visible before an asynchronous publisher can check its cache.
+        board.testingRevision = UUID.randomUUID();
+        recorded.run();
+      }
+    };
   }
 
   public void onWorkflowChange(Consumer<TicketWorkflowChange> listener) {

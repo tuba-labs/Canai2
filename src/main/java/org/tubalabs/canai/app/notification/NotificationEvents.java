@@ -19,8 +19,8 @@ public final class NotificationEvents {
   @EventListener
   void published(ReportPublished event) {
     try {
-      announcements.accept(event);
-      outbox.acknowledge(event);
+      // An older publication may still be waiting for replay after a restart.
+      outbox.drain(event.board(), announcements);
     } catch (final IOException | RuntimeException failure) {
       problems.storage(event.board(), true);
     }

@@ -79,7 +79,7 @@ public final class RestartAdmission {
     return Optional.of(new Permit(() -> background--));
   }
 
-  /** Ticket scans can run throughout preparation. Only the final request drains them. */
+  /** Ticket scans and durable outboxes stay active until the final request drains them. */
   public synchronized Optional<Permit> reconciliation() {
     if (gate != Gate.OPEN && gate != Gate.PREPARING) {
       return Optional.empty();

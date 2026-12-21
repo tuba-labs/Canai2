@@ -254,7 +254,8 @@ class BoardTicketEngineTest {
         .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
     memories = new BoardMemoryManager(boards);
     tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class));
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
+        ignored -> {});
     final PromptCatalog catalog = new PromptCatalog(List.of(
         new PromptDefinition(PromptType.CANCEL, ReplyKind.CANCEL),
         new PromptDefinition(PromptType.REPAIR, ReplyKind.REPAIR),
@@ -2725,7 +2726,7 @@ class BoardTicketEngineTest {
 
     final TicketGitRepoStorage restarted = new BoardTicketManager(boards, memories,
         new IdGenerator(), settings, new TicketDocuments(), mock(ModelPricingService.class),
-        mock(OperationalAlerts.class))
+        mock(OperationalAlerts.class), ignored -> {})
         .forBoard(board);
     final TicketMergeDbo receipt = restarted.merges()
         .find(id, TicketMergeDbo.automaticReworkKey(id)).orElseThrow();
@@ -3203,7 +3204,8 @@ class BoardTicketEngineTest {
 
   private BoardTicketManager newManager() {
     return new BoardTicketManager(boards, memories, new IdGenerator(), settings,
-        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class));
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
+        ignored -> {});
   }
 
   private static TicketDiagnosticDbo diagnostic(TicketGitRepoStorage store, TicketId id) {

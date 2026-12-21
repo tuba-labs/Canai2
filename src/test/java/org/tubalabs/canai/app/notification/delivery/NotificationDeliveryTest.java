@@ -1,7 +1,6 @@
 package org.tubalabs.canai.app.notification.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
 import java.net.URI;
@@ -17,9 +16,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.notification.BlogAnnouncements;
-import org.tubalabs.canai.app.notification.NotificationEvents;
 import org.tubalabs.canai.app.notification.OperationalAlerts;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.delivery.RecordingProvider.Call;
@@ -31,7 +28,6 @@ import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.ReportPublished;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Status;
-import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.HookFailed;
 import org.tubalabs.canai.app.settings.HookProblemDbo;
@@ -58,7 +54,7 @@ class NotificationDeliveryTest {
   private static final Subscriptions ALL = new Subscriptions(true, true, true, true, true, false);
   private final RecordingProvider provider = new RecordingProvider();
   private NotificationSettings settings;
-  private NotificationSchedule schedule;
+  private ManualDispatch schedule;
   private NotificationProblems problems;
   private DeliveryRepository deliveries;
   private BlogAnnouncements listener;
@@ -73,11 +69,10 @@ class NotificationDeliveryTest {
     settings = NotificationFixture.settings(runtime, yaml, provider);
     deliveries = new DeliveryRepository(runtime, yaml);
     problems = new NotificationProblems(deliveries, settings);
-    listener = new BlogAnnouncements(new NotificationQueue(settings, deliveries));
+    listener = new BlogAnnouncements(new NotificationQueue(settings, deliveries, ignored -> {}));
     final NotificationDelivery delivery = new NotificationDelivery(settings, deliveries,
         (url, revision) -> live, new DeliveryAttempt(deliveries));
-    schedule = new NotificationSchedule(new RestartAdmission(), mock(BoardBaseService.class),
-        mock(NotificationEvents.class), deliveries, delivery, problems);
+    schedule = new ManualDispatch(deliveries, delivery, problems);
   }
 
   private void add(String name, Access access) throws IOException {
@@ -269,7 +264,7 @@ class NotificationDeliveryTest {
     add("News", ACCESS);
     final View view = settings.list("").getFirst();
     final UUID id = view.destination().id();
-    new NotificationQueue(settings, deliveries).test("", id, view.revision());
+    new NotificationQueue(settings, deliveries, ignored -> {}).test("", id, view.revision());
     provider.results.add(new Result(NotificationProvider.Status.RETRY, Optional.empty(),
         Optional.of(DeliveryFeedback.LIMIT), 70000));
     provider.results.add(new Result(NotificationProvider.Status.UNAVAILABLE, Optional.empty(),
@@ -312,7 +307,7 @@ class NotificationDeliveryTest {
     final UUID id = UUID.randomUUID();
     settings.save("team", new Destination(id, "Operations", provider.id(), true, privateOnly),
         Optional.empty(), ACCESS, false);
-    final NotificationQueue queue = new NotificationQueue(settings, deliveries);
+    final NotificationQueue queue = new NotificationQueue(settings, deliveries, ignored -> {});
     final OperationalAlerts events = new OperationalAlerts(settings, queue, problems);
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final HookProblems hooks = new HookProblems(runtime,

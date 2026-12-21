@@ -14,9 +14,8 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 public final class ReportOutbox {
   private final BoardBaseService boards;
 
-  public synchronized void acknowledge(ReportPublished event) throws IOException {
-    final BoardBaseDbo board = boards.find(event.board()).orElseThrow();
-    new ReportJournal(boards.boardCheckoutDirectory(board), board).acknowledge(event);
+  public void drain(String board, Sink sink) throws IOException {
+    drain(boards.find(board).orElseThrow(), sink);
   }
 
   public synchronized void drain(BoardBaseDbo board, Sink sink) throws IOException {

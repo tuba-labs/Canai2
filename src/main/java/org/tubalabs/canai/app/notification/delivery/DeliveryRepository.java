@@ -57,13 +57,28 @@ final class DeliveryRepository {
     }
   }
 
-  synchronized void enqueue(DeliveryDbo row) throws IOException {
+  synchronized boolean enqueue(DeliveryDbo row) throws IOException {
     final RepositoryFiles files = new RepositoryFiles(runtime.path());
     final Path file = directory().resolve(row.id() + ".yml");
     if (!files.regular(file)) {
       files.createDirectories(directory());
       save(row);
+      return true;
     }
+    return false;
+  }
+
+  /** The lead was replaced with its body, or another revision can now take its turn. */
+  synchronized boolean hasSuccessor(DeliveryDbo previous) {
+    if (previous.article().isEmpty()) {
+      return false;
+    }
+    final DeliveryDbo current = pending.get(previous.id());
+    if (current != null) {
+      return !previous.message().bodyReply() && current.message().bodyReply();
+    }
+    final Conversation conversation = previous.conversation();
+    return pending.values().stream().anyMatch(row -> row.conversation().equals(conversation));
   }
 
   synchronized void save(DeliveryDbo row) throws IOException {

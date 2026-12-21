@@ -115,7 +115,6 @@ final class TicketBoard implements TicketRecordStore {
   public void testingChanged(TicketId ticket) {
     try {
       testingListener.accept(ticket);
-      testingRevision = UUID.randomUUID();
     } catch (final RuntimeException e) {
       log.warn("Could not record a blog update for {}", ticket, e);
     }

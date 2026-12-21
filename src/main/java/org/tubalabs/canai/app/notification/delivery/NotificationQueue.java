@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.notification.DeliveryReady;
 import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.Destination;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
@@ -20,6 +22,7 @@ import org.tubalabs.canai.integration.notification.Notification.Event;
 public final class NotificationQueue {
   private final NotificationSettings settings;
   private final DeliveryRepository deliveries;
+  private final ApplicationEventPublisher events;
 
   /** One delivery per destination and revision even when several subscriptions match. */
   public void publish(String board, String source, Optional<TicketId> article, int revision,
@@ -61,10 +64,13 @@ public final class NotificationQueue {
 
   private void enqueue(String board, View view, UUID id, Optional<TicketId> article,
       int revision, Notification message) throws IOException {
-    deliveries.enqueue(DeliveryDbo.builder().id(id).board(board)
+    final DeliveryDbo row = DeliveryDbo.builder().id(id).board(board)
         .destination(view.destination().id()).route(view.route()).configuration(view.revision())
         .article(article).revision(revision).message(message).created(System.currentTimeMillis())
         .state(State.PENDING).parent(Optional.empty()).remoteId(Optional.empty())
-        .issue(Optional.empty()).feedback(Optional.empty()).advice(Optional.empty()).build());
+        .issue(Optional.empty()).feedback(Optional.empty()).advice(Optional.empty()).build();
+    if (deliveries.enqueue(row)) {
+      events.publishEvent(new DeliveryReady());
+    }
   }
 }
