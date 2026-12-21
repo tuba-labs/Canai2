@@ -15,7 +15,7 @@ import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 
 class CategoryInstructionsPromptTest extends BoardPromptFixture {
   @Test
-  void combinesSelectedCategoriesOnlyInTheThreeBundledWorkPrompts() throws IOException {
+  void combinesSelectedCategoriesOnlyInTheBundledWorkPrompts() throws IOException {
     final TicketId id = create().id();
     final PromptInput.Saved input = new PromptInput.Saved(id);
     for (final String category : List.of("UI", "Accessibility", "Empty", "Unselected")) {
@@ -29,7 +29,7 @@ class CategoryInstructionsPromptTest extends BoardPromptFixture {
       store.categories().add(id, name, "Editor");
     }
     final List<PromptType> guided = List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
-        PromptType.IMPLEMENTATION_RESUME);
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION);
     for (final PromptType type : catalog.types()) {
       assertThat(catalog.bundled(type).variables().contains("categoryInstructions"))
           .as(type.name()).isEqualTo(guided.contains(type));

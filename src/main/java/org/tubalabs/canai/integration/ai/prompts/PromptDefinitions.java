@@ -78,6 +78,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition microImplementationPrompt() {
+    return new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION);
+  }
+
+  @Bean
   PromptDefinition implementationPrompt() {
     return new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION);
   }

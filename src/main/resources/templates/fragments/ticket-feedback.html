@@ -296,7 +296,7 @@
         th:action="@{/r/{id}/tickets/{key}/goals/first(id=${board.id},key=${editorTicket.id.value})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="responseVersion" th:value="${iteration}">
-    <label for="first-goal" th:text="${editorTicket.type.name() != 'IMPLEMENTATION'
+    <label for="first-goal" th:text="${!editorTicket.type.implementation()
         ? 'Add a goal to verify before acceptance' : 'Add a goal to verify before release'}"></label>
     <div class="ticket-goal-input">
       <textarea name="goal" id="first-goal" rows="2" required
@@ -310,7 +310,7 @@
   <th:block th:if="${testing && editorTicket.maintenance.isPresent()}">
     <div th:replace="~{fragments/maintenance :: acceptance}"></div>
   </th:block>
-  <div class="release-readiness" th:if="${testing && failedTest == true && editorTicket.type.name() == 'IMPLEMENTATION'}">
+  <div class="release-readiness" th:if="${testing && failedTest == true && editorTicket.type.implementation()}">
     <p><strong>Manual testing failed.</strong> Send the feedback to Codex for another iteration
       or undo this ticket’s changes on the testing branch.</p>
     <div class="ticket-feedback-actions">

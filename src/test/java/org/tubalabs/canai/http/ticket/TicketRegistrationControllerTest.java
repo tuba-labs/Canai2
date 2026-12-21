@@ -243,6 +243,50 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void microEditorRetainsItsTypeAndExposesBrowserEvidence(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("micro", "Interface", true);
+    final BoardBaseDbo board = boards.find("micro").orElseThrow();
+    final String path = "/r/micro/tickets";
+    final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Micro implementation"))).andReturn();
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+            .param("ticketType", "MICRO_IMPLEMENTATION").param("branchSuffix", "save")
+            .param("goals", "Check focus").param("title", "Change Save button colour"))
+        .andExpect(redirectedUrl("/r/micro/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.MICRO_IMPLEMENTATION);
+    assertThat(ticket.skipDesign()).isTrue();
+    assertThat(ticket.branchName()).endsWith("_save");
+    final String detail = path + "/" + id;
+    final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
+    assertThat(editor.getResponse().getContentAsString())
+        .containsPattern("option value=\"MICRO_IMPLEMENTATION\"[^>]*selected");
+    mvc.perform(edit(post(detail + "/edit"), editor, ticket.version())
+        .param("ticketType", "MICRO_IMPLEMENTATION").param("goals", "Check focus"))
+        .andExpect(redirectedUrl(detail));
+    final TicketDbo edited = store.tickets().find(id).orElseThrow();
+    assertThat(edited.skipDesign()).isTrue();
+    final TicketDbo running = store.tickets().saveTicket(edited.toBuilder()
+        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
+            TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION)).build());
+    final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.MICRO_IMPLEMENTATION,
+        running.suggestedImplementationEngine(), "Fixture", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, """
+        {"outcome":"cosmetic","summary":"Updated Save button.","reviewedFiles":["button.css"],
+         "browserVerification":"Chrome showed blue on focus. Clicking Save saved the form."}
+        """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
+        .ticketSubState(Optional.empty()).build());
+    mvc.perform(get("/r/micro/")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Micro implementation")));
+    mvc.perform(get(detail)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Chrome showed blue on focus.")));
+  }
+
+  @Test
   void maintenanceEditorPreservesScopeAndShowsApprovalActions(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired MaintenanceOperations operations, @TempDir Path local) throws Exception {

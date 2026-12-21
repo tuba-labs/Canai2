@@ -48,6 +48,20 @@ class PromptContractsTest {
   }
 
   @Test
+  void microRequiresBrowserEvidenceAndReviewedFiles() {
+    final ResponseContract micro = contract(ReplyKind.MICRO_IMPLEMENTATION);
+    final String valid = """
+        {"outcome":"cosmetic","summary":"New icon.","reviewedFiles":["icon.svg"],
+         "browserVerification":"Chrome showed the star. Keyboard activation worked."}
+        """;
+    assertThat(micro.validate(valid)).isInstanceOf(PromptReply.MicroImplementation.class);
+    rejects(micro, valid.replace("[\"icon.svg\"]", "[]"),
+        valid.replace("Chrome showed the star. Keyboard activation worked.", " "),
+        valid.replace("cosmetic", "implemented"), valid.replace("}", ",\"lessons\":[]}"));
+    rejects(contract(ReplyKind.IMPLEMENTATION), valid);
+  }
+
+  @Test
   void requiresExplicitDistinctEarlierNumbersForEveryProposal() throws IOException {
     final ReplyKind kind = ReplyKind.INVESTIGATION_TO_TICKETS;
     final ResponseContract contract = contracts.forRequest(kind,

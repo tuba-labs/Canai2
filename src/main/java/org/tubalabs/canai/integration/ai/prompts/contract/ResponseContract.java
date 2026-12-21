@@ -83,6 +83,8 @@ public final class ResponseContract {
         case MAINTENANCE_EXECUTE -> PromptReply.MaintenanceExecution.class;
         case MAINTENANCE_VERIFY -> PromptReply.MaintenanceVerification.class;
         case DESIGN -> PromptReply.Design.class;
+        case MICRO_IMPLEMENTATION -> outcome.equals("escalate")
+            ? PromptReply.Escalation.class : PromptReply.MicroImplementation.class;
         case IMPLEMENTATION -> PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
         case CANCEL -> PromptReply.Cancellation.class;

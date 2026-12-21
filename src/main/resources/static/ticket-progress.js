@@ -1,6 +1,7 @@
 const labels = {
   REPAIR: "Repairing",
   DESIGN: "Designing",
+  MICRO_IMPLEMENTATION: "Micro implementation",
   IMPLEMENTATION: "Implementing",
   IMPLEMENTATION_RESUME: "Implementing",
   MERGE: "Merging",

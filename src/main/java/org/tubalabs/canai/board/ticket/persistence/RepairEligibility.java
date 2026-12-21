@@ -5,7 +5,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
-import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
@@ -25,7 +24,7 @@ record RepairEligibility(TicketGitRepoStorage store) {
 
   Optional<Operation> operation(TicketMetadata ticket, UUID exchange) {
     final TicketSubState step = ticket.ticketSubState().orElse(null);
-    if (ticket.status() != TicketStatus.RUNNING || ticket.type() != TicketType.IMPLEMENTATION
+    if (ticket.status() != TicketStatus.RUNNING || !ticket.type().implementation()
         || ticket.ready() || ticket.releaseCandidate().isPresent()
         || store.workBlocker(ticket.id()).filter(item -> item.kind() == Kind.EXECUTION_ERROR
             && item.reference().equals(exchange)).isEmpty()

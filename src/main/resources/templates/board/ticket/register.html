@@ -364,7 +364,8 @@
              th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">
       <summary>Technicals</summary>
       <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
-      <div class="settings-row" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}"
+      <div class="settings-row" data-implementation-only
+           th:hidden="${form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'MICRO_IMPLEMENTATION'}"
            th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
@@ -406,7 +407,7 @@
             <input type="checkbox" name="ready" value="true" th:checked="${form.ready == 'true'}">
             Mark ready
           </label>
-          <label class="settings-toggle" data-implementation-only th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
+          <label class="settings-toggle" data-implementation-only data-skip-design th:hidden="${form.ticketType != 'IMPLEMENTATION'}">
             <input type="checkbox" name="skipDesign" value="true"
                    th:checked="${form.skipDesign == 'true'}">
             Skip design

@@ -69,7 +69,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
         if (board.locations.occupied(id) || board.writes().unfinished(id)) {
           return Optional.empty();
         }
-        if (draft.yolo() && !board.yoloEnabled.get()) {
+        if (draft.type() == TicketType.YOLO && !board.yoloEnabled.get()) {
           throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
         }
         final TicketDbo ticket = draft.allocate(id, now);

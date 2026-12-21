@@ -9,7 +9,7 @@ descriptions:
   ticket.id: The full ticket ID. A new draft uses its proposed ID.
   ticket.title: The ticket title.
   ticket.description: The ticket description, including its Markdown and line breaks.
-  ticket.type: The ticket type. Either IMPLEMENTATION or RELEASE_CANDIDATE.
+  ticket.type: The ticket type. IMPLEMENTATION, MICRO_IMPLEMENTATION, MAINTENANCE, YOLO or RELEASE_CANDIDATE.
   ticket.releaseCandidate: The saved release inputs and their source branch. Implementation tickets yield null.
   ticket.releaseCandidate.commitId: The testing commit preview in a draft, refreshed and pinned when Start release is pressed. Implementation tickets yield null.
   ticket.releaseCandidate.sourceBranch: The testing branch saved with the release ticket. Implementation tickets yield null.

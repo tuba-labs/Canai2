@@ -120,7 +120,7 @@ class TicketDetailPage {
           && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
     }
     if (ticket.status() == TicketStatus.TEST) {
-      if (ticket.type() == TicketType.IMPLEMENTATION) {
+      if (ticket.type().implementation()) {
         reviews.ticketReviews(view, board, key);
       }
       view.addObject("failedTest", snapshot.feedback() != null

@@ -57,6 +57,31 @@ class GitMergeIT {
   }
 
   @Test
+  void microPublishesTheReviewedTreeOnceAndRecoversAfterPublication() throws IOException {
+    final GitTicketWorkspace tickets = new GitTicketCli();
+    final Checkout checkout = tickets.open(board, root.resolve("ticket"), "canai/micro",
+        refs.target(), true);
+    Files.writeString(checkout.directory().resolve("save button.css"), "button { color: blue; }");
+    Files.writeString(checkout.directory().resolve("icon.svg"), "<svg/>");
+    final String source = tickets.publish(board, checkout, "Colour and icon");
+    assertThat(tickets.changedFiles(board, checkout.base(), source))
+        .containsExactlyInAnyOrder("icon.svg", "save button.css");
+    final MergeRefs micro = new MergeRefs(checkout.branch(), source, "test", checkout.base(),
+        Optional.empty());
+    merges.open(board, workspace, micro);
+    assertThat(merges.hasConflicts(workspace)).isFalse();
+    final String verified = merges.verify(board, workspace, micro, List.of());
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(checkout.base());
+    merges.publish(board, remote, micro, verified);
+    merges.open(board, workspace, micro);
+    assertThat(merges.verify(board, workspace, micro, List.of())).isEqualTo(verified);
+    merges.publish(board, remote, micro, verified);
+    assertThat(git(server, "rev-parse", "test")).isEqualTo(verified);
+    assertThat(git(server, "show", "test:icon.svg")).isEqualTo("<svg/>");
+    assertThat(git(server, "rev-parse", "main")).isEqualTo(checkout.base());
+  }
+
+  @Test
   void preparesMissingMergeOnceWithoutPublishingOrReplacingExistingWork() throws IOException {
     merges.repairCheckout(board, workspace, refs);
     assertThat(git(workspace, "rev-parse", "HEAD")).isEqualTo(refs.target());
@@ -507,6 +532,7 @@ class GitMergeIT {
     final MergeRefs conflict = new MergeRefs(refs.sourceBranch(), refs.source(), "test",
         merges.fetch(board, remote, "test"), Optional.empty());
     merges.open(board, workspace, conflict);
+    assertThat(merges.hasConflicts(workspace)).isTrue();
     Files.writeString(workspace.resolve("feature.txt"), "combined\n");
     final String verified = merges.verify(board, workspace, conflict, List.of());
     merges.publish(board, remote, conflict, verified);
