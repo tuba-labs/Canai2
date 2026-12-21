@@ -1,5 +1,6 @@
 package org.tubalabs.canai.http.ticket;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.http.FormToken;
+import org.tubalabs.canai.http.YoloAccess;
 
 @Controller
 @RequiredArgsConstructor
@@ -37,12 +39,14 @@ class TodoActionController {
   private final StartupChecks startup;
   private final TicketActionManager actions;
   private final BoardTicketDeletion deletion;
+  private final YoloAccess access;
 
   @PostMapping("/r/{id}/tickets/todo-actions")
   String apply(@PathVariable String id, @RequestParam Action action,
       @RequestParam(required = false) List<String> selected,
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
-      HttpSession session, RedirectAttributes redirect) throws IOException {
+      HttpServletRequest request, HttpSession session, RedirectAttributes redirect)
+      throws IOException {
     FormToken.require(session, token, "Reload the board before changing tickets.");
     if (!startup.ready()) {
       return "redirect:/setup";
@@ -54,6 +58,9 @@ class TodoActionController {
     }
     final List<TodoSelection> checks = TodoSelection.parse(selected);
     final TicketGitRepoStorage store = tickets.forBoard(board);
+    if (checks.stream().anyMatch(check -> store.isYolo(check.id()))) {
+      access.require(request, board);
+    }
     final List<String> issues = new ArrayList<>();
     for (final TodoSelection check : checks) {
       try {

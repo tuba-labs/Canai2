@@ -354,6 +354,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return board.readAt(id, board::metadata);
   }
 
+  /** Protect both displayed and live private records without waiting on a Git checkpoint. */
+  public boolean isYolo(TicketId id) {
+    final Path directory = board.files().privateTickets().resolve(id.value());
+    final PublishedTickets published = board.view == null ? board.cache.view() : board.view;
+    final CachedTicket ticket = published.get(id);
+    if (ticket != null && directory.equals(ticket.directory())) {
+      return true;
+    }
+    return board.view == null && board.problems.read(directory,
+        () -> board.files().occupied(directory));
+  }
+
   public String description(TicketId id) {
     return board.readAt(id, core::description);
   }
