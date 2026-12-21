@@ -1,0 +1,2 @@
+Hovered a running progress bar in Chrome and checked its native title. Ran controlled-time board progress tests.
+Observed: The title included 65%, the current ticket-claim status, start, elapsed time, estimated total and completion. Early estimates stayed suppressed through 1%.

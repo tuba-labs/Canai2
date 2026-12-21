@@ -1,0 +1,2 @@
+Followed View permissions and the return link for Implementation resume in both prompt editors.
+Observed: The editor summarized workspace write, review and publication. Both round trips preserved the activity and original scope.

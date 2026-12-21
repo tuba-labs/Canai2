@@ -1,0 +1,1 @@
+Whipping an eligible ticket immediately displays its latest humorous reaction in a temporary speech bubble anchored to the correct card, without waiting for another board refresh.

@@ -1,0 +1,2 @@
+Rendered design and implementation prompts with Show whip off, including overridden AI verification templates.
+Observed: Factual progress instructions remained. Reaction instructions and examples disappeared. Final response schemas stayed identical.

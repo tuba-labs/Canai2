@@ -1,0 +1,2 @@
+Checked browser requests, fixture settings and prompt files, missing baselines, private sentinels and managed authorization tests.
+Observed: No browser writes occurred. The saved policy and override stayed unchanged, no baseline appeared and permission pages omitted private repository values, runtime paths, override text and form tokens.

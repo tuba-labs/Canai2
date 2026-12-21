@@ -1,0 +1,2 @@
+Checked all write activities and resumes in Chrome against request operations and Codex CLI tests.
+Observed: All seven showed workspace write and automatic review. Only Implementation and its resume showed the added writable report directory.

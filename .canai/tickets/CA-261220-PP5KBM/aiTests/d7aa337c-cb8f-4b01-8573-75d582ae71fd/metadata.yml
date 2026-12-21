@@ -1,0 +1,8 @@
+ticketId: "CA-261220-PP5KBM"
+id: "d7aa337c-cb8f-4b01-8573-75d582ae71fd"
+goalId: "0d1713f3-0d1b-4de6-a541-02b23a12685a"
+implementation:
+  exchange: "d7cef663-68b4-42a9-b305-f3602da27122"
+  source: "4a019c8c0b1501b304be61b317313523376e2e5c"
+created: "2026-12-21T11:51:45.265211Z"
+verdict: "PASSED"

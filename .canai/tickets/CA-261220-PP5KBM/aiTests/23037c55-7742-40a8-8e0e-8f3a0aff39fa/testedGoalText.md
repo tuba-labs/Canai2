@@ -1,0 +1,1 @@
+Board polling preserves the correct reaction and availability for each active ticket. Completing, cancelling or retrying an attempt prevents its old reaction from appearing on a subsequent attempt.

@@ -1,0 +1,2 @@
+Opened all three Maintenance activities and Dreaming in Chrome. Followed the local Dreaming settings link.
+Observed: Read-only agent work appeared separately from Canai’s single-use approved maintenance operation and eligible Dreaming changes. Product knowledge removal and category merges required human approval.

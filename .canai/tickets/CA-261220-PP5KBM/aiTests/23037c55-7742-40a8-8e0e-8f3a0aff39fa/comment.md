@@ -1,0 +1,2 @@
+Tested unchanged, reused and replaced cards in Chrome, plus managed completion, cancellation, handover and overlapping attempts in Java.
+Observed: Reveals stayed associated with their ticket and run across polls. Terminal snapshots had no live activity. Prior attempts could neither supply a retry reaction nor remove the new attempt.

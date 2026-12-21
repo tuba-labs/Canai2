@@ -1,0 +1,2 @@
+Checked every permission row in both scopes for a value, explanation and enforcement label. Expanded the legend.
+Observed: Every row had explanatory text and one of Sandbox, Canai, Automatic review or Instruction only. The legend defined all four.

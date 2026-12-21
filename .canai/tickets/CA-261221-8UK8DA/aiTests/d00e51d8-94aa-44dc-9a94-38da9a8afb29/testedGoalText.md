@@ -1,0 +1,1 @@
+The prompt editor displays a concise permission summary and opens the matching permissions activity without changing the current app or board scope.

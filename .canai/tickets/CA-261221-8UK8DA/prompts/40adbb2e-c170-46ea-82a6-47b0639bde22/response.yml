@@ -1,0 +1,20 @@
+ticketId: "CA-261221-8UK8DA"
+id: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+successfullyCalled: true
+timestamp: "2026-12-21T12:42:31.3101566Z"
+tokenUse:
+  inputTokens: 28039932
+  cachedInputTokens: 27813317
+  outputTokens: 39174
+sessionId: "01a29878-eb75-71f2-af33-7b40fb98d92f"
+timing:
+  elapsedMs: 2560375
+  testMs: 1344923
+  commandMs: 98690
+  modelMs: 979231
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "14.50520680"

@@ -1,0 +1,14 @@
+entryId: "6c7982c9-0cba-3191-839d-aaf1b28fdfa1"
+summary: "Avoid prompt review APIs in read-only settings previews."
+content: "PromptTemplates.updates() and review() can write a bundled baseline when\
+  \ inspecting a legacy override. For a strictly observational view, enumerate PromptCatalog.types()\
+  \ and resolve execution settings without opening the template review service. Test\
+  \ with an existing override lacking its baseline, then verify that viewing the page\
+  \ leaves both the override and missing baseline unchanged."
+categories:
+- "prompts"
+origin:
+  ticketId: "CA-261221-8UK8DA"
+  exchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+  source: "c51df2a828b2b1fa06cc1ba7bdcbc07db9bb684e"
+revision: "40adbb2e-c170-46ea-82a6-47b0639bde22"

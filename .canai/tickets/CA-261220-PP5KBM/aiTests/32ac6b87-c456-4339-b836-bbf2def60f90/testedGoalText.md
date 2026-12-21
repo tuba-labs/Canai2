@@ -1,0 +1,1 @@
+Clicking the whip icon activates a whip cursor, and the user can cancel whip mode without affecting the ticket.

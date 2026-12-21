@@ -1,0 +1,1 @@
+Make dreaming its own tab in board settings. Add buttons to run it now. Run it through the ticket system as a custom dreaming type with prompts available via prompt templates.

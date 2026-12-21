@@ -1,0 +1,10 @@
+ticketId: "CA-261221-8UK8DA"
+id: "d601b40b-3407-49ea-86af-872ba96d924f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+interval:
+  startMs: 400143
+  endMs: 738754
+  activity: "CODING"
+  source: "REPORTED"

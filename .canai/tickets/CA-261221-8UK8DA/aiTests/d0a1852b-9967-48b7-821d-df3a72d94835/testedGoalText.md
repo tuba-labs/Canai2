@@ -1,0 +1,1 @@
+Resource lease explanations distinguish Canai's enforcement of lease allocation from the agent's responsibility to request a lease before intensive operations.

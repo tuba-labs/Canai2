@@ -1,0 +1,10 @@
+ticketId: "CA-261220-PP5KBM"
+id: "d01ce831-1490-47c6-9bff-978e6d83e6ce"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "d7cef663-68b4-42a9-b305-f3602da27122"
+interval:
+  startMs: 1266054
+  endMs: 1272805
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

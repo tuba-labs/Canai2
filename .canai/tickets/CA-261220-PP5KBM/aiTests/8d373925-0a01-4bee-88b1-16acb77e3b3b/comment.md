@@ -1,0 +1,2 @@
+Monitored browser requests around reveals and checked mock harness calls, ticket records and prompt history in Java.
+Observed: A muted reveal issued no request. Sound playback used static audio only. No write, steering, extra invocation, cancellation or feedback record resulted.

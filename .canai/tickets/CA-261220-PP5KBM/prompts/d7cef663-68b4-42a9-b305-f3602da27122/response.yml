@@ -1,0 +1,20 @@
+ticketId: "CA-261220-PP5KBM"
+id: "d7cef663-68b4-42a9-b305-f3602da27122"
+successfullyCalled: true
+timestamp: "2026-12-21T12:22:14.1034722Z"
+tokenUse:
+  inputTokens: 23405889
+  cachedInputTokens: 23181992
+  outputTokens: 40220
+sessionId: "01a29871-837b-7900-bd70-e6fc1b1d7204"
+timing:
+  elapsedMs: 1828550
+  testMs: 463317
+  commandMs: 121610
+  modelMs: 1128631
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "12.67277280"

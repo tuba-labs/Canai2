@@ -1,0 +1,15 @@
+ticketId: "CA-261221-8UK8DA"
+id: "eb949283-7d7f-308e-bb54-5fbb810cbb05"
+source: "c51df2a828b2b1fa06cc1ba7bdcbc07db9bb684e"
+inputs:
+  sourceBranch: "canai/CA-261221-8UK8DA"
+  source: "c51df2a828b2b1fa06cc1ba7bdcbc07db9bb684e"
+  targetBranch: "test"
+  target: "a438312dea5e3b35e5d655af7d0cb03ae518a775"
+verified: "ace29f7eb422cf22792ea751f9f068843a9290cd"
+knowledgeExchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+reportExchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+implementation:
+  exchange: "40adbb2e-c170-46ea-82a6-47b0639bde22"
+  source: "c51df2a828b2b1fa06cc1ba7bdcbc07db9bb684e"
+publicationIteration: 1

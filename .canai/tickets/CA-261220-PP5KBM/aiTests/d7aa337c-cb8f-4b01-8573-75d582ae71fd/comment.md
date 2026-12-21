@@ -1,0 +1,2 @@
+Rendered board prompts across registered types, including design, implementation, resumed work and AI goal verification.
+Observed: Ticket progress requested percentage, activity, factual status and a short medieval servant complaint about the same work in one update at the existing frequency.

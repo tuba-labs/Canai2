@@ -1,0 +1,2 @@
+Repeated clicks during and after a bubble, reused the card in a poll, then supplied another report at the same percentage.
+Observed: Repeat clicks displayed the requested warning quoting the previous answer. Only the new report allowed a fresh reaction. Both supplied sounds played when enabled and mute suppressed playback.

@@ -1,0 +1,2 @@
+Checked both lease rows on every eligible activity and followed the maximum leases link in Chrome.
+Observed: Canai limits and queues grants. Instruction only covers requesting, waiting and releasing. The link opened the scheduling control.
