@@ -41,8 +41,9 @@ class CategoryInstructionsController {
       final List<CategoryInstructionsDbo> entries =
           catalog.categoryInstructions(catalog.listCategories());
       view.addObject("categories", entries);
+      final String name = catalog.aliases().canonical(category);
       final Optional<CategoryInstructionsDbo> selected = entries.stream()
-          .filter(entry -> category.isEmpty() || entry.category().equals(category)).findFirst();
+          .filter(entry -> category.isEmpty() || entry.category().equals(name)).findFirst();
       if (!category.isEmpty() && selected.isEmpty()) {
         return KnowledgePage.error(view, HttpStatus.NOT_FOUND, "Category unavailable.");
       }

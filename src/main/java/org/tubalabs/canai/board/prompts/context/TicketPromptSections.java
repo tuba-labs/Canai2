@@ -80,9 +80,10 @@ final class TicketPromptSections {
 
   private List<String> categories() {
     if (selected == null) {
-      selected = draft == null ? store.categories().list(id).stream()
+      final List<String> names = draft == null ? store.categories().list(id).stream()
           .map(TicketMemoryCategoryDbo::categoryId).sorted().toList()
-          : draft.categories().stream().sorted().toList();
+          : draft.categories();
+      selected = memories.get().aliases().selection(names).stream().sorted().toList();
     }
     return selected;
   }

@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -43,7 +44,7 @@ class TicketRegistrationPage {
   }
 
   Choices choices(BoardBaseDbo board) {
-    return new Choices(defaults(board), categories(board));
+    return new Choices(defaults(board), categories(board), memories.aliases(board));
   }
 
   ModelAndView existing(BoardBaseDbo board, HttpSession session, TicketDbo ticket,
@@ -52,7 +53,7 @@ class TicketRegistrationPage {
         .map(TicketMemoryCategoryDbo::categoryId).toList();
     return render(board, session, TicketRegistrationForm.from(ticket, selected,
         children.dependsOn()),
-        new Choices(defaults(board), memories.displayCategories(board))
+        new Choices(defaults(board), memories.displayCategories(board), memories.aliases(board))
             .withCategories(selected), HttpStatus.OK, ticket.metadata(), store)
         .addObject("editorTicket", ticket)
         .addObject("editorVersion", ticket.version())
@@ -110,10 +111,12 @@ class TicketRegistrationPage {
     }
   }
 
-  record Choices(Optional<BoardSettingsDbo> defaults, Optional<List<String>> categories) {
+  record Choices(Optional<BoardSettingsDbo> defaults, Optional<List<String>> categories,
+                 CategoryAliases aliases) {
     Choices withCategories(List<String> previous) {
       return new Choices(defaults, categories.map(available ->
-          Stream.concat(available.stream(), previous.stream()).distinct().sorted().toList()));
+          Stream.concat(available.stream(), previous.stream()).distinct().sorted().toList()),
+          aliases);
     }
 
     Optional<EngineChoice> design() {

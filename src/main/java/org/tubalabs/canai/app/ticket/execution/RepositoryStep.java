@@ -7,6 +7,10 @@ import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.Origin;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo.TicketDiagnosticDboBuilder;
 import org.tubalabs.canai.integration.git.GitCommandException;
 import org.tubalabs.canai.integration.git.GitOperationException;
+import org.tubalabs.canai.integration.git.GitRemoteException;
+import org.tubalabs.canai.integration.git.GitRemoteProblem;
+import org.tubalabs.canai.integration.github.GitHubAppException;
+import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
 
 @RequiredArgsConstructor
 enum RepositoryStep {
@@ -43,7 +47,27 @@ enum RepositoryStep {
     } else if (error instanceof GitCommandException command) {
       evidence.operation(command.action()).observed("Git exited with status " + command.exit());
     }
-    return evidence.build();
+    if (error instanceof GitHubAppException && this == PUBLICATION_FAILED) {
+      evidence.operation("Authorize publication").uncertainty("No push attempted.");
+    }
+    final Optional<GitRemoteProblem> problem = remoteProblem(error);
+    problem.ifPresent(value -> evidence.observed(value.problem() + " " + value.advice()));
+    return evidence.remoteProblem(problem).build();
+  }
+
+  private static Optional<GitRemoteProblem> remoteProblem(RuntimeException error) {
+    if (error instanceof GitHubRepositoryAccessException denied) {
+      return Optional.of(switch (denied.reason()) {
+        case WORKFLOWS -> GitRemoteProblem.WORKFLOWS;
+        case ACCESS -> GitRemoteProblem.ACCESS;
+        case AUTHENTICATION -> GitRemoteProblem.AUTHENTICATION;
+      });
+    }
+    if (error instanceof GitOperationException git
+        && git.getCause() instanceof GitRemoteException remote) {
+      return remote.problem();
+    }
+    return error instanceof GitRemoteException remote ? remote.problem() : Optional.empty();
   }
 
   private void describePublication(TicketDiagnosticDboBuilder evidence, GitOperationException git) {
@@ -55,6 +79,11 @@ enum RepositoryStep {
       case PUBLICATION_UNCONFIRMED -> evidence.operation("Confirm publication")
           .completed("Result verified. Push reported success.")
           .uncertainty("The push may have taken effect. Remote state unconfirmed.");
+      case CHECKPOINT_CHANGED_AFTER_PUSH -> evidence.operation("Record manual testing")
+          .completed("Remote publication confirmed.")
+          .uncertainty("Manual testing has not started.");
+      case PRIOR_PUBLICATION_UNCONFIRMED -> evidence.operation("Confirm previous publication")
+          .uncertainty("No push attempted. Remote state unconfirmed.");
       case TRACKING_UPDATE_FAILED -> evidence.operation("Update local tracking ref")
           .completed("Remote publication confirmed.")
           .uncertainty("Local tracking ref may be stale.");

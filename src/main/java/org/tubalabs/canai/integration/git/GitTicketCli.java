@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -193,6 +194,13 @@ final class GitTicketCli implements GitTicketWorkspace {
   public void refresh(Path board, Path directory, String branch, Refresh request,
       Runnable restart) {
     new GitTicketRefresh(board, directory, branch).refresh(request, restart);
+  }
+
+  @Override
+  public List<String> changedFiles(Path board, String base, String source) {
+    final String changes = LocalGitCommand.exact(board, "diff", "--name-only", "--no-renames",
+        "-z", base, source, "--");
+    return changes.isEmpty() ? List.of() : Arrays.asList(changes.split("\0"));
   }
 
   @Override

@@ -23,7 +23,8 @@ enum DiagnosticStep {
       "The ticket is saved. Any work in the checkout still needs verification."),
   MERGE("Canai verifies the merge of the ticket branch into testing before publishing it"
       + " for manual testing. A push must leave newer testing changes intact.",
-      "prepare another merge against the latest testing branch.",
+      "check testing. Canai can publish a valid saved merge without another AI call "
+          + "or prepare another merge against the latest testing branch.",
       "The implementation is preserved on the ticket branch. The merge is unverified."),
   REVERT("Canai verifies a change that undoes the ticket's tested commits on the testing branch.",
       "prepare the revert again against the latest testing branch.",
@@ -47,7 +48,7 @@ enum DiagnosticStep {
       case "YOLO_PLAN", "YOLO_EXECUTE" -> YOLO;
       case "MAINTENANCE_PLAN", "MAINTENANCE_EXECUTE", "MAINTENANCE_VERIFY" -> MAINTENANCE;
       case "DESIGNING" -> DESIGN;
-      case "IMPLEMENTING" -> IMPLEMENTATION;
+      case "MICRO_IMPLEMENTATION", "IMPLEMENTING" -> IMPLEMENTATION;
       case "MERGING" -> MERGE;
       case "REVERTING" -> REVERT;
       case "CANCELING" -> CLEANUP;

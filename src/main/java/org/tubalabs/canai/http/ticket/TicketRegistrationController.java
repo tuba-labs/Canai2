@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -46,6 +47,9 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Children;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
+import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -94,7 +98,7 @@ class TicketRegistrationController {
       @ModelAttribute("source") TicketSuggestionSource source,
       @RequestParam Optional<Boolean> ready, @RequestParam Optional<Boolean> skipDesign,
       Model model,
-      @RequestParam(name = "cleanupFor", required = false) String cleanupFor, HttpSession session)
+      @RequestParam(required = false) String recovery, HttpSession session)
       throws IOException {
     if (!startup.ready()) {
       return new ModelAndView("redirect:/setup");
@@ -104,21 +108,30 @@ class TicketRegistrationController {
       return suggestions.open(board, source, ready, skipDesign, model, session);
     }
     final Choices choices = page.choices(board);
-    final TicketRegistrationForm form = cleanupFor == null
-        ? TicketRegistrationForm.empty(choices)
-        : cleanupDraft(board, cleanupFor, choices);
-    return page.render(board, session, form, choices, HttpStatus.OK);
+    if (recovery == null) {
+      return page.render(board, session, TicketRegistrationForm.empty(choices), choices,
+          HttpStatus.OK);
+    }
+    final RecoveryDraft draft = recoveryDraft(board, recovery);
+    return page.render(board, session, TicketRegistrationForm.recovery(draft, choices),
+        choices, HttpStatus.OK).addObject("recoveryDraft", draft)
+        .addObject("goalRows", draft.goals().stream()
+            .map(text -> new TicketGoalEdit(Optional.empty(), text)).toList());
   }
 
-  private TicketRegistrationForm cleanupDraft(BoardBaseDbo board, String source, Choices choices)
-      throws IOException {
-    final TicketGitRepoStorage store = tickets.forBoard(board);
-    final TicketId key = TicketController.parseTicketId(source);
-    final TicketDbo ticket = store.tickets().find(key).filter(candidate ->
-        TicketInvalidReplyView.find(store, candidate, store.history().transitions(key))
-            .filter(TicketInvalidReplyView::merging).isPresent())
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown merge failure"));
-    return TicketRegistrationForm.mergeCleanup(ticket, choices);
+  private RecoveryDraft recoveryDraft(BoardBaseDbo board, String reference) throws IOException {
+    try {
+      return RecoveryDraft.open(tickets.forBoard(board), RecoveryRequest.parse(reference));
+    } catch (final IllegalArgumentException | NoSuchElementException error) {
+      throw new TicketOptimisticLockingException("Invalid recovery request.", error);
+    }
+  }
+
+  @ExceptionHandler(TicketOptimisticLockingException.class)
+  ModelAndView staleRecovery() {
+    return new ModelAndView("fragments/tickets :: actionError", HttpStatus.CONFLICT)
+        .addObject("ticketActionError", "The failure or recovery changed. Reopen the original"
+            + " ticket to review its current recovery link.");
   }
 
   @PostMapping({"", "/{ticketId}/edit"})
@@ -130,6 +143,7 @@ class TicketRegistrationController {
       @ModelAttribute("source") TicketSuggestionSource source,
       @RequestParam(name = "attachments", required = false) List<MultipartFile> attachments,
       @RequestParam(name = "registerAnother", defaultValue = "false") boolean registerAnother,
+      @RequestParam(required = false) String recovery,
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
       @RequestParam(name = "version", defaultValue = "0") long version,
       @RequestParam(name = "childrenRevision", defaultValue = "") String childrenRevision,
@@ -141,6 +155,17 @@ class TicketRegistrationController {
     }
     final BoardBaseDbo board = findBoard(id);
     final TicketId key = ticketId == null ? null : TicketController.parseTicketId(ticketId);
+    final Optional<RecoveryRequest> requestFor;
+    if (recovery != null) {
+      if (key != null || source.present()) {
+        return staleRecovery();
+      }
+      final RecoveryDraft reviewed = recoveryDraft(board, recovery);
+      model.addAttribute("recoveryDraft", reviewed);
+      requestFor = Optional.of(reviewed.request());
+    } else {
+      requestFor = Optional.empty();
+    }
     final TicketGitRepoStorage editing = key == null ? null : tickets.forBoard(board);
     final Children saved;
     final String savedBranchSuffix;
@@ -199,7 +224,7 @@ class TicketRegistrationController {
     model.addAttribute("reselectAttachments", !children.uploads().isEmpty());
     model.addAttribute("draftAttachments", children.uploads());
     if ("YOLO".equals(form.ticketType()) && editing == null
-        && (!page.yoloEnabled(board) || suggestion.isPresent())) {
+        && (!page.yoloEnabled(board) || suggestion.isPresent() || requestFor.isPresent())) {
       binding.rejectValue("ticketType", "disabled");
     }
     final Optional<TicketDraft> draft = form.draft(binding, harnesses, choices.design(),
@@ -241,15 +266,18 @@ class TicketRegistrationController {
         // Keep the same lock order as promotion through the suggestion editor.
         synchronized (store.dependencies()) {
           registered = pending.register(attempts -> store.register(fields, form.categoryIds(),
-              children.goalTexts(), children.uploads(), userId, attempts, Optional.empty(), links)
-              .id());
+              children.goalTexts(), children.uploads(), userId, attempts, Optional.empty(), links,
+              requestFor).id());
         }
+      }
+      if (requestFor.isPresent()) {
+        return new ModelAndView("redirect:/r/{id}/tickets/" + registered.value());
       }
       redirect.addFlashAttribute("registeredTicketId", registered.value());
       final String next = registerAnother ? "/tickets/new" : "/";
       return new ModelAndView("redirect:/r/{id}" + next);
     } catch (final TicketOptimisticLockingException e) {
-      return conflict(redirect);
+      return requestFor.isPresent() ? staleRecovery() : conflict(redirect);
     } catch (final IllegalArgumentException e) {
       return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST)
           .addObject("ticketError", e.getMessage());
@@ -284,7 +312,7 @@ class TicketRegistrationController {
     final Set<String> available = choices.categories().map(Set::copyOf).orElse(Set.of());
     try {
       form.categoryIds().forEach(MemoryCategoryName::require);
-      if (!available.containsAll(form.categoryIds())) {
+      if (!available.containsAll(choices.aliases().selection(form.categoryIds()))) {
         binding.rejectValue("categoryIds", "unknown");
       }
     } catch (final IllegalArgumentException e) {

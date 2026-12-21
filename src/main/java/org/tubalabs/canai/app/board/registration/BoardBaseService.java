@@ -97,6 +97,10 @@ public class BoardBaseService {
     return git.publicationRemote(board);
   }
 
+  public GitRemote workflowRemote(BoardBaseDbo board) {
+    return git.workflowRemote(board);
+  }
+
   public BoardBaseDbo connect(String name, String folder, String gitPath, String sshKey)
       throws IOException {
     return connect(new BoardBaseDbo(folder, name, gitPath, sshKey));

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 import { watchInvestigation } from "../../main/resources/static/investigation-events.js";
 
@@ -125,7 +126,84 @@ test("recovery cannot reopen hidden or permanently closed worker subscriptions",
   watch.close();
   restore();
   recover();
-  assert.deepEqual(ports, [["board/chat", null], ["board/chat", null]]);
+  assert.deepEqual(ports, [["board/chat", null], [{ key: "board/chat", fresh: true }, null]]);
+});
+
+test("a fresh subscription skips the cache and retires queued stream events for all ports", () => {
+  const { tab, flush } = browser();
+  const key = "a/chat";
+  const first = tab(key);
+  const old = flush();
+  old.send("conversation", key, { revision: "old" });
+  const joining = tab({ key, fresh: true });
+  old.send("conversation", key, { revision: "late" });
+  assert.deepEqual(joining.messages, []);
+  assert.equal(first.messages.length, 1);
+  flush().send("conversation", key, { revision: "current" });
+  assert.equal(joining.messages[0].data.revision, "current");
+  assert.equal(first.messages.at(-1).data.revision, "current");
+});
+
+test("acknowledged writes keep a responsive stream and read once if the stream stalls", async t => {
+  globalThis.window = new EventTarget();
+  const ports = [];
+  globalThis.SharedWorker = class {
+    constructor() {
+      this.port = { postMessage() {}, close() {}, addEventListener() {} };
+      ports.push(this.port);
+    }
+  };
+  const timers = new Map();
+  t.mock.method(globalThis, "setTimeout", (callback, ms) => {
+    timers.set(ms, callback);
+    return ms;
+  });
+  t.mock.method(globalThis, "clearTimeout", id => timers.delete(id));
+  const snapshot = { revision: "current", history: [], preview: {}, progress: {} };
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json(snapshot));
+  const seen = [];
+  const watch = watchInvestigation("board", "chat", (_, data) => seen.push(data.revision));
+  t.after(() => { watch.close(); delete globalThis.SharedWorker; delete globalThis.window; });
+  const send = revision => ports[0].onmessage({ data: { type: "conversation", data: { revision } } });
+  watch.afterWrite();
+  send("first");
+  assert.equal(timers.size, 0);
+  assert.equal(fetch.mock.callCount(), 0);
+  watch.afterWrite();
+  timers.get(2000)();
+  await setImmediate();
+  send("late");
+  assert.equal(ports.length, 2);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(seen, ["first", "current"]);
+});
+
+test("reconnect and conflict supersede pending snapshots, restart suspends all reads", async t => {
+  const page = globalThis.window = new EventTarget();
+  const reads = [];
+  t.mock.method(globalThis, "fetch", (_, { signal }) => {
+    const pending = Promise.withResolvers();
+    reads.push({ signal, send: revision => pending.resolve(Response.json({
+      revision, history: [], progress: {}, preview: {}
+    })) });
+    return pending.promise;
+  });
+  const received = [];
+  const watch = watchInvestigation("board", "chat", (_, data) => received.push(data.revision));
+  t.after(() => { watch.close(); delete globalThis.window; });
+  watch.refresh();
+  assert.ok(reads[0].signal.aborted);
+  page.dispatchEvent(new Event("canai-restarting"));
+  watch.refresh();
+  assert.equal(reads.length, 2);
+  assert.ok(reads[1].signal.aborted);
+  page.dispatchEvent(new Event("canai-connected"));
+  reads[2].send("latest");
+  await setImmediate();
+  reads[1].send("stale");
+  reads[0].send("older");
+  await setImmediate();
+  assert.deepEqual(received, ["latest"]);
 });
 
 test("failed polling recovers with the latest transcript and no sensitive diagnostics", async t => {
@@ -133,9 +211,11 @@ test("failed polling recovers with the latest transcript and no sensitive diagno
   t.after(() => { delete globalThis.window; });
   const diagnostics = [];
   t.mock.method(console, "warn", (...args) => diagnostics.push(args));
+  t.mock.method(console, "info", (...args) => diagnostics.push(args));
   const next = Promise.withResolvers();
   const update = Promise.withResolvers();
-  const snapshot = { title: "private-title", preview: { attempt: "active" }, progress: { percent: 60 } };
+  const snapshot = { title: "private-title", revision: "private-revision", history: [],
+    preview: { attempt: "active" }, progress: { percent: 60 } };
   let count = 0;
   t.mock.method(globalThis, "fetch", async () => {
     if (++count === 1) throw new Error("private-error");
@@ -153,7 +233,8 @@ test("failed polling recovers with the latest transcript and no sensitive diagno
   assert.deepEqual(await update.promise, snapshot);
   watcher.close();
   assert.deepEqual(received, ["offline", "conversation"]);
-  assert.match(JSON.stringify(diagnostics), /live updates interrupted.*poll/);
+  assert.match(diagnostics[0].join(" "), /live updates interrupted poll.*ms/);
+  assert.match(diagnostics[1].join(" "), /live updates recovered after \d+ ms/);
   assert.doesNotMatch(JSON.stringify(diagnostics), /private/);
 });
 
@@ -161,7 +242,7 @@ test("a browser without shared workers reads a short snapshot and stops on page 
   const page = new EventTarget();
   globalThis.window = page;
   t.after(() => { delete globalThis.window; });
-  const snapshot = { preview: { attempt: null } };
+  const snapshot = { revision: "initial", history: [], progress: {}, preview: { attempt: null } };
   const request = t.mock.method(globalThis, "fetch", async () => ({
     ok: true, json: async () => snapshot
   }));

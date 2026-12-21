@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -11,6 +12,10 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record Dream(String examined, List<UUID> checked, List<String> tickets,
+               List<DreamFinding> findings) implements PromptReply {
+  }
+
   record Rewrite(String title, String text, PromptEngineChoice designEngine,
                  PromptEngineChoice implementationEngine, List<String> categories,
                  List<String> proposedTestableGoals)
@@ -42,6 +47,15 @@ public sealed interface PromptReply {
   }
 
   record MaintenanceVerification(String outcome, String evidence) implements PromptReply {
+  }
+
+  record Discovery(List<Equivalent> proposals) implements PromptReply {
+    public Discovery {
+      proposals = List.copyOf(proposals);
+    }
+
+    public record Equivalent(String recommended, String other, String reason) {
+    }
   }
 
   record Fact(String fact) implements PromptReply {
@@ -102,6 +116,20 @@ public sealed interface PromptReply {
     public Questions {
       questions = List.copyOf(questions);
     }
+  }
+
+  record MicroImplementation(String outcome, String summary, List<String> reviewedFiles,
+                             String browserVerification) implements PromptReply {
+    public MicroImplementation {
+      reviewedFiles = List.copyOf(reviewedFiles);
+    }
+
+    public String evidence() {
+      return summary + "\n\nBrowser verification\n" + browserVerification;
+    }
+  }
+
+  record Escalation(String outcome, String reason) implements PromptReply {
   }
 
   record Implementation(String outcome, String summary,

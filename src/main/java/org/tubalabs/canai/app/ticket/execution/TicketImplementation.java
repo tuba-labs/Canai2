@@ -17,15 +17,11 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
-import org.tubalabs.canai.board.ticket.work.ImplementationRevision;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.PromptWork;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
-import org.tubalabs.canai.integration.git.GitCheckoutException;
-import org.tubalabs.canai.integration.git.GitFailure;
-import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
 @Component
@@ -35,9 +31,8 @@ class TicketImplementation {
   private final TicketStepAttempts attempts;
   private final TicketStepHistory history;
   private final TicketStageHooks hooks;
-  private final GitTicketWorkspace git;
+  private final TicketSource sources;
   private final TicketKnowledge knowledge;
-  private final DependencyGate dependencies;
   private final TicketRunFiles files;
 
   void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
@@ -49,10 +44,12 @@ class TicketImplementation {
         .flatMap(TicketMergeDbo::reworkExchange));
     final Optional<DependencyReviewDbo> review =
         execution.store().reviews().correction(ticket.id());
-    final boolean resuming = review.isPresent() || rework.isPresent()
+    final Optional<String> escalation = history.escalation(execution, ticket);
+    final boolean resuming = escalation.isPresent() || review.isPresent() || rework.isPresent()
         || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
-    final PromptWork context = PromptWork.builder().progress(history.progress(execution, ticket))
+    final PromptWork context = PromptWork.builder()
+        .progress(history.progress(execution, ticket).or(() -> escalation))
         .targetRef(checkout.reworkTarget())
         .reason(review.map(DependencyReviewDbo::correction)
             .or(() -> rework.flatMap(id ->
@@ -93,26 +90,8 @@ class TicketImplementation {
           conflict.getMessage());
       return;
     }
-    final String source;
-    try {
-      synchronized (execution.store().dependencies()) {
-        if (!dependencies.allows(execution)) {
-          return;
-        }
-        execution.owned(() -> null);
-        source = git.publish(board, checkout, "Implement ticket " + execution.id().value());
-      }
-      if (execution.store().tested(execution.id(), execution.ticket().responseVersion())
-          .map(TicketMergeDbo::source).filter(source::equals).isPresent()) {
-        throw GitFailure.NO_CORRECTION.mismatch(source, source);
-      }
-    } catch (final GitCheckoutException e) {
-      if (Thread.currentThread().isInterrupted()) {
-        throw e;
-      }
-      log.warn("Could not publish the implementation for {}", execution.id(), e);
-      TicketStepOutcome.fail(execution, RepositoryStep.IMPLEMENTATION_FAILED
-          .diagnostic(result.diagnostics(), e, Optional.empty()));
+    final Optional<String> source = sources.publish(execution, board, checkout, result);
+    if (source.isEmpty()) {
       return;
     }
     hooks.run(execution, TicketHook.END_IMPLEMENTATION, entry, checkout.directory(), context);
@@ -121,10 +100,8 @@ class TicketImplementation {
       final TicketDbo next = execution.ticket().toBuilder().ready(true)
           .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build();
       final UUID exchange = result.request().id();
-      final TicketMergeDbo merge = new TicketMergeDbo(next.id(), TicketMergeDbo.key(next.id()),
-          source, Optional.empty(), Optional.empty()).toBuilder()
-          .implementation(Optional.of(new ImplementationRevision(exchange, source)))
-          .reworkExchange(rework).knowledgeExchange(staged)
+      final TicketMergeDbo merge = TicketSource.checkpoint(result, source.orElseThrow())
+          .toBuilder().reworkExchange(rework).knowledgeExchange(staged)
           .reportExchange(work.report().map(report -> exchange)).build();
       return execution.store().beginIntegration(next, merge, images);
     });

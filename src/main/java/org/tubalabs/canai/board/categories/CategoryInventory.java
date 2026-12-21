@@ -1,0 +1,80 @@
+package org.tubalabs.canai.board.categories;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.tubalabs.canai.board.categories.CategoryEvidence.Entry;
+import org.tubalabs.canai.board.categories.CategoryEvidence.Usage;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.CategoryAliases;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+
+/** Read the archive too. Private ticket titles never leave the local board. */
+public final class CategoryInventory {
+  private final Map<String, List<Entry>> products = new HashMap<>();
+  private final Map<String, List<Entry>> lessons = new HashMap<>();
+  private final Map<String, List<Usage>> usage = new HashMap<>();
+
+  private final CategoryAliases aliases;
+  private final List<CategoryInstructionsDbo> categories;
+
+  public CategoryInventory(MemoryService catalog, List<LessonDbo> advice) {
+    aliases = catalog.aliases();
+    categories = catalog.categoryInstructions(catalog.listCategories());
+    for (final MemoryDbo item : catalog.getMemories()) {
+      final Entry entry = new Entry(item.entryId().toString(), item.title(),
+          item.memorySummary() + "\n" + item.memory(), item.revision());
+      add(products, item.category(), entry);
+    }
+    for (final LessonDbo item : advice) {
+      final Entry entry = new Entry(item.entryId().toString(), item.summary(), item.content(),
+          item.revision().toString());
+      add(lessons, item.categories(), entry);
+    }
+  }
+
+  public CategoryScan scan(TicketGitRepoStorage store) {
+    for (final TicketId id : store.history().allIds()) {
+      store.readSnapshot(id, () -> {
+        final TicketMetadata ticket = store.metadata(id);
+        final String title = ticket.type() == TicketType.YOLO ? "Private ticket" : ticket.title();
+        for (final TicketMemoryCategoryDbo link : store.categoryLinks(id)) {
+          final String key = MemoryCategoryName.key(aliases.canonical(link.categoryId()));
+          usage.computeIfAbsent(key, ignored -> new ArrayList<>()).add(
+              new Usage(id.value(), title, link.id() + "/" + link.timestamp()));
+        }
+        return null;
+      });
+    }
+    return new CategoryScan(categories.stream().map(this::evidence).toList());
+  }
+
+  private CategoryEvidence evidence(CategoryInstructionsDbo item) {
+    final String key = MemoryCategoryName.key(item.category());
+    final List<String> retired = aliases.targets().entrySet().stream()
+        .filter(entry -> entry.getValue().equals(item.category()) && !entry.getKey().equals(key))
+        .map(Map.Entry::getKey).sorted().toList();
+    return new CategoryEvidence(item.category(), item.markdown(), retired, sorted(products, key),
+        sorted(lessons, key), List.copyOf(usage.getOrDefault(key, List.of())));
+  }
+
+  private static List<Entry> sorted(Map<String, List<Entry>> items, String key) {
+    return items.getOrDefault(key, List.of()).stream().sorted(Comparator.comparing(Entry::id))
+        .toList();
+  }
+
+  private static void add(Map<String, List<Entry>> items, List<String> categories, Entry entry) {
+    categories.stream().map(MemoryCategoryName::key).distinct()
+        .forEach(key -> items.computeIfAbsent(key, ignored -> new ArrayList<>()).add(entry));
+  }
+}

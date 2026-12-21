@@ -9,12 +9,15 @@ import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.work.DependencyReviewDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo.Outcome;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitMerges;
+import org.tubalabs.canai.integration.git.GitOperationException;
+import org.tubalabs.canai.integration.git.GitRemote;
 import org.tubalabs.canai.integration.git.MergeRefs;
 
 /** Refresh testing on every agent attempt and preserve verified results for recovery. */
@@ -25,31 +28,46 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
         .orElseThrow(() -> GitFailure.CHECKPOINT_MISSING.failure());
   }
 
-  MergeRefs prepare(BoardBranches branches, TicketDbo ticket, Optional<String> validatedTip) {
+  record Prepared(MergeRefs refs, boolean published) {
+  }
+
+  Prepared prepare(BoardBranches branches, TicketDbo ticket, Optional<String> validatedTip,
+      Optional<PublicationRetry> retry) {
     final TicketMergeDbo merge = checkpoint();
+    retry.ifPresent(item -> item.check(merge));
     if (ticket.releaseCandidate().isPresent()) {
-      return approved(branches, ticket.releaseCandidate().orElseThrow(), merge);
+      final MergeRefs release = approved(branches, ticket.releaseCandidate().orElseThrow(), merge);
+      return new Prepared(release, false);
     }
     final String test = testingBranch(branches, ticket);
     if (merge.inputs().isPresent()) {
       final MergeRefs pinned = merge.inputs().orElseThrow();
       checkBranches(branches, ticket, pinned);
       // A saved agent reply only applies to its original checkout.
-      if (TicketStepHistory.reusableReply(execution, ticket).isPresent()) {
-        return pinned;
+      if (ticket.ticketSubState().orElseThrow()
+          != TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
+          && TicketStepHistory.reusableReply(execution, ticket).isPresent()) {
+        return new Prepared(pinned, false);
       }
     }
     final String target = validatedTip.orElseGet(() ->
         git.fetch(board, boards.remote(execution.board()), test));
-    if (merge.verified().filter(commit -> git.includes(board, target, commit)).isPresent()
-        || merge.inputs().filter(refs -> refs.target().equals(target)).isPresent()) {
-      return merge.inputs().orElseThrow();
+    if (merge.inputs().filter(refs -> refs.target().equals(target)).isPresent()) {
+      return new Prepared(merge.inputs().orElseThrow(), false);
+    }
+    if (merge.verified().filter(commit -> target.equals(commit)
+        || git.includes(board, target, commit)).isPresent()) {
+      return new Prepared(merge.inputs().orElseThrow(), true);
     }
     final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(ticket.metadata()),
         merge.source(), test, target, Optional.empty());
-    execution.owned(() -> execution.store().merges().edit(ticket.id(), merge.id(),
-        saved -> saved.toBuilder().inputs(Optional.of(refs)).verified(Optional.empty()).build()));
-    return refs;
+    execution.owned(() -> execution.store().merges().edit(ticket.id(), merge.id(), saved -> {
+      if (!saved.equals(merge)) {
+        throw GitFailure.CHECKPOINT_CHANGED.failure();
+      }
+      return saved.toBuilder().inputs(Optional.of(refs)).verified(Optional.empty()).build();
+    }));
+    return new Prepared(refs, false);
   }
 
   Path workspace(Path root, MergeRefs refs, boolean revert) {
@@ -86,23 +104,52 @@ record TicketMergePlan(TicketExecution execution, Path board, BoardBaseService b
     return head;
   }
 
-  void publish(BoardBranches branches, MergeRefs refs, String head, List<String> reverts) {
-    final TicketDbo ticket = execution.owned(execution::ticket);
+  TicketMergeDbo checked(MergeRefs refs, String head) {
     final TicketMergeDbo saved = checkpoint();
     if (saved.inputs().filter(refs::equals).isEmpty()
         || saved.verified().filter(head::equals).isEmpty()) {
       throw GitFailure.CHECKPOINT_CHANGED.failure();
     }
+    return saved;
+  }
+
+  void publish(BoardBranches branches, MergeRefs refs, String head, List<String> reverts,
+      boolean confirmOnly) {
+    final TicketDbo ticket = execution.owned(execution::ticket);
+    final TicketMergeDbo saved = checked(refs, head);
     if (ticket.releaseCandidate().isPresent()) {
       approved(branches, ticket.releaseCandidate().orElseThrow(), saved);
     } else {
       checkBranches(branches, ticket, refs);
     }
-    if (reverts.isEmpty()) {
-      git.publish(board, boards.publicationRemote(execution.board()), refs, head);
+    if (confirmOnly) {
+      git.confirm(board, boards.remote(execution.board()), refs, head);
+    } else if (reverts.isEmpty()) {
+      try {
+        git.publish(board, writer(refs, head), refs, head);
+      } catch (final GitOperationException e) {
+        if (ticket.ticketSubState().orElseThrow() == TicketStatus.RUNNING.substate()
+            .MICRO_IMPLEMENTATION && e.confirmedTargetChange(refs.target(), head)) {
+          throw new MicroTargetChanged(e);
+        }
+        throw e;
+      }
     } else {
-      git.publishRevert(board, boards.publicationRemote(execution.board()), refs, head, reverts);
+      git.publishRevert(board, writer(refs, head), refs, head, reverts);
     }
+  }
+
+  // Micro has no merge exchange against which to record a standard automatic retry.
+  static final class MicroTargetChanged extends RuntimeException {
+    MicroTargetChanged(GitOperationException cause) {
+      super(cause);
+    }
+  }
+
+  GitRemote writer(MergeRefs refs, String head) {
+    return execution.board().githubInstallationId() != null
+        && git.changesWorkflows(board, refs.target(), head)
+        ? boards.workflowRemote(execution.board()) : boards.publicationRemote(execution.board());
   }
 
   private static String testingBranch(BoardBranches branches, TicketDbo ticket) {

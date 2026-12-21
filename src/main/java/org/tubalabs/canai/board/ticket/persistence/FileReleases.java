@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryFailure;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
@@ -141,7 +142,12 @@ public final class FileReleases {
     });
   }
 
-  public synchronized void decide(TicketId id, long version, boolean accept, String commit) {
+  public void decide(TicketId id, long version, boolean accept, String commit) {
+    decide(id, version, accept, commit, "");
+  }
+
+  public synchronized void decide(TicketId id, long version, boolean accept, String commit,
+      String confirmation) {
     final TicketDbo ticket = require(id, version);
     if (active().filter(item -> item.id().equals(id)).isEmpty()) {
       throw new TicketOptimisticLockingException("The release is unavailable.");
@@ -152,9 +158,14 @@ public final class FileReleases {
           || !ticket.releaseCandidate().orElseThrow().commitId().equals(commit)) {
         throw new TicketOptimisticLockingException("The release changed before acceptance.");
       }
-      new ReleaseReview(store).whenReady(members(id), () ->
-          tickets.saveTicket(ticket.toBuilder().ticketSubState(Optional.of(STEPS.RELEASING))
-              .ready(true).build()));
+      new ReleaseReview(store).whenReady(members(id), () -> store.readConsistently(id, () -> {
+        final TicketDbo next = ticket.toBuilder().ticketSubState(Optional.of(STEPS.RELEASING))
+            .ready(true).build();
+        return RecoveryFailure.current(store, ticket.metadata())
+            .map(failure -> store.recoveries().retry(id, failure.attempt(), confirmation,
+                () -> tickets.saveTicket(next)))
+            .orElseGet(() -> tickets.saveTicket(next));
+      }));
     } else {
       if (step != STEPS.AWAITING_ACCEPTANCE && step != STEPS.PREPARATION_FAILED) {
         throw new TicketOptimisticLockingException("Wait for release publication to finish.");
@@ -162,6 +173,21 @@ public final class FileReleases {
       tickets.saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
           .ticketSubState(Optional.empty()).ready(false).text("Release abandoned.").build());
     }
+  }
+
+  public synchronized void retryPreparation(TicketId id, long version, String confirmation) {
+    if (active().filter(item -> item.id().equals(id)).isEmpty()) {
+      throw new TicketOptimisticLockingException("The release is unavailable.");
+    }
+    new ReleaseReview(store).whenReady(members(id), () -> store.readConsistently(id, () -> {
+      final TicketDbo ticket = require(id, version);
+      final RecoveryFailure failure = RecoveryFailure.current(store, ticket.metadata())
+          .filter(item -> item.kind() == RecoveryFailure.Kind.PREPARATION)
+          .orElseThrow(() -> new TicketOptimisticLockingException("Release preparation changed."));
+      return store.recoveries().retry(id, failure.attempt(), confirmation,
+          () -> tickets.saveTicket(ticket.toBuilder().ticketSubState(
+              Optional.of(STEPS.PREPARING_RELEASE)).ready(true).text("").build()));
+    }));
   }
 
   private TicketDbo require(TicketId id, long version) {

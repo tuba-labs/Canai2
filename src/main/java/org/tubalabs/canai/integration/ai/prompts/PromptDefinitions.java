@@ -22,6 +22,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition dreamingPrompt() {
+    return new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING);
+  }
+
+  @Bean
   PromptDefinition factRewritePrompt() {
     return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
   }
@@ -35,6 +40,11 @@ class PromptDefinitions {
   PromptDefinition investigationTicketsPrompt() {
     return new PromptDefinition(PromptType.INVESTIGATION_TO_TICKETS,
         ReplyKind.INVESTIGATION_TO_TICKETS);
+  }
+
+  @Bean
+  PromptDefinition categoryDiscoveryPrompt() {
+    return new PromptDefinition(PromptType.CATEGORY_DISCOVERY, ReplyKind.CATEGORY_DISCOVERY);
   }
 
   @Bean
@@ -75,6 +85,11 @@ class PromptDefinitions {
   @Bean
   PromptDefinition designPrompt() {
     return new PromptDefinition(PromptType.DESIGN, ReplyKind.DESIGN);
+  }
+
+  @Bean
+  PromptDefinition microImplementationPrompt() {
+    return new PromptDefinition(PromptType.MICRO_IMPLEMENTATION, ReplyKind.MICRO_IMPLEMENTATION);
   }
 
   @Bean

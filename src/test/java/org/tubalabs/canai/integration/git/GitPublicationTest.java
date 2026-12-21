@@ -10,8 +10,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import org.assertj.core.util.Throwables;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class GitPublicationTest {
   private static final String BEFORE = "1".repeat(40);
@@ -24,6 +27,48 @@ class GitPublicationTest {
   @BeforeEach
   void prepare() {
     when(remote.url()).thenReturn("fixture");
+  }
+
+  @Test
+  void unknownOutputNeverEntersTheExceptionChain() {
+    final GitRemoteException remoteFailure = new GitRemoteException("Authorization: Bearer secret");
+    assertThat(remoteFailure.problem()).isEmpty();
+    assertThat(remoteFailure).hasMessage("Git remote operation failed.");
+    assertThatThrownBy(() -> new LocalGitCommand.Result(2, "secret").require("Inspect"))
+        .hasMessageNotContaining("secret");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+      "refusing to allow a GitHub App to update workflow without `workflows` permission,WORKFLOWS",
+      "GH006: Protected branch update failed,PROTECTION",
+      "GH013: Repository rule violations found,PROTECTION",
+      "Authentication failed,AUTHENTICATION",
+      "Permission denied (publickey).,AUTHENTICATION",
+      "Write access to repository not granted,ACCESS",
+      "Permission to repo denied to app,ACCESS",
+      "[rejected] (stale info),COMPETING_UPDATE",
+      "non-fast-forward,COMPETING_UPDATE",
+      "Could not resolve host,TRANSPORT",
+      "Connection reset by peer,TRANSPORT"
+  })
+  void keepsOnlyKnownRemoteConditions(String message, GitRemoteProblem expected) {
+    final String raw = message + "\nAuthorization: Basic secret ENV=value /home/private "
+        + "C:\\Users\\private https://user:password@example.test";
+    when(remote.run(any(), any(), eq("Read remote refs"))).thenReturn(BEFORE + REF);
+    when(remote.run(any(), any(), eq("Publish verified changes")))
+        .thenThrow(new GitRemoteException(raw));
+    assertThatThrownBy(() -> publication.advance("test", BEFORE, VERIFIED, true))
+        .isInstanceOfSatisfying(GitOperationException.class, error -> {
+          assertThat(error.failure()).isEqualTo(GitFailure.PUSH_FAILED);
+          assertThat(error.expectedRevision()).contains(VERIFIED);
+          assertThat(error.observedRevision()).contains(BEFORE);
+          assertThat(error.confirmedTargetChange(BEFORE, VERIFIED)).isFalse();
+          assertThat(error.getCause()).isInstanceOfSatisfying(GitRemoteException.class,
+              cause -> assertThat(cause.problem()).contains(expected));
+          assertThat(Throwables.getStackTrace(error))
+              .doesNotContain("secret", "private", "password", "Authorization", "ENV=value");
+        });
   }
 
   @Test

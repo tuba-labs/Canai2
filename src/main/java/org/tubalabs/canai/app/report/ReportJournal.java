@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +34,7 @@ final class ReportJournal {
     return BlogLocation.directory(checkout, board);
   }
 
-  void append(TicketMetadata ticket, UUID exchange, Update update) throws IOException {
+  boolean append(TicketMetadata ticket, UUID exchange, Update update) throws IOException {
     final TicketId id = ticket.id();
     final Path history = root.resolve("history").resolve(id.value());
     final List<Path> entries = files.entries(history);
@@ -42,7 +43,7 @@ final class ReportJournal {
       if (last.exchange().equals(exchange) && last.title().equals(ticket.title())
           && last.status() == update.status() && last.replacement().equals(update.replacement())
           && goals.read(entries.getLast(), last).equals(update.goals())) {
-        return;
+        return false;
       }
     }
     files.createDirectories(history);
@@ -53,6 +54,7 @@ final class ReportJournal {
     Files.write(stage.resolve("entry.yml"), TicketYaml.bytes(entry));
     goals.write(stage, entry, update.goals());
     TicketFiles.move(stage, history.resolve(String.format(Locale.ROOT, "%010d", revision)));
+    return true;
   }
 
   List<TicketId> tickets() throws IOException {
@@ -132,6 +134,22 @@ final class ReportJournal {
     if (files.regular(path)) {
       Files.deleteIfExists(path);
     }
+  }
+
+  Optional<Instant> retryAt() throws IOException {
+    final Path path = root.resolve("retry.yml");
+    return files.regular(path)
+        ? Optional.of(TicketYaml.read(files, path, PublicationRetryDbo.class).due())
+        : Optional.empty();
+  }
+
+  void retryAt(Instant due) throws IOException {
+    files.writeText(root.resolve("retry.yml"),
+        new String(TicketYaml.bytes(new PublicationRetryDbo(due)), StandardCharsets.UTF_8));
+  }
+
+  void clearRetry() throws IOException {
+    Files.deleteIfExists(root.resolve("retry.yml"));
   }
 
   void attempting(PublicationDbo article) throws IOException {

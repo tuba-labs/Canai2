@@ -14,6 +14,8 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.recovery.RecoveryDraft;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -77,17 +79,12 @@ record TicketRegistrationForm(
         ticket.maintenance().map(Maintenance::resource).orElse(null));
   }
 
-  static TicketRegistrationForm mergeCleanup(TicketDbo ticket, Choices choices) {
-    final String branch = ticket.branchName().isEmpty() ? "" : "\nReview branch `"
-        + ticket.branchName() + "`.\n";
-    final String text = """
-        Review the repository state left by ticket `%s` after an invalid AI reply in Merging.
-        %s
-        Inspect the merge state, branch and worktree. Identify any cleanup still needed,
-        preserve unrelated changes, and verify the repository state afterward.
-        """.formatted(ticket.id().value(), branch);
-    return newTicket("Check merge cleanup for " + ticket.id().value(), text,
-        TicketPriority.EMERGENCY, choices);
+  static TicketRegistrationForm recovery(RecoveryDraft draft, Choices choices) {
+    final TicketRegistrationForm defaults = empty(choices);
+    return new TicketRegistrationForm(draft.title(), draft.description(), "",
+        TicketPriority.MEDIUM.name(), "false", "false", defaults.designEngine(),
+        defaults.implementationEngine(), List.of(), List.of(), null, draft.type().name(),
+        Maintenance.Scope.READ_ONLY.name(), "");
   }
 
   Optional<TicketDraft> draft(BindingResult binding, HarnessRegistry harnesses,
@@ -113,14 +110,16 @@ record TicketRegistrationForm(
     }
     final boolean markReady = checked(ready, "ready", binding);
     final boolean skip = checked(skipDesign, "skipDesign", binding);
-    final Optional<EngineChoice> design = withDefault(designEngine, defaultDesign)
-        .choice("designEngine", harnesses, binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
+    final Optional<EngineChoice> design = "MICRO_IMPLEMENTATION".equals(ticketType)
+        ? implementation : withDefault(designEngine, defaultDesign)
+            .choice("designEngine", harnesses, binding);
     if (yolo && implementation.filter(engine -> !"codex".equals(engine.harness())).isPresent()) {
       binding.rejectValue("implementationEngine", "codex");
     }
-    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder().yolo(yolo)
+    return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
+        .type(TicketType.valueOf(ticketType))
         .title(title).text(description).priority(selected.orElseThrow())
         .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
         .ready(markReady).skipDesign(maintenance.isEmpty() && skip).designEngine(design.orElseThrow())
@@ -128,7 +127,8 @@ record TicketRegistrationForm(
   }
 
   private Optional<Maintenance> maintenance(BindingResult binding) {
-    if ("IMPLEMENTATION".equals(ticketType) || "YOLO".equals(ticketType)) {
+    if ("IMPLEMENTATION".equals(ticketType) || "MICRO_IMPLEMENTATION".equals(ticketType)
+        || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }
     try {

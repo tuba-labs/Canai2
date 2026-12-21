@@ -81,6 +81,7 @@ class TicketDetailPage {
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()), HttpStatus.OK)
         : page.existing(board, session, ticket, snapshot.children(), store);
     view.addObject("exchangeCount", snapshot.history().size());
+    new TicketRecoveryPanel(store, ticket).show(view);
     store.origins().list(key).stream().findFirst()
         .filter(origin -> investigations.exists(board, origin.investigationId()))
         .ifPresent(origin -> {
@@ -120,7 +121,7 @@ class TicketDetailPage {
           && snapshot.feedback().goals().stream().allMatch(TestGoal::passed));
     }
     if (ticket.status() == TicketStatus.TEST) {
-      if (ticket.type() == TicketType.IMPLEMENTATION) {
+      if (ticket.type().implementation()) {
         reviews.ticketReviews(view, board, key);
       }
       view.addObject("failedTest", snapshot.feedback() != null
@@ -202,7 +203,9 @@ class TicketDetailPage {
       final boolean canceled = cancellation != null && cancellation.canceled();
       final String stage = displayStage(store, ticket, attention, canceled, invalid);
       return new Feedback(current, rounds.stream().filter(round -> !round.equals(current)).toList(),
-          invalid, attention, cancellation, executionError.orElse(null), workFailure, diagnostic,
+          invalid, attention, cancellation,
+          executionError.map(id -> store.publications().exchange(key, id)).orElse(null),
+          workFailure, diagnostic,
           TicketRepairView.read(store, ticket.metadata()),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),

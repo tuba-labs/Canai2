@@ -24,8 +24,10 @@ import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketKnowledgeContextDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
+import org.tubalabs.canai.board.ticket.recovery.TicketRecoveryDbo;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
@@ -40,13 +42,14 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 @Configuration
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
-    return List.of(dependencies(), origins(), maintenanceEvents(), releaseMembers(), merges(),
-        checkoutRefreshes(), dependencyReviews(),
+    return List.of(dependencies(), origins(), recoveries(), maintenanceEvents(), releaseMembers(),
+        merges(), checkoutRefreshes(), dependencyReviews(),
         repairs(), reportImages(), ticketComments(), ticketAttachments(), ticketCategories(),
         ticketMemories(), ticketGoals(), testResponses(), knowledgeContexts(), promptRequests(),
         promptResponses(), ticketActivities(), manualHooks(),
-        diagnostics(), invalidReplies(), retryRequests(), workFailures(), ticketTimes(),
-        ticketTransitions(), cancellations(), interviewQuestions(), blockerMessages());
+        diagnostics(), invalidReplies(), retryRequests(), workFailures(), publications(),
+        ticketTimes(), ticketTransitions(), cancellations(), interviewQuestions(),
+        blockerMessages());
   }
 
   @Bean
@@ -58,6 +61,11 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketDependencyDbo> dependencies() {
     return new TicketDocument<>(TicketDependencyDbo.class, "dependencies");
+  }
+
+  @Bean
+  public TicketDocument<TicketRecoveryDbo> recoveries() {
+    return new TicketDocument<>(TicketRecoveryDbo.class, "recoveries");
   }
 
   @Bean
@@ -145,6 +153,12 @@ public class TicketDocuments {
   public TicketDocument<TicketPromptResponseDbo> promptResponses() {
     return new TicketDocument<>(TicketPromptResponseDbo.class, "prompts", "response.yml",
         Map.of("message", "response.txt"));
+  }
+
+  @Bean
+  public TicketDocument<TicketPublicationDbo> publications() {
+    return new TicketDocument<>(TicketPublicationDbo.class, "publications", "metadata.yml",
+        Map.of("explanation", "explanation.md"));
   }
 
   @Bean

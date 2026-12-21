@@ -55,7 +55,10 @@ public final class TicketSearch {
       return Optional.empty();
     }
     final List<String> categories = categories(id);
-    if (filter.category().isPresent() && categories.stream().noneMatch(filter::matchesCategory)) {
+    final Optional<String> selected = filter.category()
+        .map(store.categories().aliases()::canonical);
+    if (selected.isPresent() && categories.stream().noneMatch(name ->
+        TicketFilter.matchesCategory(name, selected.orElseThrow()))) {
       return Optional.empty();
     }
     if (!filter.matchesText(id.value()) && !filter.matchesText(EvidenceText.safe(ticket.title()))

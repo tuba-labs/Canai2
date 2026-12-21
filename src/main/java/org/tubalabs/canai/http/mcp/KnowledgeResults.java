@@ -31,9 +31,10 @@ record KnowledgeResults(KnowledgeVersion version) {
         || !List.of("", "product", "lesson").contains(kind)) {
       throw new IllegalArgumentException("Bad search");
     }
+    final String key = MemoryCategoryName.key(version.aliases().canonical(category));
     final List<Item> page = items().filter(item -> kind.isEmpty() || kind.equals(item.kind()))
         .filter(item -> category.isEmpty() || item.categories().stream().anyMatch(name ->
-            MemoryCategoryName.key(name).equals(MemoryCategoryName.key(category))))
+            MemoryCategoryName.key(name).equals(key)))
         .filter(item -> query.isEmpty() || (item.summary() + "\n" + item.body())
             .toLowerCase(Locale.ROOT).contains(query))
         .sorted(Comparator.comparing(Item::id)).skip(offset).limit(limit + 1L).toList();

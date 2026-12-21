@@ -38,7 +38,7 @@ class BoardTicketManagerTest {
     final BoardMemoryManager memories = new BoardMemoryManager(boards);
     final BoardTicketManager manager = new BoardTicketManager(boards, memories,
         instant -> id, mock(BoardSettingsManager.class), new TicketDocuments(),
-        mock(ModelPricingService.class), mock(OperationalAlerts.class));
+        mock(ModelPricingService.class), mock(OperationalAlerts.class), ignored -> {});
     final BoardTicketProblems problems = new BoardTicketProblems(boards, memories, manager,
         Optional.empty());
     final TicketGitRepoStorage first = manager.forBoard(one);

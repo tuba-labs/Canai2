@@ -239,6 +239,8 @@ class BoardController {
       return null;
     }
     model.addAttribute("releaseMessage", store.description(release.id()));
+    model.addAttribute("releaseRecovery", store.recoveries().history(release.id()).stream()
+        .anyMatch(link -> link.request().version() == release.version()));
     final Map<TicketId, TicketMetadata> known = active.stream()
         .collect(Collectors.toMap(TicketMetadata::id, ticket -> ticket));
     model.addAttribute("includedTickets", members.stream()

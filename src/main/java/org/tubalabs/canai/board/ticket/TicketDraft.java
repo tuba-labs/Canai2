@@ -24,10 +24,10 @@ public record TicketDraft(
     Optional<ReleaseCandidate> releaseCandidate,
     Optional<Instant> releaseTagSuggestedAt,
     Optional<Maintenance> maintenance,
-    boolean yolo) {
+    TicketType type) {
 
   public TicketDraft {
-    if (yolo) {
+    if (type == TicketType.YOLO) {
       ready = false;
       skipDesign = false;
       branchSuffix = "";
@@ -38,6 +38,16 @@ public record TicketDraft(
     candidateId = Objects.requireNonNullElse(candidateId, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
+    if (maintenance.isPresent()) {
+      type = TicketType.MAINTENANCE;
+    } else if (releaseCandidate.isPresent()) {
+      type = TicketType.RELEASE_CANDIDATE;
+    } else {
+      type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
+    }
+    if (type == TicketType.MICRO_IMPLEMENTATION) {
+      skipDesign = true;
+    }
     releaseTagSuggestedAt = Objects.requireNonNullElse(releaseTagSuggestedAt, Optional.empty());
   }
 
@@ -45,7 +55,8 @@ public record TicketDraft(
       EngineChoice designEngine, EngineChoice implementationEngine, String branchSuffix,
       Optional<TicketId> candidateId) {
     this(title, text, priority, ready, false, designEngine, implementationEngine, branchSuffix,
-        candidateId, Optional.empty(), Optional.empty(), Optional.empty(), false);
+        candidateId, Optional.empty(), Optional.empty(), Optional.empty(),
+        TicketType.IMPLEMENTATION);
   }
 
   public TicketDraft(String title, String text, TicketPriority priority, boolean ready,
@@ -66,17 +77,7 @@ public record TicketDraft(
         ? Optional.of(openedAt) : Optional.empty();
     return new TicketDraft(release.title(), "", TicketPriority.MEDIUM, false, false, design,
         implementation, "", Optional.of(candidateId), Optional.of(release), suggestedAt,
-        Optional.empty(), false);
-  }
-
-  public TicketType type() {
-    if (yolo) {
-      return TicketType.YOLO;
-    }
-    if (maintenance.isPresent()) {
-      return TicketType.MAINTENANCE;
-    }
-    return releaseCandidate.isPresent() ? TicketType.RELEASE_CANDIDATE : TicketType.IMPLEMENTATION;
+        Optional.empty(), TicketType.RELEASE_CANDIDATE);
   }
 
   public TicketDbo allocate(TicketId id, OffsetDateTime created) {

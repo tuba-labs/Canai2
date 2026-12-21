@@ -26,6 +26,10 @@ class BoardGitAccess {
     return remote(board, githubApp::authorizePublication);
   }
 
+  GitRemote workflowRemote(BoardBaseDbo board) {
+    return remote(board, githubApp::authorizeWorkflowPublication);
+  }
+
   private GitRemote remote(BoardBaseDbo board,
       Function<GitHubRepository, GitHubInstallationToken> authorize) {
     if (board.githubInstallationId() != null) {

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,13 @@ class PromptSettingsControllerTest {
         name: Team
         gitPath: fixture
         """);
+    for (final String path : List.of(APP, BOARD)) {
+      mvc.perform(get(path).param("type", "MICRO_IMPLEMENTATION"))
+          .andExpect(status().isOk())
+          .andExpect(content().string(containsString("Placeholder help")))
+          .andExpect(content().string(containsString("micro-implementation-v1")))
+          .andExpect(content().string(containsString("browserVerification")));
+    }
     final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
     mvc.perform(submit(APP, appPage, Choice.SAVE).param("text", "App wording"))
         .andExpect(redirectedUrl(APP + "?type=" + TYPE));

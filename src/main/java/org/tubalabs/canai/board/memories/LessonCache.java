@@ -27,6 +27,15 @@ final class LessonCache {
     return new LessonCache(revisions, entries);
   }
 
+  LessonCache resolve(CategoryAliases aliases) {
+    if (aliases.targets().isEmpty()) {
+      return this;
+    }
+    final Map<UUID, LessonDbo> entries = new LinkedHashMap<>();
+    visible.forEach((id, lesson) -> entries.put(id, aliases.lesson(lesson)));
+    return new LessonCache(bases, entries);
+  }
+
   LessonCache published(List<LessonDbo> additions) {
     final Map<UUID, UUID> revisions = new LinkedHashMap<>(bases);
     final Map<UUID, LessonDbo> entries = new LinkedHashMap<>(visible);

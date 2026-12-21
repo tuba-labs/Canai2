@@ -21,7 +21,7 @@ public final class RestartAdmission {
   private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
   private int workers;
   private int background;
-  private int recurring;
+  private int reconciliations;
   private Set<Permit> pending = Set.of();
   private boolean drainingQueue;
   private int readers;
@@ -101,21 +101,13 @@ public final class RestartAdmission {
     return Optional.of(new Permit(() -> background--));
   }
 
-  /** Recurring work can run throughout preparation. Only the final request drains it. */
+  /** Ticket scans and durable outboxes stay active until the final request drains them. */
   public synchronized Optional<Permit> reconciliation() {
-    return recurring();
-  }
-
-  public synchronized Optional<Permit> delivery() {
-    return recurring();
-  }
-
-  private Optional<Permit> recurring() {
     if (gate != Gate.OPEN && gate != Gate.PREPARING) {
       return Optional.empty();
     }
-    recurring++;
-    return Optional.of(new Permit(() -> recurring--));
+    reconciliations++;
+    return Optional.of(new Permit(() -> reconciliations--));
   }
 
   public synchronized Optional<Permit> read() {
@@ -196,7 +188,7 @@ public final class RestartAdmission {
 
   public synchronized void awaitIdle() throws InterruptedException {
     while (phase() != Phase.RESTARTING || workers > 0 || !operations.isEmpty()
-        || !writes.isEmpty() || background > 0 || recurring > 0) {
+        || !writes.isEmpty() || background > 0 || reconciliations > 0) {
       wait();
     }
   }
@@ -235,7 +227,7 @@ public final class RestartAdmission {
   }
 
   public enum Operation {
-    INVESTIGATION, RETRY, SUGGESTION, REWRITE, FACT_REWRITE, PRICING, ADVICE
+    INVESTIGATION, RETRY, SUGGESTION, REWRITE, FACT_REWRITE, PRICING, ADVICE, CATEGORY_DISCOVERY
   }
 
   public enum Phase {

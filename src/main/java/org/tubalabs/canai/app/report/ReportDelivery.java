@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -20,6 +21,9 @@ import org.tubalabs.canai.app.report.PublicationDbo.Preview;
 import org.tubalabs.canai.app.report.ReportPublished.Type;
 import org.tubalabs.canai.app.report.ReportSnapshot.Iteration;
 import org.tubalabs.canai.app.report.video.VideoLinks;
+import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -35,9 +39,15 @@ class ReportDelivery {
   private final ReportAssembler assembler;
   private final ReportPublisher publisher;
   private final ApplicationEventPublisher events;
+  private final RestartAdmission admission;
   private final Map<BoardBaseDbo, Delivered> delivered = new ConcurrentHashMap<>();
 
-  private record Delivered(UUID testing, VideoLinks links) {
+  private record Delivered(UUID testing, VideoLinks links, List<Path> dreams) {
+  }
+
+  @EventListener(OwnershipAcquired.class)
+  void reset() {
+    delivered.clear();
   }
 
   void reset(BoardBaseDbo board) {
@@ -57,18 +67,23 @@ class ReportDelivery {
     final Delivered last = delivered.get(board);
     final VideoLinks links = VideoLinks.read(store.checkout(), board,
         last == null ? new VideoLinks(Map.of()) : last.links());
-    final Delivered revision = new Delivered(store.testingRevision(), links);
+    final DreamLog dreams = new DreamLog(BlogLocation.directory(store.checkout(), board));
+    final Delivered revision = new Delivered(store.testingRevision(), links, dreams.entries());
     if (revision.equals(last)) {
       return Result.UNCHANGED;
     }
     final ReportJournal journal = new ReportJournal(store.checkout(), board);
     final List<PublicationDbo> catalog = new ArrayList<>(journal.published());
     recover(board, journal, catalog);
-    if (last == null) {
+    if (!revision.dreams().isEmpty()) {
+      publisher.dreams(board, catalog);
+    } else if (last == null) {
       publisher.initialize(board, !catalog.isEmpty());
     }
     try {
-      publishChanges(board, store, journal, catalog, links);
+      if (!publishChanges(board, store, journal, catalog, links)) {
+        return Result.UNCHANGED;
+      }
     } catch (final IOException | RuntimeException failure) {
       // A later ticket can fail after an earlier push was confirmed.
       try {
@@ -83,7 +98,7 @@ class ReportDelivery {
     return accepted ? Result.BUILD_ACCEPTED : Result.CHECKED;
   }
 
-  private void publishChanges(BoardBaseDbo board, TicketGitRepoStorage store,
+  private boolean publishChanges(BoardBaseDbo board, TicketGitRepoStorage store,
       ReportJournal journal, List<PublicationDbo> catalog, VideoLinks links) throws IOException {
     for (final TicketId ticket : journal.tickets()) {
       final Optional<PublicationDbo> previous = catalog.stream()
@@ -95,23 +110,30 @@ class ReportDelivery {
           && previous.flatMap(PublicationDbo::videos).equals(videos)) {
         continue;
       }
-      final BoardSettingsDbo current = settings.boardOverrides(board);
-      if (!current.publishBlog()) {
-        return;
+      final Optional<Permit> article = admission.reconciliation();
+      if (article.isEmpty()) {
+        return false;
       }
-      final ReportEntryDbo entry = journal.entry(ticket, entries.getLast());
-      final PublicationDbo next = new PublicationDbo(ticket, entry.revision(), entry.title(),
-          entry.status(), previous.map(PublicationDbo::published)
-              .orElseGet(() -> OffsetDateTime.now(ZoneOffset.UTC)),
-          previous.map(PublicationDbo::details).orElse(current.includeBlogDetails()),
-          Optional.empty(), videos, previous.isPresent() ? previous.get().monthly()
-              : Optional.of(settings.blog(board).integrated()));
-      final ReportSnapshot snapshot = store.readSnapshot(ticket,
-          () -> assembler.assemble(store, journal, entries, next, catalog, links));
-      final PublicationDbo attempt = preview(board.id(), next, snapshot.iterations().getLast());
-      journal.attempting(attempt);
-      confirm(board, journal, catalog, attempt, entry, publisher.publish(board, snapshot));
+      try (final Permit permit = article.orElseThrow()) {
+        final BoardSettingsDbo current = settings.boardOverrides(board);
+        if (!current.publishBlog()) {
+          return false;
+        }
+        final ReportEntryDbo entry = journal.entry(ticket, entries.getLast());
+        final PublicationDbo next = new PublicationDbo(ticket, entry.revision(), entry.title(),
+            entry.status(), previous.map(PublicationDbo::published)
+                .orElseGet(() -> OffsetDateTime.now(ZoneOffset.UTC)),
+            previous.map(PublicationDbo::details).orElse(current.includeBlogDetails()),
+            Optional.empty(), videos, previous.isPresent() ? previous.get().monthly()
+                : Optional.of(settings.blog(board).integrated()));
+        final ReportSnapshot snapshot = store.readSnapshot(ticket,
+            () -> assembler.assemble(store, journal, entries, next, catalog, links));
+        final PublicationDbo attempt = preview(board.id(), next, snapshot.iterations().getLast());
+        journal.attempting(attempt);
+        confirm(board, journal, catalog, attempt, entry, publisher.publish(board, snapshot));
+      }
     }
+    return true;
   }
 
   private static PublicationDbo preview(String board, PublicationDbo row, Iteration iteration) {

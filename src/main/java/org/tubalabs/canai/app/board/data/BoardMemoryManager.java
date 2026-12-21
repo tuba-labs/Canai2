@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
@@ -65,6 +66,11 @@ public class BoardMemoryManager {
     final Map<BoardBaseDbo, MemorySuggestionService> result = new HashMap<>();
     opened.forEach((board, catalog) -> result.put(board, catalog.reviews()));
     return Map.copyOf(result);
+  }
+
+  public CategoryAliases aliases(BoardBaseDbo board) {
+    return Optional.ofNullable(opened.get(board)).map(Catalog::products)
+        .map(MemoryService::aliases).orElse(CategoryAliases.NONE);
   }
 
   public Optional<List<String>> displayCategories(BoardBaseDbo board) {

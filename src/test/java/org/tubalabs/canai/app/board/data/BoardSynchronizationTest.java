@@ -49,7 +49,7 @@ class BoardSynchronizationTest {
     final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
     final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
         mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
-        mock(OperationalAlerts.class));
+        mock(OperationalAlerts.class), ignored -> {});
     final BoardHistory history = mock(BoardHistory.class);
     final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
         new RestartAdmission());
@@ -90,7 +90,7 @@ class BoardSynchronizationTest {
     final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
     final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge, new IdGenerator(),
         mock(BoardSettingsManager.class), new TicketDocuments(), mock(ModelPricingService.class),
-        mock(OperationalAlerts.class));
+        mock(OperationalAlerts.class), ignored -> {});
     final BoardHistory history = mock(BoardHistory.class);
     final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
         new RestartAdmission());
@@ -136,7 +136,8 @@ class BoardSynchronizationTest {
     final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
     final BoardTicketManager tickets = new BoardTicketManager(boards, knowledge,
         instant -> new TicketId("CA-261128-ABC234"), mock(BoardSettingsManager.class),
-        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class));
+        new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
+        ignored -> {});
     final BoardHistory history = mock(BoardHistory.class);
     final BoardSynchronization sync = new BoardSynchronization(boards, tickets, knowledge, history,
         new RestartAdmission());

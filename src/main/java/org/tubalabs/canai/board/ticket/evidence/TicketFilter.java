@@ -16,7 +16,7 @@ public record TicketFilter(Optional<String> text, Optional<String> category,
     return text.isEmpty() || value.toLowerCase(Locale.ROOT).contains(text.orElseThrow());
   }
 
-  boolean matchesCategory(String value) {
-    return category.isEmpty() || MemoryCategoryName.key(value).equals(category.orElseThrow());
+  static boolean matchesCategory(String value, String selected) {
+    return MemoryCategoryName.key(value).equals(MemoryCategoryName.key(selected));
   }
 }

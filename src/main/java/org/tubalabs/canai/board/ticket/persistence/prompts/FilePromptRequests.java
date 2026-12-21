@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptAttempt;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptService;
+import org.tubalabs.canai.board.ticket.prompts.TicketPublicationDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -34,6 +35,7 @@ public final class FilePromptRequests implements TicketPromptService {
   private final FilePromptDiagnostics diagnostics;
   private final ChildRecords<TicketInvalidReplyDbo> invalidReplies;
   private final ChildRecords<TicketWorkFailureDbo> workFailures;
+  private final ChildRecords<TicketPublicationDbo> publications;
 
   @Override
   public TicketPromptRequestDbo create(TicketId ticket, PromptType type, EngineChoice engine,
@@ -84,7 +86,8 @@ public final class FilePromptRequests implements TicketPromptService {
 
   @Override
   public Optional<TicketDiagnosticDbo> diagnostic(TicketId ticket, UUID exchange) {
-    return diagnostics.find(ticket, exchange);
+    return diagnostics.find(ticket, exchange)
+        .or(() -> publications.find(ticket, exchange).map(TicketPublicationDbo::diagnostic));
   }
 
   @Override
@@ -138,7 +141,7 @@ public final class FilePromptRequests implements TicketPromptService {
       final Path path = workFailures.directory(dir, exchange);
       return board.read(path, () -> board.files().regular(path.resolve(
           workFailures.document().metadata())) ? Optional.of(workFailures.read(ticket, path))
-              : Optional.empty());
+              : publications.find(ticket, exchange).map(TicketPublicationDbo::failure));
     });
   }
 
@@ -189,6 +192,7 @@ public final class FilePromptRequests implements TicketPromptService {
       case MAINTENANCE_EXECUTE -> step == steps.MAINTENANCE_EXECUTE;
       case MAINTENANCE_VERIFY -> step == steps.MAINTENANCE_VERIFY;
       case DESIGN -> step == steps.DESIGNING;
+      case MICRO_IMPLEMENTATION -> step == steps.MICRO_IMPLEMENTATION;
       case IMPLEMENTATION, IMPLEMENTATION_RESUME -> step == steps.IMPLEMENTING;
       case MERGE, MERGE_RESUME -> step == steps.MERGING;
       case REVERT, REVERT_RESUME -> step == steps.REVERTING;

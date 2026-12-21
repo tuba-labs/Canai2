@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
@@ -35,13 +36,19 @@ public record KnowledgeSnapshot(Map<UUID, MemoryDbo> products, Map<UUID, LessonD
 
   /** Keep the supplied summary only while the exact reviewed text is still approved. */
   public KnowledgeSnapshot withReviewedSummaries(List<MemorySuggestionDbo> reviews) {
+    return withReviewedSummaries(reviews, UnaryOperator.identity());
+  }
+
+  public KnowledgeSnapshot withReviewedSummaries(List<MemorySuggestionDbo> reviews,
+      UnaryOperator<MemoryDbo> resolve) {
     final Map<UUID, MemoryDbo> entries = new HashMap<>(products);
     for (final MemorySuggestionDbo review : reviews) {
       final MemoryDbo saved = products.get(review.entryId());
       if (saved != null && review.summary().isPresent()
           && review.decision().filter(item -> item.outcome() == Outcome.ACCEPTED).isPresent()
           && review.proposal().content().equals(saved.memory())
-          && review.publication().filter(item -> item.result().equals(saved)).isPresent()) {
+          && review.publication().filter(item -> resolve.apply(item.result()).equals(saved))
+              .isPresent()) {
         entries.put(review.entryId(), saved.toBuilder()
             .memorySummary(review.summary().orElseThrow()).build());
       }

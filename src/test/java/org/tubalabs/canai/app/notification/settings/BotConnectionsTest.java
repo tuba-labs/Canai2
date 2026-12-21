@@ -36,7 +36,8 @@ class BotConnectionsTest {
   private void restart() throws Exception {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory("", root.toString());
     final YamlSettingsStore yaml = new YamlSettingsStore(RepositoryYaml.builder().build());
-    bots = new BotConnections(new BotConnectionRepository(runtime, yaml), verification);
+    bots = new BotConnections(new BotConnectionRepository(runtime, yaml), verification,
+        ignored -> {});
     settings = NotificationFixture.settings(runtime, yaml, new DiscordFixture().provider(),
         new SlackFixture().provider());
   }

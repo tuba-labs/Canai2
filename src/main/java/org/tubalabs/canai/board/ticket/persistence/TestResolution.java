@@ -24,7 +24,7 @@ public enum TestResolution {
     synchronized (store.dependencies()) {
       replacement.ifPresent(other -> {
         if (this != REVERT || other.equals(id) || store.tickets().find(other)
-            .filter(ticket -> ticket.type() == TicketType.IMPLEMENTATION).isEmpty()) {
+            .filter(ticket -> ticket.type().implementation()).isEmpty()) {
           throw new IllegalArgumentException("Choose another implementation ticket on this board.");
         }
       });

@@ -31,12 +31,12 @@ class RestartAdmissionTest {
     assertThat(admission.worker()).isEmpty();
     assertThat(admission.background()).isEmpty();
     admission.queuedWorker().orElseThrow().close();
-    final Permit delivery = admission.delivery().orElseThrow();
+    final Permit delivery = admission.reconciliation().orElseThrow();
     admission.awaitPrepared();
     assertThat(admission.queuedWorker()).isEmpty();
     final Permit interactive = admission.interactive(Operation.ADVICE);
     admission.request();
-    assertThat(admission.delivery()).isEmpty();
+    assertThat(admission.reconciliation()).isEmpty();
     assertThat(admission.write()).isEmpty();
     assertThatThrownBy(() -> admission.interactive(Operation.ADVICE))
         .isInstanceOf(RestartPendingException.class);
@@ -46,7 +46,7 @@ class RestartAdmissionTest {
     admission.open();
     assertThat(admission.status().drainingQueue()).isFalse();
     admission.worker().orElseThrow().close();
-    admission.delivery().orElseThrow().close();
+    admission.reconciliation().orElseThrow().close();
   }
 
   @Test

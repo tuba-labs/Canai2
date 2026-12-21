@@ -31,6 +31,7 @@ public final class NotificationFixture {
   public static BotConnections bots(CanaiRuntimeDirectory runtime, YamlSettingsStore yaml) {
     final BotVerification verification = mock(BotVerification.class);
     when(verification.identity(anyString(), anyString())).thenReturn("test-bot");
-    return new BotConnections(new BotConnectionRepository(runtime, yaml), verification);
+    return new BotConnections(new BotConnectionRepository(runtime, yaml), verification,
+        ignored -> {});
   }
 }

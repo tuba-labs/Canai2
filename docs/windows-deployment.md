@@ -50,6 +50,7 @@ or recovery of blocked work. Blog publishing and notification delivery, includin
   It waits for publishing and delivery attempts to record their outcomes and for
   remaining requests, including reads that can open board storage, to finish before
   saving drafts and releasing `runtime.lock`.
+  Pending retries stay queued for the instance that opens admission after the switch or rollback.
 * The standby acquires ownership, invalidates caches and stays closed to work.
   The launcher uses [Caddy's configuration API](https://caddyserver.com/docs/api)
   to switch routes and checks the new public instance ID before opening admission.

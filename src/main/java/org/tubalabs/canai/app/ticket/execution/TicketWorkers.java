@@ -50,6 +50,10 @@ class TicketWorkers {
     return executor.isShutdown();
   }
 
+  synchronized boolean idle() {
+    return running.isEmpty();
+  }
+
   int activeCount() {
     return running.size();
   }

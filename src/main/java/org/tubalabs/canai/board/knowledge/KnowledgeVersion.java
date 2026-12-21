@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.knowledge;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import java.io.IOException;
@@ -12,13 +13,14 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** A content-addressed, immutable view containing only approved products and published Lessons. */
 public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List<String> categories,
-                               Map<UUID, KnowledgeOrigin> origins) {
+                               Map<UUID, KnowledgeOrigin> origins, CategoryAliases aliases) {
   private static final ObjectMapper JSON = new ObjectMapper()
       .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
 
@@ -29,7 +31,14 @@ public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List
 
   public static KnowledgeVersion capture(Path board, KnowledgeSnapshot snapshot,
       List<String> categories, Map<UUID, KnowledgeOrigin> origins) throws IOException {
-    final String content = JSON.writeValueAsString(new Catalog(snapshot, categories, origins));
+    return capture(board, snapshot, categories, origins, CategoryAliases.NONE);
+  }
+
+  public static KnowledgeVersion capture(Path board, KnowledgeSnapshot snapshot,
+      List<String> categories, Map<UUID, KnowledgeOrigin> origins, CategoryAliases aliases)
+      throws IOException {
+    final String content = JSON.writeValueAsString(new Catalog(snapshot, categories, origins,
+        aliases.targets().isEmpty() ? null : aliases));
     final String revision = objectId(content);
     final RepositoryFiles files = new RepositoryFiles(board);
     final Path target = path(board, revision);
@@ -38,7 +47,7 @@ public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List
     } else if (!files.text(target).equals(content)) {
       throw new IOException("A saved knowledge revision is inconsistent.");
     }
-    return new KnowledgeVersion(revision, snapshot, categories, origins);
+    return new KnowledgeVersion(revision, snapshot, categories, origins, aliases);
   }
 
   public static KnowledgeVersion read(Path board, String revision) throws IOException {
@@ -52,7 +61,7 @@ public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List
     }
     final Catalog catalog = JSON.readValue(text, Catalog.class);
     return new KnowledgeVersion(revision, catalog.snapshot(), catalog.categories(),
-        catalog.origins());
+        catalog.origins(), catalog.aliases() == null ? CategoryAliases.NONE : catalog.aliases());
   }
 
   private static Path path(Path board, String id) {
@@ -71,7 +80,8 @@ public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List
     }
   }
 
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   private record Catalog(KnowledgeSnapshot snapshot, List<String> categories,
-                         Map<UUID, KnowledgeOrigin> origins) {
+                         Map<UUID, KnowledgeOrigin> origins, CategoryAliases aliases) {
   }
 }

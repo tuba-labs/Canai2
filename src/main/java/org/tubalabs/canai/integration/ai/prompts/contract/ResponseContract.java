@@ -72,8 +72,10 @@ public final class ResponseContract {
       case "failed", "build_conflict" -> PromptReply.Failure.class;
       default -> switch (kind) {
         case REWRITE -> PromptReply.Rewrite.class;
+        case DREAMING -> PromptReply.Dream.class;
         case FACT -> PromptReply.Fact.class;
         case CATEGORY -> PromptReply.Category.class;
+        case CATEGORY_DISCOVERY -> PromptReply.Discovery.class;
         case CLASSIFICATION -> PromptReply.Classification.class;
         case INVESTIGATION -> PromptReply.Answer.class;
         case INVESTIGATION_TO_TICKETS -> PromptReply.Proposals.class;
@@ -83,6 +85,8 @@ public final class ResponseContract {
         case MAINTENANCE_EXECUTE -> PromptReply.MaintenanceExecution.class;
         case MAINTENANCE_VERIFY -> PromptReply.MaintenanceVerification.class;
         case DESIGN -> PromptReply.Design.class;
+        case MICRO_IMPLEMENTATION -> outcome.equals("escalate")
+            ? PromptReply.Escalation.class : PromptReply.MicroImplementation.class;
         case IMPLEMENTATION -> PromptReply.Implementation.class;
         case MERGE, REVERT -> PromptReply.GitChange.class;
         case CANCEL -> PromptReply.Cancellation.class;

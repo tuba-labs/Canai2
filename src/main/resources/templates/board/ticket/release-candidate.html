@@ -22,6 +22,8 @@
   </p>
   <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
      th:text="${editorTicket.text}"></p>
+  <div th:replace="~{fragments/recovery :: history}"></div>
+  <section th:replace="~{fragments/recovery :: release}"></section>
   <p class="ticket-notice" role="status" th:if="${ticketSaved}">Ticket saved.</p>
   <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
   <p class="board-form-error" th:if="${activeRelease != null}">

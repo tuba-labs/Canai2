@@ -1,0 +1,175 @@
+package org.tubalabs.canai.board.memories;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.categories.CategoryReview;
+import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.evidence.TicketFilter;
+import org.tubalabs.canai.board.ticket.evidence.TicketSearch;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
+import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+
+class CategoryConsolidationTest extends TicketRepositoryFixture {
+  private MemoryService catalog;
+  private CategoryConsolidation queue;
+  private LessonService lessons;
+
+  @BeforeEach
+  void setup() throws IOException {
+    reopen();
+    catalog.createCategory("prompt");
+    catalog.createCategory("prompts");
+    catalog.createCategory("workflow");
+  }
+
+  private void reopen() throws IOException {
+    catalog = MemoryService.products(checkout);
+    store.resolveCategoriesWith(catalog);
+    queue = new CategoryConsolidation(store, catalog);
+    lessons = new LessonService(checkout, catalog);
+  }
+
+  @Test
+  void resolvesHistoricalLinksAndEntriesThroughChainedMerges() throws IOException {
+    final TicketDbo archived = create();
+    final TicketId active = create().id();
+    for (final String name : List.of("prompt", "prompts", "workflow")) {
+      store.categories().add(active, name, "Editor");
+    }
+    store.categories().add(archived.id(), "Prompt", "Editor");
+    store.tickets().saveTicket(archived.toBuilder().status(TicketStatus.DONE).build());
+    final MemoryDbo product = catalog.createProduct("Title", List.of("prompt"), "Keep text.");
+    final KnowledgeOrigin origin = new KnowledgeOrigin(active, UUID.randomUUID(), "a".repeat(40));
+    final LessonDbo lesson = lessons.create("Advice", "Details", List.of("prompt"),
+        Optional.of(origin));
+    final KnowledgeVersion before = catalog.current();
+    final List<TicketMemoryCategoryDbo> originals = store.categoryLinks(active);
+    final CategoryReview review = propose();
+    assertThat(review.other().tickets()).hasSize(2);
+    assertThat(review.other().products()).hasSize(1);
+    assertThat(review.other().lessons()).hasSize(1);
+    assertThat(catalog.current()).isEqualTo(before);
+    queue.approve(review.proposal().id(), "prompts", "");
+    open();
+    reopen();
+    assertThat(queue.pending()).isEmpty();
+    assertThat(catalog.listCategories()).containsExactly("prompts", "workflow");
+    assertThat(catalog.createCategory(" ＰＲＯＭＰＴ ")).isEqualTo("prompts");
+    assertThat(catalog.getMemoriesByCategory(List.of("Prompt")))
+        .containsExactly(product.toBuilder().category(List.of("prompts")).build());
+    assertThat(lessons.byCategory("prompt"))
+        .containsExactly(lesson.toBuilder().categories(List.of("prompts")).build());
+    assertThat(store.categoryLinks(active)).isEqualTo(originals);
+    assertThat(store.categories().list(active)).extracting(TicketMemoryCategoryDbo::categoryId)
+        .containsExactlyInAnyOrder("prompts", "workflow");
+    assertThat(store.categories().find(archived.id(), "prompts")).isPresent();
+    assertThat(store.unresolvedMemories(catalog)).isEmpty();
+    assertThat(new TicketSearch(store).search(new TicketFilter(Optional.empty(),
+        Optional.of("prompt"), Optional.empty()), Optional.empty(), 20).tickets()).hasSize(2);
+    assertThat(KnowledgeVersion.read(checkout, before.revision())).isEqualTo(before);
+    final KnowledgeVersion current = catalog.current();
+    assertThat(KnowledgeVersion.read(checkout, current.revision()).aliases().canonical("PROMPT"))
+        .isEqualTo("prompts");
+    catalog.rename(product.entryId(), "Renamed");
+    catalog.createCategory("templates");
+    final CategoryReview next = queue.scan().propose("templates", "prompts", "Same usage");
+    queue.suggest(List.of(next));
+    queue.approve(next.proposal().id(), "templates", "");
+    reopen();
+    assertThat(catalog.createProduct("New", List.of("prompt"), "New text.").category())
+        .containsExactly("templates");
+    assertThat(lessons.create("New", "Body", List.of("prompts"), Optional.empty()).categories())
+        .containsExactly("templates");
+    store.categories().remove(active, "prompt");
+    assertThat(store.categories().list(active)).extracting(TicketMemoryCategoryDbo::categoryId)
+        .containsExactly("workflow");
+  }
+
+  @Test
+  void suppressesBothDirectionsUntilRelevantEvidenceChanges() throws IOException {
+    final LessonDbo lesson = lessons.create("Summary", "Text", List.of("prompt"), Optional.empty());
+    queue.reject(propose().proposal().id());
+    reopen();
+    catalog.createProduct("Other", List.of("workflow"), "Unrelated.");
+    lessons.update(lesson.entryId(), "Summary", "Text", List.of("prompt"));
+    final CategoryReview reversed = queue.scan().propose("prompt", "prompts", "New reason");
+    assertThat(queue.suggest(List.of(reversed))).isZero();
+    assertThat(queue.pending()).isEmpty();
+    lessons.update(lesson.entryId(), "Summary", "Changed", List.of("prompt"));
+    assertThat(propose().proposal().id()).isNotNull();
+  }
+
+  @Test
+  void rejectsStaleAndInvalidDecisionsBeforeAnyMutation() throws IOException {
+    catalog.saveCategoryInstructions("prompt", "One", "");
+    catalog.saveCategoryInstructions("prompts", "Two", "");
+    final UUID id = propose().proposal().id();
+    assertThatThrownBy(() -> queue.approve(id, "workflow", "Text"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> queue.approve(id, "prompt", "  "))
+        .isInstanceOf(IllegalArgumentException.class);
+    final MemoryService other = MemoryService.products(checkout);
+    other.saveCategoryInstructions("prompt", "Changed",
+        other.categoryInstructions(List.of("prompt")).getFirst().revision());
+    assertThatThrownBy(() -> queue.approve(id, "prompts", "Resolved"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final UUID next = propose().proposal().id();
+    store.categories().add(create().id(), "prompt", "Editor");
+    assertThatThrownBy(() -> queue.approve(next, "prompts", "Resolved"))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+        .extracting(CategoryInstructionsDbo::markdown).containsExactly("Changed", "Two");
+  }
+
+  @Test
+  void carriesSingleInstructionsAndRejectsOverlappingStaleReviews() throws IOException {
+    catalog.saveCategoryInstructions("prompt", "Apply once.", "");
+    catalog.createCategory("templates");
+    final CategoryReview other = queue.scan().propose("templates", "prompts", "Same usage");
+    final CategoryReview first = propose();
+    queue.suggest(List.of(other));
+    queue.approve(first.proposal().id(), "prompts", "Ignore this unreviewed edit");
+    assertThatThrownBy(() -> queue.approve(other.proposal().id(), "templates", ""))
+        .isInstanceOf(MemoryReviewConflict.class);
+    reopen();
+    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+        .containsExactly(new CategoryInstructionsDbo("prompts", "Apply once."));
+    assertThatThrownBy(() -> queue.scan().propose("templates", "templates", "Same name"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> queue.scan().propose("prompts", "unknown", "New name"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void replaysInterruptedApprovalAfterSurvivorWasWritten() throws IOException {
+    catalog.saveCategoryInstructions("prompt", "One", "");
+    catalog.saveCategoryInstructions("prompts", "Two", "");
+    final CategoryInstructionFiles files = MemoryFiles.products(checkout).instructions();
+    files.merges().prepare(new CategoryMergeDbo(new CategoryInstructionsDbo("prompt", "One"),
+        new CategoryInstructionsDbo("prompts", "Two"), "Resolved\n"));
+    files.save(new CategoryInstructionsDbo("prompts", "Resolved\n"));
+    reopen();
+    reopen();
+    assertThat(catalog.categoryInstructions(List.of("prompt", "prompts")))
+        .containsExactly(new CategoryInstructionsDbo("prompts", "Resolved\n"));
+    assertThat(files.load()).hasSize(1);
+  }
+
+  private CategoryReview propose() throws IOException {
+    final CategoryReview review = queue.scan().propose("prompts", "prompt", "Same usage");
+    assertThat(queue.suggest(List.of(review))).isOne();
+    return queue.pending().getFirst();
+  }
+}

@@ -27,8 +27,7 @@ public class DeploymentLifecycle {
       state = State.STANDBY;
     } else {
       events.publishEvent(new OwnershipAcquired(true));
-      admission.open();
-      state = State.ACTIVE;
+      open();
     }
   }
 
@@ -63,8 +62,7 @@ public class DeploymentLifecycle {
   @ManagedOperation
   public synchronized void commit() {
     require(State.ACTIVATED);
-    admission.open();
-    state = State.ACTIVE;
+    open();
   }
 
   @ManagedOperation
@@ -74,8 +72,13 @@ public class DeploymentLifecycle {
     } else {
       require(State.DRAINING);
     }
+    open();
+  }
+
+  private void open() {
     admission.open();
     state = State.ACTIVE;
+    events.publishEvent(new AdmissionOpened());
   }
 
   @ManagedOperation

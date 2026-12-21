@@ -1,10 +1,13 @@
+import { connectionDiagnostics } from "./connection-diagnostics.js";
+
 // The fallback also avoids holding one HTTP/1.1 connection per tab.
-function pollSnapshot(board, chat, receive) {
+function pollSnapshot(board, chat, receive, observeRestart) {
   const url = new URL("./r/" + board + "/investigations/" + chat + "/snapshot", import.meta.url);
   let timer;
   let controller;
   let stopped = false;
   async function poll() {
+    const start = Date.now();
     let delay = 5000;
     controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -14,12 +17,18 @@ function pollSnapshot(board, chat, receive) {
       response = await fetch(url, {
         cache: "no-store", redirect: "error", signal: controller.signal
       });
-      if (!response.ok) throw new Error("Investigation unavailable");
+      if (stopped) return;
+      if (!response.ok) {
+        observeRestart?.(response);
+        throw new Error("Investigation unavailable");
+      }
       data = await response.json();
-      if (!data?.preview) throw new Error("Incomplete investigation snapshot");
+      if (!data?.preview || !data.progress || !data.revision || !Array.isArray(data.history)) {
+        throw new Error("Incomplete investigation snapshot");
+      }
       if (data.preview.attempt) delay = 1000;
     } catch {
-      if (!stopped) receive("offline", response?.status);
+      if (!stopped) receive("offline", response?.status, start);
       return;
     } finally {
       clearTimeout(timeout);
@@ -35,24 +44,29 @@ function pollSnapshot(board, chat, receive) {
   };
 }
 
-export function watchInvestigation(board, chat, receive) {
+export function watchInvestigation(board, chat, receive, options = {}) {
   const key = board + "/" + chat;
+  const diagnostics = connectionDiagnostics("Investigation live updates");
   let worker;
   let stopPolling;
+  let confirmation;
   let suspended = false;
-  let interrupted = false;
+  let restarting = options.restarting?.() ?? false;
+  let useWorker = typeof SharedWorker === "function";
 
-  function update(type, data) {
-    if (type === "offline" && !interrupted) {
-      console.warn("Investigation live updates interrupted", worker ? "stream" : "poll",
-        Number.isInteger(data) ? data : "");
-      interrupted = true;
+  function update(type, data, start = Date.now()) {
+    if (type === "offline") {
+      diagnostics.failed(start, data, worker ? "interrupted stream" : "interrupted poll");
     }
-    if (type === "conversation") interrupted = false;
+    if (type === "conversation") {
+      clearTimeout(confirmation);
+      diagnostics.recovered();
+    }
     receive(type, data);
   }
 
   function disconnect() {
+    clearTimeout(confirmation);
     if (worker) {
       worker.port.postMessage(null);
       worker.port.close();
@@ -63,19 +77,18 @@ export function watchInvestigation(board, chat, receive) {
   }
 
   function fallback() {
+    useWorker = false;
     disconnect();
-    stopPolling = pollSnapshot(board, chat, update);
+    stopPolling = pollSnapshot(board, chat, update, options.observeRestart);
   }
 
-  function connect() {
-    if (suspended) return;
-    if (worker) {
-      worker.port.postMessage(key);
-      return;
-    }
+  function connect(fresh = false) {
+    if (suspended || restarting) return;
+    if (!useWorker) return fallback();
     disconnect();
     try {
-      const channel = new SharedWorker(new URL("./investigation-worker.js", import.meta.url));
+      // Older workers only understand a string subscription and can replay stale history.
+      const channel = new SharedWorker(new URL("./investigation-worker.js?v=2", import.meta.url));
       worker = channel;
       channel.port.onmessage = ({ data }) => {
         if (worker !== channel) return;
@@ -88,10 +101,37 @@ export function watchInvestigation(board, chat, receive) {
         fallback();
       };
       channel.port.addEventListener("close", channel.onerror);
-      channel.port.postMessage(key);
+      channel.port.postMessage(fresh ? { key, fresh } : key);
     } catch {
       fallback();
     }
+  }
+
+  function afterWrite() {
+    if (!worker) return refresh();
+    // Give the existing feed time to deliver the acknowledged turn or receipt.
+    confirmation = setTimeout(refresh, 2000);
+  }
+
+  // One source at a time. Retire queued port events and old polls before the GET.
+  // Rejoin the shared stream without replaying a worker snapshot from before the GET.
+  function refresh() {
+    if (suspended || restarting) return;
+    disconnect();
+    stopPolling = pollSnapshot(board, chat, (type, data, start) => {
+      update(type, data, start);
+      if (type === "conversation" && useWorker) connect(true);
+    }, options.observeRestart);
+  }
+
+  function pause() {
+    restarting = true;
+    disconnect();
+  }
+
+  function recover() {
+    restarting = false;
+    refresh();
   }
 
   function hide() {
@@ -102,19 +142,24 @@ export function watchInvestigation(board, chat, receive) {
   function restore(event) {
     if (!event.persisted) return;
     suspended = false;
-    connect();
+    connect(true);
   }
 
   function close() {
     hide();
-    window.removeEventListener("canai-connected", connect);
+    window.removeEventListener("canai-connected", recover);
+    window.removeEventListener("canai-restarting", pause);
+    window.removeEventListener("online", refresh);
     window.removeEventListener("pagehide", hide);
     window.removeEventListener("pageshow", restore);
   }
 
-  connect();
-  window.addEventListener("canai-connected", connect);
+  if (options.refresh) refresh();
+  else connect();
+  window.addEventListener("canai-connected", recover);
+  window.addEventListener("canai-restarting", pause);
+  window.addEventListener("online", refresh);
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", restore);
-  return { close };
+  return { close, refresh, afterWrite };
 }

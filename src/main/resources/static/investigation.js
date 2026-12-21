@@ -1,4 +1,5 @@
 import { investigationPost } from "./investigation-post.js";
+import { restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { contextFooter, latestContext } from "./investigation-context.js";
 import { element, button, review, diagrams } from "./investigation-review.js";
@@ -47,24 +48,88 @@ const resize = new ResizeObserver(follow);
 for (const node of [history, transcript, byId("typing")]) resize.observe(node);
 
 function error(message = "") {
-  byId("chat-error").hidden = !message;
-  byId("chat-error").textContent = message;
+  const alert = byId("chat-error");
+  alert.hidden = !message;
+  if (alert.textContent !== message) alert.textContent = message;
 }
 
-const post = investigationPost(page, () => chat.revision, error, action => {
-  const warning = byId("chat-unconfirmed");
-  const outcome = action === "messages" ? "Message delivery unconfirmed." : "Change unconfirmed.";
-  warning.replaceChildren(outcome + " Check the latest conversation before retrying. ",
-    button("I’ve checked", () => { warning.hidden = true; }));
-  if (!events) {
-    const link = element("a", "Check investigation in a new tab");
-    link.href = base;
-    link.target = "_blank";
-    link.rel = "noopener";
-    warning.append(" ", link);
+const warning = byId("chat-unconfirmed");
+const submit = investigationPost(page, () => chat.revision, error, reconcile);
+let posting = false;
+let refreshing = false;
+let rejected;
+let recoveryStarted;
+
+function running() {
+  return chat?.history?.at(-1)?.status === "RUNNING";
+}
+
+function updateActions() {
+  const busy = running();
+  const locked = posting || refreshing || !warning.hidden;
+  const resuming = latestReview?.pending;
+  byId("send").hidden = busy;
+  byId("send").disabled = locked || busy;
+  byId("suggest").disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
+  byId("stop").hidden = !busy;
+  byId("stop").disabled = locked;
+  const controls = "#chat-menu button, #compact-context, [data-retry-message]";
+  for (const control of page.querySelectorAll(controls)) {
+    control.disabled = locked || busy || resuming;
   }
-  warning.hidden = false;
-});
+  if (latestReview) latestReview.area.inert = locked || busy;
+  if (!warning.hidden) warning.querySelector("button").disabled = refreshing;
+  if (rejected) {
+    const state = refreshing ? "Refreshing the conversation…"
+      : busy ? "A request is already running. Review the conversation before trying again."
+      : rejected.revision === chat.revision ? rejected.reason
+      : "Conversation refreshed. Review the latest messages before trying again.";
+    error(rejected.outcome + " " + state);
+  }
+}
+
+function reconcile(action, conflict) {
+  refreshing = true;
+  recoveryStarted = Date.now();
+  if (!conflict) {
+    const outcome = action === "messages" ? "Message delivery unconfirmed." : "Change unconfirmed.";
+    warning.replaceChildren(outcome + " Check the latest conversation before retrying. ",
+      button("I’ve checked", () => {
+        warning.hidden = true;
+        updateActions();
+      }));
+    warning.hidden = false;
+  } else {
+    const outcome = action === "messages" ? "Message rejected." : "Request rejected.";
+    rejected = { ...conflict, outcome };
+  }
+  updateActions();
+  if (events) events.refresh();
+  else connect(true);
+}
+
+async function post(action, data, report) {
+  if (posting || refreshing || !warning.hidden || !chat || (running() && action !== "stop")) {
+    return false;
+  }
+  const before = chat.revision;
+  posting = true;
+  rejected = null;
+  error();
+  updateActions();
+  try {
+    const accepted = await submit(action, data, report);
+    // Until a receipt or a new turn arrives, the displayed actions are still the old ones.
+    if (accepted && events && before === chat.revision && action !== "trash") {
+      refreshing = true;
+      events.afterWrite();
+    }
+    return accepted;
+  } finally {
+    posting = false;
+    updateActions();
+  }
+}
 
 function pick(files) {
   for (const file of files) {
@@ -151,16 +216,7 @@ composer.onsubmit = async event => {
 };
 async function compact() {
   if (sending || !chat.canCompact) return;
-  const control = byId("compact-context");
-  if (control.disabled) return;
-  control.disabled = true;
-  byId("send").disabled = true;
-  byId("suggest").disabled = true;
-  if (!await post("compact") && control.isConnected) {
-    control.disabled = false;
-    byId("send").disabled = false;
-    byId("suggest").disabled = !chat.canSuggest;
-  }
+  await post("compact");
 }
 
 byId("stop").onclick = () => post("stop");
@@ -262,7 +318,6 @@ function show(next) {
       (sameReview && chat.revision.split("/review/")[0] === next.revision.split("/review/")[0]))) {
     if (latestReview) {
       latestReview.update(lastMessage.promotions, next.revision);
-      latestReview.area.inert = next.history.at(-1).status === "RUNNING";
     }
     chat = next;
     showPreview(chat.preview);
@@ -271,17 +326,11 @@ function show(next) {
   chat = next;
   const latest = chat.history.at(-1);
   if (latest) byId("investigation-engine")?.remove();
-  const busy = latest?.status === "RUNNING";
   const resuming = Boolean(lastMessage?.pending?.length);
   const indicator = chat.canCompact ? latestContext(chat.history) : null;
   byId("chat-title").textContent = chat.title;
   const revision = chat.history.findLast(turn => turn.commit);
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
-  byId("suggest").disabled = !chat.canSuggest || busy || resuming || chat.archived;
-  byId("stop").hidden = !busy;
-  byId("send").disabled = busy;
-  byId("send").hidden = busy;
-  for (const control of byId("chat-menu").querySelectorAll("button")) control.disabled = busy || resuming;
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived || resuming;
   preview = null;
@@ -328,7 +377,6 @@ function show(next) {
       if (saved) suggestions.update(turn.promotions, chat.revision);
       history.append(suggestions.area);
       if (editable) {
-        suggestions.area.inert = busy;
         latestReview = { ...suggestions, id: turn.id, pending: resuming };
       }
     }
@@ -349,7 +397,14 @@ function show(next) {
 
 function receive(type, update) {
   if (type === "conversation") {
+    if (recoveryStarted !== undefined) {
+      console.info("Investigation refreshed after", Date.now() - recoveryStarted, "ms");
+      recoveryStarted = undefined;
+    }
+    if (chat?.revision === "new") window.history.replaceState(null, "", base);
+    refreshing = false;
     show(update);
+    updateActions();
   } else if (type === "preview") {
     if (!update.attempt || update.attempt !== chat?.preview.attempt ||
         update.revision <= chat.preview.revision) return;
@@ -358,12 +413,28 @@ function receive(type, update) {
   } else if (type === "progress") {
     if (update.attempt && update.attempt === chat?.preview.attempt) showProgress(update);
   } else if (type === "offline") {
+    if (update === 404 && chat?.revision === "new") {
+      events.close();
+      events = null;
+      refreshing = false;
+      recoveryStarted = undefined;
+      if (rejected) error(rejected.outcome + " No saved investigation found.");
+      rejected = null;
+      showProgress({ message: "No saved investigation found. Check your draft before retrying." });
+      updateActions();
+      return;
+    }
+    if (update === 404) {
+      showProgress({ message: "Investigation unavailable. Check the board before retrying." });
+      return;
+    }
     showProgress({ message: "Live updates interrupted. Reconnecting…" });
   }
 }
 
-function connect() {
-  events = watchInvestigation(page.dataset.board, chatId, receive);
+function connect(refresh = false) {
+  events = watchInvestigation(page.dataset.board, chatId, receive,
+    { refresh, restarting, observeRestart });
 }
 
 if (page.dataset.draft === "true") {

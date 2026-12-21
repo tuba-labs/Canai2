@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { watchInvestigation } from "../../main/resources/static/investigation-events.js";
 
 test("only a user submission can post, including after availability and session recovery", async t => {
   const page = { dataset: { token: "private-token" } };
@@ -24,12 +25,14 @@ test("only a user submission can post, including after availability and session 
   let phase = "NORMAL";
   let check;
   let submit;
+  let snapshot;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (options.method === "POST") {
       writes.push(options);
       return submit();
     }
     if (url === state.session && check) return check();
+    if (url.pathname?.endsWith("/snapshot")) return snapshot();
     const headers = url === state.session ? { "X-Canai-Token": "private-renewed" } : {};
     return Response.json({ status: { phase, instance: "a" }, heading: phase,
       detail: phase === "NORMAL" ? "" : "Paused for restart." }, { headers });
@@ -37,8 +40,11 @@ test("only a user submission can post, including after availability and session 
   const { investigationPost } = await import("../../main/resources/static/investigation-post.js");
   let warning;
   const uncertain = [];
+  const conflicts = [];
   const post = investigationPost(page, () => "private-revision",
-    message => { warning = message; }, action => uncertain.push(action));
+    message => { warning = message; }, (action, conflict) => {
+      (conflict ? conflicts : uncertain).push(action);
+    });
   const form = new FormData();
   form.set("text", "private-message");
   form.set("attachments", new File(["private-content"], "private-file"));
@@ -86,24 +92,36 @@ test("only a user submission can post, including after availability and session 
   });
 
   await t.test("restart response during session renewal keeps its explanation", async () => {
-    check = () => new Response("Restart in progress.", {
-      status: 503, headers: { "X-Canai-Restart": "RESTARTING" }
-    });
+    let renewals = 0;
+    check = () => {
+      renewals++;
+      return new Response("Restart in progress.", {
+        status: 503, headers: { "X-Canai-Restart": "RESTARTING" }
+      });
+    };
     assert.equal(await send(), false);
     assert.equal(warning, "Message not sent. Restart in progress.");
     assert.equal(writes.length, 0);
+    phase = "RESTARTING";
+    await refresh();
+    assert.equal(renewals, 1);
+    assert.equal(warning, "Message not sent. Restart in progress.");
+    phase = "NORMAL";
     check = undefined;
     await refresh();
     assert.equal(warning, "");
   });
 
-  await t.test("validation and revision errors survive refresh, restart clears on recovery", async () => {
-    for (const status of [400, 409]) {
-      submit = () => new Response("private-detail " + status, { status });
-      assert.equal(await send(), false);
-      await refresh();
-      assert.equal(warning, "private-detail " + status);
-    }
+  await t.test("validation survives refresh, conflicts request a read and restart clears", async () => {
+    submit = () => new Response("private-detail", { status: 400 });
+    assert.equal(await send(), false);
+    await refresh();
+    assert.equal(warning, "private-detail");
+    submit = () => new Response("private-detail", { status: 409 });
+    assert.equal(await send(), false);
+    await refresh();
+    assert.deepEqual(conflicts, ["messages"]);
+    assert.equal(warning, "");
     submit = () => new Response("New AI requests paused.", {
       status: 503, headers: { "X-Canai-Restart": "AI" }
     });
@@ -143,5 +161,48 @@ test("only a user submission can post, including after availability and session 
     assert.equal(uncertain.length, prior + 1);
     submit = () => new Response(null, { status: 204 });
     assert.equal(await post("update", { title: "Updated" }), true);
+  });
+
+  await t.test("a stale revision refreshes once, then only explicit send uses the new revision", async () => {
+    let revision = "private-before";
+    let reads = 0;
+    const initial = Promise.withResolvers();
+    const refreshed = Promise.withResolvers();
+    snapshot = () => ++reads === 1 ? initial.promise : refreshed.promise;
+    const watch = watchInvestigation("board", "private-chat", (type, data) => {
+      assert.equal(type, "conversation");
+      revision = data.revision;
+    });
+    try {
+      const sendDraft = investigationPost(page, () => revision, assertEmpty,
+        (action, conflict) => {
+          assert.equal(action, "messages");
+          assert.equal(conflict.revision, "private-before");
+          watch.refresh();
+        });
+      function assertEmpty(message) { assert.equal(message, ""); }
+      const count = writes.length;
+      submit = () => new Response("private-conflict", { status: 409 });
+      assert.equal(await sendDraft("messages", form), false);
+      assert.equal(writes.at(-1).body.get("revision"), "private-before");
+      assert.equal(reads, 2);
+      const fields = { history: [], preview: {}, progress: {} };
+      refreshed.resolve(Response.json({ ...fields, revision: "private-current" }));
+      await setImmediate();
+      initial.resolve(Response.json({ ...fields, revision: "private-stale" }));
+      await setImmediate();
+      assert.equal(writes.length, count + 1);
+      assert.equal(revision, "private-current");
+      submit = () => new Response(null, { status: 202 });
+      assert.equal(await sendDraft("messages", form), true);
+      assert.equal(writes.length, count + 2);
+      const { body } = writes.at(-1);
+      assert.equal(body.get("revision"), "private-current");
+      assert.equal(body.get("text"), "private-message");
+      assert.equal(await body.get("attachments").text(), "private-content");
+      assert.doesNotMatch(JSON.stringify(diagnostics), /private/);
+    } finally {
+      watch.close();
+    }
   });
 });

@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.ai.prompts;
 public enum PromptType {
   TICKET_REWRITE,
   FACT_REWRITE,
+  DREAMING,
   INVESTIGATION,
   INVESTIGATION_TO_TICKETS,
   DESIGN,
@@ -11,11 +12,13 @@ public enum PromptType {
   MAINTENANCE_PLAN,
   MAINTENANCE_EXECUTE,
   MAINTENANCE_VERIFY,
+  MICRO_IMPLEMENTATION,
   IMPLEMENTATION,
   MEMORY_CHOICE,
   ADVICE,
   REPAIR,
   CATEGORY_CHECK,
+  CATEGORY_DISCOVERY,
   TICKET_CLASSIFICATION,
   IMPLEMENTATION_RESUME,
   MERGE,
@@ -28,7 +31,8 @@ public enum PromptType {
   boolean supportsBlockingQuestions() {
     return switch (this) {
       case DESIGN, YOLO_PLAN, YOLO_EXECUTE, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
-          IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+          MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+          MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
       default -> false;
     };
@@ -48,7 +52,8 @@ public enum PromptType {
 
   public boolean usesResourceLeases() {
     return switch (this) {
-      case IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+          MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME -> true;
       default -> false;
     };

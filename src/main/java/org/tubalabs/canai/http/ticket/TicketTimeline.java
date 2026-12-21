@@ -80,6 +80,7 @@ final class TicketTimeline {
       case "MAINTENANCE_EXECUTE" -> "Performing maintenance";
       case "MAINTENANCE_VERIFY" -> "Verifying maintenance";
       case "DESIGNING" -> "Designing";
+      case "MICRO_IMPLEMENTATION" -> "Micro implementation";
       case "IMPLEMENTING" -> "Implementing";
       case "MERGING" -> "Merging";
       case "REVERTING" -> "Reverting";

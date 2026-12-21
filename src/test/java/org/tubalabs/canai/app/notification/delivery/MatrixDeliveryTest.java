@@ -90,7 +90,7 @@ class MatrixDeliveryTest {
     final Notification message = new Notification(revision == 1 ? Event.PUBLICATION : Event.APPROVAL,
         "Story", "Published", "Public", Optional.of(URI.create("https://example.org")),
         Optional.empty());
-    new NotificationQueue(settings, deliveries).publish("team", "story",
+    new NotificationQueue(settings, deliveries, ignored -> {}).publish("team", "story",
         Optional.of(new TicketId("CA-261220-ABC234")), revision, List.of(message));
   }
 
@@ -123,14 +123,13 @@ class MatrixDeliveryTest {
         mock(BoardBaseService.class), mock(NotificationEvents.class), deliveries, held,
         new NotificationProblems(deliveries, settings));
     enqueue(1);
-    new NotificationQueue(settings, deliveries).test("team", NEWS.id(),
+    new NotificationQueue(settings, deliveries, event -> scheduler.ready()).test("team", NEWS.id(),
         settings.list("team").getFirst().revision());
     final FutureTask<Void> seal = new FutureTask<>(() -> {
       admission.seal();
       return null;
     });
     try {
-      scheduler.poll();
       assertThat(test.await(5, TimeUnit.SECONDS)).isTrue();
       assertThat(publication.await(5, TimeUnit.SECONDS)).isTrue();
       assertThat(fixture.calls).hasSize(1);

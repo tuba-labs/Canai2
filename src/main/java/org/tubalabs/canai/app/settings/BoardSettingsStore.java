@@ -78,6 +78,20 @@ class BoardSettingsStore {
     yaml.save(yoloFile(board), value);
   }
 
+  DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
+    return yaml.load(dreamFile(board), DreamSettingsDbo.class)
+        .filter(value -> board.gitPath() != null && board.gitPath().equals(value.repository()))
+        .orElseGet(() -> new DreamSettingsDbo(board.gitPath(), false, "02:00", "05:00", false));
+  }
+
+  void saveDreaming(BoardBaseDbo board, DreamSettingsDbo value) throws IOException {
+    yaml.save(dreamFile(board), value);
+  }
+
+  private Path dreamFile(BoardBaseDbo board) throws IOException {
+    return boards.sourceCheckoutDirectory(board).resolveSibling("dream-settings.yml");
+  }
+
   private Path yoloFile(BoardBaseDbo board) throws IOException {
     return boards.checkoutDirectory(board).resolveSibling("yolo-settings.yml");
   }

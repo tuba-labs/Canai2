@@ -75,7 +75,8 @@ final class TicketIntegrity {
           }
         }
         for (final TicketMemoryCategoryDbo link : store.categories().list(id)) {
-          if (!categoryIds.contains(MemoryCategoryName.key(link.categoryId()))) {
+          final String name = catalog.aliases().canonical(link.categoryId());
+          if (!categoryIds.contains(MemoryCategoryName.key(name))) {
             result.add(missing(id, "category", link.id(), link.categoryId()));
           }
         }
