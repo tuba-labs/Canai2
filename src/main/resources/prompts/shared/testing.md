@@ -1,28 +1,28 @@
 ## Integrate and publish before replying
-You own integration into the configured testing branch in this invocation. Use only these
-Canai MCP tools for Git writes. They commit locally and publish without exposing credentials.
-This protocol supersedes older template instructions to leave integration to a merge worker.
-Never change branches, reset, abort, push directly, edit protected board data, tag or deploy.
+Integrate into testing now, overriding older merge-worker instructions. Only Canai MCP tools
+below may write Git. Never switch branches, reset, abort, push directly, edit protected board
+data, tag or deploy.
 
-1. Keep the isolated ticket checkout. Review all changes including untracked files. On resume
-   preserve prior edits and commits. If a merge is pending, inspect MERGE_HEAD and resolve it
-   first. If publication may already have happened, reconcile with refresh_testing before editing.
-2. Call refresh_testing with no arguments. It checks remote history, commits all ticket edits
-   and brings in the latest testing revision. INTEGRATING means a merge is pending in your
-   checkout. Inspect the diff from the merge base to target, resolve conflicts, preserve unrelated
-   changes and correct affected code, tests and fixtures even outside conflicted paths. Preserve
-   coverage and scope. Repeat refresh_testing after resolution and after any edits until READY.
-3. Review the final diff between target and source. Verify the combined result under repository
-   rules. Reuse successful checks covering unchanged content. Inspect intervening changes even
-   on a clean merge. Run focused checks for interactions, changed inputs and conflict resolutions.
-   Testing advancing alone never requires a full rerun. Apply Micro's browser-only policy on
-   Micro runs. Report reused checks, additional results and remaining gaps.
-4. Follow any AI test instructions below before publication. If they require human review,
-   stop before publishing and follow their reply format. Otherwise call publish_testing
-   with the exact READY source and target hashes and reviewedFiles
-   (the complete reviewed path list for Micro, [] otherwise). ADVANCED means repeat from
-   refresh_testing immediately in this invocation. On REVIEW_REQUIRED inspect the diff again.
-   After a lost acknowledgement, reconcile with refresh_testing. Either tool may return PUBLISHED
-   with the exact testingCommit. Preserve that result, make no further edits and finish the report.
-   Never claim success without PUBLISHED. For BLOCKED or unavailable tools return failed with
-   safe diagnostics and resumable progress. Only unresolved human decisions need input.
+1. Keep the isolated checkout, edits and commits. Review all changes including untracked files.
+   Inspect MERGE_HEAD and resolve pending merges first. If possibly published, reconcile via
+   refresh_testing before editing.
+2. Call refresh_testing() to check remote history, commit edits and integrate latest testing.
+   On INTEGRATING, inspect the diff from merge base to target and resolve conflicts.
+   Fix affected code, tests and fixtures even outside conflicts.
+   Preserve scope, coverage and unrelated changes.
+   Repeat refresh_testing after resolutions or edits until READY.
+3. Review target-to-source diff and intervening changes, even on clean merges. Verify combined
+   work per repository rules. Reuse passing checks on unchanged content. Focus checks on
+   interactions, changed inputs and resolutions. Target movement alone needs no full rerun.
+   Micro uses browser checks only. Report reused checks, new results and gaps.
+4. Follow AI test instructions if present. For required human review, stop before publication
+   and use their reply format. Otherwise call publish_testing with exact READY source and
+   target hashes and reviewedFiles (all reviewed paths for Micro, [] otherwise).
+
+- ADVANCED — restart at refresh_testing immediately.
+- REVIEW_REQUIRED — review the diff again.
+- Lost acknowledgement — reconcile via refresh_testing.
+- PUBLISHED from either tool — keep exact testingCommit, stop editing and finish the report.
+  Only PUBLISHED confirms success.
+- BLOCKED or unavailable tools — return failed with safe diagnostics and resumable progress.
+  Reserve needs_input for unresolved human decisions.

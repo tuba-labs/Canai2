@@ -38,8 +38,8 @@ record GoalVerification(Map<UUID, String> goals, String revision) {
 
   private static String revision(TicketGitRepoStorage store, AiReviewDbo review) {
     final StringBuilder text = new StringBuilder("\n\n## Revise and resend\n")
-        .append("Preserve the implementation. Reassess the design against the current ")
-        .append("description and goals before continuing. Explain necessary design changes.\n")
+        .append("- Keep the implementation. First recheck the design against current goals ")
+        .append("and description.\n- Explain required design changes.\n\n")
         .append("Reviewed source ").append(review.source())
         .append("\nAdditional instructions\n").append(review.comment())
         .append("\nCurrent description\n").append(store.description(review.ticketId()));
