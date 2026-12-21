@@ -206,20 +206,30 @@ class BoardSettingsControllerTest {
     final String caching = path + "/caching";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
-        "href=\"#caching\"", "Entire ticket cache", "value=\"3600\"", "Product knowledge",
+        "href=\"" + path + "#caching\"", "Entire ticket cache", "value=\"3600\"", "Product knowledge",
         "value=\"3600\"", "Lessons", "value=\"3600\"");
     mvc.perform(post(caching)).andExpect(status().isForbidden());
     mvc.perform(submit(page, path).param("testingBranch", "test"))
         .andExpect(redirectedUrl(path));
-    mvc.perform(submit(page, caching).param("active", "12").param("tickets", "120")
-            .param("lessons", "45").param("knowledge", "60").param("mcp", ""))
+    mvc.perform(submit(page, caching).param("backgroundStatus", "12").param("tickets", "120")
+            .param("lessons", "45").param("knowledge", "60").param("reviews", ""))
         .andExpect(redirectedUrl(path + "#caching"));
-    final CacheLifetimesDbo expected = CacheLifetimesDbo.builder().active(12).tickets(120)
+    final CacheLifetimesDbo expected = CacheLifetimesDbo.builder().backgroundStatus(12).tickets(120)
         .lessons(45).knowledge(60).build();
     assertThat(settings.boardOverrides(board).testingBranch()).contains("test");
     assertThat(settings.cacheLifetimes(board)).isEqualTo(expected);
     mvc.perform(submit(page, path).param("testingBranch", "new"))
         .andExpect(redirectedUrl(path));
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("markReadyByDefault", "true"))
+        .andExpect(redirectedUrl(path + "#board-defaults"));
+    assertThat(settings.boardOverrides(board).testingBranch()).contains("new");
+    mvc.perform(submit(page, path).param("section", "GENERAL").param("testingBranch", "next"))
+        .andExpect(redirectedUrl(path));
+    assertThat(settings.boardOverrides(board).markReadyByDefault()).isTrue();
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("runningPlacement", "invalid"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-active-tab=\"board-defaults\"")))
+        .andExpect(content().string(containsString("value=\"next\"")));
     for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
       mvc.perform(submit(page, caching).param("lessons", invalid))
           .andExpect(status().isBadRequest())
@@ -413,7 +423,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("name=\"readOnlyParallelism\""))))
         .andExpect(content().string(not(containsString("name=\"maxResourceLeases\""))))
         .andExpect(content().string(not(containsString("name=\"hookTimeoutSeconds\""))))
-        .andExpect(content().string(containsString("placeholder=\"200\"")))
+        .andExpect(content().string(not(containsString("name=\"recoveryTimeoutSeconds\""))))
         .andExpect(content().string(
             containsString("App default · OpenAI Codex · app-design · low")))
         .andExpect(content().string(
@@ -468,7 +478,6 @@ class BoardSettingsControllerTest {
         .markReadyByDefault(true)
         .skipDesignByDefault(true)
         .aiTestsByDefault(false)
-        .recoveryTimeoutSeconds(Optional.of(100))
         .suggestedClassificationEngine(Optional.of(
             new EngineChoice(new AIModel("board-classifier"), null)))
         .suggestedDesignEngine(Optional.of(new EngineChoice(null, AIEffort.EXTRA_HIGH)))
@@ -500,6 +509,7 @@ class BoardSettingsControllerTest {
         .readOnlyParallelism(defaults.readOnlyParallelism())
         .maxResourceLeases(defaults.maxResourceLeases())
         .hookTimeoutSeconds(defaults.hookTimeoutSeconds())
+        .recoveryTimeoutSeconds(defaults.recoveryTimeoutSeconds())
         .suggestedClassificationEngine(Optional.of(
             new EngineChoice("codex", new AIModel("board-classifier"), null)))
         .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, AIEffort.EXTRA_HIGH)))
@@ -953,7 +963,7 @@ class BoardSettingsControllerTest {
     final String publishing = path + "/publishing";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
-        "<h1>Publishing &amp; notifications</h1>", "Development blog", publishing,
+        "<h1>Blog settings</h1>", "data-active-tab=\"notifications\"", "Development blog", publishing,
         "Publish on GitHub Pages", "Include ticket details and timing in blog posts",
         "Save publishing settings", "Notification destinations", "Save destination");
     assertThat(page.getResponse().getContentAsString()).contains("Create default homepage",

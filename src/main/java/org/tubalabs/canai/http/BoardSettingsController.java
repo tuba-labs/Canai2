@@ -22,6 +22,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.http.mcp.BoardTools;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -108,6 +109,7 @@ class BoardSettingsController {
       @ModelAttribute("settingsForm") BoardSettingsForm form,
       BindingResult binding,
       @RequestParam(name = "settingsToken", defaultValue = "") String token,
+      @RequestParam(defaultValue = "ALL") Section section,
       @RequestParam(defaultValue = "false") boolean yoloSettings,
       @RequestParam(defaultValue = "false") boolean yoloEnabled,
       @RequestParam(defaultValue = "false") boolean yoloPlanning,
@@ -116,26 +118,44 @@ class BoardSettingsController {
     FormToken.require(session, token, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
     if (binding.hasErrors()) {
-      return settingsPage(board, session, HttpStatus.BAD_REQUEST);
+      final Section invalid = section == Section.ALL && binding.hasFieldErrors("runningPlacement")
+          ? Section.DEFAULTS : section;
+      return saveError(board, session, HttpStatus.BAD_REQUEST, invalid);
     }
     try {
       if (yoloSettings && !LocalRequest.direct(request)) {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Change YOLO settings locally.");
       }
-      settings.saveBoardSettings(board, form.toSettings(true));
+      settings.saveBoardSettings(board, form.toSettings(true), section);
       if (yoloSettings) {
         settings.saveYolo(board, yoloEnabled, yoloPlanning);
       }
     } catch (final IllegalArgumentException e) {
-      return settingsPage(board, session, HttpStatus.BAD_REQUEST)
+      return saveError(board, session, HttpStatus.BAD_REQUEST, section)
           .addObject("settingsError", e.getMessage());
     } catch (final IOException e) {
       log.error("Could not save settings for board {}", id, e);
-      return settingsPage(board, session, HttpStatus.INTERNAL_SERVER_ERROR)
+      return saveError(board, session, HttpStatus.INTERNAL_SERVER_ERROR, section)
           .addObject("settingsError", "Could not save board settings.");
     }
     redirect.addFlashAttribute("settingsSaved", true);
-    return new ModelAndView("redirect:/r/{id}/settings");
+    redirect.addFlashAttribute("savedTab",
+        section == Section.DEFAULTS ? "board-defaults" : "general");
+    return new ModelAndView("redirect:/r/{id}/settings"
+        + (section == Section.DEFAULTS ? "#board-defaults" : ""));
+  }
+
+  private ModelAndView saveError(BoardBaseDbo board, HttpSession session, HttpStatus status,
+      Section section) throws IOException {
+    final ModelAndView page = settingsPage(board, session, status)
+        .addObject("editedTab", section == Section.DEFAULTS ? "board-defaults" : "general");
+    try {
+      return page.addObject("savedForm", BoardSettingsForm.from(settings.loadActualSettings(board)));
+    } catch (final IOException e) {
+      log.warn("Could not reload settings for board {}", board.id(), e);
+      return page.addObject("settingsReadFailed", true)
+          .addObject("settingsError", "Could not load board settings.");
+    }
   }
 
   private BoardBaseDbo findBoard(String id) throws IOException {

@@ -57,7 +57,7 @@
           </div>
         </div>
       </form>
-      <div th:replace="~{fragments/board-settings :: editor(@{/settings/board-defaults}, null, false)}">
+      <div th:replace="~{fragments/board-settings :: editor(@{/settings/board-defaults}, null, false, 'app')}">
       </div>
     </section>
     <section class="settings-pane" id="harnesses" aria-labelledby="harnesses-tab">

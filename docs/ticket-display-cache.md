@@ -75,24 +75,21 @@ positive whole seconds in `.canai/board-settings.yml` under `cacheSeconds`.
 Clear a field and save to restore its default. Shortening an interval applies
 to elapsed time since the last pass. Open requests retain their pinned data.
 
-By default, active and archived tickets get a full reload every hour, even
-if their file stamps are unchanged. A full pass replaces the incremental
-scan for that index when due. Product knowledge, Lessons and review counts
-refresh separately every hour. Local writes and explicit refreshes still
-publish immediately. Investigation summaries expire on the next list read
-after an hour. Overview refreshes default to five seconds, manual test hook
-checks to five seconds and passive Codex MCP inspections to five minutes.
+The five lifetimes default to 3600 seconds. Entire ticket cache controls full
+reloads of both active and archived tickets, including content whose timestamps
+are unchanged. Product knowledge, Lessons and Knowledge reviews expire
+independently. Investigations reload on the next list read after expiry.
 
-By default, active scans wait five seconds after completion, matching the browser cadence
-while leaving headroom for writes. Archive scans wait five minutes to limit
-background filesystem load. They validate individual ticket trees independently
-and publish changes together. The scheduler checks due work every second.
-Dependency verification runs separately every 15 seconds. These intervals
-apply even without remote history sharing.
+The `backgroundStatus` field (Background status checks) also defaults to 3600
+seconds. It controls passive
+Codex MCP inspections and manual test hook coverage. Check status inspects the
+saved branches immediately. Recording a hook success schedules a coverage update.
 
-The default warning threshold is 30 seconds without successful active
-reconciliation. The threshold cannot precede the next scheduled active check.
-For the longer archive cycle, only an outstanding pass counts. Each successfully
-checked ticket shows the scan is advancing. A stalled or failed pass warns after
-the configured threshold and a successful publication clears the warning. HTTP successes,
-including 204 responses, never advance storage freshness.
+The browser polls every five seconds. The overview refreshes every five seconds
+and dependency evidence every 15 seconds. A failed ticket scan retries within
+five seconds of completion. A failed or stalled scan raises a warning after
+30 seconds. Successful publication clears it.
+
+Recovery timeout is shared by all boards. Set it under App settings, alongside
+scheduling. Clearing it restores the 300-second default. Older board recovery
+overrides and individual refresh intervals are ignored.

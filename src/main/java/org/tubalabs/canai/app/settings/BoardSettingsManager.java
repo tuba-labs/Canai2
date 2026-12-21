@@ -100,19 +100,43 @@ public class BoardSettingsManager {
 
   /** Save general settings without changing the registration's publishing consent. */
   public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings) throws IOException {
+    saveBoardSettings(board, settings, Section.ALL);
+  }
+
+  public enum Section {
+    ALL, GENERAL, DEFAULTS
+  }
+
+  public void saveBoardSettings(BoardBaseDbo board, BoardSettingsDbo settings, Section section)
+      throws IOException {
     synchronized (branchLock(board)) {
+      final BoardSettingsDbo previous = boardOverrides(board);
       final Optional<BlogSettingsDbo> active = store.blog(board).filter(BlogSettingsDbo::publish);
-      final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(settings).toBuilder()
+      final BoardSettingsDbo scoped = switch (section) {
+        case GENERAL -> generalFields(previous, settings);
+        case DEFAULTS -> generalFields(settings, previous);
+        case ALL -> settings;
+      };
+      final BoardSettingsDbo overrides = BoardSettingsResolver.boardFields(scoped).toBuilder()
           .publishBlog(active.isPresent()).build();
       if (active.filter(BlogSettingsDbo::integrated).isPresent()) {
         BoardSettingsResolver.validateBlogBranches(overrides, "canai-blog");
       }
       resolver.validate(overrides, false);
       final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
-          : overrides.toBuilder().cacheSeconds(boardOverrides(board).cacheSeconds()).build();
+          : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
       store.saveBoard(board, updated);
+      if (!updated.testingBranch().equals(previous.testingBranch())) {
+        events.publishEvent(new HookCoverageChanged(board));
+      }
       intervals.put(board.id(), updated.cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS));
     }
+  }
+
+  private static BoardSettingsDbo generalFields(BoardSettingsDbo base, BoardSettingsDbo source) {
+    return base.toBuilder().testingBranch(source.testingBranch())
+        .deploymentBranch(source.deploymentBranch()).maxFactCharacters(source.maxFactCharacters())
+        .restartBehaviour(source.restartBehaviour()).build();
   }
 
   public DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
@@ -185,9 +209,8 @@ public class BoardSettingsManager {
     return BoardSettingsResolver.scheduling(loadAppSettings().orElse(EMPTY));
   }
 
-  public Duration recoveryTimeout(BoardBaseDbo board, BoardSettingsDbo appSettings)
-      throws IOException {
-    return resolver.recoveryTimeout(loadActualSettings(board), appSettings);
+  public Duration recoveryTimeout(BoardSettingsDbo appSettings) {
+    return BoardSettingsResolver.recoveryTimeout(appSettings);
   }
 
   public Duration hookTimeout() throws IOException {

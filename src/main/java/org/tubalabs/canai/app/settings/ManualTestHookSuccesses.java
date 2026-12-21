@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
@@ -19,9 +20,12 @@ public class ManualTestHookSuccesses {
   private final BoardBaseService boards;
   private final YamlSettingsStore yaml;
 
+  private final ApplicationEventPublisher events;
+
   public void record(BoardBaseDbo board, String branch, String commit) {
     try {
       yaml.save(file(board, branch), new ManualTestHookSuccessDbo(branch, commit));
+      events.publishEvent(new HookCoverageChanged(board));
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not save manual test hook success for {}", board.id(), e);
     }
