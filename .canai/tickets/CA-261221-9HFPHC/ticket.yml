@@ -1,0 +1,22 @@
+id: "CA-261221-9HFPHC"
+version: 1
+title: "Improve prompts"
+priority: "MEDIUM"
+status: "TODO"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "MAX"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+ready: true
+skipDesign: true
+aiTests: false
+created: "2026-12-21T14:11:55.020176Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"
