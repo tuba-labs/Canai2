@@ -702,13 +702,21 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 .lane-toolbar [hidden] { display: none; }
-.lane-toolbar :is(.primary-action, .secondary-action) {
-  justify-content: center;
+.lane-icon {
+  display: grid;
+  place-items: center;
   width: 2.35rem;
+  height: 2.35rem;
   padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
 }
-.lane-toolbar svg { width: 1.45rem; height: 1.45rem; }
-.lane-toolbar button:disabled { color: var(--muted); cursor: default; background: var(--surface); }
+.lane-icon svg { width: 1.45rem; height: 1.45rem; }
+.lane-icon:hover:not(:disabled) { background: var(--selected); }
+.lane-icon:disabled { color: var(--muted); cursor: default; }
 
 .release-readiness {
   margin-bottom: .75rem;
@@ -999,9 +1007,7 @@ details.dependency-review { margin-block: .6rem; }
 .manual-hook {
   display: inline-flex;
   padding: 4px;
-  border-radius: 50%;
-  background: var(--green);
-  color: var(--surface);
+  color: var(--green);
   cursor: help;
 }
 .manual-hook [role="tooltip"] {

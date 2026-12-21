@@ -500,8 +500,8 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     for (final String label : List.of("New investigation", "View archive", "Create Ticket",
         "Release Candidate")) {
-      assertThat(page).containsPattern("aria-label=\"" + label + "\"\\s+title=\"" + label
-          + "\"[^>]*>\\s*<svg[^>]*aria-hidden=\"true\"");
+      assertThat(page).containsPattern("class=\"lane-icon\"[^>]*aria-label=\"" + label
+          + "\"\\s+title=\"" + label + "\"[^>]*>\\s*<svg[^>]*aria-hidden=\"true\"");
     }
     assertThat(page)
         .containsOnlyOnce("href=\"/r/layout-menu/tickets/new\"")
@@ -525,7 +525,7 @@ class TicketRegistrationControllerTest {
             "<form id=\"approve-tests\" class=\"ticket-options\"", "0 selected",
             "disabled>Approve</button>", "</form>", "</details>")
         .doesNotContain(">Approve all</button>")
-        .containsPattern("class=\"lane-toolbar\"[^>]*>\\s*<a class=\"primary-action\"")
+        .containsPattern("class=\"lane-toolbar\"[^>]*>\\s*<a [^>]*aria-label=\"Create Ticket\"")
         .contains("aria-controls=\"running-tickets\"", "aria-expanded=\"true\"")
         .containsOnlyOnce("id=\"running-tickets\"")
         .containsOnlyOnce("data-stage=\"RUNNING\"");
