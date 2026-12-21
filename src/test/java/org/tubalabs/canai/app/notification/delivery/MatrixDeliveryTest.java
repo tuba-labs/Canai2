@@ -152,6 +152,75 @@ class MatrixDeliveryTest {
   }
 
   @Test
+  void lendsOnlyOneRoomUsingTheOwnersDeviceAndCancelsOldDeliveries() throws IOException {
+    final UUID session = sessions.create("owner", new MatrixSessionInput("Sender",
+        "https://private", "@bot:private", "DEVICE", "sensitive-token", "", false, "", false));
+    final Destination disabled = NEWS.toBuilder().enabled(false).build();
+    final Access empty = new Access("", "");
+    settings.save("team", disabled, Optional.empty(), empty, true);
+    final NotificationSettings.View before = settings.list("team").getFirst();
+    final UUID route = before.route();
+    final Path grant = NotificationFixture.share(root, "team", NEWS.id(), route, session, ROOM);
+    final NotificationSettings.View shared = settings.list("team").getFirst();
+    assertThat(shared.sharedMatrixBoard()).contains("owner");
+    assertThat(shared.matrixSession()).isEmpty();
+    assertThat(shared.hasAccess()).isTrue();
+    assertThat(shared.destination().enabled()).isFalse();
+    assertThat(shared.revision()).isNotEqualTo(before.revision());
+    assertThat(shared.route()).isNotEqualTo(route);
+    assertThatIllegalArgumentException().isThrownBy(() ->
+        settings.matrixRoute("team", NEWS.id(), shared.revision()));
+    assertThatIllegalArgumentException().isThrownBy(() ->
+        settings.save("team", NEWS, Optional.of(before.revision()), empty, false));
+    final Access otherRoom = new MatrixRoute("owner", session, "!other").access();
+    assertThatIllegalArgumentException().isThrownBy(() ->
+        settings.save("team", NEWS, Optional.of(shared.revision()), otherRoom, false));
+    settings.save("team", NEWS, Optional.of(shared.revision()), new Access("", "", true), false);
+    restart();
+    final NotificationSettings.Target target = settings.target("team", NEWS.id()).orElseThrow();
+    final MatrixRoute expected = new MatrixRoute("owner", session, ROOM);
+    assertThat(MatrixRoute.parse(target.access())).contains(expected);
+    assertThat(target.route()).isEqualTo(shared.route());
+    assertThat(sessions.list("team")).isEmpty();
+    delivery.advance(queue(1), 0);
+    assertThat(fixture.calls).singleElement().satisfies(call -> {
+      assertThat(call.directory()).contains(root.resolve("notifications/matrix/managed/board-owner")
+          .resolve(session.toString()));
+      assertThat(call.trustAllDevices()).isTrue();
+    });
+    final DeliveryDbo pending = queue(2);
+    NotificationFixture.share(root, "team", NEWS.id(), route, session, "!another:private");
+    delivery.advance(pending, 0);
+    assertThat(deliveries.pending()).isEmpty();
+    final DeliveryDbo revoked = queue(3);
+    Files.delete(grant);
+    delivery.advance(revoked, 0);
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(fixture.calls).hasSize(1);
+    assertThat(settings.list("team").getFirst().hasAccess()).isFalse();
+  }
+
+  @Test
+  void aShareCannotFollowACopiedOrRecreatedDestination() throws IOException {
+    final Destination disabled = NEWS.toBuilder().enabled(false).build();
+    final Access empty = new Access("", "");
+    settings.save("team", disabled, Optional.empty(), empty, true);
+    final NotificationSettings.View before = settings.list("team").getFirst();
+    final Path file = NotificationFixture.share(root, "team", NEWS.id(), before.route(),
+        UUID.randomUUID(), ROOM);
+    final String original = Files.readString(file);
+    for (final String wrong : List.of(original.replace("team", "elsewhere"),
+        original.replace(NEWS.id().toString(), UUID.randomUUID().toString()))) {
+      Files.writeString(file, wrong);
+      assertThat(settings.list("team").getFirst()).isEqualTo(before);
+    }
+    settings.remove("team", NEWS.id(), before.revision());
+    Files.writeString(file, original);
+    settings.save("team", disabled, Optional.empty(), empty, true);
+    assertThat(settings.list("team").getFirst().sharedMatrixBoard()).isEmpty();
+  }
+
+  @Test
   void policyFollowsDestinationAcrossRestartWithoutChangingRouteOrSession() throws IOException {
     final UUID id = create("BOT");
     final MatrixSessions.View original = sessions.list("team").getFirst();

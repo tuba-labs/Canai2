@@ -55,17 +55,19 @@ public final class NotificationSettings {
       repository.load(board, rows);
     }
     final boolean linked = rows.values().stream().anyMatch(row -> row.botConnection().isPresent());
-    return new Destinations(rows, defaults, selectingBot || linked ? bots.load(board) : Map.of());
+    return new Destinations(rows, defaults, selectingBot || linked ? bots.load(board) : Map.of(),
+        repository.shares(board, rows.values()));
   }
 
   public synchronized List<View> list(String board) throws IOException {
     final Destinations destinations = effective(board);
     return destinations.rows().values().stream()
-        .map(row -> new View(row.destination(), row.route(), destinations.revision(row),
+        .map(row -> new View(row.destination(), destinations.route(row), destinations.revision(row),
             !board.equals(row.board()), !row.board().isEmpty()
                 && destinations.defaults().contains(row.destination().id()),
-            !row.access().address().isBlank(), row.problemSubscription(), row.matrixSession(),
-            row.access().trustAllDevices(), row.botConnection()))
+            !row.access().address().isBlank() || destinations.share(row).isPresent(),
+            row.problemSubscription(), row.matrixSession(), row.access().trustAllDevices(),
+            row.botConnection(), destinations.share(row).map(share -> share.sender().board())))
         .sorted(Comparator.comparing(view -> view.destination().name(),
             String.CASE_INSENSITIVE_ORDER)).toList();
   }
@@ -76,10 +78,9 @@ public final class NotificationSettings {
     if (row == null) {
       return Optional.empty();
     }
-    final Access access = destinations.bot(row)
-        .map(bot -> row.access().toBuilder().credential(bot.token()).build()).orElse(row.access());
-    return Optional.of(new Target(row.destination(), row.route(), destinations.revision(row),
-        access, Optional.ofNullable(providers.get(row.destination().provider()))));
+    return Optional.of(new Target(row.destination(), destinations.route(row),
+        destinations.revision(row), destinations.access(row),
+        Optional.ofNullable(providers.get(row.destination().provider()))));
   }
 
   public synchronized MatrixRoute matrixRoute(String board, UUID id, UUID revision)
@@ -123,7 +124,9 @@ public final class NotificationSettings {
 
   public synchronized void validateDestination(String board, Destination destination,
       Optional<UUID> revision) throws IOException {
-    checked(effective(board), destination, revision);
+    final Destinations destinations = effective(board);
+    checked(destinations, destination, revision);
+    destinations.requireOwnSender(destination.id());
   }
 
   private Optional<DestinationDbo> checked(Destinations destinations, Destination destination,
@@ -153,9 +156,17 @@ public final class NotificationSettings {
     final Optional<DestinationDbo> same = saved.filter(row -> !clear
         && row.destination().provider().equals(destination.provider()));
     final DestinationAccess access = DestinationAccess.merge(same, input, clear, selected);
-    access.validate(destination, provider, destinations.bots(), clear);
-    final UUID route = same.filter(access::sameRoute)
-        .map(DestinationDbo::route).orElseGet(UUID::randomUUID);
+    final Optional<DestinationDbo> retained = same.filter(access::sameRoute);
+    final Optional<MatrixShareDbo> share = saved.flatMap(destinations::share);
+    if (retained.isEmpty() || !access.stored().credential().isEmpty()) {
+      destinations.requireOwnSender(destination.id());
+    }
+    if (share.isPresent()) {
+      provider.validate(share.orElseThrow().resolve(access.stored()));
+    } else {
+      access.validate(destination, provider, destinations.bots(), clear);
+    }
+    final UUID route = retained.map(DestinationDbo::route).orElseGet(UUID::randomUUID);
     final UUID subscription = same.filter(row -> row.route().equals(route))
         .filter(row -> row.board().equals(board) && row.destination().enabled()
             && row.destination().events().boardProblem())
@@ -207,7 +218,27 @@ public final class NotificationSettings {
   }
 
   private record Destinations(Map<UUID, DestinationDbo> rows, Set<UUID> defaults,
-                              Map<UUID, BotConnectionDbo> bots) {
+                              Map<UUID, BotConnectionDbo> bots, Map<UUID, MatrixShareDbo> shares) {
+    Optional<MatrixShareDbo> share(DestinationDbo row) {
+      return Optional.ofNullable(shares.get(row.destination().id()));
+    }
+
+    void requireOwnSender(UUID id) {
+      if (shares.containsKey(id)) {
+        throw new IllegalArgumentException("The shared Matrix sender and room are fixed.");
+      }
+    }
+
+    UUID route(DestinationDbo row) {
+      return share(row).map(share -> share.scope(row.route())).orElse(row.route());
+    }
+
+    Access access(DestinationDbo row) {
+      return share(row).map(share -> share.resolve(row.access()))
+          .or(() -> bot(row).map(bot -> row.access().toBuilder().credential(bot.token()).build()))
+          .orElse(row.access());
+    }
+
     Optional<BotConnectionDbo> bot(DestinationDbo row) {
       return row.botConnection().map(bots::get)
           .filter(bot -> bot.provider().equals(row.destination().provider()));
@@ -215,6 +246,10 @@ public final class NotificationSettings {
 
     // A rotated token invalidates test results and wakes unavailable deliveries, preserving routes.
     UUID revision(DestinationDbo row) {
+      final Optional<MatrixShareDbo> grant = share(row);
+      if (grant.isPresent()) {
+        return grant.orElseThrow().scope(row.revision());
+      }
       return bot(row).map(bot -> UUID.nameUUIDFromBytes((row.revision() + "/" + bot.revision())
           .getBytes(StandardCharsets.UTF_8))).orElse(row.revision());
     }
@@ -223,7 +258,7 @@ public final class NotificationSettings {
   public record View(Destination destination, UUID route, UUID revision, boolean inherited,
                      boolean overridesDefault, boolean hasAccess, UUID problemSubscription,
                      Optional<UUID> matrixSession, boolean trustAllDevices,
-                     Optional<UUID> botConnection) {
+                     Optional<UUID> botConnection, Optional<String> sharedMatrixBoard) {
   }
 
   public record Target(Destination destination, UUID route, UUID revision, Access access,
