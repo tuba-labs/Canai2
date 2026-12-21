@@ -49,7 +49,7 @@ class TextOnlyDesign {
     final Path workspace = Files.createDirectory(directory.resolve("empty"));
     final HarnessRequest request = new HarnessRequest(choice, prompt.text(), workspace, directory)
         .toBuilder().operation(type.operation()).build();
-    final HarnessRun run = runs.start(harness, request);
+    final HarnessRun run = runs.isolated(harness, request, board, type);
     try {
       return prompt.validateReply(HarnessRun.await(run, harness.runTimeout()).response());
     } catch (final AgentException e) {

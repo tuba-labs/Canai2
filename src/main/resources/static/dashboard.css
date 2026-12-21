@@ -1,0 +1,99 @@
+.dashboard {
+  max-width: 112rem;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard [hidden] { display: none !important; }
+.dashboard .board-actions, .dashboard label { align-items: center; }
+.dashboard :is(p, small, dt, #snapshot, #scale, .axis, .unknown) { color: var(--muted); }
+.dashboard p:not(:empty) { margin-block: .75rem; }
+.dashboard #status { font-size: 1.1rem; }
+.dashboard section, .dashboard dl, .dashboard form {
+  border-top: 1px solid var(--line);
+  padding-block: 1.2rem;
+  margin: 0;
+}
+.dashboard form, .dashboard #filters, .dashboard #custom, .dashboard dl, .dashboard #rankings {
+  display: grid;
+  gap: 1rem 1.5rem;
+}
+.dashboard form { grid-template-columns: 1fr 2.15fr; padding-bottom: .2rem; }
+.dashboard #custom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard #filters { grid-column: 1/-1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashboard label { display: grid; grid-template-columns: 7rem minmax(0, 1fr); font-weight: 600; }
+.dashboard .board-heading label { grid-template-columns: auto minmax(10rem, 17rem); gap: .75rem; }
+.dashboard :is(select, input) {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-weight: normal;
+  height: 2.65rem;
+  padding-inline: .6rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 5px;
+}
+.dashboard dl { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dashboard dt { font-weight: 600; }
+.dashboard dd { margin: .25rem 0 0; font-size: 1.55rem; font-weight: 650; overflow-wrap: anywhere; }
+.dashboard dd.unknown { font-size: 1.1rem; font-weight: 400; }
+.dashboard dd small { font-weight: normal; }
+.dashboard h2 { font-size: 1.22rem; }
+.dashboard .scroll { overflow: auto; max-height: 35rem; }
+.dashboard #trend {
+  height: 9rem;
+  display: flex;
+  align-items: end;
+  justify-content: space-around;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 33.33%);
+}
+.dashboard #trend span {
+  flex: 1;
+  max-width: 9%;
+  height: var(--amount, 0);
+  background: var(--green);
+  border-radius: 2px 2px 0 0;
+  margin-inline: .1%;
+}
+.dashboard .axis { display: flex; justify-content: space-between; margin: .5rem 0 1.35rem; }
+.dashboard #heatmap {
+  display: grid;
+  min-width: 44rem;
+  margin-block: .7rem;
+  grid-template-columns: 3rem repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+  color: var(--muted);
+}
+.dashboard #heatmap [role] {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--green) var(--intensity, 0%), var(--divider));
+}
+.dashboard #heatmap [role]:hover, .dashboard #trend span:hover { outline: 1px solid var(--ink); }
+.dashboard #rankings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashboard ol { list-style: none; margin: .75rem 0; padding: 0; max-height: 18rem; overflow: auto; }
+.dashboard li {
+  padding: .4rem .55rem;
+  margin-bottom: .2rem;
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(to right, var(--selected) var(--share), transparent var(--share));
+  overflow-wrap: anywhere;
+  gap: .5rem;
+}
+.dashboard table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+.dashboard :is(th, td) { padding: .48rem .8rem; text-align: right; border-bottom: 1px solid var(--line); }
+.dashboard :is(th, td):first-child { text-align: left; position: sticky; left: 0; background: var(--paper); }
+.dashboard th button { background: none; border: 0; color: var(--green); font: inherit; padding: 0; cursor: pointer; }
+.dashboard tr:hover td { background: var(--selected); }
+@media (max-width: 72rem) {
+  .dashboard dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard :is(form, #filters, #custom) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard #custom { grid-column: 1/-1; }
+}
+@media (max-width: 45rem) {
+  .dashboard dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard :is(form, #filters, #custom, #rankings) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard #trend span { margin-inline: 0; }
+}

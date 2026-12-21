@@ -44,7 +44,10 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") usage.classList.add("dismissed");
 });
 
-if (harnesses.length) {
+if (document.querySelector("main.dashboard")) {
+  usage.addEventListener("mouseenter", refreshAll);
+  button.addEventListener("focus", refreshAll);
+} else if (harnesses.length) {
   refreshAll();
   window.setInterval(refreshAll, 60_000);
   document.addEventListener("visibilitychange", refreshAll);

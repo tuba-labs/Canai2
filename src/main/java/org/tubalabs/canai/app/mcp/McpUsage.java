@@ -14,6 +14,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.usage.UsageHistory;
 
 @Service
 @Slf4j
@@ -21,13 +22,18 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 public final class McpUsage {
   private final McpUsageStore store;
   private final Clock clock;
+  private final Optional<UsageHistory> history;
   private final Map<McpToolId, McpToolHistory> histories = new ConcurrentHashMap<>();
   private volatile Optional<Instant> started = Optional.empty();
   private boolean retryStart;
 
+  McpUsage(McpUsageStore store, Clock clock) {
+    this(store, clock, Optional.empty());
+  }
+
   @Autowired
-  McpUsage(McpUsageStore store) {
-    this(store, Clock.systemUTC());
+  McpUsage(McpUsageStore store, UsageHistory history) {
+    this(store, Clock.systemUTC(), Optional.of(history));
   }
 
   @EventListener(OwnershipAcquired.class)
@@ -57,6 +63,9 @@ public final class McpUsage {
   public void record(String board, String name, Origin origin, Instant invocation,
       boolean success) {
     try {
+      if (origin == Origin.INDEPENDENT) {
+        history.ifPresent(data -> data.independent(board, name, invocation, success));
+      }
       if (started.isEmpty()) {
         retryFailedStart();
       }

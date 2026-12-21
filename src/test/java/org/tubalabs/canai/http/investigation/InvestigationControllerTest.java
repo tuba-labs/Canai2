@@ -86,6 +86,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.app.ticket.execution.WorkDrain;
+import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
@@ -252,7 +253,8 @@ class InvestigationControllerTest {
 
   @Test
   void localAdministrationIsIndependentAndNeverResumes(@Autowired MockMvc mvc,
-      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings)
+      @Autowired InvestigationManager manager, @Autowired BoardSettingsManager settings,
+      @Autowired UsageHistory usage)
       throws Exception {
     final UUID key = administration(manager, settings, false);
     final String draft = path + "?draft=true";
@@ -297,6 +299,14 @@ class InvestigationControllerTest {
         .param("command", "APPROVE").param("version", UUID.randomUUID().toString()))
         .andExpect(status().isConflict());
     assertThat(saved.latest().orElseThrow().attempt().thread()).isEmpty();
+    final long now = System.currentTimeMillis();
+    final Map<String, String> filter = Map.of("Work type", "Private work");
+    final long hour = now / 3_600_000 * 3_600_000;
+    assertThat(usage.details(board.id(), hour, now + 1, filter)).anySatisfy(item -> {
+      assertThat(item.ticket()).isNull();
+      assertThat(item.session()).isNull();
+      assertThat(item.id()).isNotEqualTo(saved.latest().orElseThrow().attempt().id());
+    });
     final Path root = runtime.resolve("boards").resolve(board.id());
     final Path chat = root.resolve(CanaiDirectory.NAME).resolve("investigations")
         .resolve(key.toString());
@@ -1998,7 +2008,9 @@ class InvestigationControllerTest {
 
   @Test
   void automaticPlanAuthorizesOnlyItsOwnBatchAndKeepsChatIndependent(@Autowired MockMvc mvc,
-      @Autowired BoardMcpAccess access, @Autowired BoardTicketManager tickets) throws Exception {
+      @Autowired BoardMcpAccess access, @Autowired BoardTicketManager tickets,
+      @Autowired UsageHistory usage) throws Exception {
+    final long started = System.currentTimeMillis();
     question(mvc, "Model a forest");
     when(harness.supportsBoardMcp()).thenReturn(true);
     when(harness.name()).thenReturn("Local engine");
@@ -2050,6 +2062,10 @@ class InvestigationControllerTest {
     first.complete("Done", UUID.randomUUID());
     await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
     assertThat(access.authorize(board.id(), "Bearer " + writer.token())).isEmpty();
+    await().untilAsserted(() -> assertThat(usage.details(board.id(), started,
+        System.currentTimeMillis() + 1, Map.of("Work type", "INVESTIGATION_TO_TICKETS")))
+        .anySatisfy(item -> assertThat(item.usage().internal())
+            .containsEntry("submit_ticket_batch", 2L)));
     mvc.perform(get(operation)).andExpect(jsonPath("$.registered").value(1))
         .andExpect(jsonPath("$.remaining").value("Add trees"));
     final TicketGitRepoStorage repository = tickets.forBoard(board);

@@ -13,6 +13,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.RunUsage;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.preparation.HarnessStartup;
@@ -79,6 +80,10 @@ public final class AgentObservation implements HarnessRun {
 
   public Optional<HarnessStartup> startup() {
     return snapshot.startup();
+  }
+
+  public RunUsage usage() {
+    return snapshot.usage();
   }
 
   public Instant finished() {

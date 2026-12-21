@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.app.usage.QueueChange;
 import org.tubalabs.canai.board.ticket.TicketIdGenerator;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
@@ -66,6 +67,8 @@ public class BoardTicketManager {
     opened.allowYoloWhen(() -> settings.yolo(board).enabled());
     opened.onTestingChange(new ReportCapture(board, settings, opened)::record,
         () -> events.publishEvent(new ReportReady(board)));
+    opened.timeLog().onChange(event -> events.publishEvent(new QueueChange(board.id(), opened,
+        event)));
     opened.onWorkflowChange(change -> alerts.ticket(board, opened, change));
     memories.suggestionsForBoard(board).recover(opened);
     stores.put(checkout, opened);

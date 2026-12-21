@@ -44,6 +44,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -166,7 +167,8 @@ class TicketDeletionControllerTest {
   }
 
   @Test
-  void deletesAReadyTicketWithAConfiguredSuffixAndAllItsRecords() throws Exception {
+  void deletesAReadyTicketWithAConfiguredSuffixAndAllItsRecords(@Autowired UsageHistory usage)
+      throws Exception {
     final String board = "delete-ready";
     final TicketGitRepoStorage store = store(board);
     final TicketDbo ticket = draft(store, true, "branch_suffix");
@@ -198,6 +200,12 @@ class TicketDeletionControllerTest {
     mvc.perform(submit(page, url, ticket.version()))
         .andExpect(redirectedUrl(boardUrl(board)));
 
+    final long now = System.currentTimeMillis();
+    final long queue = usage.report(board, now - 60000, now + 1, java.util.Map.of())
+        .totals.worker.get(ticket.id().value());
+    assertThat(queue).isPositive();
+    assertThat(usage.report(board, now - 60000, now + 60000, java.util.Map.of())
+        .totals.worker).containsEntry(ticket.id().value(), queue);
     assertThat(store.checkout().resolve(".canai/tickets").resolve(ticket.id().value()))
         .doesNotExist();
     assertThat(store.tickets().find(ticket.id())).isEmpty();
