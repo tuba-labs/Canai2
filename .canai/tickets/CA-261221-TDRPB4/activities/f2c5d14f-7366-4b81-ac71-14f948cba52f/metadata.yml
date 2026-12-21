@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TDRPB4"
+id: "f2c5d14f-7366-4b81-ac71-14f948cba52f"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9c815c2e-cdad-4f50-b234-a22e5625c615"
+interval:
+  startMs: 210650
+  endMs: 214921
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

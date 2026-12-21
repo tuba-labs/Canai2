@@ -1,9 +1,9 @@
 id: "CA-261221-TDRPB4"
-version: 3
+version: 5
 title: "Fix To do bulk actions showing “Check your entries and try again.”"
 priority: "MEDIUM"
 status: "RUNNING"
-substate: "IMPLEMENTING"
+substate: "MERGING"
 suggestedDesignEngine:
   harness: "codex"
 suggestedImplementationEngine:

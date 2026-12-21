@@ -1,0 +1,13 @@
+ticketId: "CA-261221-TDRPB4"
+id: "bb471a81-6bd7-3d7b-9a0e-b2880699b0ba"
+source: "85037a4f63002248aa3319a403c7e77ba697151f"
+inputs:
+  sourceBranch: "canai/CA-261221-TDRPB4"
+  source: "85037a4f63002248aa3319a403c7e77ba697151f"
+  targetBranch: "test"
+  target: "0f4439faf7aabb6437d0568206c72f670bb19101"
+knowledgeExchange: "9c815c2e-cdad-4f50-b234-a22e5625c615"
+reportExchange: "9c815c2e-cdad-4f50-b234-a22e5625c615"
+implementation:
+  exchange: "9c815c2e-cdad-4f50-b234-a22e5625c615"
+  source: "85037a4f63002248aa3319a403c7e77ba697151f"
