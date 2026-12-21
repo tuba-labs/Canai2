@@ -1,0 +1,2 @@
+Ran in-turn testing tool scenarios with eight competing implementations, conflict corrections and receipt recovery, plus a Git publication with a lost acknowledgement.
+Observed: Competing updates required fresh integration and verification. All eight reached testing. Receipt reconciliation avoided a duplicate commit or push.

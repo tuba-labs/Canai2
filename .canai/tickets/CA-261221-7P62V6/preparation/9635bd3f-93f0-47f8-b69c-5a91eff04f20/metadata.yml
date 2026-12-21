@@ -1,0 +1,13 @@
+ticketId: "CA-261221-7P62V6"
+id: "9635bd3f-93f0-47f8-b69c-5a91eff04f20"
+timing:
+  started: "2026-12-21T15:12:52.260919400Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 3001
+    PROMPT: 119
+    LAUNCH: 12
+    FIRST_INVOCATION: 10385
+    MODEL_REQUEST: 13386
+    INVOCATION: 10385

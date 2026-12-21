@@ -1,0 +1,1 @@
+A new board investigation offers an unchecked YOLO checkbox beside Model and Effort when board policy permits it. Disabled boards cannot start YOLO investigations, including through direct requests.

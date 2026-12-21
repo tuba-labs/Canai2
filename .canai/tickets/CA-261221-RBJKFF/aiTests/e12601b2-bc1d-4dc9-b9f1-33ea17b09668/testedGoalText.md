@@ -1,0 +1,1 @@
+A valid resumed checkout retains committed, staged, unstaged and untracked changes, even when the remote testing branch has advanced.

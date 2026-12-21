@@ -1,0 +1,1 @@
+Ordinary investigations retain their existing appearance, read-only session behavior, attachment handling, context compaction and ticket creation functionality. Existing YOLO tickets retain their authorization and acceptance behavior.

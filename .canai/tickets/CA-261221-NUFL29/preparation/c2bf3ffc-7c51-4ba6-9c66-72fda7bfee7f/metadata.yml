@@ -1,0 +1,13 @@
+ticketId: "CA-261221-NUFL29"
+id: "c2bf3ffc-7c51-4ba6-9c66-72fda7bfee7f"
+timing:
+  started: "2026-12-21T15:12:52.178140500Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1458
+    PROMPT: 103
+    LAUNCH: 13
+    FIRST_INVOCATION: 16620
+    MODEL_REQUEST: 18078
+    INVOCATION: 16620

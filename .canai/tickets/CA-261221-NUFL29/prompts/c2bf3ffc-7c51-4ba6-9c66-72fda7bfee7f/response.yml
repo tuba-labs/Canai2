@@ -1,0 +1,18 @@
+ticketId: "CA-261221-NUFL29"
+id: "c2bf3ffc-7c51-4ba6-9c66-72fda7bfee7f"
+successfullyCalled: true
+timestamp: "2026-12-21T15:13:11.6453842Z"
+tokenUse:
+  inputTokens: 5736
+  cachedInputTokens: 0
+  outputTokens: 13
+timing:
+  elapsedMs: 2774
+  testMs: 0
+  commandMs: 0
+  modelMs: 927
+pricing:
+  inputPerMillion: "0.1"
+  cachedPerMillion: "0.01"
+  outputPerMillion: "0.5"
+  usd: "0.00058010"

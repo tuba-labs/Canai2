@@ -1,0 +1,1 @@
+YOLO investigations work independently of testing branch availability, provide no ticket creation action and keep their history, attachments and execution records outside synchronized board history and public reporting.

@@ -1,0 +1,1 @@
+An eligible managed Codex execution continues through scheduled and manual application replacement without cancellation, duplicate invocation or lost results. Interactive operations and application-owned mutations finish safely, and Drain all work remains respected.

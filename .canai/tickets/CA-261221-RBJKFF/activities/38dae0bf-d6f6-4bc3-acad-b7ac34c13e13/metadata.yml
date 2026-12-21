@@ -1,0 +1,10 @@
+ticketId: "CA-261221-RBJKFF"
+id: "38dae0bf-d6f6-4bc3-acad-b7ac34c13e13"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5a7c52b2-3288-439f-8342-e6784f5fd325"
+interval:
+  startMs: 2177483
+  endMs: 2191690
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

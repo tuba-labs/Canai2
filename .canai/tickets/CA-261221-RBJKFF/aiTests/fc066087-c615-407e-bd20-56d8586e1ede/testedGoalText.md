@@ -1,0 +1,1 @@
+The bundled implementation prompts no longer require the AI to perform routine branch, HEAD or rework reference validation. They retain instructions for conflict resolution, verification and safe testing publication.

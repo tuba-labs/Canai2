@@ -1,0 +1,1 @@
+When classification precedes implementation, the recorded measurements distinguish time to the first AI run from time to the implementation run.

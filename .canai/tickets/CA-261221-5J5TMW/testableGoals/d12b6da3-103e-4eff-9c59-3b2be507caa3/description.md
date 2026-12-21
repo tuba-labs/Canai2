@@ -1,0 +1,1 @@
+With planning disabled, explicitly marking a YOLO ticket Ready remotely authorizes one execution attempt on the Canai server.

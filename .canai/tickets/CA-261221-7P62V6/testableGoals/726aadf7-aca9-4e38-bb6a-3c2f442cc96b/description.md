@@ -1,0 +1,1 @@
+Users receive accurate deployment feedback. Queuing a deployment does not indicate that it completed, and a failed deployment leaves the previous healthy application available for retry.

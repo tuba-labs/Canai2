@@ -1,0 +1,10 @@
+ticketId: "CA-261221-FMD2KF"
+id: "ae7c689a-fd6e-4da0-8574-f091633d9594"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9d24988d-67f2-4fcd-8596-a6eea2a00fff"
+interval:
+  startMs: 624037
+  endMs: 627028
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

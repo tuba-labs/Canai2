@@ -1,0 +1,1 @@
+A board-level summary reports sample counts, median and 95th percentile from known timing fixtures, with separate comparisons for operation types and fresh versus resumed work.

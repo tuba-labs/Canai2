@@ -1,0 +1,10 @@
+ticketId: "CA-261221-6VXGAX"
+id: "7cf52279-3aa5-4067-a2c1-f3a2bbdf4b3a"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "15c2b7e0-acca-4f7e-b06f-e11bc37b1dd7"
+interval:
+  startMs: 1564169
+  endMs: 1625437
+  activity: "RUNNING_TESTS"
+  source: "MEASURED"

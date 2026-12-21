@@ -1,0 +1,2 @@
+Refreshed ticket storage and conversation history in controller tests. Reopened ticket statistics and reloaded a two-message chat in Chrome.
+Observed: Ticket statistics retained 2345 ms to invocation and 0 ms fetch. Chrome showed 25 saved fixture attempts and both chat measurements after reload, including follow-up setup and capacity wait.

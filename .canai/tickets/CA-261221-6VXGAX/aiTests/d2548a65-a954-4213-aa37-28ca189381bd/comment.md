@@ -1,0 +1,2 @@
+Exercised refresh failure and retry, interrupted and failed chat attempts, managed handover and service restoration in workflow, controller and AgentRuns tests.
+Observed: Failed fetch retained timing without invocation. Retry produced a second record. Stopped and failed chat attempts each retained measurements. Handover left one record for the exchange and the restored service retained the original request timestamp.

@@ -1,0 +1,2 @@
+Ran PreparationBenchmarksTest on known timings and opened the board page in Chrome before and after sending chat messages.
+Observed: Fresh implementation values 0 through 19 gave 20 samples, median 9.5 ms and nearest-rank P95 of 18 ms. Resumed implementation and design stayed separate at 400 and 800 ms. Chrome showed separate new chat and follow-up groups.

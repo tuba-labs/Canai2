@@ -1,0 +1,1 @@
+Unauthorized remote requests cannot change YOLO settings or authorize execution. Invalid session tokens remain rejected, and the browser distinguishes authorization failures from session errors.

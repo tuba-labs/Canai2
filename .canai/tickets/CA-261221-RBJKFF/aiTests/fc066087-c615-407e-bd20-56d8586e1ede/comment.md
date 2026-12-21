@@ -1,0 +1,2 @@
+Rendered the three bundled implementation prompts in BoardPromptServiceTest and ran override and separate merge prompt checks.
+Observed: Routine branch, HEAD and merge reference checks were absent. Conflict resolution, intervening changes, verification, publication and lost acknowledgement instructions remained. Overrides and separate merge checks passed.

@@ -1,0 +1,16 @@
+ticketId: "CA-261221-NUFL29"
+id: "be5e83c6-51ec-4b47-8ad6-af3be7348364"
+timing:
+  started: "2026-12-21T15:12:52.178140500Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 12
+    WORKSPACE: 2508
+    PROMPT: 348
+    SCHEDULING: 0
+    CLASSIFICATION: 3075
+    INVOCATION: 20427
+    FETCH: 3534
+    FIRST_INVOCATION: 16620
+    CHECKOUT: 474

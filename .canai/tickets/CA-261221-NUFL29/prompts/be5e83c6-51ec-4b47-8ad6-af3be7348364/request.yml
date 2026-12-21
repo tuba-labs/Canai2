@@ -1,0 +1,9 @@
+ticketId: "CA-261221-NUFL29"
+id: "be5e83c6-51ec-4b47-8ad6-af3be7348364"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-21T15:13:12.4340159Z"
+contextRevision: "7a4b41998bfcdfcc21a6a57c0d6ed8923846bbb9"

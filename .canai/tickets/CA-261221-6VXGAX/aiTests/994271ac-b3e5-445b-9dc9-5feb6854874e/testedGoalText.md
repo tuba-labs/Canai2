@@ -1,0 +1,1 @@
+Harness invocation and first model request are distinguishable when supported. Missing model-request telemetry is displayed as unavailable without substituting a prompt file timestamp or response completion time.

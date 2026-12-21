@@ -1,0 +1,2 @@
+Ran the full offline Maven verification with controlled clocks, Git and harness doubles, synthetic telemetry and persisted fixtures.
+Observed: 670 unit tests and 466 automated integration tests passed. Two unrelated symlink tests skipped. Timing, aggregation and persistence checks needed no live AI provider or remote repository.

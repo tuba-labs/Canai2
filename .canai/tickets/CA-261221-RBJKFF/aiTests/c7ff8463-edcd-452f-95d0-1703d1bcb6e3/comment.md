@@ -1,0 +1,2 @@
+Ran six GitMergeIT checkout drift cases and injected checkout errors into the ticket engine.
+Observed: Wrong branch, detached HEAD, changed commit, missing or changed pins and a base outside history were rejected. Files and HEAD stayed intact. The engine recorded checkout diagnostics and accepted retry without starting the failed invocation.

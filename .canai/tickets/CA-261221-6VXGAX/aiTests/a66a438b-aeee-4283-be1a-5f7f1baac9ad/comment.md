@@ -1,0 +1,2 @@
+Started a real ticket worker with a Git test double in BoardTicketEngineTest and inspected the timeline at refresh.
+Observed: Ready preceded Working. The worker was already working at the first fetch. The fresh attempt recorded scheduling, fetch, workspace, checkout checks, prompt, invocation and launch separately from the queue.

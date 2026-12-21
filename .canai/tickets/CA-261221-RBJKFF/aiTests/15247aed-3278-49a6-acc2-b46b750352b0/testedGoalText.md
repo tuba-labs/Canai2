@@ -1,0 +1,1 @@
+Standard, resumed and Micro implementation runs validate their prepared checkout after the Begin implementation hook and before starting the implementation agent.

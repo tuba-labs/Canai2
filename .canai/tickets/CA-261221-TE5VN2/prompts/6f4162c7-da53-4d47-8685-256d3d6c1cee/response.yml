@@ -1,0 +1,20 @@
+ticketId: "CA-261221-TE5VN2"
+id: "6f4162c7-da53-4d47-8685-256d3d6c1cee"
+successfullyCalled: true
+timestamp: "2026-12-21T14:40:07.3921455Z"
+tokenUse:
+  inputTokens: 6235381
+  cachedInputTokens: 6143403
+  outputTokens: 16345
+sessionId: "01a298fd-da7a-7de1-b884-44be4a628392"
+timing:
+  elapsedMs: 904549
+  testMs: 128536
+  commandMs: 271452
+  modelMs: 434646
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "3.84698520"

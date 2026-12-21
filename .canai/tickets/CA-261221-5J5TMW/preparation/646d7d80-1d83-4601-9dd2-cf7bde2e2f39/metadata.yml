@@ -1,0 +1,16 @@
+ticketId: "CA-261221-5J5TMW"
+id: "646d7d80-1d83-4601-9dd2-cf7bde2e2f39"
+timing:
+  started: "2026-12-21T15:12:52.078312400Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 11
+    WORKSPACE: 2110
+    PROMPT: 353
+    SCHEDULING: 2
+    CLASSIFICATION: 4153
+    INVOCATION: 9426
+    FETCH: 1909
+    FIRST_INVOCATION: 4779
+    CHECKOUT: 266

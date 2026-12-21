@@ -1,0 +1,2 @@
+Ran classification before coding with a controlled ticker and Git and harness doubles in BoardTicketEngineTest.
+Observed: Two records persisted. The implementation record showed 250 ms to first AI invocation and 325 ms to implementation from the same pickup.

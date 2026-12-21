@@ -1,0 +1,1 @@
+Board settings displays Restart as soon as safe and Drain all work. Existing saved choices retain their behaviour, and the default remains Restart as soon as safe.

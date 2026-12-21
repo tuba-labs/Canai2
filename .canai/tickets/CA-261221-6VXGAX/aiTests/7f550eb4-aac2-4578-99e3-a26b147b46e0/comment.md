@@ -1,0 +1,2 @@
+Exercised initial and resumed implementation, checkout rejection and retry in BoardTicketEngineTest. Ran the local setup timeout in TicketStageHooksIT and controlled launch in PreparationTimerTest.
+Observed: Saved fresh and resumed modes. Failed checkout checks retained prompt and Git timings without an invocation. The timed-out setup hook recorded at least 1000 ms. Controlled harness launch took 12 ms.

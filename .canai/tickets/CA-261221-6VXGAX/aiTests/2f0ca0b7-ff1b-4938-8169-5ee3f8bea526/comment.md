@@ -1,0 +1,2 @@
+Rendered legacy ticket history and aggregated partial, missing and zero-duration fixtures in controller and benchmark tests.
+Observed: Legacy statistics opened with preparation unavailable. Missing request times yielded zero samples and unavailable percentiles. A measured 0 ms fetch counted as one sample.

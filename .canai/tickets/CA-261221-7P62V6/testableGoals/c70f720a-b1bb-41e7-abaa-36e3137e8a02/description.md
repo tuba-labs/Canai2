@@ -1,0 +1,1 @@
+Automatic deployment checks occur at the configured interval only while enabled. Multiple registered boards and standby application instances do not create duplicate schedules.

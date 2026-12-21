@@ -1,0 +1,10 @@
+ticketId: "CA-261221-TE5VN2"
+id: "3eeb9915-0494-44bc-8b34-e36aff36c083"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "6f4162c7-da53-4d47-8685-256d3d6c1cee"
+interval:
+  startMs: 331207
+  endMs: 337320
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

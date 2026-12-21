@@ -1,0 +1,20 @@
+id: "ccff0163-ba02-34f6-b4b2-7c134d03552b"
+sequence: 46
+ticket: "CA-261221-RBJKFF"
+proposal: !<create>
+  filename: "1e1487c6-2621-3fda-b166-41db1bf8381e.md"
+  categories:
+  - "workflow"
+  content: "Begin implementation hooks may prepare files but must preserve the assigned\
+    \ branch, prepared commit, pinned base and expected merge. Before starting a new\
+    \ implementation agent, Canai checks these conditions without discarding edits\
+    \ or unresolved conflicts. A mismatch pauses the ticket for recovery before agent\
+    \ startup. Resuming legitimate work keeps its original base even when testing\
+    \ advances. Reattaching to an existing invocation or consuming its saved reply\
+    \ must avoid repeating setup."
+origin:
+  ticketId: "CA-261221-RBJKFF"
+  exchange: "5a7c52b2-3288-439f-8342-e6784f5fd325"
+  source: "1bdabe787f80196b6bd1b40abdb0844d268ce027"
+summary: "Preserve ticket workspace identity across implementation setup hooks."
+entryId: "a34afed4-e5c9-3f50-870e-ee295904a28b"

@@ -1,0 +1,1 @@
+Stopping an operation, losing the connection or restarting Canai cannot automatically replay an unrestricted operation. Interrupted attempts indicate possible partial effects and require fresh authorization before execution is attempted again.
