@@ -100,6 +100,7 @@ import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -291,6 +292,12 @@ class InvestigationControllerTest {
     first.complete("{\"answer\":\"Created demo. Verified by reading it back.\"}", thread);
     final Conversation saved = finished();
     assertThat(saved.header().yolo()).isTrue();
+    final String creation = path + "/creation/" + saved.latest().orElseThrow().message().id();
+    mvc.perform(get(creation)).andExpect(status().isForbidden());
+    mvc.perform(get(creation).header("Host", LOCAL)).andExpect(status().isConflict());
+    mvc.perform(post(creation).header("Host", LOCAL).session(session).param("ticketToken", token)
+        .param("command", "APPROVE").param("version", UUID.randomUUID().toString()))
+        .andExpect(status().isConflict());
     assertThat(saved.latest().orElseThrow().attempt().thread()).isEmpty();
     final long now = System.currentTimeMillis();
     final Map<String, String> filter = Map.of("Work type", "Private work");
@@ -1997,6 +2004,173 @@ class InvestigationControllerTest {
         .andExpect(header().string("X-Canai-Restart", "RESTARTING"));
     mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Canai is restarting")));
+  }
+
+  @Test
+  void automaticPlanAuthorizesOnlyItsOwnBatchAndKeepsChatIndependent(@Autowired MockMvc mvc,
+      @Autowired BoardMcpAccess access, @Autowired BoardTicketManager tickets,
+      @Autowired UsageHistory usage) throws Exception {
+    final long started = System.currentTimeMillis();
+    question(mvc, "Model a forest");
+    when(harness.supportsBoardMcp()).thenReturn(true);
+    when(harness.name()).thenReturn("Local engine");
+    when(harnesses.modelsByHarness()).thenReturn(Map.of("fixture",
+        List.of(new AIModel("planner"), new AIModel("coder"))));
+    access.listening(8081);
+    final String page = body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn());
+    assertThat(page).contains("Automatically register generated tickets", "Maximum tickets",
+        "Design engine", "Implementation engine", "Skip design stage", "AI tests");
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("interview", "BREAKDOWN")
+        .param("text", "Native species").param("automatic", "on").param("maximum", "3")
+        .param("skipDesign", "on").param("designEngine.harness", "fixture")
+        .param("designEngine.model", "planner").param("designEngine.effort", "HIGH")
+        .param("implementationEngine.harness", "fixture")
+        .param("implementationEngine.model", "coder")).andExpect(status().isAccepted());
+    final Pending assessment = pending.poll(5, TimeUnit.SECONDS);
+    final McpConnection ordinary = assessment.request().mcp().orElseThrow();
+    assertThat(batchCall(mvc, ordinary.token())).contains("NOT_AUTHORIZED");
+    assessment.complete("""
+        {"answer":"Clear","questions":[]}
+        """, thread);
+    final Pending plan = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(plan.request().prompt()).contains("Estimated tickets", "Native species");
+    plan.complete("""
+        {"answer":"Estimated tickets: 3\\nPrepare terrain, then add birch and pine."}
+        """, UUID.randomUUID());
+    final Conversation chat = finished();
+    final UUID turn = chat.latest().orElseThrow().message().id();
+    final String operation = path + "/creation/" + turn;
+    mvc.perform(get(operation)).andExpect(jsonPath("$.status").value("PLAN"))
+        .andExpect(jsonPath("$.estimate").value(3));
+    assertThat(pending).isEmpty();
+    assertThat(tickets.forBoard(board).tickets().listActive()).isEmpty();
+    control(mvc, turn, "APPROVE");
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    final McpConnection writer = first.request().mcp().orElseThrow();
+    assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.request().prompt()).contains("Native species", "Prepare terrain");
+    assertThat(access.authorize("another", "Bearer " + writer.token())).isEmpty();
+    try (final McpConnection unrelated = access.connectWrite(board, Optional.empty(),
+        UUID.randomUUID(), Duration.ofMinutes(1), true).orElseThrow()) {
+      assertThat(batchCall(mvc, unrelated.token())).contains("NOT_AUTHORIZED");
+    }
+    assertThat(batchCall(mvc, access.issue(board.id()))).contains("NOT_AUTHORIZED");
+    assertThat(batchCall(mvc, writer.token())).contains("ACCEPTED");
+    assertThat(batchCall(mvc, writer.token())).contains("already accepted");
+    control(mvc, turn, "PAUSE");
+    first.complete("Done", UUID.randomUUID());
+    await().until(() -> room.progress(turn).status().name().equals("PAUSED"));
+    assertThat(access.authorize(board.id(), "Bearer " + writer.token())).isEmpty();
+    await().untilAsserted(() -> assertThat(usage.details(board.id(), started,
+        System.currentTimeMillis() + 1, Map.of("Work type", "INVESTIGATION_TO_TICKETS")))
+        .anySatisfy(item -> assertThat(item.usage().internal())
+            .containsEntry("submit_ticket_batch", 2L)));
+    mvc.perform(get(operation)).andExpect(jsonPath("$.registered").value(1))
+        .andExpect(jsonPath("$.remaining").value("Add trees"));
+    final TicketGitRepoStorage repository = tickets.forBoard(board);
+    final TicketId id = repository.tickets().listActive().getFirst().id();
+    final TicketDbo ticket = repository.tickets().find(id).orElseThrow();
+    assertThat(ticket.ready()).isFalse();
+    assertThat(ticket.skipDesign()).isTrue();
+    assertThat(ticket.aiTests()).isFalse();
+    assertThat(ticket.suggestedDesignEngine().mode().modelName()).isEqualTo("planner");
+    assertThat(ticket.suggestedImplementationEngine().mode().modelName()).isEqualTo("coder");
+    repository.tickets().createTicket(TicketDraft.builder()
+        .title("Outside order").text("Unrelated").branchSuffix("").priority(TicketPriority.HIGH)
+        .designEngine(ticket.suggestedDesignEngine())
+        .implementationEngine(ticket.suggestedImplementationEngine()).build());
+    final String home = "/r/" + board.id() + "/";
+    assertThat(body(mvc.perform(get(home)).andReturn())).contains("Outside order", "Terrain");
+    assertThat(body(mvc.perform(get(home).param("creation", turn.toString())).andReturn()))
+        .contains("Terrain").doesNotContain("Outside order");
+    control(mvc, turn, "RESUME");
+    final Pending second = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(second.request().prompt()).contains("Add trees", "from 2");
+    final String tokenForBatch = second.request().mcp().orElseThrow().token();
+    assertThat(creationCall(mvc, tokenForBatch, """
+        {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"inspect_creation",
+         "arguments":{"first":1}}}
+        """)).contains(id.value(), "Terrain", "Add trees");
+    mvc.perform(get(path)).andExpect(status().isOk());
+    mvc.perform(get(path + "/snapshot")).andExpect(jsonPath("$.history[2].proposals").isEmpty());
+    mvc.perform(post(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", room.read().revision()).param("text", "What about moss?"))
+        .andExpect(status().isAccepted());
+    control(mvc, turn, "STOP");
+    await().until(() -> room.progress(turn).status().name().equals("STOPPED"));
+    assertThat(access.authorize(board.id(),
+        "Bearer " + second.request().mcp().orElseThrow().token())).isEmpty();
+    final Pending discussion = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(discussion.request().prompt()).contains("What about moss?");
+    discussion.complete(ANSWER, thread);
+    assertThat(finished().turns().getLast().answer()).contains("Read");
+    assertThat(room.progress(turn).registered()).isOne();
+  }
+
+  @Test
+  void reviewedOrderOverridesProposalEnginesAndIncludesPrerequisiteSettings(
+      @Autowired MockMvc mvc, @Autowired BoardTicketManager tickets) throws Exception {
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("trees.txt", "text/plain",
+        () -> new ByteArrayInputStream(new byte[0]));
+    room.send(room.read().revision(), Kind.CHAT, "Trees", List.of(file), Optional.empty());
+    pending.poll(5, TimeUnit.SECONDS).complete(ANSWER, thread);
+    mvc.perform(multipart(path + "/messages").session(session).param("ticketToken", token)
+        .param("revision", finished().revision()).param("kind", "BREAKDOWN")
+        .param("skipDesign", "on").param("designEngine.harness", "fixture")
+        .param("designEngine.model", "planner").param("implementationEngine.harness", "fixture")
+        .param("implementationEngine.model", "coder")).andExpect(status().isAccepted());
+    pending.poll(5, TimeUnit.SECONDS).complete(proposals(file.id(), false), UUID.randomUUID());
+    final Conversation drafts = finished();
+    final UUID turn = drafts.latest().orElseThrow().message().id();
+    final TicketGitRepoStorage repository = tickets.forBoard(board);
+    assertThat(repository.tickets().listActive()).isEmpty();
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[1].order.ready").value(false))
+        .andExpect(jsonPath("$.history[1].proposals[0].designEngine.model").value("planner"));
+    final String editor = body(mvc.perform(get("/r/" + board.id() + "/tickets/new")
+        .param("investigation", drafts.header().id().toString()).param("turn", turn.toString())
+        .param("proposal", "2").param("revision", drafts.revision()))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(editor).contains("planner", "coder");
+    final Selection edit = new Selection(2, "Revised", "New text", List.of(), List.of(),
+        Set.of(), List.of(1), true, false, true);
+    final List<TicketId> ids = room.promote(drafts.revision(), turn, List.of(edit), "Reviewer");
+    assertThat(ids).hasSize(2).allSatisfy(id -> {
+      assertThat(repository.metadata(id).suggestedDesignEngine().mode().modelName())
+          .isEqualTo("planner");
+      assertThat(repository.metadata(id).suggestedImplementationEngine().mode().modelName())
+          .isEqualTo("coder");
+    });
+    assertThat(repository.metadata(ids.getFirst()).ready()).isFalse();
+    assertThat(repository.metadata(ids.getFirst()).skipDesign()).isTrue();
+    assertThat(repository.metadata(ids.getFirst()).aiTests()).isFalse();
+    assertThat(repository.metadata(ids.getLast()).ready()).isTrue();
+    assertThat(repository.metadata(ids.getLast()).title()).isEqualTo("Revised");
+  }
+
+  private void control(MockMvc mvc, UUID turn, String command) throws Exception {
+    mvc.perform(post(path + "/creation/" + turn).session(session).param("ticketToken", token)
+        .param("version", room.progress(turn).revision().toString()).param("command", command))
+        .andExpect(status().isNoContent());
+  }
+
+  private String batchCall(MockMvc mvc, String credential) throws Exception {
+    return creationCall(mvc, credential, """
+        {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_ticket_batch",
+         "arguments":{"tickets":[{"number":1,"title":"Terrain","text":"Make terrain",
+         "goals":["Trees fit"],"categories":[],"attachmentIds":[],"dependsOn":[]}],
+         "remaining":"Add trees","complete":false}}}
+        """);
+  }
+
+  private String creationCall(MockMvc mvc, String credential, String requestBody) throws Exception {
+    return body(mvc.perform(post("/mcp/boards/" + board.id()).header("Host", "127.0.0.1:8081")
+        .header("Authorization", "Bearer " + credential).with(request -> {
+          request.setLocalPort(8081);
+          return request;
+        }).accept("application/json", "text/event-stream").contentType("application/json")
+        .content(requestBody)).andExpect(status().isOk()).andReturn());
   }
 
   private Conversation finished() throws IOException {

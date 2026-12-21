@@ -21,6 +21,7 @@ import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.board.investigation.RequirementsInterview;
+import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.http.preparation.PreparationView;
@@ -68,7 +69,8 @@ class InvestigationView {
           turn.attempts().stream().map(attempt -> new Attempt(attempt.number(),
               attempt.preparation().map(PreparationView::from).orElse(null))).toList(),
           exchange.status() == Status.COMPLETED ? exchange.context().orElse(null) : null,
-          exchange.beforeContext().orElse(null), turn.message().interview().isPresent());
+          exchange.beforeContext().orElse(null), turn.message().interview().isPresent(),
+          turn.message().order().orElse(null));
     }).toList();
     return new Snapshot(chat.header().title(), chat.header().archived(), chat.revision(),
         chat.header().yolo(), chat.plan().map(t -> MaintenanceApproval.digest(t.answer()))
@@ -126,6 +128,6 @@ class InvestigationView {
                  String commit, String error, String html, String answer, List<Proposal> proposals,
                  List<PromotionDbo> promotions, List<Selection> pending, String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
-                 boolean interview) {
+                 boolean interview, TicketOrder order) {
   }
 }

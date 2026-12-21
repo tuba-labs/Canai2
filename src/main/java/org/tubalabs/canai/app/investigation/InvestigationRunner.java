@@ -19,11 +19,13 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
@@ -113,6 +115,9 @@ public class InvestigationRunner {
     final EngineChoice choice = engine(board, chat, previous);
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
+    if (turn.automatic() && !harness.supportsBoardMcp()) {
+      throw new AgentException("Automatic ticket creation requires an MCP investigation engine.");
+    }
     final Path checkout = boards.sourceCheckoutDirectory(board);
     final Path directory = logs.directory(board, turn.investigationId())
         .resolve(latest.attempt().id().toString());
@@ -144,7 +149,8 @@ public class InvestigationRunner {
       store.exchanges().prepare(turn, branch, commit, choice, rendered.text(), prompt.guidance());
     }
     updates.progress().accept(new HarnessProgress(OptionalInt.empty(),
-        fork ? "Drafting tickets…" : interview ? "Checking requirements…"
+        turn.automatic() ? "Planning tickets…" : fork ? "Drafting tickets…"
+            : interview ? "Checking requirements…"
             : "Investigating " + branch + "…"));
     final HarnessRequest request = new HarnessRequest(choice, rendered.text(), checkout, directory,
         HarnessRequest.Access.READ_ONLY, updates.progress(),
@@ -167,6 +173,34 @@ public class InvestigationRunner {
       throw new AgentException("Unexpected session returned by the investigation engine.");
     }
     return id;
+  }
+
+  void generate(BoardBaseDbo board, InvestigationStore store, TicketCreation creation,
+      CreationStateDbo state, CreationSession session) throws IOException {
+    final Conversation context = creation.context();
+    final ExchangeDbo plan = context.latest().orElseThrow().attempt();
+    final EngineChoice choice = plan.engine().orElseThrow();
+    final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
+        .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
+    final Investigation input = new Investigation(plan.branch().orElseThrow(),
+        plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
+        InvestigationContext.transcript(context));
+    final String prompt = prompts.forBoard(board).creationBatch(input, state, creation.maximum());
+    final UUID batch = UUID.randomUUID();
+    final Path directory = logs.directory(board, context.header().id()).resolve(batch.toString());
+    final HarnessRequest request = new HarnessRequest(choice, prompt,
+        boards.sourceCheckoutDirectory(board), directory, HarnessRequest.Access.READ_ONLY);
+    runs.createTickets(board, harness, request, session, Attempt.interactive(board.id(), batch,
+        choice, "INVESTIGATION_TO_TICKETS", context.categories()));
+  }
+
+  void requireCreationEngine(BoardBaseDbo board, Conversation chat) throws IOException {
+    final EngineChoice choice = engine(board, chat, chat.lastAnswer());
+    if (harnesses.find(choice.harness()).filter(Harness::enabled)
+        .filter(Harness::supportsBoardMcp).isEmpty()) {
+      throw new IllegalArgumentException("Automatic registration needs an investigation engine "
+          + "with board MCP access. Turn off automatic registration to review suggestions.");
+    }
   }
 
   private EngineChoice engine(BoardBaseDbo board, Conversation chat, Optional<ExchangeDbo> previous)

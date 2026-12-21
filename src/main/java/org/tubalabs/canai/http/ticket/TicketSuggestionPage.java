@@ -37,10 +37,10 @@ class TicketSuggestionPage {
       Optional<Boolean> skipDesign, Optional<Boolean> aiTests, Model model, HttpSession session)
       throws IOException {
     final Choices choices = page.choices(board);
-    final BoardSettingsDbo defaults = defaults(choices);
+    final BoardSettingsDbo fallback = defaults(choices);
     final Turn latest;
     try {
-      latest = load(investigations.room(board, source.investigation()), source, model, defaults)
+      latest = load(investigations.room(board, source.investigation()), source, model, fallback)
           .turn();
     } catch (final InvestigationConflict e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
@@ -52,6 +52,7 @@ class TicketSuggestionPage {
     if (saved.isPresent()) {
       return new ModelAndView("redirect:/r/{id}/tickets/" + saved.get().ticketId());
     }
+    final BoardSettingsDbo defaults = latest.message().defaults(fallback);
     final Proposal draft = latest.proposal(source.proposal());
     model.addAttribute("selectedFiles", draft.attachmentIds());
     model.addAttribute("goalRows", draft.proposedTestableGoals().stream()
@@ -94,7 +95,7 @@ class TicketSuggestionPage {
       throw new InvestigationConflict("Resume Create tickets in the investigation first.");
     }
     final TicketSuggestionReview review = TicketSuggestionReview.from(room, chat.revision(),
-        latest, source, defaults);
+        latest, source, latest.message().defaults(defaults));
     final List<Prerequisite> earlier = IntStream.range(1, source.proposal())
         .mapToObj(number -> new Prerequisite(number, latest.proposal(number).title(),
             review.numbers().contains(number), latest.promotions().stream()

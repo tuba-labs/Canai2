@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketOriginDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
@@ -46,18 +48,20 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         .filter(Objects::nonNull).findFirst();
   }
 
-  record Dependencies(List<TicketId> ids, boolean needsCheck) {
+  record Dependencies(List<TicketId> ids, boolean needsCheck, Optional<UUID> creation) {
   }
 
   private static Dependencies dependencies(TicketGitRepoStorage store, TicketId id) {
     try {
       final List<TicketId> ids = store.dependencies().list(id);
+      final List<TicketOriginDbo> origins = store.origins().requireAll(id);
       final boolean needsCheck = !ids.isEmpty()
-          || store.origins().requireAll(id).stream().anyMatch(o -> o.batch().isPresent());
-      return new Dependencies(ids, needsCheck);
+          || origins.stream().anyMatch(o -> o.batch().isPresent());
+      return new Dependencies(ids, needsCheck,
+          origins.stream().flatMap(origin -> origin.creation().stream()).findFirst());
     } catch (final TicketDataException e) {
       // Let DependencyGate report invalid links on the card.
-      return new Dependencies(List.of(), true);
+      return new Dependencies(List.of(), true, Optional.empty());
     }
   }
 

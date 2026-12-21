@@ -859,7 +859,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         if (origin.isPresent()) {
           final Origin source = origin.orElseThrow();
           origins.stage(write, new TicketOriginDbo(ticket.id(), source.proposal(),
-              source.investigation(), source.batch()), Optional.empty());
+              source.investigation(), source.batch(), source.creation()), Optional.empty());
         }
         categories.stageInitial(write, ticket.id(), categoryIds, userId, ticket.created());
         goals.stageInitial(write, ticket.id(), goalTexts, userId, ticket.created());
@@ -887,7 +887,12 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return defaults.get();
   }
 
-  public record Origin(UUID investigation, UUID proposal, Optional<UUID> batch) {
+  public record Origin(UUID investigation, UUID proposal, Optional<UUID> batch,
+                       Optional<UUID> creation) {
+    public Origin(UUID investigation, UUID proposal, Optional<UUID> batch) {
+      this(investigation, proposal, batch, Optional.empty());
+    }
+
     public Origin(UUID investigation, UUID proposal) {
       this(investigation, proposal, Optional.empty());
     }

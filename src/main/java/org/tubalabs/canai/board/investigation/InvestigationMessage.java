@@ -14,7 +14,14 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 public record InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
                                    Optional<EngineChoice> initialEngine,
                                    Optional<List<String>> categories,
-                                   Optional<InterviewStep> interview) {
+                                   Optional<InterviewStep> interview,
+                                   Optional<TicketOrder> order) {
+  public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
+      Optional<EngineChoice> initialEngine, Optional<List<String>> categories,
+      Optional<InterviewStep> interview) {
+    this(kind, text, uploads, initialEngine, categories, interview, Optional.empty());
+  }
+
   public InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
       Optional<EngineChoice> initialEngine, Optional<List<String>> categories) {
     this(kind, text, uploads, initialEngine, categories, Optional.empty());

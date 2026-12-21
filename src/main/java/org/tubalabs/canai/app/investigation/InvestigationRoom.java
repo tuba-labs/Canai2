@@ -3,7 +3,9 @@ package org.tubalabs.canai.app.investigation;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -17,6 +19,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.MaintenanceApproval;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
@@ -53,6 +56,7 @@ public final class InvestigationRoom {
   private final InvestigationLogs logs;
   private final RestartAdmission admission;
   private final Runnable remove;
+  private final Map<UUID, CreationWorker> creations = new HashMap<>();
   private Thread worker;
   private boolean stopping;
   private long change;
@@ -248,6 +252,10 @@ public final class InvestigationRoom {
     if (chat.header().archived()) {
       throw new InvestigationConflict("Reopen this investigation to continue.");
     }
+    if (message.order().filter(order -> order.automatic()).isPresent()
+        && chat.lastAnswer().isPresent()) {
+      runner.requireCreationEngine(board, chat);
+    }
     if (message.kind() == Kind.COMPACT && !runner.canCompact(chat)) {
       throw new InvestigationConflict("Context compaction is unavailable for this investigation.");
     }
@@ -403,8 +411,42 @@ public final class InvestigationRoom {
     publish("");
   }
 
+  public enum Command {
+    APPROVE, PAUSE, RESUME, STOP
+  }
+
+  private CreationWorker creation(UUID turn) throws IOException {
+    if (!creations.containsKey(turn)) {
+      creations.put(turn, new CreationWorker(board, store, store.creation(read(), turn),
+          tickets, runner, admission));
+    }
+    return creations.get(turn);
+  }
+
+  public synchronized CreationStateDbo progress(UUID turn) throws IOException {
+    return creation(turn).progress();
+  }
+
+  public synchronized void control(UUID turn, UUID revision, Command command, String user)
+      throws IOException {
+    if (read().header().archived()) {
+      throw new InvestigationConflict("Reopen this investigation first.");
+    }
+    creation(turn).control(revision, command, user);
+  }
+
   public synchronized void trash(String revision) throws IOException {
-    store.requireIdle(check(revision));
+    final Conversation chat = check(revision);
+    store.requireIdle(chat);
+    for (final Conversation.Turn turn : chat.turns()) {
+      if (turn.message().automatic() && turn.attempt().status() == Status.COMPLETED) {
+        final CreationWorker job = creation(turn.message().id());
+        final CreationStateDbo state = job.progress();
+        if (job.running() || !state.finished() && state.status() != CreationStateDbo.Status.PLAN) {
+          throw new InvestigationConflict("Stop ticket creation before deleting this investigation.");
+        }
+      }
+    }
     logs.delete(board, id);
     store.delete(id);
     remove.run();

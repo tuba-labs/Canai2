@@ -21,6 +21,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardLookup;
+import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
@@ -48,7 +49,7 @@ public class BoardMcpAccess {
   }
 
   public Optional<McpConnection> connect(BoardBaseDbo board, Optional<String> revision) {
-    return connect(board, revision, Optional.empty());
+    return connect(board, revision, Optional.empty(), Optional.empty());
   }
 
   public Optional<McpConnection> connectWrite(BoardBaseDbo board, Optional<String> revision,
@@ -58,11 +59,19 @@ public class BoardMcpAccess {
 
   public Optional<McpConnection> connectWrite(BoardBaseDbo board, Optional<String> revision,
       UUID exchange, Duration timeout, boolean testing) {
-    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout, testing)));
+    return connect(board, revision, Optional.of(new ManagedWrite(exchange, timeout, testing)),
+        Optional.empty());
+  }
+
+  public Optional<McpConnection> connectCreation(BoardBaseDbo board, CreationSession session) {
+    if (!session.available(board)) {
+      return Optional.empty();
+    }
+    return connect(board, Optional.empty(), Optional.empty(), Optional.of(session));
   }
 
   private Optional<McpConnection> connect(BoardBaseDbo board, Optional<String> revision,
-      Optional<ManagedWrite> write) {
+      Optional<ManagedWrite> write, Optional<CreationSession> creation) {
     if (port == 0) {
       return Optional.empty();
     }
@@ -75,11 +84,13 @@ public class BoardMcpAccess {
         leases.open(board.id(), attempt.exchange(), attempt.timeout(), expires));
     final McpConnection connection = new McpConnection(url, token, write.map(ManagedWrite::timeout),
         () -> run.map(Run::waits).orElseGet(List::of), () -> {
+          creation.ifPresent(CreationSession::close);
           run.ifPresent(Run::close);
           tokens.remove(token);
         });
     tokens.put(token, new Scope(board, revision, expires, Origin.MANAGED, run,
-        write.filter(ManagedWrite::testing).map(ManagedWrite::exchange), Optional.of(connection.counters())));
+        write.filter(ManagedWrite::testing).map(ManagedWrite::exchange),
+        Optional.of(connection.counters()), creation));
     return Optional.of(connection);
   }
 
@@ -134,7 +145,13 @@ public class BoardMcpAccess {
 
   public record Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
                       Origin origin, Optional<Run> run, Optional<UUID> implementation,
-                      Optional<RunCounters> counters) {
+                      Optional<RunCounters> counters, Optional<CreationSession> creation) {
+    public Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
+        Origin origin, Optional<Run> run, Optional<UUID> implementation,
+        Optional<RunCounters> counters) {
+      this(board, revision, expires, origin, run, implementation, counters, Optional.empty());
+    }
+
     public Scope(BoardBaseDbo board, Optional<String> revision, Instant expires,
         Origin origin, Optional<Run> run) {
       this(board, revision, expires, origin, run, Optional.empty(), Optional.empty());

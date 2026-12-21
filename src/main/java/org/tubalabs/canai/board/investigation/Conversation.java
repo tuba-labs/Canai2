@@ -38,7 +38,8 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
     if (header.archived()) {
       throw new InvestigationConflict("Reopen the investigation before creating tickets.");
     }
-    return latestMessage().filter(turn -> turn.message().id().equals(turnId))
+    return latestMessage().filter(turn -> !turn.message().automatic()
+        && turn.message().id().equals(turnId))
         .orElseThrow(() -> new InvestigationConflict("Reopen the latest ticket suggestions."));
   }
 

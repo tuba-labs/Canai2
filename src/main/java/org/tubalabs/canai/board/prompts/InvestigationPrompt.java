@@ -27,6 +27,10 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
   public static InvestigationPrompt render(BoardPromptService service, Investigation input,
       Conversation chat, boolean tools) throws IOException {
     final Turn current = chat.turns().getLast();
+    if (current.message().automatic()) {
+      return new InvestigationPrompt(service.render(PromptType.INVESTIGATION, input),
+          Optional.empty());
+    }
     if (current.message().kind() != Kind.CHAT) {
       final RenderedPrompt draft = service.render(PromptType.INVESTIGATION_TO_TICKETS, input);
       final String note = chat.categories().isEmpty() ? "" : CONVERT;

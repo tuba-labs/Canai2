@@ -115,10 +115,11 @@
     </div>
   </form>
   <dialog id="ticket-options" th:unless="${chat.yolo}">
-    <form method="dialog">
+    <form method="dialog" th:object="${ticketOrder}">
+      <template th:replace="~{fragments/engine-choice :: models}"></template>
       <h2>Create tickets</h2>
-      <p>Suggest tickets checks requirements first. If decisions are missing, answer a few
-        questions in this chat. Otherwise, suggestions appear for review.</p>
+      <p>Suggest tickets checks requirements first. Answer any questions in chat or use
+        Draft now to skip the interview.</p>
       <div class="settings-row" role="group" aria-labelledby="ticket-mode">
         <span id="ticket-mode" class="settings-label">Output</span>
         <div class="settings-control">
@@ -130,10 +131,39 @@
         <span class="settings-label">Additional instructions</span>
         <textarea name="text" rows="3" maxlength="5000" placeholder="Optional"></textarea>
       </label>
-      <p class="settings-note">Draft now skips the interview and leaves open questions in
-        the drafts. Only you can register tickets.</p>
+      <div class="settings-row">
+        <span class="settings-label">Registration</span>
+        <div class="settings-control">
+          <label><input type="checkbox" name="automatic"> Automatically register generated tickets</label>
+          <p class="settings-note" id="registration-hint">Review and edit suggestions before registration.</p>
+        </div>
+      </div>
+      <label class="settings-row" id="ticket-maximum" hidden>
+        <span class="settings-label">Maximum tickets</span>
+        <span class="settings-control">
+          <input type="number" name="maximum" min="1" max="2147483647" step="1"
+                 th:value="*{maximum}" required disabled>
+          <span class="settings-note">Includes prerequisites across all batches.</span>
+        </span>
+      </label>
+      <div class="settings-row order-execution">
+        <span class="settings-label">Execution</span>
+        <div class="settings-control">
+          <label><input type="checkbox" name="ready" th:checked="*{ready}"> Mark ready</label>
+          <span class="settings-note">Ready tickets can start once their prerequisites are verified.</span>
+          <label><input type="checkbox" name="skipDesign" th:checked="*{skipDesign}"> Skip design stage</label>
+          <label><input type="checkbox" name="aiTests" th:checked="*{aiTests}"> AI tests</label>
+        </div>
+      </div>
+      <details class="ticket-engine-options" id="order-engines">
+        <summary>Ticket engines</summary>
+        <div th:replace="~{fragments/engine-choice :: engine(
+             'Design engine', 'Design engine', 'designEngine', null, false, 'board', null)}"></div>
+        <div th:replace="~{fragments/engine-choice :: engine(
+             'Implementation engine', 'Implementation engine', 'implementationEngine', null, false, 'board', null)}"></div>
+      </details>
       <div class="chat-actions">
-        <button class="secondary-action" value="cancel">Cancel</button>
+        <button class="secondary-action" value="cancel" formnovalidate>Cancel</button>
         <button class="secondary-action" value="draft">Draft now</button>
         <button class="primary-action" value="suggest">Suggest tickets</button>
       </div>
@@ -190,6 +220,7 @@
     </li>
   </template>
 </main>
+<script type="module" th:src="@{/board-settings.js}"></script>
 <script type="module" th:src="@{/investigation.js}"></script>
 </body>
 </html>

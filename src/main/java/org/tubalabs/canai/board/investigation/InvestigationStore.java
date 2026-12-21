@@ -66,6 +66,13 @@ public final class InvestigationStore {
     return List.copyOf(timings);
   }
 
+  public TicketCreation creation(Conversation chat, UUID turn) {
+    if (yolo || chat.header().yolo()) {
+      throw new InvestigationConflict("YOLO investigations cannot create tickets.");
+    }
+    return new TicketCreation(this, files, chat, turn);
+  }
+
   public boolean yolo() {
     return yolo;
   }
@@ -155,7 +162,8 @@ public final class InvestigationStore {
       latest = Optional.of(exchange);
       if (turn.kind() != Kind.COMPACT) {
         message = latest;
-        review = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN
+        review = !turn.automatic()
+            && (turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN)
             ? Optional.of(turn) : Optional.empty();
       }
       if (turn.kind().answer() && exchange.status() == Status.COMPLETED) {
@@ -231,6 +239,9 @@ public final class InvestigationStore {
     }
     initialEngine.ifPresent(TicketFields::ticketEngine);
     final boolean starting = message.interview().filter(InterviewStep::startsInterview).isPresent();
+    if (message.order().isPresent() && kind == Kind.CHAT && !starting) {
+      throw new IllegalArgumentException("Choose ticket options when placing an order.");
+    }
     if (message.interview().isPresent() && chat.lastAnswer().isEmpty()) {
       throw new InvestigationConflict("Wait for a chat reply before starting an interview.");
     }

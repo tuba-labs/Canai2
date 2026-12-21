@@ -6,7 +6,8 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 
 /** Reconstruct the current request from the same ordered messages used for retry and reopen. */
-public record RequirementsInterview(Kind mode, String instructions, boolean ready) {
+public record RequirementsInterview(Kind mode, String instructions, boolean ready,
+                                    Optional<TicketOrder> order) {
   static Optional<RequirementsInterview> active(List<Turn> turns) {
     final List<Turn> rounds = rounds(turns);
     if (rounds.isEmpty()) {
@@ -16,7 +17,7 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     final InterviewStep step = request.message().interview().orElseThrow();
     final Kind mode = step == InterviewStep.SINGLE ? Kind.SINGLE : Kind.BREAKDOWN;
     return Optional.of(new RequirementsInterview(mode, request.text(),
-        rounds.getLast().readyToDraft()));
+        rounds.getLast().readyToDraft(), request.message().order()));
   }
 
   public static List<Turn> rounds(List<Turn> turns) {
@@ -38,6 +39,6 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
 
   public InvestigationMessage draft() {
     return new InvestigationMessage(mode, instructions, List.of(), Optional.empty(),
-        Optional.empty());
+        Optional.empty(), Optional.empty(), order);
   }
 }

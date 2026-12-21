@@ -22,7 +22,6 @@ import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage.Origin;
-import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
 /** Publish in proposal order under the board dependency lock. */
 @RequiredArgsConstructor
@@ -43,7 +42,8 @@ final class PromotionPublisher {
         }
         final List<TicketId> required = prerequisites(item, receipts, verified);
         final Optional<UUID> batch = Optional.of(attempt.id());
-        final Origin origin = new Origin(chat.header().id(), receipt.id(), batch);
+        final Origin origin = new Origin(chat.header().id(), receipt.id(), batch,
+            turn.message().automatic() ? Optional.of(turn.message().id()) : Optional.empty());
         final TicketId id = targets.resolve(receipt, batch).orElseGet(() ->
             register(chat, turn, item, origin, required, user));
         verify(id, origin, required);
@@ -68,7 +68,6 @@ final class PromotionPublisher {
                 ticket.toBuilder().ready(true).build()));
       }
     }
-    store.attempts.finish(turn.message(), attempt.id());
   }
 
   private List<TicketId> prerequisites(Item item, Map<Integer, PromotionDbo> receipts,
@@ -94,7 +93,8 @@ final class PromotionPublisher {
     if (!tickets.dependencies().list(id).equals(sorted) || tickets.metadata(id).ready()
         || tickets.origins().find(id, origin.proposal())
             .filter(saved -> saved.investigationId().equals(origin.investigation())
-                && saved.batch().equals(origin.batch())).isEmpty()) {
+                && saved.batch().equals(origin.batch())
+                && saved.creation().equals(origin.creation())).isEmpty()) {
       throw new InvestigationConflict("Review incomplete ticket " + id + " before resuming.");
     }
   }
@@ -113,13 +113,15 @@ final class PromotionPublisher {
       copies.add(new TicketAttachmentUpload(copy, file.name(), file.mediaType(),
           () -> store.open(id, file)));
     }
-    final Proposal proposal = turn.proposal(edit.number());
+    final Optional<TicketOrder> order = turn.message().order();
     final TicketDraft draft = item.editor().map(Registration::draft).orElseGet(() ->
         TicketDraft.builder().title(edit.title()).text(edit.text())
             .priority(InvestigationPromotion.PRIORITY).branchSuffix("")
             .skipDesign(edit.skipDesign()).aiTests(edit.aiTests())
-            .designEngine(proposal.designEngine().toChoice())
-            .implementationEngine(proposal.implementationEngine().toChoice()).build());
+            .designEngine(order.map(TicketOrder::design).orElseGet(() ->
+                turn.proposal(edit.number()).designEngine().toChoice()))
+            .implementationEngine(order.map(TicketOrder::implementation).orElseGet(() ->
+                turn.proposal(edit.number()).implementationEngine().toChoice())).build());
     final TicketDraft fields = draft.toBuilder().ready(false)
         .text(rewrite(edit.text(), references))
         .candidateId(Optional.of(item.receipt().ticketId())).build();

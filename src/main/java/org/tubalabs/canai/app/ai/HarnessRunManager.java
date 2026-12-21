@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.investigation.CreationSession;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.usage.Attempt;
 import org.tubalabs.canai.app.usage.UsageCollector;
@@ -98,6 +99,18 @@ public class HarnessRunManager {
     final HarnessRun run = tracked(board, attempt, request.counters(),
         () -> start(harness, request, board, revision));
     return awaitConversation(harness, run, discard, started);
+  }
+
+  public void createTickets(BoardBaseDbo board, Harness harness, HarnessRequest request,
+      CreationSession session, Attempt attempt) {
+    if (request.access() != Access.READ_ONLY || !harness.supportsBoardMcp()
+        || Thread.currentThread().isInterrupted()) {
+      throw new AgentException("Automatic creation requires a read-only run with board MCP.");
+    }
+    final HarnessRun run = tracked(board, attempt, request.counters(),
+        () -> admitted(request, () -> launch(harness, request,
+            access -> access.connectCreation(board, session))));
+    awaitConversation(harness, run, session::close, ignored -> {});
   }
 
   public HarnessResult awaitConversation(Harness harness, HarnessRun run, Runnable discard,

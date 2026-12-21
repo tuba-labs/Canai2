@@ -178,6 +178,11 @@ export function review(turn, files, board, post, source) {
   turn.proposals.forEach((draft, index) => {
     const number = index + 1;
     const card = document.importNode(template.content.firstElementChild, true);
+    if (turn.order) {
+      for (const field of ["ready", "skipDesign", "aiTests"]) {
+        card.querySelector("[name=" + field + "]").checked = turn.order[field];
+      }
+    }
     list.append(card);
     const url = source ? new URL("/r/" + board + "/tickets/new", location.origin) : null;
     if (url) url.search = new URLSearchParams({ ...source, proposal: number });

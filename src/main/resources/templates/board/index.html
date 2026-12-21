@@ -133,6 +133,9 @@
       <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
     </section>
   </div>
+  <p class="ticket-notice" th:if="${creation != null}">
+    Showing generated tickets from this order · <a th:href="@{/r/{id}/(id=${board.id})}">Show full board</a>
+  </p>
   <search class="board-filter" hidden>
     <label for="ticket-filter">Filter</label>
     <div class="settings-control">

@@ -43,6 +43,7 @@ import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.CreationStateDbo;
 import org.tubalabs.canai.board.investigation.InterviewStep;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationDbo;
@@ -168,7 +169,11 @@ class InvestigationController {
         .addObject("chat", chat.header())
         .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
         .addObject("answerCount", chat.turns().stream()
-            .filter(turn -> !turn.answer().isEmpty()).count())
+            .filter(turn -> turn.message().kind() == Kind.CHAT && !turn.answer().isEmpty())
+            .count())
+        .addObject("ticketOrder", TicketOrderForm.from(defaults))
+        .addObject("harnesses", harnesses.all())
+        .addObject("modelsByHarness", harnesses.modelsByHarness())
         .addObject("ticketDefaults", defaults)
         .addObject("engine", chat.turns().isEmpty() ? engine(defaults).orElse(null) : null)
         .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
@@ -220,6 +225,7 @@ class InvestigationController {
   @ResponseStatus(HttpStatus.ACCEPTED)
   void send(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
+      @ModelAttribute TicketOrderForm order,
       @RequestParam Optional<InterviewStep> interview,
       @RequestParam(defaultValue = "") String text,
       @RequestParam(defaultValue = "false") boolean yolo,
@@ -253,7 +259,8 @@ class InvestigationController {
             : InvestigationMessage.existingCategories(memories.forBoard(board), categories));
     access.room(board, key).send(revision, new InvestigationMessage(kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
-        interview));
+        interview, order.selection(harnesses,
+            kind == Kind.SINGLE || interview.filter(InterviewStep.SINGLE::equals).isPresent())));
   }
 
   @PostMapping("/{key}/review")
@@ -306,6 +313,28 @@ class InvestigationController {
   void trash(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
     access.room(board, key).trash(revision);
+  }
+
+  @GetMapping("/{key}/creation/{turn}")
+  @ResponseBody
+  CreationProgress creation(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @PathVariable UUID turn) throws IOException {
+    final CreationStateDbo state = access.room(board, key).progress(turn);
+    return new CreationProgress(state.revision(), state.status(), state.registered(),
+        state.estimate(), state.remaining(), state.error());
+  }
+
+  record CreationProgress(UUID revision, CreationStateDbo.Status status, int registered,
+                          int estimate, String remaining, String error) {
+  }
+
+  @PostMapping("/{key}/creation/{turn}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void control(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @PathVariable UUID turn, @RequestParam UUID version,
+      @RequestParam InvestigationRoom.Command command, Principal principal) throws IOException {
+    access.room(board, key).control(turn, version, command,
+        principal == null ? "System" : principal.getName());
   }
 
   @PostMapping("/{key}/promote")
