@@ -1,0 +1,9 @@
+ticketId: "CA-261221-5LNE35"
+id: "472b4562-9672-3776-adb4-ce97c42a6273"
+source: "3ff333092f3b33f63b8d708d2d0eb81061ead3ce"
+inputs:
+  sourceBranch: "canai/CA-261221-5LNE35"
+  source: "3ff333092f3b33f63b8d708d2d0eb81061ead3ce"
+  targetBranch: "test"
+  target: "eaa292d9e1f29ada45ee63effb711c6295d2f15d"
+publicationIteration: 1
