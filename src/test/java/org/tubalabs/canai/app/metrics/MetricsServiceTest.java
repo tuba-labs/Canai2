@@ -63,6 +63,44 @@ class MetricsServiceTest {
   }
 
   @Test
+  void reportsClientsOnIncrementalRefreshAndExpiresOnlyInactiveAddresses() {
+    metrics.sample();
+    final long cursor = now;
+    metrics.recordRequest("192.0.2.1");
+    now++;
+    metrics.recordRequest("2001:db8::1");
+    final MetricsService.Snapshot first = metrics.snapshot(cursor);
+    assertThat(first.samples()).isEmpty();
+    now++;
+    metrics.recordRequest("192.0.2.1");
+    assertThat(first.clients()).containsExactly(
+        new ClientActivity("2001:db8::1", 10_001, 10_001),
+        new ClientActivity("192.0.2.1", 10_000, 10_000));
+    assertThat(metrics.snapshot(cursor).clients()).containsExactly(
+        new ClientActivity("192.0.2.1", 10_000, 10_002),
+        new ClientActivity("2001:db8::1", 10_001, 10_001));
+    now = 10_001 + Duration.ofHours(6).toMillis();
+    assertThat(metrics.snapshot(cursor).clients())
+        .containsExactly(new ClientActivity("192.0.2.1", 10_000, 10_002));
+    now++;
+    metrics.recordRequest("192.0.2.1");
+    assertThat(metrics.snapshot(cursor).clients())
+        .containsExactly(new ClientActivity("192.0.2.1", now, now));
+  }
+
+  @Test
+  void limitsClientHistoryByLeastRecentRequest() {
+    for (int i = 0; i < 1024; i++) {
+      metrics.recordRequest("2001:db8::" + i);
+    }
+    metrics.recordRequest("2001:db8::0");
+    metrics.recordRequest("192.0.2.1");
+    assertThat(metrics.snapshot(-1).clients()).hasSize(1024)
+        .extracting(ClientActivity::ip).startsWith("192.0.2.1", "2001:db8::0")
+        .doesNotContain("2001:db8::1");
+  }
+
+  @Test
   void boundsHighFrequencySamplesAndExpiresAtSixHoursEvenIfSamplingPauses() {
     for (int i = 0; i <= 4320; i++) {
       now += 4900;
