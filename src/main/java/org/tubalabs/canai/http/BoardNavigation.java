@@ -19,6 +19,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
+import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
 @Component
@@ -81,7 +82,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
     page.addObject("tabIcons", icons);
     final String active = page.getModel().get("board") instanceof BoardBaseDbo board
         ? board.id() : "";
-    String background = "";
+    BoardTheme theme = BoardTheme.HOME_BASE;
     if (page.getModel().get("boards") instanceof List<?> entries) {
       for (final Object entry : entries) {
         if (entry instanceof BoardBaseDbo board) {
@@ -90,12 +91,12 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
             icons.put(board.id(), "data:image/png;base64," + value.iconBase64());
           }
           if (board.id().equals(active)) {
-            background = value.background();
+            theme = value.theme();
           }
         }
       }
     }
-    page.addObject("boardBackground", background);
+    page.addObject("boardTheme", theme);
     page.addObject("boardIcon", icons.get(active));
   }
 

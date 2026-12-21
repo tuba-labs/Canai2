@@ -162,11 +162,10 @@ const mcpForm = document.getElementById("mcp-form");
 if (mcpForm) enhanceMcp(mcpForm);
 
 function enhanceAppearance(form) {
-  const {background, themeBackground, tabImage, removeImage} = form.elements;
+  const {tabImage, removeImage} = form.elements;
   const preview = form.querySelector("#tab-preview");
   const saved = preview.src;
   let upload;
-  background.addEventListener("input", () => { themeBackground.checked = false; });
   tabImage.addEventListener("change", () => {
     if (upload) URL.revokeObjectURL(upload);
     const file = tabImage.files[0];
