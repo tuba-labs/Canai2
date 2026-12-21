@@ -1,0 +1,10 @@
+ticketId: "CA-261221-MEH22B"
+id: "629d0003-430f-440c-a7d2-5907cc29b695"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "8eca6bf9-f8e2-492e-94f9-1ba2100150f3"
+interval:
+  startMs: 409540
+  endMs: 421166
+  activity: "DIAGNOSING_FAILURES"
+  source: "REPORTED"
