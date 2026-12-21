@@ -95,7 +95,8 @@ class InvestigationController {
     final boolean authorized = access.allowed(board);
     return new ModelAndView("board/investigation-archive")
         .addObject("archive", investigations.list(board).stream()
-            .filter(entry -> entry.item().archived() && (authorized || !entry.item().yolo())).toList());
+            .filter(entry -> entry.item().archived() && (authorized || !entry.item().yolo()))
+            .toList());
   }
 
   @PostMapping("/archive")
@@ -239,7 +240,7 @@ class InvestigationController {
     if (yolo) {
       final BooleanSupplier authorized = access.require(board);
       if (kind != Kind.CHAT || interview.isPresent() || planning == null) {
-        throw new IllegalArgumentException("Send a message with the current YOLO planning setting.");
+        throw new IllegalArgumentException("Send a message with the current YOLO plan setting.");
       }
       final InvestigationRoom room = "new".equals(revision)
           ? investigations.room(board, key, true) : access.room(board, key);

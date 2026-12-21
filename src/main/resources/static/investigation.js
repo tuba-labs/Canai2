@@ -80,7 +80,7 @@ function updateActions() {
   if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming || chat.archived;
   const plan = history.querySelector(".yolo-review");
   if (plan) plan.inert = locked || busy;
-  byId("draft-now").disabled = !suggest || suggest.disabled || !chat.interview;
+  if (suggest) byId("draft-now").disabled = suggest.disabled || !chat.interview;
   byId("stop").hidden = !busy;
   byId("stop").disabled = locked;
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
@@ -236,7 +236,7 @@ async function compact() {
 
 byId("stop").onclick = () => post("stop");
 if (options) byId("suggest").onclick = () => options.showModal();
-byId("draft-now").onclick = async () => {
+if (options) byId("draft-now").onclick = async () => {
   if ((text.value.trim() || pending.size)
       && !confirm("Draft without your unsent message and files? They will stay in the composer.")) return;
   if (await post("draft")) {
@@ -406,7 +406,7 @@ function show(next) {
   byId("revision").textContent = revision ? "· " + revision.branch + " @ " + revision.commit.slice(0, 8) : "";
   byId("archive").textContent = chat.archived ? "Reopen" : "Archive";
   composer.hidden = chat.archived || resuming || Boolean(chat.planDigest)
-    || (chat.yolo && page.dataset.enabled !== "true");
+    || (chat.yolo && page.dataset.enabled !== "true" && !running());
   if (!chat.yolo) showInterview(chat.interview);
   preview = null;
   const retainedReview = sameReview ? latestReview : null;

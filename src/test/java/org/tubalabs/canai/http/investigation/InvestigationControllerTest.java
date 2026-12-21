@@ -329,7 +329,8 @@ class InvestigationControllerTest {
         .header("Host", LOCAL)).andReturn());
     assertThat(archive).contains("yolo-badge", "Check local example");
     assertThat(body(mvc.perform(get(path).header("Host", LOCAL)).andReturn()))
-        .contains("yolo-investigation").doesNotContain("Create tickets", "id=\"yolo-mode\"");
+        .contains("yolo-investigation")
+        .doesNotContain("Create tickets", "Draft now", "id=\"yolo-mode\"");
     room.change(room.read().revision(), done.header().title(), false);
     settings.saveYolo(board, false, false);
     mvc.perform(task(room.read().revision(), false, "again")).andExpect(status().isConflict());
@@ -363,7 +364,8 @@ class InvestigationControllerTest {
     assertThat(body(mvc.perform(get(path + "?draft=true").with(remote)).andReturn()))
         .contains("id=\"yolo-mode\"");
     mvc.perform(task("new", true, "Check uptime").with(remote)).andExpect(status().isAccepted());
-    standalone(HarnessRequest.Access.READ_ONLY).complete("{\"answer\":\"Inspect uptime.\"}", thread);
+    standalone(HarnessRequest.Access.READ_ONLY)
+        .complete("{\"answer\":\"Inspect uptime.\"}", thread);
     final Conversation plan = finished();
     mvc.perform(local("draft", plan.revision()).with(remote)).andExpect(status().isConflict());
     mvc.perform(task(plan.revision(), true, "Reply").param("interview", "REPLY").with(remote))
@@ -378,6 +380,18 @@ class InvestigationControllerTest {
     finished();
     mvc.perform(get(path + "/snapshot").with(remote)).andExpect(jsonPath("$.yolo").value(true));
     verify(harness, times(2)).start(any());
+  }
+
+  @Test
+  void workerRechecksAuthorizationBeforeStartingCodex(@Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    administration(manager, settings, false);
+    room.administer("new", false, "Check the service", List.of(), Optional.empty(), () -> false);
+    final Conversation failed = finished();
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThatThrownBy(() -> room.retry(failed.revision()))
+        .isInstanceOf(InvestigationConflict.class);
+    verify(harness, never()).start(any());
   }
 
   @Test

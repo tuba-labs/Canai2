@@ -49,7 +49,7 @@
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
   <form id="composer" hidden>
-    <div id="interview" class="chat-actions" hidden>
+    <div id="interview" class="chat-actions" hidden th:unless="${chat.yolo}">
       <div role="status">
         <strong id="interview-title"></strong>
         <div id="interview-help" class="settings-note"></div>
