@@ -1,0 +1,1 @@
+Micro implementation is available as a distinct ticket type and remains identifiable after saving, reopening and progressing through the board.

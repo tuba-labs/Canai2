@@ -1,0 +1,1 @@
+Merge conflicts, competing testing updates and publication failures cannot produce a premature Manual test handoff. Recovery preserves existing changes and avoids duplicate publication.

@@ -1,0 +1,20 @@
+ticketId: "CA-261221-TDAT88"
+id: "13caaba5-7517-43e3-bf48-063f153a5609"
+successfullyCalled: true
+timestamp: "2026-12-21T01:39:20.0438606Z"
+tokenUse:
+  inputTokens: 91083
+  cachedInputTokens: 73933
+  outputTokens: 467
+sessionId: "01a29640-6882-7aa0-a8f6-a36cd43b62ab"
+timing:
+  elapsedMs: 27141
+  testMs: 0
+  commandMs: 577
+  modelMs: 22680
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.18545320"

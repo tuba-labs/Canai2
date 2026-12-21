@@ -1,0 +1,1 @@
+A cosmetic button colour change and a decorative icon replacement each complete with browser verification and a recorded summary, without automated test execution or a design invocation.
