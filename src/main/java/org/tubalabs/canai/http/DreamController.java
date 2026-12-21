@@ -28,6 +28,7 @@ import org.tubalabs.canai.app.dream.RegressionDecisions;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.CategoryRequiredException;
 import org.tubalabs.canai.board.ticket.TicketId;
 
@@ -36,6 +37,7 @@ import org.tubalabs.canai.board.ticket.TicketId;
 @RequiredArgsConstructor
 class DreamController {
   private final BoardBaseService boards;
+  private final BoardSettingsManager settings;
   private final DreamReports dreams;
   private final DreamMaintenance maintenance;
   private final RegressionDecisions regressions;
@@ -44,7 +46,8 @@ class DreamController {
   @GetMapping
   ModelAndView history(@PathVariable String id, HttpSession session) throws IOException {
     final BoardBaseDbo board = board(id);
-    return new ModelAndView("board/dreams").addObject("board", board)
+    return new ModelAndView("board/dreams")
+        .addObject("knowledgeDisabled", settings.knowledgeDisabled(board)).addObject("board", board)
         .addObject("reports", dreams.history(board))
         .addObject("reasons", Dismissal.values())
         .addObject("publishing", dreams.publishing(board))

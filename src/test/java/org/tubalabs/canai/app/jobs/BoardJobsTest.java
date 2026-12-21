@@ -3,6 +3,7 @@ package org.tubalabs.canai.app.jobs;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +51,11 @@ class BoardJobsTest {
     schedule.dispatch();
     assertThat(history.list()).hasSize(1);
     assertThat(history.list().getFirst().status()).isEqualTo("Failed");
+    verify(review).inspect(board, false);
+    verify(review, never()).inspect(board, true);
+    when(settings.knowledgeDisabled(board)).thenReturn(true);
+    log.clear();
+    schedule.dispatch();
     verify(review).inspect(board, false);
   }
 }

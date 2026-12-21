@@ -6,6 +6,9 @@
 <main class="settings-page knowledge-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <h1>Knowledge</h1>
+  <p th:if="${knowledgeDisabled}" role="status">Knowledge is disabled. Products, Lessons and review
+    history are read-only. Category instructions and skills remain available.
+    <a th:href="@{/r/{id}/settings#jobs(id=${board.id})}">Board jobs</a></p>
   <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${tab == 'entries' or tab == 'proposals' or tab == 'history'}">
     <nav class="settings-tabs knowledge-tabs" aria-label="Knowledge">
       <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
@@ -38,7 +41,7 @@
              th:text="${pendingCount > 0 ? 'Proposed (' + pendingCount + ')' : 'Proposed'}">Proposed</a>
           <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}"
              th:attr="aria-current=${tab == 'history' ? 'page' : null}">History</a>
-          <a class="secondary-action" th:if="${tab == 'entries' and creating != true}"
+          <a class="secondary-action" th:if="${tab == 'entries' and creating != true and knowledgeDisabled != true}"
              th:href="@{/r/{id}/knowledge/new(id=${board.id})}">New entry</a>
         </nav>
         <p class="board-form-error" role="alert" th:if="${queueUnavailable == true}">
@@ -56,7 +59,9 @@
         <p th:text="${draft.categories()}"></p>
         <pre th:text="${draft.body()}"></pre>
       </details>
-      <th:block th:unless="${unavailable == true}" th:switch="${tab}">
+      <fieldset class="read-only-knowledge" th:unless="${unavailable == true}"
+                th:disabled="${knowledgeDisabled == true and (products or advice or tab == 'merges')}"
+                th:switch="${tab}">
         <th:block th:case="'entries'">
           <p class="settings-note" role="status"
              th:if="${!creating and entries.isEmpty() and knowledgeError == null}">
@@ -99,7 +104,7 @@
         <th:block th:case="'categories'">
           <section th:replace="~{fragments/knowledge :: categories}"></section>
         </th:block>
-      </th:block>
+      </fieldset>
     </div>
   </div>
 </main>

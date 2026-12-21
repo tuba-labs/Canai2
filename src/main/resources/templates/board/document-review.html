@@ -3,7 +3,7 @@
 <head th:replace="~{layout :: head('Review repository changes')}"></head>
 <body>
 <header th:replace="~{layout :: nav('board')}"></header>
-<main class="settings-page document-review">
+<main class="settings-page board-settings-page document-review">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <h1>Review repository changes</h1>
   <div class="settings-shell settings-pane" th:with="source=${plan.review.source}">
@@ -28,7 +28,7 @@
           th:action="@{/r/{id}/settings/jobs/review/{key}(id=${board.id},key=${key})}">
       <input type="hidden" name="settingsToken" th:value="${settingsToken}">
       <button class="secondary-action" name="approve" value="false">Cancel</button>
-      <button name="approve" value="true" th:text="|Approve all changes and deletions on ${plan.review.inputs.branch}|"></button>
+      <button class="primary-action" name="approve" value="true" th:text="|Approve all changes and deletions on ${plan.review.inputs.branch}|"></button>
     </form>
   </div>
 </main>

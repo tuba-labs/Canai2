@@ -57,13 +57,16 @@ class GitSkillsIT {
   }
 
   @Test
-  void publishesOnlyReviewedDocumentsAndRejectsAStaleRevision() {
+  void publishesOnlyReviewedDocumentsAndRejectsAStaleRevision() throws IOException {
+    Files.writeString(checkout.resolve("Shop.md"), "Rule");
+    git(checkout, "add", "Shop.md");
+    advance();
     final GitDocuments documents = new GitDocumentsCli();
     final GitDocuments.Snapshot before = documents.read(target);
     final String commit = documents.publish(target, before,
-        Map.of("AGENTS.md", "Updated", ".codex/skills/personal/SKILL.md", ""), () -> remote);
+        Map.of("AGENTS.md", "Updated", "Shop.md", ""), () -> remote);
     assertThat(git(server, "rev-parse", "test")).isEqualTo(commit);
-    assertThat(git(server, "rev-parse", "deploy")).isEqualTo(before.revision());
+    assertThat(git(server, "show", "deploy:AGENTS.md")).isEqualTo("Keep this");
     assertThat(documents.read(target).files()).containsExactlyEntriesOf(
         Map.of("AGENTS.md", "Updated"));
     assertThatThrownBy(() -> documents.publish(target, before, Map.of("AGENTS.md", "Stale"),

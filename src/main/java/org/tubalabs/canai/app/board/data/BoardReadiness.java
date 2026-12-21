@@ -11,6 +11,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.jobs.BoardJob;
+import org.tubalabs.canai.app.jobs.JobHistory;
+import org.tubalabs.canai.app.jobs.JobHistory.History;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.integration.git.GitBranchSync;
@@ -25,6 +28,7 @@ public class BoardReadiness {
   private final BoardBaseService boards;
   private final BoardSettingsManager settings;
   private final GitBranchSync git;
+  private final JobHistory history;
   private final Map<String, Failure> failures = new ConcurrentHashMap<>();
   private final Map<String, BoardBranches> checked = new ConcurrentHashMap<>();
 
@@ -55,8 +59,22 @@ public class BoardReadiness {
   }
 
   public Optional<Source> refresh(BoardBaseDbo board) {
-    return configured(board).filter(branches -> missing(branches).isEmpty())
-        .flatMap(branches -> refresh(board, branches));
+    final History runs = history.forJob(board, BoardJob.BRANCHES);
+    final boolean record = runs.start(Instant.now(), 0);
+    try {
+      final Optional<Source> result = configured(board).filter(b -> missing(b).isEmpty())
+          .flatMap(branches -> refresh(board, branches));
+      if (record) {
+        runs.finish(Instant.now(), result.isPresent() ? "Successful" : "Warning",
+            result.map(Source::commit).orElseGet(() -> String.join(" ", problems(board))));
+      }
+      return result;
+    } catch (final RuntimeException e) {
+      if (record) {
+        runs.finish(Instant.now(), "Failed", "Branch check failed.");
+      }
+      throw e;
+    }
   }
 
   private Optional<Source> refresh(BoardBaseDbo board, BoardBranches branches) {

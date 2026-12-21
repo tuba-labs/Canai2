@@ -10,6 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.jobs.BoardJob;
+import org.tubalabs.canai.app.jobs.JobHistory;
+import org.tubalabs.canai.app.jobs.JobHistory.History;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
@@ -21,11 +24,13 @@ public final class BoardMcpStatus {
   private final BoardMcpInstallation installation;
   private final BoardSettingsManager settings;
   private final Clock clock;
+  private final JobHistory history;
   private final Map<BoardBaseDbo, Inspection> inspections = new ConcurrentHashMap<>();
 
   @Autowired
-  BoardMcpStatus(BoardMcpInstallation installation, BoardSettingsManager settings) {
-    this(installation, settings, Clock.systemUTC());
+  BoardMcpStatus(BoardMcpInstallation installation, BoardSettingsManager settings,
+      JobHistory history) {
+    this(installation, settings, Clock.systemUTC(), history);
   }
 
   public Status cached(BoardBaseDbo board) {
@@ -38,15 +43,35 @@ public final class BoardMcpStatus {
 
   private Status check(BoardBaseDbo board, boolean refresh) {
     final Inspection inspection = inspection(board);
+    final long previous = inspection.generation;
     synchronized (inspection) {
+      if (previous != inspection.generation && matches(board, inspection.status)) {
+        return inspection.status;
+      }
       if (!refresh && inspection.checked != null && clock.instant().isBefore(
           inspection.checked.plusSeconds(settings.cacheLifetimes(board).backgroundStatus()))
           && matches(board, inspection.status)) {
         return inspection.status;
       }
-      inspection.status = installation.inspect(board);
-      inspection.checked = clock.instant();
-      return inspection.status;
+      final History runs = history.forJob(board, BoardJob.MCP);
+      final boolean record = runs.start(clock.instant(), 0);
+      try {
+        inspection.status = installation.inspect(board);
+        inspection.checked = clock.instant();
+        inspection.generation++;
+        if (record) {
+          final State state = inspection.status.result().state();
+          runs.finish(inspection.checked, state == State.CURRENT ? "Successful"
+              : state == State.MISSING ? "Warning" : "Failed",
+              inspection.status.result().message());
+        }
+        return inspection.status;
+      } catch (final RuntimeException e) {
+        if (record) {
+          runs.finish(clock.instant(), "Failed", "MCP inspection failed.");
+        }
+        throw e;
+      }
     }
   }
 
@@ -80,6 +105,7 @@ public final class BoardMcpStatus {
 
   private static final class Inspection {
     private Status status;
+    private volatile long generation;
     private Instant checked;
   }
 }

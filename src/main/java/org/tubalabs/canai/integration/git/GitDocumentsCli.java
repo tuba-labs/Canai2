@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.integration.git.GitSkills.Target;
 import org.tubalabs.canai.integration.git.SingleFileCommit.FileEdit;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Component
 final class GitDocumentsCli implements GitDocuments {
@@ -28,7 +29,8 @@ final class GitDocumentsCli implements GitDocuments {
         }
         final String[] parts = line.split("\t", 2);
         final String path = parts[1];
-        if (!path.matches("(?is).*\\.(md|markdown|mdx)")) {
+        if (path.startsWith(CanaiDirectory.NAME + "/") || path.startsWith(".agents/skills/")
+            || path.startsWith(".codex/skills/") || !path.matches("(?is).*\\.(md|markdown|mdx)")) {
           continue;
         }
         final String[] info = parts[0].split(" ");

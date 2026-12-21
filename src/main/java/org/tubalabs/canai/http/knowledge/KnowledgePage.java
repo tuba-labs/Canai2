@@ -40,6 +40,11 @@ class KnowledgePage {
     final ModelAndView page = new ModelAndView("board/knowledge")
         .addObject("board", board).addObject("token", FormToken.forSession(session))
         .addObject("tab", tab);
+    try {
+      page.addObject("knowledgeDisabled", settings.knowledgeDisabled(board));
+    } catch (final IOException e) {
+      return unavailable(page, e);
+    }
     if (tab.equals("entries") || tab.equals("proposals")) {
       try {
         page.addObject("factLimit", settings.boardOverrides(board).factLimit());

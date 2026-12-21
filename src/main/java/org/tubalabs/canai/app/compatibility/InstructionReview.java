@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.compatibility;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -59,7 +60,8 @@ public class InstructionReview {
                        Map<UUID, MemoryDbo> entries, Map<String, String> files) {
   }
 
-  public record Result(Inputs inputs, Snapshot source, Assessment assessment, boolean reused) {
+  public record Result(UUID id, Inputs inputs, Snapshot source, Assessment assessment,
+                       boolean reused, boolean complete) {
   }
 
   public Result latest(BoardBaseDbo board) {
@@ -74,14 +76,28 @@ public class InstructionReview {
     memories.requireEnabled(board);
     final Target target = skills.testing(board);
     final Snapshot source = git.read(target);
+    if (fresh) {
+      memories.forBoard(board).refreshProducts();
+    }
     final Inputs inputs = new Inputs(board, target.branch(),
         settings.loadTicketDefaults(board).suggestedDesignEngine().orElse(null),
         memories.forBoard(board).current().snapshot().products(), source.files());
     final Result previous = latest(board);
-    final boolean reuse = !fresh && previous != null && previous.inputs().equals(inputs);
-    final Assessment assessment = reuse ? previous.assessment() : assess(inputs);
+    final boolean reuse = !fresh && previous != null && previous.complete()
+        && previous.inputs().equals(inputs);
+    final Assessment assessment;
+    try {
+      assessment = reuse ? previous.assessment() : assess(inputs);
+    } catch (final IOException | RuntimeException failure) {
+      if (source.files().getOrDefault("AGENTS.md", "").isBlank()) {
+        results.put(board.id(), new Result(UUID.randomUUID(), inputs, source,
+            new Assessment(false, "Missing or empty AGENTS.md. Document analysis incomplete.",
+                List.of()), false, false));
+      }
+      throw failure;
+    }
     memories.requireEnabled(board);
-    final Result result = new Result(inputs, source, assessment, reuse);
+    final Result result = new Result(UUID.randomUUID(), inputs, source, assessment, reuse, true);
     results.put(board.id(), result);
     return result;
   }
@@ -90,7 +106,7 @@ public class InstructionReview {
     final Map<String, String> files = new TreeMap<>();
     inputs.files().forEach((path, text) -> files.put(path, text.replace("\r\n", "\n")));
     if (files.isEmpty()) {
-      return new Assessment(false, "Missing AGENTS.md.", java.util.List.of());
+      return new Assessment(false, "Missing AGENTS.md.", List.of());
     }
     final String prompt = RULES + new ObjectMapper().writeValueAsString(Map.of(
         "documents", files, "approved", inputs.entries()));

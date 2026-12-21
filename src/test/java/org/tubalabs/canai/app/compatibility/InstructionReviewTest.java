@@ -122,6 +122,21 @@ class InstructionReviewTest {
     verify(git).publish(any(), any(), any(), any());
   }
 
+  @Test
+  void failedPreservationStopsBeforeAnyPublication() throws IOException {
+    final Snapshot source = new Snapshot("one", Map.of("Shop.md", "Pay once."), Map.of());
+    when(git.read(any())).thenReturn(source);
+    when(agent.reviewInstructions(any(), any())).thenReturn(json(false, List.of(
+        new Section("Shop.md", "Pay once.", Kind.PRODUCT, "", "", "Payment", "Shop"))));
+    final MigrationPlan plan = MigrationPlan.preview(review.inspect(board, false), Set.of(0));
+    final MemoryService unavailable = mock(MemoryService.class);
+    when(unavailable.current()).thenReturn(products.current());
+    when(memories.forBoard(board)).thenReturn(unavailable);
+    assertThatThrownBy(() -> publisher.publish(board, plan))
+        .isInstanceOf(IllegalStateException.class).hasMessageContaining("replacement");
+    verify(git, never()).publish(any(), any(), any(), any());
+  }
+
   private String json(boolean directs, List<Section> sections) throws IOException {
     return new ObjectMapper().writeValueAsString(new Assessment(directs, "Review", sections));
   }

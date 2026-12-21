@@ -63,7 +63,7 @@ class BoardJobsController {
   }
 
   @PostMapping("/preview")
-  String preview(@PathVariable String id, @RequestParam String revision,
+  String preview(@PathVariable String id, @RequestParam UUID assessmentId,
       @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(required = false) Set<Integer> selected, HttpSession session,
       RedirectAttributes redirect) throws IOException {
@@ -71,7 +71,7 @@ class BoardJobsController {
     final Result result = review.latest(board);
     session.removeAttribute(PREVIEW);
     if (settings.knowledgeDisabled(board) || result == null
-        || !revision.equals(result.source().revision())) {
+        || !assessmentId.equals(result.id())) {
       redirect.addFlashAttribute("reviewError", "Run compatibility again and review the result.");
       return PROBLEMS;
     }

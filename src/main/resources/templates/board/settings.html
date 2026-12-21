@@ -98,7 +98,7 @@
           Recent checks are kept for this session of Canai.</p>
         <div class="settings-row" th:each="row : ${jobs}">
           <div class="settings-label">
-            <strong th:text="${row.job.label}"></strong>
+            <span class="settings-label" th:text="${row.job.label}"></span>
             <p class="settings-note" th:text="${row.schedule}"></p>
             <strong th:if="${row.job.ai}">Uses AI allowance</strong>
           </div>
@@ -113,11 +113,11 @@
             </form>
             <p class="settings-note" th:if="${row.runs.empty}">No previous result</p>
             <p class="settings-note" th:unless="${row.runs.empty}"
-               th:text="|${row.runs[0].at} · ${row.runs[0].message}|"></p>
+               th:text="|${#temporals.format(row.runs[0].at, 'd MMM yyyy HH:mm:ss z', 'UTC')} · ${row.runs[0].message}|"></p>
             <details>
               <summary>History</summary>
               <p class="settings-note" th:each="run : ${row.runs}"
-                 th:text="|${run.at} · ${run.status} · ${run.message}|"></p>
+                 th:text="|${#temporals.format(run.at, 'd MMM yyyy HH:mm:ss z', 'UTC')} · ${run.status} · ${run.message}|"></p>
             </details>
           </div>
         </div>
@@ -144,6 +144,7 @@
       </div>
       <form class="settings-editor" method="post"
             th:action="@{/r/{id}/settings/dreaming(id=${board.id})}">
+        <p class="settings-note" th:if="${knowledgeDisabled}">Knowledge is disabled. All Dreaming is paused.</p>
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <p class="board-form-error" role="alert" th:if="${dreamError}" th:text="${dreamError}"></p>
         <p class="settings-saved" role="status" th:if="${dreamSaved}">Dreaming settings saved.</p>

@@ -13,6 +13,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.jobs.JobHistory;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.board.BoardBranches;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
@@ -28,7 +29,8 @@ class BoardMcpStatusTest {
   private final Clock clock = mock(Clock.class);
   private final BoardMcpInstallation installation = mock(BoardMcpInstallation.class);
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
-  private final BoardMcpStatus status = new BoardMcpStatus(installation, settings, clock);
+  private final BoardMcpStatus status = new BoardMcpStatus(installation, settings,
+      clock, new JobHistory());
 
   @BeforeEach
   void defaults() {

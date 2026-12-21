@@ -40,20 +40,21 @@ class JobRows {
       if (job == BoardJob.DREAMING) {
         try {
           for (final Report report : dreams.history(board).stream().limit(20).toList()) {
-            runs.add(new Run(report.run().at(), report.complete() · "Successful" : "Warning",
+            runs.add(new Run(report.run().at(), report.complete() ? "Successful" : "Warning",
                 report.run().examined()));
           }
           running |= tickets.display(board).tickets().listActive().stream()
               .anyMatch(ticket -> ticket.type() == TicketType.DREAMING);
           runs.sort(Comparator.comparing(Run::at).reversed());
         } catch (final IOException | RuntimeException e) {
-          rows.add(new Row(job, schedule(board, job, interval), "History unavailable", runs, true));
+          rows.add(new Row(job, schedule(board, job, interval),
+              disabled ? "Disabled" : "History unavailable", runs, disabled));
           continue;
         }
       }
       final boolean off = job.ai() && disabled;
-      final String status = off · "Disabled" : running · "Running"
-          : runs.isEmpty() · "Never run" : runs.getFirst().status();
+      final String status = off ? "Disabled" : running ? "Running"
+          : runs.isEmpty() ? "Never run" : runs.getFirst().status();
       rows.add(new Row(job, schedule(board, job, interval), status, runs, off || running));
     }
     return rows;
@@ -67,7 +68,7 @@ class JobRows {
       case INTEGRITY -> "When checking Problems or on demand";
       case DREAMING -> {
         final DreamSettingsDbo policy = settings.dreaming(board);
-        yield policy.enabled() · "When idle · " + policy.start() + "–" + policy.end()
+        yield policy.enabled() ? "When idle · " + policy.start() + "–" + policy.end()
             : "On demand · schedule off";
       }
     };

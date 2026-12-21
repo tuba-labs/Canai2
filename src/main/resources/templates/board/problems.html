@@ -19,7 +19,7 @@
       <p th:if="${knowledgeDisabled}">Knowledge is disabled.</p>
       <div th:unless="${knowledgeDisabled}">
         <p th:if="${!checks.empty and checks[0].status == 'Failed'}" class="field-error">
-          Inspection failed. Check branch access and the text-only design engine. Any assessment below is from an earlier run.
+          Inspection failed. Check branch access and the text-only design engine. Any result below may be incomplete or from an earlier run.
         </p>
         <p th:if="${compatibility == null and checks.empty}">Awaiting inspection</p>
         <div th:if="${compatibility != null}" th:with="result=${compatibility.assessment}">
@@ -30,14 +30,14 @@
               Keep technical instructions and explanatory documentation in the repository.</p>
             <form method="post" th:action="@{/r/{id}/settings/jobs/preview(id=${board.id})}">
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-              <input type="hidden" name="revision" th:value="${compatibility.source.revision}">
+              <input type="hidden" name="assessmentId" th:value="${compatibility.id}">
               <button class="secondary-action">Update AGENTS.md</button>
               <span class="settings-note">Preview instructions only. Keep all existing documents.</span>
             </form>
             <h3>Migrate to CanAI Knowledge</h3>
             <form method="post" th:action="@{/r/{id}/settings/jobs/preview(id=${board.id})}">
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-              <input type="hidden" name="revision" th:value="${compatibility.source.revision}">
+              <input type="hidden" name="assessmentId" th:value="${compatibility.id}">
               <div class="settings-row" th:each="part,n : ${result.sections}">
                 <div class="settings-label">
                   <strong th:text="${part.file}"></strong>
@@ -54,6 +54,8 @@
                 </div>
               </div>
               <button class="secondary-action">Preview migration and instructions</button>
+              <p class="settings-note">Only selected excerpts move. Equivalent entries are reused.
+                Conflicting or uncertain content stays for human review.</p>
             </form>
             <form method="post" th:action="@{/r/{id}/settings/jobs/knowledge(id=${board.id})}">
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">

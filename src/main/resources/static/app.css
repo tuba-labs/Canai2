@@ -1864,6 +1864,13 @@ details.dependency-review { margin-block: .6rem; }
 #compatibility form, .document-review .work-actions { margin-block: 1rem; }
 #jobs .settings-label, #jobs .settings-control { min-width: 0; overflow-wrap: anywhere; }
 #jobs summary { cursor: pointer; }
+#jobs .settings-control, #compatibility .settings-control { width: min(100%, 52rem); }
+#jobs .settings-row + .settings-row { border-top: 1px solid var(--line); padding-top: .8rem; }
+#jobs .settings-row { padding-bottom: .8rem; }
+#jobs .settings-note { font-weight: normal; }
+#jobs .work-actions { align-items: center; }
+.document-review { overflow-wrap: anywhere; }
+.knowledge-page .read-only-knowledge { border: 0; margin: 0; padding: 0; min-width: 0; }
 .knowledge-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .skill-toolbar { justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
 .knowledge-list small { display: block; font-weight: 400; color: var(--muted); }
