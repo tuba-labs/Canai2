@@ -73,6 +73,42 @@ class BoardUsageTest {
   }
 
   @Test
+  void dreamingCombinesHourlyCostsByAttemptAndRespectsTheSelection() throws IOException {
+    final BoardUsage usage = new BoardUsage(root);
+    final Dimensions dream = new Dimensions(List.of("UI", "Tests"), "fixture", "demo",
+        "HIGH", "DREAMING");
+    final UsageDbo run = attempt(DAY - 200).toBuilder().dimensions(dream).end(DAY + 200)
+        .rates(TokenCost.perMillion(BigDecimal.TWO, BigDecimal.ONE, BigDecimal.TWO))
+        .usage(new RunUsage(List.of(new Sample(DAY - 100, tokens(4)),
+            new Sample(DAY + 100, tokens(10))), Map.of(), Map.of(), Map.of(), 0)).build();
+    usage.record(run);
+    usage.record(run);
+    usage.record(attempt(DAY + 300).toBuilder().dimensions(dream).failed(true).build());
+    usage.record(attempt(DAY + 400));
+    usage.record(UsageDbo.builder().id(UUID.randomUUID()).dimensions(dream)
+        .ticket("A").start(DAY + 500).end(DAY + 600).kind(Kind.WORKER).build());
+    final UsageReport report = usage.report(0, DAY * 2, Map.of("Category", "UI"));
+    assertThat(report.dreaming()).extracting(DreamUsage::start)
+        .containsExactly(DAY + 300, DAY - 200);
+    assertThat(report.dreaming().getFirst().failed()).isTrue();
+    assertThat(report.dreaming().getFirst().priced()).isZero();
+    final DreamUsage priced = report.dreaming().getLast();
+    assertThat(priced.end()).isEqualTo(DAY + 200);
+    assertThat(priced.usd()).isEqualByComparingTo("0.000049");
+    assertThat(priced.usd()).isEqualByComparingTo(report.groups.get("Work type")
+        .get("DREAMING").usd);
+
+    final BoardUsage restart = new BoardUsage(root);
+    assertThat(restart.report(0, DAY * 2, Map.of()).dreaming()).isEqualTo(report.dreaming());
+    assertThat(restart.day(FIRST).parsed()).isZero();
+    assertThat(restart.report(0, DAY * 2, Map.of("Work type", "DESIGN")).dreaming()).isEmpty();
+    final UsageReport clipped = restart.report(DAY, DAY + 300, Map.of());
+    assertThat(clipped.dreaming()).hasSize(1);
+    assertThat(clipped.dreaming().getFirst().usd()).isEqualByComparingTo("0.000035");
+    assertThat(clipped.dreaming().getFirst().start()).isEqualTo(DAY - 200);
+  }
+
+  @Test
   void filtersHistoricalRatesAndClippedQueuesWithoutDuplicatingSessions() throws IOException {
     final BoardUsage usage = new BoardUsage(root);
     final UUID session = UUID.randomUUID();
@@ -131,8 +167,8 @@ class BoardUsageTest {
     assertThat(file.parsed()).isEqualTo(4);
     Files.writeString(file.summary, "{");
     assertThat(file.load().totals().attempts).isEqualTo(3);
-    Files.writeString(file.summary, Files.readString(file.summary).replace("\"version\":1",
-        "\"version\":-1"));
+    Files.writeString(file.summary, Files.readString(file.summary).replace(
+        "\"version\":" + UsageSummaryDbo.VERSION, "\"version\":1"));
     assertThat(file.load().totals().attempts).isEqualTo(3);
     assertThat(file.parsed()).isEqualTo(10);
     Files.writeString(file.log, Files.readAllLines(file.log).getFirst() + "\n");

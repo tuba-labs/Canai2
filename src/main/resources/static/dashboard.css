@@ -99,6 +99,20 @@
   margin-inline: .1%;
 }
 .dashboard .axis { display: flex; justify-content: space-between; margin-top: .5rem; }
+.dashboard #dreaming summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 1.1rem;
+}
+.dashboard #dreaming summary span {
+  display: inline-block;
+  margin-left: 1.2rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.dashboard #dreaming #dream-cost { color: var(--ink); font-weight: 600; }
+.dashboard #dreaming .scroll { margin-top: .5rem; max-height: 15rem; }
+.dashboard #dreaming p { margin: 0; }
 .dashboard #resources {
   --peak-ink: color-mix(in srgb, var(--green) 50%, var(--paper));
   color: var(--muted);

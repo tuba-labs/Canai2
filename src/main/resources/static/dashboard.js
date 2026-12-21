@@ -29,6 +29,11 @@ function metric(value, known, partial = false, format = number) {
     note: known && partial ? "Partial" : "" };
 }
 
+function estimate(t) {
+  return metric(t.usd, t.priced, t.missingTokens > 0 || t.knownCache < t.samples
+      || t.priced < t.samples, money);
+}
+
 function readings(t) {
   const missing = t.missingTokens > 0;
   const cache = missing || t.knownCache < t.samples;
@@ -37,7 +42,7 @@ function readings(t) {
     "Uncached input": metric(t.input - t.cached, t.knownCache && t.knownCache === t.samples, missing),
     "Cached input": metric(t.cached, t.knownCache, cache),
     "Output": metric(t.output, t.samples, missing),
-    "Estimated USD": metric(t.usd, t.priced, cache || t.priced < t.samples, money),
+    "Estimated USD": estimate(t),
     "Prompts": metric(t.attempts, true),
     "Distinct sessions": metric(t.sessions, t.sessionReports, t.sessionReports < t.attempts),
     "Tool calls": metric(t.tools, t.tools, t.attempts > 0),
@@ -63,6 +68,31 @@ function totals(t) {
     if (item.value < 0) amount.className = "unknown";
     cell.append(element("dt", name), amount, element("small", item.note));
     byId("totals").append(cell);
+  }
+}
+
+function dreaming() {
+  const runs = snapshot.dreaming;
+  const body = byId("dream-history");
+  body.replaceChildren();
+  byId("dreaming").hidden = false;
+  byId("dream-empty").hidden = runs.length > 0;
+  byId("dream-runs").hidden = !runs.length;
+  if (!runs.length) return;
+
+  function cost(usage) {
+    const {text, note} = estimate(usage);
+    return note ? text + " (partial)" : text;
+  }
+
+  byId("dream-cost").textContent = "Estimated USD: " + cost(snapshot.groups["Work type"].DREAMING);
+  byId("dream-count").textContent = number(runs.length) + (runs.length === 1 ? " run" : " runs");
+  byId("dream-latest").textContent = "Last started " + stamp(runs[0].start) + " UTC";
+  for (const run of runs) {
+    const row = body.insertRow();
+    for (const value of [stamp(run.start), stamp(run.end), run.failed ? "Failed" : "Completed", cost(run)]) {
+      row.insertCell().textContent = value;
+    }
   }
 }
 
@@ -176,6 +206,7 @@ function display() {
   byId("snapshot").textContent = "Snapshot " + stamp(snapshot.at) + " UTC";
   byId("coverage").textContent = notes.join(" · ");
   const empty = !Object.keys(snapshot.groups).length;
+  dreaming();
   resources(snapshot);
   byId("totals").hidden = empty;
   byId("results").hidden = empty;
@@ -204,6 +235,7 @@ async function refresh() {
   request = controller;
   byId("export").disabled = true;
   byId("results").hidden = true;
+  byId("dreaming").hidden = true;
   byId("resources").hidden = true;
   byId("totals").hidden = true;
   byId("snapshot").textContent = "";
