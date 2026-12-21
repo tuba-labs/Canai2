@@ -97,6 +97,14 @@ trigger so retries are harmless. The event includes `client_payload.sha`
 for diagnostics. A first dispatch can precede workflow installation.
 Run the build once after setup.
 
+For a website maintained independently on a Pages branch, keep that branch
+as the source of owner edits. Read its current head before each build. Merge
+only generated paths and designated preview regions. Use a normal fast-forward
+update and rebuild on a concurrent edit. Preserve the existing Pages source.
+[Token pushes need an explicit Pages build](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-from-a-branch).
+Check the deployed pages after each run. See [Canai's custom site](canai-devlog.md)
+for a branch-based example and its recovery procedure.
+
 ### Existing standalone sites
 
 Existing registrations stay on `gh-pages` with their original article URLs,
@@ -109,9 +117,9 @@ the migration. The previous branch stays intact. The default build also
 serves legacy flat article links at the root. For a custom site, preserve
 existing links in your own build.
 
-If you used a Canai homepage published directly to `gh-pages`, copy desired
-customizations into the new setup or your own build and switch Pages to
-GitHub Actions. Integrated publishing no longer updates `gh-pages`.
+The integrated publisher no longer writes directly to `gh-pages`. Use the
+custom integration above to keep an existing website there. Switching Pages
+to GitHub Actions is needed only if your chosen build deploys a Pages artifact.
 
 ## What becomes public
 
