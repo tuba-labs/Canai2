@@ -18,7 +18,9 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.http.FormToken;
@@ -40,7 +42,7 @@ class CategoryInstructionsController {
       final MemoryService catalog = knowledge.forBoard(board);
       final List<CategoryInstructionsDbo> entries =
           catalog.categoryInstructions(catalog.listCategories());
-      view.addObject("categories", entries);
+      view.addObject("categories", entries).addObject("cardColors", CardColor.values());
       final String name = catalog.aliases().canonical(category);
       final Optional<CategoryInstructionsDbo> selected = entries.stream()
           .filter(entry -> category.isEmpty() || entry.category().equals(name)).findFirst();
@@ -48,11 +50,36 @@ class CategoryInstructionsController {
         return KnowledgePage.error(view, HttpStatus.NOT_FOUND, "Category unavailable.");
       }
       selected.ifPresent(entry -> view.addObject("selected", entry)
+          .addObject("selectedColor", Optional.ofNullable(catalog.categoryColors()
+              .get(MemoryCategoryName.key(entry.category()))).map(Enum::name).orElse(""))
           .addObject("instructions", entry.markdown()));
       return view;
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(view, e);
     }
+  }
+
+  @PostMapping("/color")
+  ModelAndView color(@PathVariable("id") String id, HttpSession session,
+      RedirectAttributes redirect, @RequestParam("token") String token,
+      @RequestParam("category") String category,
+      @RequestParam("color") Optional<CardColor> color,
+      @RequestParam("expectedColor") Optional<CardColor> expected) throws IOException {
+    FormToken.require(session, token, "Reopen the category editor.");
+    final BoardBaseDbo board = page.board(id);
+    try {
+      knowledge.forBoard(board).saveCategoryColor(category, color, expected);
+    } catch (final MemoryReviewConflict e) {
+      return KnowledgePage.error(editor(id, session, category), HttpStatus.CONFLICT,
+          e.getMessage());
+    } catch (final IOException | UncheckedIOException e) {
+      log.error("Could not save category color on board {}", id, e);
+      return KnowledgePage.error(editor(id, session, category), HttpStatus.INTERNAL_SERVER_ERROR,
+          "Could not save category color.");
+    }
+    redirect.addAttribute("category", category);
+    redirect.addFlashAttribute("knowledgeNotice", "Category color saved.");
+    return new ModelAndView("redirect:/r/{id}/knowledge/categories");
   }
 
   @PostMapping

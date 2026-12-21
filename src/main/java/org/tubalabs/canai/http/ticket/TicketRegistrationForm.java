@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.validation.BindingResult;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -25,6 +26,7 @@ record TicketRegistrationForm(
     String description,
     String branchSuffix,
     String priority,
+    String color,
     String ready,
     String skipDesign,
     String aiTests,
@@ -39,6 +41,7 @@ record TicketRegistrationForm(
 
   TicketRegistrationForm {
     ticketType = Objects.toString(ticketType, "IMPLEMENTATION");
+    color = Objects.toString(color, "");
     title = Objects.toString(title, "");
     description = Objects.toString(description, "");
     branchSuffix = Objects.toString(branchSuffix, "");
@@ -59,7 +62,7 @@ record TicketRegistrationForm(
       TicketPriority priority, Choices choices) {
     final BoardSettingsDbo defaults = choices.defaults()
         .orElseGet(() -> BoardSettingsDbo.builder().build());
-    return new TicketRegistrationForm(title, text, "", priority.name(),
+    return new TicketRegistrationForm(title, text, "", priority.name(), "",
         Boolean.toString(defaults.markReadyByDefault()),
         Boolean.toString(defaults.skipDesignByDefault()),
         defaults.aiTestsByDefault().toString(),
@@ -72,7 +75,8 @@ record TicketRegistrationForm(
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds,
       List<TicketId> dependencies) {
     return new TicketRegistrationForm(ticket.title(), ticket.text(),
-        TicketBranchName.suffix(ticket), ticket.priority().name(), Boolean.toString(ticket.ready()),
+        TicketBranchName.suffix(ticket), ticket.priority().name(),
+        ticket.color().map(Enum::name).orElse(""), Boolean.toString(ticket.ready()),
         Boolean.toString(ticket.skipDesign()), Boolean.toString(ticket.aiTests()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds,
@@ -84,7 +88,8 @@ record TicketRegistrationForm(
   static TicketRegistrationForm recovery(RecoveryDraft draft, Choices choices) {
     final TicketRegistrationForm defaults = empty(choices);
     return new TicketRegistrationForm(draft.title(), draft.description(), "",
-        TicketPriority.MEDIUM.name(), "false", "false", defaults.aiTests(), defaults.designEngine(),
+        TicketPriority.MEDIUM.name(), "", "false", "false", defaults.aiTests(),
+        defaults.designEngine(),
         defaults.implementationEngine(), List.of(), List.of(), null, draft.type().name(),
         Maintenance.Scope.READ_ONLY.name(), "");
   }
@@ -110,6 +115,11 @@ record TicketRegistrationForm(
     if (selected.isEmpty()) {
       binding.rejectValue("priority", "invalid");
     }
+    final Optional<CardColor> chosen = Arrays.stream(CardColor.values())
+        .filter(candidate -> candidate.name().equals(color)).findFirst();
+    if (!color.isEmpty() && chosen.isEmpty()) {
+      binding.rejectValue("color", "invalid");
+    }
     final boolean markReady = checked(ready, "ready", binding);
     final boolean skip = checked(skipDesign, "skipDesign", binding);
     final boolean tests = checked(aiTests, "aiTests", binding);
@@ -123,7 +133,7 @@ record TicketRegistrationForm(
     }
     return binding.hasErrors() ? Optional.empty() : Optional.of(TicketDraft.builder()
         .type(TicketType.valueOf(ticketType))
-        .title(title).text(description).priority(selected.orElseThrow())
+        .title(title).text(description).priority(selected.orElseThrow()).color(chosen)
         .maintenance(maintenance).branchSuffix(maintenance.isPresent() ? "" : branchSuffix)
         .ready(markReady).skipDesign(maintenance.isEmpty() && skip).aiTests(tests)
         .designEngine(design.orElseThrow())

@@ -165,6 +165,10 @@ final class MemoryFiles {
     physical.put(file, target);
   }
 
+  CategoryColorFiles colors() throws IOException {
+    return new CategoryColorFiles(new RepositoryFiles(root), directory.resolve(".categories"));
+  }
+
   CategoryInstructionFiles instructions() throws IOException {
     return new CategoryInstructionFiles(new RepositoryFiles(root),
         directory.resolve(".categories"));
