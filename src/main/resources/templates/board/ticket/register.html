@@ -187,6 +187,14 @@
                  th:if="${invalid}">Choose one of the available priorities.</p>
             </div>
           </div>
+          <div class="settings-row">
+            <label class="settings-label" for="card-color">Card color</label>
+            <div class="settings-control">
+              <select th:replace="~{fragments/card-color :: picker(${form.color}, 'Automatic', ${writeProtected == true})}"></select>
+              <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('color')}">Choose an available color.</p>
+              <p class="settings-note">Automatic uses the first linked category with a color.</p>
+            </div>
+          </div>
         </div>
         <section class="settings-group" aria-labelledby="ticket-categories-title">
           <div class="settings-row">

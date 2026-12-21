@@ -214,7 +214,7 @@ class BoardController {
         lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
     model.addAttribute("runningTickets", running);
     model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
-        waiting, titles, promoting, hookSucceeded));
+        waiting, titles, promoting, hookSucceeded, memories.categoryColors(board)));
     model.addAttribute("ticketsByStatus", lanes);
   }
 

@@ -10,9 +10,28 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 
 class CategoryInstructionsTest {
+  @Test
+  void persistsColorsIndependentlyAndRejectsStaleEdits(@TempDir Path board) throws IOException {
+    final MemoryService catalog = MemoryService.products(board);
+    catalog.createCategory("Build");
+    catalog.saveCategoryInstructions("Build", "Check logs.", "");
+    catalog.saveCategoryColor("Build", Optional.of(CardColor.BLUE), Optional.empty());
+    final MemoryService reopened = MemoryService.products(board);
+    assertThat(reopened.categoryColors()).containsEntry("BUILD", CardColor.BLUE);
+    assertThatThrownBy(() -> reopened.saveCategoryColor(
+        "Build", Optional.empty(), Optional.empty()))
+        .isInstanceOf(MemoryReviewConflict.class);
+    reopened.saveCategoryColor("Build", Optional.empty(), Optional.of(CardColor.BLUE));
+    catalog.refreshProducts();
+    assertThat(catalog.categoryColors()).isEmpty();
+    assertThat(catalog.categoryInstructions(List.of("Build")).getFirst().markdown())
+        .isEqualTo("Check logs.");
+  }
+
   @Test
   void preservesLegacyNamesAndMarkdownAcrossReopenAndRefresh(@TempDir Path board,
       @TempDir Path other) throws IOException {

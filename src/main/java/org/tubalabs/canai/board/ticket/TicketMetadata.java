@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import lombok.Builder;
 import lombok.NonNull;
+import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -32,12 +33,14 @@ public record TicketMetadata(
     String branchName,
     TicketType type,
     Optional<ReleaseCandidate> releaseCandidate,
-    Optional<Maintenance> maintenance) {
+    Optional<Maintenance> maintenance,
+    Optional<CardColor> color) {
 
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
     aiTests = type == TicketType.IMPLEMENTATION && aiTests;
+    color = Objects.requireNonNullElse(color, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
     TicketFields.release(type, releaseCandidate, branchName);
@@ -54,6 +57,6 @@ public record TicketMetadata(
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,
         created,
-        completed, responseVersion, branchName, type, releaseCandidate, maintenance);
+        completed, responseVersion, branchName, type, releaseCandidate, maintenance, color);
   }
 }
