@@ -31,6 +31,17 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
+  void disabledKnowledgeRetiresOldGuidanceAndPreservesCategoryInstructions() throws IOException {
+    memories.createProduct("Policy", List.of("UI"), "Product sentinel");
+    assertThat(ask(Status.COMPLETED, "UI")).contains("Product sentinel");
+    settings = settings.toBuilder().knowledgeDisabled(true).build();
+    assertThat(ask(Status.COMPLETED, "UI")).contains("First guidance.", "Knowledge is disabled")
+        .doesNotContain("Product sentinel", "get_product_knowledge", "get_lesson");
+    settings = settings.toBuilder().knowledgeDisabled(false).build();
+    assertThat(ask(Status.COMPLETED, "UI")).contains("Product sentinel");
+  }
+
+  @Test
   void uncertainChangesCannotBeReusedOrLeftActive() throws IOException {
     assertThat(ask(Status.COMPLETED)).doesNotContain("guidance", "allCategories");
     assertThat(ask(Status.FAILED, "UI")).contains("First guidance.");

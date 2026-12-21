@@ -26,6 +26,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.board.registration.BoardRegistrationFixture;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.integration.ai.McpConnection;
@@ -36,7 +37,8 @@ class KnowledgeToolsTest {
     final BoardBaseService boards = BoardRegistrationFixture.registrations(
         new CanaiRuntimeDirectory(home.toString(), ""));
     final BoardBaseDbo board = BoardRegistrationFixture.register(boards, "board", "checkout");
-    final BoardMemoryManager catalogs = new BoardMemoryManager(boards);
+    final BoardSettingsManager policy = mock(BoardSettingsManager.class);
+    final BoardMemoryManager catalogs = new BoardMemoryManager(boards, Optional.of(policy));
     final MemoryService catalog = catalogs.forBoard(board);
     final MemoryDbo product = catalog.createProduct("Policy", List.of("Build"), "First");
     catalogs.lessonsForBoard(board).create("Tip", "Check both", List.of("QA"), Optional.empty());
@@ -61,6 +63,15 @@ class KnowledgeToolsTest {
       assertThat(tools.call(board, KnowledgeTool.GET_PRODUCT_KNOWLEDGE,
           Map.of("id", id, "revision", catalogs.current(board).revision()), revision)
           .isError()).isTrue();
+      when(policy.knowledgeDisabled(board)).thenReturn(true);
+      for (final KnowledgeTool tool : KnowledgeTool.values()) {
+        assertThat(tools.call(board, tool, Map.of(), revision).content().toString())
+            .contains("KNOWLEDGE_DISABLED");
+      }
+      when(policy.knowledgeDisabled(board)).thenReturn(false);
+      assertThat(catalogs.current(board).snapshot().lessons()).hasSize(1);
+      assertThat(tools.call(board, KnowledgeTool.GET_PRODUCT_KNOWLEDGE,
+          Map.of("id", id), revision).isError()).isFalse();
     } finally {
       server.close();
     }

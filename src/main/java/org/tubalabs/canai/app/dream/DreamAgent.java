@@ -26,6 +26,7 @@ public final class DreamAgent {
 
   /** A completed journal can outlive an interruption before ticket archival. */
   public Optional<Review> open(BoardBaseDbo board, TicketId ticket) throws IOException {
+    memories.requireEnabled(board);
     final DreamJournal journal = new DreamJournal(reports.directory(board));
     final DreamPlanDbo plan = journal.plan(ticket);
     reports.recover(board, journal);

@@ -62,6 +62,7 @@ public final class DreamReports {
   }
 
   public String investigation(BoardBaseDbo board, UUID run, UUID review) throws IOException {
+    memories.requireEnabled(board);
     synchronized (lock(board)) {
       final DreamJournal journal = new DreamJournal(directory(board));
       final DreamReviewDbo item = journal.review(run, review);
@@ -78,6 +79,7 @@ public final class DreamReports {
 
   public void decide(BoardBaseDbo board, UUID run, UUID review, boolean accept,
       Optional<String> summary) throws IOException {
+    memories.requireEnabled(board);
     synchronized (lock(board)) {
       final DreamJournal journal = new DreamJournal(directory(board));
       final DreamReviewDbo item = journal.review(run, review);
@@ -88,6 +90,7 @@ public final class DreamReports {
   // Claim once under the ordinary decision lock. Never replay an unconfirmed external effect.
   DreamReviewDbo resolve(BoardBaseDbo board, DreamJournal journal, UUID run, UUID review,
       State outcome, Optional<Dismissal> dismissal) throws IOException {
+    memories.requireEnabled(board);
     synchronized (lock(board)) {
       final DreamReviewDbo item = journal.review(run, review);
       if (item.state() != State.REGRESSION
@@ -112,6 +115,7 @@ public final class DreamReports {
   void record(BoardBaseDbo board, DreamJournal journal, DreamScope scope,
       Dream reply, boolean automatic) throws IOException {
     final List<DreamReviewDbo> reviews = proposals.validate(scope, reply, journal);
+    memories.requireEnabled(board);
     synchronized (lock(board)) {
       final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
           scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
@@ -122,6 +126,7 @@ public final class DreamReports {
   }
 
   void recover(BoardBaseDbo board, DreamJournal journal) throws IOException {
+    memories.requireEnabled(board);
     synchronized (lock(board)) {
       for (final DreamRunDbo run : journal.runs()) {
         if (!journal.complete(run.id()) || journal.reviews(run.id()).stream()

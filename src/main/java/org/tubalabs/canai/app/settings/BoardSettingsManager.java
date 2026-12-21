@@ -62,6 +62,16 @@ public class BoardSettingsManager {
     }
   }
 
+  public void knowledgeEnabled(BoardBaseDbo board, boolean enabled) throws IOException {
+    synchronized (branchLock(board)) {
+      store.saveBoard(board, boardOverrides(board).toBuilder().knowledgeDisabled(!enabled).build());
+    }
+  }
+
+  public boolean knowledgeDisabled(BoardBaseDbo board) throws IOException {
+    return boardOverrides(board).knowledgeDisabled();
+  }
+
   public void saveCacheLifetimes(BoardBaseDbo board, CacheLifetimesDbo values) throws IOException {
     synchronized (branchLock(board)) {
       final BoardSettingsDbo updated = boardOverrides(board).toBuilder()
@@ -118,7 +128,8 @@ public class BoardSettingsManager {
         case LAYOUT -> layoutFields(previous, settings);
         case ALL -> settings;
       };
-      final BoardSettingsDbo overrides = validateOverrides(board, scoped);
+      final BoardSettingsDbo overrides = validateOverrides(board, scoped.toBuilder()
+          .knowledgeDisabled(previous.knowledgeDisabled()).build());
       final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
           : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
       store.saveBoard(board, updated);
@@ -221,7 +232,7 @@ public class BoardSettingsManager {
     return overrides;
   }
 
-  Object branchLock(BoardBaseDbo board) {
+  public Object branchLock(BoardBaseDbo board) {
     return branchLocks.computeIfAbsent(board.id(), ignored -> new Object());
   }
 

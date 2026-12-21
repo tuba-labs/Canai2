@@ -33,6 +33,9 @@ final class KnowledgeTools implements BoardToolSet {
   CallToolResult call(BoardBaseDbo board, KnowledgeTool tool, Map<String, Object> input,
       String bound) {
     try {
+      if (knowledge.disabled(board)) {
+        return error("KNOWLEDGE_DISABLED");
+      }
       final Map<String, Object> args = input == null ? Map.of() : input;
       if (!tool.properties().keySet().containsAll(args.keySet())) {
         return error("INVALID_INPUT");

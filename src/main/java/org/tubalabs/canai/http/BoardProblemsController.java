@@ -19,12 +19,16 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.data.BoardTicketProblems;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.compatibility.InstructionReview;
 import org.tubalabs.canai.app.deployment.DeploymentLogs;
+import org.tubalabs.canai.app.jobs.BoardJob;
+import org.tubalabs.canai.app.jobs.JobHistory;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.settings.MatrixDeviceSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.settings.BoardMcpInstallation.Status;
 import org.tubalabs.canai.app.settings.BoardMcpStatus;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HookProblems;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
@@ -34,6 +38,9 @@ import org.tubalabs.canai.integration.git.GitMcpInstallation.State;
 class BoardProblemsController {
   private final BoardBaseService boards;
   private final StartupChecks startup;
+  private final InstructionReview instructions;
+  private final JobHistory history;
+  private final BoardSettingsManager settings;
   private final BoardTicketProblems tickets;
   private final HookProblems hooks;
   private final DeploymentLogs deployments;
@@ -50,7 +57,11 @@ class BoardProblemsController {
     final BoardBaseDbo board = boards.find(id).orElseThrow(
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
     final Status status = mcp.cached(board);
+    final boolean disabled = settings.knowledgeDisabled(board);
     return new ModelAndView("board/problems").addObject("board", board)
+        .addObject("knowledgeDisabled", disabled)
+        .addObject("compatibility", disabled ? null : instructions.latest(board))
+        .addObject("checks", history.forJob(board, BoardJob.COMPATIBILITY).list())
         .addObject("mcpProblem", status.result().state() == State.CURRENT ? null : status)
         .addObject("branchProblems", readiness.problems(board))
         .addObject("settingsToken", FormToken.forSession(session))

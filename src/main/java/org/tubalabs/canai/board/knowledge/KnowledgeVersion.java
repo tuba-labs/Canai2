@@ -29,6 +29,11 @@ public record KnowledgeVersion(String revision, KnowledgeSnapshot snapshot, List
     origins = Map.copyOf(origins);
   }
 
+  public static KnowledgeVersion disabled() {
+    return new KnowledgeVersion("", new KnowledgeSnapshot(Map.of(), Map.of()), List.of(),
+        Map.of(), CategoryAliases.NONE);
+  }
+
   public static KnowledgeVersion capture(Path board, KnowledgeSnapshot snapshot,
       List<String> categories, Map<UUID, KnowledgeOrigin> origins) throws IOException {
     return capture(board, snapshot, categories, origins, CategoryAliases.NONE);

@@ -62,14 +62,16 @@ public final class BoardPromptService implements PromptGeneratorService {
   }
 
   InvestigationGuidance guidance(List<String> selection, boolean tools) throws IOException {
+    final BoardSettingsDbo board = settings.get();
     final MemoryService source = memories.get();
     final KnowledgeVersion version;
     final List<CategoryInstructionsDbo> instructions;
     synchronized (source) {
-      version = source.current();
+      version = board.knowledgeDisabled() ? KnowledgeVersion.disabled() : source.current();
       instructions = source.categoryInstructions(selection);
     }
-    return InvestigationGuidance.resolve(version, instructions, settings.get().factLimit(), tools);
+    return InvestigationGuidance.resolve(version, instructions, board.factLimit(),
+        tools && !board.knowledgeDisabled());
   }
 
   public String creationBatch(PromptInput.Investigation input, CreationStateDbo state,
@@ -96,12 +98,14 @@ public final class BoardPromptService implements PromptGeneratorService {
         + fields.get("allCategories") + "\n" + input.message();
   }
 
-  RenderedPrompt investigationFollowUp(PromptInput.Investigation input, boolean afterInterview) {
+  RenderedPrompt investigationFollowUp(PromptInput.Investigation input, boolean afterInterview)
+      throws IOException {
     final ResponseContract contract = contracts.forRequest(ReplyKind.INVESTIGATION, List.of(),
         List.of());
     final String reset = afterInterview ? "End the interview. Resume ordinary read-only chat.\n"
         + replyFormat(contract) + "\n\n" : "";
-    final String text = catalog.investigationProgress() + "\n\n" + reset
+    final String text = (settings.get().knowledgeDisabled() ? DISABLED : "")
+        + catalog.investigationProgress() + "\n\n" + reset
         + InvestigationContext.followUp(input);
     return new RenderedPrompt(PromptType.INVESTIGATION, text, contract);
   }
@@ -109,10 +113,10 @@ public final class BoardPromptService implements PromptGeneratorService {
   @Override
   public RenderedPrompt render(PromptType type, PromptInput input) throws IOException {
     final ReplyKind kind = catalog.definition(type).reply();
-    final PromptTemplate template = templates.get(type);
+    final PromptTemplate original = templates.get(type);
     if (kind == ReplyKind.CLASSIFICATION && input instanceof PromptInput.Classification scope) {
       final TicketGitRepoStorage store = tickets.get();
-      return assemble(template, store.readSnapshot(scope.id(),
+      return assemble(original, store.readSnapshot(scope.id(),
           () -> ClassificationContext.fields(store, scope)),
           contracts.forRequest(kind, List.of(), scope.categories()));
     }
@@ -120,14 +124,14 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     if (type == PromptType.REPAIR && input instanceof PromptInput.Repair repair) {
-      return assemble(template, Map.of("blocker", repair.blocker()),
+      return assemble(original, Map.of("blocker", repair.blocker()),
           contracts.forRequest(kind, List.of(), List.of()));
     }
     if (type == PromptType.REPAIR || input instanceof PromptInput.Repair) {
       throw new IllegalArgumentException("Repair requires the current failure evidence.");
     }
     if (type == PromptType.ADVICE && input instanceof PromptInput.Advice advice) {
-      return assemble(template, Map.of("blocker", advice.blocker(), "message", advice.message()),
+      return assemble(original, Map.of("blocker", advice.blocker(), "message", advice.message()),
           contracts.forRequest(kind, List.of(), List.of()));
     }
     if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
@@ -135,7 +139,10 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     if (input instanceof PromptInput.Dream dream
         && (kind == ReplyKind.DREAMING || kind == ReplyKind.DREAM_UPDATE && !dream.discovery())) {
-      return assemble(template, Map.of("dreamEvidence", dream.evidence(),
+      if (settings.get().knowledgeDisabled()) {
+        throw new IllegalStateException("Knowledge is disabled.");
+      }
+      return assemble(original, Map.of("dreamEvidence", dream.evidence(),
           "maxFactCharacters", Integer.toString(settings.get().factLimit())),
           dream.discovery() ? contracts.discovery()
               : contracts.forRequest(kind, List.of(), List.of()));
@@ -145,7 +152,7 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
     }
     if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
-      return assemble(template, Map.of("entryText", fact.entryText(),
+      return assemble(original, Map.of("entryText", fact.entryText(),
           "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),
           contracts.forFact(fact.maxFactCharacters()));
     }
@@ -159,7 +166,9 @@ public final class BoardPromptService implements PromptGeneratorService {
       }
       final List<String> categories = proposals ? memories.get().listCategories().stream().toList()
           : List.of();
-      return assemble(template, InvestigationContext.fields(conversation, categories),
+      final PromptTemplate discussion = settings.get().knowledgeDisabled()
+          ? withoutKnowledge(original) : original;
+      return assemble(discussion, InvestigationContext.fields(conversation, categories),
           contracts.forRequest(kind, proposals ? RewriteEngines.choices(harnesses, List.of())
               : List.of(), categories));
     }
@@ -167,14 +176,14 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Expected investigation prompt.");
     }
     if (kind == ReplyKind.INSTRUCTION_DRAFT && input instanceof PromptInput.Instructions draft) {
-      return assemble(template, Map.of("instructionDraft", draft.context()),
+      return assemble(original, Map.of("instructionDraft", draft.context()),
           contracts.forRequest(kind, List.of(), List.of()));
     }
     if (kind == ReplyKind.INSTRUCTION_DRAFT || input instanceof PromptInput.Instructions) {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     if (kind == ReplyKind.CATEGORY_DISCOVERY && input instanceof PromptInput.Discovery scan) {
-      return assemble(template, Map.of("categoryEvidence", scan.evidence()),
+      return assemble(original, Map.of("categoryEvidence", scan.evidence()),
           contracts.forRequest(kind, List.of(), List.of()));
     }
     if (kind == ReplyKind.CATEGORY_DISCOVERY || input instanceof PromptInput.Discovery) {
@@ -182,7 +191,7 @@ public final class BoardPromptService implements PromptGeneratorService {
     }
     if (kind == ReplyKind.CATEGORY && input instanceof PromptInput.Category category) {
       final List<String> names = List.copyOf(memories.get().listCategories());
-      return assemble(template, Map.of("categoryText", category.categoryText(),
+      return assemble(original, Map.of("categoryText", category.categoryText(),
           "allCategories", TicketPromptContext.allCategories(names)),
           contracts.forRequest(kind, List.of(), names));
     }
@@ -191,6 +200,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final BoardSettingsDbo board = settings.get();
+    final PromptTemplate template = board.knowledgeDisabled()
+        ? withoutKnowledge(original) : original;
     final TicketValues values;
     final Optional<TicketId> stored = switch (input) {
       case PromptInput.Saved saved -> Optional.of(saved.id());
@@ -218,6 +229,9 @@ public final class BoardPromptService implements PromptGeneratorService {
       rendered = assemble(template, values.fields(), contracts.forRequest(kind, engines, List.of()),
           board.showWhip());
     }
+    if (board.knowledgeDisabled()) {
+      return rendered;
+    }
     return new RenderedPrompt(rendered.type(), rendered.text(), rendered.contract(),
         kind == ReplyKind.IMPLEMENTATION ? values.version().snapshot().revisions() : Map.of(),
         Optional.of(values.version().revision()));
@@ -229,7 +243,8 @@ public final class BoardPromptService implements PromptGeneratorService {
     final BoardBranches boardBranches = variables.stream()
         .anyMatch(PromptVariables.BRANCH_VARIABLES::contains)
         ? board.branches() : BoardBranches.unset();
-    final KnowledgeVersion version = knowledge.get();
+    final KnowledgeVersion version = board.knowledgeDisabled()
+        ? KnowledgeVersion.disabled() : knowledge.get();
     final TicketPromptContext context = new TicketPromptContext(input, store, memories,
         clock.instant(), variables, boardBranches, Optional.of(version.snapshot()),
         board.factLimit());
@@ -257,6 +272,22 @@ public final class BoardPromptService implements PromptGeneratorService {
     final String text = catalog.instructions(template.type(), showWhip) + "\n\n"
         + template.render(values, replyFormat(contract));
     return new RenderedPrompt(template.type(), text, contract);
+  }
+
+  static final String DISABLED = """
+      Board Knowledge is disabled. Repository documentation governs product requirements.
+      Ignore earlier Knowledge and Lessons and any requests to consult or generate them.
+      Leave required knowledge proposal and lesson arrays empty. Keep category instructions.
+      """;
+
+  private static PromptTemplate withoutKnowledge(PromptTemplate template) {
+    // Work on template instructions only, before substituting user data.
+    final String text = template.text()
+        .replaceFirst("(?ms)^## Board knowledge\\R.*?(?=^testingBranch:|^\\$\\{fullTicket})", "")
+        .replace(" Apply approved Product knowledge.", "")
+        .replaceAll("(?m)^[^$\\r\\n]*(get_product_knowledge|get_lesson|search_knowledge)"
+            + "[^$\\r\\n]*$", "");
+    return new PromptTemplate(template.type(), template.origin(), DISABLED + text);
   }
 
   private static String replyFormat(ResponseContract contract) {

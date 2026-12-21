@@ -26,7 +26,7 @@ import org.tubalabs.canai.tools.RepositoryFiles;
 /** A fresh design turn with no checkout, board connection or conversation history. */
 @Service
 @RequiredArgsConstructor
-class TextOnlyDesign {
+public class TextOnlyDesign {
   private final BoardSettingsManager settings;
   private final BoardPromptManager prompts;
   private final HarnessRegistry harnesses;
@@ -37,21 +37,32 @@ class TextOnlyDesign {
     if (type.operation() != HarnessRequest.Operation.TEXT_ONLY) {
       throw new IllegalArgumentException("Expected a text-only prompt.");
     }
+    final RenderedPrompt prompt = prompts.forBoard(board).render(type, input);
+    return prompt.validateReply(ask(board, type.name(), prompt.text()));
+  }
+
+  public String reviewInstructions(BoardBaseDbo board, String text) throws IOException {
+    if (settings.knowledgeDisabled(board)) {
+      throw new IllegalArgumentException("Knowledge is disabled.");
+    }
+    return ask(board, "INSTRUCTION_COMPATIBILITY", text);
+  }
+
+  private String ask(BoardBaseDbo board, String purpose, String text) throws IOException {
     final EngineChoice choice = settings.loadTicketDefaults(board).suggestedDesignEngine()
         .orElseThrow(() -> new AgentException("Choose a design engine."));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .filter(Harness::supportsTextOnly)
         .orElseThrow(() -> new AgentException("A text-only design harness is required."));
-    final RenderedPrompt prompt = prompts.forBoard(board).render(type, input);
-    final Path directory = runtime.runs().resolve(type.name().toLowerCase(Locale.ROOT)
+    final Path directory = runtime.runs().resolve(purpose.toLowerCase(Locale.ROOT)
         .replace('_', '-')).resolve(UUID.randomUUID().toString());
     new RepositoryFiles(runtime.path()).createDirectories(directory);
     final Path workspace = Files.createDirectory(directory.resolve("empty"));
-    final HarnessRequest request = new HarnessRequest(choice, prompt.text(), workspace, directory)
-        .toBuilder().operation(type.operation()).build();
-    final HarnessRun run = runs.isolated(harness, request, board, type);
+    final HarnessRequest request = new HarnessRequest(choice, text, workspace, directory)
+        .toBuilder().operation(HarnessRequest.Operation.TEXT_ONLY).build();
+    final HarnessRun run = runs.isolated(harness, request, board, purpose);
     try {
-      return prompt.validateReply(HarnessRun.await(run, harness.runTimeout()).response());
+      return HarnessRun.await(run, harness.runTimeout()).response();
     } catch (final AgentException e) {
       runs.cancel(run);
       throw e;

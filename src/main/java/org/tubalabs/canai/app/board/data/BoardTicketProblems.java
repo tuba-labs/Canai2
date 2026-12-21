@@ -47,7 +47,9 @@ public class BoardTicketProblems implements ProblemProvider {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final List<Problem> problems = new ArrayList<>(store.problems());
     try {
-      problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
+      if (!memories.disabled(board)) {
+        problems.addAll(store.unresolvedMemories(memories.forBoard(board)));
+      }
     } catch (final UncheckedIOException e) {
       problems.add(new Problem(KNOWLEDGE_UNAVAILABLE, "Knowledge categories are unavailable.",
           ProblemLevel.WARN));

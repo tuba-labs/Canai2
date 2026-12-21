@@ -68,6 +68,19 @@ class DreamMaintenanceTest {
       settings, source, new DreamPlanner(git), reports, harnesses);
 
   @Test
+  void disablingKnowledgePreventsAllThreeModes() throws IOException {
+    when(settings.knowledgeDisabled(BOARD)).thenReturn(true);
+    final BoardMemoryManager disabled = new BoardMemoryManager(boards, Optional.of(settings));
+    final DreamMaintenance paused = new DreamMaintenance(boards, disabled, tickets,
+        settings, source, new DreamPlanner(git), reports, harnesses);
+    paused.maintain(BOARD, NIGHT);
+    assertThatThrownBy(() -> paused.runNow(BOARD)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> paused.discover(BOARD, "test", java.util.Set.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    verifyNoInteractions(tickets, source, git, harnesses);
+  }
+
+  @Test
   void runsOnlyInIdleWindowsAndRetriesFailuresAgainstTheSameEvidence(@TempDir Path root)
       throws IOException {
     final Path board = Files.createDirectory(root.resolve("board"));

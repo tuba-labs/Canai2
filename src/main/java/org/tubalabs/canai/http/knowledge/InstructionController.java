@@ -41,6 +41,9 @@ class InstructionController {
 
   @GetMapping("/lessons")
   List<Choice> lessons(@PathVariable String id) throws IOException {
+    if (knowledge.disabled(page.board(id))) {
+      return List.of();
+    }
     return knowledge.lessonsForBoard(page.board(id)).display().stream()
         .map(item -> new Choice(item.entryId(), item.revision(), item.summary(), item.categories()))
         .toList();

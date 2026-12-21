@@ -26,6 +26,7 @@ public class CategoryDiscovery {
   private final RestartAdmission admission;
 
   public int discover(BoardBaseDbo board) throws IOException {
+    memories.requireEnabled(board);
     try (final RestartAdmission.Permit permit = admission.interactive(
         RestartAdmission.Operation.CATEGORY_DISCOVERY)) {
       final CategoryConsolidation queue = new CategoryConsolidation(tickets.forBoard(board),
@@ -40,6 +41,7 @@ public class CategoryDiscovery {
       for (final Discovery.Equivalent item : reply.proposals()) {
         suggestions.add(scan.propose(item.recommended(), item.other(), item.reason()));
       }
+      memories.requireEnabled(board);
       return queue.suggest(suggestions);
     }
   }

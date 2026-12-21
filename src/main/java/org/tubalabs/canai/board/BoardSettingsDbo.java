@@ -25,6 +25,7 @@ public record BoardSettingsDbo(
     Optional<String> testingBranch,
     Optional<String> deploymentBranch,
     Optional<RunningPlacement> runningPlacement,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean knowledgeDisabled,
     Boolean showWhip,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean markReadyByDefault,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean skipDesignByDefault,

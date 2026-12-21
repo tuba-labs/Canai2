@@ -17,7 +17,7 @@ import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidance) {
   private static final String CLEAR = """
       Return to general-purpose read-only investigation. Discard all earlier category guidance.
-      Keep conversation decisions. You may still consult relevant board knowledge.
+      Keep conversation decisions.
       """;
   private static final String CONVERT = """
       Choose relevant categories separately for each proposal from the available catalog.
@@ -46,7 +46,8 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
     final boolean reuse = resume && current.attempt().number() == 1
         && reusable(chat).filter(context.fingerprint()::equals).isPresent();
     return new InvestigationPrompt(withContext(base, reuse ? "" : context.text(),
-        Optional.of(context.revision())), Optional.of(context.fingerprint()));
+        Optional.of(context.revision()).filter(value -> !value.isEmpty())),
+        Optional.of(context.fingerprint()));
   }
 
   private static RenderedPrompt discussion(BoardPromptService service, Investigation input,

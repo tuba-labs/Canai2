@@ -48,6 +48,7 @@ public final class DreamMaintenance {
 
   public synchronized TicketId discover(BoardBaseDbo board, String branch, Set<Kind> choices)
       throws IOException {
+    memories.requireEnabled(board);
     if (tickets.forBoard(board).tickets().listActive().stream()
         .anyMatch(ticket -> ticket.type() == TicketType.DREAMING)) {
       throw new IllegalArgumentException("Dreaming is already active. Check the board and "
@@ -68,6 +69,7 @@ public final class DreamMaintenance {
   }
 
   public synchronized TicketId runNow(BoardBaseDbo board) throws IOException {
+    memories.requireEnabled(board);
     final Optional<TicketMetadata> active = tickets.forBoard(board).tickets().listActive().stream()
         .filter(ticket -> ticket.type() == TicketType.DREAMING).findFirst();
     if (active.isPresent()) {
@@ -83,6 +85,9 @@ public final class DreamMaintenance {
   }
 
   synchronized void maintain(BoardBaseDbo board, Clock clock) throws IOException {
+    if (memories.disabled(board)) {
+      return;
+    }
     final ZonedDateTime now = ZonedDateTime.now(clock);
     final DreamSettingsDbo policy = settings.dreaming(board);
     final Path directory = reports.directory(board);
@@ -125,6 +130,7 @@ public final class DreamMaintenance {
 
   private TicketId queue(BoardBaseDbo board, DreamJournal journal, DreamScope scope,
       DreamSettingsDbo policy, boolean manual) throws IOException {
+    memories.requireEnabled(board);
     final EngineChoice engine = settings.loadTicketDefaults(board).suggestedInvestigationEngine()
         .filter(choice -> harnesses.find(choice.harness()).filter(Harness::enabled)
             .filter(Harness::supportsBoardMcp).isPresent())

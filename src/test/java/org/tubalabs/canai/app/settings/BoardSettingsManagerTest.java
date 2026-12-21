@@ -47,6 +47,20 @@ class BoardSettingsManagerTest {
     settings = createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
   }
 
+  @Test
+  void knowledgeSwitchSurvivesRestartAndOtherSettings() throws IOException {
+    final BoardBaseDbo first = board("first");
+    final BoardBaseDbo second = board("second");
+    settings.knowledgeEnabled(first, false);
+    settings.saveCacheLifetimes(first, CacheLifetimesDbo.DEFAULTS);
+    settings = createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
+    assertThat(settings.knowledgeDisabled(first)).isTrue();
+    assertThat(settings.knowledgeDisabled(second)).isFalse();
+    settings.knowledgeEnabled(first, true);
+    assertThat(settings.knowledgeDisabled(first)).isFalse();
+    assertThat(settings.dreaming(first).enabled()).isFalse();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"DRAIN_CURRENT", "DRAIN_ALL"})
   void dropsLegacyRestartPolicyOnSave(String policy) throws IOException {

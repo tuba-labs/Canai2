@@ -39,6 +39,27 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 
 class BoardPromptServiceTest extends BoardPromptFixture {
   @Test
+  void disabledKnowledgeAppliesBeforeExpandingCustomAndBundledPrompts() throws IOException {
+    final PromptInput.Saved input = new PromptInput.Saved(create().id());
+    settings = settings.toBuilder().knowledgeDisabled(true).build();
+    for (final PromptType type : List.of(PromptType.DESIGN, PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME, PromptType.MICRO_IMPLEMENTATION)) {
+      final RenderedPrompt result = prompts.render(type, input);
+      assertThat(result.contextRevision()).isEmpty();
+      assertThat(result.knowledgeRevisions()).isEmpty();
+      assertThat(result.text()).contains("Knowledge is disabled")
+          .doesNotContain("get_product_knowledge", "get_lesson", "## Board knowledge");
+    }
+    prompts.templates().save(PromptType.DESIGN, """
+        Read via get_product_knowledge
+        ${memories} ${fullTicket.memories.references} ${productKnowledge.facts}
+        ${lessons.references} ${fullTicket}
+        """);
+    assertThat(prompts.render(PromptType.DESIGN, input).text())
+        .contains("facts: []", "references: []").doesNotContain("get_product_knowledge");
+  }
+
+  @Test
   void adviceOverridesKeepTheBlockerMessageAndReadOnlyContract() throws IOException {
     final PromptType type = PromptType.ADVICE;
     final PromptInput.Advice input = new PromptInput.Advice("Question ${message}", "Why?");

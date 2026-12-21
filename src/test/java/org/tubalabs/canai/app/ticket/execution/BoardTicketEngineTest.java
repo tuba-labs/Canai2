@@ -279,7 +279,7 @@ class BoardTicketEngineTest {
     settings = createSettings(runtime, boards, harnesses);
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .testingBranch(Optional.of("test")).deploymentBranch(Optional.of("main")).build());
-    memories = new BoardMemoryManager(boards);
+    memories = new BoardMemoryManager(boards, Optional.of(settings));
     tickets = new BoardTicketManager(boards, memories, new IdGenerator(), settings,
         new TicketDocuments(), mock(ModelPricingService.class), mock(OperationalAlerts.class),
         ignored -> {});
@@ -316,7 +316,8 @@ class BoardTicketEngineTest {
     sync = mock(GitBranchSync.class);
     when(sync.refresh(any(), any(), anyString(), anyString()))
         .thenReturn(new Heads(Optional.of(BASE), Optional.of(DEPLOYMENT)));
-    readiness = new BoardReadiness(boards, settings, sync);
+    readiness = new BoardReadiness(boards, settings, sync,
+        new org.tubalabs.canai.app.jobs.JobHistory());
     when(git.open(any(), any(), anyString(), anyString(), anyBoolean())).thenAnswer(call ->
         new Checkout(Files.createDirectories(call.getArgument(1)), call.getArgument(2),
             BASE, BASE));
@@ -498,6 +499,26 @@ class BoardTicketEngineTest {
     run(next(""));
     assertThat(store.merges().find(id, TicketMergeDbo.key(id))).isEmpty();
     verify(merges, never()).publish(any(), any(), any(), any());
+  }
+
+  @Test
+  void ignoresKnowledgeFromAnImplementationWhenDisabled() throws IOException {
+    currentContracts();
+    settings.knowledgeEnabled(board, false);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.prompt()).doesNotContain("get_product_knowledge", "get_lesson");
+      final UUID exchange = UUID.fromString(request.runDirectory().getFileName().toString());
+      assertThat(refresh(exchange)).startsWith("READY");
+      assertThat(publish(exchange, SOURCE, BASE, List.of())).isEqualTo("PUBLISHED " + HEAD);
+      return completed(published(IMPLEMENT, HEAD));
+    });
+    run(next(""));
+    assertThat(reopened().tested(id, 1).orElseThrow().knowledgeExchange()).isEmpty();
+    assertThat(memories.current(board).snapshot().lessons()).isEmpty();
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
   }
 
   @ParameterizedTest
@@ -2277,8 +2298,11 @@ class BoardTicketEngineTest {
     verify(merges).publish(any(), any(), any(), eq(HEAD));
   }
 
-  @Test
-  void categorizesBeforeDesignAndReconsidersWithDesignAndAnswers() throws IOException {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void categorizesBeforeDesignAndReconsidersWithDesignAndAnswers(boolean disabled)
+      throws IOException {
+    settings.knowledgeEnabled(board, !disabled);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = store.register(new TicketDraft("Region selector", "Select a tenant",
         TicketPriority.HIGH, true, ENGINE, ENGINE), List.of(), List.of("Show local regions"),
@@ -2323,8 +2347,13 @@ class BoardTicketEngineTest {
     });
     run(next(""));
     assertThat(sent.getFirst().prompt()).doesNotContain("interview", "designDocument");
-    assertThat(sent.get(1).prompt()).contains("Regions policy", "Regions advice",
-        "Regions guidance").doesNotContain("Tenants policy");
+    assertThat(sent.get(1).prompt()).contains("Regions guidance").doesNotContain("Tenants policy");
+    if (disabled) {
+      assertThat(sent.get(1).prompt()).doesNotContain("Regions policy", "Regions advice",
+          "get_product_knowledge");
+    } else {
+      assertThat(sent.get(1).prompt()).contains("Regions policy", "Regions advice");
+    }
     final TicketInputDbo round = store.input().current(id).orElseThrow();
     final UUID question = store.inputQuestions().list(id, round.id()).getFirst().id();
     store.input().saveAnswer(id, round.ticketVersion(), round.id(),
@@ -2334,8 +2363,14 @@ class BoardTicketEngineTest {
     run(next(""));
     assertThat(sent.get(3).prompt()).contains("Use the selected region.", "Which region?",
         "Europe only");
-    assertThat(sent.get(4).prompt()).contains("Tenants policy", "Tenants advice",
-        "Tenants guidance", "Regions guidance").doesNotContain("Storage policy");
+    assertThat(sent.get(4).prompt()).contains("Tenants guidance", "Regions guidance")
+        .doesNotContain("Storage policy");
+    if (disabled) {
+      assertThat(sent.get(4).prompt()).doesNotContain("Tenants policy", "Tenants advice",
+          "get_lesson");
+    } else {
+      assertThat(sent.get(4).prompt()).contains("Tenants policy", "Tenants advice");
+    }
     assertThat(reopened().categories().list(id)).hasSize(2);
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     assertThat(store.prompts().history(id)).extracting(item -> item.request().type())

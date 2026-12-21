@@ -9,11 +9,13 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.CardColor;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.memories.CategoryAliases;
@@ -23,10 +25,26 @@ import org.tubalabs.canai.board.memories.MemorySuggestionService;
 
 /** Board-scoped Product knowledge catalog and human review queue. */
 @Service
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Slf4j
 public class BoardMemoryManager {
   private final BoardBaseService boards;
+  private final Optional<BoardSettingsManager> settings;
+
+  public BoardMemoryManager(BoardBaseService boards) {
+    this(boards, Optional.empty());
+  }
+
+  public boolean disabled(BoardBaseDbo board) throws IOException {
+    return settings.isPresent() && settings.get().knowledgeDisabled(board);
+  }
+
+  public void requireEnabled(BoardBaseDbo board) throws IOException {
+    if (disabled(board)) {
+      throw new IllegalArgumentException("Knowledge is disabled in Board settings.");
+    }
+  }
+
   private final Map<Path, Catalog> services = new HashMap<>();
   private final Map<BoardBaseDbo, Catalog> opened = new ConcurrentHashMap<>();
 

@@ -8,7 +8,7 @@
   <div class="board-heading">
     <h1>Dreaming</h1>
     <div class="board-actions">
-      <form method="post" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
+      <form method="post" th:unless="${knowledgeDisabled}" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <button class="primary-action" type="submit">Run Dreaming now</button>
       </form>
@@ -105,7 +105,7 @@
         <strong>Public summary</strong> · <span th:text="${item.publicSummary.get()}"></span>
       </p>
       <form method="post"
-            th:if="${state == 'PENDING' or state == 'REGRESSION'}"
+            th:if="${knowledgeDisabled != true and (state == 'PENDING' or state == 'REGRESSION')}"
             th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <div class="settings-row" th:if="${publishing and state == 'PENDING'}">
