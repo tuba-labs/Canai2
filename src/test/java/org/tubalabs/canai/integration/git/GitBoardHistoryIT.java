@@ -15,6 +15,33 @@ import org.junit.jupiter.api.io.TempDir;
 @Tag("manual-integration")
 class GitBoardHistoryIT {
   @Test
+  void dreamsUsePinnedArchiveChangesAndSourceBlobs(@TempDir Path root) throws IOException {
+    run(root, "init", "-b", "test").require("Initialize");
+    final GitDreamEvidence evidence = new GitDreamEvidence();
+    final String first = ".canai/tickets_done/2026-12/CA-261218-ABC234";
+    final String next = ".canai/tickets_done/2026-12/CA-261219-ABC235";
+    Files.createDirectories(root.resolve(first));
+    Files.writeString(root.resolve(first).resolve("ticket.yml"), "first");
+    Files.writeString(root.resolve("example.md"), "Source");
+    commit(root);
+    final String initial = evidence.head(root);
+    Files.createDirectories(root.resolve(next));
+    Files.writeString(root.resolve(next).resolve("ticket.yml"), "next");
+    Files.writeString(root.resolve(next).resolve("feedback.md"), "feedback");
+    commit(root);
+    assertThat(evidence.archives(root, "", initial)).containsExactly(first);
+    assertThat(evidence.archives(root, initial, evidence.head(root))).containsExactly(next);
+    assertThat(evidence.file(root, initial, "example.md")).isTrue();
+    assertThat(evidence.file(root, initial, "missing")).isFalse();
+  }
+
+  private static void commit(Path root) {
+    run(root, "add", ".").require("Stage");
+    run(root, "-c", "user.name=Fixture", "-c", "user.email=test@localhost", "commit", "-m",
+        "evidence").require("Commit");
+  }
+
+  @Test
   void syncsBoardOnlyAndRejectsDivergentWriters(@TempDir Path root) throws IOException {
     final Path source = Files.createDirectory(root.resolve("source"));
     run(source, "init", "-b", "test").require("Initialize");

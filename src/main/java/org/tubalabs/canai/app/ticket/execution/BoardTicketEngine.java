@@ -9,10 +9,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
@@ -30,11 +32,19 @@ class BoardTicketEngine implements TicketWorkerActivity {
   private final BoardTicketQueue queue;
   private final TicketWorkers workers;
   private final RestartAdmission admission;
+  private final Optional<DreamWorker> dreams;
   private final AtomicBoolean polling = new AtomicBoolean();
   private String afterBoard = "";
 
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
       BoardTicketWorkflow workflow, RestartAdmission admission) {
+    this(startup, settings, queue, workflow, admission, Optional.empty());
+  }
+
+  @Autowired
+  BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
+      BoardTicketWorkflow workflow, RestartAdmission admission, Optional<DreamWorker> dreams) {
+    this.dreams = dreams;
     this.startup = startup;
     this.settings = settings;
     this.queue = queue;
@@ -61,6 +71,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
   private void scheduleAvailable() {
     final Optional<Permit> reservation = admission.background();
     if (reservation.isEmpty()) {
+      dreams.ifPresent(DreamWorker::yieldToTickets);
       // Continue heartbeats while the last workers finish, including cancelled futures.
       admission.read().ifPresent(permit -> {
         try (permit) {
@@ -72,6 +83,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
     try (final Permit permit = reservation.orElseThrow()) {
       workers.renewLeases();
       if (workers.draining() || !admission.acceptingWork()) {
+        dreams.ifPresent(DreamWorker::yieldToTickets);
         return;
       }
       final BoardSettingsDbo app = settings.loadScheduling();
@@ -79,7 +91,14 @@ class BoardTicketEngine implements TicketWorkerActivity {
       if (slots <= 0 || !startup.ready()) {
         return;
       }
-      schedule(queue.scan(app, Instant.now(), workers::isActive), slots);
+      final Instant now = Instant.now();
+      final List<TicketWorkCandidate> candidates = queue.scan(app, now, workers::isActive);
+      if (candidates.isEmpty() && workers.idle()) {
+        dreams.ifPresent(worker -> worker.idle(now));
+      } else {
+        dreams.ifPresent(DreamWorker::yieldToTickets);
+        schedule(candidates, slots);
+      }
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not schedule ticket work", e);
     }
@@ -105,6 +124,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
   }
 
   synchronized void beginDrain() {
+    dreams.ifPresent(DreamWorker::yieldToTickets);
     workers.beginDrain();
   }
 
@@ -114,6 +134,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
 
   @PreDestroy
   synchronized void stop() {
+    dreams.ifPresent(DreamWorker::yieldToTickets);
     workers.stop();
   }
 }

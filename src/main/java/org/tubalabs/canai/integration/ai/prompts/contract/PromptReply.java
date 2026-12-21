@@ -3,6 +3,7 @@ package org.tubalabs.canai.integration.ai.prompts.contract;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -11,6 +12,10 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record Dream(String examined, List<UUID> checked, List<String> tickets,
+               List<DreamFinding> findings) implements PromptReply {
+  }
+
   record Rewrite(String title, String text, PromptEngineChoice designEngine,
                  PromptEngineChoice implementationEngine, List<String> categories,
                  List<String> proposedTestableGoals)

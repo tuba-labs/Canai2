@@ -1,0 +1,73 @@
+package org.tubalabs.canai.app.dream;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.integration.git.DreamEvidence;
+
+@Component
+@RequiredArgsConstructor
+final class DreamPlanner {
+  private static final int TICKETS = 16;
+  private static final int ENTRIES = 10;
+  private final DreamEvidence git;
+
+  Optional<DreamScope> plan(DreamJournal journal, Path source, Path board, String testing,
+      KnowledgeVersion catalog, Instant now) throws IOException {
+    final List<DreamRunDbo> runs = journal.runs();
+    for (final DreamRunDbo run : runs) {
+      if (!journal.complete(run.id())) {
+        throw new IOException("Finish the previous dream before advancing its checkpoint.");
+      }
+    }
+    final Optional<DreamRunDbo> previous = runs.stream().findFirst();
+    final String from = previous.map(DreamRunDbo::testing).orElse("");
+    final String base = previous.map(DreamRunDbo::checkpoint).orElse("");
+    final String cursor = previous.map(DreamRunDbo::after).orElse("");
+    // Keep the upper bound fixed until every page has been examined.
+    final String head = cursor.isEmpty() ? git.head(board) : previous.orElseThrow().history();
+    final List<String> remaining = git.archives(board, base, head).stream()
+        .filter(path -> path.compareTo(cursor) > 0).toList();
+    final List<String> batch = remaining.stream().limit(TICKETS).toList();
+    final UUID id = UUID.randomUUID();
+    final List<DreamCheckDbo> checks = due(id, journal, runs, catalog.snapshot(), now);
+    if (batch.isEmpty() && checks.isEmpty() && testing.equals(from)) {
+      return Optional.empty();
+    }
+    return Optional.of(new DreamScope(id, now, source, board, from, testing, base, head,
+        remaining.size() > batch.size() ? batch.getLast() : "", batch, catalog, checks));
+  }
+
+  private List<DreamCheckDbo> due(UUID id, DreamJournal journal, List<DreamRunDbo> runs,
+      KnowledgeSnapshot snapshot, Instant now) throws IOException {
+    final Map<UUID, String> revisions = snapshot.revisions();
+    final Map<UUID, Instant> seen = new HashMap<>();
+    for (final DreamRunDbo run : runs) {
+      for (final DreamCheckDbo check : journal.checks(run.id())) {
+        if (check.revision().equals(revisions.get(check.entry()))) {
+          seen.putIfAbsent(check.entry(), run.at());
+        }
+      }
+    }
+    final Instant cutoff = now.minus(Duration.ofDays(30));
+    return revisions.keySet().stream()
+        .filter(key -> !seen.getOrDefault(key, Instant.MIN).isAfter(cutoff))
+        .sorted(Comparator.<UUID, Instant>comparing(key -> seen.getOrDefault(key, Instant.MIN))
+            .thenComparing(Comparator.naturalOrder()))
+        .limit(ENTRIES)
+        .map(key -> new DreamCheckDbo(id, key, revisions.get(key),
+            snapshot.products().containsKey(key) ? snapshot.products().get(key).memorySummary()
+                : snapshot.lessons().get(key).summary())).toList();
+  }
+}

@@ -1418,6 +1418,14 @@ details.dependency-review { margin-block: .6rem; }
 .knowledge-editor .settings-control { width: 100%; }
 .knowledge-value { padding-block: .37rem; overflow-wrap: anywhere; }
 .knowledge-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dream-history { overflow-wrap: anywhere; }
+.dream-history article { padding-inline-start: 1rem; border-inline-start: 2px solid var(--line); }
+.dream-history article:target { border-inline-start-color: var(--green); scroll-margin: 5rem; }
+.dream-history article h3 { margin-block: .4rem; font-size: 1rem; }
+.dream-history .knowledge-sources, .dream-history form { margin-block: .65rem; }
+.dream-history .knowledge-sources { display: block; }
+.dream-history .knowledge-review-actions { justify-content: flex-start; }
+#dreaming input[type=checkbox] { width: 1.1rem; margin: 0; accent-color: var(--green); }
 .knowledge-page details summary { cursor: pointer; font-weight: 600; }
 .lesson-delete summary, .lesson-delete button { color: var(--error); }
 .lesson-delete form { margin-top: .6rem; }

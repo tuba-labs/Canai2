@@ -163,6 +163,37 @@ class BoardSettingsControllerTest {
   }
 
   @Test
+  void dreamingIsLocalAndOffUntilExplicitlySaved(@Autowired MockMvc mvc,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = new BoardBaseDbo("night", "Night", "git", null);
+    final Path root = runtime.resolve("boards/night");
+    Files.createDirectories(root.resolve("checkout"));
+    Files.createDirectories(root.resolve("board"));
+    Files.writeString(root.resolve("settings.yml"), "id: night\nname: Night\ngitPath: git\n");
+    final String path = "/r/night/settings";
+    final String save = path + "/dreaming";
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("02:00", "05:00",
+        "Auto-approve dream changes");
+    assertThat(settings.dreaming(board).autoApprove()).isFalse();
+    assertThat(settings.dreaming(board).enabled()).isFalse();
+    mvc.perform(post(save).param("start", "23:00").param("end", "04:15"))
+        .andExpect(status().isForbidden());
+    mvc.perform(submit(page, save).param("start", "02:00").param("end", "02:00"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(submit(page, save).param("start", "23:00").param("end", "04:15")
+        .param("enabled", "true").param("autoApprove", "true"))
+        .andExpect(redirectedUrl(path + "#dreaming"));
+    mvc.perform(submit(page, path).param("testingBranch", "test")).andExpect(redirectedUrl(path));
+    assertThat(settings.dreaming(board).autoApprove()).isTrue();
+    assertThat(settings.dreaming(board).start()).isEqualTo("23:00");
+    assertThat(settings.dreaming(board.toBuilder().gitPath("different").build()).enabled())
+        .isFalse();
+    mvc.perform(get("/r/night/dreams")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("No dreams recorded")));
+  }
+
+  @Test
   void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);

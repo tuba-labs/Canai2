@@ -91,6 +91,13 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
       throw new IllegalArgumentException("Advice requires a specific blocker and message.");
     }
+    if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
+      return assemble(template, Map.of("dreamEvidence", dream.evidence()),
+          contracts.forRequest(kind, List.of(), List.of()));
+    }
+    if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {
+      throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
+    }
     if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {
       return assemble(template, Map.of("entryText", fact.entryText(),
           "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),

@@ -71,7 +71,7 @@ class ReportAssembler {
         publication.videos());
   }
 
-  private static Article article(PublicationDbo row) {
+  static Article article(PublicationDbo row) {
     return article(row, row.preview().map(PublicationDbo.Preview::excerpt).orElse(""));
   }
 

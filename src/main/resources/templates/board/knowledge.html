@@ -14,6 +14,7 @@
          th:attr="aria-current=${advice ? 'page' : null}">Lessons</a>
       <a th:href="@{/r/{id}/knowledge/categories(id=${board.id})}"
          th:attr="aria-current=${tab == 'categories' ? 'page' : null}">Category instructions</a>
+      <a th:href="@{/r/{id}/dreams(id=${board.id})}">Dreaming</a>
     </nav>
     <div class="settings-pane">
       <p class="settings-note" th:if="${advice}">
@@ -22,7 +23,8 @@
       </p>
       <th:block th:if="${products}">
         <p class="settings-note">
-          Humans approve product behaviour, rules and decisions. AI suggestions require approval.
+          AI suggestions require approval by default. Dreaming can auto-approve eligible changes.
+          Removing Product knowledge always requires your approval.
         </p>
         <nav class="knowledge-sections" aria-label="Product knowledge">
           <a th:href="@{/r/{id}/knowledge(id=${board.id})}"
