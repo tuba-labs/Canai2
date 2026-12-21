@@ -1,0 +1,24 @@
+id: "42758e44-e415-342b-ae19-f210df59f88a"
+sequence: 61
+ticket: "CA-261221-AXEMFH"
+proposal: !<update>
+  filename: "8aad1f18-d0f0-36d8-b448-0c3f4649c50f.md"
+  addCategories: []
+  removeCategories: []
+  content: "Each development report receives an AI rating based on user impact. Routine\
+    \ technical changes are Unexciting, minor features are Average, and major features\
+    \ or new assets are Exciting. Rate bug fixes by their impact. A destination receives\
+    \ ticket blog announcements only when both the event and rating are selected.\
+    \ All levels are enabled by default, and older unrated reports count as Average.\
+    \ Clearing all levels mutes ticket announcements without changing publication\
+    \ or private alerts. Accepted dream findings have a separate subscription, disabled\
+    \ by default and independent of excitement levels. Share only explicitly approved\
+    \ public wording after the permanent page is deployed. Private decisions remain\
+    \ private."
+origin:
+  ticketId: "CA-261221-AXEMFH"
+  exchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+  source: "16c12f5db8b1cf82ef899495f8a88998fd63c89f"
+summary: "Filter ticket announcements by event and excitement, with independent consent\
+  \ for accepted dream findings."
+entryId: "c3373bc5-eda1-34be-a877-2b52cf1a1ee1"

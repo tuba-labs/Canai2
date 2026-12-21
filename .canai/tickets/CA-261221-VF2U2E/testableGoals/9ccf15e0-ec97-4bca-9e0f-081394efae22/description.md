@@ -1,0 +1,1 @@
+Selecting any valid outcome immediately resolves the finding without waiting for follow-up work. Editing, overriding or deleting a generated ticket leaves the finding resolved.

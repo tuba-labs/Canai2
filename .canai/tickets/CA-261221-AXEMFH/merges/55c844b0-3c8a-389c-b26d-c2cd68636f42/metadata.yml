@@ -1,0 +1,15 @@
+ticketId: "CA-261221-AXEMFH"
+id: "55c844b0-3c8a-389c-b26d-c2cd68636f42"
+source: "16c12f5db8b1cf82ef899495f8a88998fd63c89f"
+inputs:
+  sourceBranch: "canai/CA-261221-AXEMFH"
+  source: "16c12f5db8b1cf82ef899495f8a88998fd63c89f"
+  targetBranch: "test"
+  target: "407b604852725332a9da8fe679eb7fa08c777050"
+verified: "376ae2fc8d1818edcac3fb03e8c58cb70a4a162a"
+knowledgeExchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+reportExchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+implementation:
+  exchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+  source: "16c12f5db8b1cf82ef899495f8a88998fd63c89f"
+publicationIteration: 1

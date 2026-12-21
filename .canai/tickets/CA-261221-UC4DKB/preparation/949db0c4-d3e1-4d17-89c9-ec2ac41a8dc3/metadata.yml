@@ -1,0 +1,13 @@
+ticketId: "CA-261221-UC4DKB"
+id: "949db0c4-d3e1-4d17-89c9-ec2ac41a8dc3"
+timing:
+  started: "2026-12-21T20:45:20.453778900Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    LAUNCH: 25
+    MODEL_REQUEST: 8256
+    FIRST_INVOCATION: 6379
+    INVOCATION: 6379
+    PROMPT: 88
+    STARTUP: 1877

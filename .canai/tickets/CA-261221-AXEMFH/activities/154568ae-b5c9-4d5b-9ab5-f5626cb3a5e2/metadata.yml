@@ -1,0 +1,10 @@
+ticketId: "CA-261221-AXEMFH"
+id: "154568ae-b5c9-4d5b-9ab5-f5626cb3a5e2"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "9d51421a-d99d-40b9-bcc3-37a6970266bc"
+interval:
+  startMs: 1046080
+  endMs: 1109225
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"
