@@ -1,0 +1,2 @@
+Checked the outgoing decisions and validated a scripted two-ticket breakdown. PromptContractsTest also exercised invalid dependency graphs.
+Observed: The descriptions specified filtered CSV export and a download action. Goals covered excluded rows and CSV download. Storage and UI were selected independently and the second proposal depended on the first.

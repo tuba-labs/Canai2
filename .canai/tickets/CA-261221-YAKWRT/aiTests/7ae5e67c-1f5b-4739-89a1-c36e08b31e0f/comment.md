@@ -1,0 +1,2 @@
+Compared board knowledge files and separate personal and system skill fixtures byte for byte before and after the browser flow. Checked source Git diffs.
+Observed: Product knowledge, Lessons, Category instructions and both private fixtures were unchanged. Only repository skills appeared in the list.

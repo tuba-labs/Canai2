@@ -1,0 +1,10 @@
+ticketId: "CA-261221-UHML9W"
+id: "84ef5d91-36bb-43b7-9f82-4083aada4731"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "652b5b39-8476-4631-b5b9-4bf8c9bc6253"
+interval:
+  startMs: 726698
+  endMs: 751039
+  activity: "REVIEWING_CHANGES"
+  source: "REPORTED"

@@ -1,0 +1,10 @@
+ticketId: "CA-261221-R4VGFF"
+id: "10f45ec6-77be-4b18-9859-69af1dd55a00"
+type: "MICRO_IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+  effort: "HIGH"
+timestamp: "2026-12-21T17:34:06.3416959Z"
+contextRevision: "2507b151ac9808904ca1124e581ba29c26488511"

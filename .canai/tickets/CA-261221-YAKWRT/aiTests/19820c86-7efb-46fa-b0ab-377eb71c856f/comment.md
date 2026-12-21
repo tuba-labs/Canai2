@@ -1,0 +1,2 @@
+Loaded the repository’s UI design file in SkillCatalogTest and opened a copy in Chrome by directory.
+Observed: Selecting ui-design showed settings-ui and the JetBrains instructions. Renaming retained the ui-design file path.

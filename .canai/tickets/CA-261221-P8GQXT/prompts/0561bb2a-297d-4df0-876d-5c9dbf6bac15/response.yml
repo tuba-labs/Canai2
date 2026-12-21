@@ -1,0 +1,20 @@
+ticketId: "CA-261221-P8GQXT"
+id: "0561bb2a-297d-4df0-876d-5c9dbf6bac15"
+successfullyCalled: true
+timestamp: "2026-12-21T17:17:50.7939214Z"
+tokenUse:
+  inputTokens: 9795566
+  cachedInputTokens: 9683157
+  outputTokens: 19697
+sessionId: "01a2998a-26b4-75f0-a91d-2ec2f8fedfad"
+timing:
+  elapsedMs: 1173079
+  testMs: 417212
+  commandMs: 130441
+  modelMs: 527783
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "5.56041480"

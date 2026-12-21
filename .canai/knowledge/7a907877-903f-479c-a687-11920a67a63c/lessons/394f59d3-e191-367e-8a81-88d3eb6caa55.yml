@@ -1,0 +1,14 @@
+entryId: "394f59d3-e191-367e-8a81-88d3eb6caa55"
+summary: "Preserve YAML metadata by replacing only the edited scalar spans."
+content: "When editing YAML front matter, compose the document without constructing\
+  \ arbitrary objects and replace only the owned scalar spans in reverse order. Convert\
+  \ SnakeYAML code-point offsets to Java UTF-16 indexes before replacement. Test supplementary\
+  \ Unicode, multiline scalars, comments, CRLF and unchanged supporting files. Reparse\
+  \ the result and compare the editable values before publication."
+categories:
+- "workflow"
+origin:
+  ticketId: "CA-261221-YAKWRT"
+  exchange: "7a907877-903f-479c-a687-11920a67a63c"
+  source: "af37185488675be9c20c73fb43fc902c10e3dfd5"
+revision: "7a907877-903f-479c-a687-11920a67a63c"

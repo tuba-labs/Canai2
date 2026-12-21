@@ -1,0 +1,9 @@
+ticketId: "CA-261221-KPCGXE"
+id: "6285608c-70e1-4723-af58-80e1d7d01b34"
+type: "IMPLEMENTATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+timestamp: "2026-12-21T17:34:04.784436Z"
+contextRevision: "2507b151ac9808904ca1124e581ba29c26488511"

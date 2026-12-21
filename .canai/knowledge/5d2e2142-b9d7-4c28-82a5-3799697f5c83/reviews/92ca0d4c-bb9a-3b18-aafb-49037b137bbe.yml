@@ -1,0 +1,18 @@
+id: "92ca0d4c-bb9a-3b18-aafb-49037b137bbe"
+sequence: 51
+ticket: "CA-261221-CSDDAY"
+proposal: !<create>
+  filename: "533fee76-dbb4-3b88-a2b7-5d28e4d3cf75.md"
+  categories:
+  - "workflow"
+  content: "Suggest tickets checks for material requirements gaps before drafting.\
+    \ Clear requests proceed directly to suggestions. Users can answer conversationally,\
+    \ skip decisions or choose Draft now. Preserve unresolved decisions as open questions\
+    \ in the relevant proposals. Interviewing and drafting remain read-only, and tickets\
+    \ are created only through explicit registration."
+origin:
+  ticketId: "CA-261221-CSDDAY"
+  exchange: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+  source: "454a0980ccef798798fe066334f8ad03d5f686f9"
+summary: "Keep investigation requirements interviews optional and registration explicit."
+entryId: "478be393-2fe3-3f5d-9a4e-1ac97bfa9984"

@@ -1,0 +1,1 @@
+The configured maximum is enforced across the entire operation, including retries and additional generation batches, with an actionable explanation when the limit is reached.

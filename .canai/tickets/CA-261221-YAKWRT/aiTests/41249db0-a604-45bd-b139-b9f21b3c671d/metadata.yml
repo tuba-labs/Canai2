@@ -1,0 +1,8 @@
+ticketId: "CA-261221-YAKWRT"
+id: "41249db0-a604-45bd-b139-b9f21b3c671d"
+goalId: "7203b27d-ae82-4de9-af35-5cb308d0c0c2"
+implementation:
+  exchange: "7a907877-903f-479c-a687-11920a67a63c"
+  source: "af37185488675be9c20c73fb43fc902c10e3dfd5"
+created: "2026-12-21T16:58:06.0914095Z"
+verdict: "PASSED"

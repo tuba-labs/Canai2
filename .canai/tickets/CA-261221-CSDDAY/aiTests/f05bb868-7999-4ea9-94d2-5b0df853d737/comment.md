@@ -1,0 +1,2 @@
+Exercised both output modes in InvestigationControllerTest and the Create tickets dialog in Chrome with scripted replies.
+Observed: Questions appeared in the existing chat before drafting. The single request produced one suggestion and the breakdown produced two.

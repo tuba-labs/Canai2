@@ -1,0 +1,10 @@
+ticketId: "CA-261221-CSDDAY"
+id: "d5390719-0d68-4e79-9fab-d6f2d4a56bcb"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+interval:
+  startMs: 1238322
+  endMs: 1248982
+  activity: "RUNNING_TESTS"
+  source: "REPORTED"

@@ -1,0 +1,9 @@
+ticketId: "CA-261221-KPCGXE"
+id: "028772df-fcaf-4c21-b6ac-6916792f0ddb"
+type: "TICKET_CLASSIFICATION"
+requestedEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6-luna"
+  effort: "LOW"
+timestamp: "2026-12-21T17:34:01.0603529Z"

@@ -1,0 +1,2 @@
+Opened Skills from Knowledge in Chrome against empty and populated Git fixtures. Ran SkillControllerTest.
+Observed: The empty view explained where skills live and offered New skill. The populated view listed repository skills and opened the selected entry.

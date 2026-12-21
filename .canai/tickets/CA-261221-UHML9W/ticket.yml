@@ -1,9 +1,8 @@
 id: "CA-261221-UHML9W"
-version: 4
+version: 6
 title: "Show ticket type icons in the editor dropdown and board cards"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -18,6 +17,6 @@ ready: false
 skipDesign: true
 aiTests: false
 created: "2026-12-21T16:44:23.6658393Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "MICRO_IMPLEMENTATION"

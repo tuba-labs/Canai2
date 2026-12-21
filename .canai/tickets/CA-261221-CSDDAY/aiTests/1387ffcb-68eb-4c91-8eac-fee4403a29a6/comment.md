@@ -1,0 +1,2 @@
+Submitted a clear single-ticket request in Chrome and returned an empty question list in the controller test.
+Observed: One independent draft started automatically without another user message. The dialog also allowed immediate drafting.

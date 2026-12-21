@@ -1,0 +1,2 @@
+Inspected create and edit previews in Chrome, cancelled a review and compared the testing revision. Tested session and replay checks in MVC.
+Observed: Review showed the testing branch, file and proposed contents alongside existing text when present. Cancel kept the draft and branch unchanged. Confirmation was single-use.

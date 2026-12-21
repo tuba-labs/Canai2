@@ -1,0 +1,2 @@
+Advanced the remote between review and confirmation in Chrome at mobile width. Raced the push in GitSkillsIT and changed branch settings in MVC.
+Observed: Stale confirmation and review were rejected. The concurrent commit remained current and the browser retained the unsaved Markdown for comparison.

@@ -1,0 +1,15 @@
+entryId: "d9bf2c8e-be5b-3936-b251-55bfc39a8688"
+summary: "Restore the conversation reply contract after drafting on an independent\
+  \ fork."
+content: "When a conversation temporarily uses a structured interview contract, drafting\
+  \ on a separate provider thread leaves the original thread under its previous instructions.\
+  \ Explicitly restore the ordinary conversation contract on the next resumed discussion.\
+  \ Test the sequence from interview through proposal fork to ordinary chat, including\
+  \ failed attempts and context compaction."
+categories:
+- "prompts"
+origin:
+  ticketId: "CA-261221-CSDDAY"
+  exchange: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+  source: "454a0980ccef798798fe066334f8ad03d5f686f9"
+revision: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"

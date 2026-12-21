@@ -1,0 +1,1 @@
+Controlled examples covering ticket work, investigations, Ask AI, unregistered draft rewrites, fact rewriting, category discovery and background work contribute to the correct board without leaking activity across boards.

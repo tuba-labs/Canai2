@@ -1,0 +1,32 @@
+id: "c18c877f-9db2-3d98-a004-d0691c040db2"
+sequence: 50
+ticket: "CA-261221-YAKWRT"
+proposal: !<create>
+  filename: "7e9400a9-3b41-3253-a618-668b817d61d6.md"
+  categories:
+  - "workflow"
+  content: "Repository skills are versioned on the configured testing branch. Confirm\
+    \ the reviewed file and branch before saving. Preserve the directory on rename\
+    \ and retain drafts when concurrent changes prevent publication."
+publication:
+  revision: ""
+  result:
+    memoryId: "7e9400a9-3b41-3253-a618-668b817d61d6.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Require human review before publishing repository skill changes."
+    memory: "Repo skills are versioned on the testing branch. Confirm the reviewed\
+      \ file and branch before saving. Preserve the directory on rename and retain\
+      \ drafts when concurrent changes prevent publication."
+    entryId: "40d1ebb9-c478-3bcf-bb90-7dbfcc56b53b"
+    title: "Require human review before publishing repository skill changes."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T17:29:07.073339800Z"
+origin:
+  ticketId: "CA-261221-YAKWRT"
+  exchange: "7a907877-903f-479c-a687-11920a67a63c"
+  source: "af37185488675be9c20c73fb43fc902c10e3dfd5"
+summary: "Require human review before publishing repository skill changes."
+entryId: "40d1ebb9-c478-3bcf-bb90-7dbfcc56b53b"

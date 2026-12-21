@@ -1,0 +1,2 @@
+Confirmed creation and editing through Chrome against a temporary Git remote, checked branch diffs and reopened the editor.
+Observed: Each save advanced test by a commit changing one skill file. The reopened editor showed the saved text. Deployment and board refs stayed unchanged in GitSkillsIT.

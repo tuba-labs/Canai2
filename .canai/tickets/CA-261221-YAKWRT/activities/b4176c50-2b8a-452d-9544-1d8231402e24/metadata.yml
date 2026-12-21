@@ -1,0 +1,10 @@
+ticketId: "CA-261221-YAKWRT"
+id: "b4176c50-2b8a-452d-9544-1d8231402e24"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "7a907877-903f-479c-a687-11920a67a63c"
+interval:
+  startMs: 355079
+  endMs: 745740
+  activity: "CODING"
+  source: "REPORTED"

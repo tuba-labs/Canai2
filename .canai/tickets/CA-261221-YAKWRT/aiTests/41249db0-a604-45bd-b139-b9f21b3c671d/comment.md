@@ -1,0 +1,2 @@
+Submitted invalid and duplicate names in Chrome, exercised traversal requests through MVC and tested linked Git files and directories in GitSkillsIT.
+Observed: Invalid names and duplicates produced guidance. Out-of-scope selections were rejected, links were unavailable and no unsafe change reached the branch.

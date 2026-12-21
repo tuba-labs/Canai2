@@ -1,10 +1,9 @@
 id: "CA-261221-CSDDAY"
-version: 3
+version: 5
 title: "Offer a conversational requirements interview before drafting tickets from\
   \ an investigation"
 priority: "MEDIUM"
-status: "RUNNING"
-substate: "IMPLEMENTING"
+status: "TEST"
 suggestedDesignEngine:
   harness: "codex"
   mode:
@@ -17,6 +16,6 @@ ready: false
 skipDesign: true
 aiTests: true
 created: "2026-12-21T16:49:59.2553115Z"
-responseVersion: 0
+responseVersion: 1
 branchName: ""
 type: "IMPLEMENTATION"

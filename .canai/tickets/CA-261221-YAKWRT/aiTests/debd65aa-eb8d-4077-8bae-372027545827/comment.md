@@ -1,0 +1,2 @@
+Compared Git trees after editing in Chrome and ran SkillCatalogTest and GitSkillsIT with extra YAML, a reference and dirty local changes.
+Observed: Only the selected SKILL.md changed. Additional metadata, comments, references, supporting files and staged and unstaged edits were preserved.

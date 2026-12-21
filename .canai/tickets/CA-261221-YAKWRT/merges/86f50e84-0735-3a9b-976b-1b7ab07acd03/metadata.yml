@@ -1,0 +1,15 @@
+ticketId: "CA-261221-YAKWRT"
+id: "86f50e84-0735-3a9b-976b-1b7ab07acd03"
+source: "af37185488675be9c20c73fb43fc902c10e3dfd5"
+inputs:
+  sourceBranch: "canai/CA-261221-YAKWRT"
+  source: "af37185488675be9c20c73fb43fc902c10e3dfd5"
+  targetBranch: "test"
+  target: "2e973a5fd6ab84e651006042e31e6e7843d21850"
+verified: "6785b7db423f59f104332b54600e11dd824311f9"
+knowledgeExchange: "7a907877-903f-479c-a687-11920a67a63c"
+reportExchange: "7a907877-903f-479c-a687-11920a67a63c"
+implementation:
+  exchange: "7a907877-903f-479c-a687-11920a67a63c"
+  source: "af37185488675be9c20c73fb43fc902c10e3dfd5"
+publicationIteration: 1

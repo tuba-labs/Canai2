@@ -1,0 +1,22 @@
+id: "CA-261221-3EVHEM"
+version: 3
+title: "Automatically create large ticket breakdowns from investigations with configurable\
+  \ execution options"
+priority: "MEDIUM"
+status: "RUNNING"
+substate: "IMPLEMENTING"
+suggestedDesignEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+suggestedImplementationEngine:
+  harness: "codex"
+  mode:
+    modelName: "gpt-6.3-astra"
+ready: false
+skipDesign: true
+aiTests: true
+created: "2026-12-21T17:21:35.7788332Z"
+responseVersion: 0
+branchName: ""
+type: "IMPLEMENTATION"

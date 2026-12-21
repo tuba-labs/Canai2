@@ -1,0 +1,8 @@
+ticketId: "CA-261221-CSDDAY"
+id: "802cca72-4955-4cfe-84a8-700bdae7249a"
+goalId: "45496c8a-7c8a-4b2e-8c46-a6573f675aae"
+implementation:
+  exchange: "5d2e2142-b9d7-4c28-82a5-3799697f5c83"
+  source: "454a0980ccef798798fe066334f8ad03d5f686f9"
+created: "2026-12-21T16:58:15.1680003Z"
+verdict: "PASSED"

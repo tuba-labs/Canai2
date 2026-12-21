@@ -1,0 +1,1 @@
+Missing, stale and incompatible daily summaries are regenerated correctly. Incremental updates process newly appended records, and nightly maintenance catches up after downtime while leaving unchanged summaries intact.

@@ -1,0 +1,1 @@
+Every generated ticket, including automatically included prerequisites, retains the explicitly selected engines, design and AI testing settings across generation batches, retries and restarts.

@@ -1,0 +1,1 @@
+Invalid names, duplicate creation attempts and attempts to access files outside the repository skill directories are rejected with understandable feedback.

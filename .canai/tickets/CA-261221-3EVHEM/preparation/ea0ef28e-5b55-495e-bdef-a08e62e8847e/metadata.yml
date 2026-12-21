@@ -1,0 +1,16 @@
+ticketId: "CA-261221-3EVHEM"
+id: "ea0ef28e-5b55-495e-bdef-a08e62e8847e"
+timing:
+  started: "2026-12-21T17:33:50.378955100Z"
+  operation: "IMPLEMENTATION"
+  mode: "FRESH"
+  milliseconds:
+    INVOCATION: 8376
+    FETCH: 1832
+    PROMPT: 332
+    FIRST_INVOCATION: 4960
+    LAUNCH: 14
+    WORKSPACE: 2660
+    CLASSIFICATION: 2861
+    SCHEDULING: 0
+    CHECKOUT: 359

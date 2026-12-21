@@ -1,0 +1,10 @@
+ticketId: "CA-261221-P8GQXT"
+id: "c62f612c-00ca-448d-aac1-0b2a7b616e8c"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "0561bb2a-297d-4df0-876d-5c9dbf6bac15"
+interval:
+  startMs: 107615
+  endMs: 295566
+  activity: "CODING"
+  source: "REPORTED"

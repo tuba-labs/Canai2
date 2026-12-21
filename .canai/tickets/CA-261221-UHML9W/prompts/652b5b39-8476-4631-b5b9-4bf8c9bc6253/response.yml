@@ -1,0 +1,20 @@
+ticketId: "CA-261221-UHML9W"
+id: "652b5b39-8476-4631-b5b9-4bf8c9bc6253"
+successfullyCalled: true
+timestamp: "2026-12-21T17:21:05.4920245Z"
+tokenUse:
+  inputTokens: 12690591
+  cachedInputTokens: 12568518
+  outputTokens: 20608
+sessionId: "01a2998b-1544-7963-94c9-bf5164954f95"
+timing:
+  elapsedMs: 1306842
+  testMs: 443354
+  commandMs: 92750
+  modelMs: 647307
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "6.82831120"

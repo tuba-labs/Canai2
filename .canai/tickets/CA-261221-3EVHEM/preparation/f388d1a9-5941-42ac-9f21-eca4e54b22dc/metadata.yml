@@ -1,0 +1,13 @@
+ticketId: "CA-261221-3EVHEM"
+id: "f388d1a9-5941-42ac-9f21-eca4e54b22dc"
+timing:
+  started: "2026-12-21T17:33:50.378955100Z"
+  operation: "TICKET_CLASSIFICATION"
+  mode: "FRESH"
+  milliseconds:
+    STARTUP: 1459
+    LAUNCH: 12
+    INVOCATION: 4960
+    PROMPT: 149
+    MODEL_REQUEST: 6419
+    FIRST_INVOCATION: 4960
