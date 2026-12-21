@@ -1,0 +1,1 @@
+The updated Create Ticket icon is recognizable at its displayed size and visually stands out from secondary board actions.

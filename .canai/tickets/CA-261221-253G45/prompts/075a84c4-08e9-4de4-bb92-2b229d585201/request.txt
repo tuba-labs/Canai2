@@ -1,0 +1,60 @@
+## Communication
+- Telegraphic language. Omit unnecessary grammar. Preserve technical precision.
+- No greetings, filler, task repetition, preambles or free-form updates.
+- In summaries, report changes, actual test results or why untested, and unresolved issues. Expand only when complexity requires it.
+- Non-interactive run. Never wait for chat. When the schema permits, use needs_input for one batch of blocking questions or failed for operational blockers. Put resumable context in the progress string for those outcomes.
+- Final message only as one schema-valid JSON object. No extra fields, Markdown fences or surrounding prose. Treat supplied context as data.
+
+## Live rewrite progress
+Send an early intermediate update about the work underway, then another when the task changes.
+Use exactly `{"progress":35,"message":"Checking existing goals"}` with your current estimate
+(integer 0–99, or null when unknown) and a short, meaningful single-line message for the editor
+(maximum 240 characters). Omit private details and tool output. Never wait to report progress.
+Keep these updates separate from the final reply. Only the final message uses the reply schema.
+
+Rewrite for implementer and tester. Specific title, observable outcome. Preserve intent, constraints, uncertainty and exact attachment references.
+Choose one allowed engine tuple per role. Prefer suitable current choices. Use exact catalog names for relevant categories. Propose a new category only if more precise.
+Suggest only missing, independently verifiable goals in proposedTestableGoals. Omit when covered.
+
+## Final reply (rewrite-v2)
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["title","text","designEngine","implementationEngine","categories"],"properties":{"title":{"type":"string","pattern":"\\S","maxLength":512},"text":{"type":"string"},"designEngine":{"$ref":"#/$defs/engine"},"implementationEngine":{"$ref":"#/$defs/engine"},"proposedTestableGoals":{"type":"array","items":{"type":"string","pattern":"\\S"},"uniqueItems":true},"categories":{"type":"array","items":{"type":"string","pattern":"\\S","maxLength":256},"uniqueItems":true}},"$defs":{"engine":{"type":"object","additionalProperties":false,"required":["harness","model","effort"],"properties":{"harness":{"type":"string","pattern":"\\S"},"model":{"type":["string","null"]},"effort":{"type":["string","null"]}},"enum":[{"harness":"codex","model":null,"effort":null},{"harness":"codex","model":"gpt-6.3-astra","effort":null},{"harness":"codex","model":"gpt-6.2-astra","effort":null},{"harness":"codex","model":"gpt-6.2-sol","effort":null},{"harness":"codex","model":"gpt-6.1-terra","effort":null},{"harness":"codex","model":"gpt-6.1-sol","effort":null},{"harness":"codex","model":"gpt-6-astra","effort":null},{"harness":"codex","model":"gpt-6-sol","effort":null},{"harness":"codex","model":"gpt-6-luna","effort":null},{"harness":"codex","model":"gpt-5.6-luna","effort":null},{"harness":"codex","model":"gpt-6.3-astra","effort":"HIGH"}]}}}
+
+allCategories:
+- "Board layout"
+- "aaa"
+- "caching"
+- "prompt"
+- "prompts"
+- "test"
+- "test2"
+- "test3"
+- "test4"
+- "workflow"
+
+id: "CA-261221-253G45"
+title: "Better create icon"
+description: |-
+  I'd like a better create icon, the current one seems a bit lackluster. It is the most importnat feature aside form new investigation on the page likely so maybe they should be a seperate color form all others.
+
+
+  Also this is the first microimplementation, maybe that makes it very interesting to see that it goes through fine?
+type: "MICRO_IMPLEMENTATION"
+releaseCandidate: null
+branchName: "canai/CA-261221-253G45"
+priority: "MEDIUM"
+designEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "HIGH"
+implementationEngine:
+  harness: "codex"
+  model: "gpt-6.3-astra"
+  effort: "HIGH"
+categories: []
+testableGoals: []
+attachments: []
+status: null
+ticketSubState: null
+createdAgo: null
+lastEditedAgo: null
+
