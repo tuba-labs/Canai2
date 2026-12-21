@@ -1,0 +1,1 @@
+tickets and investigations should be sorted by last action taken inb oard and new investigations should not be saved until a message has been sent.
