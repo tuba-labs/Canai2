@@ -161,6 +161,29 @@ function enhanceMcp(form) {
 const mcpForm = document.getElementById("mcp-form");
 if (mcpForm) enhanceMcp(mcpForm);
 
+function enhanceAppearance(form) {
+  const {background, themeBackground, tabImage, removeImage} = form.elements;
+  const preview = form.querySelector("#tab-preview");
+  const saved = preview.src;
+  let upload;
+  background.addEventListener("input", () => { themeBackground.checked = false; });
+  tabImage.addEventListener("change", () => {
+    if (upload) URL.revokeObjectURL(upload);
+    const file = tabImage.files[0];
+    if (removeImage && file) removeImage.checked = false;
+    upload = file && file.size <= 2 * 1024 * 1024 && ["image/png", "image/jpeg"].includes(file.type)
+      ? URL.createObjectURL(file) : null;
+    preview.src = upload || (removeImage?.checked ? preview.dataset.default : saved);
+  });
+  removeImage?.addEventListener("change", () => {
+    if (removeImage.checked) tabImage.value = "";
+    preview.src = removeImage.checked ? preview.dataset.default : saved;
+  });
+}
+
+const appearance = document.querySelector("#appearance form");
+if (appearance) enhanceAppearance(appearance);
+
 const yoloEnabled = document.getElementById("yolo-enabled");
 if (yoloEnabled) {
   const planning = document.getElementById("yolo-planning");
