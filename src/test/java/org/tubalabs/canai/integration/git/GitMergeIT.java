@@ -140,15 +140,24 @@ class GitMergeIT {
     assertThat(unmerged).isNotEmpty();
     tickets.verifyImplementation(board, conflict);
     assertThat(git(workspace, "ls-files", "-u")).isEqualTo(unmerged);
-    git(workspace, "update-ref", "MERGE_HEAD", ticket.head());
+    final Path mergeHead = workspace.resolve(".git/MERGE_HEAD");
+    final String original = Files.readString(mergeHead);
+    Files.writeString(mergeHead, ticket.head() + "\n");
+    assertThatThrownBy(() -> tickets.verifyImplementation(board, conflict))
+        .isInstanceOfSatisfying(GitOperationException.class, error -> {
+          assertThat(error.failure()).isEqualTo(GitFailure.REWORK_PENDING);
+          assertThat(error.expectedRevision()).contains(target);
+          assertThat(error.observedRevision()).contains(ticket.head());
+        });
+    assertThat(git(workspace, "rev-parse", "MERGE_HEAD")).isEqualTo(ticket.head());
+    Files.writeString(mergeHead, target + "\n" + ticket.head() + "\n");
     assertThatThrownBy(() -> tickets.verifyImplementation(board, conflict))
         .isInstanceOf(GitCheckoutException.class);
-    assertThat(git(workspace, "rev-parse", "MERGE_HEAD")).isEqualTo(ticket.head());
-    git(workspace, "update-ref", "-d", "MERGE_HEAD");
+    Files.delete(mergeHead);
     assertThatThrownBy(() -> tickets.verifyImplementation(board, conflict))
         .isInstanceOfSatisfying(GitOperationException.class,
             error -> assertThat(error.failure()).isEqualTo(GitFailure.REWORK_MISSING));
-    git(workspace, "update-ref", "MERGE_HEAD", target);
+    Files.writeString(mergeHead, original);
     assertThat(git(workspace, "ls-files", "-u")).isEqualTo(unmerged);
     Files.writeString(workspace.resolve("feature.txt"), "combined\n");
     tickets.verifyImplementation(board, conflict);

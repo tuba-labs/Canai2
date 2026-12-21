@@ -3,6 +3,9 @@ package org.tubalabs.canai.integration.git;
 import static org.tubalabs.canai.integration.git.GitTicketCli.ref;
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Optional;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
@@ -28,6 +31,7 @@ record GitPreparedCheckout(Path board, Checkout checkout) {
   }
 
   void verifyMerge(Optional<String> pending) {
+    verifyMergeHead(pending);
     if (pending.isPresent() && !pending.equals(checkout.reworkTarget())) {
       throw GitFailure.REWORK_PENDING.mismatch(checkout.reworkTarget().orElse(null),
           pending.orElseThrow());
@@ -35,6 +39,24 @@ record GitPreparedCheckout(Path board, Checkout checkout) {
     if (pending.isEmpty()) {
       checkout.reworkTarget().ifPresent(target ->
           requireAncestor(target, GitFailure.REWORK_MISSING));
+    }
+  }
+
+  // A revision lookup alone can resolve just the first parent of a multi-head merge.
+  private void verifyMergeHead(Optional<String> pending) {
+    final Path file = checkout.directory().resolve(".git/MERGE_HEAD");
+    if (pending.isEmpty() && Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+      return;
+    }
+    final String target = pending.orElseThrow(GitFailure.REWORK_PENDING::failure);
+    try {
+      if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+          || Files.size(file) > target.length() + 2
+          || !target.equals(Files.readString(file).strip())) {
+        throw GitFailure.REWORK_PENDING.failure();
+      }
+    } catch (final IOException e) {
+      throw GitFailure.REWORK_PENDING.causedBy(e);
     }
   }
 

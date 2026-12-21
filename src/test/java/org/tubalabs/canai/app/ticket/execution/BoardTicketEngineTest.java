@@ -413,8 +413,10 @@ class BoardTicketEngineTest {
     }
     final Optional<String> pending = type == PromptType.IMPLEMENTATION_RESUME
         ? Optional.of(HEAD) : Optional.empty();
-    doThrow(GitFailure.IMPLEMENTATION_HEAD_CHANGED.mismatch(BASE, SOURCE)).doNothing()
-        .when(git).verifyImplementation(any(), any());
+    final GitFailure problem = pending.isPresent() ? GitFailure.REWORK_PENDING
+        : GitFailure.IMPLEMENTATION_HEAD_CHANGED;
+    doThrow(problem.mismatch(pending.orElse(BASE), SOURCE)).doNothing().when(git)
+        .verifyImplementation(any(), any());
     run(next(""));
     launch.verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
     launch.verify(git).verifyImplementation(eq(boards.sourceCheckoutDirectory(board)),
@@ -424,10 +426,10 @@ class BoardTicketEngineTest {
     launch.verify(harness, never()).start(any());
     final TicketDiagnosticDbo failure = diagnostic(store, id);
     assertThat(failure.origin()).isEqualTo(TicketDiagnosticDbo.Origin.CHECKOUT);
-    assertThat(failure.code()).isEqualTo("IMPLEMENTATION_HEAD_CHANGED");
-    assertThat(failure.expectedRevision()).contains(BASE);
+    assertThat(failure.code()).isEqualTo(problem.name());
+    assertThat(failure.sourceRevision()).contains(BASE);
+    assertThat(failure.expectedRevision()).contains(pending.orElse(BASE));
     assertThat(failure.observedRevision()).contains(SOURCE);
-    assertThat(failure.targetRevision()).isEqualTo(pending);
     assertThat(store.prompts().find(id, failure.id()).orElseThrow().type()).isEqualTo(type);
     store.retryExecution(id, store.metadata(id).version(), failure.id());
     run(next(""));
@@ -1862,6 +1864,7 @@ class BoardTicketEngineTest {
     verify(harness).start(any());
     verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
     verify(git).verifyImplementation(any(), any());
+    verify(git).pending(any());
     verify(merges).publish(any(), any(), any(), eq(HEAD));
     verify(merges).confirm(any(), any(), any(), eq(HEAD));
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
@@ -2988,6 +2991,7 @@ class BoardTicketEngineTest {
         verify(harness, times(2)).start(any());
         verify(hooks).run(any(), eq(TicketHook.BEGIN_IMPLEMENTATION), anyLong(), any(), any());
         verify(git).verifyImplementation(any(), any());
+        verify(git, never()).pending(any());
         verify(run, never()).cancel();
       } finally {
         resumed.stop();

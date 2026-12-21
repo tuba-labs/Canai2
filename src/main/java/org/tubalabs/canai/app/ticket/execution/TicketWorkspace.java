@@ -43,13 +43,22 @@ class TicketWorkspace {
       Checkout checkout, long entry, PromptType type, PromptWork context) throws IOException {
     final Invocation invocation = new Invocation(type, context,
         ticket.suggestedImplementationEngine(), checkout.directory(), () -> {
+          final Checkout prepared = preparedCheckout(checkout, type);
           hooks.run(execution, TicketHook.BEGIN_IMPLEMENTATION, entry, checkout.directory(),
               context);
           TicketExecution.checkInterrupted();
-          git.verifyImplementation(board, checkout);
+          git.verifyImplementation(board, prepared);
           TicketExecution.checkInterrupted();
         });
     return attempts.obtain(execution, ticket, invocation);
+  }
+
+  private Checkout preparedCheckout(Checkout checkout, PromptType type) {
+    if (type == PromptType.IMPLEMENTATION || checkout.reworkTarget().isPresent()) {
+      return checkout;
+    }
+    // An interrupted refresh_testing can leave a pinned merge without a failed merge exchange.
+    return checkout.toBuilder().reworkTarget(git.pending(checkout.directory())).build();
   }
 
   Optional<Checkout> open(TicketExecution execution, Path board, TicketDbo ticket, Source source,
@@ -77,10 +86,6 @@ class TicketWorkspace {
                   .isPresent()).orElseThrow(GitFailure.REWORK_INPUT_CHANGED::failure);
           return Optional.of(git.rework(board, checkout, previous, source.commit()));
         }
-      }
-      // A previous refresh_testing can leave a pinned merge without a failed merge exchange.
-      if (!design && !starting) {
-        return Optional.of(checkout.toBuilder().reworkTarget(git.pending(directory)).build());
       }
       return Optional.of(checkout);
     } catch (final GitCheckoutException e) {
