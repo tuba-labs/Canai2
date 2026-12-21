@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -355,13 +354,16 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     return board.readAt(id, board::metadata);
   }
 
-  /** The private location is authoritative even when a submitted form omits its ticket type. */
+  /** Protect both displayed and live private records without waiting on a Git checkpoint. */
   public boolean isYolo(TicketId id) {
-    try {
-      return board.readAt(id, path -> path.startsWith(board.files().privateTickets()));
-    } catch (final NoSuchElementException missing) {
-      return false;
+    final Path directory = board.files().privateTickets().resolve(id.value());
+    final PublishedTickets published = board.view == null ? board.cache.view() : board.view;
+    final CachedTicket ticket = published.get(id);
+    if (ticket != null && directory.equals(ticket.directory())) {
+      return true;
     }
+    return board.view == null && board.problems.read(directory,
+        () -> board.files().occupied(directory));
   }
 
   public String description(TicketId id) {
