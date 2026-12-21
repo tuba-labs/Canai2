@@ -7,6 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.HexFormat;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -28,8 +29,13 @@ public final class YoloAccess {
   }
 
   public boolean allowed(HttpServletRequest request, BoardBaseDbo board) {
+    return authorization(request, board).getAsBoolean();
+  }
+
+  /** Capture the verified transport identity, never the servlet request or a cached grant. */
+  public BooleanSupplier authorization(HttpServletRequest request, BoardBaseDbo board) {
     if (LocalRequest.direct(request)) {
-      return true;
+      return () -> true;
     }
     final String origin = request.getHeader("Origin");
     final Object certificates = request.getAttribute("jakarta.servlet.request.X509Certificate");
@@ -37,10 +43,14 @@ public final class YoloAccess {
         || origin != null && !origin.equals("https://" + request.getHeader("Host"))
         || !(certificates instanceof X509Certificate[] chain) || chain.length == 0
         || chain[0] == null) {
-      return false;
+      return () -> false;
     }
+    final X509Certificate peer = chain[0];
+    return () -> granted(board, peer);
+  }
+
+  private boolean granted(BoardBaseDbo board, X509Certificate peer) {
     try {
-      final X509Certificate peer = chain[0];
       peer.checkValidity();
       final byte[] digest = MessageDigest.getInstance("SHA-256").digest(peer.getEncoded());
       return settings.yoloOperator(board, HexFormat.of().formatHex(digest));

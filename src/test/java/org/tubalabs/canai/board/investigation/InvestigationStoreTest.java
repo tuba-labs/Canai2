@@ -30,6 +30,21 @@ class InvestigationStoreTest {
   }
 
   @Test
+  void legacyRecordsStayReadOnlyEvenWhenYoloIsAvailable() throws IOException {
+    final InvestigationDbo existing = investigation("Legacy", 1);
+    final Path file = files.home(existing.id()).resolve("investigation.yml");
+    files.writeText(file, files.text(file).replace("yolo: false\n", ""));
+    assertThat(files.text(file)).doesNotContain("yolo");
+    final Conversation chat = store.read(existing.id());
+    assertThat(chat.header().yolo()).isFalse();
+    assertThatThrownBy(() -> store.begin(chat, Kind.EXECUTE, "Run", List.of(), Optional.empty()))
+        .isInstanceOf(InvestigationConflict.class);
+    assertThatThrownBy(() -> store.save(existing.toBuilder().yolo(true).build()))
+        .isInstanceOf(InvestigationConflict.class);
+    assertThat(store.read(existing.id()).header()).isEqualTo(existing);
+  }
+
+  @Test
   void expiresUnchangedInvestigationSummaries() throws IOException {
     final InvestigationDbo item = investigation("Original", 1);
     store.list(10, Instant.EPOCH);

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -36,7 +37,9 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
+import org.tubalabs.canai.app.investigation.InvestigationRoom.Decision;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.YoloSettingsDbo;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
@@ -61,6 +64,7 @@ class InvestigationController {
   private final BoardBaseService boards;
   private final StartupChecks startup;
   private final InvestigationManager investigations;
+  private final InvestigationAccess access;
   private final InvestigationStream stream;
   private final LegacyStreams legacy = new LegacyStreams();
   private final BoardSettingsManager settings;
@@ -88,9 +92,11 @@ class InvestigationController {
 
   @GetMapping("/archive")
   ModelAndView archive(@ModelAttribute("board") BoardBaseDbo board) throws IOException {
+    final boolean authorized = access.allowed(board);
     return new ModelAndView("board/investigation-archive")
         .addObject("archive", investigations.list(board).stream()
-            .filter(entry -> entry.item().archived()).toList());
+            .filter(entry -> entry.item().archived() && (authorized || !entry.item().yolo()))
+            .toList());
   }
 
   @PostMapping("/archive")
@@ -117,7 +123,7 @@ class InvestigationController {
     int failed = 0;
     for (final InvestigationSelection check : InvestigationSelection.parse(selected)) {
       try {
-        final InvestigationRoom room = investigations.room(board, check.id());
+        final InvestigationRoom room = access.room(board, check.id());
         if (action == SelectionAction.TRASH) {
           room.trash(check.revision());
           trashed.add(check.id());
@@ -151,14 +157,16 @@ class InvestigationController {
   @GetMapping("/{key}")
   ModelAndView chat(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam(defaultValue = "false") boolean draft, HttpSession session) throws IOException {
-    final boolean unsaved = draft && !investigations.exists(board, key);
+    final boolean unsaved = draft && !access.exists(board, key);
     final Conversation chat = unsaved ? new Conversation(InvestigationDbo.draft(key), List.of())
-        : investigations.room(board, key).read();
+        : access.room(board, key).read();
     final BoardSettingsDbo defaults = ticketDefaults(board);
+    final YoloSettingsDbo policy = yoloPolicy(board);
     return new ModelAndView("board/investigation")
+        .addObject("yolo", policy)
         .addObject("draft", unsaved)
         .addObject("chat", chat.header())
-        .addObject("categories", categories(board))
+        .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
         .addObject("answerCount", chat.turns().stream()
             .filter(turn -> !turn.answer().isEmpty()).count())
         .addObject("ticketDefaults", defaults)
@@ -166,6 +174,17 @@ class InvestigationController {
         .addObject("proposalPriority", InvestigationPromotion.PRIORITY)
         .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)
         .addObject("ticketToken", FormToken.forSession(session));
+  }
+
+  private YoloSettingsDbo yoloPolicy(BoardBaseDbo board) {
+    if (access.allowed(board)) {
+      try {
+        return settings.yolo(board);
+      } catch (final IOException unavailable) {
+        log.warn("YOLO settings unavailable for board {}", board.id());
+      }
+    }
+    return new YoloSettingsDbo(board.gitPath(), false, true);
   }
 
   private List<String> categories(BoardBaseDbo board) {
@@ -194,7 +213,7 @@ class InvestigationController {
   @GetMapping(value = "/{key}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
   SseEmitter events(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       HttpServletRequest request) throws IOException, InterruptedException {
-    return stream.open(board, investigations.room(board, key), legacy.forRequest(request));
+    return stream.open(access.feed(board, key), legacy.forRequest(request));
   }
 
   @PostMapping("/{key}/messages")
@@ -203,6 +222,8 @@ class InvestigationController {
       @RequestParam String revision, @RequestParam(defaultValue = "CHAT") Kind kind,
       @RequestParam Optional<InterviewStep> interview,
       @RequestParam(defaultValue = "") String text,
+      @RequestParam(defaultValue = "false") boolean yolo,
+      @RequestParam(required = false) Boolean planning,
       @RequestParam(required = false) List<String> categories,
       @RequestParam(required = false) String model, @RequestParam(required = false) String effort,
       @RequestParam(required = false) List<MultipartFile> attachments,
@@ -216,40 +237,60 @@ class InvestigationController {
             .orElseThrow(() -> new IllegalArgumentException(
                 "Choose an investigation engine in settings."))
             .select(model, effort));
+    if (yolo) {
+      final BooleanSupplier authorized = access.require(board);
+      if (kind != Kind.CHAT || interview.isPresent() || planning == null) {
+        throw new IllegalArgumentException("Send a message with the current YOLO plan setting.");
+      }
+      final InvestigationRoom room = "new".equals(revision)
+          ? investigations.room(board, key, true) : access.room(board, key);
+      room.administer(revision, planning, text,
+          TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, authorized);
+      return;
+    }
     final Optional<List<String>> expertise = categories == null || kind != Kind.CHAT
         ? Optional.empty() : Optional.of(categories.isEmpty() ? List.of()
             : InvestigationMessage.existingCategories(memories.forBoard(board), categories));
-    investigations.room(board, key).send(revision, new InvestigationMessage(kind, text,
+    access.room(board, key).send(revision, new InvestigationMessage(kind, text,
         TicketRegistrationChildren.uploads(attachments, attachmentIds), selected, expertise,
         interview));
+  }
+
+  @PostMapping("/{key}/review")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void review(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam String revision, @RequestParam String digest, @RequestParam Decision decision,
+      @RequestParam(defaultValue = "") String feedback) throws IOException {
+    final BooleanSupplier authorized = access.require(board);
+    access.room(board, key).review(revision, digest, decision, feedback, authorized);
   }
 
   @PostMapping("/{key}/draft")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void draft(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
-    investigations.room(board, key).draft(revision);
+    access.room(board, key).draft(revision);
   }
 
   @PostMapping("/{key}/compact")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void compact(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
-    investigations.room(board, key).compact(revision);
+    access.room(board, key).compact(revision);
   }
 
   @PostMapping("/{key}/retry")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void retry(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
-    investigations.room(board, key).retry(revision);
+    access.room(board, key).retry(revision);
   }
 
   @PostMapping("/{key}/stop")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void stop(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
-    investigations.room(board, key).stop(revision);
+    access.room(board, key).stop(revision);
   }
 
   @PostMapping("/{key}/update")
@@ -257,21 +298,21 @@ class InvestigationController {
   void update(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam String title, @RequestParam boolean archived)
       throws IOException {
-    investigations.room(board, key).change(revision, title, archived);
+    access.room(board, key).change(revision, title, archived);
   }
 
   @PostMapping("/{key}/trash")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void trash(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision) throws IOException {
-    investigations.room(board, key).trash(revision);
+    access.room(board, key).trash(revision);
   }
 
   @PostMapping("/{key}/promote")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void promote(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestBody Review review, Principal principal) throws IOException {
-    investigations.room(board, key).promote(review.revision(), review.turn(), review.selected(),
+    access.room(board, key).promote(review.revision(), review.turn(), review.selected(),
         principal == null ? "System" : principal.getName());
   }
 
@@ -283,7 +324,7 @@ class InvestigationController {
   ResponseEntity<?> download(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @PathVariable UUID file, @RequestParam(defaultValue = "false") boolean inline)
       throws IOException {
-    final InvestigationRoom room = investigations.room(board, key);
+    final InvestigationRoom room = access.room(board, key);
     return InvestigationDownloads.download(room, room.read().file(file), inline);
   }
 
