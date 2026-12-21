@@ -55,6 +55,8 @@
           <div class="notification-destination">
             <div>
               <span th:text="|${dest.provider} · ${dest.enabled ? 'Enabled' : 'Disabled'}|"></span>
+              <span th:if="${view.sharedMatrixBoard.present}"
+                    th:text="|Shared from ${view.sharedMatrixBoard.get()}|"></span>
               <th:block th:if="${view.botConnection.present}">
                 <a th:each="bot : ${bots}" th:if="${view.botConnection.get() == bot.id}"
                    th:href="|${path}/bots?edit=${bot.id}|" th:text="${bot.name}"></a>
@@ -78,7 +80,8 @@
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
         <input type="hidden" name="destination" th:value="${item.id}">
         <input type="hidden" name="revision" th:if="${selected != null}" th:value="${selected.revision}">
-        <section class="settings-group" aria-labelledby="destination-editor">
+        <section class="settings-group" aria-labelledby="destination-editor"
+                 th:with="shared=${selected != null and selected.sharedMatrixBoard.present}">
           <h2 id="destination-editor" tabindex="-1"
               th:text="${selected == null ? 'New destination'
                   : (selected.inherited ? 'Override app default' : 'Edit destination')}"></h2>
@@ -96,7 +99,16 @@
               <p data-search-description class="settings-note" id="name-help">Use a unique name without private addresses or tokens.</p>
             </div>
           </div>
-          <div class="settings-row">
+          <div class="settings-row" th:if="${shared}">
+            <span class="settings-label">Matrix sender</span>
+            <div class="settings-control">
+              <input type="hidden" id="provider" name="provider" value="Matrix" data-saved="Matrix">
+              <span th:text="|Shared from ${selected.sharedMatrixBoard.get()}|"></span>
+              <p class="settings-note">The server administrator sets the sender and room.
+                Changes to notifications here apply only to this destination.</p>
+            </div>
+          </div>
+          <div class="settings-row" th:unless="${shared}">
             <label class="settings-label" for="provider">Provider</label>
             <div class="settings-control">
               <select id="provider" name="provider" required aria-describedby="provider-help"
@@ -120,7 +132,7 @@
               </div>
             </div>
           </div>
-          <div data-for="Matrix" hidden>
+          <div data-for="Matrix" th:unless="${shared}" hidden>
             <div class="settings-row" th:if="${board != null}">
               <label class="settings-label" for="matrix-session">Matrix sender</label>
               <div class="settings-control">
@@ -219,6 +231,8 @@
                 </p>
               </div>
             </div>
+          </div>
+          <div data-for="Matrix" hidden>
             <div class="settings-row">
               <span class="settings-label">Encrypted delivery</span>
               <div class="settings-control">
@@ -304,7 +318,7 @@
               </div>
             </div>
           </div>
-          <div class="settings-row" id="matrix-connect" th:if="${board != null}" hidden>
+          <div class="settings-row" id="matrix-connect" th:if="${board != null and !shared}" hidden>
             <span class="settings-label">Connection</span>
             <div class="settings-control">
               <button type="submit" class="primary-action" name="choice" value="CONNECT" disabled>Connect</button>

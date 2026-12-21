@@ -67,6 +67,7 @@ import org.tubalabs.canai.app.board.data.BoardReadiness;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.delivery.NotificationProblems;
 import org.tubalabs.canai.app.notification.settings.BotConnections;
+import org.tubalabs.canai.app.notification.settings.NotificationFixture;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.View;
 import org.tubalabs.canai.app.report.video.YouTubeSettings;
@@ -1338,6 +1339,46 @@ class BoardSettingsControllerTest {
     } finally {
       settings.remove("", id, revision);
     }
+  }
+
+  @Test
+  void sharedMatrixEditorOnlyChangesLocalPreferences(@Autowired MockMvc mvc,
+      @Autowired NotificationSettings settings) throws Exception {
+    registerBoard();
+    final String path = BOARD_SETTINGS + "/notifications";
+    final UUID id = UUID.randomUUID();
+    final UUID device = UUID.randomUUID();
+    final String edit = path + "?edit=" + id;
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("name", "Shared news")
+            .param("destination", id.toString()).param("provider", "Matrix").param("clear", "on"))
+        .andExpect(redirectedUrl(edit));
+    final UUID route = settings.target("team", id).orElseThrow().route();
+    NotificationFixture.share(runtime, "team", id, route, device, "!room:private.test");
+    final String revision = settings.target("team", id).orElseThrow().revision().toString();
+    final String form = mvc.perform(get(edit)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString();
+    assertThat(form).contains("Shared from owner", "Enable notifications", "Shared news")
+        .doesNotContain("private.test", device.toString(), "Homeserver URL", "Room ID",
+            "New sender", "Review devices");
+    mvc.perform(get(path + "/matrix/devices/" + id)).andExpect(status().isNotFound());
+    mvc.perform(submit(page, path).header("X-Canai-Form", "1")
+            .param("choice", "CONNECT").param("name", "Shared news").param("provider", "Matrix")
+            .param("destination", id.toString()).param("revision", revision)
+            .param("matrixSession", "password").param("room", "!other:test"))
+        .andExpect(status().isBadRequest()).andExpect(content().string(containsString("fixed")));
+    verifyNoInteractions(matrix);
+    mvc.perform(submit(page, path).param("choice", "SAVE").param("name", "Updated news")
+            .param("destination", id.toString()).param("revision", revision)
+            .param("provider", "Matrix").param("needsInput", "on").param("trustAllDevices", "on"))
+        .andExpect(redirectedUrl(edit));
+    final NotificationSettings.Target saved = settings.target("team", id).orElseThrow();
+    assertThat(saved.destination().enabled()).isFalse();
+    assertThat(saved.destination().events().needsInput()).isTrue();
+    assertThat(saved.access().address())
+        .isEqualTo("managed owner " + device + " !room:private.test");
+    assertThat(saved.access().trustAllDevices()).isTrue();
+    settings.remove("team", id, saved.revision());
   }
 
   @Test
