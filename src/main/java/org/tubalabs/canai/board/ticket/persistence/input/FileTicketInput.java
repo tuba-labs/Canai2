@@ -128,7 +128,7 @@ public final class FileTicketInput implements TicketInputService {
         final InputQuestion item = definitions.get(index);
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,
             item.question(), item.type(), Optional.of(String.join("\n", item.options()))
-                .filter(value -> !value.isEmpty()), Optional.empty()));
+                .filter(value -> !value.isEmpty()), Optional.empty(), Optional.empty()));
       }
       final TicketInputDbo saved = writes.create(path, round, items);
       board.workflowChanged(new TicketWorkflowChange.Interview(ticket, saved.id()));
@@ -175,7 +175,8 @@ public final class FileTicketInput implements TicketInputService {
           .filter(item -> item.id().equals(answer.questionId())).findFirst()
           .orElseThrow(FileTicketInput::conflict);
       final TicketInputQuestionDbo updated = question.toBuilder()
-          .answer(Optional.of(answer.text())).build();
+          .answer(Optional.of(answer.text()))
+          .comment(Optional.of(answer.comment()).filter(value -> !value.isBlank())).build();
       final boolean complete = items.stream().allMatch(
           item -> item.id().equals(question.id()) || item.answer().isPresent());
       final TicketInputDbo saved = current.round().toBuilder()
@@ -184,7 +185,7 @@ public final class FileTicketInput implements TicketInputService {
           item -> item.id().equals(updated.id()) ? updated : item,
           write -> attachments.stageFeedback(write, path, ticket, answer.uploads(),
               answer.userId(), board.now(), TicketAttachmentTarget.answer(question.id()),
-              answer.text()));
+              answer.text() + "\n" + answer.comment()));
     });
   }
 

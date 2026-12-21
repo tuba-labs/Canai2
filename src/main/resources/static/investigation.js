@@ -152,7 +152,7 @@ function pick(files) {
     const token = "${attachment:" + id + "}";
     const row = element("div", "", "chat-actions");
     row.append(button(file.name, () => {
-      const target = chat.interview ? interview.answer : text;
+      const target = chat.interview ? interview.attachmentField() : text;
       if (!target.isConnected || target.disabled || (chat.interview && !chat.interview.questionsHtml.length)) return;
       target.setRangeText(token, target.selectionStart, target.selectionEnd, "end");
       target.dispatchEvent(new Event("input", { bubbles: true }));
@@ -195,6 +195,7 @@ text.onkeydown = event => {
 };
 if (interview) {
   interview.answer.onpaste = text.onpaste;
+  interview.comment.onpaste = text.onpaste;
   interview.answer.onkeydown = text.onkeydown;
 }
 composer.onsubmit = async event => {

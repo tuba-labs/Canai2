@@ -785,7 +785,9 @@ h1 {
   width: 100%;
 }
 .answer-suggestions button { overflow-wrap: anywhere; white-space: normal; }
-textarea#interview-answer {
+.interview-comment summary { width: fit-content; cursor: pointer; color: var(--green); }
+.interview-comment textarea { display: block; margin-top: .35rem; font: inherit; }
+textarea#interview-answer, .interview-comment textarea {
   width: 100%;
   resize: vertical;
   color: var(--ink);
@@ -795,7 +797,9 @@ textarea#interview-answer {
   border-radius: .4rem;
 }
 #interview-answer:disabled { opacity: .55; }
-#composer #interview-answer:focus-visible { outline: 2px solid var(--focus-ring); }
+#composer #interview-answer:focus-visible, .interview-comment textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
 #no-answer { vertical-align: middle; margin: 0 .25rem 0 0; }
 #history .interview-answer li + li { margin-top: .65rem; }
 #ticket-options {

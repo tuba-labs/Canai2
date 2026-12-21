@@ -144,6 +144,7 @@ class TicketFeedbackController {
       @PathVariable("roundId") String roundId, @PathVariable("questionId") String questionId,
       @RequestParam("version") long version,
       @RequestParam(name = "answer", defaultValue = "") String answer,
+      @RequestParam(name = "comment", defaultValue = "") String comment,
       @RequestParam(name = "skip", defaultValue = "false") boolean skip,
       @RequestParam(name = "attachments", required = false) List<MultipartFile> files,
       @RequestParam(name = "attachmentIds", required = false) String[] attachmentIds,
@@ -153,7 +154,7 @@ class TicketFeedbackController {
     final String text = skip ? InputQuestion.SKIPPED : answer;
     return change(id, ticketId, "#ticket-input", "Answer saved.",
         redirect, (store, key) -> store.input().saveAnswer(key, version, TicketFields.uuid(roundId),
-            new Answer(TicketFields.uuid(questionId), text, userId(user),
+            new Answer(TicketFields.uuid(questionId), text, comment, userId(user),
                 TicketRegistrationChildren.uploads(files, attachmentIds))));
   }
 

@@ -238,8 +238,8 @@ public class TicketDocuments {
   @Bean
   public TicketDocument<TicketInputQuestionDbo> interviewQuestions() {
     return new TicketDocument<>(TicketInputQuestionDbo.class, "questions", "metadata.yml",
-        Map.of("question", "question.md", "answer", "answer.md", "optionText", "options.txt"),
-        Set.of("answer", "optionText"));
+        Map.of("question", "question.md", "answer", "answer.md", "optionText", "options.txt",
+            "comment", "comment.md"), Set.of("answer", "optionText", "comment"));
   }
 
   @Bean

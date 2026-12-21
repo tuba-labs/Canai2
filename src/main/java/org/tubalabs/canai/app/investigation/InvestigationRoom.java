@@ -117,11 +117,11 @@ public final class InvestigationRoom {
         List.of(), Optional.empty(), Optional.empty()));
   }
 
-  public synchronized void answer(String revision, List<String> answers,
+  public synchronized void answer(String revision, List<String> answers, List<String> comments,
       List<TicketAttachmentUpload> uploads, Optional<List<String>> categories) throws IOException {
     final RequirementsInterview interview = check(revision).interview()
         .orElseThrow(() -> new InvestigationConflict("This interview has ended."));
-    send(revision, new InvestigationMessage(Kind.CHAT, interview.reply(answers), uploads,
+    send(revision, new InvestigationMessage(Kind.CHAT, interview.reply(answers, comments), uploads,
         Optional.empty(), categories, Optional.of(InterviewStep.REPLY)));
   }
 

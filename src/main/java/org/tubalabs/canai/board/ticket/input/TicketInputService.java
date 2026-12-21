@@ -67,7 +67,13 @@ public interface TicketInputService {
   /** Saves or edits one answer until the round resumes. The last answer queues the step. */
   TicketInputDbo saveAnswer(TicketId ticket, long version, UUID round, Answer answer);
 
-  record Answer(UUID questionId, String text, String userId, List<TicketAttachmentUpload> uploads) {
+  record Answer(UUID questionId, String text, String comment, String userId,
+                List<TicketAttachmentUpload> uploads) {
+    public Answer(UUID questionId, String text, String userId,
+        List<TicketAttachmentUpload> uploads) {
+      this(questionId, text, "", userId, uploads);
+    }
+
     public Answer {
       uploads = List.copyOf(uploads);
     }

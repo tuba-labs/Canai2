@@ -25,8 +25,11 @@ public final class ClassificationContext {
           .ifPresent(text -> scope.put("designDocument", text));
       final ArrayNode interview = PromptYaml.NODES.arrayNode();
       store.input().history(id).forEach(round -> store.inputQuestions().list(id, round.id())
-          .forEach(item -> item.answer().ifPresent(answer -> interview.addObject()
-              .put("question", item.question()).put("answer", answer))));
+          .forEach(item -> item.answer().ifPresent(answer -> {
+            final ObjectNode row = interview.addObject().put("question", item.question())
+                .put("answer", answer);
+            item.comment().ifPresent(comment -> row.put("comment", comment));
+          })));
       if (!interview.isEmpty()) {
         scope.set("interview", interview);
       }

@@ -178,6 +178,13 @@
             key=${editorTicket.id.value},roundId=${round.header.id},questionId=${question.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${round.header.ticketVersion}">
+      <details class="interview-comment" th:open="${question.comment.isPresent()}">
+        <summary>Comment (optional)</summary>
+        <textarea name="comment" rows="2" aria-label="Comment"
+                  th:attr="aria-describedby=|question-text-${question.id}|"
+                  placeholder="Add context for this question">
+[[${question.comment.orElse('')}]]</textarea>
+      </details>
       <div class="ticket-feedback-form-field"
            th:with="skipped=${question.type.name() != 'TEXT' && question.answer.orElse('') == 'Use your best judgement.'}">
         <label th:for="|answer-${question.id}|">Answer</label>
@@ -395,6 +402,10 @@
         <th:block th:if="${question.answer.isPresent()}">
           <p class="settings-note">Saved answer</p>
           <div th:replace="~{fragments/markdown :: viewer(${question.answer.orElse('')})}"></div>
+          <th:block th:if="${question.comment.isPresent()}">
+            <p class="settings-note">Comment</p>
+            <div th:replace="~{fragments/markdown :: viewer(${question.comment.orElse('')})}"></div>
+          </th:block>
         </th:block>
         <p class="settings-note" th:unless="${question.answer.isPresent()}">No answer saved.</p>
         <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.answerFiles(question.id)})}"></ul>
