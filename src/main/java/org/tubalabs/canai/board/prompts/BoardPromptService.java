@@ -133,13 +133,15 @@ public final class BoardPromptService implements PromptGeneratorService {
     if (type == PromptType.ADVICE || input instanceof PromptInput.Advice) {
       throw new IllegalArgumentException("Advice requires a specific blocker and message.");
     }
-    if (kind == ReplyKind.DREAMING && input instanceof PromptInput.Dream dream) {
+    if (input instanceof PromptInput.Dream dream
+        && (kind == ReplyKind.DREAMING || kind == ReplyKind.DREAM_UPDATE && !dream.discovery())) {
       return assemble(template, Map.of("dreamEvidence", dream.evidence(),
           "maxFactCharacters", Integer.toString(settings.get().factLimit())),
           dream.discovery() ? contracts.discovery()
               : contracts.forRequest(kind, List.of(), List.of()));
     }
-    if (kind == ReplyKind.DREAMING || input instanceof PromptInput.Dream) {
+    if (kind == ReplyKind.DREAMING || kind == ReplyKind.DREAM_UPDATE
+        || input instanceof PromptInput.Dream) {
       throw new IllegalArgumentException("Dreaming requires a maintenance scope.");
     }
     if (kind == ReplyKind.FACT && input instanceof PromptInput.Fact fact) {

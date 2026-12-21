@@ -47,6 +47,9 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
               + " against a single-use local human approval before making changes."));
     }
     switch (type) {
+      case DREAM_UPDATE -> rows.add(new Permission("Product knowledge", "Direct update", CANAI,
+          "Choosing Update knowledge authorizes Canai to save the generated wording for"
+              + " the reviewed entry if its revision still matches."));
       case ADVICE -> rows.add(new Permission("Decisions", "Advice only", CANAI,
           "Only people can change requirements, submit decisions, approve tests or resume work."));
       case REPAIR -> rows.add(new Permission("Repair", "Canai validates and applies the repair",

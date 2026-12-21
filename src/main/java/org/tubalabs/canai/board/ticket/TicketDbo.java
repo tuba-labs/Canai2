@@ -31,12 +31,14 @@ public record TicketDbo(
     TicketType type,
     Optional<ReleaseCandidate> releaseCandidate,
     Optional<Maintenance> maintenance,
-    Optional<CardColor> color) {
+    Optional<CardColor> color,
+    Optional<TicketSubtype> subtype) {
 
   public TicketDbo {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
     aiTests = type == TicketType.IMPLEMENTATION && aiTests;
+    subtype = Objects.requireNonNullElse(subtype, Optional.empty());
     color = Objects.requireNonNullElse(color, Optional.empty());
     maintenance = Objects.requireNonNullElse(maintenance, Optional.empty());
     releaseCandidate = Objects.requireNonNullElse(releaseCandidate, Optional.empty());
@@ -54,13 +56,13 @@ public record TicketDbo(
     this(id, version, title, text, priority, status, ticketSubState, suggestedDesignEngine,
         suggestedImplementationEngine, ready, false, false, created, completed, responseVersion,
         branchName, TicketType.IMPLEMENTATION, Optional.empty(), Optional.empty(),
-        Optional.empty());
+        Optional.empty(), Optional.empty());
   }
 
   public TicketMetadata metadata() {
     return new TicketMetadata(id, version, title, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,
         created,
-        completed, responseVersion, branchName, type, releaseCandidate, maintenance, color);
+        completed, responseVersion, branchName, type, releaseCandidate, maintenance, color, subtype);
   }
 }

@@ -22,6 +22,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition dreamUpdatePrompt() {
+    return new PromptDefinition(PromptType.DREAM_UPDATE, ReplyKind.DREAM_UPDATE);
+  }
+
+  @Bean
   PromptDefinition dreamingPrompt() {
     return new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING);
   }

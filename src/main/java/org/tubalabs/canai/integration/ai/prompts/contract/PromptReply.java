@@ -12,6 +12,9 @@ import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 
 /** A validated operation result. Suggestions are returned to the caller for review. */
 public sealed interface PromptReply {
+  record DreamUpdate(String summary, String content) implements PromptReply {
+  }
+
   record Dream(String examined, List<UUID> checked, List<String> tickets,
                List<DreamFinding> findings) implements PromptReply {
   }

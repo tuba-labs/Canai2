@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "content"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+      "maxLength": 240
+    },
+    "content": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "examples": [
+    {
+      "summary": "Keep filters during refresh",
+      "content": "Refresh preserves the selected filters until the user clears them."
+    }
+  ]
+}
