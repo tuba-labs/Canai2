@@ -8,6 +8,23 @@ proposal: !<create>
   content: "Scheduling pauses Begin manual test on that board. Only a successful script\
     \ exit confirms its pinned testing revision. Busy and offline checks are skipped,\
     \ and failures retry at the next check."
+publication:
+  revision: ""
+  result:
+    memoryId: "3eaa87f9-8089-3b66-b308-52c894b09475.md"
+    isFact: true
+    category:
+    - "workflow"
+    memorySummary: "Keep scheduled application deployments separate from immediate\
+      \ hooks."
+    memory: "Scheduling pauses Begin manual test on that board. Only a successful\
+      \ script exit confirms its pinned testing revision. Busy and offline checks\
+      \ are skipped, and failures retry at the next check."
+    entryId: "57279b7c-29de-378f-a839-ad47fe5b0137"
+    title: "Keep scheduled application deployments separate from immediate hooks."
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-21T22:40:25.328142600Z"
 origin:
   ticketId: "CA-261221-URYAG5"
   exchange: "8ab436e4-2462-4944-979e-22d8ecf5d360"
