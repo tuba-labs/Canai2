@@ -8,7 +8,7 @@ const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
   + '#ticket-options button[value=suggest], [data-retry-message], #compact-context, '
   + '[data-rewrite-fact], [data-ask], #category-discovery button';
-const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, '
+const writes = 'form[method=post] button[type=submit], #chat-menu button, #stop, #deploy-now, '
   + '.ticket-proposals [data-register], [data-add-category]';
 const diagnostics = connectionDiagnostics("Canai availability");
 let failures = 0;

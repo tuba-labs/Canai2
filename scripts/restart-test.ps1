@@ -1,5 +1,7 @@
 param(
-    [ValidateSet('install', 'queue', 'deploy', 'stop', 'upgrade-agent')][string]$Action = 'queue',
+    [ValidateSet('install', 'queue', 'check', 'deploy', 'stop', 'upgrade-agent')][string]$Action = 'queue',
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')][string]$BoardId,
+    [string]$Owner,
     [string]$Source = '',
     [string]$Branch = 'test',
     [ValidateRange(1, 65535)][int]$Port = 8081,
@@ -8,6 +10,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Action -eq 'check') {
+    # Application requests can only use the binding saved with this installed launcher.
+    $StateDirectory = $PSScriptRoot
+    $binding = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'managed.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $Source = $binding.source
+    $Branch = $binding.branch
+    $Port = $binding.port
+}
 if (!$Source) { $Source = Split-Path -Parent $PSScriptRoot }
 $checkout = (Resolve-Path -LiteralPath $Source).ProviderPath
 if (!$StateDirectory) {
@@ -20,6 +30,8 @@ if (!$StateDirectory) {
 }
 $state = [IO.Path]::GetFullPath($StateDirectory)
 $installed = Join-Path $state 'restart-test.ps1'
+$managedFile = Join-Path $state 'managed.json'
+$managed = $null
 $receipt = Join-Path $state 'running.json'
 $pending = Join-Path $state 'pending.json'
 $retiring = Join-Path $state 'retiring.json'
@@ -41,7 +53,20 @@ function Invoke-Git {
     $result
 }
 
+function Get-OriginDigest {
+    $origin = Invoke-Git config --get remote.origin.url
+    if (!$origin) { throw 'Configure the testing checkout origin.' }
+    Get-Digest ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($origin)))
+}
+
+function Assert-Origin {
+    if ($managed -and $managed.origin -cne (Get-OriginDigest)) {
+        throw 'The testing origin changed. Review the registration and reinstall the launcher.'
+    }
+}
+
 function Update-Checkout {
+    Assert-Origin
     $null = Invoke-Git check-ref-format "refs/heads/$Branch"
     if ($Branch.StartsWith('-')) { throw 'Expected a branch name.' }
     if (Invoke-Git status --porcelain --untracked-files=no) {
@@ -170,7 +195,25 @@ function Switch-Deployment($old, $app, $proxy) {
 
 function Deploy {
     $old = Get-Managed $receipt
+    if ($Action -eq 'check' -and (!$old -or !$Owner -or $Owner -cne $old.info.instance -or
+        $old.info.board -cne $managed.board -or $old.info.branch -cne $Branch -or
+        $old.info.origin -cne $managed.origin)) {
+        throw 'Deployment request no longer belongs to the running installation.'
+    }
     $proxy = Get-Managed $proxyReceipt 'caddy'
+    # Most checks end here without attaching to either JVM or touching the working tree.
+    # Leave interrupted handovers to the normal reconciliation path below.
+    if ($Action -eq 'check' -and $proxy -and !(Test-Path -LiteralPath $pending) -and
+        !(Test-Path -LiteralPath $retiring)) {
+        Assert-Origin
+        $ref = "refs/heads/$Branch"
+        $tip = Invoke-Git ls-remote --refs --exit-code origin $ref
+        if ($tip -ceq "$($old.info.commit)`t$ref") {
+            Assert-Route $Port $old 'NORMAL'
+            Write-Host "Canai is current at $($old.info.commit)."
+            return
+        }
+    }
     $app = $null
     $preparing = $false
     try {
@@ -197,6 +240,10 @@ function Deploy {
             $proxy = Get-Managed $proxyReceipt 'caddy'
         }
         $commit = Update-Checkout
+        if ($Action -eq 'check' -and $old.info.commit -ceq $commit) {
+            Write-Host "Canai is current at $commit."
+            return
+        }
         if ($QueuedAtTicks -and $old -and $old.info.commit -ceq $commit -and
             [long]$old.info.completed -ge $QueuedAtTicks) {
             Write-Host "An overlapping deployment already started Canai at $commit."
@@ -248,12 +295,32 @@ try {
         }
         $pathArguments = "-File $(Quote-Argument $installed) -Source $(Quote-Argument $checkout)"
         $settings = "-Branch $(Quote-Argument $Branch) -Port $Port -StateDirectory $(Quote-Argument $state)"
+        if ($BoardId) {
+            $null = Invoke-Git check-ref-format "refs/heads/$Branch"
+            Write-Receipt $managedFile ([pscustomobject]@{
+                source=$checkout; branch=$Branch; port=$Port; board=$BoardId; origin=(Get-OriginDigest)
+            })
+        }
+        if (Test-Path -LiteralPath $managedFile) {
+            $settings += ' -Action deploy'
+        }
         Write-Host "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass $pathArguments $settings"
         exit 0
     }
     if (!(Test-Path -LiteralPath $installed -PathType Leaf)) {
         throw 'Run restart-test.ps1 -Action install first.'
     }
+    if ($Action -ne 'stop' -and (Test-Path -LiteralPath $managedFile)) {
+        $managed = Get-Content -LiteralPath $managedFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($Action -eq 'queue') {
+            throw 'Disable the legacy deployment hook. Use Deploy now or automatic test deployments.'
+        }
+        if (!$managed.board -or $managed.source -ne $checkout -or
+            $managed.branch -cne $Branch -or $managed.port -ne $Port) {
+            throw 'Review the managed deployment settings and reinstall before changing them.'
+        }
+    }
+    if ($Action -eq 'check' -and !$managed) { throw 'No managed testing installation.' }
     if ($Action -eq 'queue') {
         $job = Join-Path $state ("deploy-" + [guid]::NewGuid().ToString('N'))
         $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
@@ -273,6 +340,7 @@ try {
         catch [IO.IOException] {
             # An active deployment can be waiting for a long-running ticket.
             if (($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32) { throw }
+            if ($Action -eq 'check') { exit 2 }
             Start-Sleep -Seconds 1
         }
     }

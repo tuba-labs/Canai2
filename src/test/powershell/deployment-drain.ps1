@@ -81,8 +81,9 @@ function Start-Probes($round) {
         ('"' + $folder + '"'), $port, ('"' + $browser + '"')) -WindowStyle Hidden `
         -RedirectStandardOutput "$folder\probe.log" -RedirectStandardError "$folder\probe.err" -PassThru
     Wait-For 'browser' {
+        if (Test-Path -LiteralPath "$folder\probes-ready") { return $true }
         if ($monitor.HasExited) { throw "Probe failed: $(Get-Content "$folder\probe.err")" }
-        Test-Path -LiteralPath "$folder\probes-ready"
+        return $false
     }
 }
 
@@ -113,8 +114,11 @@ try {
     $proxyId = (Get-Record $proxy).id
     Assert-Serving $original
     $board = [IO.Directory]::CreateDirectory((Join-Path $env:CANAI_RUNTIME_DIR 'boards/fixture'))
-    $null = [IO.Directory]::CreateDirectory((Join-Path $board.FullName 'checkout'))
-    [IO.File]::WriteAllLines((Join-Path $board.FullName 'settings.yml'), @('id: fixture','name: Fixture','gitPath: fixture'))
+    $registration = Join-Path $board.FullName 'checkout'
+    Invoke-Git $registration init -b test
+    $origin = Invoke-Git $checkout config --get remote.origin.url
+    [IO.File]::WriteAllLines((Join-Path $board.FullName 'settings.yml'), @('id: fixture','name: Fixture',"gitPath: $origin"))
+    [IO.File]::WriteAllLines((Join-Path $registration '.canai/board-settings.yml'), @('testingBranch: test', 'deploymentBranch: main'))
     $credential = & "$env:JAVA_HOME\bin\java.exe" --add-modules jdk.attach -jar $env:CANAI_FIXTURE_JAR issue $original.id
     if ($LASTEXITCODE) { throw 'JMX issue failed.' }
     Assert-Mcp
@@ -200,12 +204,49 @@ try {
     if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
         throw 'Deployment replaced the service or interrupted the harness.'
     }
+    # Migrate the same installation after exercising the legacy hook queue.
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $launcher -Action install -BoardId fixture @options
+    if ($LASTEXITCODE) { throw 'Could not bind deployment board.' }
     Start-Probes 2
     Invoke-Launcher deploy
     Complete-Probes
     $current = Get-Record $receipt
     Assert-Serving $current
     Assert-Mcp
+
+    Invoke-Launcher queue $true
+    $before = @(Get-ChildItem (Join-Path $state 'releases')).Count
+    foreach ($attempt in 1,2) {
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $launcher -Action check -Owner $current.instance
+        if ($LASTEXITCODE) { throw 'Unchanged check failed.' }
+        Assert-Serving $current
+        if (@(Get-ChildItem (Join-Path $state 'releases')).Count -ne $before) { throw 'Rebuilt unchanged release.' }
+    }
+    Invoke-Git $publisher commit --allow-empty -m 'Manual deployment'
+    [IO.File]::WriteAllText((Join-Path $Directory 'fail-build'), 'fail')
+    Start-Probes controls
+    Complete-Probes
+    $current = Get-Record $receipt
+    Assert-Serving $current
+    Assert-Mcp
+    if ($current.commit -cne (Invoke-Git $publisher rev-parse HEAD)) { throw 'Manual deployment missed the latest commit.' }
+    $before = @(Get-ChildItem (Join-Path $state 'releases')).Count
+    Invoke-Git $publisher commit --allow-empty -m 'First scheduled ticket'
+    Invoke-Git $publisher commit --allow-empty -m 'Second scheduled ticket'
+    $latest = Invoke-Git $publisher rev-parse HEAD
+    Wait-For 'automatic deployment' { (Get-Record $receipt).commit -ceq $latest }
+    $current = Get-Record $receipt
+    Assert-Serving $current
+    Assert-Mcp
+    if (@(Get-ChildItem (Join-Path $state 'releases')).Count -ne $before + 1) { throw 'Expected one scheduled build.' }
+    $saved = (Invoke-WebRequest "$url/settings" -UseBasicParsing -TimeoutSec 30).Content
+    if ($saved -notmatch '<input[^>]*name="automaticDeployment"[^>]*checked' -or
+        $saved -notmatch '<input[^>]*name="deploymentMinutes"[^>]*value="1"') {
+        throw 'The replacement lost the deployment schedule.'
+    }
+    if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
+        throw 'Manual or scheduled replacement interrupted the harness.'
+    }
 
     foreach ($fault in 'fail-build','fail-ready','fail-activation') {
         $marker = Join-Path $Directory $fault

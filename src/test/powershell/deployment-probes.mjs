@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { once } from "node:events";
 import assert from "node:assert/strict";
+import { checkDeploymentControls } from "./deployment-controls.mjs";
 
 const [, , directory, port, browser] = process.argv;
 const base = "http://127.0.0.1:" + port;
@@ -24,7 +25,7 @@ function command(method, params) {
       if (data.id !== id) return;
       socket.removeEventListener("message", reply);
       if (data.error || data.result.exceptionDetails) reject(new Error(JSON.stringify(data)));
-      else resolve(data.result.result?.value);
+      else resolve(data.result.data ?? data.result.result?.value);
     }
     socket.addEventListener("message", reply);
     socket.send(JSON.stringify({ id, method, params }));
@@ -89,6 +90,11 @@ async function observe() {
       .catch(() => false)) {
     if (Date.now() > deadline) throw new Error(await evaluate("document.title + location.href"));
     await delay(100);
+  }
+  if (directory.endsWith("round-controls")) {
+    await checkDeploymentControls({ command, evaluate, directory });
+    writeFileSync(path("probes-ready"), "checked");
+    return;
   }
   const original = await evaluate(`(async () => {
     const { mutate } = await import("/restart.js");

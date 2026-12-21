@@ -5,7 +5,7 @@ a JDK 21 with local attach enabled. Run the launcher as the account that runs Ca
 Keep the same runtime directory and launcher state directory for each deployment.
 
 ```powershell
-.\scripts\restart-test.ps1 -Action install -Source C:\work\canai-test -Branch test -Port 8081
+.\scripts\restart-test.ps1 -Action install -Source C:\work\canai-test -Branch test -Port 8081 -BoardId canai
 ```
 
 Install copies the controller to the per-checkout directory under
@@ -14,19 +14,53 @@ x64 or ARM64 archive from the [official release](https://github.com/caddyserver/
 and checks its SHA-256 and the extracted executable. For offline installation place
 that same ZIP in the selected `-StateDirectory` first. Rerun install to update the controller.
 
-Use the printed command for the testing hook. It queues a hidden deployment and returns.
-Append `-Action deploy` for a synchronous run or `-Action stop` to drain and stop the
-managed processes. Stop once before upgrading a running single-port launcher or
+Use the board ID from `/r/{id}/`. The checkout's `remote.origin.url` must match the
+registered repository URL exactly. Use a credential-free URL with noninteractive Git access.
+Match **Board settings → General → Testing branch**. Install saves the board, checkout,
+branch, origin fingerprint and port in `managed.json`. Run the printed deployment command
+once to start or replace Canai. Keep the installed scripts and receipts together.
+Use `-Action stop` in place of `-Action deploy` to drain and stop the managed processes.
+Stop once before upgrading a running single-port launcher or
 changing the public port. An occupied public port without a matching receipt blocks launch.
 Standalone starts take the same runtime lock and need no proxy.
 
+## Migrating from a testing hook
+
+1. Disable the launcher's **Begin manual test** command under Stage hooks, including
+   any custom wrapper that launches a deployment. Let existing requests finish.
+   Keep unrelated hooks. Reinstall in the same state directory with `-BoardId` and
+   run the printed command once. Do not paste that command into a hook.
+2. Check **Manual test** on that board for the deployed commit. The managed owner
+   skips the old direct hook for this installed script. The bound launcher also
+   refuses the legacy queue action. Installations without a binding retain their queue.
+3. In **App settings → Board defaults → Scheduling**, turn on **Automatic test deployments**
+   and save. It starts off. Choose a positive whole number of minutes (default 10).
+   The first check runs one interval after enabling, changing the interval or opening
+   the replacement. Disabling prevents future checks. An admitted deployment can finish.
+
+**Deploy now** checks immediately, even with no tickets checked or the timer off.
+Both paths skip unchanged revisions. They share the launcher lock and replace the app
+once for all boards. Only an explicit operator `-Action deploy` can force a rebuild
+at the same revision. Release Candidate and agent upgrades remain separate.
+
+The toolbar distinguishes a request from an active check, failure and the deployed
+revision. The tick on a managed ticket requires its current verified testing merge to
+be an ancestor of the confirmed running revision. Evidence refreshes in the background.
+If a tick is missing, check the testing branch and local source history. If deployment
+is unavailable, check the board ID, exact origin URL, branch, installed scripts and
+running receipt. Reinstall and run the printed command after changing the binding.
+Check the newest `deploy-*.err` and `deploy-*.log` on failure. Verify the running owner
+before retrying an uncertain request. Never remove a lock or receipt to force a retry.
+
 ## Choosing what finishes before restart
 
-Choose **Board settings → Scheduling → Restart behaviour** and save the settings.
+Choose **Board settings → General → Scheduling → Restart behaviour** and save the settings.
 The launcher checks each board when preparation starts.
 
-* **Drain current work** is the default. Running workers finish. Queued tickets and
-  any subsequent workflow steps wait for the replacement.
+* **Restart as soon as safe** is the default (formerly **Drain current work**).
+  Eligible managed Codex executions continue across replacement. Interactive work,
+  application-owned changes and other local operations finish safely. Queued tickets
+  and subsequent workflow steps resume on the replacement.
 * **Drain all work** also processes the existing queue, including automatic next steps
   and Ready tickets whose prerequisites become verified during the drain. Normal
   priorities, worker limits and the app-wide pause still apply.
@@ -134,8 +168,11 @@ Keep the local execution logs private.
 
 Run with Node.js 22 or newer and Chrome or Edge installed. An archive cached in
 `target` avoids a network download. The fixture uses a disposable local Git remote,
-two live handovers, a private runtime and a fresh browser profile per round.
-An offline Codex executable holds a resource lease through both replacements and
+legacy and managed handovers, a private runtime and a fresh browser profile per round.
+After migration the browser checks both settings pages, retries a failed manual
+deployment, verifies the retained selection and enables a one-minute schedule.
+The launcher checks two unchanged requests and batches two later commits.
+An offline Codex executable holds a resource lease through all replacements and
 rollback probes. The test then checks the original process, pinned MCP scope, lease
 release, response collection by the restored owner and shutdown of the service.
 

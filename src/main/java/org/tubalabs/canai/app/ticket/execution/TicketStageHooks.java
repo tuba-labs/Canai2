@@ -46,7 +46,9 @@ class TicketStageHooks {
     final ManualHookTiming timing = new ManualHookTiming(execution, hook, stageVersion);
     try {
       final Hook configured = commands.load(execution.board()).commands().get(hook);
-      if (configured == null || !configured.enabled()) {
+      if (configured == null || !configured.enabled()
+          || hook == TicketHook.BEGIN_MANUAL_TEST
+          && commands.replaced(execution.board(), configured.command())) {
         timing.record(ManualHookDbo.Outcome.SKIPPED);
         return Outcome.SKIPPED;
       }

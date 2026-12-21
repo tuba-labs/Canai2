@@ -1,4 +1,4 @@
-import { restarting, observeRestart, mutate } from "./restart.js";
+import { restarting, observeRestart, mutate, MutationBlocked } from "./restart.js";
 import { connectionDiagnostics } from "./connection-diagnostics.js";
 import { setupTestApproval } from "./test-approval.js";
 import { setupRunningToggle } from "./board-layout.js";
@@ -26,6 +26,34 @@ const interval = 5000;
 const diagnostics = connectionDiagnostics("Board refresh");
 let lastRead = board.querySelector(".lanes") ? Date.now() : null;
 let pending;
+let deploying = false;
+
+board.addEventListener("click", async event => {
+  const button = event.target.closest("#deploy-now");
+  if (!button || deploying || button.disabled) return;
+  const status = board.querySelector("#deployment-status");
+  deploying = true;
+  cancelRead();
+  button.disabled = true;
+  status.textContent = "Requesting deployment…";
+  try {
+    const response = await mutate(button.dataset.url, {
+      method: "POST", body: new URLSearchParams({ ticketToken: "" }),
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    status.textContent = result.message;
+    button.disabled = !result.available;
+  } catch (failure) {
+    status.textContent = failure instanceof MutationBlocked ? failure.message
+      : "Request unconfirmed. Check deployment status before retrying.";
+  } finally {
+    deploying = false;
+    // Even a failed submission may have changed both the button and the server state.
+    delete board.dataset.boardRevision;
+  }
+});
 
 function readAge() {
   const seconds = Math.max(0, Math.floor((Date.now() - lastRead) / 1000));
@@ -102,7 +130,7 @@ async function updateBoard(html, current) {
     else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
   }
   refreshWhip();
-  if (["running-toggle", "toggle-investigations", "whip-toggle"].includes(focused)) {
+  if (["running-toggle", "toggle-investigations", "whip-toggle", "deploy-now"].includes(focused)) {
     document.getElementById(focused)?.focus({ preventScroll: true });
   }
   board.dataset.boardRevision = next.dataset.boardRevision || "";
@@ -110,7 +138,7 @@ async function updateBoard(html, current) {
 }
 
 async function refresh() {
-  if (pending || restarting()) {
+  if (pending || restarting() || deploying) {
     updateWarning();
     return;
   }

@@ -31,6 +31,7 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.ManualTestHookCoverage;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.TestDeployment;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
@@ -69,6 +70,7 @@ class BoardController {
   private final TicketProgress progress;
   private final DependencyGate dependencies;
   private final ManualTestHookCoverage hooks;
+  private final TestDeployment deployments;
   private final Optional<TicketWorkerActivity> activity;
   private final BoardCardCache cache;
   private final InvestigationManager investigations;
@@ -115,6 +117,8 @@ class BoardController {
       model.addAttribute("investigationError", true);
     }
     final Optional<BoardSettingsDbo> preferences = overview.settings();
+    deployments.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch))
+        .ifPresent(status -> model.addAttribute("deployment", status));
     model.addAttribute("showWhip", preferences.map(BoardSettingsDbo::showWhip).orElse(true));
     model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
         .orElse(RunningPlacement.SWIMLANE));

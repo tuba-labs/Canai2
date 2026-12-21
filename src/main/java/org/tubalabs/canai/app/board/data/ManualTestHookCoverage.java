@@ -13,6 +13,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.DeploymentLauncher;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
@@ -34,6 +35,7 @@ public class ManualTestHookCoverage {
   private final BoardSettingsManager settings;
   private final ManualTestHookSuccesses successes;
   private final GitMerges git;
+  private final DeploymentLauncher launcher;
   private final Map<String, Snapshot> published = new ConcurrentHashMap<>();
 
   @EventListener(OwnershipAcquired.class)
@@ -65,7 +67,7 @@ public class ManualTestHookCoverage {
     try {
       final Optional<String> branch = settings.loadBranches(board).testingBranch();
       final Optional<ManualTestHookSuccessDbo> latest = branch.isEmpty() ? Optional.empty()
-          : successes.latest(board, branch.orElseThrow());
+          : evidence(board, branch.orElseThrow());
       if (latest.isEmpty()) {
         published.remove(board.id());
         return;
@@ -75,6 +77,16 @@ public class ManualTestHookCoverage {
       published.remove(board.id());
       log.warn("Could not read manual test hook evidence for {}", board.id(), e);
     }
+  }
+
+  private Optional<ManualTestHookSuccessDbo> evidence(BoardBaseDbo board, String branch)
+      throws IOException {
+    // Other hooks can still succeed before deployment. Never substitute their exit status.
+    if (launcher.manages(board)) {
+      return launcher.confirmed(board, branch)
+          .map(commit -> new ManualTestHookSuccessDbo(branch, commit));
+    }
+    return successes.latest(board, branch);
   }
 
   private Snapshot check(BoardBaseDbo board, TicketGitRepoStorage view,

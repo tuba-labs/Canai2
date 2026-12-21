@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.Attributes;
@@ -34,7 +35,15 @@ import org.tubalabs.canai.CanaiApplication;
 import org.tubalabs.canai.app.agent.AgentServiceMBean;
 import org.tubalabs.canai.app.restart.DeploymentLifecycle;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
+import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketPriority;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.integration.ai.EngineChoice;
 
 @Tag("manual-integration")
 @EnabledOnOs(OS.WINDOWS)
@@ -50,6 +59,13 @@ class PowerShellDeploymentIT {
         "src/test/powershell/deployment-drain.ps1", directory.toString());
     final Path runtime = directory.resolve("runtime");
     final Path checkout = Files.createDirectories(runtime.resolve("boards/fixture/checkout"));
+    final TicketGitRepoStorage store = new TicketGitRepoStorage(checkout,
+        date -> new TicketId("CA-261220-ABC235"), Clock.systemUTC(),
+        () -> BoardSettingsDbo.builder().build());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Show deployment status",
+        "", TicketPriority.MEDIUM, false, engine, engine));
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.TEST).build());
     final InvestigationStore chats = new InvestigationStore(checkout);
     launch.environment().put("CANAI_FIXTURE_INVESTIGATION",
         chats.create("Handover").id().toString());
@@ -58,7 +74,7 @@ class PowerShellDeploymentIT {
     launch.environment().put("JAVA_HOME", System.getProperty("java.home"));
     final Process process = launch.redirectErrorStream(true).redirectOutput(log.toFile()).start();
     try {
-      final boolean exited = process.waitFor(7, TimeUnit.MINUTES);
+      final boolean exited = process.waitFor(10, TimeUnit.MINUTES);
       final String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
       assertThat(exited).as("Launcher timed out%n%s", output).isTrue();
       assertThat(process.exitValue()).as("Launcher log%n%s", output).isZero();
