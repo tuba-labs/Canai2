@@ -1,0 +1,10 @@
+ticketId: "CA-261221-Z78VRB"
+id: "2dd0e9ab-2fef-40c4-9630-826bb943bedc"
+iteration: 1
+stage: "MERGE"
+exchange: "6aa36dcf-2d45-4fa1-9187-4b904f9928de"
+interval:
+  startMs: 0
+  endMs: 5163
+  activity: "OTHER"
+  source: "UNREPORTED"

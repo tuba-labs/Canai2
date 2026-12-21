@@ -1,0 +1,20 @@
+ticketId: "CA-261221-Z78VRB"
+id: "6aa36dcf-2d45-4fa1-9187-4b904f9928de"
+successfullyCalled: true
+timestamp: "2026-12-21T01:03:13.9466058Z"
+tokenUse:
+  inputTokens: 102294
+  cachedInputTokens: 87086
+  outputTokens: 521
+sessionId: "01a2961f-530b-7310-bcc4-0c6c7875754c"
+timing:
+  elapsedMs: 29194
+  testMs: 0
+  commandMs: 1417
+  modelMs: 21469
+  resourceWaitMs: 0
+pricing:
+  inputPerMillion: "8"
+  cachedPerMillion: "0.4"
+  outputPerMillion: "40"
+  usd: "0.17733840"
