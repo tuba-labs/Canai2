@@ -38,7 +38,7 @@ final class TicketWorkEligibility {
   }
 
   static boolean hasActiveLease(Optional<TicketLeaseDbo> lease, Instant now, Instant cutoff) {
-    return lease.filter(value -> value.heartbeat().isAfter(cutoff)
+    return lease.filter(value -> value.agent().isPresent() || value.heartbeat().isAfter(cutoff)
         || value.child().filter(child -> !child.canRecover(now)).isPresent()).isPresent();
   }
 

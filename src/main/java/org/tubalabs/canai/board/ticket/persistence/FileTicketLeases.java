@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.ChildProcess;
 
 /** Lease writes use the same ticket lock as workflow edits without changing activity or version. */
@@ -49,6 +51,45 @@ public final class FileTicketLeases {
     return board.readAt(id, dir -> read(id));
   }
 
+  public List<TicketLeaseDbo> managed() {
+    return observed.values().stream().filter(lease -> lease.agent().isPresent()).toList();
+  }
+
+  public void reserve(TicketLeaseDbo lease, AgentRun run) {
+    board.at(lease.ticketId(), dir -> {
+      final TicketLeaseDbo current = requireCurrent(lease);
+      if (current.agent().isPresent() || board.metadata(dir).version() != run.version()) {
+        throw new TicketOptimisticLockingException("Ticket agent reservation changed.");
+      }
+      write(current.toBuilder().agent(Optional.of(run)).build());
+      return null;
+    });
+  }
+
+  public TicketLeaseDbo adopt(TicketLeaseDbo previous, UUID instance) {
+    return board.at(previous.ticketId(), dir -> {
+      final TicketLeaseDbo current = requireCurrent(previous);
+      if (!current.agent().equals(previous.agent()) || current.agent().isEmpty()) {
+        throw new TicketOptimisticLockingException("Agent exchange changed.");
+      }
+      final TicketLeaseDbo adopted = current.toBuilder().instance(instance).token(UUID.randomUUID())
+          .heartbeat(board.now().toInstant()).build();
+      write(adopted);
+      return adopted;
+    });
+  }
+
+  public void recorded(TicketLeaseDbo lease, UUID exchange) {
+    board.at(lease.ticketId(), dir -> {
+      final TicketLeaseDbo current = requireCurrent(lease);
+      if (current.agent().map(AgentRun::exchange).filter(exchange::equals).isEmpty()) {
+        throw new TicketOptimisticLockingException("Agent response belongs to another run.");
+      }
+      write(current.toBuilder().agent(Optional.empty()).build());
+      return null;
+    });
+  }
+
   /** Clear an abandoned lease only when no live process is using the checkout. */
   public boolean idle(TicketId id, Instant cutoff) {
     return board.at(id, dir -> {
@@ -56,7 +97,7 @@ public final class FileTicketLeases {
       if (lease.isEmpty()) {
         return true;
       }
-      if (lease.get().heartbeat().isAfter(cutoff)
+      if (lease.get().agent().isPresent() || lease.get().heartbeat().isAfter(cutoff)
           || lease.get().child().filter(ChildProcess::alive).isPresent()) {
         return false;
       }
@@ -71,13 +112,14 @@ public final class FileTicketLeases {
     try {
       return board.at(id, dir -> {
         if (board.metadata(dir).version() != expected.version()
-            || read(id).filter(lease -> lease.heartbeat().isAfter(cutoff)
+            || read(id).filter(lease -> lease.agent().isPresent()
+                || lease.heartbeat().isAfter(cutoff)
                 || lease.child().filter(child -> !child.stopIfOverdue(board.now().toInstant()))
                     .isPresent()).isPresent()) {
           return Optional.empty();
         }
         final TicketLeaseDbo claimed = new TicketLeaseDbo(id, instance, UUID.randomUUID(),
-            board.now().toInstant(), Optional.empty());
+            board.now().toInstant(), Optional.empty(), Optional.empty());
         write(claimed);
         return Optional.of(claimed);
       });
@@ -111,6 +153,7 @@ public final class FileTicketLeases {
       final Optional<TicketLeaseDbo> current =
           read(lease.ticketId()).filter(saved -> owns(saved, lease));
       if (current.isPresent()
+          && current.orElseThrow().agent().isEmpty()
           && current.orElseThrow().child().filter(ChildProcess::alive).isEmpty()) {
         Files.delete(file(lease.ticketId()));
         observed.remove(lease.ticketId());

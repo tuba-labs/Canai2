@@ -28,7 +28,11 @@ public final class BoardTools {
   private final McpUsage usage;
 
   McpStatelessSyncServer server(McpStatelessServerTransport transport, BoardBaseDbo board) {
-    final List<BoardTool> registered = tools(board).toList();
+    return server(transport, tools(board).toList(), usage::record);
+  }
+
+  static McpStatelessSyncServer server(McpStatelessServerTransport transport,
+      List<BoardTool> registered, ToolUsage usage) {
     final Set<String> names = registered.stream().map(tool -> tool.definition().name())
         .collect(Collectors.toUnmodifiableSet());
     // Keep long waits off the SDK's shared pool so acquisitions cannot starve a release.

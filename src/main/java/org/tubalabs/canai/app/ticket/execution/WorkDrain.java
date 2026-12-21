@@ -25,6 +25,11 @@ public class WorkDrain {
     harnesses.awaitCancellations();
   }
 
+  public void prepareStop() throws InterruptedException {
+    admission.prepare(false);
+    harnesses.awaitCancellations();
+  }
+
   /** Managed handover keeps the executor alive until the public route is verified. */
   public void checkpoint() throws InterruptedException {
     admission.request();

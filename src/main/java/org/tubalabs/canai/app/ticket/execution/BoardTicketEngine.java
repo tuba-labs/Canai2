@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
@@ -33,23 +34,26 @@ class BoardTicketEngine implements TicketWorkerActivity {
   private final TicketWorkers workers;
   private final RestartAdmission admission;
   private final Optional<DreamWorker> dreams;
+  private final Optional<AgentClient> service;
   private final AtomicBoolean polling = new AtomicBoolean();
   private String afterBoard = "";
 
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
       BoardTicketWorkflow workflow, RestartAdmission admission) {
-    this(startup, settings, queue, workflow, admission, Optional.empty());
+    this(startup, settings, queue, workflow, admission, Optional.empty(), Optional.empty());
   }
 
   @Autowired
   BoardTicketEngine(StartupChecks startup, BoardSettingsManager settings, BoardTicketQueue queue,
-      BoardTicketWorkflow workflow, RestartAdmission admission, Optional<DreamWorker> dreams) {
+      BoardTicketWorkflow workflow, RestartAdmission admission, Optional<DreamWorker> dreams,
+      Optional<AgentClient> service) {
+    this.service = service;
     this.dreams = dreams;
     this.startup = startup;
     this.settings = settings;
     this.queue = queue;
     this.admission = admission;
-    this.workers = new TicketWorkers(workflow, admission);
+    this.workers = new TicketWorkers(workflow, admission, service);
   }
 
   @Override
@@ -82,7 +86,9 @@ class BoardTicketEngine implements TicketWorkerActivity {
     }
     try (final Permit permit = reservation.orElseThrow()) {
       workers.renewLeases();
-      if (workers.draining() || !admission.acceptingWork()) {
+      if (workers.draining()
+          || service.isPresent() && !queue.reconcile(service.orElseThrow(), workers)
+          || !admission.acceptingWork()) {
         dreams.ifPresent(DreamWorker::yieldToTickets);
         return;
       }

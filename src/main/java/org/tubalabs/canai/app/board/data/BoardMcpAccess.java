@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.BoardLookup;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.McpEndpoint;
@@ -29,7 +29,7 @@ import org.tubalabs.canai.integration.ai.McpEndpoint;
 @RequiredArgsConstructor
 @ManagedResource(objectName = "org.tubalabs.canai:type=BoardMcp")
 public class BoardMcpAccess {
-  private final BoardBaseService boards;
+  private final BoardLookup boards;
   private final ResourceLeaseManager leases;
   private final RestartAdmission admission;
   private final ExternalMcpCredentials external = new ExternalMcpCredentials();
@@ -39,7 +39,11 @@ public class BoardMcpAccess {
 
   @EventListener
   public void listening(WebServerInitializedEvent event) {
-    port = event.getWebServer().getPort();
+    listening(event.getWebServer().getPort());
+  }
+
+  public void listening(int number) {
+    port = number;
   }
 
   public Optional<McpConnection> connect(BoardBaseDbo board, Optional<String> revision) {

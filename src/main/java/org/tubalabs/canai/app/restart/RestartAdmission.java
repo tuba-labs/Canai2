@@ -18,6 +18,7 @@ public final class RestartAdmission {
   private final Set<Permit> writes = new HashSet<>();
   private Gate gate = Gate.OPEN;
   private WorkSettingsDbo work = WorkSettingsDbo.DEFAULT;
+  private boolean detach;
   private int workers;
   private int background;
   private int reconciliations;
@@ -30,10 +31,19 @@ public final class RestartAdmission {
   }
 
   /** Wait for work already underway without making later form submissions wait for Git. */
-  public synchronized void prepare() throws InterruptedException {
+  public void prepare() throws InterruptedException {
+    prepare(true);
+  }
+
+  public synchronized boolean detaching() {
+    return detach && gate == Gate.PREPARING;
+  }
+
+  public synchronized void prepare(boolean handover) throws InterruptedException {
     if (gate != Gate.OPEN) {
       throw new IllegalStateException("Only an active instance can prepare for handover.");
     }
+    detach = handover;
     gate = Gate.PREPARING;
     final Set<Permit> pending = Set.copyOf(writes);
     while (workers > 0 || background > 0 || !operations.isEmpty()
@@ -116,8 +126,16 @@ public final class RestartAdmission {
     return Optional.of(new Permit(() -> workers--));
   }
 
+  public synchronized Optional<Permit> recovery() {
+    if (gate != Gate.OPEN) {
+      return Optional.empty();
+    }
+    workers++;
+    return Optional.of(new Permit(() -> workers--));
+  }
+
   public synchronized Permit interactive(Operation operation) {
-    if (phase() == Phase.AI || phase() == Phase.RESTARTING) {
+    if (gate == Gate.PREPARING || phase() == Phase.AI || phase() == Phase.RESTARTING) {
       throw new RestartPendingException();
     }
     operations.merge(operation, 1, Integer::sum);

@@ -44,6 +44,13 @@ public class DeploymentLifecycle {
   }
 
   @ManagedOperation
+  public synchronized void prepareStop() throws InterruptedException {
+    require(State.ACTIVE);
+    state = State.DRAINING;
+    work.prepareStop();
+  }
+
+  @ManagedOperation
   public synchronized void relinquish() throws InterruptedException, IOException {
     require(State.DRAINING);
     work.checkpoint();

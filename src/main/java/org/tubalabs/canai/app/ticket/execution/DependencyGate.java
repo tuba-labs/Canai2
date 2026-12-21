@@ -239,7 +239,7 @@ public final class DependencyGate {
       }
       final Instant cutoff = Instant.now()
           .minus(settings.recoveryTimeout(board, settings.loadScheduling()));
-      return lease.get().heartbeat().isAfter(cutoff)
+      return lease.get().agent().isPresent() || lease.get().heartbeat().isAfter(cutoff)
           || lease.get().child().filter(ChildProcess::alive).isPresent();
     }
 

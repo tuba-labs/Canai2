@@ -14,6 +14,8 @@ import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo.AgentRun;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -32,8 +34,38 @@ class TicketStepAttempts {
   private final TicketClassification classification;
   private final TicketHarnessRunner runner;
 
+  Optional<Result> recover(TicketExecution execution) throws IOException {
+    final AgentRun run = execution.lease().agent().orElseThrow();
+    final TicketDbo ticket = execution.ticket();
+    if (ticket.version() != run.version()) {
+      throw new IllegalStateException("Ticket changed during the agent invocation.");
+    }
+    final TicketPromptRequestDbo request = execution.store().prompts()
+        .find(ticket.id(), run.exchange()).orElseThrow();
+    final AttemptDiagnostics attempt = new AttemptDiagnostics(ticket.id(), run.exchange(),
+        ticket.ticketSubState().orElseThrow(), run.source(), run.target());
+    final TicketAgentTurn turn = TicketAgentTurn.managed(execution, request, attempt).orElseThrow();
+    final Optional<TicketPromptResponseDbo> saved = execution.store().promptResponses()
+        .find(ticket.id(), run.exchange());
+    if (saved.isPresent()) {
+      turn.recorded();
+      return saved.get().successfullyCalled() ? validated(execution, request, attempt,
+          () -> prompts.validateSaved(request, saved.get().message())) : Optional.empty();
+    }
+    final Access access = request.type() == PromptType.YOLO_EXECUTE ? Access.YOLO
+        : request.type().usesResourceLeases() ? Access.WORKSPACE_WRITE : Access.READ_ONLY;
+    // Attachment bypasses workspace preparation and opening a provider conversation.
+    return validated(execution, request, attempt, () -> runner.run(execution,
+        prompts.restore(request), request, access, execution.store().checkout(), attempt));
+  }
+
   Optional<Result> obtain(TicketExecution execution, TicketDbo ticket, Invocation invocation)
       throws IOException {
+    final Optional<Result> recovered = execution.recovered().filter(result ->
+        ticket.ticketSubState().filter(result.diagnostics().stage()::equals).isPresent());
+    if (recovered.isPresent()) {
+      return recovered;
+    }
     final Optional<SavedReply> previous = invocation.type().maintenance() || invocation.type().yolo()
         ? Optional.empty() : TicketStepHistory.reusableReply(execution, ticket);
     final TicketSubState stage = ticket.ticketSubState().orElseThrow();

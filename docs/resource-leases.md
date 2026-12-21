@@ -2,13 +2,16 @@
 
 In **App settings → Board defaults → Scheduling**, set **Maximum resource leases** from 1
 to 10. The default is 1. Canai stores `maxResourceLeases` in the application's
-`board-settings.yml`. The setting applies to all boards in this process. With write
+`board-settings.yml`. The setting applies to all boards in this runtime. With write
 parallelism 3 and one lease, three workers can edit code concurrently and take turns
 building. Raising the limit admits queued requests in arrival order. Lowering it lets
 current holders finish. Read-only parallelism is independent.
 
 Agents decide which commands need a lease. Canai coordinates cooperating operations within
-one instance. Other processes, scripts and independent instances can still consume resources.
+one runtime. In [managed deployments](windows-deployment.md#agent-service) the agent
+service owns the queue, including local repair builds. Replacing Canai preserves the
+holder, position, measured wait and original deadline. Independent processes and
+scripts can still consume resources.
 Waiting occupies a worker slot and counts toward the harness timeout. The running card and
 ticket details show **Waiting for resources · Position N**. Positions start at 1 across all
 boards. The display uses live state and leaves the step, history and activity time unchanged.
@@ -28,7 +31,7 @@ receive the two extra tools. External credentials and read-only runs retain the 
    Keep reasons, credentials and lease IDs out of ticket history.
 3. On launch failure or harness completion Canai revokes access, wakes pending callers and
    frees held capacity. A cancellation request starts shutdown. Capacity remains held until
-   the harness signals completion. Active runs retain MCP access during deployment drain.
+   the harness signals completion. Active runs retain MCP access during handover.
 
 ## Deadlines and Code Mode
 

@@ -23,6 +23,24 @@ class StopCanai {
         new ObjectName("org.springframework.boot:type=Admin,name=SpringApplication");
     try (final JMXConnector connection = JMXConnectorFactory.connect(new JMXServiceURL(address))) {
       final MBeanServerConnection server = connection.getMBeanServerConnection();
+      if (args.length == 2 && args[1].startsWith("agent-")) {
+        final ObjectName agent = new ObjectName("org.tubalabs.canai:type=AgentV1");
+        final long limit = System.nanoTime() + 60_000_000_000L;
+        while (!server.isRegistered(agent) && System.nanoTime() < limit) {
+          Thread.sleep(100);
+        }
+        if (!server.isRegistered(agent)) {
+          throw new IllegalStateException("Incompatible agent service.");
+        }
+        if ("agent-stop".equals(args[1])) {
+          try {
+            server.invoke(agent, "drain", null, null);
+          } catch (IOException disconnected) {
+            // Launcher checks actual process exit.
+          }
+        }
+        return;
+      }
       final ObjectName work = new ObjectName("org.tubalabs.canai:type=WorkDrain");
       if (!server.isRegistered(admin)) {
         throw new IllegalStateException("The Canai launcher shutdown control is unavailable.");

@@ -83,6 +83,10 @@ function Assert-StandbySupport($jar) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($jar)
     try {
+        $agent = 'org/tubalabs/canai/app/agent/AgentServiceMBean.class'
+        if (!$zip.GetEntry("BOOT-INF/classes/$agent") -and !$zip.GetEntry($agent)) {
+            throw 'This release cannot reconnect to managed agent runs.'
+        }
         $lifecycle = 'org/tubalabs/canai/app/restart/DeploymentLifecycle.class'
         if (!$zip.GetEntry("BOOT-INF/classes/$lifecycle") -and !$zip.GetEntry($lifecycle)) {
             throw "Cannot prewarm a release without standby support: $jar"
@@ -90,11 +94,44 @@ function Assert-StandbySupport($jar) {
     } finally { $zip.Dispose() }
 }
 
+function Invoke-AgentControl($agent, $action) {
+    & $java --add-modules jdk.attach (Join-Path $state 'StopCanai.java') ([string]$agent.Process.Id) $action | Out-Host
+    if ($LASTEXITCODE) { throw 'Agent service control failed. Check agent.log and agent-errors.log.' }
+}
+
+function Get-AgentService($release) {
+    $agent = Get-Managed $agentReceipt
+    if (!$agent) {
+        $arguments = @('--add-modules', 'jdk.attach', '-jar', (Quote-Argument $release.Jar), '--agent-service')
+        $process = Start-Process -FilePath $java -ArgumentList $arguments -WorkingDirectory $checkout `
+            -WindowStyle Hidden -RedirectStandardOutput (Join-Path $release.Directory 'agent.log') `
+            -RedirectStandardError (Join-Path $release.Directory 'agent-errors.log') -PassThru
+        try {
+            Save-Identity $agentReceipt ([pscustomobject]@{jar=$release.Jar; protocol=1}) $process
+            $agent = Get-Managed $agentReceipt
+        } finally { $process.Dispose() }
+    }
+    if ($agent.info.protocol -ne 1) { throw 'Incompatible agent. Drain with -Action upgrade-agent.' }
+    Invoke-AgentControl $agent 'agent-check'
+    $agent
+}
+
+function Stop-AgentService {
+    $agent = Get-Managed $agentReceipt
+    if ($agent) {
+        Invoke-AgentControl $agent 'agent-stop'
+        if (!$agent.Process.WaitForExit(30000)) { throw 'Agent service did not exit.' }
+    }
+    [IO.File]::Delete($agentReceipt)
+}
+
 function Start-Standby($release) {
     Assert-StandbySupport $release.Jar
+    $agent = Get-AgentService $release
     $number = New-PrivatePort
     $logs = $release.Directory
-    $arguments = @('-jar', (Quote-Argument $release.Jar), "--server.port=$number",
+    $arguments = @('--add-modules', 'jdk.attach', '-jar', (Quote-Argument $release.Jar),
+        "--server.port=$number", "--canai.agent.pid=$($agent.Process.Id)",
         '--server.address=127.0.0.1', '--server.forward-headers-strategy=none', '--canai.standby=true',
         "--canai.mcp.public-origin=http://127.0.0.1:$Port",
         '--spring.application.admin.enabled=true', '--spring.jmx.enabled=true',
@@ -104,7 +141,7 @@ function Start-Standby($release) {
         -RedirectStandardError (Join-Path $logs 'app-errors.log') -PassThru
     $app = $null
     try {
-        $info = [pscustomobject]@{jar=$release.Jar; port=$number; publicPort=$Port; commit=$release.Commit}
+        $info = [pscustomobject]@{jar=$release.Jar; port=$number; publicPort=$Port; commit=$release.Commit; agent=$agent.Process.Id}
         Save-Identity $pending $info $process
         $app = Get-Managed $pending
         $deadline = [DateTime]::UtcNow.AddMinutes(2)
@@ -147,7 +184,11 @@ function Stop-App($app) {
                 $app.Process.WaitForExit()
                 return
             }
-            if ($phase -eq 'ACTIVE') { Invoke-Control $app 'prepare'; $phase = 'DRAINING' }
+            if ($phase -eq 'ACTIVE') {
+                if ($app.info.agent) { Invoke-Control $app 'prepareStop' }
+                else { Invoke-Control $app 'prepare' }
+                $phase = 'DRAINING'
+            }
             if ($phase -eq 'DRAINING') { Invoke-Control $app 'relinquish' }
             if ($phase -ne 'RETIRED') { Invoke-Control $app 'retire' }
             $app.control.StandardInput.WriteLine('shutdown')

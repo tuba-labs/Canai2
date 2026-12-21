@@ -3,7 +3,9 @@ package org.tubalabs.canai.app.ticket.execution;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.ticket.execution.TicketStepAttempts.Result;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -14,7 +16,12 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 
-record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease) {
+record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease,
+                       Optional<AgentClient> service, Optional<Result> recovered) {
+  TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease) {
+    this(board, store, lease, Optional.empty(), Optional.empty());
+  }
+
   TicketId id() {
     return lease.ticketId();
   }

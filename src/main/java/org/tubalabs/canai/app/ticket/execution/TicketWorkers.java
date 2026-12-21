@@ -15,6 +15,8 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.app.agent.AgentClient;
+import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkCandidate.Key;
@@ -27,6 +29,8 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 class TicketWorkers {
   private final BoardTicketWorkflow workflow;
   private final RestartAdmission admission;
+  private final Optional<AgentClient> service;
+
   // Covers actual worker lifetimes, including canceled tasks still unwinding.
   private int admitted;
   private boolean exclusive;
@@ -34,6 +38,10 @@ class TicketWorkers {
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   // A board snapshot must not span removal of a finished worker and admission of its successor.
   private final Map<Key, Active> running = Collections.synchronizedMap(new HashMap<>());
+
+  TicketWorkers(BoardTicketWorkflow workflow, RestartAdmission admission) {
+    this(workflow, admission, Optional.empty());
+  }
 
   Set<TicketId> activeTickets(String board) {
     final Set<TicketId> tickets = new HashSet<>();
@@ -78,22 +86,35 @@ class TicketWorkers {
 
   synchronized boolean start(TicketWorkCandidate candidate) {
     final boolean maintenance = candidate.ticket().maintenance().isPresent();
-    if (exclusive || maintenance && admitted > 0) {
+    return start(candidate, maintenance, Optional.empty());
+  }
+
+  synchronized boolean recover(TicketWorkCandidate candidate, TicketLeaseDbo lease) {
+    return start(candidate, candidate.ticket().maintenance().isPresent(), Optional.of(lease));
+  }
+
+  private boolean start(TicketWorkCandidate candidate, boolean maintenance,
+      Optional<TicketLeaseDbo> previous) {
+    if (exclusive || maintenance && admitted > 0 || isActive(candidate.key())) {
       return false;
     }
-    final Optional<Permit> reservation = admission.worker();
+    final Optional<Permit> reservation = previous.isPresent()
+        ? admission.recovery() : admission.worker();
     if (reservation.isEmpty()) {
       return false;
     }
     final Permit permit = reservation.orElseThrow();
     boolean submitted = false;
     try {
-      final Optional<TicketLeaseDbo> lease = workflow.claim(candidate, instance);
+      final Optional<TicketLeaseDbo> lease = previous.isPresent()
+          ? previous.map(old -> candidate.store().leases().adopt(old, instance))
+          : workflow.claim(candidate, instance);
       if (lease.isEmpty()) {
         return false;
       }
       final TicketExecution execution =
-          new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow());
+          new TicketExecution(candidate.board(), candidate.store(), lease.orElseThrow(), service,
+              Optional.empty());
       if (draining()) {
         candidate.store().leases().release(lease.orElseThrow());
         return false;
@@ -129,10 +150,16 @@ class TicketWorkers {
 
   private void perform(TicketExecution execution, TicketWorkCandidate candidate) {
     try {
-      workflow.run(execution, candidate.ticket());
+      if (execution.lease().agent().isPresent()) {
+        workflow.recover(execution, candidate.ticket());
+      } else {
+        workflow.run(execution, candidate.ticket());
+      }
       if (!Thread.currentThread().isInterrupted()) {
         execution.store().leases().release(execution.lease());
       }
+    } catch (final RunDetached detached) {
+      // The next owner adopts the reservation, even after the ordinary lease timeout.
     } catch (final IOException | RuntimeException e) {
       if (!Thread.currentThread().isInterrupted()) {
         log.warn("Ticket work stopped for {} on {}", execution.id(), candidate.board().id(), e);

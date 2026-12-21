@@ -19,7 +19,7 @@ import org.tubalabs.canai.integration.git.GitRemote;
 
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
-public class BoardBaseService {
+public class BoardBaseService implements BoardLookup {
   private final BoardBaseStore store;
   private final BoardGitAccess git;
   private final Map<Path, String> checked = new HashMap<>();
