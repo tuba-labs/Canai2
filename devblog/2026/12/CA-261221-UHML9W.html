@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Show ticket type icons in the editor dropdown and board cards</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-21T17:21:09.611775700Z">21 Dec 2026 · 17:21 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Show ticket type icons in the editor dropdown and board cards</h1>
+    <div class="meta">
+      <span>CA-261221-UHML9W</span>
+      <a href="CA-261221-UHML9W-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Board cards now show compact icons beside their titles, leaving more room for ticket names in narrow columns. Regular Implementation tickets stay icon-free.</p>
+      <p>Open the ticket type dropdown to see matching icons alongside available type names. Hover over a card icon to read its type. Workflow status and unrestricted-access warnings remain visible.</p>
+      
+      <figure>
+        <a href="CA-261221-UHML9W-1-0.png">
+          <img src="CA-261221-UHML9W-1-0.png" alt="Narrow board column showing Maintenance and Micro implementation icons alongside a regular Implementation card without an icon.">
+        </a>
+        <figcaption>Narrow board column showing Maintenance and Micro implementation icons alongside a regular Implementation card without an icon.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261221-UHML9W-1-1.png">
+          <img src="CA-261221-UHML9W-1-1.png" alt="Ticket type dropdown showing matching lightning and wrench icons beside Micro implementation and Maintenance.">
+        </a>
+        <figcaption>Ticket type dropdown showing matching lightning and wrench icons beside Micro implementation and Maintenance.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-21T17:21:08.920975800Z">21 Dec 2026 · 17:21 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Each non-regular ticket type has a distinct, matching icon in the editor dropdown and at the top left of its board card.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Regular Implementation tickets display no type icon in either location.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>At narrow board column widths, the Micro implementation type label no longer wraps across multiple lines in the card header.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ticket type names remain accessible, and existing workflow status text and YOLO warnings are preserved.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer><a href="../../index.html">All updates</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>
