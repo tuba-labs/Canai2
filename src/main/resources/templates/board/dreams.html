@@ -84,6 +84,9 @@
                 class="primary-action" th:text="${f.removal() ? 'Confirm removal' : 'Accept'}"></button>
         <button type="submit" name="choice" value="REJECT" class="secondary-action"
                 th:text="${state == 'REGRESSION' ? 'Acknowledge' : 'Reject'}"></button>
+        <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action">
+          Start investigation
+        </button>
       </form>
     </article>
   </section>

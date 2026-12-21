@@ -48,7 +48,7 @@
     <span id="chat-status" role="status">Connecting…</span>
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>
   </div>
-  <form id="composer" hidden>
+  <form id="composer" hidden th:with="message=${draft and initialMessage != null ? initialMessage : ''}">
     <div id="interview" class="chat-actions" hidden th:unless="${chat.yolo}">
       <div role="status">
         <strong id="interview-title"></strong>
@@ -57,9 +57,9 @@
       <button type="button" class="secondary-action" id="draft-now">Draft now</button>
     </div>
     <div id="files"></div>
-    <th:block th:replace="~{fragments/markdown :: workspace('chat-message', '', ~{::#chat-message})}">
+    <th:block th:replace="~{fragments/markdown :: workspace('chat-message', ${message}, ~{::#chat-message})}">
       <textarea class="markdown-source" id="chat-message" name="text" aria-label="Message"
-                maxlength="100000" rows="3"
+                maxlength="100000" rows="3" th:text="${message}"
                 placeholder="Ask about this repository or describe an idea…"></textarea>
     </th:block>
     <div class="settings-row" id="investigation-expertise">

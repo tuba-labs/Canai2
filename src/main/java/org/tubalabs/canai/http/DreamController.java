@@ -58,10 +58,15 @@ class DreamController {
   @PostMapping("/{run}/{review}")
   String review(@PathVariable String id, @PathVariable UUID run, @PathVariable UUID review,
       @RequestParam(defaultValue = "") String settingsToken, @RequestParam Choice choice,
-      HttpSession session) throws IOException {
+      HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Dreaming.");
+    final BoardBaseDbo board = board(id);
     try {
-      dreams.decide(board(id), run, review, choice == Choice.ACCEPT);
+      if (choice == Choice.INVESTIGATE) {
+        redirect.addFlashAttribute("initialMessage", dreams.investigation(board, run, review));
+        return "redirect:/r/{id}/investigations/" + UUID.randomUUID() + "?draft=true";
+      }
+      dreams.decide(board, run, review, choice == Choice.ACCEPT);
     } catch (final NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown finding.", e);
     } catch (final IllegalStateException e) {
@@ -75,6 +80,6 @@ class DreamController {
   }
 
   enum Choice {
-    ACCEPT, REJECT
+    ACCEPT, REJECT, INVESTIGATE
   }
 }
