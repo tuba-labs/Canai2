@@ -1,0 +1,9 @@
+ticketId: "CA-261221-R3U7DJ"
+id: "8b1e1d94-e0b6-382f-bf95-1860f97497f0"
+source: "dddf830dfefa23623cd38766707720a8330dd59f"
+inputs:
+  sourceBranch: "canai/CA-261221-R3U7DJ"
+  source: "dddf830dfefa23623cd38766707720a8330dd59f"
+  targetBranch: "test"
+  target: "c270cc227101f5abb8df213e13170080865c9263"
+publicationIteration: 1
