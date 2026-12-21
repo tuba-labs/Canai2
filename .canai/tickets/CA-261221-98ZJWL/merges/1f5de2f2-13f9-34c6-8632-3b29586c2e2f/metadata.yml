@@ -1,0 +1,9 @@
+ticketId: "CA-261221-98ZJWL"
+id: "1f5de2f2-13f9-34c6-8632-3b29586c2e2f"
+source: "c55a1f49d1b8a7296869f60594ac0cd1c29c038f"
+inputs:
+  sourceBranch: "canai/CA-261221-98ZJWL"
+  source: "c55a1f49d1b8a7296869f60594ac0cd1c29c038f"
+  targetBranch: "test"
+  target: "eaa292d9e1f29ada45ee63effb711c6295d2f15d"
+publicationIteration: 1
