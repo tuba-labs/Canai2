@@ -6,8 +6,9 @@
 <main class="settings-page board-settings-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <div th:replace="~{fragments/board-settings-nav :: navigation(
-      ${dreamError != null or dreamSaved == true ? 'dreaming' :
-        (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general'))})}"></div>
+      ${appearanceError != null ? 'appearance' :
+        (dreamError != null or dreamSaved == true ? 'dreaming' :
+        (cacheError != null or cachingSaved == true ? 'caching' : (editedTab ?: savedTab ?: 'general')))})}"></div>
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
     <section class="settings-pane" id="general" aria-label="General" data-settings-panel="general">
@@ -19,6 +20,50 @@
       </dl>
       <div th:replace="~{fragments/board-settings :: editor(
           @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true, 'general')}"></div>
+    </section>
+    <section class="settings-pane" id="appearance" data-settings-panel="appearance" aria-label="Appearance">
+      <form class="settings-editor" method="post" enctype="multipart/form-data"
+            th:action="@{/r/{id}/settings/appearance(id=${board.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <p class="board-form-error" role="alert" th:if="${appearanceError}" th:text="${appearanceError}"></p>
+        <p class="settings-saved" role="status" th:if="${appearanceSaved}">Appearance saved.</p>
+        <section class="settings-group" aria-labelledby="appearance-title">
+          <h2 id="appearance-title">Board appearance</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="tab-image">Tab image</label>
+            <div class="settings-control">
+              <div class="appearance-input">
+                <img id="tab-preview" width="28" height="28" alt=""
+                     th:src="${boardIcon} ?: @{/canai-mark.svg}" th:data-default="@{/canai-mark.svg}">
+                <input type="file" id="tab-image" name="tabImage" accept="image/png,image/jpeg"
+                       aria-describedby="tab-image-help">
+              </div>
+              <label th:if="${boardIcon}"><input type="checkbox" name="removeImage"> Remove image</label>
+              <p class="settings-note" id="tab-image-help" data-search-description>
+                Shown in browser tabs and beside the board name in Canai.
+                Choose a PNG or JPEG up to 2 MiB and 2048 × 2048 pixels.
+              </p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="board-background">Board background</label>
+            <div class="settings-control">
+              <div class="appearance-input">
+                <input type="color" id="board-background" name="background" aria-describedby="background-help"
+                       th:value="${#strings.isEmpty(boardBackground) ? '#f6f8f4' : boardBackground}">
+                <label><input type="checkbox" name="themeBackground"
+                              th:checked="${#strings.isEmpty(boardBackground)}"> Use theme default</label>
+              </div>
+              <p class="settings-note" id="background-help" data-search-description>
+                A custom color appears behind the board lanes in both light and dark themes.
+              </p>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit">Save appearance</button>
+        </div>
+      </form>
     </section>
     <section class="settings-pane" id="dreaming" data-settings-panel="dreaming" aria-label="Dreaming">
       <div class="settings-group">
