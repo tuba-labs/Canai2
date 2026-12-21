@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.metrics.history.ResourceHistory;
 
 /** Keep measurements independent of the ticket scheduler and board synchronization. */
 @Component
@@ -17,11 +18,12 @@ import org.springframework.stereotype.Component;
 @Slf4j
 final class MetricsSampler {
   private final MetricsService metrics;
+  private final ResourceHistory history;
   private final ScheduledExecutorService timer;
 
   @Autowired
-  MetricsSampler(MetricsService metrics) {
-    this(metrics, Executors.newSingleThreadScheduledExecutor(
+  MetricsSampler(MetricsService metrics, ResourceHistory history) {
+    this(metrics, history, Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon().name("canai-metrics").factory()));
   }
 
@@ -32,7 +34,7 @@ final class MetricsSampler {
 
   private void sample() {
     try {
-      metrics.sample();
+      history.record(metrics.sample());
     } catch (final RuntimeException e) {
       log.warn("Could not sample metrics", e);
     }

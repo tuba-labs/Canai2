@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.metrics.history.ResourceHistory;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.app.usage.UsageReport;
 
@@ -28,6 +29,7 @@ import org.tubalabs.canai.app.usage.UsageReport;
 class DashboardController {
   private final BoardBaseService boards;
   private final UsageHistory history;
+  private final ResourceHistory resources;
 
   @GetMapping
   String page(@PathVariable String id, Model model) throws IOException {
@@ -62,7 +64,8 @@ class DashboardController {
       throw invalid();
     }
     final UsageReport report = history.report(board, from, to, params);
-    return DashboardSnapshot.of(from, to, now.toEpochMilli(), history.started(), report);
+    return DashboardSnapshot.of(from, to, now.toEpochMilli(), history.started(), report,
+        resources.report(from, to, now.toEpochMilli()));
   }
 
   @GetMapping("/executions")

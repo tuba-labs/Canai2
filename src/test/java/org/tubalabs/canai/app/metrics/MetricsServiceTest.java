@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.app.ai.HarnessActivity;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager.Occupancy;
+import org.tubalabs.canai.app.metrics.history.ResourceHistory;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 class MetricsServiceTest {
@@ -39,7 +40,8 @@ class MetricsServiceTest {
   @Test
   void samplesWithoutPageRequestsAndReturnsOnlyNewReadingsOnRefresh() {
     final ScheduledExecutorService timer = mock(ScheduledExecutorService.class);
-    final MetricsSampler sampler = new MetricsSampler(metrics, timer);
+    final ResourceHistory history = mock(ResourceHistory.class);
+    final MetricsSampler sampler = new MetricsSampler(metrics, history, timer);
     final ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
     sampler.start();
     verify(timer).scheduleAtFixedRate(task.capture(), eq(0L), eq(5L), eq(TimeUnit.SECONDS));
@@ -50,6 +52,7 @@ class MetricsServiceTest {
     now += 5000;
     task.getValue().run();
     final MetricsService.Snapshot first = metrics.snapshot(-1);
+    first.samples().forEach(sample -> verify(history).record(sample));
     assertThat(first.samples()).extracting(MetricSample::running).containsExactly(3, 2);
     assertThat(first.samples().getFirst()).isEqualTo(new MetricSample(10_000, machine.read(),
         Optional.of(tokens), 3, leases.occupancy()));
