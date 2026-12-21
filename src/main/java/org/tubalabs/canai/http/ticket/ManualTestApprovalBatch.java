@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,7 +13,9 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestResponseService.Confirmation;
-import org.tubalabs.canai.integration.ai.HarnessProgress;
+import org.tubalabs.canai.http.BoardBatchResponse;
+import org.tubalabs.canai.http.BoardBatchResponse.Result;
+import org.tubalabs.canai.tools.ProgressReporter;
 
 @Slf4j
 final class ManualTestApprovalBatch {
@@ -37,13 +37,12 @@ final class ManualTestApprovalBatch {
     return checks.stream().map(Selection::ticket).toList();
   }
 
-  Result run(Consumer<HarnessProgress> updates) {
+  Result run(ProgressReporter updates) {
     final List<String> issues = new ArrayList<>();
     final int total = checks.size();
     for (int done = 0; done < total; done++) {
       final Selection check = checks.get(done);
-      updates.accept(new HarnessProgress(OptionalInt.of(100 * done / total),
-          done + " of " + total + " processed. Checking " + check.ticket() + "…"));
+      BoardBatchResponse.checking(updates, done, total, check.ticket().value());
       try {
         if (!responses.approve(check.ticket(), check.iteration(), tester, check.confirmed())) {
           issues.add(check.ticket() + " needs individual review of its goals.");
@@ -56,9 +55,6 @@ final class ManualTestApprovalBatch {
       }
     }
     return new Result(total, issues);
-  }
-
-  record Result(int total, List<String> issues) {
   }
 
   private record Selection(TicketId ticket, int iteration, Optional<Confirmation> confirmed) {

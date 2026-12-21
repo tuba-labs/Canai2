@@ -847,7 +847,13 @@ h1 {
 #test-approval [hidden] { display: none; }
 :is(#test-approval, #delete-ticket) h2 { font-size: 1.2rem; }
 #test-approval progress { width: 100%; accent-color: var(--green); }
-#test-approval ul { margin: 0; padding-left: 1.2rem; max-height: 40vh; overflow: auto; }
+#test-approval ul {
+  margin: 0;
+  padding-left: 1.7rem;
+  max-height: 40vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 :is(#test-approval, #delete-ticket) .ticket-feedback-actions { justify-content: end; }
 #delete-ticket { overflow-wrap: anywhere; }
 #delete-target { font-weight: 650; }

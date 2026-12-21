@@ -6,6 +6,10 @@ function selectionKey(box) {
   return box.dataset.selectionKey ?? box.value;
 }
 
+export function checkedSelection(form) {
+  return Array.from(form.elements).filter(box => box.matches(checkbox + ":checked"));
+}
+
 export function setupTicketSelection(board) {
   const key = "canai.board.selection." + board.dataset.boardId;
   let selected = new Set();
@@ -56,7 +60,7 @@ export function setupTicketSelection(board) {
   });
   board.addEventListener("submit", event => {
     if (!event.target.closest(".selection-menu")) return;
-    const checked = event.target.closest(".lane").querySelectorAll(checkbox + ":checked");
+    const checked = checkedSelection(event.target);
     const action = event.submitter?.value;
     if (!checked.length || (action === "DELETE" && !confirmDeletion(checked))
         || (action === "TRASH" && !confirmTrash(checked))) {

@@ -25,12 +25,20 @@ class InvestigationAccess {
     return access.allowed(request, board);
   }
 
+  BooleanSupplier authorization(BoardBaseDbo board) {
+    return access.authorization(request, board);
+  }
+
   BooleanSupplier require(BoardBaseDbo board) {
-    final BooleanSupplier authorized = access.authorization(request, board);
+    final BooleanSupplier authorized = authorization(board);
+    requireAccess(authorized);
+    return authorized;
+  }
+
+  private static void requireAccess(BooleanSupplier authorized) {
     if (!authorized.getAsBoolean()) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "YOLO access denied for this board.");
     }
-    return authorized;
   }
 
   InvestigationFeed feed(BoardBaseDbo board, UUID id) throws IOException {
@@ -47,9 +55,13 @@ class InvestigationAccess {
   }
 
   InvestigationRoom room(BoardBaseDbo board, UUID id) throws IOException {
+    return room(board, id, authorization(board));
+  }
+
+  InvestigationRoom room(BoardBaseDbo board, UUID id, BooleanSupplier authorized) throws IOException {
     final boolean yolo = investigations.privateChat(board, id);
     if (yolo) {
-      require(board);
+      requireAccess(authorized);
     }
     return investigations.room(board, id, yolo);
   }

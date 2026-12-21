@@ -22,7 +22,7 @@ function boardPage(t) {
   });
   globalThis.MutationObserver = class { observe() {} };
   globalThis.window = Object.assign(new EventTarget(), {
-    location: { pathname: "/private-board" },
+    location: { pathname: "/private-board", search: "?creation=fixture" },
     setInterval(callback, delay) {
       assert.equal(delay, 5000);
       board.poll = callback;
@@ -49,7 +49,7 @@ test("board reads continue offline, stop during restart and discard outdated res
   let delayed;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (options.method === "POST") writes++;
-    if (url === window.location.pathname) {
+    if (url === "/private-board?creation=fixture") {
       reads++;
       assert.equal(options.headers["X-Canai-Board-Revision"], "private-revision");
       if (delayed) return delayed.promise;
