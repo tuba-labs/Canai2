@@ -12,7 +12,7 @@
   <h2 th:id="${stage + '-title'}"
       th:text="|${label} (${tickets == null ? 0 : #lists.size(tickets)})|"></h2>
   <div class="lane-toolbar" th:if="${stage == 'TODO'}" role="group" aria-label="To do actions">
-    <a class="primary-action" aria-label="Create Ticket" title="Create Ticket"
+    <a class="lane-icon" aria-label="Create Ticket" title="Create Ticket"
        th:href="@{/r/{id}/tickets/new(id=${board.id})}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36,7 +36,7 @@
   </div>
   <div class="lane-toolbar" th:if="${stage == 'MANUAL_TEST'}" role="group"
        aria-label="Manual test actions">
-    <a class="secondary-action" th:if="${activeRelease == null}"
+    <a class="lane-icon" th:if="${activeRelease == null}"
        aria-label="Release Candidate" title="Release Candidate"
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -62,14 +62,15 @@
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>
   <ul th:replace="~{fragments/tickets :: ticketList(${tickets}, ${stage})}"></ul>
 </section>
-<summary th:fragment="selectionMenu(items)" class="secondary-action"
+<summary th:fragment="selectionMenu(items)" class="lane-icon"
          th:title="|Actions for selected ${items}|"
          th:attr="aria-label=|Actions for selected ${items}|">
-  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-    <path d="M1 4h16M1 9h16M1 14h16" stroke="currentColor" stroke-width="2"/>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <path d="M2 5h20M2 12h20M2 19h20"/>
   </svg>
 </summary>
-<button th:fragment="selectAll" class="secondary-action" type="button"
+<button th:fragment="selectAll" class="lane-icon" type="button"
         data-select-all aria-label="Select all" title="Select all" hidden>
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -166,9 +167,10 @@
       <span class="manual-hook" th:if="${hookSucceeded.contains(ticket.id)}"
             tabindex="0" role="note" aria-label="Hook succeeded"
             th:attr="aria-describedby=|hook-tip-${ticket.id.value}|">
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-          <path fill-rule="evenodd" d="M22 2Q14 2 9 9H5L1 13l5 1 4 4 1 5 4-4v-4Q22 10 22 2Z
-              M18 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM5 16q-2 0-3 6 6-1 6-3Z"/>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="m7 12 3.5 3.5 6.5-7"/>
         </svg>
         <span role="tooltip" th:id="|hook-tip-${ticket.id.value}|">The Begin manual test hook
           exited successfully on a testing revision that includes this ticket’s current merge.
