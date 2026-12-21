@@ -22,6 +22,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition dreamingPrompt() {
+    return new PromptDefinition(PromptType.DREAMING, ReplyKind.DREAMING);
+  }
+
+  @Bean
   PromptDefinition factRewritePrompt() {
     return new PromptDefinition(PromptType.FACT_REWRITE, ReplyKind.FACT);
   }

@@ -114,6 +114,18 @@ public class BoardSettingsManager {
     }
   }
 
+  public DreamSettingsDbo dreaming(BoardBaseDbo board) throws IOException {
+    return store.dreaming(board);
+  }
+
+  public void saveDreaming(BoardBaseDbo board, boolean enabled, String start, String end,
+      boolean autoApprove) throws IOException {
+    synchronized (branchLock(board)) {
+      store.saveDreaming(board,
+          new DreamSettingsDbo(board.gitPath(), enabled, start, end, autoApprove));
+    }
+  }
+
   public YoloSettingsDbo yolo(BoardBaseDbo board) throws IOException {
     return store.yolo(board);
   }

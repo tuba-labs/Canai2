@@ -1,0 +1,114 @@
+package org.tubalabs.canai.app.dream;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.DreamCatalog;
+import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
+import org.tubalabs.canai.integration.git.DreamEvidence;
+
+@Component
+@RequiredArgsConstructor
+final class DreamProposals {
+  private final DreamEvidence git;
+
+  List<DreamReviewDbo> validate(DreamScope scope, Dream response, DreamJournal journal)
+      throws IOException {
+    if (!Set.copyOf(response.checked()).equals(Set.copyOf(scope.checks().stream()
+        .map(DreamCheckDbo::entry).toList()))
+        || !Set.copyOf(response.tickets()).equals(Set.copyOf(scope.tickets()))) {
+      throw new IllegalArgumentException("Incomplete dream coverage.");
+    }
+    final List<DreamReviewDbo> known = new ArrayList<>();
+    for (final DreamRunDbo run : journal.runs()) {
+      known.addAll(journal.reviews(run.id()));
+    }
+    final List<DreamReviewDbo> reviews = new ArrayList<>();
+    final Set<UUID> targets = new HashSet<>();
+    final Set<UUID> kept = new HashSet<>();
+    final KnowledgeSnapshot catalog = scope.catalog().snapshot();
+    for (final DreamFinding item : response.findings()) {
+      if (!scope.tickets().contains(item.citation())
+          && !git.file(scope.source(), scope.testing(), item.citation())) {
+        throw new IllegalArgumentException("Unknown dream citation.");
+      }
+      final DreamReviewDbo review = review(scope.id(), catalog, item);
+      if (!targets.add(review.entry())) {
+        throw new IllegalArgumentException("Conflicting findings.");
+      }
+      item.keep().ifPresent(kept::add);
+      if (!unchanged(catalog, review) && !DreamCatalog.duplicate(catalog, review.entry(), item)
+          && known.stream().noneMatch(saved -> repeats(review, saved))) {
+        reviews.add(review);
+        known.add(review);
+      }
+    }
+    if (kept.stream().anyMatch(targets::contains)) {
+      throw new IllegalArgumentException("A consolidation must retain an unchanged entry.");
+    }
+    return reviews;
+  }
+
+  private static boolean unchanged(KnowledgeSnapshot catalog, DreamReviewDbo review) {
+    final DreamFinding change = review.finding();
+    if (change.action() != Action.UPDATE) {
+      return false;
+    }
+    if (change.kind() == Kind.PRODUCT) {
+      final MemoryDbo before = catalog.products().get(review.entry());
+      return before.memory().equals(change.content())
+          && before.memorySummary().equals(change.summary())
+          && before.category().equals(List.of(change.category()));
+    }
+    final LessonDbo before = catalog.lessons().get(review.entry());
+    return before.content().equals(change.content()) && before.summary().equals(change.summary())
+        && before.categories().equals(List.of(change.category()));
+  }
+
+  private static boolean repeats(DreamReviewDbo next, DreamReviewDbo saved) {
+    final DreamFinding a = next.finding();
+    final DreamFinding b = saved.finding();
+    if (a.kind() != b.kind() || a.action() != b.action()
+        || !a.target().equals(b.target()) || !a.keep().equals(b.keep())
+        || !next.expected().equals(saved.expected())) {
+      return false;
+    }
+    return a.content().strip().equals(b.content().strip()) && a.category().equals(b.category())
+        || saved.state() == State.PENDING && a.summary().equalsIgnoreCase(b.summary());
+  }
+
+  private static DreamReviewDbo review(UUID run, KnowledgeSnapshot snapshot, DreamFinding item) {
+    final State state = item.action() == Action.REGRESSION ? State.REGRESSION : State.PENDING;
+    return new DreamReviewDbo(run, UUID.randomUUID(), item, state, Optional.empty(),
+        item.target().map(id -> describe(snapshot, item.kind(), id)).orElse(""),
+        item.target().map(snapshot.revisions()::get).orElse(""),
+        item.keep().map(id -> describe(snapshot, item.kind(), id)).orElse(""),
+        item.keep().map(snapshot.revisions()::get).orElse(""));
+  }
+
+  private static String describe(KnowledgeSnapshot snapshot, Kind kind, UUID id) {
+    if (kind == Kind.PRODUCT && snapshot.products().containsKey(id)) {
+      final MemoryDbo value = snapshot.products().get(id);
+      return value.title() + " · " + value.category().getFirst() + "\n"
+          + value.memorySummary() + "\n" + value.memory();
+    }
+    if (kind == Kind.LESSON && snapshot.lessons().containsKey(id)) {
+      final LessonDbo value = snapshot.lessons().get(id);
+      return value.summary() + " · " + value.categories().getFirst() + "\n" + value.content();
+    }
+    throw new IllegalArgumentException("Unknown dream entry or wrong kind.");
+  }
+}

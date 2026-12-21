@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Dreaming')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page knowledge-page dream-history">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <div class="board-heading">
+    <h1>Dreaming</h1>
+    <div class="board-actions">
+      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
+      <a class="secondary-action" th:href="@{/r/{id}/settings#dreaming(id=${board.id})}">Schedule</a>
+    </div>
+  </div>
+  <p class="settings-note">Review evidence before accepting changes. Earlier text stays here
+    after removal. Lessons remain advisory.</p>
+  <p class="knowledge-warning" th:unless="${#strings.isEmpty(dreamNotice)}"
+     th:text="${dreamNotice}"></p>
+  <p class="settings-group" th:if="${reports.isEmpty()}">
+    No dreams recorded yet. Enable Dreaming in board settings and choose a daily window.
+  </p>
+  <details class="settings-group" th:unless="${reports.isEmpty()}">
+    <summary>Development log · Automatically approved changes</summary>
+    <th:block th:each="report : ${reports}">
+      <div th:each="item : ${report.reviews}" th:if="${item.state.name() == 'AUTOMATIC'}">
+        <p class="settings-note" th:text="|Dreaming · ${item.decided.get()}|"></p>
+        <a th:href="|#review-${item.id}|"
+           th:text="|${item.finding.action} · ${item.finding.summary}|"></a>
+        <p th:text="${item.finding.reason}"></p>
+      </div>
+    </th:block>
+  </details>
+  <section class="settings-group" th:each="report : ${reports}">
+    <h2 th:text="${#temporals.format(report.run.at, 'd MMM yyyy · HH:mm z', 'UTC')}"></h2>
+    <p class="knowledge-warning" th:unless="${report.complete}">Recording changes</p>
+    <p th:text="${report.run.examined}"></p>
+    <details class="knowledge-sources">
+      <summary th:text="|Evidence and revisions · ${report.checks.size()} entries checked|"></summary>
+      <pre th:text="${report.run.scope}"></pre>
+      <p class="settings-note" th:text="|Knowledge · ${report.run.knowledge}|"></p>
+      <ul><li th:each="check : ${report.checks}" th:text="|${check.summary} · ${check.entry}|"></li></ul>
+    </details>
+    <p class="settings-note" th:if="${report.reviews.isEmpty()}">No new findings.</p>
+    <article class="settings-group" th:each="item : ${report.reviews}"
+             th:id="|review-${item.id}|" th:with="f=${item.finding},state=${item.state.name()}">
+      <strong th:text="${item.label()}"
+              th:class="${state == 'REGRESSION' ? 'knowledge-warning' : 'knowledge-fact'}"></strong>
+      <span class="settings-note" th:if="${item.decided.present}" th:text="${item.decided.get()}"></span>
+      <p class="settings-note" th:text="|${f.kind.name() == 'PRODUCT' ? 'Product knowledge' : 'Lesson'} · ${#strings.capitalize(#strings.toLowerCase(f.action.name()))}|"></p>
+      <h3 th:text="${f.summary}"></h3>
+      <p th:text="${f.reason}"></p>
+      <p class="settings-note"><strong th:text="${f.citation}"></strong> · <span th:text="${f.evidence}"></span></p>
+      <div class="knowledge-sources">
+        <th:block th:if="${f.target.present}">
+          <h3 th:text="|Reviewed entry · ${f.target.get()}|"></h3>
+          <pre th:text="${item.previous}"></pre>
+        </th:block>
+        <th:block th:if="${f.keep.present}">
+          <h3 th:text="|Retain · ${f.keep.get()}|"></h3>
+          <pre th:text="${item.survivor}"></pre>
+        </th:block>
+        <th:block th:unless="${f.content.isEmpty()}">
+          <h3 th:text="|Proposed text · ${f.category}|"></h3>
+          <pre th:text="${f.content}"></pre>
+        </th:block>
+      </div>
+      <p class="settings-note" th:if="${state == 'REGRESSION'}">
+        Check the implementation against the approved requirement. Acknowledging leaves it unchanged.
+      </p>
+      <p class="settings-note" th:if="${state == 'PENDING' and !f.eligible()}">
+        Manual approval required. Product removals and changes without a completed ticket citation
+        stay in review.
+      </p>
+      <form class="board-actions knowledge-review-actions" method="post"
+            th:if="${state == 'PENDING' or state == 'REGRESSION'}"
+            th:action="@{/r/{id}/dreams/{run}/{review}(id=${board.id},run=${item.run},review=${item.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <button th:if="${state == 'PENDING'}" type="submit" name="choice" value="ACCEPT"
+                class="primary-action" th:text="${f.removal() ? 'Confirm removal' : 'Accept'}"></button>
+        <button type="submit" name="choice" value="REJECT" class="secondary-action"
+                th:text="${state == 'REGRESSION' ? 'Acknowledge' : 'Reject'}"></button>
+      </form>
+    </article>
+  </section>
+</main>
+</body>
+</html>

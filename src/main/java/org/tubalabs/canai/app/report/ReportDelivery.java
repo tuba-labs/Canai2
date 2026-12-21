@@ -37,7 +37,7 @@ class ReportDelivery {
   private final ApplicationEventPublisher events;
   private final Map<BoardBaseDbo, Delivered> delivered = new ConcurrentHashMap<>();
 
-  private record Delivered(UUID testing, VideoLinks links) {
+  private record Delivered(UUID testing, VideoLinks links, List<Path> dreams) {
   }
 
   void reset(BoardBaseDbo board) {
@@ -57,14 +57,17 @@ class ReportDelivery {
     final Delivered last = delivered.get(board);
     final VideoLinks links = VideoLinks.read(store.checkout(), board,
         last == null ? new VideoLinks(Map.of()) : last.links());
-    final Delivered revision = new Delivered(store.testingRevision(), links);
+    final DreamLog dreams = new DreamLog(BlogLocation.directory(store.checkout(), board));
+    final Delivered revision = new Delivered(store.testingRevision(), links, dreams.entries());
     if (revision.equals(last)) {
       return Result.UNCHANGED;
     }
     final ReportJournal journal = new ReportJournal(store.checkout(), board);
     final List<PublicationDbo> catalog = new ArrayList<>(journal.published());
     recover(board, journal, catalog);
-    if (last == null) {
+    if (!revision.dreams().isEmpty()) {
+      publisher.dreams(board, catalog);
+    } else if (last == null) {
       publisher.initialize(board, !catalog.isEmpty());
     }
     try {

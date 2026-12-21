@@ -16,8 +16,9 @@
   <p th:replace="~{layout :: promptUpdates}"></p>
   <div class="settings-shell">
     <nav class="settings-tabs" aria-label="Board settings sections"
-         th:attr="data-active-tab=${cacheError != null or cachingSaved == true ? 'caching' : 'general'}">
+         th:attr="data-active-tab=${cacheError != null or cachingSaved == true ? 'caching' : (dreamError != null or dreamSaved == true ? 'dreaming' : 'general')}">
       <a id="general-tab" href="#general">General</a>
+      <a id="dreaming-tab" href="#dreaming">Dreaming</a>
       <a id="caching-tab" href="#caching">Caching</a>
     </nav>
     <section class="settings-pane" id="general" aria-labelledby="general-tab">
@@ -29,6 +30,53 @@
       </dl>
       <div th:replace="~{fragments/board-settings :: editor(
           @{/r/{id}/settings(id=${board.id})}, ${appDefaults}, true)}"></div>
+    </section>
+    <section class="settings-pane" id="dreaming" aria-labelledby="dreaming-tab">
+      <form class="settings-editor" method="post"
+            th:action="@{/r/{id}/settings/dreaming(id=${board.id})}">
+        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <p class="board-form-error" role="alert" th:if="${dreamError}" th:text="${dreamError}"></p>
+        <p class="settings-saved" role="status" th:if="${dreamSaved}">Dreaming settings saved.</p>
+        <section class="settings-group" aria-labelledby="dream-title">
+          <h2 id="dream-title">Dreaming</h2>
+          <div class="settings-row">
+            <label class="settings-label" for="dream-enabled">Enable Dreaming</label>
+            <div class="settings-control">
+              <input type="checkbox" id="dream-enabled" name="enabled" th:checked="${dream.enabled}">
+              <p class="settings-note">When tickets are idle, the investigation engine reviews
+                Product knowledge and Lessons against testing and completed tickets.
+                Runs use your agent allowance.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="dream-start">Daily start</label>
+            <div class="settings-control">
+              <input type="time" id="dream-start" name="start" th:value="${dream.start}" required>
+              <p class="settings-note" th:text="|Server time · ${zone}|"></p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="dream-end">End</label>
+            <div class="settings-control">
+              <input type="time" id="dream-end" name="end" th:value="${dream.end}" required>
+              <p class="settings-note">An earlier end time continues into the next day.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="dream-auto">Auto-approve dream changes</label>
+            <div class="settings-control">
+              <input type="checkbox" id="dream-auto" name="autoApprove" th:checked="${dream.autoApprove}">
+              <p class="settings-note">Apply eligible findings and record them in the Development log.
+                Removing Product knowledge always requires your approval.
+                Possible regressions stay separate for investigation.</p>
+            </div>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="primary-action" type="submit">Save Dreaming settings</button>
+          <a class="secondary-action" th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
+        </div>
+      </form>
     </section>
     <section class="settings-pane" id="caching" aria-labelledby="caching-tab">
       <p class="board-form-error" role="alert" th:if="${settingsReadFailed}"

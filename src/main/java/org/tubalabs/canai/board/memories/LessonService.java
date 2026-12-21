@@ -97,6 +97,13 @@ public final class LessonService {
     }
   }
 
+  void saveReviewed(UUID entryId, UUID revision, String summary, String content,
+      String category) throws IOException {
+    final LessonDbo current = catalog.cache().lessons().visible().get(entryId);
+    save(new LessonDbo(entryId, summary, content, names(List.of(category)),
+        current == null ? null : current.origin(), revision), false);
+  }
+
   private void save(LessonDbo entry, boolean deleted) throws IOException {
     catalog.requireWritable();
     final MemoryCache current = catalog.cache();

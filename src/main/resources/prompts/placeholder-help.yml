@@ -1,4 +1,5 @@
 descriptions:
+  dreamEvidence: Pinned testing and board revisions, changed tickets and entries due for review.
   blocker: The selected Needs input question or failure and Canai's recovery guidance.
   repository: Testing branch, latest fetched commit and previous conversation commit.
   attachments: Files for this turn, with stable IDs and readable paths.
@@ -63,6 +64,7 @@ descriptions:
   operation.implementationVerification: The implementation exchange, published source revision and verification summary for a testing merge, when available.
 
 example:
+  dreamEvidence: Review the new testing commit and the listed completed tickets.
   blocker: The testing branch changed before publication. Retry prepares a new merge.
   repository: {testingBranch: test, currentCommit: abc123, previousCommit: def456}
   attachments: [{id: 123, name: notes.md}]

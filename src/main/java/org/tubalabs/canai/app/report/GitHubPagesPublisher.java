@@ -2,7 +2,10 @@ package org.tubalabs.canai.app.report;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -63,7 +66,7 @@ final class GitHubPagesPublisher implements ReportPublisher {
     final TicketId ticket = snapshot.article().ticket();
     final BlogSettingsDbo blog = settings.blog(board);
     final URI article = BlogLocation.base(blog).resolve(snapshot.article().path());
-    final Map<String, byte[]> files = renderer.render(snapshot);
+    final Map<String, byte[]> files = renderer.render(snapshot, log(board).posts());
     final Target target = target(blog);
     branch.publish(site(board, target), boards.publicationRemote(board), target,
         message(ticket, snapshot.revision(), snapshot.videos()), files);
@@ -78,6 +81,38 @@ final class GitHubPagesPublisher implements ReportPublisher {
     return branch.published(site(board, target), boards.publicationRemote(board), target,
         message(attempt.ticket(), attempt.revision(), attempt.videos()))
         ? Optional.of(article) : Optional.empty();
+  }
+
+  private DreamLog log(BoardBaseDbo board) throws IOException {
+    return new DreamLog(BlogLocation.directory(boards.boardCheckoutDirectory(board), board));
+  }
+
+  @Override
+  public void dreams(BoardBaseDbo board, List<PublicationDbo> catalog) throws IOException {
+    final DreamLog log = log(board);
+    final Target target = target(settings.blog(board));
+    final Path site = site(board, target);
+    final String pending = target.name() + "-attempt";
+    final String published = target.name() + "-published";
+    final Optional<UUID> attempted = log.receipt(pending);
+    final String prefix = "Publish Dreaming log ";
+    if (attempted.isPresent() && !attempted.equals(log.receipt(published))
+        && branch.published(site, boards.publicationRemote(board), target,
+            prefix + attempted.get())) {
+      log.record(published, attempted.get());
+    }
+    initialize(board, !catalog.isEmpty());
+    final List<DreamPostDbo> posts = log.posts();
+    final UUID revision = UUID.nameUUIDFromBytes(posts.toString().getBytes(StandardCharsets.UTF_8));
+    if (log.receipt(published).filter(revision::equals).isPresent()) {
+      return;
+    }
+    final List<ReportSnapshot.Article> articles = catalog.stream().map(ReportAssembler::article)
+        .sorted(Comparator.comparing(ReportSnapshot.Article::published).reversed()).toList();
+    log.record(pending, revision);
+    branch.publish(site, boards.publicationRemote(board), target, prefix + revision,
+        renderer.index(articles, posts));
+    log.record(published, revision);
   }
 
   private static Target target(BlogSettingsDbo blog) {

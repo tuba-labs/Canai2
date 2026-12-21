@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,8 @@ import org.tubalabs.canai.app.report.video.webm.VideoFixture;
 import org.tubalabs.canai.app.settings.BlogSettingsDbo;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -210,6 +213,43 @@ class ReportDeliveryTest {
     assertThat(new ReportJournal(store.checkout(), BOARD).pending()).isEmpty();
     assertThat(posts).isEmpty();
     assertThat(events).isEmpty();
+  }
+
+  @Test
+  void dreamPostsHaveIndependentConsentRecoveryAndAnEvidenceFreeProjection() throws IOException {
+    final BoardBaseService boards = mock(BoardBaseService.class);
+    when(boards.boardCheckoutDirectory(BOARD)).thenReturn(store.checkout());
+    final PagesBranch git = mock(PagesBranch.class);
+    final GitHubPagesPublisher publisher = new GitHubPagesPublisher(boards, settings, git,
+        renderer, mock(WebsiteRepository.class));
+    final ReportDelivery service = new ReportDelivery(tickets, settings,
+        new ReportAssembler(prompts), publisher, event -> events.add((ReportPublished) event));
+    final DreamLog journal = new DreamLog(BlogLocation.directory(store.checkout(), BOARD));
+    final DreamLog disabled = new DreamLog(BlogLocation.directory(store.checkout(), BOARD), false);
+    final DreamPostDbo local = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.UPDATE,
+        Kind.PRODUCT);
+    disabled.append(local);
+    journal.append(local);
+    assertThat(journal.posts()).isEmpty();
+    final DreamPostDbo post = new DreamPostDbo(UUID.randomUUID(), Instant.now(), Action.CREATE,
+        Kind.LESSON);
+    journal.append(post);
+    journal.append(post);
+    configure(false, true);
+    service.deliver(BOARD);
+    assertThat(journal.posts()).containsExactly(post);
+    verify(git, times(0)).publish(any(), any(), any(), any(), any());
+    configure(true, true);
+    doThrow(new IOException("Lost reply")).when(git).publish(any(), any(), any(), any(), any());
+    assertThatThrownBy(() -> service.deliver(BOARD)).isInstanceOf(IOException.class);
+    when(git.published(any(), any(), any(), any())).thenReturn(true);
+    service.deliver(BOARD);
+    verify(git).publish(any(), any(), eq(Target.STANDALONE), any(), any());
+    assertThat(events).isEmpty();
+    final Map<String, byte[]> files = renderer.index(List.of(), journal.posts());
+    assertThat(html(files, "index.html")).contains("Dreaming", post.at().toString(),
+        "Added a Lesson").doesNotContain("private", "No updates yet");
+    assertThat(html(files, "articles.json")).contains("Dreaming", "#dream-" + post.id());
   }
 
   @Test
