@@ -21,9 +21,11 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
+import org.tubalabs.canai.board.ticket.input.TicketInputService;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 
@@ -36,6 +38,31 @@ class FileTicketInputTest extends TicketRepositoryFixture {
     running = store.tickets().saveTicket(create().toBuilder().status(TicketStatus.RUNNING)
         .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
     ticket = running.id();
+  }
+
+  @Test
+  void validatesTypedAnswersBeforeResumingAndReopensTheSameOptions() throws IOException {
+    final List<InputQuestion> definitions = List.of(
+        new InputQuestion("How many?", InputQuestion.Type.INTEGER, List.of("5", "10")),
+        new InputQuestion("Which?", InputQuestion.Type.CHOICE, List.of("A & B", "C")));
+    final TicketInputDbo round = store.input().requestQuestions(ticket, running.version(),
+        definitions, Optional.empty(), Optional.empty(), Optional.empty());
+    open();
+    final List<TicketInputQuestionDbo> items = store.inputQuestions().list(ticket, round.id());
+    assertThat(items).extracting(TicketInputQuestionDbo::definition).isEqualTo(definitions);
+    final UUID number = items.getFirst().id();
+    final UUID choice = items.getLast().id();
+    assertThatThrownBy(() -> store.input().answer(ticket, round.ticketVersion(), round.id(),
+        Map.of(number, "3", choice, "Unknown"))).isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.inputQuestions().list(ticket, round.id())).isEqualTo(items);
+    assertThatThrownBy(() -> store.input().saveAnswer(ticket, round.ticketVersion(), round.id(),
+        new TicketInputService.Answer(number, "3.5", "Tester", List.of())))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(store.input().answer(ticket, round.ticketVersion(), round.id(),
+        Map.of(number, "-3", choice, "A & B")).readyToResume()).isTrue();
+    open();
+    assertThat(store.inputQuestions().list(ticket, round.id())).extracting(
+        TicketInputQuestionDbo::answer).containsExactly(Optional.of("-3"), Optional.of("A & B"));
   }
 
   @Test

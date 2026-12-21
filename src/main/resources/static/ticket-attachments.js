@@ -126,7 +126,9 @@ if (dropArea && window.FormDataEvent) {
   }
 
   document.addEventListener("focusin", ({ target: field }) => {
-    if (editable(field)) activeForm = field.form;
+    if (editable(field) || (field.closest(".answer-field") && forms.has(field.form))) {
+      activeForm = field.form;
+    }
   });
 
   function recipient(event) {

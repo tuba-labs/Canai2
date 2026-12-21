@@ -1,7 +1,11 @@
+import { answerField } from "./answer-field.js";
+
 export function interviewComposer(composer, updateActions, post) {
   const byId = id => document.getElementById(id);
   const area = byId("interview");
-  const answer = byId("interview-answer");
+  const source = byId("interview-answer");
+  let answer = source;
+  let current;
   const skip = byId("no-answer");
   const previous = byId("previous-question");
   const end = byId("end-interview");
@@ -15,9 +19,15 @@ export function interviewComposer(composer, updateActions, post) {
     area.hidden = !next;
     composer.querySelector(".markdown-workspace").hidden = Boolean(next);
     if (interview?.round !== next?.round || steps.length !== (next?.questionsHtml.length ?? 0)) {
-      steps = (next?.questionsHtml ?? []).map(html => ({ html, text: "", skip: false }));
+      steps = (next?.questionsHtml ?? []).map((html, i) => ({
+        html, text: "", skip: false, field: next.fields?.[i] ?? { type: "TEXT", options: [] }
+      }));
       index = 0;
-      answer.value = "";
+      current = null;
+      answer.closest(".answer-field")?.replaceWith(source);
+      source.value = "";
+      source.disabled = true;
+      answer = source;
     }
     interview = next;
     if (!next) return;
@@ -43,9 +53,17 @@ export function interviewComposer(composer, updateActions, post) {
     const question = byId("interview-question");
     question.innerHTML = step.html;
     question.scrollTop = 0;
-    answer.value = step.text;
+    if (step !== current) {
+      current = step;
+      answer.closest(".answer-field")?.replaceWith(source);
+      answer = answerField(source, step.field, step.text);
+      answer.oninput = () => {
+        step.text = answer.value;
+        updateActions();
+      };
+    }
     skip.checked = step.skip;
-    answer.disabled = step.skip;
+    disableAnswer(step.skip);
     send.textContent = index + 1 < steps.length ? "Next" : "Send answers";
   }
 
@@ -57,13 +75,15 @@ export function interviewComposer(composer, updateActions, post) {
   }
 
   previous.onclick = () => move(-1);
-  answer.oninput = () => {
-    steps[index].text = answer.value;
-    updateActions();
-  };
+  function disableAnswer(disabled) {
+    for (const control of answer.parentElement.children) {
+      control.inert = disabled;
+    }
+    answer.disabled = disabled;
+  }
   skip.onchange = () => {
     steps[index].skip = skip.checked;
-    answer.disabled = skip.checked;
+    disableAnswer(skip.checked);
     updateActions();
     if (!skip.checked) answer.focus();
   };
@@ -83,6 +103,7 @@ export function interviewComposer(composer, updateActions, post) {
   }
 
   function submit(form) {
+    if (!skip.checked && !answer.reportValidity()) return false;
     if (index + 1 < steps.length) {
       move(1);
       return false;
@@ -98,9 +119,10 @@ export function interviewComposer(composer, updateActions, post) {
     for (const step of steps) step.text = step.text.replaceAll(token, "");
     const missing = steps.findIndex(step => !step.skip && !step.text.trim());
     if (missing >= 0 && missing < index) index = missing;
+    current = null;
     display();
     updateActions();
   }
 
-  return { show, controls, submit, answer, removeReference };
+  return { show, controls, submit, answer: source, removeReference };
 }

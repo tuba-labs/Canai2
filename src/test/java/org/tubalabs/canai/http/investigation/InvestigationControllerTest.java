@@ -1260,7 +1260,7 @@ class InvestigationControllerTest {
     check.complete("""
         {"answer":"CSV is confirmed. The existing print action respects filters.",
          "questions":["**Which rows?** All rows give a full archive. I recommend filtered rows \
-        to match printing.","Should the filename include a date?"]}
+        to match printing.",{"question":"Should the filename include a date?","type":"BOOLEAN"}]}
         """, thread);
     final Conversation asked = finished();
     assertThat(asked.interview().orElseThrow().ready()).isFalse();
@@ -1273,6 +1273,7 @@ class InvestigationControllerTest {
         .andExpect(jsonPath("$.interview.instructions").value(instructions))
         .andExpect(jsonPath("$.canSuggest").value(false))
         .andExpect(jsonPath("$.interview.questionsHtml[0]").value(containsString("<strong>Which")))
+        .andExpect(jsonPath("$.interview.fields[1].type").value("BOOLEAN"))
         .andExpect(jsonPath("$.interview.questionsHtml[1]").value(containsString("filename")))
         .andExpect(jsonPath("$.history[1].html").value(containsString("<strong>Which rows?")))
         .andExpect(jsonPath("$.categories[0]").value("Reports"));
@@ -1289,6 +1290,8 @@ class InvestigationControllerTest {
     mvc.perform(local("messages", revision).param("interview", "REPLY")
         .param("answer", "All", "  ")).andExpect(status().isBadRequest());
     assertThat(pending).isEmpty();
+    mvc.perform(local("messages", revision).param("interview", "REPLY")
+        .param("answer", "All", "maybe")).andExpect(status().isBadRequest());
     final Pending clarify = interview(mvc, "REPLY", "All rows. Explain filtering.", "No answer");
     assertThat(clarify.request().prompt()).contains(instructions, "1. All rows.", "2. No answer",
         "sample.csv");
@@ -1297,7 +1300,7 @@ class InvestigationControllerTest {
          "questions":["Include hidden columns?"]}
         """, thread);
     assertThat(finished().interview().orElseThrow().questions())
-        .containsExactly("Include hidden columns?");
+        .extracting(q -> q.question()).containsExactly("Include hidden columns?");
     mvc.perform(local("messages", revision).param("interview", "REPLY")
         .param("answer", "Stale")).andExpect(status().isConflict());
     mvc.perform(local("draft", asked.revision())).andExpect(status().isConflict());

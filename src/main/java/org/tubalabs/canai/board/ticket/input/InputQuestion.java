@@ -1,0 +1,71 @@
+package org.tubalabs.canai.board.ticket.input;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import lombok.NonNull;
+
+/** Options constrain a choice, but only suggest values for text and integer questions. */
+public record InputQuestion(@NonNull String question, @NonNull Type type, List<String> options) {
+  public static final String SKIPPED = "Use your best judgement.";
+  public static final String NO_ANSWER = "No answer";
+
+  public enum Type {
+    TEXT, INTEGER, BOOLEAN, RGB, CHOICE, DATE
+  }
+
+  @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+  public InputQuestion(String question) {
+    this(question, Type.TEXT, List.of());
+  }
+
+  public InputQuestion {
+    options = options == null ? List.of() : List.copyOf(options);
+    if (question.isBlank()) {
+      throw new IllegalArgumentException("An interview question needs text.");
+    }
+    if (type == Type.CHOICE && options.size() < 2) {
+      throw new IllegalArgumentException("Supply at least two choices.");
+    }
+    if (!options.isEmpty() && type != Type.CHOICE && type != Type.TEXT && type != Type.INTEGER) {
+      throw new IllegalArgumentException("Unexpected options for " + type);
+    }
+    if (options.stream().distinct().count() != options.size()) {
+      throw new IllegalArgumentException("Supply distinct options.");
+    }
+    for (final String option : options) {
+      if (!option.equals(option.strip()) || option.contains("\n") || option.contains("\r")
+          || option.equals(SKIPPED) || option.equals(NO_ANSWER)) {
+        throw new IllegalArgumentException("Supply single-line options without skip messages.");
+      }
+      validate(type, options, option);
+    }
+  }
+
+  public void validate(String answer) {
+    validate(type, options, answer);
+  }
+
+  private static void validate(Type type, List<String> options, String answer) {
+    final boolean valid = switch (type) {
+      case TEXT -> !answer.isBlank();
+      case INTEGER -> answer.matches("-?[0-9]+");
+      case BOOLEAN -> answer.equals("Yes") || answer.equals("No");
+      case RGB -> answer.matches("#[0-9a-fA-F]{6}");
+      case CHOICE -> !answer.isBlank() && options.contains(answer);
+      case DATE -> validDate(answer);
+    };
+    if (!valid) {
+      throw new IllegalArgumentException("Invalid interview answer for " + type + ".");
+    }
+  }
+
+  private static boolean validDate(String answer) {
+    try {
+      return answer.length() == 10 && LocalDate.parse(answer).getYear() > 0;
+    } catch (final DateTimeParseException e) {
+      return false;
+    }
+  }
+}

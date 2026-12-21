@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.ticket.TicketBlocker;
 import org.tubalabs.canai.board.ticket.TicketBlocker.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketDataException;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -74,9 +75,10 @@ public final class TicketConversationLookup {
       final UUID id = exchange.request().id();
       final TicketPromptRequestDbo request = store.prompts().find(ticket, id).orElseThrow();
       final String response = store.promptResponses().find(ticket, id).orElseThrow().message();
-      final List<String> texts = items.stream().map(TicketInputQuestionDbo::question).toList();
+      final List<InputQuestion> definitions = items.stream()
+          .map(TicketInputQuestionDbo::definition).toList();
       return prompts.validateSaved(request, response) instanceof PromptReply.Questions reply
-          && reply.questions().equals(texts);
+          && reply.questions().equals(definitions);
     });
   }
 

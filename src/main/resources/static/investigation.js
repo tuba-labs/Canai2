@@ -153,7 +153,7 @@ function pick(files) {
     const row = element("div", "", "chat-actions");
     row.append(button(file.name, () => {
       const target = chat.interview ? interview.answer : text;
-      if (target.disabled || (chat.interview && !chat.interview.questionsHtml.length)) return;
+      if (!target.isConnected || target.disabled || (chat.interview && !chat.interview.questionsHtml.length)) return;
       target.setRangeText(token, target.selectionStart, target.selectionEnd, "end");
       target.dispatchEvent(new Event("input", { bubbles: true }));
       target.focus();

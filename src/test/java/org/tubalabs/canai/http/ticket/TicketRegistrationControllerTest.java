@@ -2977,11 +2977,11 @@ class TicketRegistrationControllerTest {
         .status(TicketStatus.RUNNING).build());
     final PromptReply.Questions reply = (PromptReply.Questions) new PromptContracts()
         .forRequest(ReplyKind.DESIGN, List.of(), List.of()).validate(InterviewReplyFixture.REPLY);
-    final TicketInputDbo round = store.input().request(running.id(), running.version(),
-        reply.questions());
+    final TicketInputDbo round = store.input().requestQuestions(running.id(), running.version(),
+        reply.questions(), Optional.empty(), Optional.empty(), Optional.empty());
     final List<TicketInputQuestionDbo> questions = store.inputQuestions().list(running.id(),
         round.id());
-    assertThat(questions).extracting(TicketInputQuestionDbo::question)
+    assertThat(questions).extracting(TicketInputQuestionDbo::definition)
         .containsExactlyElementsOf(reply.questions());
     assertThat(questions).allMatch(question -> question.answer().isEmpty());
     final String ticket = "/r/interview/tickets/" + running.id();

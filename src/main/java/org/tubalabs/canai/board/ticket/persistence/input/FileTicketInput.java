@@ -14,6 +14,7 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentTarget;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo.State;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
@@ -77,7 +78,8 @@ public final class FileTicketInput implements TicketInputService {
   }
 
   @Override
-  public TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+  public TicketInputDbo requestQuestions(TicketId ticket, long version,
+      List<InputQuestion> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target) {
     return request(ticket, version, questions, originatingExchange, source, target,
         Optional.empty(), Optional.empty());
@@ -85,21 +87,21 @@ public final class FileTicketInput implements TicketInputService {
 
   @Override
   public TicketInputDbo reviewYolo(TicketId ticket, long version, String text, UUID plan) {
-    return request(ticket, version, List.of(text), Optional.of(plan), Optional.empty(),
-        Optional.empty(), Optional.empty(), Optional.of(TicketInputDbo.Review.YOLO));
+    return request(ticket, version, List.of(new InputQuestion(text)), Optional.of(plan),
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(TicketInputDbo.Review.YOLO));
   }
 
   @Override
   public TicketInputDbo reviewMaintenance(TicketId ticket, long version, String text, UUID plan,
       Scope scope) {
-    return request(ticket, version, List.of(text), Optional.of(plan), Optional.empty(),
-        Optional.empty(), Optional.of(scope), Optional.empty());
+    return request(ticket, version, List.of(new InputQuestion(text)), Optional.of(plan),
+        Optional.empty(), Optional.empty(), Optional.of(scope), Optional.empty());
   }
 
-  private TicketInputDbo request(TicketId ticket, long version, List<String> questions,
+  private TicketInputDbo request(TicketId ticket, long version, List<InputQuestion> questions,
       Optional<UUID> originatingExchange, Optional<String> source, Optional<String> target,
       Optional<Scope> maintenanceScope, Optional<TicketInputDbo.Review> review) {
-    final List<String> texts = List.copyOf(questions);
+    final List<InputQuestion> definitions = List.copyOf(questions);
     return board.at(ticket, path -> {
       final TicketMetadata metadata = running(path, version);
       if (maintenanceScope.isPresent() && metadata.ticketSubState()
@@ -115,15 +117,18 @@ public final class FileTicketInput implements TicketInputService {
       final UUID id = originatingExchange.map(exchange ->
           TicketInputDbo.roundId(ticket, sequence, exchange)).orElseGet(UUID::randomUUID);
       final TicketInputDbo round = new TicketInputDbo(ticket, id, sequence, version,
-          metadata.ticketSubState(), texts.size(), State.AWAITING_ANSWERS, Optional.of(board.now()),
-          Optional.empty(), originatingExchange, source, target, maintenanceScope, review);
+          metadata.ticketSubState(), definitions.size(), State.AWAITING_ANSWERS,
+          Optional.of(board.now()), Optional.empty(), originatingExchange, source, target,
+          maintenanceScope, review);
       if (originatingExchange.isPresent() && origins.interview(round).isEmpty()) {
         throw conflict();
       }
       final List<TicketInputQuestionDbo> items = new ArrayList<>();
-      for (int index = 0; index < texts.size(); index++) {
+      for (int index = 0; index < definitions.size(); index++) {
+        final InputQuestion item = definitions.get(index);
         items.add(new TicketInputQuestionDbo(ticket, round.id(), UUID.randomUUID(), index + 1,
-            texts.get(index), Optional.empty()));
+            item.question(), item.type(), Optional.of(String.join("\n", item.options()))
+                .filter(value -> !value.isEmpty()), Optional.empty()));
       }
       final TicketInputDbo saved = writes.create(path, round, items);
       board.workflowChanged(new TicketWorkflowChange.Interview(ticket, saved.id()));
