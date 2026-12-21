@@ -245,9 +245,14 @@ public final class InvestigationStore {
     if (message.interview().isPresent() && chat.lastAnswer().isEmpty()) {
       throw new InvestigationConflict("Wait for a chat reply before starting an interview.");
     }
-    if (message.interview().filter(InterviewStep.REPLY::equals).isPresent()
-        && chat.interview().isEmpty()) {
-      throw new InvestigationConflict("This interview has ended. Review the conversation.");
+    final Optional<RequirementsInterview> active = chat.interview();
+    if (message.interview().filter(InterviewStep.REPLY::equals).isPresent()) {
+      if (active.isEmpty() || active.get().questions().isEmpty()) {
+        throw new InvestigationConflict("There are no interview questions to answer.");
+      }
+    } else if (active.isPresent() && kind != Kind.COMPACT
+        && (!active.get().ready() || !active.get().draft().equals(message))) {
+      throw new InvestigationConflict("Finish or end the interview first.");
     }
     if (kind.answer() && (!starting && text.isBlank() && uploads.isEmpty()
         || text.length() > 100000)) {
@@ -270,6 +275,7 @@ public final class InvestigationStore {
   public TurnDbo retry(Conversation chat) throws IOException {
     final Turn turn = chat.latest().orElseThrow();
     if (yolo || turn.message().kind() == Kind.COMPACT
+        || chat.header().endedInterview().filter(turn.message().id()::equals).isPresent()
         || turn.attempt().status() != Status.FAILED
         && turn.attempt().status() != Status.STOPPED) {
       throw new InvestigationConflict("Only a failed or stopped message can be retried.");

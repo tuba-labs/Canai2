@@ -15,8 +15,9 @@ export function setupOrder(dialog) {
     const skip = auto ? "Plan now" : "Draft now";
     dialog.querySelector("[value=draft]").textContent = skip;
     dialog.querySelector("form > p").textContent =
-      "Suggest tickets checks requirements first. Answer any questions in chat or use "
-      + skip + " to skip the interview.";
+      "Suggest tickets checks requirements first. Answer or skip each question to "
+      + (auto ? "get a plan for approval. " : "get drafts for review. ")
+      + skip + " skips the interview.";
   }
   automatic.onchange = () => {
     ready.checked = !automatic.checked && ready.defaultChecked;

@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.integration.ai.ContextUsage;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Interview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
 /** A read model. Only completed chat turns advance the conversation's provider session. */
@@ -28,7 +29,7 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
   }
 
   public Optional<RequirementsInterview> interview() {
-    return RequirementsInterview.active(turns);
+    return RequirementsInterview.active(header, turns);
   }
 
   public Turn suggestions(UUID turnId) {
@@ -110,12 +111,12 @@ public record Conversation(InvestigationDbo header, List<Turn> turns) {
                      ExchangeDbo attempt, String answer, List<Proposal> proposals,
                      List<PromotionDbo> promotions,
                      List<InvestigationPromotion.Selection> pending, List<ExchangeDbo> attempts,
-                     List<String> categories, boolean readyToDraft) {
+                     List<String> categories, Optional<Interview> assessment) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
-          List.of(attempt), List.of(), false);
+          List.of(attempt), List.of(), Optional.empty());
     }
 
     public Proposal proposal(int number) {

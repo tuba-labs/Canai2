@@ -102,7 +102,7 @@ final class InvestigationMessages {
     final List<ExchangeDbo> history = exchanges.history(message);
     final ExchangeDbo current = history.getLast();
     String answer = "";
-    boolean ready = false;
+    Optional<PromptReply.Interview> assessment = Optional.empty();
     List<PromptReply.Proposal> drafts = List.of();
     if (current.status() == Status.COMPLETED && message.kind() != Kind.COMPACT
         && message.kind() != Kind.REJECT) {
@@ -110,7 +110,7 @@ final class InvestigationMessages {
       if (message.interview().isPresent()) {
         final PromptReply.Interview reply = JSON.readValue(raw, PromptReply.Interview.class);
         answer = reply.markdown();
-        ready = reply.questions().isEmpty();
+        assessment = Optional.of(reply);
       } else if (message.kind().answer() || message.automatic()) {
         answer = JSON.readValue(raw, PromptReply.Answer.class).answer();
       } else {
@@ -126,6 +126,6 @@ final class InvestigationMessages {
         message.automatic() ? List.of() : attempts.pending(message).stream()
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
-        ready);
+        assessment);
   }
 }
