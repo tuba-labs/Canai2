@@ -1,0 +1,10 @@
+ticketId: "CA-261221-NF4BST"
+id: "db81fae7-b697-4320-abc1-710890833628"
+iteration: 1
+stage: "IMPLEMENTATION"
+exchange: "2bb6e90e-146e-45a6-a692-dff257fae0b4"
+interval:
+  startMs: 94200
+  endMs: 152372
+  activity: "CODING"
+  source: "REPORTED"
